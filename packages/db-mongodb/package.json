@@ -52,7 +52,7 @@
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
-    "mongoose": "8.24.10",
+    "mongoose": "9.13.2",
     "mongoose-paginate-v2": "1.9.5",
     "prompts": "2.4.2",
     "uuid": "13.0.2"
@@ -61,7 +61,7 @@
     "@payloadcms/eslint-config": "workspace:*",
     "@types/mongoose-aggregate-paginate-v2": "1.0.12",
     "@types/prompts": "^2.4.5",
-    "mongodb": "6.20.0",
+    "mongodb": "7.9.1",
     "mongodb-memory-server": "10.1.4",
     "payload": "workspace:*"
   },
