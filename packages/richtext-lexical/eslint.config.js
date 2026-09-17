@@ -6,4 +6,4 @@ import { rootEslintConfig, rootParserOptions } from '../../eslint.config.js'
 /** @type {Config[]} */
 export const index = [...rootEslintConfig]
 
-export default index
+export default index;

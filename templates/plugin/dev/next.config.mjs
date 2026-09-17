@@ -18,4 +18,4 @@ const nextConfig = {
   serverExternalPackages: ['mongodb-memory-server'],
 }
 
-export default withPayload(nextConfig, { devBundleServerPackages: false })
+export default withPayload(nextConfig, { devBundleServerPackages: false });

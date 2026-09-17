@@ -62,4 +62,4 @@ export default withBundleAnalyzer(
     },
     { devBundleServerPackages: false },
   ),
-)
+);

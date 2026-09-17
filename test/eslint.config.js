@@ -94,4 +94,4 @@ export const testEslintConfig = [
   },
 ]
 
-export default testEslintConfig
+export default testEslintConfig;

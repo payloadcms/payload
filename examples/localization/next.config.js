@@ -25,4 +25,4 @@ const nextConfig = {
   redirects,
 }
 
-export default withNextIntl(withPayload(nextConfig))
+export default withNextIntl(withPayload(nextConfig));
