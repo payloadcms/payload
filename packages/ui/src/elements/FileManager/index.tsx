@@ -31,6 +31,7 @@ import { editDrawerSlug, sizePreviewSlug } from '../Upload/index.js'
 import { UploadFromURLModal } from '../Upload/UploadFromURLModal/index.js'
 import { usePasteFromClipboard } from '../Upload/usePasteFromClipboard.js'
 import { useUploadFromUrl } from '../Upload/useUploadFromUrl.js'
+import { useUploadPreview } from '../Upload/useUploadPreview.js'
 import { UploadDropzoneContent } from '../UploadDropzoneContent/index.js'
 import { AudioPreview } from './FilePreview/AudioPreview/index.js'
 import { FilePreview } from './FilePreview/index.js'
@@ -76,7 +77,14 @@ export const FileManager: React.FC<FileManagerProps> = ({
   const { openModal } = useModal()
   const { t } = useTranslation()
   const { setModified } = useForm()
-  const { data } = useDocumentInfo()
+  const { id, data } = useDocumentInfo()
+  const {
+    hasPreviewError,
+    isPreviewLoading,
+    previewSrc: editPreviewSrc,
+    requestPreview,
+    resetPreview,
+  } = useUploadPreview({ id, collectionSlug, updatedAt: data?.updatedAt })
   const validate = useCallback(
     (file: File | null | undefined) => {
       if (!file && file !== undefined) {
@@ -162,6 +170,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
         return
       }
       if (isNewFile) {
+        resetPreview()
         setFilename(file?.name ?? '')
         if (file instanceof File) {
           setFileSrc(URL.createObjectURL(file))
@@ -175,6 +184,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
     },
     [
       onSessionFileChange,
+      resetPreview,
       setValue,
       setUploadControlFile,
       setUploadControlFileName,
@@ -241,8 +251,11 @@ export const FileManager: React.FC<FileManagerProps> = ({
     (args: UploadEdits) => {
       setModified(true)
       updateUploadEdits(args)
+      setSelectedSize(null)
+      // `updateUploadEdits` merges, so preview the merged edits that Save will send.
+      void requestPreview({ file: value ?? undefined, uploadEdits: { ...uploadEdits, ...args } })
     },
-    [setModified, updateUploadEdits],
+    [requestPreview, setModified, updateUploadEdits, uploadEdits, value],
   )
 
   // Reset states for when replacing the file with a new upload
@@ -371,7 +384,10 @@ export const FileManager: React.FC<FileManagerProps> = ({
   const showUploadInput = Boolean(value) || removedFile || !uploadConfig?.hideFileInputOnCreate
 
   return (
-    <div className={[fieldBaseClass, baseClass].filter(Boolean).join(' ')}>
+    <div
+      aria-busy={isPreviewLoading}
+      className={[fieldBaseClass, baseClass].filter(Boolean).join(' ')}
+    >
       <FieldError message={errorMessage} path="filename" showError={showError} />
       <div className={`${baseClass}__panel`}>
         {data?.filename && !removedFile && (
@@ -390,6 +406,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
             <FilePreview
               collectionSlug={collectionSlug}
               data={data}
+              editPreviewSrc={editPreviewSrc}
               fileSrc={previewSrc}
               imageCacheTag={imageCacheTag}
               selectedSize={selectedSize}
@@ -435,7 +452,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
                     tooltip={t('general:cancel')}
                   />
                   {/* An adopted upload's bytes are in storage, so it has nothing to preview. */}
-                  {fileSrc && renderSelectedFilePreview(fileSrc)}
+                  {fileSrc && renderSelectedFilePreview(editPreviewSrc || fileSrc)}
                   <div className={`${baseClass}__file-adjustments`}>
                     {/* Custom id so this editor doesn't collide with the hidden auto `filename` field. */}
                     <TextInput
@@ -460,6 +477,10 @@ export const FileManager: React.FC<FileManagerProps> = ({
           ) : null}
         </div>
       </div>
+      <div role="status">
+        {isPreviewLoading ? t('general:loading') : editPreviewSrc ? t('version:preview') : null}
+      </div>
+      {hasPreviewError && <div role="alert">{t('error:previewing')}</div>}
       {drawers}
     </div>
   )
