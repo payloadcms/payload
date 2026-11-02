@@ -36,9 +36,11 @@ export const handleUpsertError = ({
     error = caughtError.cause
   }
 
+  // @libsql/client 0.17+ reports the base code in `code` and the specific one in `extendedCode`
   // D1 doesn't set libSQL's error codes, so its unique violations can only be told apart by message
   const isSQLiteUniqueError =
     error?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+    error?.extendedCode === 'SQLITE_CONSTRAINT_UNIQUE' ||
     (!error?.code &&
       typeof error?.message === 'string' &&
       sqliteUniqueErrorMessage.test(error.message))
