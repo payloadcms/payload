@@ -9,9 +9,9 @@ import { APIError } from '../errors/index.js'
  * intentionally unaffected.
  */
 export function assertNoValidationWrite(req?: Partial<PayloadRequest>): void {
-  if (req?.operation === 'validate') {
-    assertBranchMergeValidationWriteAllowed({ req })
+  assertBranchMergeValidationWriteAllowed({ req })
 
+  if (req?.operation === 'validate') {
     throw new APIError('Payload writes are not allowed during validation.')
   }
 }

@@ -18,64 +18,93 @@ export function cloneValidationContext({
   return cloneValidationValue(context)
 }
 
-export function cloneValidationData<TData>({ data }: { data: TData }): TData {
-  return cloneValidationValue(data)
+export function cloneValidationData<TData>({
+  data,
+  deferPropertyCopies = false,
+}: {
+  data: TData
+  deferPropertyCopies?: boolean
+}): TData {
+  return cloneValidationValue(data, undefined, deferPropertyCopies)
 }
 
 export function cloneValidationRequest({
+  deferPropertyCopies = false,
   request,
 }: {
+  /** Merge access and validation callbacks only copy mutable request properties that they use. */
+  deferPropertyCopies?: boolean
   request: Partial<PayloadRequest> | undefined
 }): Partial<PayloadRequest> {
   if (!request) {
     return {}
   }
 
-  const payloadRequest: Partial<PayloadRequest> = request
-  const fetchRequest: Request | undefined =
-    typeof Request !== 'undefined' && request instanceof Request ? request : undefined
-  const canCloneFetchRequest = fetchRequest && !fetchRequest.bodyUsed
-  let clonedRequest: Record<string, unknown>
+  const fetchClone =
+    typeof Request !== 'undefined' && request instanceof Request
+      ? tryCloneFetchRequest({ request })
+      : undefined
+  const clonedRequest: Partial<PayloadRequest> = fetchClone ?? {}
+  const keys = new Set(Object.keys(request))
 
-  if (canCloneFetchRequest) {
-    clonedRequest = fetchRequest.clone() as unknown as Record<string, unknown>
-  } else {
-    clonedRequest = {}
+  // A request proxy can set these properties without adding an own key to its target.
+  for (const key of [
+    'branch',
+    'fallbackLocale',
+    'file',
+    'files',
+    'locale',
+    'operation',
+    'transactionID',
+    'user',
+  ]) {
+    if (key in request) {
+      keys.add(key)
+    }
   }
-
-  for (const [key, value] of Object.entries(payloadRequest)) {
-    if (key === 'payloadDataLoader') {
-      continue
-    }
-
-    if (key === 'file') {
-      clonedRequest.file = cloneValidationFile(payloadRequest.file)
-      continue
-    }
-
-    if (key === 'files') {
-      clonedRequest.files = cloneValidationFiles(payloadRequest.files)
-      continue
-    }
-
-    clonedRequest[key] = sharedValidationRequestProperties.has(key)
-      ? value
-      : cloneValidationValue(value)
+  for (const key of ['context', 'query', 'routeParams']) {
+    keys.add(key)
   }
+  if (!fetchClone) {
+    for (const key of ['headers', 'method', 'signal', 'url']) {
+      keys.add(key)
+    }
+  }
+  keys.delete('payloadDataLoader')
 
-  Object.assign(clonedRequest, {
-    context: cloneValidationValue(payloadRequest.context ?? {}),
-    query: cloneValidationValue(payloadRequest.query ?? {}),
-    routeParams: cloneValidationValue(payloadRequest.routeParams ?? {}),
-  })
-
-  if (!canCloneFetchRequest) {
-    Object.assign(clonedRequest, {
-      headers: cloneValidationValue(payloadRequest.headers),
-      method: payloadRequest.method,
-      signal: payloadRequest.signal,
-      url: payloadRequest.url,
-    })
+  for (const key of keys) {
+    const copy = () => {
+      if (key === 'file') {
+        return cloneValidationFile(request.file)
+      }
+      if (key === 'files') {
+        return cloneValidationFiles(request.files)
+      }
+      if (key === 'json' && request.json) {
+        // The REST parser's replacement json() returns its cached input object.
+        const readJSON = request.json
+        return async function (this: Partial<PayloadRequest>) {
+          return cloneValidationValue(await readJSON.call(this))
+        }
+      }
+      const value = request[key as keyof PayloadRequest]
+      if (key === 'context' || key === 'query' || key === 'routeParams') {
+        return cloneValidationValue(value ?? {}, undefined, deferPropertyCopies)
+      }
+      return sharedValidationRequestProperties.has(key)
+        ? value
+        : cloneValidationValue(value, undefined, deferPropertyCopies && key === 'data')
+    }
+    if (deferPropertyCopies && !sharedValidationRequestProperties.has(key)) {
+      deferPropertyCopy({ copy, key, target: clonedRequest })
+    } else {
+      Object.defineProperty(clonedRequest, key, {
+        configurable: true,
+        enumerable: true,
+        value: copy(),
+        writable: true,
+      })
+    }
   }
 
   return clonedRequest
@@ -87,6 +116,45 @@ export function cloneValidationUser({
   user: null | undefined | User
 }): null | undefined | User {
   return cloneValidationValue(user)
+}
+
+function deferPropertyCopy({
+  copy,
+  key,
+  target,
+}: {
+  copy: () => unknown
+  key: PropertyKey
+  target: object
+}) {
+  const set = (value: unknown) => {
+    Object.defineProperty(target, key, {
+      configurable: true,
+      enumerable: true,
+      value,
+      writable: true,
+    })
+    return value
+  }
+  Object.defineProperty(target, key, {
+    configurable: true,
+    enumerable: true,
+    get: () => set(copy()),
+    set,
+  })
+}
+
+function tryCloneFetchRequest({ request }: { request: Request }): Request | undefined {
+  try {
+    if (!request.bodyUsed && !request.body?.locked) {
+      return request.clone()
+    }
+  } catch (error) {
+    // Fetch rejects a consumed or locked body, including a lazy adapter rebuilding a disturbed stream.
+    if (!(error instanceof TypeError)) {
+      throw error
+    }
+  }
 }
 
 function cloneValidationFile(file: PayloadRequest['file']): PayloadRequest['file'] {
@@ -117,7 +185,11 @@ function cloneValidationFiles(files: PayloadRequest['files']): PayloadRequest['f
   )
 }
 
-function cloneValidationValue<T>(value: T, cache = new WeakMap<object, unknown>()): T {
+function cloneValidationValue<T>(
+  value: T,
+  cache = new WeakMap<object, unknown>(),
+  deferProperties = false,
+): T {
   if ((typeof value !== 'object' && typeof value !== 'function') || value === null) {
     return value
   }
@@ -206,10 +278,13 @@ function cloneValidationValue<T>(value: T, cache = new WeakMap<object, unknown>(
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
 
     if (descriptor?.enumerable) {
-      ;(clonedValue as Record<PropertyKey, unknown>)[key] = cloneValidationValue(
-        (value as Record<PropertyKey, unknown>)[key],
-        cache,
-      )
+      const copy = () =>
+        cloneValidationValue((value as Record<PropertyKey, unknown>)[key], cache, deferProperties)
+      if (deferProperties && !Array.isArray(value)) {
+        deferPropertyCopy({ copy, key, target: clonedValue })
+      } else {
+        ;(clonedValue as Record<PropertyKey, unknown>)[key] = copy()
+      }
     }
   }
 

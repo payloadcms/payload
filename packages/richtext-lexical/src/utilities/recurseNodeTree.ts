@@ -1,5 +1,14 @@
 import type { SerializedLexicalNode } from 'lexical'
 
+export function* iterateNodes(nodes: SerializedLexicalNode[]): Generator<SerializedLexicalNode> {
+  for (const node of nodes) {
+    yield node
+    if ('children' in node && Array.isArray(node.children)) {
+      yield* iterateNodes(node.children)
+    }
+  }
+}
+
 // Initialize both flattenedNodes and nodeIDMap
 export const recurseNodeTree = ({
   flattenedNodes,

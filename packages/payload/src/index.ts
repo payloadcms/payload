@@ -14,7 +14,6 @@ import type { Result as ForgotPasswordResult } from './auth/operations/forgotPas
 import type { LoginResult } from './auth/operations/login.js'
 import type { Result as ResetPasswordResult } from './auth/operations/resetPassword.js'
 import type { AuthStrategy, UserSession } from './auth/types.js'
-import type { DiscardOptions } from './branching/discard.js'
 import type {
   BulkOperationResult,
   Collection,
@@ -38,7 +37,6 @@ import {
   verifyEmailLocal,
   type Options as VerifyEmailOptions,
 } from './auth/operations/local/verifyEmail.js'
-import { discardBranchChanges } from './branching/discard.js'
 export {
   getRegisteredDevReloadStrategy,
   registerDevReloadStrategy,
@@ -162,6 +160,7 @@ import { buildEncryptionKeyring, decrypt, encrypt, reencrypt } from './auth/cryp
 import { authLocal } from './auth/operations/local/auth.js'
 import { APIKeyAuthentication } from './auth/strategies/apiKey.js'
 import { JWTAuthentication } from './auth/strategies/jwt.js'
+import { getBranchesLocalAPI } from './branching/merge.js'
 import { checkPayloadDependencies } from './checkPayloadDependencies.js'
 import {
   generateImportMap,
@@ -525,7 +524,8 @@ export class BasePayload {
 
   blocks: Record<BlockSlug, FlattenedBlock> = {}
 
-  branches = { discard: (options: DiscardOptions) => discardBranchChanges(this, options) }
+  /** Content branching operations */
+  branches = getBranchesLocalAPI(this)
 
   collections: Record<CollectionSlug, Collection> = {}
 
@@ -1569,94 +1569,96 @@ export { appendBranchFilter } from './branching/appendBranchFilter.js'
 export { assertBranchActionAccess } from './branching/assertBranchActionAccess.js'
 export { assertBranchReadable } from './branching/assertBranchReadable.js'
 export { assertBranchUpdateAccess } from './branching/assertBranchUpdateAccess.js'
-
-export { rewriteBranchIDs } from './branching/branchIDs.js'
-
-export { rewriteBranchVersionParents } from './branching/branchIDs.js'
-
-export { applyBranchIDProjection } from './branching/branchIDs.js'
-
-export { projectBranchIDs } from './branching/branchIDs.js'
-export { withBranchIDSelect } from './branching/branchSelect.js'
-
-export { withBranchGlobalSelect } from './branching/branchSelect.js'
-export { withBranchVersionSelect } from './branching/branchSelect.js'
-export { isBranchProjectionActive } from './branching/branchSelect.js'
-export type { DiscardedChange } from './branching/discard.js'
-export type { DiscardOptions } from './branching/discard.js'
-export type { DiscardResult } from './branching/discard.js'
+export {
+  applyBranchIDProjection,
+  projectBranchIDs,
+  rewriteBranchIDs,
+  rewriteBranchVersionParents,
+} from './branching/branchIDs.js'
+export {
+  isBranchProjectionActive,
+  withBranchGlobalSelect,
+  withBranchIDSelect,
+  withBranchVersionSelect,
+} from './branching/branchSelect.js'
+export type { DiscardedChange, DiscardOptions, DiscardResult } from './branching/discard.js'
 export { discardBranchChanges } from './branching/discard.js'
-export type { EffectiveOperation } from './branching/effectiveOperations.js'
-export type { EffectiveWrite } from './branching/effectiveOperations.js'
-export type { ResolvedChange } from './branching/effectiveOperations.js'
-export { operationsForChange } from './branching/effectiveOperations.js'
-export { resolveEffectiveOperations } from './branching/effectiveOperations.js'
+export type {
+  EffectiveOperation,
+  EffectiveWrite,
+  ResolvedChange,
+} from './branching/effectiveOperations.js'
+export { operationsForChange, resolveEffectiveOperations } from './branching/effectiveOperations.js'
 export type { MergeStreamEvent } from './branching/endpoints/merge.js'
-export { resolveBranchGlobalQuery } from './branching/globals.js'
-export { branchGlobalNeedsBothRows } from './branching/globals.js'
-export { pickBranchGlobal } from './branching/globals.js'
-export { resolveBranchGlobalVersionQuery } from './branching/globals.js'
-export { resolveBranchGlobalWrite } from './branching/globals.js'
+export {
+  branchGlobalNeedsBothRows,
+  pickBranchGlobal,
+  recordBranchGlobalChange,
+  resolveBranchGlobalQuery,
+  resolveBranchGlobalVersionQuery,
+  resolveBranchGlobalWrite,
+} from './branching/globals.js'
+export { getBranchesLocalAPI, mergeBranch } from './branching/merge.js'
+export type { MergeOptions, MergeResult } from './branching/merge.js'
 
-export { recordBranchGlobalChange } from './branching/globals.js'
-export type { MergeResult } from './branching/merge.js'
 export type { BlockedChange } from './branching/preflight.js'
-
 export { runMergePreflight } from './branching/preflight.js'
-export { resolveBranch } from './branching/resolveBranch.js'
-export { isolateBranchState } from './branching/resolveBranch.js'
-export { loadBranchDeletions } from './branching/resolveBranch.js'
-export { loadBranchManifest } from './branching/resolveBranch.js'
-export { resetBranchState } from './branching/resolveBranch.js'
-export { resolveBranchReadState } from './branching/resolveBranchQuery.js'
-export { resolveBranchQuery } from './branching/resolveBranchQuery.js'
-export { getBranchPredicateSync } from './branching/resolveBranchQuery.js'
+
+export {
+  isolateBranchState,
+  loadBranchDeletions,
+  loadBranchManifest,
+  resetBranchState,
+  resolveBranch,
+} from './branching/resolveBranch.js'
+export {
+  getBranchPredicateSync,
+  resolveBranchQuery,
+  resolveBranchReadState,
+} from './branching/resolveBranchQuery.js'
 export type { BranchReadState } from './branching/resolveBranchQuery.js'
 export { resolveBranchRowID } from './branching/resolveBranchRowID.js'
-export { resolveBranchDelete } from './branching/tombstone.js'
-export { willBranchAbsorbDelete } from './branching/tombstone.js'
-export { MAIN_BRANCH } from './branching/types.js'
-export { branchField } from './branching/types.js'
-export { branchChangesCollectionSlug } from './branching/types.js'
-export type { BranchingConfig } from './branching/types.js'
-export type { MergeableChange } from './branching/types.js'
-export type { MergeWarning } from './branching/types.js'
-export { branchOperations } from './branching/types.js'
-export type { BranchOperation } from './branching/types.js'
-export type { MergeProgress } from './branching/types.js'
-export type { MergeApplicationOutcome } from './branching/types.js'
-export type { MergeCleanupOutcome } from './branching/types.js'
-export type { MergeEventChange } from './branching/types.js'
-
-export type { MergeRecoveryOutcome } from './branching/types.js'
-export type { SanitizedBranchingConfig } from './branching/types.js'
-
-export { branchDocIDField } from './branching/types.js'
-export { branchesCollectionSlug } from './branching/types.js'
-export { branchParentField } from './branching/types.js'
-export { mergeApplicationOutcomes } from './branching/types.js'
-export { mergeCleanupOutcomes } from './branching/types.js'
-
-export { mergeRecoveryOutcomes } from './branching/types.js'
-
+export { resolveBranchDelete, willBranchAbsorbDelete } from './branching/tombstone.js'
+export type {
+  BranchingConfig,
+  BranchOperation,
+  MergeableChange,
+  MergeApplicationOutcome,
+  MergeCleanupOutcome,
+  MergeEventChange,
+  MergeProgress,
+  MergeRecoveryOutcome,
+  MergeWarning,
+  SanitizedBranchingConfig,
+} from './branching/types.js'
+export {
+  branchChangesCollectionSlug,
+  branchDocIDField,
+  branchesCollectionSlug,
+  branchField,
+  branchOperations,
+  branchParentField,
+  MAIN_BRANCH,
+  mergeApplicationOutcomes,
+  mergeCleanupOutcomes,
+  mergeRecoveryOutcomes,
+} from './branching/types.js'
 export { defaultBranchMergeValidation } from './branching/validation.js'
-export type { BranchMergeValidate } from './branching/validation.js'
-
-export type { BranchMergeValidationCandidate } from './branching/validation.js'
-
-export type { BranchMergeValidationError } from './branching/validation.js'
-export type { BranchMergeValidationResult } from './branching/validation.js'
-
-export { resolveBranchVersionHistoryQuery } from './branching/versions.js'
-export { resolveBranchVersionParent } from './branching/versions.js'
-
-export { projectBranchVersionParents } from './branching/versions.js'
-export { resolveBranchVersionQuery } from './branching/versions.js'
-export { projectBranchVersionParent } from './branching/versions.js'
-export { resolveBranchVersionQuerySync } from './branching/versions.js'
-
-export { resolveBranchOwnVersions } from './branching/versions.js'
-
+export type {
+  BranchMergeValidate,
+  BranchMergeValidationCandidate,
+  BranchMergeValidationError,
+  BranchMergeValidationResult,
+} from './branching/validation.js'
+export {
+  projectBranchVersionParent,
+  projectBranchVersionParents,
+  resolveBranchOwnVersions,
+  resolveBranchVersionHistoryQuery,
+  resolveBranchVersionParent,
+  resolveBranchVersionQuery,
+  resolveBranchVersionQuerySync,
+} from './branching/versions.js'
 export { generateImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
 export type { ImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
 export { genImportMapIterateFields } from './cli/commands/generateImportMap/iterateFields.js'
