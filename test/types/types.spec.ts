@@ -981,6 +981,7 @@ describe('Types testing', () => {
   })
 
   test('branch-aware Local API options', () => {
+    void payload.duplicate({ id: 'id', branch: 'campaign', collection: 'posts' })
     void payload.findDistinct({ branch: 'campaign', collection: 'posts', field: 'id' })
   })
 
