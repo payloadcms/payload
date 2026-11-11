@@ -1630,6 +1630,7 @@ export { resolveBranchVersionParent } from './branching/versions.js'
 export { projectBranchVersionParents } from './branching/versions.js'
 export { resolveBranchVersionQuery } from './branching/versions.js'
 export { projectBranchVersionParent } from './branching/versions.js'
+export { resolveBranchVersionQuerySync } from './branching/versions.js'
 export { generateImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
 export type { ImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
 
