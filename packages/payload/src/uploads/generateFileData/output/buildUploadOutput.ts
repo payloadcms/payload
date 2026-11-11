@@ -143,7 +143,7 @@ export async function buildUploadOutput({
   }
 
   const branch = resolveBranch({ req })
-  const shouldIsolateBranchFile = branch !== MAIN_BRANCH && !providerOriginal
+  const shouldIsolateBranchFile = branch !== MAIN_BRANCH && !providerOriginal?._objectKey
   const reusedCurrent =
     !reusedOriginal && !transformedMainFile && retainedOriginal && currentFileData?.filename
       ? currentFileData
