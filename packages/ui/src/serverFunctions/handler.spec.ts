@@ -72,6 +72,20 @@ it.each([
   },
 )
 
+it('should initialize server actions against the originating admin URL', async () => {
+  const requestURL = 'http://localhost/admin/collections/posts?branch=campaign&locale=es'
+  context.req.user = { id: 'user-id', collection: 'users' }
+  context.permissions = { canAccessAdmin: true }
+  context.req.branch = 'campaign'
+
+  await dispatch({ requestURL })
+
+  expect(initAdminContext).toHaveBeenCalledWith(expect.objectContaining({ requestURL }))
+  expect(internalFn).toHaveBeenCalledWith(
+    expect.objectContaining({ req: expect.objectContaining({ branch: 'campaign' }) }),
+  )
+})
+
 it('should allow anonymous first-user setup when the admin collection is empty', async () => {
   expect(await dispatch({ args: setupArgs })).toBe('internal result')
   expect(findOne).toHaveBeenCalledExactlyOnceWith({
