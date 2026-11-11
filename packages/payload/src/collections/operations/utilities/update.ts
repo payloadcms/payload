@@ -30,6 +30,7 @@ import { removeExpiredSessions } from '../../../auth/sessions.js'
 import { generatePasswordSaltHash } from '../../../auth/strategies/local/generatePasswordSaltHash.js'
 import { runBranchMergeWriteGuard } from '../../../branching/mergeWriteGuard.js'
 import { branchDocIDField, branchField, MAIN_BRANCH } from '../../../branching/types.js'
+import { validatePromotedLocales } from '../../../branching/validatePromotedLocales.js'
 import { ValidationError } from '../../../errors/index.js'
 import { afterChange } from '../../../fields/hooks/afterChange/index.js'
 import { afterRead } from '../../../fields/hooks/afterRead/index.js'
@@ -85,10 +86,14 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   overrideLock: boolean
   payload: Payload
   populate?: PopulateType
+  /** Latest branch draft, captured before promotion retires its versions. */
+  promotedDraftWithLocales?: JsonObject
   publishAllLocales?: boolean
   req: PayloadRequest
   select: SelectType
   shouldManageLocalFiles: boolean
+  /** Keep untouched translations on the target row when merging an existing document. */
+  shouldPreserveOtherLocales?: boolean
   showHiddenFields: boolean
   unpublishAllLocales?: boolean
   uploadFileRollbacks?: UploadFileRollbacks
@@ -129,10 +134,12 @@ export const updateDocument = async <
   overrideLock,
   payload,
   populate,
+  promotedDraftWithLocales,
   publishAllLocales: publishAllLocalesArg,
   req,
   select,
   shouldManageLocalFiles,
+  shouldPreserveOtherLocales,
   showHiddenFields,
   unpublishAllLocales: unpublishAllLocalesArg,
   uploadFileRollbacks,
@@ -323,13 +330,16 @@ export const updateDocument = async <
   // beforeChange - Fields
   // /////////////////////////////////////
 
+  const localizationSource = promotedDraftWithLocales
+    ? deepCopyObjectSimple(promotedDraftWithLocales)
+    : docWithLocales
   const beforeChangeArgs: Args<DataFromCollectionSlug<TSlug>> = {
     id,
     collection: collectionConfig,
     context: req.context,
     data: { ...data, id },
     doc: publicationHookDoc,
-    docWithLocales,
+    docWithLocales: localizationSource,
     draft: isSavingDraft,
     fieldsToValidate: submittedTopLevelFieldNames,
     global: null,
@@ -382,7 +392,7 @@ export const updateDocument = async <
   if (localization) {
     result._status = await resolveLocalizedStatus({
       configBlockReferences: config.blocks,
-      existingDoc: docWithLocales,
+      existingDoc: localizationSource,
       fields: collectionConfig.fields,
       isSavingDraft,
       locale,
@@ -414,9 +424,23 @@ export const updateDocument = async <
           fields: collectionConfig.fields,
           locale,
           result,
+          shouldPreserveOtherLocales,
         })
       }
     }
+  }
+
+  if (operation === 'create' && config.localization && collectionConfig.hasLocalizedFields) {
+    await validatePromotedLocales({
+      id,
+      collection: collectionConfig,
+      data: localizedPublishData ?? result,
+      fieldsToValidate: submittedTopLevelFieldNames,
+      localeCodes: config.localization.localeCodes,
+      overrideAccess,
+      req,
+      versionData: result,
+    })
   }
 
   if (
@@ -576,7 +600,16 @@ export const updateDocument = async <
 
     let resultWithLocales: JsonObject = result
 
-    if (!isSavingDraft) {
+    // Promotion reuses the branch row. A shared-status draft must replace its earlier publication
+    // before that row becomes visible on main, just as a new draft creates an unpublished row.
+    const isPromotingSharedDraft =
+      operation === 'create' && isSavingDraft && !hasLocalizeStatusEnabled(collectionConfig)
+    if (!isSavingDraft || isPromotingSharedDraft) {
+      // Create hooks run against main during promotion. Keep the stored branch until the
+      // final branch-only write has claimed the document's localized unique keys.
+      if (databaseReq && operation === 'create') {
+        dataToUpdate[branchField] = docWithLocales[branchField]
+      }
       // Ensure updatedAt date is always updated
       dataToUpdate.updatedAt = new Date().toISOString()
       onBeforeDocumentWrite?.()

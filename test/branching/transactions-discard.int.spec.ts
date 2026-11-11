@@ -1,13 +1,11 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
 import { expect, vi } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -15,32 +13,21 @@ import {
   pagesSlug,
   postsSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 const createBranchRecord = ({ name }: { name: string }) =>
-  payload.create({ collection: branchesSlug, data: { name } })
+  payload.create({ collection: branchesSlug, data: { name }, user })
 
 test.suite(
   'Branching: transactions-discard',
   { config: './config.ts', resetBetweenTests: false },
   () => {
-    test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-      payload = createTrustedPayload(payloadInstance)
-      restClient = restClientInstance
+    test.beforeAll(async ({ payloadInstance }) => {
+      payload = payloadInstance
 
-      const login = await restClient
-        .POST('/users/login', {
-          body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-        })
-        .then((res) => res.json())
-
-      token = login.token
+      user = await loginBranchUser({ payload })
     })
 
     /**
@@ -60,22 +47,23 @@ test.suite(
         deleteOneSpy = undefined
 
         for (const collection of [pagesSlug, postsSlug]) {
-          const rows = await payload.find({ branch: false, collection, pagination: false })
+          const rows = await payload.find({ branch: false, collection, pagination: false, user })
 
           for (const row of rows.docs) {
-            await payload.delete({ id: row.id, branch: false, collection })
+            await payload.delete({ id: row.id, branch: false, collection, user })
           }
         }
 
         for (const collection of [branchChangesSlug, branchMergesSlug, branchesSlug]) {
           const found = await payload.find({
             collection,
+            overrideAccess: true,
             pagination: false,
             where: { [collection === branchesSlug ? 'name' : 'branch']: { equals: branchName } },
           })
 
           for (const row of found.docs) {
-            await payload.delete({ id: row.id, collection })
+            await payload.delete({ id: row.id, collection, overrideAccess: true })
           }
         }
       })
@@ -87,6 +75,7 @@ test.suite(
         const mainDoc = await payload.create({
           collection: postsSlug,
           data: { title: 'Caller-owned original' },
+          user,
         })
 
         await payload.update({
@@ -94,18 +83,20 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Caller-owned edited' },
+          user,
         })
 
         const shadow = (
           await payload.find({
             branch: false,
             collection: postsSlug,
+            overrideAccess: true,
             pagination: false,
             showHiddenFields: true,
             where: { _branch: { equals: branchName } },
           })
         ).docs[0]!
-        const req = await createPayloadRequest({ branch: false, payload })
+        const req = await createPayloadRequest({ branch: false, payload, user })
         req.transactionID = 'caller-owned-discard-transaction'
         const originalDeleteOne = payload.db.deleteOne.bind(payload.db)
 
@@ -120,9 +111,9 @@ test.suite(
         const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
 
         try {
-          await expect(
-            payload.branches.discard({ branch: branchName, overrideAccess: true, req }),
-          ).rejects.toThrow('Simulated caller-owned discard failure')
+          await expect(payload.branches.discard({ branch: branchName, req })).rejects.toThrow(
+            'Simulated caller-owned discard failure',
+          )
 
           expect(rollbackTransactionSpy).not.toHaveBeenCalled()
           expect(req.transactionID).toBe('caller-owned-discard-transaction')
