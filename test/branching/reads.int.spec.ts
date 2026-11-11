@@ -213,9 +213,6 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
   })
 
   test.describe('Branch resolution', () => {
-    test.todo(
-      'should resolve the branch identically via Local API arg, query param and stored preference',
-    )
     test.todo('should always resolve req.user from main, even on a branch')
   })
 
