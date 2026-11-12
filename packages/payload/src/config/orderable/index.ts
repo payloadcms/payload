@@ -312,6 +312,8 @@ export const addOrderableEndpoint = (
       collection: collection.slug,
       depth: 0,
       overrideAccess: true,
+      pagination: false,
+      req,
       select: { [orderableFieldName]: true },
       sort: newKeyWillBe === 'greater' ? orderableFieldName : `-${orderableFieldName}`,
       where: combineWhereConstraints([
