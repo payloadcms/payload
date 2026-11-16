@@ -15,7 +15,7 @@ import type {
   PayloadRequest,
 } from '../../index.js'
 
-import { reparentHierarchyChildren } from '../reparentHierarchyChildren.js'
+import { applyHierarchyDeleteStrategy } from '../applyHierarchyDeleteStrategy.js'
 
 type Args = {
   /**
@@ -28,9 +28,10 @@ export const hierarchyCollectionBeforeChange =
   ({ parentFieldName }: Args): CollectionBeforeChangeHook =>
   async ({ collection, data, operation, originalDoc, req }) => {
     if (collection.trash && operation === 'update' && data.deletedAt && !originalDoc?.deletedAt) {
-      await reparentHierarchyChildren({
+      await applyHierarchyDeleteStrategy({
         id: originalDoc.id,
         collection,
+        deletedAt: data.deletedAt,
         parentFieldName,
         req,
       })
