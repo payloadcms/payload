@@ -89,6 +89,7 @@ export const resaveChildren =
               overrideAccess: overrideBreadcrumbAccess,
               parentFieldName: pluginConfig.parentFieldSlug,
               req,
+              slugFieldName: pluginConfig.slugFieldSlug,
             }),
             depth: 0,
             draft: isDraft,

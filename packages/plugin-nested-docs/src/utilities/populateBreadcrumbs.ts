@@ -18,6 +18,7 @@ type Args = {
   overrideAccess?: boolean
   parentFieldName?: string
   req: PayloadRequest
+  slugFieldName?: string
 }
 export const populateBreadcrumbs = async ({
   breadcrumbsFieldName = 'breadcrumbs',
@@ -29,6 +30,7 @@ export const populateBreadcrumbs = async ({
   overrideAccess,
   parentFieldName = 'parent',
   req,
+  slugFieldName = 'slug',
 }: Args): Promise<Data> => {
   const newData = data
 
@@ -93,8 +95,26 @@ export const populateBreadcrumbs = async ({
       generateLabel,
       generateURL,
       req,
+      slugFieldName,
     }),
   )
+
+  if (!generateURL && collection.generateFrontendPath) {
+    await Promise.all(
+      breadcrumbs.map(async (breadcrumb, i) => {
+        const frontendPath = await req.payload.generateFrontendPath({
+          collection: collection.slug,
+          doc: {
+            ...allParentDocuments[i],
+            [breadcrumbsFieldName]: breadcrumbs.slice(0, i + 1),
+          },
+          req,
+        })
+
+        breadcrumb.url = frontendPath ?? undefined
+      }),
+    )
+  }
 
   newData[breadcrumbsFieldName] = breadcrumbs
 

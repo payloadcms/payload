@@ -17,4 +17,5 @@ export const populateBreadcrumbsBeforeChange =
       overrideAccess: pluginConfig.overrideAccess || overrideAccess,
       parentFieldName: pluginConfig.parentFieldSlug,
       req,
+      slugFieldName: pluginConfig.slugFieldSlug,
     })
