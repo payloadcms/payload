@@ -398,7 +398,6 @@ export function DefaultListView(props: ListViewClientProps) {
                       label: related.label,
                     }),
                   )}
-                  useAsTitle={collectionConfig?.admin?.useAsTitle || 'id'}
                 />
                 <DocumentListSelection
                   disableBulkDelete={disableBulkDelete}

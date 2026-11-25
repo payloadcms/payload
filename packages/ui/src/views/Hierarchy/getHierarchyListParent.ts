@@ -40,6 +40,7 @@ export async function getHierarchyListParent({
         collection: collectionSlug,
         depth: 0,
         disableErrors: true,
+        joins: false,
         overrideAccess: false,
         req,
         user,
