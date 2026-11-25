@@ -92,9 +92,7 @@ export async function getHierarchyListData({
   const { slug: collectionSlug, hierarchy } = collectionConfig
   const typeFilterParam = args.searchParams?.typeFilter
   const typeFilter =
-    typeof typeFilterParam === 'string' && typeFilterParam.length > 0
-      ? typeFilterParam.split(',')
-      : undefined
+    typeof typeFilterParam === 'string' ? typeFilterParam.split(',').filter(Boolean) : undefined
 
   const hierarchyData = await handleHierarchy({
     baseFilter,
@@ -104,6 +102,7 @@ export async function getHierarchyListData({
     permissions,
     req,
     search: typeof search === 'string' ? search : undefined,
+    shouldLoadJoinedDocuments: !args.drawerSlug,
     typeFilter,
     user: req.user,
   })
