@@ -1,10 +1,9 @@
 import type { Document, PayloadRequest } from '../../types/index.js'
-import type { TransformVariantResult } from '../transformers/types.js'
+import type { FileSource, TransformVariantResult } from '../transformers/types.js'
 import type { UploadTransformation } from '../transformers/uploadTransformerBridge.js'
 import type { PlannedHookOwner } from '../transformState/planUpload.js'
 
 import { TransformerContractError } from '../../errors/TransformerContractError.js'
-import { createFileSource } from '../transformers/createFileSource.js'
 import { transformUploadFile } from '../transformers/transformUploadFile.js'
 import { planVariantStages } from '../transformState/planUpload.js'
 
@@ -18,22 +17,23 @@ export async function runVariantHooks({
   collectionSlug,
   doc,
   hookOwner: { options, owner, transformer: ownerTransformer },
-  mainFile,
-  originalFile,
+  originalSource,
   pipelineOriginalDoc,
   req,
   signal,
+  source,
 }: {
   collectionSlug: string
   /** A read-only copy of the main file's result, shared by every variant. */
   doc: Readonly<Document>
   hookOwner: PlannedHookOwner
-  /** The main file after the pipeline. */
-  mainFile: File
-  originalFile: File
+  /** The incoming file, before any stage ran. */
+  originalSource: FileSource
   pipelineOriginalDoc: Readonly<Document>
   req: PayloadRequest
   signal: AbortSignal
+  /** The main file after the pipeline. */
+  source: FileSource
 }): Promise<UploadTransformation[]> {
   const results: UploadTransformation[] = []
 
@@ -44,10 +44,10 @@ export async function runVariantHooks({
         collectionSlug,
         doc,
         options,
-        originalSource: createFileSource({ file: originalFile }),
+        originalSource,
         req,
         signal,
-        source: createFileSource({ file: mainFile }),
+        source,
         variantName,
       }),
       transformerSlug: ownerTransformer.slug,
@@ -73,7 +73,7 @@ export async function runVariantHooks({
       file: result.file,
       getOptions: (transformer) => laterStages.options.get(transformer),
       originalDoc: pipelineOriginalDoc,
-      originalFile,
+      originalSource,
       pipeline: laterStages.pipeline,
       req,
     })
