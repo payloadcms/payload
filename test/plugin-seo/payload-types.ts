@@ -295,7 +295,6 @@ export interface Page {
   id: string;
   title: string;
   excerpt?: string | null;
-  slug: string;
   featuredMedia?: (string | null) | Media;
   meta: {
     title: string;
@@ -306,6 +305,7 @@ export interface Page {
     image?: (string | null) | Media;
     ogTitle?: string | null;
   };
+  slug: string;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -534,7 +534,6 @@ export interface UsersSelect<T extends boolean = true> {
 export interface PagesSelect<T extends boolean = true> {
   title?: T;
   excerpt?: T;
-  slug?: T;
   featuredMedia?: T;
   meta?:
     | T
@@ -544,6 +543,7 @@ export interface PagesSelect<T extends boolean = true> {
         image?: T;
         ogTitle?: T;
       };
+  slug?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
