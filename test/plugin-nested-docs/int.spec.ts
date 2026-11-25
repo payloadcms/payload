@@ -9,6 +9,7 @@ import { expect } from 'vitest'
 import { populateBreadcrumbsBeforeChange } from '../../packages/plugin-nested-docs/src/hooks/populateBreadcrumbsBeforeChange.js'
 import { test } from '../__helpers/int/vitest.js'
 import { regularUser } from '../credentials.js'
+import { failingResaveSlug } from './shared.js'
 
 test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
   const getEditor = async ({ payload }: { payload: Payload }) => {
@@ -388,6 +389,43 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
 
       expect(draftChild).toBeDefined()
       expect(draftChild.title).toBe('Version Child Draft Edit')
+    })
+
+    test('should not swallow errors thrown while resaving children', async ({ payload }) => {
+      const parentDoc = await payload.create({
+        collection: 'pages',
+        data: {
+          title: 'Failing Parent',
+          slug: 'failing-parent',
+          _status: 'published',
+        },
+        overrideAccess: true,
+      })
+      createdPageIDs.push(parentDoc.id)
+
+      const child = await payload.create({
+        collection: 'pages',
+        data: {
+          title: 'Failing Child',
+          slug: failingResaveSlug,
+          parent: parentDoc.id,
+          _status: 'published',
+        },
+        overrideAccess: true,
+      })
+      createdPageIDs.push(child.id)
+
+      await expect(
+        payload.update({
+          id: parentDoc.id,
+          collection: 'pages',
+          data: {
+            title: 'Failing Parent Updated',
+            _status: 'published',
+          },
+          overrideAccess: true,
+        }),
+      ).rejects.toThrow('Failed to resave child')
     })
 
     test('should update breadcrumbs for draft-only children when parent is saved', async ({
