@@ -367,6 +367,7 @@ pnpm add @payloadcms/storage-gcs
 - When enabled, this package will automatically set `disableLocalStorage` to `true` for each collection.
 - When deploying to Vercel, server uploads are limited to 4.5MB. Set `clientUploads` to `true` to use upload instructions and send files directly to GCS.
 - When using `clientUploads`, configure GCS CORS to allow `PUT` requests and include `x-goog-if-generation-match` in `responseHeader`. Existing client-upload CORS configurations must add this header when upgrading.
+- With `clientUploads` enabled, files of 64 MiB or more (configurable with `upload.transfer.multipartThreshold`) use resumable upload sessions: each segment is uploaded as a temporary object under `payload-upload-sessions/`, and an interrupted upload continues from the segments GCS already has. Completing the upload composes the segments into the final file inside GCS. The same CORS rule covers these uploads. Payload removes the temporary objects itself; add a lifecycle rule that deletes objects with the `payload-upload-sessions/` prefix after 8 days as a safety net.
 
 ```ts
 import { gcsStorage } from '@payloadcms/storage-gcs'
