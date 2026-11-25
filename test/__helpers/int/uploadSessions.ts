@@ -89,18 +89,31 @@ export const createUploadSessionHelpers = ({
   const putSegment = async ({
     bytes = fileBytes,
     request,
+    restClient,
     session,
   }: {
     bytes?: Buffer
     request: UploadSegmentRequest
+    /** Sends segment URLs on the Payload API (`/api/...`) through the in-process server. */
+    restClient?: RESTClient
     session: ClientUploadSession
   }) => {
     const segment = session.transfer.segments.find(({ number }) => number === request.number)!
-    const response = await fetch(request.url, {
+    const init = {
       body: new Uint8Array(bytes.subarray(segment.start, segment.end)),
       headers: request.headers,
       method: request.method,
-    })
+    }
+    const apiPath = request.url.startsWith('/api/')
+      ? (request.url.slice('/api'.length) as `/${string}`)
+      : undefined
+
+    const response =
+      apiPath && restClient
+        ? await (request.method === 'PUT'
+            ? restClient.PUT(apiPath, init)
+            : restClient.POST(apiPath, init))
+        : await fetch(request.url, init)
 
     expect(response.status).toBe(segmentUploadStatus)
   }
@@ -117,7 +130,9 @@ export const createUploadSessionHelpers = ({
     let { requests } = await getInstructions({ restClient, session })
 
     while (requests.length) {
-      await Promise.all(requests.map((request) => putSegment({ bytes, request, session })))
+      await Promise.all(
+        requests.map((request) => putSegment({ bytes, request, restClient, session })),
+      )
       ;({ requests } = await getInstructions({ restClient, session }))
     }
   }
@@ -186,7 +201,9 @@ export const createUploadSessionHelpers = ({
 
 /**
  * Runs the browser uploader against the test server: requests to `/api` go to the in-process
- * Payload handler and segment uploads go straight to storage. Restores `fetch` after.
+ * Payload handler and segment uploads go straight to storage, unless the adapter sends them to a
+ * Payload endpoint. `onStoragePut` is called for every segment that was uploaded. Restores
+ * `fetch` after.
  */
 export const withBrowserFetch = async <T>({
   onStoragePut,
@@ -202,22 +219,25 @@ export const withBrowserFetch = async <T>({
   globalThis.fetch = async (input, init = {}) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
 
+    let response: Response
+
     if (url.startsWith('/api/')) {
       const path = url.slice('/api'.length) as `/${string}`
       const { body, method = 'GET', signal } = init
 
       signal?.throwIfAborted()
 
-      return method === 'DELETE'
+      response = await (method === 'DELETE'
         ? restClient.DELETE(path)
         : method === 'GET'
           ? restClient.GET(path)
-          : restClient.POST(path, { body: body ?? undefined })
+          : restClient.POST(path, { body: body ?? undefined }))
+    } else {
+      response = await originalFetch(input, init)
     }
 
-    const response = await originalFetch(input, init)
-
-    if (init.method === 'PUT' && response.ok) {
+    // The uploader sends each segment as a slice of the file; session requests send JSON.
+    if (init.body instanceof Blob && response.ok) {
       onStoragePut(url)
     }
 

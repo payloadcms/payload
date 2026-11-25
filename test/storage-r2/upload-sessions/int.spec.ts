@@ -1,0 +1,389 @@
+/* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test", "test.options", "test.for", "test.each"] }] -- Tests use the shared fixture wrapper. */
+import type { ClientUploadSession, UploadInstructions, UploadSegmentRequest } from 'payload'
+
+import { randomBytes } from 'node:crypto'
+import { UPLOAD_STAGING_PREFIX, uploadSessionsCollectionSlug } from 'payload/internal'
+import { expect } from 'vitest'
+
+import type { RESTClient } from '../../__helpers/shared/RESTClient.js'
+
+/* eslint-disable payload/no-relative-monorepo-imports -- Exercise the real browser uploader, which is not exported. */
+import {
+  resumeUploadSession,
+  uploadWithSession,
+} from '../../../packages/ui/src/utilities/uploadWithSession.js'
+/* eslint-enable payload/no-relative-monorepo-imports */
+import { createUploadSessionHelpers, withBrowserFetch } from '../../__helpers/int/uploadSessions.js'
+import { test } from '../../__helpers/int/vitest.js'
+import { videosSlug } from '../shared.js'
+import { r2Environment } from './config.js'
+
+const sessionsPath = `/${uploadSessionsCollectionSlug}` as const
+
+// Three 5 MiB parts: 5 + 5 + 1.
+const fileBytes = randomBytes(11 * 1024 * 1024)
+
+const {
+  complete,
+  createBody,
+  createSession,
+  createWithFileReference,
+  getInstructions,
+  putSegment,
+  uploadAllSegments,
+} = createUploadSessionHelpers({ collectionSlug: videosSlug, fileBytes })
+
+const bucket = r2Environment.env.R2
+
+test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, () => {
+  test.beforeEach(async () => {
+    await clearBucket()
+  })
+
+  test.afterEach(async () => {
+    await clearBucket()
+  })
+
+  test.afterAll(async () => {
+    await r2Environment.dispose()
+  })
+
+  test('should upload a file in segments and create the document on completion', async ({
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+
+    expect(session.transfer.segments).toHaveLength(3)
+
+    await uploadAllSegments({ restClient, session })
+
+    const { doc, session: completedSession } = await complete({
+      data: { title: 'Trailer' },
+      restClient,
+      session,
+    })
+
+    expect(completedSession.status).toBe('completed')
+    expect(doc.filesize).toBe(fileBytes.length)
+
+    const download = await restClient.GET(`/${videosSlug}/file/${doc.filename}`)
+
+    expect(download.status).toBe(200)
+    expect(Buffer.from(await download.arrayBuffer()).equals(fileBytes)).toBe(true)
+
+    const [stored] = await listStoredKeys()
+
+    expect((await bucket.head(stored!))?.httpMetadata?.contentType).toBe('video/mp4')
+  })
+
+  test('should only return missing segments after an interruption', async ({ restClient }) => {
+    const session = await createSession({ restClient })
+    const { requests } = await getInstructions({ restClient, session })
+
+    await putSegment({ request: requests[0]!, restClient, session })
+
+    const resumed = await getInstructions({ restClient, session })
+
+    expect(resumed.session.completedSegments).toEqual([1])
+    expect(resumed.requests.map(({ number }) => number)).toEqual([2, 3])
+  })
+
+  test('should complete with a segment sent again after its response was lost', async ({
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+    const { requests } = await getInstructions({ restClient, session })
+
+    // R2 gives the part a new ETag, which the marker must follow for completion to succeed.
+    await putSegment({ request: requests[0]!, restClient, session })
+    await putSegment({ request: requests[0]!, restClient, session })
+    await uploadAllSegments({ restClient, session })
+
+    const { doc } = await complete({ data: { title: 'Sent twice' }, restClient, session })
+
+    expect(doc.filesize).toBe(fileBytes.length)
+  })
+
+  test('should send segments to the R2 endpoint and remove their markers on completion', async ({
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+    const { requests } = await getInstructions({ restClient, session })
+
+    for (const request of requests) {
+      expect(request).toMatchObject({ method: 'POST' })
+      expect(request.url).toMatch(/^\/api\/storage-r2-multi-part-upload\?uploadSessionSegment=/)
+    }
+
+    await uploadAllSegments({ restClient, session })
+
+    expect(await listMarkerKeys()).toHaveLength(3)
+
+    await complete({ data: { title: 'Markers' }, restClient, session })
+
+    expect(await listMarkerKeys()).toHaveLength(0)
+    expect(await listStoredKeys()).toHaveLength(1)
+  })
+
+  test('should refuse a segment URL that was changed', async ({ restClient }) => {
+    const session = await createSession({ restClient })
+    const { requests } = await getInstructions({ restClient, session })
+    const url = new URL(requests[0]!.url, 'http://localhost')
+    const [encodedToken, signature] = url.searchParams.get('uploadSessionSegment')!.split('.')
+    const otherPart = Buffer.from(
+      JSON.stringify({
+        ...JSON.parse(Buffer.from(encodedToken!, 'base64url').toString()),
+        number: 2,
+      }),
+    ).toString('base64url')
+
+    url.searchParams.set('uploadSessionSegment', `${otherPart}.${signature}`)
+
+    const response = await sendSegment({
+      request: { ...requests[0]!, url: `${url.pathname}${url.search}` },
+      restClient,
+      session,
+    })
+
+    expect(response.status).toBe(403)
+    expect(await listMarkerKeys()).toHaveLength(0)
+  })
+
+  test('should refuse a segment whose size differs from the plan', async ({ restClient }) => {
+    const session = await createSession({ restClient })
+    const { requests } = await getInstructions({ restClient, session })
+
+    const response = await sendSegment({
+      bytes: fileBytes.subarray(0, 1024),
+      request: requests[0]!,
+      restClient,
+      session,
+    })
+
+    expect(response.status).toBe(400)
+    expect(await listMarkerKeys()).toHaveLength(0)
+  })
+
+  test('should finish a completion retried after R2 completed the multipart upload', async ({
+    payload,
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+
+    await uploadAllSegments({ restClient, session })
+
+    // Simulate a completion that R2 finished but whose response was lost before core recorded it.
+    const { storage } = (await payload.db.findOne({
+      collection: uploadSessionsCollectionSlug,
+      where: { id: { equals: session.id } },
+    })) as unknown as {
+      storage: { object: { storageFilePath: string }; providerState: { uploadId: string } }
+    }
+    const { objects } = (await bucket.list({
+      include: ['customMetadata'],
+      prefix: UPLOAD_STAGING_PREFIX,
+    })) as { objects: { customMetadata: { etag: string }; key: string }[] }
+
+    await bucket
+      .resumeMultipartUpload(storage.object.storageFilePath, storage.providerState.uploadId)
+      .complete(
+        objects.map(({ customMetadata, key }) => ({
+          etag: customMetadata.etag,
+          partNumber: Number(key.slice(-5)),
+        })),
+      )
+
+    const { doc } = await complete({ data: { title: 'Completed earlier' }, restClient, session })
+
+    expect(doc.filesize).toBe(fileBytes.length)
+    expect(await listMarkerKeys()).toHaveLength(0)
+  })
+
+  test('should return a file reference that a normal create request can claim', async ({
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+
+    await uploadAllSegments({ restClient, session })
+
+    const response = await restClient.POST(`${sessionsPath}/${session.id}/storage`)
+
+    expect(response.status).toBe(200)
+
+    const { file } = (await response.json()) as { file: UploadInstructions['file'] }
+    const created = await createWithFileReference({ file, restClient, title: 'Form save' })
+
+    expect(created.status).toBe(201)
+  })
+
+  test('should resume a browser upload without resending confirmed segments', async ({
+    restClient,
+  }) => {
+    const file = new File([fileBytes], 'browser.mp4', {
+      type: 'video/mp4',
+      lastModified: 1_700_000_000_000,
+    })
+    const controller = new AbortController()
+    const storagePuts: string[] = []
+
+    await withBrowserFetch({
+      onStoragePut: (url) => {
+        storagePuts.push(url)
+
+        // Simulate the tab going away after the first segments reach storage.
+        if (storagePuts.length === 2) {
+          controller.abort()
+        }
+      },
+      restClient,
+      run: async () => {
+        await expect(
+          uploadWithSession({
+            apiRoute: '/api',
+            collectionSlug: videosSlug,
+            file,
+            retries: 0,
+            serverURL: '',
+            signal: controller.signal,
+          }),
+        ).rejects.toThrow()
+      },
+    })
+
+    const { docs } = (await restClient.GET(sessionsPath).then((res) => res.json())) as {
+      docs: ClientUploadSession[]
+    }
+    const interrupted = docs[0]!
+    const resumedPuts: string[] = []
+
+    const uploadedFile = await withBrowserFetch({
+      onStoragePut: (url) => resumedPuts.push(url),
+      restClient,
+      run: () =>
+        resumeUploadSession({ apiRoute: '/api', file, serverURL: '', session: interrupted }),
+    })
+
+    expect(resumedPuts.length).toBeLessThan(interrupted.transfer.segments.length)
+
+    const response = await createWithFileReference({
+      file: uploadedFile,
+      restClient,
+      title: 'Resumed',
+    })
+
+    expect(response.status).toBe(201)
+  })
+
+  test('should replace the file of an existing document', async ({ restClient }) => {
+    const original = await createSession({ restClient })
+
+    await uploadAllSegments({ restClient, session: original })
+
+    const { doc: originalDoc } = await complete({
+      data: { title: 'Original' },
+      restClient,
+      session: original,
+    })
+
+    const replacement = await createSession({
+      operation: 'update',
+      restClient,
+      targetID: String(originalDoc.id),
+    })
+
+    // Same size, so the frozen segment plan matches, but different bytes.
+    const replacementBytes = randomBytes(fileBytes.length)
+
+    await uploadAllSegments({ bytes: replacementBytes, restClient, session: replacement })
+
+    const { doc } = await complete({ data: {}, restClient, session: replacement })
+
+    expect(doc.id).toBe(originalDoc.id)
+    expect(doc.title).toBe('Original')
+
+    const download = await restClient.GET(`/${videosSlug}/file/${doc.filename}`)
+
+    expect(Buffer.from(await download.arrayBuffer()).equals(replacementBytes)).toBe(true)
+  })
+
+  test('should abort the upload and remove its markers when the session is cancelled', async ({
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+    const { requests } = await getInstructions({ restClient, session })
+
+    await putSegment({ request: requests[0]!, restClient, session })
+
+    expect(await listMarkerKeys()).toHaveLength(1)
+
+    const cancelled = (await restClient
+      .DELETE(`${sessionsPath}/${session.id}`)
+      .then((res) => res.json())) as ClientUploadSession
+
+    expect(cancelled.status).toBe('cancelled')
+    expect(await listMarkerKeys()).toHaveLength(0)
+    expect(await listStoredKeys()).toHaveLength(0)
+  })
+
+  test('should refuse a session denied by the adapter clientUploads access rule', async ({
+    restClient,
+  }) => {
+    const response = await restClient.POST(sessionsPath, {
+      body: JSON.stringify(createBody({})),
+      headers: { 'x-disallow-access': 'true' },
+    })
+
+    expect(response.status).toBe(403)
+  })
+})
+
+/** Sends one segment and returns the response, for tests that expect a refusal. */
+const sendSegment = ({
+  bytes,
+  request,
+  restClient,
+  session,
+}: {
+  bytes?: Buffer
+  request: UploadSegmentRequest
+  restClient: RESTClient
+  session: ClientUploadSession
+}) => {
+  const segment = session.transfer.segments.find(({ number }) => number === request.number)!
+
+  return restClient.POST(request.url.slice('/api'.length) as `/${string}`, {
+    body: new Uint8Array(bytes ?? fileBytes.subarray(segment.start, segment.end)),
+    headers: request.headers,
+  })
+}
+
+const listKeys = async ({ prefix }: { prefix?: string } = {}): Promise<string[]> => {
+  const keys: string[] = []
+  let cursor: string | undefined
+
+  do {
+    const page = (await bucket.list({ cursor, prefix })) as {
+      cursor?: string
+      objects: { key: string }[]
+      truncated: boolean
+    }
+
+    keys.push(...page.objects.map(({ key }) => key))
+    cursor = page.truncated ? page.cursor : undefined
+  } while (cursor)
+
+  return keys
+}
+
+const listMarkerKeys = () => listKeys({ prefix: UPLOAD_STAGING_PREFIX })
+
+const listStoredKeys = async () =>
+  (await listKeys()).filter((key) => !key.startsWith(UPLOAD_STAGING_PREFIX))
+
+const clearBucket = async () => {
+  const keys = await listKeys()
+
+  if (keys.length) {
+    await bucket.delete(keys)
+  }
+}
