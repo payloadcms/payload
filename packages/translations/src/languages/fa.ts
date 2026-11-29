@@ -634,6 +634,7 @@ export const faTranslations: DefaultTranslationsObject = {
     addFile: 'افزودن فایل',
     addFiles: 'افزودن فایل‌ها',
     bulkUpload: 'آپلود گروهی',
+    cancelUpload: 'لغو بارگذاری',
     copyLinkToFile: 'کپی پیوند به فایل',
     copyURL: 'کپی URL',
     crop: 'برش',
@@ -655,6 +656,7 @@ export const faTranslations: DefaultTranslationsObject = {
     fileSize: 'حجم فایل',
     filesToUpload: 'فایل‌ها برای آپلود',
     fileToUpload: 'فایل برای آپلود',
+    finishSaving: 'پایان ذخیره‌سازی',
     focalPoint: 'نقطه کانونی',
     focalPointDescription: 'نقطه کانونی را مستقیماً روی تصویر بکشید یا مقادیر زیر را تنظیم کنید.',
     fromURL: 'بارگذاری فایل از طریق نشانی اینترنتی',
@@ -668,12 +670,26 @@ export const faTranslations: DefaultTranslationsObject = {
     previewSizes: 'اندازه‌های پیش‌نمایش',
     renameFile: 'تغییر نام فایل',
     replaceFile: 'جایگزینی فایل',
+    resumingFile: 'در حال ازسرگیری {{filename}}',
+    savingInBackground: 'بارگذاری در پس‌زمینه تمام می‌شود و سپس سند ذخیره خواهد شد.',
     selectCollectionToBrowse: 'یک مجموعه را برای مرور انتخاب کنید',
     selectFile: 'انتخاب فایل',
     setCropArea: 'تنظیم ناحیه برش',
     setFocalPoint: 'تنظیم نقطه کانونی',
     sizes: 'اندازه‌ها',
     sizesFor: 'اندازه‌ها برای {{label}}',
+    uploadFileMismatch: 'فایل انتخاب‌شده با بارگذاری قطع‌شده مطابقت ندارد.',
+    uploadingFile: 'در حال بارگذاری {{filename}}',
+    uploadingFileProgress: 'در حال بارگذاری {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'یک بارگذاری هنوز در حال انجام است. خروج در این لحظه آن را قطع می‌کند.',
+    uploadInterrupted: 'بارگذاری {{filename}} قطع شد.',
+    uploadInterruptedWillSave: 'بارگذاری {{filename}} قطع شد. سند پس از پایان آن ذخیره خواهد شد.',
+    uploadReadyToFinishSaving:
+      'بارگذاری {{filename}} تمام شد. برای پایان ذخیره‌سازی، فرم را باز کنید.',
+    uploadSavedInBackground: 'بارگذاری تمام شد و سند ذخیره شد.',
+    uploadStorageRejectedSegments:
+      'فضای ذخیره‌سازی هیچ بخشی از بارگذاری را نپذیرفت. سیاست CORS باکت را بررسی کنید.',
     width: 'عرض',
   },
   validation: {
@@ -708,6 +724,10 @@ export const faTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'آیا از انتشار تمام {{label}} انتخاب شده مطمئن هستید؟',
     aboutToRestore:
       'شما در حال بازگردانی این {{label}} به نسخه‌ای هستید که در تاریخ {{versionDate}} ذخیره شده است. آیا ادامه می‌دهید؟',
+    aboutToRestoreAsDraft:
+      'محتوای {{versionDate}} را به‌صورت پیش‌نویس بازیابی کنید. محتوای منتشرشده تا زمانی که از ویرایشگر منتشر نکنید، بدون تغییر باقی می‌ماند.',
+    aboutToRestoreAsDraftAllLocales:
+      'محتوای {{versionDate}} را در همه زبان‌ها به‌صورت پیش‌نویس بازیابی کنید. محتوای منتشرشده تا زمانی که از ویرایشگر منتشر نکنید، بدون تغییر باقی می‌ماند.',
     aboutToRestoreGlobal:
       'شما در حال بازگردانی {{label}} به نسخه مربوط به تاریخ {{versionDate}} هستید. آیا ادامه می‌دهید؟',
     aboutToRevertToPublished:

@@ -29,7 +29,6 @@ import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { assertToastErrors } from '../__helpers/shared/assertToastErrors.js'
 import { reInitializeDB } from '../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../__helpers/shared/rest.js'
 import { startTestFileServer } from '../__helpers/shared/startTestFileServer.js'
 import { ensureCompilationIsDone } from '../__setup/e2e/ensureCompilationIsDone.js'
 import { initPage } from '../__setup/e2e/initPage.js'
@@ -92,7 +91,6 @@ const adminThumbnailFunctionSrcPattern = new RegExp(
 const { afterAll, afterEach, beforeAll, beforeEach, describe } = test
 
 let payload: PayloadTestSDK<Config>
-let client: RESTClient
 let serverURL: string
 let mediaURL: AdminUrlUtil
 let animatedTypeMediaURL: AdminUrlUtil
@@ -202,19 +200,13 @@ describe('Uploads', () => {
       serverURL,
     })
 
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: 'users', serverURL })
-    await client.login()
-
     await ensureCompilationIsDone({ page, serverURL })
   })
 
   test('should show upload filename in upload collection list', async () => {
     await page.goto(mediaURL.list)
     const audioUpload = page.locator('tbody .cell-filename', {
-      hasText: exactText('audio-original.mp3'),
+      hasText: exactText('audio.mp3'),
     })
     await expect(audioUpload).toBeVisible()
 
@@ -242,7 +234,7 @@ describe('Uploads', () => {
       shouldCloseListColumns: true,
     })
 
-    const row = page.locator('tbody tr', { hasText: 'size-test-original.txt' })
+    const row = page.locator('tbody tr', { hasText: 'size-test.txt' })
 
     await expect(row.locator('.cell-filesize')).toHaveText('1.5KB')
   })
@@ -836,12 +828,12 @@ describe('Uploads', () => {
     // The per-size detail is no longer surfaced in the doc edit UI; verify the generated size
     // filename via the API instead.
     const mediaID = page.url().split('/').pop()
-    const { doc } = await client.findByID({
-      id: mediaID as number | string,
-      slug: animatedTypeMedia,
-      auth: true,
+    const doc = await payload.findByID({
+      collection: animatedTypeMedia,
+      id: mediaID as string,
+      overrideAccess: true,
     })
-    expect(doc.variants.squareSmall.filename).toMatch(/480x480\.webp$/)
+    expect(doc.variants?.squareSmall?.filename).toMatch(/480x480\.webp$/)
   })
 
   test('should show resized images', async () => {
@@ -920,12 +912,12 @@ describe('Uploads', () => {
     // The per-size detail is no longer surfaced in the doc edit UI; verify the custom generated
     // size filename via the API instead.
     const mediaID = page.url().split('/').pop()
-    const { doc } = await client.findByID({
-      id: mediaID as number | string,
-      slug: customFileNameMediaSlug,
-      auth: true,
+    const doc = await payload.findByID({
+      collection: customFileNameMediaSlug,
+      id: mediaID as string,
+      overrideAccess: true,
     })
-    expect(doc.variants.custom.filename).toBe('custom-500x500.png')
+    expect(doc.variants?.custom?.filename).toBe('custom-500x500.png')
   })
 
   test('should show draft uploads in the relation list', async () => {
@@ -1081,10 +1073,10 @@ describe('Uploads', () => {
     await wait(1000)
 
     const mediaID = page.url().split('/').pop()
-    const { doc: mediaDoc } = await client.findByID({
+    const mediaDoc = await payload.findByID({
+      collection: adminUploadControlSlug,
       id: mediaID as string,
-      slug: adminUploadControlSlug,
-      auth: true,
+      overrideAccess: true,
     })
     await expect
       .poll(() => mediaDoc.filename, { timeout: POLL_TOPASS_TIMEOUT })
@@ -1103,10 +1095,10 @@ describe('Uploads', () => {
     await wait(1000)
 
     const mediaID = page.url().split('/').pop()
-    const { doc: mediaDoc } = await client.findByID({
+    const mediaDoc = await payload.findByID({
+      collection: adminUploadControlSlug,
       id: mediaID as string,
-      slug: adminUploadControlSlug,
-      auth: true,
+      overrideAccess: true,
     })
     await expect
       .poll(() => mediaDoc.filename, { timeout: POLL_TOPASS_TIMEOUT })
@@ -1242,10 +1234,10 @@ describe('Uploads', () => {
 
     const imageID = page.url().split('/').pop()
 
-    const { doc: uploadedImage } = await client.findByID({
-      id: imageID as number | string,
-      slug: mediaSlug,
-      auth: true,
+    const uploadedImage = await payload.findByID({
+      collection: mediaSlug,
+      id: imageID as string,
+      overrideAccess: true,
     })
 
     expect(uploadedImage.mimeType).toEqual('image/png')
@@ -1259,17 +1251,17 @@ describe('Uploads', () => {
 
     const mediaID = page.url().split('/').pop()
 
-    const { doc: mediaDoc } = await client.findByID({
-      id: mediaID as number | string,
-      slug: withMetadataSlug,
-      auth: true,
+    const mediaDoc = await payload.findByID({
+      collection: withMetadataSlug,
+      id: mediaID as string,
+      overrideAccess: true,
     })
 
     // EXIF plus the compact sRGB ICC profile embedded by sharp >= 0.33 (libvips 8.15+)
     const acceptableFileSizes = [2989]
 
     await expect
-      .poll(() => acceptableFileSizes.includes(mediaDoc.variants.sizeOne.filesize))
+      .poll(() => acceptableFileSizes.some((size) => size === mediaDoc.variants?.sizeOne?.filesize))
       .toBe(true)
   })
 
@@ -1281,16 +1273,16 @@ describe('Uploads', () => {
 
     const mediaID = page.url().split('/').pop()
 
-    const { doc: mediaDoc } = await client.findByID({
-      id: mediaID as number | string,
-      slug: withoutMetadataSlug,
-      auth: true,
+    const mediaDoc = await payload.findByID({
+      collection: withoutMetadataSlug,
+      id: mediaID as string,
+      overrideAccess: true,
     })
 
     const acceptableFileSizes = [2424, 2445]
 
     await expect
-      .poll(() => acceptableFileSizes.includes(mediaDoc.variants.sizeTwo.filesize))
+      .poll(() => acceptableFileSizes.some((size) => size === mediaDoc.variants?.sizeTwo?.filesize))
       .toBe(true)
   })
 
@@ -1302,17 +1294,21 @@ describe('Uploads', () => {
 
     const jpegMediaID = page.url().split('/').pop()
 
-    const { doc: jpegMediaDoc } = await client.findByID({
-      id: jpegMediaID as number | string,
-      slug: withOnlyJPEGMetadataSlug,
-      auth: true,
+    const jpegMediaDoc = await payload.findByID({
+      collection: withOnlyJPEGMetadataSlug,
+      id: jpegMediaID as string,
+      overrideAccess: true,
     })
 
     const acceptableFileSizesForJPEG = [3112]
 
     // without metadata appended, the jpeg image filesize would be 2424
     await expect
-      .poll(() => acceptableFileSizesForJPEG.includes(jpegMediaDoc.variants.sizeThree.filesize))
+      .poll(() =>
+        acceptableFileSizesForJPEG.some(
+          (size) => size === jpegMediaDoc.variants?.sizeThree?.filesize,
+        ),
+      )
       .toBe(true)
 
     await gotoAndWaitForForm(page, withOnlyJPEGMetadataURL.create)
@@ -1322,14 +1318,14 @@ describe('Uploads', () => {
 
     const webpMediaID = page.url().split('/').pop()
 
-    const { doc: webpMediaDoc } = await client.findByID({
-      id: webpMediaID as number | string,
-      slug: withOnlyJPEGMetadataSlug,
-      auth: true,
+    const webpMediaDoc = await payload.findByID({
+      collection: withOnlyJPEGMetadataSlug,
+      id: webpMediaID as string,
+      overrideAccess: true,
     })
 
     // With metadata, the animated image filesize would be 218762
-    await expect.poll(() => webpMediaDoc.variants.sizeThree.filesize).toBe(211638)
+    await expect.poll(() => webpMediaDoc.variants?.sizeThree?.filesize).toBe(211638)
   })
 
   test('should show custom upload component', async () => {
@@ -1378,7 +1374,7 @@ describe('Uploads', () => {
     // Ensure the URL ends correctly
     await expect
       .poll(() => href)
-      .toMatch(/\/api\/admin-thumbnail-size\/file\/test-image-original(-\d+)?\.png$/i)
+      .toMatch(/\/api\/admin-thumbnail-size\/file\/test-image(-\d+)?\.png$/i)
 
     // Ensure no "-100x100" or any similar suffix
     await expect.poll(() => !/-\d+x\d+\.png$/.test(href!)).toBe(true)
@@ -1420,7 +1416,7 @@ describe('Uploads', () => {
       .locator('#field-hasManyThumbnailUpload .upload--has-many__dragItem a')
       .getAttribute('href')
 
-    expect(href).toMatch(/\/api\/admin-thumbnail-size\/file\/test-image-original(-\d+)?\.png$/i)
+    expect(href).toMatch(/\/api\/admin-thumbnail-size\/file\/test-image(-\d+)?\.png$/i)
     expect(href).not.toMatch(/-\d+x\d+\.png$/)
   })
 
@@ -2436,16 +2432,16 @@ describe('Uploads', () => {
       await createFocalCrop(page, 'top-left') // red square
       const redSquareMediaID = page.url().split('/').pop() // get the ID of the doc
 
-      const { doc: greenDoc } = await client.findByID({
-        id: greenSquareMediaID as number | string,
-        slug: mediaSlug,
-        auth: true,
+      const greenDoc = await payload.findByID({
+        collection: mediaSlug,
+        id: greenSquareMediaID as string,
+        overrideAccess: true,
       })
 
-      const { doc: redDoc } = await client.findByID({
-        id: redSquareMediaID as number | string,
-        slug: mediaSlug,
-        auth: true,
+      const redDoc = await payload.findByID({
+        collection: mediaSlug,
+        id: redSquareMediaID as string,
+        overrideAccess: true,
       })
 
       // green and red squares should have different sizes (colors make the difference)
@@ -2474,14 +2470,14 @@ describe('Uploads', () => {
       await updateFocalPosition(page) // red square
       const redSquareMediaID = page.url().split('/').pop() // get the ID of the doc
 
-      const { doc: redDoc } = await client.findByID({
-        id: redSquareMediaID as number | string,
-        slug: focalOnlySlug,
-        auth: true,
+      const redDoc = await payload.findByID({
+        collection: focalOnlySlug,
+        id: redSquareMediaID as string,
+        overrideAccess: true,
       })
 
       // without focal point update this generated size was equal to 1736
-      await expect.poll(() => redDoc.variants.focalTest.filesize).toBe(1586)
+      await expect.poll(() => redDoc.variants?.focalTest?.filesize).toBe(1586)
     })
 
     test('should resize image after crop if resizeOptions defined', async () => {
@@ -2535,6 +2531,38 @@ describe('Uploads', () => {
       // Increment back to original using arrow up
       await heightInput.press('ArrowUp')
       await expect(heightInput).toHaveValue('800')
+    })
+
+    test('should save the admin crop and clear it when the file is replaced', async () => {
+      await gotoAndWaitForForm(page, mediaURL.create)
+      await page.setInputFiles('input[type="file"]', path.join(dirname, 'test-image.jpg'))
+      await saveDocAndAssert(page)
+
+      await page.locator('button[aria-label="Edit Image"]').click()
+      await page.locator('input[name="cropWidth"]').fill('400')
+      await page.locator('input[name="cropHeight"]').fill('600')
+      await page.locator('button:has-text("Apply Changes")').click()
+      await saveDocAndAssert(page)
+
+      const id = page.url().split('/').pop()!
+      const cropped = await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })
+
+      expect(cropped._transforms?.crop).toMatchObject({ height: 600, width: 400 })
+
+      await page.locator('.file-toolbar__filename-btn').click()
+      await page.locator('.popup-button-list__button', { hasText: 'Replace file' }).click()
+      await page.setInputFiles('.file-manager input[type="file"]', path.join(dirname, 'small.png'))
+      await saveDocAndAssert(page)
+
+      const replaced = await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })
+
+      expect(replaced._transforms).toBeNull()
+
+      // The editor stays open in the page across the replace, so it must not keep the old crop.
+      await page.locator('button[aria-label="Edit Image"]').click()
+
+      await expect(page.locator('input[name="cropWidth"]')).toHaveValue('320')
+      await expect(page.locator('input[name="cropHeight"]')).toHaveValue('80')
     })
   })
 
@@ -2633,7 +2661,7 @@ describe('Uploads', () => {
       const thumbnail = page.locator('#field-withinRange div.thumbnail > img')
       await expect(thumbnail).toHaveAttribute(
         'src',
-        /\/api\/enlarge\/file\/test-image-original-180x50\.jpg(\?.*)?$/,
+        /\/api\/enlarge\/file\/test-image-180x50\.jpg(\?.*)?$/,
       )
     })
 
@@ -2645,7 +2673,7 @@ describe('Uploads', () => {
       const thumbnail = page.locator('#field-nextSmallestOutOfRange div.thumbnail > img')
       await expect(thumbnail).toHaveAttribute(
         'src',
-        /\/api\/focal-only\/file\/test-image-original-400x300\.jpg(\?.*)?$/,
+        /\/api\/focal-only\/file\/test-image-400x300\.jpg(\?.*)?$/,
       )
     })
 
@@ -2655,10 +2683,7 @@ describe('Uploads', () => {
       await page.setInputFiles('input[type="file"]', path.join(dirname, 'small.png'))
       await page.locator('dialog button#action-save').click()
       const thumbnail = page.locator('#field-original div.thumbnail > img')
-      await expect(thumbnail).toHaveAttribute(
-        'src',
-        /\/api\/focal-only\/file\/small-original\.png(\?.*)?$/,
-      )
+      await expect(thumbnail).toHaveAttribute('src', /\/api\/focal-only\/file\/small\.png(\?.*)?$/)
     })
   })
 
@@ -2666,11 +2691,11 @@ describe('Uploads', () => {
     await page.goto(listViewPreviewURL.list)
     const firstRow = page.locator('.row-1')
 
-    const imageUploadCell = firstRow.locator('.cell-imageUpload .relationship-cell')
-    await expect(imageUploadCell).toHaveText('<No Image Upload>')
+    const imageUploadCell = firstRow.locator('.cell-imageUpload')
+    await expect(imageUploadCell).toHaveAccessibleName('No Image Upload')
 
-    const imageRelationshipCell = firstRow.locator('.cell-imageRelationship .relationship-cell')
-    await expect(imageRelationshipCell).toHaveText('<No Image Relationship>')
+    const imageRelationshipCell = firstRow.locator('.cell-imageRelationship')
+    await expect(imageRelationshipCell).toHaveAccessibleName('No Image Relationship')
 
     // Navigate to page 2 using the right arrow
     const nextPageButton = page.locator('.clickable-arrow--right')
@@ -2679,15 +2704,15 @@ describe('Uploads', () => {
 
     const imageUploadImg = imageUploadCell.locator('.thumbnail')
     await expect(imageUploadImg).toBeVisible()
-    await expect(imageRelationshipCell).toHaveText('image-original.png')
+    await expect(imageRelationshipCell).toHaveText('image.png')
 
     // Navigate back to page 1 using the left arrow
     const prevPageButton = page.locator('.clickable-arrow--left')
     await expect(prevPageButton).toBeVisible()
     await prevPageButton.click()
 
-    await expect(imageUploadCell).toHaveText('<No Image Upload>')
-    await expect(imageRelationshipCell).toHaveText('<No Image Relationship>')
+    await expect(imageUploadCell).toHaveAccessibleName('No Image Upload')
+    await expect(imageRelationshipCell).toHaveAccessibleName('No Image Relationship')
   })
 
   test('should respect Sharp constructorOptions', async () => {
@@ -2716,7 +2741,7 @@ describe('Uploads', () => {
     await page.setInputFiles('input[type="file"]', path.resolve(dirname, './test-image.png'))
     await saveDocAndAssert(page)
     const imageID = page.url().split('/').pop()!
-    const { doc } = await client.findByID({ id: imageID, slug: mediaSlug, auth: true })
+    const doc = await payload.findByID({ collection: mediaSlug, id: imageID, overrideAccess: true })
     const filename = doc.filename as string
     const filePath = path.resolve(dirname, 'media', filename)
     const before = statSync(filePath)
@@ -2758,7 +2783,7 @@ describe('Uploads', () => {
         overrideAccess: true,
       })
     ).docs[0]?.filename
-    expect(filenameFromAPI).toBe('test-image-original.jpg')
+    expect(filenameFromAPI).toBe('test-image.jpg')
   })
 
   test('should not show image sizes in column selector in list view if imageSize has admin.disableListColumn true', async () => {

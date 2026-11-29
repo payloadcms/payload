@@ -629,6 +629,7 @@ export const arTranslations: DefaultTranslationsObject = {
     addFile: 'إضافة ملف',
     addFiles: 'أضف ملفات',
     bulkUpload: 'تحميل بالجملة',
+    cancelUpload: 'إلغاء الرفع',
     copyLinkToFile: 'نسخ الرابط إلى الملف',
     copyURL: 'نسخ عنوان URL',
     crop: 'محصول',
@@ -649,6 +650,7 @@ export const arTranslations: DefaultTranslationsObject = {
     fileSize: 'حجم الملفّ',
     filesToUpload: 'ملفات للتحميل',
     fileToUpload: 'ملف للتحميل',
+    finishSaving: 'إنهاء الحفظ',
     focalPoint: 'نقطة التركيز',
     focalPointDescription: 'اسحب النقطة المركزية مباشرة على المعاينة أو قم بضبط القيم أدناه.',
     fromURL: 'تحميل ملف من عنوان URL',
@@ -662,12 +664,24 @@ export const arTranslations: DefaultTranslationsObject = {
     previewSizes: 'أحجام المعاينة',
     renameFile: 'إعادة تسمية الملف',
     replaceFile: 'استبدل الملف',
+    resumingFile: 'جارٍ استئناف {{filename}}',
+    savingInBackground: 'سيكتمل الرفع في الخلفية وسيُحفظ المستند حينها.',
     selectCollectionToBrowse: 'حدّد مجموعة لاستعراضها',
     selectFile: 'اختر ملفّ',
     setCropArea: 'حدد منطقة القص',
     setFocalPoint: 'حدد النقطة البؤرية',
     sizes: 'الاحجام',
     sizesFor: 'أحجام لـ {{label}}',
+    uploadFileMismatch: 'الملف المحدد لا يطابق الرفع الذي تمت مقاطعته.',
+    uploadingFile: 'جارٍ رفع {{filename}}',
+    uploadingFileProgress: 'جارٍ رفع {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning: 'لا يزال هناك رفع قيد التقدم. المغادرة الآن ستقاطعه.',
+    uploadInterrupted: 'تمت مقاطعة رفع {{filename}}.',
+    uploadInterruptedWillSave: 'تمت مقاطعة رفع {{filename}}. سيُحفظ المستند عند اكتمال الرفع.',
+    uploadReadyToFinishSaving: 'اكتمل رفع {{filename}}. افتح النموذج لإنهاء الحفظ.',
+    uploadSavedInBackground: 'اكتمل الرفع وتم حفظ المستند.',
+    uploadStorageRejectedSegments:
+      'لم يقبل التخزين أي أجزاء من الرفع. تحقق من سياسة CORS الخاصة بالحاوية.',
     width: 'العرض',
   },
   validation: {
@@ -702,6 +716,10 @@ export const arTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'أنت على وشك نشر كلّ {{label}} في التّحديد. هل أنت متأكّد؟',
     aboutToRestore:
       'أنت على وشك استرجاع هذا المستند {{label}} إلى الحالة التّي كان عليها في {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'استعد المحتوى من {{versionDate}} كمسودة. سيبقى المحتوى المنشور دون تغيير حتى تنشر من المحرر.',
+    aboutToRestoreAsDraftAllLocales:
+      'استعد المحتوى من {{versionDate}} كمسودة بجميع اللغات. سيبقى المحتوى المنشور دون تغيير حتى تنشر من المحرر.',
     aboutToRestoreGlobal:
       'أنت على وشك استرجاع الاعداد العامّ {{label}} إلى الحالة التي كان عليها في {{versionDate}}.',
     aboutToRevertToPublished: 'أنت على وشك إعادة هذا المستند إلى حالته المنشورة. هل أنت متأكّد؟',
