@@ -1,12 +1,7 @@
 import type { PayloadRequest } from 'payload'
 
 import { randomUUID } from 'node:crypto'
-import {
-  createClientUploadReceipt,
-  getOriginalFilename,
-  getSafeFileName,
-  incrementName,
-} from 'payload/internal'
+import { createClientUploadReceipt, getSafeFileName } from 'payload/internal'
 import { getSanitizedUploadFilename } from 'payload/shared'
 
 import type { UploadReference } from '../types.js'
@@ -66,21 +61,12 @@ export async function resolveSignedURLKey({
   const isFilenameUniquePerPrefix =
     typeof uploadConfig === 'object' && uploadConfig.filenameCompoundIndex?.includes('prefix')
 
-  // The document stores the -original name, so check collisions against that name.
-  let sanitizedFilename = getSanitizedUploadFilename(filename)
-  let originalFilename = getOriginalFilename({ filename: sanitizedFilename })
-
-  while (
-    (await getSafeFileName({
-      collectionSlug,
-      desiredFilename: originalFilename,
-      prefix: isFilenameUniquePerPrefix ? sanitizedDocPrefix : undefined,
-      req,
-    })) !== originalFilename
-  ) {
-    sanitizedFilename = incrementName(sanitizedFilename)
-    originalFilename = getOriginalFilename({ filename: sanitizedFilename })
-  }
+  const sanitizedFilename = await getSafeFileName({
+    collectionSlug,
+    desiredFilename: getSanitizedUploadFilename(filename),
+    prefix: isFilenameUniquePerPrefix ? sanitizedDocPrefix : undefined,
+    req,
+  })
 
   const _objectKey = randomUUID()
   // Per-upload segment lives in the key; it is persisted in `_objectKey`, keeping `prefix` semantic.
@@ -89,7 +75,7 @@ export async function resolveSignedURLKey({
   const { storageFilePath } = buildUploadStoragePathData({
     collectionPrefix,
     docPrefix: keyedDocPrefix,
-    filename: originalFilename,
+    filename: sanitizedFilename,
     useCompositePrefixes,
   })
 
