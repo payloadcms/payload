@@ -266,10 +266,9 @@ export const Auth: React.FC<Props> = (props) => {
                         maxLength:
                           passwordField?.type === 'text' &&
                           typeof passwordField.maxLength === 'number'
-                            ? Math.min(
-                                passwordField.maxLength,
-                                defaultMaxTextLength ?? passwordField.maxLength,
-                              )
+                            ? defaultMaxTextLength
+                              ? Math.min(passwordField.maxLength, defaultMaxTextLength)
+                              : passwordField.maxLength
                             : undefined,
                         minLength:
                           passwordField?.type === 'text' &&
