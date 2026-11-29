@@ -501,6 +501,35 @@ describe('getFileFromUploadInstructions', () => {
   })
 
   it.for([
+    { name: 'filenameCompoundIndex includes prefix', compound: ['filename', 'prefix'], ok: true },
+    { name: 'filenameCompoundIndex is not set', compound: undefined, ok: false },
+  ])(
+    'should handle a filename that exists under another prefix when $name',
+    async ({ compound, ok }) => {
+      const handler = vi.fn(
+        async () =>
+          new Response(Buffer.alloc(18), { headers: { 'Content-Length': '18' }, status: 200 }),
+      )
+      const req = createReq([handler], { filenameCompoundIndex: compound })
+      // Only a doc under media/site-a holds logo.png, so a prefix-scoped lookup finds nothing.
+      vi.mocked(req.payload.db.findOne).mockImplementation((async ({ where }: any) =>
+        where.and ? null : { id: 1 }) as any)
+      const file = createUploadReferenceFile({
+        filename: 'logo.png',
+        mimeType: 'image/png',
+        uploadReference: { prefix: 'media/site-b' },
+      })
+      const result = getFileFromUploadInstructions({ collectionSlug: 'media', file, req })
+
+      if (ok) {
+        await expect(result).resolves.toBeDefined()
+      } else {
+        await expect(result).rejects.toThrow('Invalid upload reference.')
+      }
+    },
+  )
+
+  it.for([
     { name: 'no configured adjustments', data: undefined },
     // Whether a stage applies a saved crop is known only after planning, so generateFileData
     // decides that download.

@@ -173,7 +173,7 @@ export const getFileFromUploadInstructions = async ({
     (await docWithFilenameExists({
       collectionSlug,
       filename: file.filename,
-      matchAnyPrefix: true,
+      matchAnyPrefix: !uploadConfig?.filenameCompoundIndex?.includes('prefix'),
       path: '',
       prefix,
       req,
