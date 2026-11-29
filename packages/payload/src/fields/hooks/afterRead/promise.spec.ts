@@ -78,4 +78,36 @@ describe('afterRead localized group/tab with flattenLocales: false', () => {
       es: { mode: 'llano' },
     })
   })
+
+  it.each(['hero', 'seo'])(
+    'applies child field access and hooks per locale when %s has a removed locale key',
+    async (name) => {
+      const fields = [
+        { name: 'secret', type: 'text', access: { read: () => false } },
+        { name: 'mode', type: 'text', hooks: { afterRead: [() => 'hooked'] } },
+      ]
+      const restricted = {
+        slug: 'pages',
+        fields: [
+          { name: 'hero', type: 'group', fields, localized: true },
+          { type: 'tabs', tabs: [{ name: 'seo', fields, localized: true }] },
+        ],
+      } as unknown as CollectionConfig
+      const value = { secret: 's', mode: 'plain' }
+
+      const result = await afterRead({
+        collection: restricted,
+        context: {},
+        depth: 0,
+        doc: { [name]: { en: { ...value }, fr: { ...value } } },
+        flattenLocales: false,
+        locale: 'en',
+        overrideAccess: false,
+        req,
+        showHiddenFields: true,
+      })
+
+      expect(result[name]).toStrictEqual({ en: { mode: 'hooked' }, fr: { mode: 'hooked' } })
+    },
+  )
 })
