@@ -108,7 +108,10 @@ export const CreateFirstUserClient: React.FC<{
                 maxLength:
                   passwordField?.type === 'text' && typeof passwordField.maxLength === 'number'
                     ? defaultMaxTextLength
-                      ? Math.min(passwordField.maxLength, defaultMaxTextLength)
+                      ? Math.min(
+                        passwordField.maxLength || defaultMaxTextLength,
+                        defaultMaxTextLength,
+                      )
                       : passwordField.maxLength
                     : undefined,
                 minLength:
