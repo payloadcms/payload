@@ -56,6 +56,30 @@ export default buildConfigWithDefaults({
       ],
     },
     {
+      // Reproduces #19867: the session is revoked between the JWT strategy's authentication
+      // and the refresh operation's own read of the user. The beforeOperation hook (which runs
+      // after authentication, before that read) clears the caller's session on `refresh` only,
+      // so the refresh operation finds no matching session.
+      slug: 'session-revoked-on-refresh',
+      auth: true,
+      fields: [],
+      hooks: {
+        beforeOperation: [
+          async ({ operation, req }) => {
+            if (operation === 'refresh' && req.user) {
+              await req.payload.db.updateOne({
+                id: req.user.id,
+                collection: 'session-revoked-on-refresh',
+                data: { sessions: [] },
+                req,
+                returning: false,
+              })
+            }
+          },
+        ],
+      },
+    },
+    {
       slug,
       admin: {
         useAsTitle: 'custom',
