@@ -7,6 +7,7 @@ import React, {
   useId,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 
@@ -91,14 +92,32 @@ const DrawerInner: React.FC<Props> = ({
   const { openDrawerDepths, registerDrawer, unregisterDrawer } = useDrawerStack()
 
   const isOpen = !!modalState[slug]?.isOpen
+  const isMountedRef = useRef(false)
+
+  useEffect(() => {
+    isMountedRef.current = true
+
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     if (isOpen) {
       registerDrawer(uid, drawerDepth)
 
-      return () => unregisterDrawer(uid)
+      return () => {
+        unregisterDrawer(uid)
+        // An unmounted drawer can't be closed by the user, and its stale open state keeps the modal container covering the page.
+        // Deferred so Strict Mode's simulated unmount, which mounts again right away, doesn't close it.
+        queueMicrotask(() => {
+          if (!isMountedRef.current) {
+            closeModal(slug)
+          }
+        })
+      }
     }
-  }, [isOpen, uid, drawerDepth, registerDrawer, unregisterDrawer])
+  }, [isOpen, uid, drawerDepth, slug, registerDrawer, unregisterDrawer, closeModal])
 
   const layersFromTop = openDrawerDepths.filter((depth) => depth > drawerDepth).length
 

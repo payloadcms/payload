@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url'
 import type { PayloadTestSDK } from '../../../__helpers/shared/sdk/index.js'
 import type { Config } from '../../payload-types.js'
 
+import { waitForAutoSaveToRunAndComplete } from '../../../__helpers/e2e/waitForAutoSaveToRunAndComplete.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
 import { ensureCompilationIsDone } from '../../../__setup/e2e/ensureCompilationIsDone.js'
@@ -69,5 +70,18 @@ describe('Lexical: nested richText loses focus on parent autosave', () => {
       return document.activeElement === editors[1]
     })
     expect(isNestedFocused).toBe(true)
+  })
+
+  test('keeps the page usable when autosave remounts an inline block with an afterRead field', async ({
+    page,
+  }) => {
+    await lexical.slashCommand('inlineblockwithafterread')
+
+    await waitForAutoSaveToRunAndComplete(page)
+
+    await lexical.editor.first().click()
+    await page.keyboard.type('still usable')
+
+    await expect(lexical.editor.first()).toContainText('still usable')
   })
 })
