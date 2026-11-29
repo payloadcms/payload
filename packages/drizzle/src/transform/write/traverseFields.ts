@@ -174,7 +174,8 @@ export const traverseFields = ({
                 parentIsLocalized: parentIsLocalized || field.localized,
                 path,
                 relationships,
-                relationshipsToDelete,
+                // $push rows are new and indexed from 0 within the batch, so their paths belong to existing rows
+                relationshipsToDelete: push ? [] : relationshipsToDelete,
                 selects,
                 texts,
                 textsToDelete,
@@ -216,7 +217,8 @@ export const traverseFields = ({
           parentIsLocalized: parentIsLocalized || field.localized,
           path,
           relationships,
-          relationshipsToDelete,
+          // $push rows are new and indexed from 0 within the batch, so their paths belong to existing rows
+          relationshipsToDelete: push ? [] : relationshipsToDelete,
           selects,
           texts,
           textsToDelete,
