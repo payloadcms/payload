@@ -50,6 +50,10 @@ export const overrideAccessSchema = z
 export const overrideLockSchema = z
   ._default(z.boolean(), true)
   .check(z.describe('Override document locks.'))
+/** Remote callers act for an external client, so they respect document locks by default, like REST. */
+export const remoteOverrideLockSchema = z
+  ._default(z.boolean(), false)
+  .check(z.describe('Override document locks held by other users.'))
 export const pageSchema = z.optional(z.int().check(z.minimum(1))).check(z.describe('Result page.'))
 export const paginationSchema = z
   ._default(z.boolean(), true)

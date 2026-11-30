@@ -25,6 +25,7 @@ import {
   paginationSchema,
   populateSchema,
   publishAllLocalesSchema,
+  remoteOverrideLockSchema,
   requireIDOrWhere,
   requireReturningForSelect,
   returningSchema,
@@ -127,7 +128,10 @@ const deleteDocumentsInputShape = {
 }
 
 export const deleteDocumentsInputSchema = strictObject(
-  deleteDocumentsInputShape,
+  {
+    ...deleteDocumentsInputShape,
+    overrideLock: remoteOverrideLockSchema,
+  },
   z.superRefine(requireIDOrWhere),
 )
 
@@ -291,7 +295,6 @@ const getUpdateDocumentInputShape = <TFile extends z.core.$ZodType>({ file }: { 
   file: z.optional(file),
   limit: limitSchema,
   locale: localeSchema,
-  overrideLock: overrideLockSchema,
   populate: populateSchema,
   publishAllLocales: publishAllLocalesSchema,
   returning: returningSchema,
@@ -309,7 +312,10 @@ export const updateDocumentInputSchema = <TFile extends z.core.$ZodType>({
   file: TFile
 }) =>
   strictObject(
-    getUpdateDocumentInputShape({ file }),
+    {
+      ...getUpdateDocumentInputShape({ file }),
+      overrideLock: remoteOverrideLockSchema,
+    },
     z.superRefine(requireIDOrWhere),
     z.superRefine(requireReturningForSelect),
   )
@@ -324,6 +330,7 @@ export const updateDocumentLocalInputSchema = <TFile extends z.core.$ZodType>({
     {
       ...getUpdateDocumentInputShape({ file }),
       overrideAccess: overrideAccessSchema,
+      overrideLock: overrideLockSchema,
       overwriteExistingFiles: overwriteExistingFilesSchema,
       showHiddenFields: showHiddenFieldsSchema,
     },

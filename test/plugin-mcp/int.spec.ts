@@ -2551,6 +2551,109 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         expect(responseText).not.toContain('Updated but should be omitted')
         expect(responseText).not.toContain('"content":')
       })
+      it('should not update a post locked by another user unless overrideLock is true', async ({
+        getApiKey,
+        limitedUserId,
+        mcp,
+        payload,
+      }) => {
+        const post = await payload.create({
+          collection: 'posts',
+          data: { title: 'Locked Post for Updating' },
+          overrideAccess: true,
+        })
+        onTestFinished(() =>
+          payload.delete({ id: post.id, collection: 'posts', overrideAccess: true }),
+        )
+        // Another user has the post open in the Admin Panel
+        await payload.create({
+          collection: 'payload-locked-documents',
+          data: {
+            document: { relationTo: 'posts', value: post.id },
+            user: { relationTo: 'users', value: limitedUserId },
+          },
+          overrideAccess: true,
+        })
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+
+        const lockedResponse = await client.callTool({
+          arguments: { slug: 'posts', id: post.id, data: { title: 'Updated Through Lock' } },
+          name: 'updateDocument',
+        })
+        expect(lockedResponse.isError).toBe(true)
+        expect(getToolText(lockedResponse)).toContain('currently locked')
+        const unchangedPost = await payload.findByID({
+          id: post.id,
+          collection: 'posts',
+          overrideAccess: true,
+        })
+        expect(unchangedPost.title).toBe('Locked Post for Updating')
+
+        const overrideResponse = await client.callTool({
+          arguments: {
+            slug: 'posts',
+            id: post.id,
+            data: { title: 'Updated Through Lock' },
+            overrideLock: true,
+          },
+          name: 'updateDocument',
+        })
+        expect(overrideResponse.isError).not.toBe(true)
+        const updatedPost = await payload.findByID({
+          id: post.id,
+          collection: 'posts',
+          overrideAccess: true,
+        })
+        expect(updatedPost.title).toBe('Updated Through Lock')
+      })
+      it('should not delete a post locked by another user unless overrideLock is true', async ({
+        getApiKey,
+        limitedUserId,
+        mcp,
+        payload,
+      }) => {
+        const post = await payload.create({
+          collection: 'posts',
+          data: { title: 'Locked Post for Deleting' },
+          overrideAccess: true,
+        })
+        // Another user has the post open in the Admin Panel
+        await payload.create({
+          collection: 'payload-locked-documents',
+          data: {
+            document: { relationTo: 'posts', value: post.id },
+            user: { relationTo: 'users', value: limitedUserId },
+          },
+          overrideAccess: true,
+        })
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+
+        const lockedResponse = await client.callTool({
+          arguments: { slug: 'posts', id: post.id },
+          name: 'deleteDocuments',
+        })
+        expect(getToolText(lockedResponse)).toContain('currently locked')
+        const { totalDocs: remainingPosts } = await payload.count({
+          collection: 'posts',
+          overrideAccess: true,
+          where: { id: { equals: post.id } },
+        })
+        expect(remainingPosts).toBe(1)
+
+        const overrideResponse = await client.callTool({
+          arguments: { slug: 'posts', id: post.id, overrideLock: true },
+          name: 'deleteDocuments',
+        })
+        expect(getToolText(overrideResponse)).toContain('Document deleted successfully')
+        const { totalDocs: postsAfterDelete } = await payload.count({
+          collection: 'posts',
+          overrideAccess: true,
+          where: { id: { equals: post.id } },
+        })
+        expect(postsAfterDelete).toBe(0)
+      })
       it('should call deleteDocuments', async ({ mcp, getApiKey, payload }) => {
         const post = await payload.create({
           collection: 'posts',
