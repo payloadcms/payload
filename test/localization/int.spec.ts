@@ -1,6 +1,7 @@
-import type { Payload, User, Where } from 'payload'
+import type { ClientConfig, Payload, SanitizedConfig, User, Where } from 'payload'
 
 import { createPayloadRequest } from 'payload'
+import { applyLocaleFiltering } from 'payload/shared'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
@@ -18,6 +19,8 @@ import { devUser } from '../credentials.js'
 
 // eslint-disable-next-line payload/no-relative-monorepo-imports
 import { copyDataFromLocaleHandler } from '../../packages/ui/src/utilities/copyDataFromLocale.js'
+// eslint-disable-next-line payload/no-relative-monorepo-imports
+import { getClientConfig } from '../../packages/ui/src/utilities/getClientConfig.js'
 import { test } from '../__helpers/int/vitest.js'
 import { idToString } from '../__helpers/shared/idToString.js'
 import { arrayCollectionSlug } from './collections/Array/index.js'
@@ -4000,6 +4003,56 @@ test.suite('Localization', { config: './config.ts', resetBetweenTests: false }, 
         })
 
         expect(enPublishedAfter.title).toBe('Published EN')
+      })
+    })
+
+    test.describe('Client config locale filtering', () => {
+      test('should keep the filtered locales of one request out of another', async ({
+        payload,
+      }) => {
+        const {
+          docs: [user],
+        } = await payload.find({ collection: 'users', limit: 1, overrideAccess: true })
+
+        const req = await createPayloadRequest({ payload, user })
+
+        const configOffering = ({ codes }: { codes: string[] }): SanitizedConfig => ({
+          ...payload.config,
+          localization: payload.config.localization && {
+            ...payload.config.localization,
+            filterAvailableLocales: ({ locales }) =>
+              locales.filter(({ code }) => codes.includes(code)),
+          },
+        })
+
+        const getRequestClientConfig = () =>
+          getClientConfig({
+            config: payload.config,
+            i18n: req.i18n,
+            importMap: {},
+            user: req.user,
+          })
+
+        const englishClientConfig = await applyLocaleFiltering({
+          clientConfig: getRequestClientConfig(),
+          config: configOffering({ codes: [englishLocale] }),
+          req,
+        })
+
+        const spanishClientConfig = await applyLocaleFiltering({
+          clientConfig: getRequestClientConfig(),
+          config: configOffering({ codes: [spanishLocale] }),
+          req,
+        })
+
+        const localeCodesOf = ({ localization }: Pick<ClientConfig, 'localization'>) =>
+          localization && localization.localeCodes
+
+        expect(localeCodesOf(englishClientConfig)).toStrictEqual([englishLocale])
+        expect(localeCodesOf(spanishClientConfig)).toStrictEqual([spanishLocale])
+
+        // A later request still starts from the full list, not from an earlier request's filter.
+        expect(localeCodesOf(getRequestClientConfig())).toStrictEqual(localeCodesOf(payload.config))
       })
     })
 

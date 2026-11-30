@@ -275,14 +275,16 @@ export const renderRoot = async ({
     req.server.redirect(adminRouteURL)
   }
 
-  const clientConfig = getClientConfig({
+  const clientConfig = await applyLocaleFiltering({
+    clientConfig: getClientConfig({
+      config,
+      i18n: req.i18n,
+      importMap,
+      user: viewType === 'createFirstUser' ? true : user,
+    }),
     config,
-    i18n: req.i18n,
-    importMap,
-    user: viewType === 'createFirstUser' ? true : user,
+    req,
   })
-
-  await applyLocaleFiltering({ clientConfig, config, req })
 
   // Ensure locale on req is still valid after filtering locales
   if (

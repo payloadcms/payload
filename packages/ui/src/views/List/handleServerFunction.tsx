@@ -46,13 +46,16 @@ export const renderListHandler: ServerFunction<
 
   await canAccessAdmin({ req })
 
-  const clientConfig = getClientConfig({
+  const clientConfig = await applyLocaleFiltering({
+    clientConfig: getClientConfig({
+      config,
+      i18n,
+      importMap: payload.importMap,
+      user,
+    }),
     config,
-    i18n,
-    importMap: payload.importMap,
-    user,
+    req,
   })
-  await applyLocaleFiltering({ clientConfig, config, req })
 
   const preferencesKey = `collection-${collectionSlug}`
 
