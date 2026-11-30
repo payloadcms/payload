@@ -391,12 +391,14 @@ Existing SQL projects must migrate, even without branching or versions enabled:
 
 1. Back up your database and set `push: false` on the adapter. Development schema push cannot perform this conversion.
 2. Ensure you have a migration snapshot matching your v3 database schema. See [migration workflows](/docs/database/migrations).
-3. After upgrading, generate, review, and apply the migration:
+3. After upgrading, generate the predefined migration for your adapter, review it, and apply it:
 
    ```sh
-   pnpm payload migrate:create uniform-row-ids
+   pnpm payload migrate:create --file @payloadcms/db-postgres/row-ids
    pnpm payload migrate
    ```
+
+Replace `@payloadcms/db-postgres` with your adapter package: `@payloadcms/db-vercel-postgres`, `@payloadcms/db-sqlite`, or `@payloadcms/db-d1-sqlite`. Generate and apply any other v4 schema changes separately after this conversion.
 
 Keep the generated snapshot with the migration. This conversion is forward-only; restoring a pre-upgrade backup or writing a custom migration is required to undo it.
 
