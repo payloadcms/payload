@@ -1,4 +1,4 @@
-import type { UploadTransformer } from 'payload'
+import type { FileSource, UploadTransformer } from 'payload'
 
 import fs from 'fs/promises'
 import path from 'path'
@@ -21,14 +21,21 @@ export const recordedVideoOnlyStageFileTypes: string[] = []
 /** The `options` each `poster` hook call got, in order. */
 export const recordedPosterOptions: unknown[] = []
 
+/** What each `svg-thumbnail` hook call read from `source` and from `originalSource`, in order. */
+export const recordedSvgThumbnailReads: { originalSource: string; source: string }[] = []
+
 /** How many times the `stage-owner` transformer's `canTransform` ran for an upload. */
 export const stageOwnerCanTransformCalls = { count: 0 }
+
+/** The marker that `svgStampStage` adds to the end of each SVG it gets. */
+export const svgStamp = '<!-- svg-stamp-stage -->'
 
 export const resetHookVariantRecords = (): void => {
   recordedImageStageFileTypes.length = 0
   recordedImageStageOptions.length = 0
   recordedVideoOnlyStageFileTypes.length = 0
   recordedPosterOptions.length = 0
+  recordedSvgThumbnailReads.length = 0
   stageOwnerCanTransformCalls.count = 0
 }
 
@@ -42,6 +49,9 @@ const readFixturePdf = async () =>
   new File([await fs.readFile(path.resolve(dirname, '../uploads/test-pdf.pdf'))], 'frame.pdf', {
     type: 'application/pdf',
   })
+
+const readText = async (source: FileSource): Promise<string> =>
+  new Response(await source.streamFile()).text()
 
 const isHookVariantMedia = ({ collectionSlug }: { collectionSlug: string }) =>
   collectionSlug === hookVariantMediaSlug
@@ -145,7 +155,8 @@ export const stageAndHookOwnerTransformer: UploadTransformer = {
 
 /**
  * Makes `thumbnail` for SVG images, a type that Sharp does not claim, so it is the only owner of
- * that variant for SVGs.
+ * that variant for SVGs. When the document sets `stampSvg`, it records what it reads from
+ * `source` and `originalSource`, and returns a copy of `originalSource` as an SVG.
  */
 export const svgThumbnailTransformer: UploadTransformer = {
   slug: 'svg-thumbnail',
@@ -156,11 +167,33 @@ export const svgThumbnailTransformer: UploadTransformer = {
       config,
       transformerSlug: 'svg-thumbnail',
     }),
-  transformVariant: async () => ({
-    file: await readFixturePng(),
-    height: 1600,
-    status: 'complete',
-    width: 1600,
+  transformVariant: async ({ doc, originalSource, source }) => {
+    if (doc.stampSvg !== true) {
+      return { file: await readFixturePng(), height: 1600, status: 'complete', width: 1600 }
+    }
+
+    const original = await readText(originalSource)
+
+    recordedSvgThumbnailReads.push({ originalSource: original, source: await readText(source) })
+
+    return {
+      file: new File([original], 'thumbnail.svg', { type: 'image/svg+xml' }),
+      status: 'complete',
+    }
+  },
+}
+
+/**
+ * A main-file stage for SVGs, such as a watermark, that adds `svgStamp` to the end of the file.
+ * It runs only when the document sets `stampSvg`.
+ */
+export const svgStampStage: UploadTransformer = {
+  slug: 'svg-stamp-stage',
+  mimeTypes: ['image/svg+xml'],
+  canTransform: (args) => isHookVariantMedia(args) && args.doc.stampSvg === true,
+  transformFile: async ({ file }) => ({
+    file: new File([`${await file.text()}${svgStamp}`], file.name, { type: file.type }),
+    status: 'continue',
   }),
 }
 

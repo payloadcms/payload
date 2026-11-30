@@ -10,7 +10,7 @@ const dirname = path.dirname(filename)
 
 /**
  * Sharp owns `thumbnail` and `card` for images, and the `svg-thumbnail` hook owns `thumbnail` for
- * SVGs. For videos, the `poster` hook owns `thumbnail`, the `blur` hook owns `blurhash`, and the
+ * SVGs, and the `svg-stamp-stage` stage changes SVGs. For videos, the `poster` hook owns `thumbnail`, the `blur` hook owns `blurhash`, and the
  * `stage-owner` hook owns `preview`.
  */
 export const HookVariantMedia: CollectionConfig = {
@@ -20,6 +20,7 @@ export const HookVariantMedia: CollectionConfig = {
     { name: 'blurBehaviour', type: 'text' },
     { name: 'hasStageOwner', type: 'checkbox' },
     { name: 'imageStageBehaviour', type: 'text' },
+    { name: 'stampSvg', type: 'checkbox' },
   ],
   upload: {
     mimeTypes: ['image/*', 'video/*'],

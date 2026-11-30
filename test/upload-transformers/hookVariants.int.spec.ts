@@ -9,9 +9,11 @@ import {
   recordedImageStageFileTypes,
   recordedImageStageOptions,
   recordedPosterOptions,
+  recordedSvgThumbnailReads,
   recordedVideoOnlyStageFileTypes,
   resetHookVariantRecords,
   stageOwnerCanTransformCalls,
+  svgStamp,
 } from './hookVariantFixtures.js'
 import { hookVariantMediaSlug, versionedHookVariantMediaSlug } from './shared.js'
 
@@ -22,6 +24,11 @@ const webmPath = path.resolve(dirname, 'clip.webm')
 const imagePath = path.resolve(dirname, 'image.png')
 const svgPath = path.resolve(dirname, '../uploads/image.svg')
 const mediaDir = path.resolve(dirname, 'media')
+
+const readStoredText = (filename?: null | string): string =>
+  fs.readFileSync(path.resolve(mediaDir, filename as string), 'utf8')
+
+const countStamps = (text: string): number => text.split(svgStamp).length - 1
 
 test.suite('Upload variants hook', { config: './config.ts' }, () => {
   test.afterEach(() => {
@@ -375,6 +382,24 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     expect(fs.existsSync(path.resolve(mediaDir, doc.variants?.thumbnail?.filename as string))).toBe(
       true,
     )
+  })
+
+  test('should give the hook the staged main file as source, and run the stage once on a variant made from originalSource', async ({
+    payload,
+  }) => {
+    const doc = await payload.create({
+      collection: hookVariantMediaSlug,
+      data: { stampSvg: true },
+      file: await getFileByPath(svgPath),
+      overrideAccess: true,
+    })
+
+    expect(recordedSvgThumbnailReads).toHaveLength(1)
+    expect(countStamps(recordedSvgThumbnailReads[0]!.source)).toBe(1)
+    expect(countStamps(recordedSvgThumbnailReads[0]!.originalSource)).toBe(0)
+    expect(countStamps(readStoredText(doc.filename))).toBe(1)
+    expect(doc.variants?.thumbnail?.mimeType).toBe('image/svg+xml')
+    expect(countStamps(readStoredText(doc.variants?.thumbnail?.filename))).toBe(1)
   })
 
   test('should restore the hook variant file of an earlier version', async ({ payload }) => {

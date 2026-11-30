@@ -114,12 +114,19 @@ export type TransformVariantArgs<TOptions = unknown> = {
   doc: Readonly<Document>
   /** The options from this transformer's `canTransform` result, or `undefined`. */
   options: TOptions
-  /** The retained original file, before any transformer changed it. */
+  /**
+   * The retained original file, before any transformer changed it. Build the variant from this
+   * file: core runs the later `transformFile` stages on the variant, so each one is applied once.
+   */
   originalSource: FileSource
   req: PayloadRequest
   /** Stop the work when this is aborted. */
   signal: AbortSignal
-  /** The main file after the pipeline. */
+  /**
+   * The main file after the pipeline, so the main file's `transformFile` stages already ran on it.
+   * Core runs the stages for the variant's type on the variant too, so a variant built from this
+   * file gets a stage twice when the stage matches both types.
+   */
   source: FileSource
   /** The variant to make. Core calls the hook once for each variant this transformer owns. */
   variantName: string
