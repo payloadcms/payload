@@ -5,10 +5,30 @@ import type { SerializedLinkNode } from './schema.js'
 
 import { recurseNodeTree } from '../../../utilities/recurseNodeTree.js'
 
+/**
+ * Returns `req` with its own locale. Populations share one `req` and each find writes its locale
+ * to it, so after a `locale: 'all'` read `req.locale` can belong to another locale. Uses a Proxy
+ * so the native `Request` accessors keep working and writes never reach the shared `req`.
+ */
+const withLocale = (req: PayloadRequest, locale: string): PayloadRequest => {
+  const overrides: Record<PropertyKey, unknown> = { locale }
+
+  return new Proxy(req, {
+    get: (target, prop) =>
+      Object.hasOwn(overrides, prop) ? overrides[prop] : Reflect.get(target, prop, target),
+    set: (_target, prop, value) => {
+      overrides[prop] = value
+      return true
+    },
+  })
+}
+
 export const attachFrontendPath = async ({
+  locale,
   node,
   req,
 }: {
+  locale?: string
   node: SerializedLinkNode
   req: PayloadRequest
 }): Promise<void> => {
@@ -26,7 +46,7 @@ export const attachFrontendPath = async ({
   doc.frontendPath = await req.payload.generateFrontendPath({
     collection: doc.relationTo,
     doc: doc.value,
-    req,
+    req: locale ? withLocale(req, locale) : req,
   })
 }
 
