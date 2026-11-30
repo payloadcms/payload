@@ -141,6 +141,7 @@ export const buildJoinAggregation = async ({
 
           return paths.length > 0 && paths.every(({ complete, invalid }) => complete && !invalid)
         },
+        shouldResolveRelationTo: false,
         usesObjectIDs: !adapter.payload.collections[collectionSlug]?.customIDType,
         where: matchWhere,
       })
@@ -160,7 +161,6 @@ export const buildJoinAggregation = async ({
       aliases.push(alias)
 
       const basePipeline = [
-        { $match },
         {
           $addFields: {
             relationTo: {
@@ -168,6 +168,7 @@ export const buildJoinAggregation = async ({
             },
           },
         },
+        { $match },
       ]
 
       aggregate.push({

@@ -12,12 +12,15 @@ export function resolveWhereForCollection({
   collectionSlug,
   flattenedFields,
   isQueryablePath,
+  shouldResolveRelationTo = true,
   usesObjectIDs,
   where,
 }: {
   collectionSlug: string
   flattenedFields: FlattenedField[]
   isQueryablePath?: (path: string) => boolean
+  /** Set to false when the aggregation adds relationTo for MongoDB to match. */
+  shouldResolveRelationTo?: boolean
   usesObjectIDs: boolean
   where: Where
 }): ResolvedCollectionCondition {
@@ -36,6 +39,7 @@ export function resolveWhereForCollection({
               collectionSlug,
               flattenedFields,
               isQueryablePath,
+              shouldResolveRelationTo,
               usesObjectIDs,
               where: nestedWhere,
             }),
@@ -47,7 +51,7 @@ export function resolveWhereForCollection({
     }
 
     // Collection identity can be resolved without inspecting any document fields.
-    if (key === 'relationTo') {
+    if (key === 'relationTo' && shouldResolveRelationTo) {
       const isMatchingCollection = matchesCollectionConstraint({
         collectionSlug,
         constraint: value,
@@ -59,7 +63,7 @@ export function resolveWhereForCollection({
       continue
     }
 
-    if (key !== 'id') {
+    if (key !== 'id' && key !== 'relationTo') {
       const path = key.replace(/__/g, '.')
       const isConfiguredPath =
         isQueryablePath?.(path) ?? hasConfiguredFieldPath({ flattenedFields, path })
@@ -165,45 +169,10 @@ function matchesCollectionConstraint({
 
   const matches = Object.entries(constraint).map(([operator, value]) => {
     switch (operator) {
-      case 'all': {
-        const values = typeof value === 'string' ? createArrayFromCommaDelineated(value) : value
-
-        return (
-          Array.isArray(values) &&
-          values.length > 0 &&
-          values.every((value) => value === collectionSlug)
-        )
-      }
-      case 'contains':
-        return (
-          typeof value === 'string' && collectionSlug.toLowerCase().includes(value.toLowerCase())
-        )
       case 'equals':
         return value === collectionSlug
-      case 'exists':
-        return value === true || value === 'true'
-      case 'greater_than':
-        return typeof value === 'string' && collectionSlug > value
-      case 'greater_than_equal':
-        return typeof value === 'string' && collectionSlug >= value
       case 'in':
         return includesCollection({ collectionSlug, constraint: value })
-      case 'less_than':
-        return typeof value === 'string' && collectionSlug < value
-      case 'less_than_equal':
-        return typeof value === 'string' && collectionSlug <= value
-      case 'like':
-      case 'not_like':
-        return (
-          typeof value === 'string' &&
-          value
-            .split(' ')
-            .every((word) =>
-              operator === 'like'
-                ? collectionSlug.toLowerCase().includes(word.toLowerCase())
-                : !collectionSlug.toLowerCase().includes(word.toLowerCase()),
-            )
-        )
       case 'not_equals':
         return value !== collectionSlug
       case 'not_in':
