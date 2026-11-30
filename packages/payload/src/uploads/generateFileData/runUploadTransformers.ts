@@ -196,10 +196,7 @@ export async function runHookOwnersOnSource({
   pipelineDoc: Document
   pipelineOriginalDoc: Readonly<Document>
   req: PayloadRequest
-  stages: Pick<
-    UploadStages,
-    'claimsOfStagesThatRun' | 'hookOwners' | 'keptVariantNames' | 'plan' | 'stagesThatRun'
-  >
+  stages: Pick<UploadStages, 'hookOwners' | 'keptVariantNames' | 'plan'>
 }): Promise<UploadTransformerOutput> {
   const sizeResults = await runHookOwners({
     collectionSlug,
