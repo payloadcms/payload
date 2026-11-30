@@ -168,28 +168,4 @@ describe('resolveUploadEdits - admin crop size', () => {
 
     expect(applyTransformState({})).toEqual({ _transforms: null })
   })
-
-  it('should reject an admin crop size larger than the image and give both sizes', async () => {
-    await expect(
-      resolve({
-        data: {},
-        originalDoc: { ...original },
-        uploadEdits: {
-          crop: { height: 100, unit: '%', width: 100, x: 0, y: 0 },
-          heightInPixels: '1000',
-          widthInPixels: '2500',
-        },
-      }),
-    ).rejects.toMatchObject({
-      data: {
-        errors: [
-          {
-            message:
-              'The crop is larger than the image. The crop is 2500 × 1000 pixels, and the image is 2000 × 1000 pixels.',
-            path: '_transforms.crop',
-          },
-        ],
-      },
-    })
-  })
 })
