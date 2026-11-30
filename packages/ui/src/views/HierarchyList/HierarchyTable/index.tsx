@@ -8,6 +8,7 @@ import {
   DEFAULT_HIERARCHY_LIST_LIMIT,
   formatAdminURL,
   getBestFitFromSizes,
+  HIERARCHY_CONTENTS_FIELD,
   isImage,
 } from 'payload/shared'
 import * as qs from 'qs-esm'
@@ -179,7 +180,12 @@ export function HierarchyTable({
         const where = combineWhereConstraints([parentCondition, searchCondition, baseFilter])
 
         const queryString = qs.stringify(
-          { limit: DEFAULT_HIERARCHY_LIST_LIMIT, page, where },
+          {
+            joins: { [HIERARCHY_CONTENTS_FIELD]: false },
+            limit: DEFAULT_HIERARCHY_LIST_LIMIT,
+            page,
+            where,
+          },
           { addQueryPrefix: true },
         )
         const url = formatAdminURL({
@@ -276,7 +282,12 @@ export function HierarchyTable({
         ])
 
         const queryString = qs.stringify(
-          { limit: DEFAULT_HIERARCHY_LIST_LIMIT, page, where },
+          {
+            joins: { [HIERARCHY_CONTENTS_FIELD]: false },
+            limit: DEFAULT_HIERARCHY_LIST_LIMIT,
+            page,
+            where,
+          },
           { addQueryPrefix: true },
         )
         const url = formatAdminURL({

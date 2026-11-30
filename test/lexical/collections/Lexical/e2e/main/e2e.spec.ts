@@ -1454,7 +1454,7 @@ describe('lexicalMain', () => {
     await page.getByLabel('Title*').click()
     const docTitle = 'Indent and Text-align'
     await page.getByLabel('Title*').fill(docTitle)
-    await page.getByRole('paragraph').nth(1).click()
+    await page.locator('[data-field-path="lexicalCustomFields"] [contenteditable="true"]').click()
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     const pastedHTML = `<p style='text-align: center;'>paragraph centered</p><h1 style='text-align: right;'>Heading right</h1><p>paragraph without indent</p><p style='padding-inline-start: 40px;'>paragraph indent 1</p><h2 style='padding-inline-start: 80px;'>heading indent 2</h2><blockquote style='padding-inline-start: 120px;'>quote indent 3</blockquote>`
     await page.evaluate(
