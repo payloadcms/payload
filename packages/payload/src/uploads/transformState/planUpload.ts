@@ -13,7 +13,6 @@ import {
   isEligible,
   planTransformerPipeline,
 } from '../transformers/planTransformerPipeline.js'
-import { getUploadTransformerInternal } from '../transformers/uploadTransformerBridge.js'
 import { getChangedTransformKeys } from './getChangedTransformKeys.js'
 import { getTransformKeyCoverageErrors } from './getTransformKeyCoverageErrors.js'
 import { planPersistedDefaultStages } from './planPersistedDefaultStages.js'
@@ -118,21 +117,12 @@ export async function planUploadRebuild({
     return { keptVariantNames: [], outcome: 'rebuild' }
   }
 
-  const rebuildPlan = await planUploadPipeline({
-    ...planArgs,
-    canApplyAtRequest,
-    documentID,
-    mimeType: storedMimeType,
-  })
+  const rebuildPlan = await planUploadPipeline({ ...planArgs, mimeType: storedMimeType })
   const hasRequiredChange =
     isDuplicating || hasCropOrResizeEdit || changedKeys.some(isClaimRequired)
   const shouldRebuild =
     hasRequiredChange ||
-    hasUsedOptionalChange({
-      changedKeys,
-      collectionSlug: planArgs.collectionSlug,
-      plan: rebuildPlan,
-    })
+    hasUsedOptionalChange({ changedKeys, plan: rebuildPlan })
 
   if (!shouldRebuild) {
     return { keptVariantNames: [], outcome: 'keep', rebuildPlan }
@@ -228,25 +218,21 @@ function getKeptVariantNames({
 
 /**
  * Whether a changed key that rebuilds the file only when it is used, a focal point or a custom key,
- * is claimed by a stage that runs, or is in the `usesTransformKeys` of a variant of a planned hook
+ * is claimed by a planned stage, or is in the `usesTransformKeys` of a variant of a planned hook
  * owner.
  */
 function hasUsedOptionalChange({
   changedKeys,
-  collectionSlug,
   plan,
 }: {
   changedKeys: string[]
-  collectionSlug: string
   plan: UploadPlan
 }): boolean {
   const isOptionalChange = (key: string): boolean =>
     !isClaimRequired(key) && changedKeys.includes(key)
 
   return (
-    getStagesThatRun({ collectionSlug, plan }).stagesThatRun.some((transformer) =>
-      plan.claims.get(transformer)?.some(isOptionalChange),
-    ) ||
+    plan.pipeline.some((transformer) => plan.claims.get(transformer)?.some(isOptionalChange)) ||
     plan.hookOwners.some(({ owner }) =>
       Object.values(owner.variantTransformKeys ?? {}).some((keys) => keys.some(isOptionalChange)),
     )
@@ -255,17 +241,10 @@ function hasUsedOptionalChange({
 
 /** Plans the upload pipeline for one MIME type, without checking claims. */
 export async function planUploadPipeline({
-  canApplyAtRequest,
-  documentID,
   mimeType,
   ...planArgs
-}: {
-  /** False when no original would be stored for request-time stages to start from. */
-  canApplyAtRequest: boolean
-  documentID?: number | string
-  mimeType: string
-} & PlanArgs): Promise<UploadPlan> {
-  const { collectionSlug, req } = planArgs
+}: { mimeType: string } & PlanArgs): Promise<UploadPlan> {
+  const { req } = planArgs
   const canTransformArgs = getUploadCanTransformArgs({ ...planArgs, mimeType })
   const transformers = req.payload.config.upload?.transformers ?? []
   const plan = await planTransformerPipeline({
@@ -275,24 +254,13 @@ export async function planUploadPipeline({
   })
   const hookOwners = await planHookOwners({ args: canTransformArgs, stagePlan: plan, transformers })
 
-  const variantsOwnerSlug = canApplyAtRequest
-    ? await getVariantsOwnerThatBuildsAtRequest({ ...planArgs, documentID, mimeType })
-    : undefined
-
-  return {
-    ...(variantsOwnerSlug
-      ? withoutBridgesThatDoNotOwnCollection({ collectionSlug, plan, variantsOwnerSlug })
-      : plan),
-    hookOwners,
-    mimeType,
-  }
+  return { ...plan, hookOwners, mimeType }
 }
 
 /**
  * Plans the `transformFile` stages that run on one variant file after its owner's hook returns it.
  * They are planned from the variant file's own MIME type, which can differ from the upload's: the
- * JPEG poster of a video gets the image stages. The owner and the upload bridges do not run on a
- * variant.
+ * JPEG poster of a video gets the image stages. The owner does not run on its own variant.
  */
 export function planVariantStages({
   mimeType,
@@ -304,9 +272,7 @@ export function planVariantStages({
   ownerTransformer: UploadTransformer
 } & Omit<PlanArgs, 'pipelineDoc'>): Promise<PlannedTransformerPipeline> {
   const transformers = (planArgs.req.payload.config.upload?.transformers ?? []).filter(
-    (transformer) =>
-      transformer !== ownerTransformer &&
-      !getUploadTransformerInternal(transformer)?.transformUpload,
+    (transformer) => transformer !== ownerTransformer,
   )
 
   return planTransformerPipeline({
@@ -382,108 +348,7 @@ async function planHookOwners({
 }
 
 /**
- * The slug of the first transformer that makes variants for this MIME type, when it can build the
- * default file and the sizes from the original at request time. Otherwise `undefined`.
- */
-async function getVariantsOwnerThatBuildsAtRequest({
-  documentID,
-  mimeType,
-  ...planArgs
-}: { documentID?: number | string; mimeType: string } & PlanArgs): Promise<string | undefined> {
-  const upload = planArgs.req.payload.collections?.[planArgs.collectionSlug]?.config.upload
-
-  if (!upload?.variants?.length) {
-    return undefined
-  }
-
-  for (const { slug } of getVariantOwners({ mimeType, upload })) {
-    const canOwnerBuild = await canBuildAtRequest({
-      ...planArgs,
-      documentID,
-      mimeType,
-      requiredTransformerSlug: slug,
-    })
-
-    if (canOwnerBuild) {
-      return slug
-    }
-  }
-
-  return undefined
-}
-
-/**
- * The plan without the upload bridges that are not the variants owner for this file. The owner
- * that builds this MIME type's variants at request time also builds the main file, so a bridge
- * must not build a main file that differs from those variants. The owner and a bridge that the
- * collection is configured on still run.
- */
-function withoutBridgesThatDoNotOwnCollection({
-  collectionSlug,
-  plan,
-  variantsOwnerSlug,
-}: {
-  collectionSlug: string
-  plan: PlannedTransformerPipeline
-  variantsOwnerSlug: string
-}): PlannedTransformerPipeline {
-  const isKept = (transformer: UploadTransformer): boolean => {
-    const bridge = getUploadTransformerInternal(transformer)
-
-    return (
-      !bridge?.transformUpload ||
-      transformer.slug === variantsOwnerSlug ||
-      Boolean(bridge.handlesCollection?.({ collectionSlug }))
-    )
-  }
-
-  return {
-    claims: new Map([...plan.claims].filter(([transformer]) => isKept(transformer))),
-    options: new Map([...plan.options].filter(([transformer]) => isKept(transformer))),
-    pipeline: plan.pipeline.filter(isKept),
-  }
-}
-
-/**
- * The planned stages that run. Only one Sharp bridge drives an upload: the one that owns the
- * collection, or the first. The other bridges do not run, so they do not count as claimers, and
- * they must not see the chosen bridge's task options, which are private to it.
- */
-export function getStagesThatRun({
-  collectionSlug,
-  plan,
-}: {
-  collectionSlug: string
-  plan: PlannedTransformerPipeline
-}): {
-  bridgeTransformer?: UploadTransformer
-  /** The claims of the stages that run. */
-  claimsOfStagesThatRun: Map<UploadTransformer, string[]>
-  stagesThatRun: UploadTransformer[]
-} {
-  const bridgeTransformers = plan.pipeline.filter((transformer) =>
-    Boolean(getUploadTransformerInternal(transformer)?.transformUpload),
-  )
-  const bridgeTransformer =
-    bridgeTransformers.find((transformer) =>
-      getUploadTransformerInternal(transformer)!.handlesCollection?.({ collectionSlug }),
-    ) ?? bridgeTransformers[0]
-
-  const stagesThatRun = plan.pipeline.filter(
-    (transformer) => transformer === bridgeTransformer || !bridgeTransformers.includes(transformer),
-  )
-
-  return {
-    bridgeTransformer,
-    claimsOfStagesThatRun: new Map(
-      [...plan.claims].filter(([transformer]) => stagesThatRun.includes(transformer)),
-    ),
-    stagesThatRun,
-  }
-}
-
-/**
- * Decides where the saved keys are applied. Upload stages that run apply them into a stored file.
+ * Decides where the saved keys are applied. Planned upload stages apply them into a stored file.
  * When those leave a key with no claim, request-time stages can apply every saved key instead: the
  * default file is then built when it is requested, and only the original is stored. When both kinds
  * claim a key, the upload stage wins. Fails before any file work when neither covers the keys.
@@ -504,9 +369,8 @@ export async function resolveTransformKeyCoverage({
   mimeType: string
   plan: PlannedTransformerPipeline
 } & PlanArgs): Promise<{ isAppliedAtRequest: boolean }> {
-  const { claimsOfStagesThatRun } = getStagesThatRun({ collectionSlug, plan })
   const errors = getTransformKeyCoverageErrors({
-    claims: claimsOfStagesThatRun,
+    claims: plan.claims,
     transforms: pipelineDoc._transforms,
   })
 
@@ -514,7 +378,7 @@ export async function resolveTransformKeyCoverage({
     return { isAppliedAtRequest: false }
   }
 
-  const uploadClaimedKeys = new Set([...claimsOfStagesThatRun.values()].flat())
+  const uploadClaimedKeys = new Set([...plan.claims.values()].flat())
   const hasOnlyUnclaimedKeys = errors.every(
     ({ path }) => !uploadClaimedKeys.has(path.slice('_transforms.'.length)),
   )
@@ -571,9 +435,8 @@ export function assertTransformKeysCovered({
 }: {
   plan: PlannedTransformerPipeline
 } & Pick<PlanArgs, 'collectionSlug' | 'pipelineDoc' | 'req'>): void {
-  const { claimsOfStagesThatRun } = getStagesThatRun({ collectionSlug, plan })
   const errors = getTransformKeyCoverageErrors({
-    claims: claimsOfStagesThatRun,
+    claims: plan.claims,
     transforms: pipelineDoc._transforms,
   })
 
