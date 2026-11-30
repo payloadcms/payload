@@ -34,7 +34,7 @@ const releaseBumpCommit: GitCommit = {
   type: 'chore',
 }
 
-type GitActor = { email: string; name: string; user: { login: string } | null }
+type GitActor = { email: null | string; name: null | string; user: { login: string } | null }
 
 const GRAPHQL_URL = 'https://api.github.com/graphql'
 const COMMIT_ALIAS_PATTERN = /c(\d+): object\(expression: "(\w+)"\)/g
@@ -63,10 +63,13 @@ function actor({ email, login, name }: { email?: string; login?: string; name: s
 function stubGitHub({
   authorsByHash = {},
   graphqlErrors,
+  truncatedHashes = [],
   usersById = {},
 }: {
   authorsByHash?: Record<string, GitActor[]>
   graphqlErrors?: { message: string }[]
+  /** Commits that report more authors than the query fetched */
+  truncatedHashes?: string[]
   usersById?: Record<string, { login: string; type: string }>
 }) {
   const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -80,7 +83,12 @@ function stubGitHub({
       const repository = Object.fromEntries(
         Array.from(String(query).matchAll(COMMIT_ALIAS_PATTERN), ([, index, hash]) => [
           `c${index}`,
-          { authors: { nodes: authorsByHash[hash] ?? [] } },
+          {
+            authors: {
+              nodes: authorsByHash[hash] ?? [],
+              pageInfo: { hasNextPage: truncatedHashes.includes(hash) },
+            },
+          },
         ]),
       )
       return Response.json({ data: { repository } })
@@ -281,6 +289,38 @@ describe('generateReleaseNotes contributors', () => {
     expect(graphqlCalls).toHaveLength(2)
     expect(lines).toHaveLength(51)
     expect(lines[50]).toBe('- Dev50 (@dev50)')
+  })
+
+  it('should credit a linked actor without an email or name and skip an unlinked one', async () => {
+    stubGitHub({
+      authorsByHash: {
+        aaaaaaa: [
+          { email: null, name: null, user: { login: 'author' } },
+          { email: null, name: 'Unknown', user: null },
+        ],
+      },
+    })
+
+    const lines = await getContributorLines([
+      makeCommit({ authorName: 'Author', shortHash: 'aaaaaaa' }),
+    ])
+
+    expect(lines).toEqual(['- author (@author)'])
+  })
+
+  it('should warn when a commit has more authors than the query fetched', async () => {
+    stubGitHub({
+      authorsByHash: { aaaaaaa: [actor({ login: 'author', name: 'Author' })] },
+      truncatedHashes: ['aaaaaaa'],
+    })
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    const lines = await getContributorLines([
+      makeCommit({ authorName: 'Author', shortHash: 'aaaaaaa' }),
+    ])
+
+    expect(lines).toEqual(['- Author (@author)'])
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('Commit aaaaaaa has more than 100'))
   })
 
   it('should throw when the GraphQL query fails', async () => {

@@ -212,10 +212,16 @@ async function createContributorSection(commits: GitCommit[]): Promise<string> {
 
 type Contributor = { name: string; username: string }
 
-type GitActor = { email: string; name: string; user: { login: string } | null }
+/** GitHub declares every field nullable */
+type GitActor = { email: null | string; name: null | string; user: { login: string } | null }
 
 type CommitAuthorsResponse = {
-  data?: { repository: Record<string, { authors: { nodes: GitActor[] } } | null> }
+  data?: {
+    repository: Record<
+      string,
+      { authors: { nodes: GitActor[]; pageInfo: { hasNextPage: boolean } } } | null
+    >
+  }
   errors?: { message: string }[]
 }
 
@@ -226,6 +232,7 @@ type CommitAuthorsResponse = {
 const NON_HUMAN_LOGINS = new Set(['claude', 'codex', 'copilot', 'cursoragent'])
 /** 50 commits with up to 100 authors each stays far below the GraphQL node limit */
 const COMMITS_PER_QUERY = 50
+const AUTHORS_PER_COMMIT = 100
 
 /**
  * Lists the git author and `Co-authored-by` co-authors of each commit, in commit order.
@@ -235,13 +242,14 @@ async function getContributors(commits: GitCommit[]): Promise<Contributor[]> {
   const contributors = new Map<string, Contributor>()
 
   for (const actor of await fetchCommitAuthors(commits.map((c) => c.shortHash))) {
-    const username = actor.user?.login ?? (await getLoginFromNoreplyEmail(actor.email))
-    if (!username || isNonHuman({ email: actor.email, username })) {
+    const email = actor.email ?? ''
+    const username = actor.user?.login ?? (await getLoginFromNoreplyEmail(email))
+    if (!username || isNonHuman({ email, username })) {
       continue
     }
     const key = username.toLowerCase()
     if (!contributors.has(key)) {
-      contributors.set(key, { name: actor.name, username })
+      contributors.set(key, { name: actor.name ?? username, username })
     }
   }
 
@@ -260,7 +268,7 @@ async function fetchCommitAuthors(hashes: string[]): Promise<GitActor[]> {
       repository(owner: "payloadcms", name: "payload") { ${commitFields} }
     }
     fragment Authors on Commit {
-      authors(first: 100) { nodes { email name user { login } } }
+      authors(first: ${AUTHORS_PER_COMMIT}) { pageInfo { hasNextPage } nodes { email name user { login } } }
     }`
 
     const res = await fetch('https://api.github.com/graphql', {
@@ -280,6 +288,11 @@ async function fetchCommitAuthors(hashes: string[]): Promise<GitActor[]> {
       if (!commit) {
         console.log(`WARNING: Commit ${hash} not found on GitHub, its authors are not credited`)
         return
+      }
+      if (commit.authors.pageInfo.hasNextPage) {
+        console.log(
+          `WARNING: Commit ${hash} has more than ${AUTHORS_PER_COMMIT} authors, the rest are not credited`,
+        )
       }
       actors.push(...commit.authors.nodes)
     })
