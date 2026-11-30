@@ -21,6 +21,7 @@ import {
   recordingImageStage,
   recordingVideoOnlyStage,
   stageAndHookOwnerTransformer,
+  svgStampStage,
   svgThumbnailTransformer,
 } from './hookVariantFixtures.js'
 import {
@@ -104,6 +105,7 @@ export default buildConfigWithDefaults({
         blurTransformer,
         stageAndHookOwnerTransformer,
         svgThumbnailTransformer,
+        svgStampStage,
         recordingImageStage,
         recordingVideoOnlyStage,
         requestVariantsTransformer,

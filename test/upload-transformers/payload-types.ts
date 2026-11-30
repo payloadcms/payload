@@ -686,6 +686,7 @@ export interface HookVariantMedia {
   blurBehaviour?: string | null;
   hasStageOwner?: boolean | null;
   imageStageBehaviour?: string | null;
+  stampSvg?: boolean | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1333,6 +1334,7 @@ export interface HookVariantMediaSelect<T extends boolean = true> {
   blurBehaviour?: T;
   hasStageOwner?: T;
   imageStageBehaviour?: T;
+  stampSvg?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
