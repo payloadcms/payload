@@ -86,6 +86,7 @@ import {
   lexicalFullyFeaturedSlug,
   lexicalHeadingFeatureSlug,
   lexicalListsFeatureSlug,
+  lexicalLocalizedFieldsSlug,
   lexicalRelationshipFieldsSlug,
   richTextFieldsSlug,
   textFieldsSlug,
@@ -1411,6 +1412,83 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       expect(
         (lexicalDocES.lexicalBlocksSubLocalized.root.children[1].fields as any).textLocalized,
       ).toEqual('Spanish text in block')
+    })
+
+    test('should generate the frontend path of internal links in each locale', async ({
+      payload,
+    }) => {
+      const textCollection = payload.collections[textFieldsSlug].config
+      const { generateFrontendPath } = textCollection
+      textCollection.generateFrontendPath = ({ doc, req }) =>
+        `/${req.locale}/${textFieldsSlug}/${doc.id}`
+
+      const editorStateWithLink = (text: string) => ({
+        root: {
+          type: 'root',
+          children: [
+            {
+              type: 'paragraph',
+              children: [
+                {
+                  type: 'link',
+                  children: [{ type: 'text', text, version: 1 }],
+                  fields: {
+                    doc: { relationTo: textFieldsSlug, value: createdTextDocID },
+                    linkType: 'internal',
+                    newTab: false,
+                  },
+                  version: 2,
+                },
+              ],
+              direction: null,
+              format: '',
+              indent: 0,
+              version: 1,
+            },
+          ],
+          direction: null,
+          format: '',
+          indent: 0,
+          version: 1,
+        },
+      })
+
+      const doc = await payload.create({
+        collection: lexicalLocalizedFieldsSlug,
+        data: { lexicalBlocksLocalized: editorStateWithLink('English link'), title: 'Links' },
+        locale: 'en',
+        overrideAccess: true,
+      })
+      await payload.update({
+        id: doc.id,
+        collection: lexicalLocalizedFieldsSlug,
+        data: { lexicalBlocksLocalized: editorStateWithLink('Spanish link'), title: 'Enlaces' },
+        locale: 'es',
+        overrideAccess: true,
+      })
+
+      try {
+        const docWithAllLocales = await payload.findByID({
+          id: doc.id,
+          collection: lexicalLocalizedFieldsSlug,
+          depth: 1,
+          locale: 'all',
+          overrideAccess: true,
+        })
+        const frontendPath = (locale: string) =>
+          (docWithAllLocales.lexicalBlocksLocalized as any)[locale].root.children[0].children[0]
+            .fields.doc.frontendPath
+
+        expect(frontendPath('en')).toBe(`/en/${textFieldsSlug}/${createdTextDocID}`)
+        expect(frontendPath('es')).toBe(`/es/${textFieldsSlug}/${createdTextDocID}`)
+      } finally {
+        textCollection.generateFrontendPath = generateFrontendPath
+        await payload.delete({
+          id: doc.id,
+          collection: lexicalLocalizedFieldsSlug,
+          overrideAccess: true,
+        })
+      }
     })
   })
 

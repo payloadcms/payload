@@ -210,7 +210,7 @@ export type AfterReadNodeHook<T extends SerializedLexicalNode> = (
  * finishes, so the node can read its populated data. It mutates the node in place.
  */
 export type AfterPopulateNodeHook<T extends SerializedLexicalNode> = (
-  args: BaseNodeHookArgs<T>,
+  args: BaseNodeHookArgs<T> & Pick<AfterReadNodeHookArgs<T>, 'locale'>,
 ) => Promise<void> | void
 
 export type AfterChangeNodeHook<T extends SerializedLexicalNode> = (
