@@ -17,7 +17,14 @@ describe('sharpTransformer', () => {
   })
 
   it('should claim crop and focalPoint at upload time', async () => {
-    const args = { collectionSlug: 'media', mimeType: 'image/png', operation: 'upload' } as const
+    // A saved crop gives Sharp work to do, and no other transformer makes variants.
+    const args = {
+      collectionSlug: 'media',
+      doc: { _transforms: { crop: { height: 5, width: 5, x: 0, y: 0 } } },
+      mimeType: 'image/png',
+      operation: 'upload',
+      req: { payload: { collections: {}, config: {} } },
+    } as const
 
     expect(await sharpTransformer().canTransform!(args as never)).toEqual({
       canTransform: true,
