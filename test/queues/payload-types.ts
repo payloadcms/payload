@@ -62,13 +62,13 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_A61051A9".
+ * via the `definition` "LexicalNodes_B58BE913".
  */
-export type LexicalNodes_A61051A9 =
+export type LexicalNodes_B58BE913 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_A61051A9>
+  | SerializedParagraphNode<LexicalNodes_B58BE913>
   | SerializedHorizontalRuleNode
   | {
       type: 'upload';
@@ -79,7 +79,7 @@ export type LexicalNodes_A61051A9 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_A61051A9>
+  | SerializedQuoteNode<LexicalNodes_B58BE913>
   | SerializedRelationshipNode<
       | 'posts'
       | 'simple'
@@ -90,11 +90,11 @@ export type LexicalNodes_A61051A9 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_A61051A9>
-  | SerializedListItemNode<LexicalNodes_A61051A9>
-  | SerializedHeadingNode<LexicalNodes_A61051A9>;
+  | SerializedAutoLinkNode<LexicalNodes_B58BE913, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_B58BE913, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_B58BE913>
+  | SerializedListItemNode<LexicalNodes_B58BE913>
+  | SerializedHeadingNode<LexicalNodes_B58BE913>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -227,7 +227,7 @@ export interface UserAuthOperations {
 export interface Post {
   id: string;
   title: string;
-  content?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  content?: LexicalRichText<LexicalNodes_B58BE913> | null;
   jobStep1Ran?: string | null;
   jobStep2Ran?: string | null;
   createdBy?: {

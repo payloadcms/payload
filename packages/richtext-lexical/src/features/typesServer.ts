@@ -235,7 +235,12 @@ export type JSONSchemaArgs = {
 
 export type JSONSchemaFn = (args: JSONSchemaArgs) => JSONSchema4
 
-export type JSONSchemaHashKeyFn = (args: JSONSchemaArgs) => unknown
+export type JSONSchemaHashKeyFn = (
+  args: {
+    /** The schema this node's `jsonSchema` returned for the same arguments. */
+    schema: JSONSchema4
+  } & JSONSchemaArgs,
+) => unknown
 
 // Match both overloads to infer the full JSON format. ReturnType selects the compact
 // overload, and LexicalExportJSON widens custom nodes' serialized type discriminants.

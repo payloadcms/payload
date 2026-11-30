@@ -80,7 +80,10 @@ export const getFieldToJSONSchema: (args: {
         node.jsonSchemaHashKey
           ? {
               type: 'with' in node.node ? node.node.replace.getType() : node.node.getType(),
-              hashKey: node.jsonSchemaHashKey(nodeJsonSchemaArgs),
+              hashKey: node.jsonSchemaHashKey({
+                ...nodeJsonSchemaArgs,
+                schema: featureNodeSchemas[index]!,
+              }),
             }
           : featureNodeSchemas[index],
       ),

@@ -152,17 +152,17 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_5B5C6892".
+ * via the `definition` "LexicalNodes_AC598A10".
  */
-export type LexicalNodes_5B5C6892 =
+export type LexicalNodes_AC598A10 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_5B5C6892>
+  | SerializedParagraphNode<LexicalNodes_AC598A10>
   | SerializedUploadNode<'media', LexicalUploadFields_7C90EEAC>
   | SerializedUploadNode<'gallery', LexicalUploadFields_9521FA4A>
   | SerializedHorizontalRuleNode
-  | SerializedQuoteNode<LexicalNodes_5B5C6892>
+  | SerializedQuoteNode<LexicalNodes_AC598A10>
   | SerializedRelationshipNode<
       | 'posts'
       | 'pages'
@@ -176,24 +176,24 @@ export type LexicalNodes_5B5C6892 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_5B5C6892, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_5B5C6892, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_5B5C6892>
-  | SerializedListItemNode<LexicalNodes_5B5C6892>
-  | SerializedHeadingNode<LexicalNodes_5B5C6892>;
+  | SerializedAutoLinkNode<LexicalNodes_AC598A10, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_AC598A10, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_AC598A10>
+  | SerializedListItemNode<LexicalNodes_AC598A10>
+  | SerializedHeadingNode<LexicalNodes_AC598A10>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_DAF14CE1_Input".
+ * via the `definition` "LexicalNodes_E329165C_Input".
  */
-export type LexicalNodes_DAF14CE1_Input =
+export type LexicalNodes_E329165C_Input =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_DAF14CE1_Input>
+  | SerializedParagraphNode<LexicalNodes_E329165C_Input>
   | SerializedUploadNodeInput<'media', LexicalUploadFields_7C90EEAC>
   | SerializedUploadNodeInput<'gallery', LexicalUploadFields_9521FA4A>
   | SerializedHorizontalRuleNode
-  | SerializedQuoteNode<LexicalNodes_DAF14CE1_Input>
+  | SerializedQuoteNode<LexicalNodes_E329165C_Input>
   | SerializedRelationshipNodeInput<
       | 'posts'
       | 'pages'
@@ -207,11 +207,11 @@ export type LexicalNodes_DAF14CE1_Input =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_DAF14CE1_Input, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_DAF14CE1_Input, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_DAF14CE1_Input>
-  | SerializedListItemNode<LexicalNodes_DAF14CE1_Input>
-  | SerializedHeadingNode<LexicalNodes_DAF14CE1_Input>;
+  | SerializedAutoLinkNode<LexicalNodes_E329165C_Input, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_E329165C_Input, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_E329165C_Input>
+  | SerializedListItemNode<LexicalNodes_E329165C_Input>
+  | SerializedHeadingNode<LexicalNodes_E329165C_Input>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_64BF9695".
@@ -434,7 +434,7 @@ export interface UserAuthOperations {
 export interface Post {
   id: string;
   text?: string | null;
-  richText: LexicalRichText<LexicalNodes_5B5C6892>;
+  richText: LexicalRichText<LexicalNodes_AC598A10>;
   title?: string | null;
   selectField: MySelectOptions;
   insideUnnamedGroup?: string | null;
@@ -1228,7 +1228,7 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
 export interface Menu {
   id: string;
   text?: string | null;
-  richText?: LexicalRichText<LexicalNodes_5B5C6892> | null;
+  richText?: LexicalRichText<LexicalNodes_AC598A10> | null;
   createdBy?:
     | ({
         relationTo: 'fallback-users';
@@ -1396,7 +1396,7 @@ export interface UploadDropzoneWidget {
 export interface PostInput {
   id?: string;
   text?: string | null;
-  richText: LexicalRichText<LexicalNodes_DAF14CE1_Input>;
+  richText: LexicalRichText<LexicalNodes_E329165C_Input>;
   title?: string | null;
   selectField: MySelectOptions;
   insideUnnamedGroup?: string | null;
@@ -1884,7 +1884,7 @@ export interface PayloadLlmInstructionInput {
 export interface MenuInput {
   id?: string;
   text?: string | null;
-  richText?: LexicalRichText<LexicalNodes_DAF14CE1_Input> | null;
+  richText?: LexicalRichText<LexicalNodes_E329165C_Input> | null;
   createdBy?:
     | ({
         relationTo: 'fallback-users';

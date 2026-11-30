@@ -11,7 +11,7 @@ import { createHash } from 'crypto'
 import { fieldsToJSONSchema, flattenAllFields } from 'payload'
 
 import type { LexicalElementFormat } from '../../../types/nodeTypes.js'
-import type { JSONSchemaArgs, JSONSchemaFn, JSONSchemaHashKeyFn } from '../../typesServer.js'
+import type { JSONSchemaFn, JSONSchemaHashKeyFn } from '../../typesServer.js'
 import type { UploadFeatureServerProps } from './index.js'
 
 import { formatSchema, versionSchema } from '../../../types/jsonSchemaHelpers.js'
@@ -88,49 +88,16 @@ const SERIALIZED_UPLOAD_NODE_INPUT_TS = `export type SerializedUploadNodeInput<T
 const hashUploadFields = (schema: JSONSchema4): string =>
   createHash('sha256').update(JSON.stringify(schema)).digest('hex').slice(0, 8).toUpperCase()
 
-/** Schema of the extra fields configured for `slug`, or `undefined` when it has none. */
-const getExtraFieldsSchema = ({
-  slug,
-  args,
-  props,
-}: {
-  args: JSONSchemaArgs
-  props: UploadFeatureServerProps
-  slug: string
-}): JSONSchema4 | undefined => {
-  const flattenedExtra = flattenAllFields({ fields: props?.collections?.[slug]?.fields ?? [] })
-  if (flattenedExtra.length === 0) {
-    return undefined
-  }
-
-  const {
+export const createUploadNodeJSONSchema =
+  (props: UploadFeatureServerProps): JSONSchemaFn =>
+  ({
     collectionIDFieldTypes,
     config,
     i18n,
     interfaceNameDefinitions,
     typeStringDefinitions,
     variant,
-  } = args
-  const { properties, required } = config
-    ? fieldsToJSONSchema({
-        collectionIDFieldTypes,
-        config,
-        fields: flattenedExtra,
-        i18n,
-        interfaceNameDefinitions,
-        typeStringDefinitions,
-        variant,
-      })
-    : { properties: {}, required: [] }
-
-  return { type: 'object', additionalProperties: false, properties, required }
-}
-
-export const createUploadNodeJSONSchema =
-  (props: UploadFeatureServerProps): JSONSchemaFn =>
-  (args) => {
-    const { collectionIDFieldTypes, interfaceNameDefinitions, typeStringDefinitions, variant } =
-      args
+  }) => {
     const isInput = variant === 'input'
     typeStringDefinitions.add(isInput ? SERIALIZED_UPLOAD_NODE_INPUT_TS : SERIALIZED_UPLOAD_NODE_TS)
     const { enabledCollectionSlugs } = props
@@ -145,18 +112,31 @@ export const createUploadNodeJSONSchema =
     const perCollectionTsTypes: string[] = []
     const collectionVariants: JSONSchema4[] = enabledCollectionSlugs.map((slug) => {
       const idType: 'number' | 'string' = collectionIDFieldTypes[slug] ?? 'string'
-      const extraFieldsSchema = getExtraFieldsSchema({ slug, args, props })
+      const extraFields = props?.collections?.[slug]?.fields ?? []
+      const flattenedExtra = flattenAllFields({ fields: extraFields })
+      const extraFieldsSchema =
+        flattenedExtra.length > 0 && config
+          ? fieldsToJSONSchema({
+              collectionIDFieldTypes,
+              config,
+              fields: flattenedExtra,
+              i18n,
+              interfaceNameDefinitions,
+              typeStringDefinitions,
+              variant,
+            })
+          : { properties: {}, required: [] }
 
-      let fieldsSchema: JSONSchema4 = extraFieldsSchema ?? {
+      let fieldsSchema: JSONSchema4 = {
         type: 'object',
         additionalProperties: false,
-        properties: {},
-        required: [],
+        properties: extraFieldsSchema.properties,
+        required: extraFieldsSchema.required,
       }
       let fieldsTypeName: string | undefined
-      if (extraFieldsSchema) {
-        fieldsTypeName = `LexicalUploadFields_${hashUploadFields(extraFieldsSchema)}`
-        interfaceNameDefinitions.set(fieldsTypeName, extraFieldsSchema)
+      if (flattenedExtra.length > 0) {
+        fieldsTypeName = `LexicalUploadFields_${hashUploadFields(fieldsSchema)}`
+        interfaceNameDefinitions.set(fieldsTypeName, fieldsSchema)
         fieldsSchema = { $ref: `#/$defs/${fieldsTypeName}` }
       }
 
@@ -212,11 +192,13 @@ export const createUploadNodeJSONSchema =
 
 export const createUploadNodeJSONSchemaHashKey =
   (props: UploadFeatureServerProps): JSONSchemaHashKeyFn =>
-  (args) => ({
+  ({ schema, variant }) => ({
     ...getCollectionFilterHashKey(props),
-    extraFields: props.enabledCollectionSlugs.flatMap((slug) => {
-      const schema = getExtraFieldsSchema({ slug, args, props })
-      return schema ? [{ slug, schema }] : []
-    }),
-    variant: args.variant,
+    // Everything else in a collection's variant follows from the filter, but its extra fields come
+    // from the feature config.
+    extraFields: (schema.oneOf ?? [schema]).flatMap(({ properties }) =>
+      properties?.fields?.$ref ? [[properties.relationTo?.const, properties.fields.$ref]] : [],
+    ),
+    // Without collections, the node is the same for input and output.
+    variant: props.enabledCollectionSlugs.length ? variant : undefined,
   })

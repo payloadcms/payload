@@ -132,4 +132,8 @@ export const createRelationshipNodeJSONSchema =
 
 export const createRelationshipNodeJSONSchemaHashKey =
   (props: RelationshipFeatureServerProps): JSONSchemaHashKeyFn =>
-  ({ variant }) => ({ ...getCollectionFilterHashKey(props), variant })
+  ({ variant }) => ({
+    ...getCollectionFilterHashKey(props),
+    // Without collections, the node is the same for input and output.
+    variant: props.enabledCollectionSlugs.length ? variant : undefined,
+  })
