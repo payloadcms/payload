@@ -538,3 +538,56 @@ describe('warnOnInvalidCustomViews', () => {
     expect(warnSpy).not.toHaveBeenCalled()
   })
 })
+
+describe('versions.drafts.localizeStatus', () => {
+  const localizedConfig = {
+    collections: [],
+    globals: [],
+    localization: {
+      defaultLocale: 'en',
+      locales: ['en', 'zh'],
+    },
+  } as any
+
+  it('auto-enables localizeStatus when localization and localized fields exist', () => {
+    const result = sanitizeCollection(localizedConfig, {
+      slug: 'posts',
+      fields: [{ name: 'title', type: 'text', localized: true }],
+      versions: { drafts: true },
+    })
+
+    expect(result.versions && result.versions.drafts && result.versions.drafts.localizeStatus).toBe(
+      true,
+    )
+    const statusField = result.flattenedFields.find((f) => f.name === '_status')
+    expect(statusField && 'localized' in statusField ? statusField.localized : undefined).toBe(true)
+  })
+
+  it('preserves explicit localizeStatus: false even with localized fields and localization', () => {
+    const result = sanitizeCollection(localizedConfig, {
+      slug: 'posts',
+      fields: [{ name: 'title', type: 'text', localized: true }],
+      versions: { drafts: { localizeStatus: false } },
+    })
+
+    expect(result.versions && result.versions.drafts && result.versions.drafts.localizeStatus).toBe(
+      false,
+    )
+    const statusField = result.flattenedFields.find((f) => f.name === '_status')
+    expect(statusField && 'localized' in statusField ? statusField.localized : undefined).toBe(
+      false,
+    )
+  })
+
+  it('forces localizeStatus to false when localization is not configured', () => {
+    const result = sanitizeCollection({ collections: [], globals: [] } as any, {
+      slug: 'posts',
+      fields: [{ name: 'title', type: 'text', localized: true }],
+      versions: { drafts: { localizeStatus: true } },
+    })
+
+    expect(result.versions && result.versions.drafts && result.versions.drafts.localizeStatus).toBe(
+      false,
+    )
+  })
+})

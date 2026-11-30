@@ -368,3 +368,44 @@ describe('sanitizeGlobal', () => {
     })
   })
 })
+
+describe('versions.drafts.localizeStatus', () => {
+  const localizedConfig = {
+    collections: [],
+    globals: [],
+    localization: {
+      defaultLocale: 'en',
+      locales: ['en', 'zh'],
+    },
+  } as any
+
+  it('auto-enables localizeStatus when localization and localized fields exist', () => {
+    const result = sanitizeGlobal(localizedConfig, {
+      slug: 'header',
+      fields: [{ name: 'title', type: 'text', localized: true }],
+      versions: { drafts: true },
+    })
+
+    expect(result.versions && result.versions.drafts && result.versions.drafts.localizeStatus).toBe(
+      true,
+    )
+    const statusField = result.fields.find((f) => 'name' in f && f.name === '_status')
+    expect(statusField && 'localized' in statusField ? statusField.localized : undefined).toBe(true)
+  })
+
+  it('preserves explicit localizeStatus: false even with localized fields and localization', () => {
+    const result = sanitizeGlobal(localizedConfig, {
+      slug: 'header',
+      fields: [{ name: 'title', type: 'text', localized: true }],
+      versions: { drafts: { localizeStatus: false } },
+    })
+
+    expect(result.versions && result.versions.drafts && result.versions.drafts.localizeStatus).toBe(
+      false,
+    )
+    const statusField = result.fields.find((f) => 'name' in f && f.name === '_status')
+    expect(statusField && 'localized' in statusField ? statusField.localized : undefined).toBe(
+      false,
+    )
+  })
+})

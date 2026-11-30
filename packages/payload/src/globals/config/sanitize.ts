@@ -16,6 +16,7 @@ import { fieldAffectsData } from '../../fields/config/types.js'
 import { mergeBaseFields } from '../../fields/mergeBaseFields.js'
 import { flattenAllFields } from '../../utilities/flattenAllFields.js'
 import { toWords } from '../../utilities/formatLabels.js'
+import { resolveDraftLocalizeStatus } from '../../utilities/getVersionsConfig.js'
 import { traverseForLocalizedFields } from '../../utilities/traverseForLocalizedFields.js'
 import { baseVersionFields } from '../../versions/baseFields.js'
 import { versionDefaults } from '../../versions/defaults.js'
@@ -181,10 +182,13 @@ export const sanitizeGlobal = (
 
       const hasLocalizedFields = traverseForLocalizedFields(global.fields)
 
-      // Auto-enable per-locale status when localization is configured and the global has localized fields.
-      ;(global.versions.drafts as SanitizedDrafts).localizeStatus = !!(
-        config.localization && hasLocalizedFields
-      )
+      // Auto-enable per-locale status when localization is configured and the global has localized fields,
+      // while respecting an explicit `localizeStatus: false` opt-out.
+      ;(global.versions.drafts as SanitizedDrafts).localizeStatus = resolveDraftLocalizeStatus({
+        drafts: global.versions.drafts as SanitizedDrafts,
+        hasLocalizedFields,
+        localization: config.localization,
+      })
 
       if (global.versions.drafts.autosave === true) {
         global.versions.drafts.autosave = {
