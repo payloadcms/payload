@@ -566,7 +566,11 @@ test.suite('File versioning fields', { config: './config.ts' }, () => {
     expect(resetDoc.url).toBe(created.original!.url)
     expect(current.filename).toBe(current.original?.filename)
     expect(await readFile(path.join(transformedMediaDir, resetDoc.filename!))).toEqual(bytes)
-    expect(current.variants?.small?.filename).toBe(cropped.variants?.small?.filename)
+    // Sharp makes its sizes with the hook, so a crop reset stores them again.
+    expect(current.variants?.small?.filename).not.toBe(cropped.variants?.small?.filename)
+    await expect(
+      sharp(path.join(transformedMediaDir, current.variants!.small!.filename!)).metadata(),
+    ).resolves.toMatchObject({ height: 200, width: 200 })
 
     const { docs: versions } = await payload.db.findVersions({
       collection: transformedMediaSlug,
