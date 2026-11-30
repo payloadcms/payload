@@ -526,15 +526,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -2118,6 +2112,8 @@ export interface RelationshipField {
     relationTo: 'text-fields';
     value: string | TextField;
   } | null;
+  relationToCollapsible?: (string | null) | CollapsibleField;
+  relationToGroup?: (string | null) | GroupField;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -4340,6 +4336,8 @@ export interface RelationshipFieldsSelect<T extends boolean = true> {
   relationshipDrawerHasManyPolymorphic?: T;
   relationshipDrawerWithAllowCreateFalse?: T;
   relationshipDrawerWithFilterOptions?: T;
+  relationToCollapsible?: T;
+  relationToGroup?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
