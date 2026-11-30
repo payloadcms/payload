@@ -10,6 +10,7 @@ v3 adds that field automatically, and keeping both declarations produces an inva
 PostgreSQL enum with duplicate labels. The resulting status options are unchanged. Each adapter's `payload.db.createMigration` generated its fixture.
 The schema was initialized with `disableDBConnect: true`; no v4 schema builder was used.
 
-The integration test applies the committed v3 migration, builds the row-ID
-conversion from its committed snapshot, then runs the exported migration helper
-through `payload.db.migrate`. Unrelated v4 schema changes are outside this test.
+The integration test applies the committed v3 migration, creates the adapter's
+`row-ids` predefined migration from its snapshot, and runs the generated migration
+through `payload.db.migrate`. Its new snapshot records only the row-ID conversion;
+unrelated v4 schema changes remain for a separate normal migration.
