@@ -68,9 +68,9 @@ export function shouldReadClientUploadByRanges({
  * The ranged source of a client upload, after the content checks that the full download would
  * run: the type and allow-list check on the first bytes, and the ISO base media box check over
  * ranges. An invalid file fails with the same error as after a download. Undefined when the
- * download path must run: storage gives another type than the client claimed, the first bytes are
- * not a type these checks cover, or the box check needs too many reads. The caller then downloads
- * the file.
+ * download path must run: storage sends the whole file for the first range, storage gives another
+ * type than the client claimed, the first bytes are not a type these checks cover, or the box check
+ * needs too many reads. The caller then downloads the file.
  */
 export async function getCheckedClientUploadSource({
   collection,
@@ -81,17 +81,25 @@ export async function getCheckedClientUploadSource({
   file: IncomingFile
   req: PayloadRequest
 }): Promise<FileSource | undefined> {
-  const { fileSource, getProviderContentType } = createClientUploadFileSource({
-    collectionSlug: collection.slug,
-    file,
-    req,
-  })
+  const { fileSource, getProviderContentType, hasStorageIgnoredRange } =
+    createClientUploadFileSource({
+      collectionSlug: collection.slug,
+      file,
+      req,
+    })
   const firstBytes = Buffer.from(
     await fileSource.readFileBytes({
       numberOfBytes: FILE_TYPE_SAMPLE_BYTE_LENGTH,
       startByte: 0,
     }),
   )
+
+  // Storage that sends the whole file for a range would send it again for each later read. One
+  // download costs less.
+  if (hasStorageIgnoredRange()) {
+    return undefined
+  }
+
   const providerContentType = getProviderContentType()
 
   // The download path saves the type that storage gives. When it is not the client's claim, that

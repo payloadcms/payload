@@ -342,3 +342,95 @@ describe('getCheckedClientUploadSource', () => {
     expect(await source).toBeUndefined()
   })
 })
+
+describe('getCheckedClientUploadSource with storage that ignores Range', () => {
+  /** A fragmented MP4: `ftyp`, `moov`, then `moof`/`mdat` pairs, so the box check reads deep into it. */
+  const createFragmentedMP4 = ({
+    fragmentCount,
+    mediaDataSize,
+  }: {
+    fragmentCount: number
+    mediaDataSize: number
+  }): Buffer => {
+    const createBox = ({ size, type }: { size: number; type: string }): Buffer => {
+      const box = Buffer.alloc(size)
+      box.writeUInt32BE(size)
+      box.write(type, 4, 'latin1')
+
+      return box
+    }
+    const fileTypeBox = Buffer.concat([
+      Buffer.from([0, 0, 0, 24]),
+      Buffer.from('ftypisom'),
+      Buffer.alloc(4),
+      Buffer.from('isomiso2'),
+    ])
+    const fragments = Array.from({ length: fragmentCount }, () => [
+      createBox({ size: 1_000, type: 'moof' }),
+      createBox({ size: mediaDataSize, type: 'mdat' }),
+    ]).flat()
+
+    return Buffer.concat([fileTypeBox, createBox({ size: 2_000, type: 'moov' }), ...fragments])
+  }
+
+  /** A request whose upload handler sends the whole file for every range, and counts what it sent. */
+  const createRangeIgnoringReq = ({ status, stored }: { status: 200 | 206; stored: Buffer }) => {
+    const sent = { bytes: 0 }
+    const handler = vi.fn((req: PayloadRequest) => {
+      let offset = 0
+      const body = new ReadableStream<Uint8Array>(
+        {
+          pull: (controller) => {
+            if (offset >= stored.length) {
+              controller.close()
+              return
+            }
+
+            const chunk = stored.subarray(offset, offset + 64 * 1024)
+            offset += chunk.length
+            sent.bytes += chunk.length
+            controller.enqueue(chunk)
+          },
+        },
+        { highWaterMark: 0 },
+      )
+      const [, start, end] = req.headers.get('range')!.match(/^bytes=(\d+)-(\d+)$/)!
+      // R2 under Miniflare answers 206 with the range's Content-Range but sends the whole file.
+      const headers =
+        status === 206
+          ? { 'Content-Range': `bytes ${start}-${end}/${stored.length}` }
+          : { 'Content-Length': String(stored.length) }
+
+      return Promise.resolve(new Response(body, { headers, status }))
+    })
+    const req = {
+      context: {},
+      headers: new Headers(),
+      payload: {
+        collections: { media: { config: { upload: { handlers: [handler] } } } },
+        logger: { error: vi.fn(), warn: vi.fn() },
+      },
+    } as unknown as PayloadRequest
+
+    return { handler, req, sent }
+  }
+
+  it.each([206, 200] as const)(
+    'should pull no more than one copy of the file when storage answers a range with a whole-file %i',
+    async (status) => {
+      const stored = createFragmentedMP4({ fragmentCount: 16, mediaDataSize: 100_000 })
+      const { handler, req, sent } = createRangeIgnoringReq({ status, stored })
+
+      await getCheckedClientUploadSource({
+        collection: createCollection({ mimeTypes: ['video/*'] }),
+        file: { ...probedClientUpload, size: stored.length },
+        req,
+      })
+
+      expect(
+        sent.bytes,
+        `${handler.mock.calls.length} requests sent ${sent.bytes} bytes for a ${stored.length}-byte file`,
+      ).toBeLessThanOrEqual(stored.length)
+    },
+  )
+})

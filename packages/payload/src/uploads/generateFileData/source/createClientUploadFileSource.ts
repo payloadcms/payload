@@ -9,8 +9,8 @@ import { resolveByteRange } from '../../transformers/createFileSource.js'
 type ByteRange = { endByte: number; startByte: number }
 
 /**
- * How the upload handler answers a range, once a response showed it. `ignored` means its partial
- * responses hold the whole file from byte 0, as R2's do under Miniflare.
+ * How the upload handler answers a range, once a response showed it. `ignored` means it sends the
+ * whole file from byte 0: with a 200, or with a 206 as R2 does under Miniflare.
  */
 type RangeHandling = 'honored' | 'ignored' | 'unknown'
 
@@ -37,6 +37,11 @@ export function createClientUploadFileSource({
    * when storage sent none. The download path saves this type in place of the client's claim.
    */
   getProviderContentType: () => null | string | undefined
+  /**
+   * True when a read showed that storage sends the whole file for a range, with a 200 or with a
+   * 206. Then each read pulls the file from byte 0 again.
+   */
+  hasStorageIgnoredRange: () => boolean
 } {
   const sizeInBytes = file.size
   // Read by the name the object was stored under. Something earlier in the operation, such as a
@@ -108,7 +113,11 @@ export function createClientUploadFileSource({
     },
   }
 
-  return { fileSource, getProviderContentType: () => providerContentType }
+  return {
+    fileSource,
+    getProviderContentType: () => providerContentType,
+    hasStorageIgnoredRange: () => rangeHandling.value === 'ignored',
+  }
 }
 
 const notReadableError = (): APIError => new APIError('Uploaded source is not readable.', 400)
@@ -148,8 +157,9 @@ function assertRangeResponse({
  * A partial body starts at `startByte`. A whole body starts at byte 0: a handler that ignores the
  * range sends one with a 200, and R2 under Miniflare sends one with a 206. Such a 206 is found when
  * its body has more bytes than the range. From then on, `rangeHandling` is `ignored` and each 206
- * is read as a whole body. Before that is known, a range from a later byte is held in memory until
- * the body shows which kind it is. A body with fewer bytes than asked fails.
+ * is read as a whole body. A first 200 for a part of the file also sets `ignored`. Before that is
+ * known, a range from a later byte is held in memory until the body shows which kind it is. A body
+ * with fewer bytes than asked fails.
  */
 async function* readRangeChunks({
   range: { endByte, startByte },
@@ -189,7 +199,8 @@ async function* readRangeChunks({
       isWholeBody = heldLength > rangeLength
     }
 
-    if (isPartial && isWholeBody) {
+    // A 200 after a 206 that had only the range does not change how later 206 bodies are read.
+    if (isWholeBody && !isWholeFileRange && rangeHandling.value === 'unknown') {
       rangeHandling.value = 'ignored'
     }
 

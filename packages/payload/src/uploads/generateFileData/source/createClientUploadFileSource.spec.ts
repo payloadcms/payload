@@ -38,19 +38,20 @@ const createSource = ({
       logger: { error: vi.fn() },
     },
   } as unknown as PayloadRequest
-  const { fileSource, getProviderContentType } = createClientUploadFileSource({
-    collectionSlug: 'media',
-    file: {
-      name: 'clip.mp4',
-      data: Buffer.alloc(0),
-      mimetype: 'video/mp4',
-      size: bytes.length,
-      uploadReference: { prefix: '' },
-    },
-    req,
-  })
+  const { fileSource, getProviderContentType, hasStorageIgnoredRange } =
+    createClientUploadFileSource({
+      collectionSlug: 'media',
+      file: {
+        name: 'clip.mp4',
+        data: Buffer.alloc(0),
+        mimetype: 'video/mp4',
+        size: bytes.length,
+        uploadReference: { prefix: '' },
+      },
+      req,
+    })
 
-  return { fileSource, getProviderContentType, handlerSpy }
+  return { fileSource, getProviderContentType, handlerSpy, hasStorageIgnoredRange }
 }
 
 /** Answers every range with the whole file, as R2 does under Miniflare. */
@@ -222,6 +223,43 @@ describe('createClientUploadFileSource', () => {
       message: 'Uploaded source is not readable.',
       status: 400,
     })
+  })
+
+  it('should not report that storage ignored the range when it sent only the range', async () => {
+    const { fileSource, hasStorageIgnoredRange } = createSource()
+
+    await fileSource.readFileBytes({ numberOfBytes: 10, startByte: 0 })
+
+    expect(hasStorageIgnoredRange()).toBe(false)
+  })
+
+  it('should report that storage ignored the range when it sent the whole file with a 200', async () => {
+    const { fileSource, hasStorageIgnoredRange } = createSource({
+      handler: async () => new Response(bytes, { status: 200 }),
+    })
+
+    await fileSource.readFileBytes({ numberOfBytes: 10, startByte: 0 })
+
+    expect(hasStorageIgnoredRange()).toBe(true)
+  })
+
+  it('should report that storage ignored the range when it sent the whole file with a 206', async () => {
+    const { fileSource, hasStorageIgnoredRange } = createSource({ handler: wholeFileHandler })
+
+    await fileSource.readFileBytes({ numberOfBytes: 10, startByte: 0 })
+
+    expect(hasStorageIgnoredRange()).toBe(true)
+  })
+
+  it('should not report that storage ignored the range after a read of the whole file', async () => {
+    // A response for the whole file looks the same whether or not storage honours the range.
+    const { fileSource, hasStorageIgnoredRange } = createSource({
+      handler: async () => new Response(bytes, { status: 200 }),
+    })
+
+    await fileSource.readFileBytes({ numberOfBytes: 100, startByte: 0 })
+
+    expect(hasStorageIgnoredRange()).toBe(false)
   })
 
   it('should give the content type of the first response', async () => {
