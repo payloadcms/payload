@@ -14,6 +14,7 @@ import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 import { test } from '../__helpers/int/vitest.js'
 import {
   convertedVariantMediaSlug,
+  hookVariantMediaSlug,
   outsideFitMediaSlug,
   requestVariantsMediaSlug,
   resizePreviewMediaSlug,
@@ -510,6 +511,33 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
         mimeType: 'image/webp',
       })
     })
+
+    // Four Sharp instances are registered. If more than one ran, the upload would fail with
+    // "More than one transformer applies this key".
+    test.for([
+      {
+        name: 'the third instance, which lists the collection',
+        collection: variantMediaSlug,
+        variants: { thumbnail: { height: 100, width: 100 } },
+      },
+      {
+        name: 'the last instance, which lists the collection',
+        collection: hookVariantMediaSlug,
+        variants: { card: { height: 300, width: 300 }, thumbnail: { height: 100, width: 100 } },
+      },
+    ])(
+      'should apply a saved crop with only $name',
+      async ({ collection, variants }, { payload }) => {
+        const doc = await payload.create({
+          collection: collection as CollectionSlug,
+          data: { _transforms: { crop: { height: 800, width: 800, x: 0, y: 0 } } },
+          file: await getFileByPath(path.resolve(dirname, 'image.png')),
+          overrideAccess: true,
+        })
+
+        expect(doc).toMatchObject({ height: 800, variants, width: 800 })
+      },
+    )
   })
 
   test.describe('Several variants owners', () => {

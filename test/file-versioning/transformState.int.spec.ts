@@ -67,6 +67,36 @@ test.suite('File transform state', { config: './config.ts' }, () => {
 
   const withCrop = (change: object) => ({ crop: { ...savedCrop, ...change } })
 
+  // Red on the left half, blue on the right half of a 400 x 200 image.
+  const createHalvesImage = async ({
+    _transforms,
+    payload,
+  }: {
+    _transforms?: UploadTransforms
+    payload: Payload
+  }) => {
+    const half = { channels: 3, height: 200, width: 200 } as const
+    const bytes = await sharp({ create: { ...half, background: '#ff0000', width: 400 } })
+      .composite([{ input: { create: { ...half, background: '#0000ff' } }, left: 200, top: 0 }])
+      .png()
+      .toBuffer()
+
+    return payload.create({
+      collection: transformedMediaSlug,
+      data: { _transforms },
+      file: { name: 'halves.png', data: bytes, mimetype: 'image/png', size: bytes.length },
+      overrideAccess: true,
+    })
+  }
+
+  const readFirstPixel = async ({ filename }: { filename: string }) => {
+    const { data, info } = await sharp(await readFile(path.join(transformedMediaDir, filename)))
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+
+    return { info, pixel: [...data.subarray(0, 3)] }
+  }
+
   test.for([
     { name: 'a crop outside the original', key: 'crop', value: withCrop({ x: 1000 }) },
     { name: 'a crop with non-integer pixels', key: 'crop', value: withCrop({ width: 800.5 }) },
@@ -313,27 +343,16 @@ test.suite('File transform state', { config: './config.ts' }, () => {
   })
 
   test('should cut image sizes around the saved focal point', async ({ payload }) => {
-    // Red on the left half, blue on the right half. The `small` size is 200 x 200, so a cut around
-    // a focal point at x = 90 is all blue, and a cut from the center starts on red.
-    const half = { channels: 3, height: 200, width: 200 } as const
-    const bytes = await sharp({ create: { ...half, background: '#ff0000', width: 400 } })
-      .composite([{ input: { create: { ...half, background: '#0000ff' } }, left: 200, top: 0 }])
-      .png()
-      .toBuffer()
-
-    const created = await payload.create({
-      collection: transformedMediaSlug,
-      data: { _transforms: { focalPoint: { x: 90, y: 50 } } },
-      file: { name: 'halves.png', data: bytes, mimetype: 'image/png', size: bytes.length },
+    // The `small` size is 200 x 200, so a cut around a focal point at x = 90 is all blue, and a cut
+    // from the center starts on red.
+    const created = await createHalvesImage({
+      _transforms: { focalPoint: { x: 90, y: 50 } },
+      payload,
     })
 
-    const small = await sharp(
-      await readFile(path.join(transformedMediaDir, created.variants!.small!.filename!)),
-    )
-      .raw()
-      .toBuffer({ resolveWithObject: true })
-
-    expect([...small.data.subarray(0, 3)]).toEqual([0, 0, 255])
+    expect((await readFirstPixel({ filename: created.variants!.small!.filename! })).pixel).toEqual([
+      0, 0, 255,
+    ])
   })
 
   test('should keep the saved crop when only the focal point changes', async ({ payload }) => {
@@ -343,6 +362,46 @@ test.suite('File transform state', { config: './config.ts' }, () => {
 
     expect(updated).toMatchObject({ height: 600, width: 800 })
     expect(updated._transforms).toEqual({ crop: savedCrop, focalPoint: { x: 75, y: 25 } })
+  })
+
+  test('should cut image sizes again around a focal point that an update saves', async ({
+    payload,
+  }) => {
+    const created = await createHalvesImage({ payload })
+
+    const updated = await payload.update({
+      id: created.id,
+      collection: transformedMediaSlug,
+      data: { _transforms: { focalPoint: { x: 90, y: 50 } } },
+      overrideAccess: true,
+    })
+
+    // A cut from the center starts on red. A cut around x = 90 is all blue.
+    expect((await readFirstPixel({ filename: updated.variants!.small!.filename! })).pixel).toEqual([
+      0, 0, 255,
+    ])
+  })
+
+  test('should make image sizes from the original again when the saved crop changes', async ({
+    payload,
+  }) => {
+    const created = await createHalvesImage({
+      _transforms: { crop: { height: 200, width: 100, x: 300, y: 0 } },
+      payload,
+    })
+
+    const updated = await payload.update({
+      id: created.id,
+      collection: transformedMediaSlug,
+      data: { _transforms: { crop: { height: 200, width: 200, x: 200, y: 0 } } },
+      overrideAccess: true,
+    })
+    const small = await readFirstPixel({ filename: updated.variants!.small!.filename! })
+
+    // The main file is the blue crop. `small` is cut from the whole original, so it starts on red.
+    expect(updated).toMatchObject({ height: 200, width: 200 })
+    expect(small.info).toMatchObject({ height: 200, width: 200 })
+    expect(small.pixel).toEqual([255, 0, 0])
   })
 
   test('should give beforeChange hooks the final cropped dimensions', async ({ payload }) => {
