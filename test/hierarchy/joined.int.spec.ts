@@ -5,7 +5,7 @@ import { DEFAULT_HIERARCHY_LIST_LIMIT } from 'payload/shared'
 import { expect } from 'vitest'
 
 // eslint-disable-next-line payload/no-relative-monorepo-imports -- Verify the Admin read without exposing its implementation.
-import { getJoinedHierarchyDocuments } from '../../packages/ui/src/views/List/getJoinedHierarchyDocuments.js'
+import { getJoinedHierarchyDocuments } from '../../packages/ui/src/views/Hierarchy/getJoinedHierarchyDocuments.js'
 import { test } from '../__helpers/int/vitest.js'
 import {
   joinedFolders as folders,
