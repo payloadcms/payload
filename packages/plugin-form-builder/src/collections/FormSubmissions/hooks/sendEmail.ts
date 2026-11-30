@@ -26,6 +26,8 @@ export const sendEmail = async (
       const form = await payload.findByID({
         id: formID,
         collection: formOverrides?.slug || 'forms',
+        // Internal links in email messages need their documents populated to get a frontend path.
+        depth: Math.max(payload.config.defaultDepth, 1),
         locale,
         overrideAccess: true,
         req,
