@@ -40,7 +40,7 @@ export const getLexicalHooks: (args: {
         let { value } = args
         if (editorConfig?.features?.hooks?.afterChange?.length) {
           for (const hook of editorConfig.features.hooks.afterChange) {
-            value = await hook(args)
+            value = await hook({ ...args, value })
           }
         }
         if (
@@ -185,7 +185,7 @@ export const getLexicalHooks: (args: {
 
         if (editorConfig?.features?.hooks?.afterRead?.length) {
           for (const hook of editorConfig.features.hooks.afterRead) {
-            value = await hook(args)
+            value = await hook({ ...args, value })
           }
         }
 
@@ -323,7 +323,7 @@ export const getLexicalHooks: (args: {
 
         if (editorConfig?.features?.hooks?.beforeChange?.length) {
           for (const hook of editorConfig.features.hooks.beforeChange) {
-            value = await hook(args)
+            value = await hook({ ...args, value })
           }
         }
 
@@ -514,7 +514,7 @@ export const getLexicalHooks: (args: {
         let { value } = args
         if (editorConfig?.features?.hooks?.beforeValidate?.length) {
           for (const hook of editorConfig.features.hooks.beforeValidate) {
-            value = await hook(args)
+            value = await hook({ ...args, value })
           }
         }
 
