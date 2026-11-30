@@ -1077,6 +1077,8 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         expect(scoredRoll.outputSchema.required).toEqual(
           expect.arrayContaining(['result', 'sides']),
         )
+        // The advertised schema is the side the server validates, where `z.object` allows extra keys
+        expect(scoredRoll.outputSchema.additionalProperties).toBeUndefined()
         // Built-in tools only declare output schemas when their result has a fixed shape
         expect(toolsByName['findDocuments'].outputSchema).toBeUndefined()
         expect(toolsByName['getCollectionSchema'].outputSchema.required).toEqual(
@@ -1382,6 +1384,8 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
       }) => {
         const apiKey = await getApiKey()
         const client = await mcp.connect(apiKey)
+        // The SDK client validates structuredContent only for tools it has listed
+        await client.listTools()
         const callResponse = await client.callTool({
           arguments: {
             sides: 6,
@@ -1390,7 +1394,8 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         })
         expect(callResponse.isError).not.toBe(true)
         expect(getToolText(callResponse)).toBe('hook replaced the text')
-        expect(callResponse.structuredContent).toEqual({ result: 1, sides: 1 })
+        // The SDK client validates against the advertised schema, which must allow the extra key
+        expect(callResponse.structuredContent).toEqual({ result: 1, rolledBy: 'hook', sides: 1 })
       })
       it('should fail output validation when overrides drop structuredContent', async ({
         mcp,

@@ -15,7 +15,7 @@ import type {
 } from '../types.js'
 
 import { getLogger } from '../utils/getLogger.js'
-import { toStandardSchema } from '../utils/toStandardSchema.js'
+import { toOutputSchema, toStandardSchema } from '../utils/toStandardSchema.js'
 
 /**
  * Serving-entry-agnostic core: registers every authorized MCP item onto a fresh
@@ -159,7 +159,9 @@ export const buildMcpServer = ({
               annotations: item.tool.annotations,
               description: item.tool.description,
               inputSchema: toStandardSchema(inputSchema),
-              outputSchema: item.tool.output ? toStandardSchema(item.tool.output) : undefined,
+              outputSchema: item.tool.output
+                ? toOutputSchema({ schema: item.tool.output })
+                : undefined,
             },
             async (input: unknown, ctx: ServerContext) =>
               callEntityTool({ input, item, serverContext: ctx }),
@@ -217,7 +219,7 @@ export const buildMcpServer = ({
               annotations: tool.annotations,
               description: tool.description,
               inputSchema: tool.input ? toStandardSchema(tool.input) : undefined,
-              outputSchema: tool.output ? toStandardSchema(tool.output) : undefined,
+              outputSchema: tool.output ? toOutputSchema({ schema: tool.output }) : undefined,
             },
             async (input: unknown, ctx: ServerContext) => {
               const toolInput = (input ?? {}) as Record<string, unknown>

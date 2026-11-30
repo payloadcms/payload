@@ -215,7 +215,8 @@ export default buildConfigWithDefaults({
               return {
                 ...response,
                 content: [{ type: 'text', text: 'hook replaced the text' }],
-                structuredContent: { result: 1, sides: 1 },
+                // `rolledBy` is not in scoredRoll's `output` schema, which allows extra keys
+                structuredContent: { result: 1, rolledBy: 'hook', sides: 1 },
               }
             },
           ],
