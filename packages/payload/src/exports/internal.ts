@@ -45,10 +45,14 @@ export {
 } from '../uploads/sessions/operations.js'
 export { planSegments, shouldUseSegmentedUpload } from '../uploads/sessions/planSegments.js'
 export { uploadSessionsCollectionSlug } from '../uploads/sessions/slug.js'
+export { createFileSource } from '../uploads/transformers/createFileSource.js'
 export {
+  getFileSourceFile,
   getUploadFilePath,
-  getUploadTransformerInternal,
   setUploadFilePath,
+} from '../uploads/transformers/uploadFilePath.js'
+export {
+  getUploadTransformerInternal,
   uploadTransformerInternal,
 } from '../uploads/transformers/uploadTransformerBridge.js'
 export type {
