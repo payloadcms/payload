@@ -183,6 +183,30 @@ export default buildConfig({
     expect(text).not.toContain('mongooseAdapter')
     expect(text).not.toContain('@payloadcms/db-mongodb')
   })
+
+  it('adds d1-sqlite adapter without a migrations import', () => {
+    const project = new Project({ useInMemoryFileSystem: true })
+    const sourceFile = project.createSourceFile(
+      'payload.config.ts',
+      `import { buildConfig } from 'payload'
+
+export default buildConfig({
+  collections: []
+})`,
+    )
+
+    const result = addDatabaseAdapter({
+      sourceFile,
+      adapter: 'd1-sqlite',
+      envVarName: 'DATABASE_URL',
+    })
+
+    expect(result.success).toBe(true)
+    const text = sourceFile.getText()
+    expect(text).toMatch(/import.*sqliteD1Adapter.*from.*@payloadcms\/db-d1-sqlite/)
+    expect(text).toContain('db: sqliteD1Adapter')
+    expect(text).not.toContain('migrations')
+  })
 })
 
 describe('addStorageAdapter', () => {
