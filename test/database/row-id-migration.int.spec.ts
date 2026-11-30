@@ -1,3 +1,4 @@
+import type { PostgresAdapter } from '@payloadcms/db-postgres'
 import type {
   DrizzleAdapter,
   Migration,
@@ -11,6 +12,7 @@ import type { Payload } from 'payload'
 import type { RowIDMigrationPlan } from '../../packages/drizzle/src/migrations/rowIDs/types.js'
 
 import { sql } from 'drizzle-orm'
+import { integer, pgSchema, pgTable, serial, varchar } from 'drizzle-orm/pg-core'
 import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,6 +38,83 @@ test.suite(
       adapter === 'd1',
   },
   () => {
+    test.options(
+      'should preserve cross-schema references to public row tables',
+      { db: (adapter) => adapter.startsWith('postgres') },
+      async ({ payload }) => {
+        const adapter = payload.db as PostgresAdapter
+        const { generateDrizzleJson, generateMigration } = await adapter.requireDrizzleKit()
+        const referenceSchema = pgSchema('row_id_migration_references')
+        const rows = pgTable('row_id_cross_schema_items', {
+          _order: integer('_order').notNull(),
+          _parent_id: integer('_parent_id').notNull(),
+          id: varchar('id').primaryKey(),
+        })
+        const references = referenceSchema.table('row_references', {
+          id: integer('id').primaryKey(),
+          row: varchar('row').references(() => rows.id),
+        })
+        const convertedRows = pgTable('row_id_cross_schema_items', {
+          _order: integer('_order').notNull(),
+          _parent_id: integer('_parent_id').notNull(),
+          _uuid: varchar('_uuid'),
+          id: serial('id').primaryKey(),
+        })
+        const convertedReferences = referenceSchema.table('row_references', {
+          id: integer('id').primaryKey(),
+          row: integer('row').references(() => convertedRows.id),
+        })
+        const before = await generateDrizzleJson({ referenceSchema, rows, references })
+        const after = await generateDrizzleJson({
+          referenceSchema,
+          rows: convertedRows,
+          references: convertedReferences,
+        })
+
+        try {
+          for (const statement of await generateMigration(adapter.defaultDrizzleSnapshot, before)) {
+            await adapter.drizzle.execute(sql.raw(statement))
+          }
+          await adapter.drizzle.execute(
+            sql`INSERT INTO public.row_id_cross_schema_items (_order, _parent_id, id) VALUES (1, 1, 'public-row-id')`,
+          )
+          await adapter.drizzle.execute(
+            sql`INSERT INTO row_id_migration_references.row_references (id, "row") VALUES (1, 'public-row-id')`,
+          )
+          const { plan } = await buildRowIDMigration({
+            adapter: { idType: 'number' },
+            before,
+            after,
+            generateMigration,
+          })
+
+          if (!plan) {
+            throw new Error('Expected a cross-schema row ID conversion plan')
+          }
+          const { migrateSQLRowIDs } = await import('@payloadcms/db-postgres/migration-utils')
+
+          await migrateSQLRowIDs({ db: adapter.drizzle, plan })
+          const result = await adapter.drizzle.execute(sql`
+            SELECT reference.id, rows._uuid
+            FROM row_id_migration_references.row_references AS reference
+            JOIN public.row_id_cross_schema_items AS rows ON reference."row" = rows.id
+          `)
+
+          expect(result.rows).toEqual([{ id: 1, _uuid: 'public-row-id' }])
+          await expect(
+            adapter.drizzle.execute(
+              sql`INSERT INTO row_id_migration_references.row_references (id, "row") VALUES (2, -1)`,
+            ),
+          ).rejects.toThrow()
+        } finally {
+          await adapter.drizzle.execute(
+            sql`DROP SCHEMA IF EXISTS row_id_migration_references CASCADE`,
+          )
+          await adapter.drizzle.execute(sql`DROP TABLE IF EXISTS public.row_id_cross_schema_items`)
+        }
+      },
+    )
+
     test('should migrate a committed v3 schema without changing public row IDs', async ({
       payload,
     }) => {
