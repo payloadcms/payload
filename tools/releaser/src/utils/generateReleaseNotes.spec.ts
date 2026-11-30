@@ -198,6 +198,8 @@ describe('generateReleaseNotes contributors', () => {
             name: 'Copilot',
           }),
           actor({ email: 'noreply@anthropic.com', login: 'claude', name: 'Claude' }),
+          actor({ email: 'cursoragent@cursor.com', login: 'cursoragent', name: 'Cursor' }),
+          actor({ email: 'codex@openai.com', login: 'codex', name: 'Codex' }),
           actor({ login: 'renovate[bot]', name: 'renovate' }),
           actor({
             email: '41898282+github-actions[bot]@users.noreply.github.com',

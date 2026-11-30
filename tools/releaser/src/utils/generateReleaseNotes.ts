@@ -219,8 +219,11 @@ type CommitAuthorsResponse = {
   errors?: { message: string }[]
 }
 
-/** GitHub links these accounts to commit emails, but they are bots or AI agents */
-const NON_HUMAN_LOGINS = new Set(['claude', 'copilot'])
+/**
+ * AI agents whose commit emails GitHub links to accounts. Most are plain `User` accounts, so only
+ * their login identifies them.
+ */
+const NON_HUMAN_LOGINS = new Set(['claude', 'codex', 'copilot', 'cursoragent'])
 /** 50 commits with up to 100 authors each stays far below the GraphQL node limit */
 const COMMITS_PER_QUERY = 50
 
