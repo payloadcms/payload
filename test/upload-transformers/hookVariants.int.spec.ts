@@ -17,6 +17,7 @@ import {
   resetHookVariantRecords,
   stageOwnerCanTransformCalls,
   svgStamp,
+  toFocalPointMarker,
 } from './hookVariantFixtures.js'
 import {
   hookVariantMediaSlug,
@@ -570,6 +571,55 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     expect(current.filename).toBe(created.filename)
     expect(current.original?.filename).toBe(created.original?.filename)
     expect(current.variants?.thumbnail).toMatchObject({ filename: null })
+  })
+
+  test('should make the variant again when a focal point that the hook owner lists changes', async ({
+    payload,
+  }) => {
+    const created = await payload.create({
+      collection: versionedHookVariantMediaSlug,
+      data: { posterBehaviour: 'focal-point' },
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    expect(readStoredText(created.variants?.thumbnail?.filename)).toContain(
+      toFocalPointMarker({ x: 50, y: 50 }),
+    )
+
+    const updated = await payload.update({
+      id: created.id,
+      collection: versionedHookVariantMediaSlug,
+      data: { _transforms: { focalPoint: { x: 20, y: 30 } } },
+      overrideAccess: true,
+    })
+
+    expect(recordedPosterOptions).toHaveLength(2)
+    expect(updated.original?.filename).toBe(created.original?.filename)
+    expect(readStoredText(updated.variants?.thumbnail?.filename)).toContain(
+      toFocalPointMarker({ x: 20, y: 30 }),
+    )
+  })
+
+  test('should keep the variant when a focal point changes and the hook owner lists no keys', async ({
+    payload,
+  }) => {
+    const created = await payload.create({
+      collection: versionedHookVariantMediaSlug,
+      data: {},
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    const updated = await payload.update({
+      id: created.id,
+      collection: versionedHookVariantMediaSlug,
+      data: { _transforms: { focalPoint: { x: 20, y: 30 } } },
+      overrideAccess: true,
+    })
+
+    expect(recordedPosterOptions).toHaveLength(1)
+    expect(updated.variants?.thumbnail?.filename).toBe(created.variants?.thumbnail?.filename)
   })
 
   test('should not run a stage for videos on a PNG variant', async ({ payload }) => {

@@ -526,7 +526,7 @@ How the hook runs:
 
 - The transformer takes part in an upload only when its `canTransform` passes. A transformer with no `canTransform` always passes. Payload calls `canTransform` once for each upload, and passes its `options` to every `transformVariant` call.
 - The hook runs even when no `transformFile` stage matches the file. A transformer can have only `transformVariant`. When `sharpTransformer` processes the upload, no `transformVariant` owner runs for it, whichever transformer owns the variants.
-- `source` is the main file after the pipeline. `originalSource` is the retained original. Read the saved crop and focal point from `doc._transforms`.
+- `source` is the main file after the pipeline. `originalSource` is the retained original. Read the saved crop and focal point from `doc._transforms`. A change to `focalPoint` or a custom key calls the hook again only when your transformer lists the key in `handledTransformKeys`. See [Using saved keys in variants](#using-saved-keys-in-variants).
 - After the hook returns a file, Payload plans the `transformFile` stages for the returned file's type, and runs them on that file. A stage runs when its `mimeTypes` match that type and its `canTransform`, called with that type, passes. It gets the `options` from that call. For example, a stage for `image/*` runs on the JPEG poster of a video. The variant's owner and `sharpTransformer` do not run on the variant. Set `type` on the `File` you return.
 - Build the variant from `originalSource`, so that each later stage is applied to it once, as for Sharp's sizes. The stages already ran on `source`. A variant built from `source` gets those stages again when its type matches them. For example, an `image/*` watermark stage is applied twice to a variant of an image upload, and a `*/*` stage is applied twice to every variant.
 - `doc` is read-only, and the later stages that run on the variant get the same read-only `doc`. A stage that changes `doc._transforms` in a variant run throws a `TypeError`, and the upload fails. Change `doc` only in the main-file run.
@@ -568,6 +568,46 @@ const posterTransformer: UploadTransformer = {
       height: frame.height,
       status: 'complete',
       width: frame.width,
+    }
+  },
+}
+```
+
+### Using saved keys in variants
+
+A change to `focalPoint` or to a custom key does not change the main file, so Payload keeps the stored variants, unless a stage claims the key or a transformer lists it. A transformer with `transformVariant` and no `transformFile` lists the keys its variants use in the `handledTransformKeys` of its `canTransform` result. When one of these keys changes, Payload makes all of this transformer's variants again.
+
+This is not a claim, as for a [stage](#applying-saved-_transforms-keys). Two transformers can list the same key, and a stage can also claim it. A listed key does not count as applied: a built-in key that changes the file, such as `crop`, still needs a stage that claims it.
+
+This example makes a square poster for a video, cropped around the saved focal point. When an editor moves the focal point, Payload calls the hook again:
+
+```ts
+const squarePosterTransformer: UploadTransformer = {
+  slug: 'square-poster',
+  mimeTypes: ['video/mp4'],
+  canTransform: () => ({
+    canTransform: true,
+    handledTransformKeys: ['focalPoint'],
+  }),
+  init: (config) =>
+    registerUploadVariants({
+      collections: { media: { variants: [{ name: 'squarePoster' }] } },
+      config,
+      transformerSlug: 'square-poster',
+    }),
+  transformVariant: async ({ doc, originalSource, signal, variantName }) => {
+    // extractSquareFrame is your own code. It crops a frame around the focal point.
+    const frame = await extractSquareFrame({
+      focalPoint: doc._transforms?.focalPoint ?? { x: 50, y: 50 },
+      signal,
+      stream: await originalSource.streamFile(),
+    })
+
+    return {
+      file: new File([frame.bytes], `${variantName}.jpg`, {
+        type: 'image/jpeg',
+      }),
+      status: 'complete',
     }
   },
 }

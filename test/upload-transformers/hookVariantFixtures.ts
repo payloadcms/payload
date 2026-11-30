@@ -59,6 +59,19 @@ const readFixturePng = async () =>
     type: 'image/png',
   })
 
+type FocalPoint = { x: number; y: number }
+
+/** The text that `readFocalPointPng` adds to the end of the PNG for a focal point. */
+export const toFocalPointMarker = ({ x, y }: FocalPoint): string => `focal-point:${x},${y}`
+
+/** The fixture PNG with a focal point at the end. */
+const readFocalPointPng = async ({ focalPoint }: { focalPoint: FocalPoint }) =>
+  new File(
+    [await fs.readFile(path.resolve(dirname, 'image.png')), toFocalPointMarker(focalPoint)],
+    'frame.png',
+    { type: 'image/png' },
+  )
+
 /** A file type that core cannot measure. */
 const readFixturePdf = async () =>
   new File([await fs.readFile(path.resolve(dirname, '../uploads/test-pdf.pdf'))], 'frame.pdf', {
@@ -83,13 +96,24 @@ const posterVariants = { variants: [{ name: 'thumbnail' }] }
 /**
  * Makes `thumbnail` for videos. `posterBehaviour` on the document picks the result, so one
  * fixture covers ineligible, complete, skip and throw, a PNG with no size, a PDF, an SVG with
- * and without an extension in its name, and a result with no file.
+ * and without an extension in its name, and a result with no file. With `focal-point`, the
+ * transformer lists `focalPoint` as a key its variant uses, and adds the saved focal point to the
+ * end of the PNG, as a smart crop would use it.
  */
 export const posterTransformer: UploadTransformer = {
   slug: 'poster',
   mimeTypes: ['video/mp4'],
-  canTransform: ({ doc }) =>
-    doc.posterBehaviour === 'ineligible' ? false : { canTransform: true, options: { frame: 1 } },
+  canTransform: ({ doc }) => {
+    if (doc.posterBehaviour === 'ineligible') {
+      return false
+    }
+
+    return {
+      canTransform: true,
+      ...(doc.posterBehaviour === 'focal-point' ? { handledTransformKeys: ['focalPoint'] } : {}),
+      options: { frame: 1 },
+    }
+  },
   init: (config) =>
     registerUploadVariants({
       collections: {
@@ -125,6 +149,17 @@ export const posterTransformer: UploadTransformer = {
 
     if (doc.posterBehaviour === 'svg-without-extension') {
       return { file: await readFixtureSvg({ name: 'frame' }), status: 'complete' }
+    }
+
+    if (doc.posterBehaviour === 'focal-point') {
+      const focalPoint: FocalPoint = doc._transforms?.focalPoint ?? { x: 50, y: 50 }
+
+      return {
+        file: await readFocalPointPng({ focalPoint }),
+        height: 1600,
+        status: 'complete',
+        width: 1600,
+      }
     }
 
     if (doc.posterBehaviour === 'no-file') {
