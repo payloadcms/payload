@@ -22,7 +22,8 @@ const FILE_TYPE_SAMPLE_BYTE_LENGTH = 4100
 
 /**
  * The most box header reads the ranged ISO base media check makes. Each read is a storage
- * request. A file with more top-level boxes, such as a fragmented MP4, is downloaded instead.
+ * request. Headers inside the first FILE_TYPE_SAMPLE_BYTE_LENGTH bytes do not count. A file that
+ * needs more reads, such as a fragmented MP4, is downloaded instead.
  */
 const MAX_BOX_HEADER_READS = 32
 
