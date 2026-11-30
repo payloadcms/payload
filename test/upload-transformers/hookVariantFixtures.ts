@@ -1,4 +1,4 @@
-import type { FileSource, UploadTransformer } from 'payload'
+import type { FileSource, TransformVariantResult, UploadTransformer } from 'payload'
 
 import fs from 'fs/promises'
 import path from 'path'
@@ -129,7 +129,9 @@ export const posterTransformer: UploadTransformer = {
 
     if (doc.posterBehaviour === 'no-file') {
       // @ts-expect-error -- a hook written in JavaScript can break the contract, so core checks it.
-      return { status: 'complete' }
+      const resultWithNoFile: TransformVariantResult = { status: 'complete' }
+
+      return resultWithNoFile
     }
 
     return { file: await readFixturePng(), height: 1600, status: 'complete', width: 1600 }
