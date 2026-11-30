@@ -35,7 +35,8 @@ const FORMAT_MIME_TYPES: Record<string, string> = {
 /**
  * Creates Sharp's `transformVariant`. Each call makes one of the collection's `variants` from the
  * retained original, cut around the saved focal point when the size allows it. A size that is too
- * small to make, and an original that Sharp cannot read, are skipped and saved as null.
+ * small to make, and an original that Sharp cannot read, are skipped and saved as null. When
+ * `signal` aborts, the call throws before its next read or encode.
  */
 export function createTransformVariant({
   collections,
@@ -49,13 +50,18 @@ export function createTransformVariant({
     doc,
     originalSource,
     req,
+    signal,
     variantName,
   }) {
+    signal.throwIfAborted()
+
     const collectionUpload = collections[collectionSlug] ?? {}
     const sizeConfig = collectionUpload.variants?.find(({ name }) => name === variantName)
     const originalDimensions = sizeConfig
       ? await probeSource({ sharpDependency, source: originalSource })
       : undefined
+
+    signal.throwIfAborted()
 
     if (!sizeConfig || !originalDimensions) {
       return { status: 'skip' }
@@ -84,6 +90,7 @@ export function createTransformVariant({
       originalDimensions,
       req,
       sharpDependency,
+      signal,
       source: originalSource,
       withMetadata: collectionUpload.withMetadata,
     })
@@ -101,6 +108,7 @@ async function resizeFromSource({
   originalDimensions,
   req,
   sharpDependency,
+  signal,
   source,
   withMetadata,
 }: {
@@ -110,6 +118,8 @@ async function resizeFromSource({
   originalDimensions: ProbedImageSize
   req: PayloadRequest
   sharpDependency: SharpDependency
+  /** Checked before each encode, so an aborted upload stops before the expensive work. */
+  signal: AbortSignal
   source: FileSource
   withMetadata: SharpCollectionConfig['withMetadata']
 }): Promise<File> {
@@ -166,6 +176,7 @@ async function resizeFromSource({
       sharpFile: resized,
       withMetadata,
     })
+    signal.throwIfAborted()
     const { info } = await metadataAppended.toBuffer({ resolveWithObject: true })
 
     const resizedHeight = originalImageMeta.pages
@@ -214,6 +225,7 @@ async function resizeFromSource({
   }
 
   resized = await optionallyAppendMetadata({ req, sharpFile: resized, withMetadata })
+  signal.throwIfAborted()
   const { data: outputData } = await resized.toBuffer({ resolveWithObject: true })
 
   return new File([outputData], source.filename, {
