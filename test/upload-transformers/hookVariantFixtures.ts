@@ -50,6 +50,12 @@ const readFixturePdf = async () =>
     type: 'application/pdf',
   })
 
+/** A file type that `file-type` cannot find from the bytes. */
+const readFixtureSvg = async ({ name }: { name: string }) =>
+  new File([await fs.readFile(path.resolve(dirname, '../uploads/image.svg'))], name, {
+    type: 'image/svg+xml',
+  })
+
 const readText = async (source: FileSource): Promise<string> =>
   new Response(await source.streamFile()).text()
 
@@ -61,7 +67,8 @@ const posterVariants = { variants: [{ name: 'thumbnail' }] }
 
 /**
  * Makes `thumbnail` for videos. `posterBehaviour` on the document picks the result, so one
- * fixture covers ineligible, complete, skip and throw, a PNG with no size and a PDF.
+ * fixture covers ineligible, complete, skip and throw, a PNG with no size, a PDF, and an SVG
+ * with and without an extension in its name.
  */
 export const posterTransformer: UploadTransformer = {
   slug: 'poster',
@@ -94,6 +101,14 @@ export const posterTransformer: UploadTransformer = {
 
     if (doc.posterBehaviour === 'pdf') {
       return { file: await readFixturePdf(), status: 'complete' }
+    }
+
+    if (doc.posterBehaviour === 'svg') {
+      return { file: await readFixtureSvg({ name: 'frame.svg' }), status: 'complete' }
+    }
+
+    if (doc.posterBehaviour === 'svg-without-extension') {
+      return { file: await readFixtureSvg({ name: 'frame' }), status: 'complete' }
     }
 
     return { file: await readFixturePng(), height: 1600, status: 'complete', width: 1600 }

@@ -5,6 +5,8 @@ import type { PayloadRequest } from '../../../types/index.js'
 import type { UploadTransformation } from '../../transformers/uploadTransformerBridge.js'
 import type { FileData, FileSizes, FileToSave } from '../../types.js'
 
+import { getFallbackExtension } from '../../getFileTypeFallback.js'
+import { getFileExtension, getSanitizedUploadFilename } from '../../getFileTypeIdentity.js'
 import { getUnplannedSafeFileName } from '../../getSafeFilename.js'
 import { isProcessableImage } from '../../isProcessableImage.js'
 import { isRequestTimeFile } from '../../isRequestTimeFile.js'
@@ -87,7 +89,13 @@ export async function buildVariantOutputs({
 
     const sizeBuffer = Buffer.from(await result.file.arrayBuffer())
     const sizeTypeResult = await fileTypeFromBuffer(sizeBuffer)
-    const sizeExt = sizeTypeResult?.ext || baseExt
+    // Text-like files such as SVG have no signature to detect, so their extension comes from the
+    // returned file's name, then its type, as for the main file.
+    const sizeExt =
+      sizeTypeResult?.ext ||
+      getFileExtension(getSanitizedUploadFilename(result.file.name)) ||
+      getFallbackExtension({ mimeType: result.file.type }) ||
+      baseExt
     const sizeMimeType = sizeTypeResult?.mime || result.mimeType || mainMimeType
 
     sizeBuffers[sizeName] = sizeBuffer

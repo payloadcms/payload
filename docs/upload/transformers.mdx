@@ -509,6 +509,8 @@ Payload calls `transformVariant` once for each variant your transformer register
 
 Payload measures common image types, such as PNG, JPEG and WebP, itself. Pass `width` and `height` when the file is a type that Payload cannot measure. Otherwise Payload saves the variant with no size and names its file without one, for example `video-thumbnail.pdf`. Payload does not use `generateImageName` for a variant with no size, as for [sizes with no stored file](#sizes-with-no-stored-file). The file name is `<name>-<variantName>.<ext>`.
 
+Payload takes the variant's extension from its bytes. A text-like file, such as an SVG, has no signature to detect, so Payload then uses the extension of the returned `File`'s name, then the extension for its `type`, and only then the upload's extension.
+
 How the hook runs:
 
 - The transformer takes part in an upload only when its `canTransform` passes. A transformer with no `canTransform` always passes. Payload calls `canTransform` once for each upload, and passes its `options` to every `transformVariant` call.
