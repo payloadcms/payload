@@ -4,9 +4,12 @@ import type { PlannedHookOwner } from '../transformState/planUpload.js'
 import type { VariantResult } from './variantResult.js'
 
 import { TransformerContractError } from '../../errors/TransformerContractError.js'
-import { mapWithBoundedConcurrency } from '../../utilities/mapWithBoundedConcurrency.js'
+import { mapWithConcurrency } from '../sessions/storageHelpers.js'
 import { transformUploadFile } from '../transformers/transformUploadFile.js'
 import { planVariantStages } from '../transformState/planUpload.js'
+
+/** How many `transformVariant` calls of one owner run at once. */
+const VARIANT_HOOK_CONCURRENCY = 4
 
 /**
  * Makes one hook owner's stored variants. Core calls the owner's `transformVariant` once for each
@@ -45,9 +48,10 @@ export async function runVariantHooks({
    */
   variantNames: string[]
 }): Promise<VariantResult[]> {
-  return mapWithBoundedConcurrency({
+  return mapWithConcurrency({
+    concurrency: VARIANT_HOOK_CONCURRENCY,
     items: variantNames,
-    mapper: async ({ item: variantName }): Promise<VariantResult> => {
+    mapper: async (variantName): Promise<VariantResult> => {
       const fieldPath = `variants.${variantName}` as const
       const result = getValidVariantResult({
         result: await ownerTransformer.transformVariant({
