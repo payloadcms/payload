@@ -21,7 +21,7 @@ type BuildPolymorphicJoinWhereArgs = {
   adapter: DrizzleAdapter
   collection: string
   locale?: string
-  readLatestChildVersion?: boolean
+  shouldUseVersionTable?: boolean
   table: GenericTable
   where: Where
   wherePlan: PolymorphicJoinWherePlan
@@ -55,7 +55,7 @@ export const buildPolymorphicJoinWhere = ({
   adapter,
   collection,
   locale,
-  readLatestChildVersion,
+  shouldUseVersionTable = false,
   table,
   where,
   wherePlan,
@@ -74,7 +74,7 @@ export const buildPolymorphicJoinWhere = ({
           adapter,
           collection,
           locale,
-          readLatestChildVersion,
+          shouldUseVersionTable,
           table,
           where: nestedWhere,
           wherePlan,
@@ -92,8 +92,8 @@ export const buildPolymorphicJoinWhere = ({
     const resolvedPath = resolveWherePath({
       adapter,
       collection,
-      readLatestChildVersion,
       schemaPath: key,
+      shouldUseVersionTable,
       table,
       wherePlan,
     })
@@ -264,8 +264,8 @@ export const buildPolymorphicJoinWhere = ({
 const resolveWherePath = ({
   adapter,
   collection,
-  readLatestChildVersion,
   schemaPath,
+  shouldUseVersionTable,
   table,
   wherePlan,
 }: {
@@ -310,7 +310,7 @@ const resolveWherePath = ({
         adapter,
         collection,
         pathPlan,
-        readLatestChildVersion,
+        shouldUseVersionTable,
         table,
       }),
       pathPlan,
@@ -329,15 +329,25 @@ const resolveWherePath = ({
     return { type: 'invalid', pathPlan }
   }
 
+  let column: Column | SQL = sql`null`
+
+  if (fieldContext) {
+    const columnName =
+      fieldContext.columnPath ??
+      (shouldUseVersionTable ? `version_${pathPlan.columnPath}` : pathPlan.columnPath)
+
+    if (fieldContext.isLocalized) {
+      column = adapter.tables[`${getTableName(table)}${adapter.localesSuffix}`][columnName]
+    } else {
+      const tableColumnName = shouldUseVersionTable && schemaPath === 'id' ? 'parent' : columnName
+
+      column = table[tableColumnName]
+    }
+  }
+
   return {
     type: 'scalar',
-    column: fieldContext
-      ? fieldContext.isLocalized
-        ? adapter.tables[`${getTableName(table)}${adapter.localesSuffix}`][
-            fieldContext.columnPath ?? pathPlan.columnPath
-          ]
-        : table[fieldContext.columnPath ?? pathPlan.columnPath]
-      : sql`null`,
+    column,
     fieldContext,
     pathPlan,
     queryValueContext,
@@ -348,13 +358,13 @@ const getHasManySelectExpression = ({
   adapter,
   collection,
   pathPlan,
-  readLatestChildVersion,
+  shouldUseVersionTable,
   table,
 }: {
   adapter: DrizzleAdapter
   collection: string
   pathPlan: WherePathPlan
-  readLatestChildVersion?: boolean
+  shouldUseVersionTable?: boolean
   table: GenericTable
 }): string => {
   if (pathPlan.fieldsByCollection.get(collection)?.type !== 'hasManySelect') {
@@ -366,7 +376,7 @@ const getHasManySelectExpression = ({
     .map((pathSegment) => toSnakeCase(pathSegment))
     .join('_')
   const valuesTableName = adapter.tableNameMap.get(
-    readLatestChildVersion
+    shouldUseVersionTable
       ? `_${toSnakeCase(collection)}${adapter.versionsSuffix}_version_${selectTablePath}`
       : `${toSnakeCase(collection)}_${selectTablePath}`,
   )

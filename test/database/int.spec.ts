@@ -1006,6 +1006,55 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       expect(keys).not.toContain('password')
       expect(keys).not.toContain('confirm-password')
     })
+
+    test.options(
+      'should not return related documents used for sorting even with allowAdditionalKeys true',
+      { db: 'mongo' },
+      async ({ payload }) => {
+        const simple = await payload.create({
+          collection: 'simple',
+          data: { text: 'sorted simple' },
+          overrideAccess: true,
+        })
+
+        const category = await payload.create({
+          collection: 'categories',
+          data: { simple: simple.id, title: 'sorted category' },
+          overrideAccess: true,
+        })
+
+        const post = await payload.create({
+          collection: postsSlug,
+          data: { category: category.id, title: 'sorted post' },
+          overrideAccess: true,
+        })
+
+        const originalAllowAdditionalKeys = payload.db.allowAdditionalKeys
+
+        payload.db.allowAdditionalKeys = true
+
+        try {
+          for (const sort of ['category.title', 'category.simple.text']) {
+            const result = await payload.find({
+              collection: postsSlug,
+              depth: 0,
+              overrideAccess: true,
+              sort,
+              where: { id: { equals: post.id } },
+            })
+
+            expect(result.docs).toHaveLength(1)
+            expect(result.docs[0]).not.toHaveProperty('__category')
+            expect(result.docs[0]).not.toHaveProperty('____category')
+          }
+        } finally {
+          payload.db.allowAdditionalKeys = originalAllowAdditionalKeys
+          await payload.delete({ id: post.id, collection: postsSlug, overrideAccess: true })
+          await payload.delete({ id: category.id, collection: 'categories', overrideAccess: true })
+          await payload.delete({ id: simple.id, collection: 'simple', overrideAccess: true })
+        }
+      },
+    )
   })
 
   test('should query hasMany select field with contains operator', async ({ payload }) => {
@@ -3986,6 +4035,194 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       expect(result.select).toStrictEqual('default')
       expect(result.point).toStrictEqual({ type: 'Point', coordinates: [10, 20] })
       expect(result.escape).toStrictEqual("Thanks, we're excited for you to join us.")
+    })
+  })
+
+  test.describe('reserved field names', () => {
+    test('should query a collection with an array field named `numbers`, `texts`, or `rels`', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'reserved-field-names',
+        overrideAccess: true,
+        data: {
+          locales: [{ value: 'en' }],
+          numbers: [{ drawPosition: 1 }],
+          texts: [{ value: 'hello' }],
+          rels: [{ value: 'world' }],
+        },
+      })
+
+      const found = await payload.findByID({
+        collection: 'reserved-field-names',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      expect(found.locales?.[0]?.value).toStrictEqual('en')
+      expect(found.numbers?.[0]?.drawPosition).toStrictEqual(1)
+      expect(found.texts?.[0]?.value).toStrictEqual('hello')
+      expect(found.rels?.[0]?.value).toStrictEqual('world')
+
+      await payload.delete({
+        collection: 'reserved-field-names',
+        id: created.id,
+        overrideAccess: true,
+      })
+    })
+
+    test('should update a collection with array fields named `numbers`, `texts`, or `rels`', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'reserved-field-names',
+        overrideAccess: true,
+        data: {
+          numbers: [{ drawPosition: 1 }, { drawPosition: 2 }],
+          texts: [{ value: 'first' }, { value: 'second' }],
+          rels: [{ value: 'first' }, { value: 'second' }],
+        },
+      })
+
+      // Shortening the arrays makes the update clear rows at the indexes they no longer use.
+      const updated = await payload.update({
+        collection: 'reserved-field-names',
+        id: created.id,
+        overrideAccess: true,
+        data: {
+          numbers: [{ drawPosition: 3 }],
+          texts: [{ value: 'third' }],
+          rels: [{ value: 'third' }],
+        },
+      })
+
+      expect(updated.numbers?.map((row) => row.drawPosition)).toStrictEqual([3])
+      expect(updated.texts?.map((row) => row.value)).toStrictEqual(['third'])
+      expect(updated.rels?.map((row) => row.value)).toStrictEqual(['third'])
+    })
+
+    test('should keep arrays apart when the renamed table name is taken by another array', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'reserved-field-name-clashes',
+        overrideAccess: true,
+        data: {
+          numbers: [{ drawPosition: 1 }, { drawPosition: 2 }],
+          numbersField: [{ label: 'first' }],
+          scores: [10, 20, 30],
+        },
+      })
+
+      const found = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      expect(found.numbers?.map((row) => row.drawPosition)).toStrictEqual([1, 2])
+      expect(found.numbersField?.map((row) => row.label)).toStrictEqual(['first'])
+      expect(found.scores).toStrictEqual([10, 20, 30])
+
+      await payload.delete({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+    })
+
+    test('should save drafts and publish an array renamed for the numbers table', async ({
+      payload,
+    }) => {
+      // The main `numbers` array table is renamed, but its versions table keeps its name.
+      const created = await payload.create({
+        collection: 'reserved-field-name-clashes',
+        overrideAccess: true,
+        data: {
+          _status: 'published',
+          numbers: [{ drawPosition: 1 }],
+          scores: [10],
+        },
+      })
+
+      await payload.update({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        draft: true,
+        overrideAccess: true,
+        data: {
+          numbers: [{ drawPosition: 2 }],
+          scores: [20],
+        },
+      })
+
+      const published = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      const draft = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        draft: true,
+        overrideAccess: true,
+      })
+
+      expect(published.numbers?.map((row) => row.drawPosition)).toStrictEqual([1])
+      expect(published.scores).toStrictEqual([10])
+      expect(draft.numbers?.map((row) => row.drawPosition)).toStrictEqual([2])
+      expect(draft.scores).toStrictEqual([20])
+
+      await payload.update({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+        data: {
+          _status: 'published',
+          numbers: [{ drawPosition: 2 }],
+          scores: [20],
+        },
+      })
+
+      const republished = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      const { docs: versions } = await payload.findVersions({
+        collection: 'reserved-field-name-clashes',
+        overrideAccess: true,
+        sort: 'createdAt',
+        where: { parent: { equals: created.id } },
+      })
+
+      expect(republished.numbers?.map((row) => row.drawPosition)).toStrictEqual([2])
+      expect(republished.scores).toStrictEqual([20])
+      expect(
+        versions.map((version) => version.version.numbers?.map((row) => row.drawPosition)),
+      ).toStrictEqual([[1], [2], [2]])
+    })
+
+    test('should read an array whose only localized field is a hasMany number', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'reserved-field-name-clashes',
+        overrideAccess: true,
+        data: {
+          localizedScores: [{ values: [1, 2] }],
+        },
+      })
+
+      const found = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      expect(found.localizedScores?.map((row) => row.values)).toStrictEqual([[1, 2]])
     })
   })
 
@@ -7048,6 +7285,42 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     expect(res.blocks).toHaveLength(1)
     expect(res.blocks[0]?.nested).toHaveLength(1)
     expect(res.blocks[0]?.nested[0]?.nested).toHaveLength(0)
+  })
+
+  test('should delete nested block rows when their parent block is removed', async ({
+    payload,
+  }) => {
+    if (payload.db.name === 'mongoose') {
+      return
+    }
+
+    const post = await payload.create({
+      collection: 'posts',
+      data: {
+        blocks: [{ blockType: 'block-third', nested: [{ blockType: 'block-fourth', nested: [] }] }],
+        title: 'title',
+      },
+      overrideAccess: true,
+    })
+
+    await payload.update({
+      id: post.id,
+      collection: 'posts',
+      data: { blocks: [] },
+      overrideAccess: true,
+    })
+
+    // Nested block rows reference the document, not their parent block, so they are not
+    // removed by a cascade. Left behind, they get merged into any block that later takes
+    // the same `_path`.
+    const db = payload.db as unknown as PostgresAdapter
+    const nestedTable = db.tables[db.tableNameMap.get('posts_blocks_block_fourth')!]!
+    const rows = await db.drizzle
+      .select()
+      .from(nestedTable)
+      .where(sql`${nestedTable._parentID} = ${post.id}`)
+
+    expect(rows).toHaveLength(0)
   })
 
   test('should ignore blocks that exist in the db but not in the config', async ({ payload }) => {
