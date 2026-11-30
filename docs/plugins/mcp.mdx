@@ -941,6 +941,8 @@ mcpPlugin({
 
 For finer-grained control, you can set `overrideResponse` on an individual built-in tool override or on a custom tool. Resolution order: per-tool > collection/global > the built-in's default.
 
+`getCollectionSchema`, `getGlobalSchema`, and `getUploadInstructions` declare an MCP `outputSchema` for their `structuredContent`. An `overrideResponse` or `hooks.afterToolCall` hook that runs for them must keep `structuredContent` matching it, otherwise the call fails output validation.
+
 <Banner type="warning">
   Models receive the full document by default. Use `overrideResponse` or
   `select` to remove sensitive fields before they reach the model.

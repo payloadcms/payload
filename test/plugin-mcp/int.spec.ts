@@ -1077,6 +1077,15 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         expect(scoredRoll.outputSchema.required).toEqual(
           expect.arrayContaining(['result', 'sides']),
         )
+        // Built-in tools only declare output schemas when their result has a fixed shape
+        expect(toolsByName['findDocuments'].outputSchema).toBeUndefined()
+        expect(toolsByName['getCollectionSchema'].outputSchema.required).toEqual(
+          expect.arrayContaining(['schema', 'slug', 'upload']),
+        )
+        expect(toolsByName['getGlobalSchema'].outputSchema.required).toEqual(
+          expect.arrayContaining(['schema', 'slug']),
+        )
+        expect(toolsByName['getUploadInstructions'].outputSchema.required).toEqual(['instructions'])
       })
       it('should return config info', async ({ mcp, getApiKey }) => {
         const apiKey = await getApiKey()
