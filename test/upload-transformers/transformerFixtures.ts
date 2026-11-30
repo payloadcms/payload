@@ -59,7 +59,7 @@ export const transformerCallCounts = {
  */
 export const fileRequestEvents: string[] = []
 
-/** Each `handleRequest` call of the PDF variant owners, so a test can check which owners ran. */
+/** Each `handleRequest` call of the request-time variant owners, so a test can check which owners ran. */
 export const pdfOwnerRequestCalls: { slug: string; variantName?: string }[] = []
 
 export function resetTransformerCallCounts(): void {
@@ -250,13 +250,15 @@ export const requestVariantsTransformer: UploadTransformer = {
 }
 
 /**
- * Makes one variant for PDFs and builds it from the original when it is requested, as a document
- * preview service would. It never runs at upload.
+ * Makes one variant and builds it from the original when it is requested, as a document preview
+ * service would. It never runs at upload.
  */
-const createPdfVariantOwner = ({
+const createRequestTimeVariantOwner = ({
   slug,
+  mimeTypes,
   variantName,
 }: {
+  mimeTypes: string[]
   slug: string
   variantName: string
 }): UploadTransformer => ({
@@ -276,19 +278,28 @@ const createPdfVariantOwner = ({
       config,
       transformerSlug: slug,
     }),
-  mimeTypes: ['application/pdf'],
+  mimeTypes,
 })
 
 /** Owns `preview` for PDFs. */
-export const pdfPreviewTransformer = createPdfVariantOwner({
+export const pdfPreviewTransformer = createRequestTimeVariantOwner({
   slug: 'pdf-preview',
+  mimeTypes: ['application/pdf'],
   variantName: 'preview',
 })
 
 /** Owns `cover` for PDFs, a second request-time owner for the same MIME type. */
-export const pdfCoverTransformer = createPdfVariantOwner({
+export const pdfCoverTransformer = createRequestTimeVariantOwner({
   slug: 'pdf-cover',
+  mimeTypes: ['application/pdf'],
   variantName: 'cover',
+})
+
+/** Owns `badge` for PNGs, next to the variants that Sharp stores for them. */
+export const pngBadgeTransformer = createRequestTimeVariantOwner({
+  slug: 'png-badge',
+  mimeTypes: ['image/png'],
+  variantName: 'badge',
 })
 
 export const testTransformers: UploadTransformer[] = [

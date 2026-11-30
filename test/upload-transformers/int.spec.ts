@@ -605,7 +605,7 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
   test.describe('Several variants owners', () => {
     type SeveralOwnersDoc = {
       variants: Record<
-        'cover' | 'preview' | 'thumbnail',
+        'badge' | 'cover' | 'preview' | 'square' | 'thumbnail',
         { _stored?: boolean | null; filename?: null | string; width?: null | number } | null
       >
     }
@@ -622,6 +622,17 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       expect(doc.variants.preview).toMatchObject({ url: null })
       expect(doc.variants.preview?.filename ?? null).toBeNull()
       expect(doc.variants.preview?._stored ?? null).toBeNull()
+    })
+
+    test('should not give a request-time variant the name of a variant that the same upload stored', async () => {
+      const doc = (await uploadFixture({
+        collection: severalOwnersMediaSlug,
+        fixture: 'image.png',
+      })) as unknown as SeveralOwnersDoc
+
+      expect(doc.variants.square).toMatchObject({ filename: 'image-badge.png', width: 50 })
+      expect(doc.variants.badge).toMatchObject({ _stored: false })
+      expect(doc.variants.badge?.filename).toMatch(/^image-badge-\d+\.png$/)
     })
 
     test("should save request-time entries for a PDF only for the request-time owner's variants", async () => {
