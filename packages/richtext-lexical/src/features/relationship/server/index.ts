@@ -1,6 +1,7 @@
 import type { CollectionSlug } from 'payload'
 
 import { populate } from '../../../populateGraphQL/populate.js'
+import { withJSONSchemaHashKey } from '../../../types/jsonSchemaHashKey.js'
 import { createServerFeature } from '../../../utilities/createServerFeature.js'
 import { createNode } from '../../typeUtilities.js'
 import { filterEnabledRelationshipCollections } from '../shared/filterEnabledRelationshipCollections.js'
@@ -126,8 +127,10 @@ export const RelationshipFeature = createServerFeature<
               },
             ],
           },
-          jsonSchema: createRelationshipNodeJSONSchema(props),
-          jsonSchemaHashKey: createRelationshipNodeJSONSchemaHashKey(props),
+          jsonSchema: withJSONSchemaHashKey(
+            createRelationshipNodeJSONSchema(props),
+            createRelationshipNodeJSONSchemaHashKey(props),
+          ),
           node: RelationshipServerNode,
           validations: [
             ({

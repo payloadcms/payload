@@ -7,8 +7,9 @@ import type {
 } from 'payload'
 import type { instructionsCollectionSlug } from 'payload/shared'
 
+import type { JSONSchemaHashKeyFn } from '../../../types/jsonSchemaHashKey.js'
 import type { LexicalElementFormat } from '../../../types/nodeTypes.js'
-import type { JSONSchemaFn, JSONSchemaHashKeyFn } from '../../typesServer.js'
+import type { JSONSchemaFn } from '../../typesServer.js'
 import type { RelationshipFeatureServerProps } from './index.js'
 
 import { formatSchema, versionSchema } from '../../../types/jsonSchemaHelpers.js'

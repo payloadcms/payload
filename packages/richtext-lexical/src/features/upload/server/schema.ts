@@ -10,8 +10,9 @@ import type {
 import { createHash } from 'crypto'
 import { fieldsToJSONSchema, flattenAllFields } from 'payload'
 
+import type { JSONSchemaHashKeyFn } from '../../../types/jsonSchemaHashKey.js'
 import type { LexicalElementFormat } from '../../../types/nodeTypes.js'
-import type { JSONSchemaFn, JSONSchemaHashKeyFn } from '../../typesServer.js'
+import type { JSONSchemaFn } from '../../typesServer.js'
 import type { UploadFeatureServerProps } from './index.js'
 
 import { formatSchema, versionSchema } from '../../../types/jsonSchemaHelpers.js'

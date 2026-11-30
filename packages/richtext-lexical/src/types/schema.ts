@@ -14,11 +14,12 @@ import {
   tabNodeJSONSchema,
   textNodeJSONSchema,
 } from './builtInNodes.js'
+import { getJSONSchemaHashKey } from './jsonSchemaHashKey.js'
 import { elementNodeSchema } from './jsonSchemaHelpers.js'
 
 /**
  * The node-union name is a hash of its own schema (so identical editors dedupe), using the
- * `jsonSchemaHashKey` of nodes that provide one instead of their schema.
+ * hash key of nodes registered with `withJSONSchemaHashKey` instead of their schema.
  * Since the schema references the union name, we use a placeholder during build
  * and substitute the real hash once everything's assembled. Features can derive
  * sibling names (e.g. `LexicalLinkFields_<hash>`) using the bare hash placeholder.
@@ -76,17 +77,15 @@ export const getFieldToJSONSchema: (args: {
     // nodes with equal keys apart.
     const nodeHashInputs: unknown[] = [
       ...builtInNodeSchemas,
-      ...featureNodes.map((node, index) =>
-        node.jsonSchemaHashKey
+      ...featureNodes.map((node, index) => {
+        const hashKey = getJSONSchemaHashKey(node.jsonSchema!)
+        return hashKey
           ? {
               type: 'with' in node.node ? node.node.replace.getType() : node.node.getType(),
-              hashKey: node.jsonSchemaHashKey({
-                ...nodeJsonSchemaArgs,
-                schema: featureNodeSchemas[index]!,
-              }),
+              hashKey: hashKey({ ...nodeJsonSchemaArgs, schema: featureNodeSchemas[index]! }),
             }
-          : featureNodeSchemas[index],
-      ),
+          : featureNodeSchemas[index]
+      }),
     ]
     const rootSchemaWithPlaceholder = rootNodeJSONSchema(nodeJsonSchemaArgs)
 

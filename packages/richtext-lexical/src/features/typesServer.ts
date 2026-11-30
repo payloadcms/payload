@@ -235,13 +235,6 @@ export type JSONSchemaArgs = {
 
 export type JSONSchemaFn = (args: JSONSchemaArgs) => JSONSchema4
 
-export type JSONSchemaHashKeyFn = (
-  args: {
-    /** The schema this node's `jsonSchema` returned for the same arguments. */
-    schema: JSONSchema4
-  } & JSONSchemaArgs,
-) => unknown
-
 // Match both overloads to infer the full JSON format. ReturnType selects the compact
 // overload, and LexicalExportJSON widens custom nodes' serialized type discriminants.
 type SerializedNodeJSON<T extends LexicalNode> = T['exportJSON'] extends {
@@ -295,12 +288,6 @@ export type NodeWithHooks<T extends LexicalNode = any> = {
    * without this function are omitted from the strictly-typed union.
    */
   jsonSchema?: JSONSchemaFn
-  /**
-   * Returns what this node's `jsonSchema` depends on, used instead of the schema itself to name the
-   * node union. Lets nodes whose schema lists the config's collections keep the union name when
-   * collections are added. Within one config, equal keys must produce equal schemas.
-   */
-  jsonSchemaHashKey?: JSONSchemaHashKeyFn
   /**
    * The actual lexical node needs to be provided here. This also supports [lexical node replacements](https://lexical.dev/docs/concepts/node-replacement).
    */
