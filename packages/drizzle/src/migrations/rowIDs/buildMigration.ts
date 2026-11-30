@@ -1,5 +1,5 @@
 import type { DrizzleAdapter, RequireDrizzleKit } from '../../types.js'
-import type { RowIDMigrationPlan, RowIDSnapshot, RowIDTable } from './types.js'
+import type { RowIDMigrationPlan, RowIDSnapshot } from './types.js'
 
 /** Prepare the row-key conversion separately from unrelated config changes. */
 export async function buildRowIDMigration({
@@ -64,8 +64,9 @@ export async function buildRowIDMigration({
     return { snapshot }
   }
 
-  const getKey = ({ name, from, schema }: { from: RowIDTable; name: string; schema?: string }) =>
-    before.dialect === 'postgresql' ? `${schema || from.schema || 'public'}.${name}` : name
+  // Drizzle omits schemaTo for targets in public, regardless of the source schema.
+  const getKey = ({ name, schema }: { name: string; schema?: string }) =>
+    before.dialect === 'postgresql' ? `${schema || 'public'}.${name}` : name
   const rebuilt = new Set(conversions.keys())
 
   // Include the full inbound ownership graph. Otherwise dropping an old parent
@@ -78,7 +79,6 @@ export async function buildRowIDMigration({
       for (const foreignKey of Object.values(table.foreignKeys)) {
         const target = getKey({
           name: foreignKey.tableTo,
-          from: table,
           schema: foreignKey.schemaTo,
         })
 
@@ -117,7 +117,7 @@ export async function buildRowIDMigration({
     const table = before.tables[key]
 
     for (const foreignKey of Object.values(table.foreignKeys)) {
-      const target = getKey({ name: foreignKey.tableTo, from: table, schema: foreignKey.schemaTo })
+      const target = getKey({ name: foreignKey.tableTo, schema: foreignKey.schemaTo })
 
       if (rebuilt.has(target)) {
         visit({ key: target })
@@ -163,7 +163,6 @@ export async function buildRowIDMigration({
       foreignKeys: Object.values(table.foreignKeys).flatMap((foreignKey) => {
         const target = getKey({
           name: foreignKey.tableTo,
-          from: table,
           schema: foreignKey.schemaTo,
         })
 
@@ -192,7 +191,7 @@ export async function buildRowIDMigration({
     withoutIndexes.tables[plan.key].indexes = {}
     for (const foreignKey of Object.values(table.foreignKeys)) {
       foreignKey.tableFrom = plan.temporary
-      const target = getKey({ name: foreignKey.tableTo, from: table, schema: foreignKey.schemaTo })
+      const target = getKey({ name: foreignKey.tableTo, schema: foreignKey.schemaTo })
       const rebuiltTarget = tables.find(({ key }) => key === target)
 
       if (rebuiltTarget) {
