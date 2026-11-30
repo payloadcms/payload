@@ -12,7 +12,7 @@ import type {
   SanitizedPermissions,
 } from '../auth/types.js'
 
-import { deepCopyObject } from './deepCopyObject.js'
+import { deepCopyObject, setClonedValue } from './deepCopyObject.js'
 
 // A period cannot occur in a schema field name. Retain this false value through
 // sanitization, then remove it after cleanup so a repeated block keeps `fields: {}`.
@@ -275,8 +275,8 @@ function cleanEmptyObjects({
 }
 
 /**
- * Deep copies permissions while keeping shared nodes shared, so the copy is as large as the
- * input graph rather than every path through it.
+ * Deep copies permissions like `deepCopyObject`, but keeps shared nodes shared, so the copy is
+ * as large as the input graph rather than every path through it.
  */
 function copyPermissions<T>({ copies, value }: { copies: WeakMap<object, unknown>; value: T }): T {
   if (typeof value !== 'object' || value === null) {
@@ -290,17 +290,19 @@ function copyPermissions<T>({ copies, value }: { copies: WeakMap<object, unknown
 
   const prototype = Object.getPrototypeOf(value)
   if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) {
-    // e.g. a Date in a where constraint
-    const copy = deepCopyObject(value)
+    // e.g. a Date or Buffer in a where constraint. Copied as a nested value, which is where
+    // `deepCopyObject` handles buffers and other built-ins.
+    const copy = deepCopyObject({ value }).value
     copies.set(value, copy)
     return copy
   }
 
   if (Array.isArray(value)) {
-    const copy: unknown[] = []
+    const copy: unknown[] = new Array(value.length)
     copies.set(value, copy)
-    for (const item of value) {
-      copy.push(copyPermissions({ copies, value: item }))
+    for (const key of Object.keys(value)) {
+      const index = Number(key)
+      copy[index] = copyPermissions({ copies, value: value[index] })
     }
 
     return copy as T
@@ -308,8 +310,9 @@ function copyPermissions<T>({ copies, value }: { copies: WeakMap<object, unknown
 
   const copy: Record<string, unknown> = {}
   copies.set(value, copy)
-  for (const key in value) {
-    copy[key] = copyPermissions({ copies, value: value[key] })
+  for (const [key, item] of Object.entries(value)) {
+    // `setClonedValue` keeps a `__proto__` key as an own property instead of setting the prototype
+    setClonedValue({ key, target: copy, value: copyPermissions({ copies, value: item }) })
   }
 
   return copy as T

@@ -315,7 +315,7 @@ export function deepCopyObjectComplex<T>(object: T, cache: WeakMap<any, any> = n
   return object
 }
 
-function setClonedValue<TTarget extends Record<PropertyKey, any>>({
+export function setClonedValue<TTarget extends Record<PropertyKey, any>>({
   key,
   target,
   value,
