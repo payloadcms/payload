@@ -22,19 +22,11 @@ const posterTransformer: UploadTransformer = {
   transformVariant: () => Promise.resolve({ status: 'skip' }),
 }
 
-const getStages = ({ hookOwners }: { hookOwners: PlannedHookOwner[] }) =>
-  ({
-    bridgeTransformer: undefined,
-    hookOwners,
-    pipeline: [],
-    plan: {
-      claims: new Map(),
-      hookOwners,
-      mimeType: 'video/mp4',
-      options: new Map(),
-      pipeline: [],
-    },
-  }) as Pick<UploadStages, 'bridgeTransformer' | 'hookOwners' | 'pipeline' | 'plan'>
+const getStages = ({
+  hookOwners,
+}: {
+  hookOwners: PlannedHookOwner[]
+}): Pick<UploadStages, 'hookOwners' | 'pipeline'> => ({ hookOwners, pipeline: [] })
 
 const collection = {
   slug: 'media',
@@ -47,7 +39,6 @@ describe('needsFullClientUpload', () => {
       needsFullClientUpload({
         collection,
         file: probedClientUpload,
-        pipelineDoc: {},
         stages: getStages({ hookOwners: [] }),
       }),
     ).toBe(false)
@@ -58,7 +49,6 @@ describe('needsFullClientUpload', () => {
       needsFullClientUpload({
         collection,
         file: probedClientUpload,
-        pipelineDoc: {},
         stages: getStages({
           hookOwners: [
             {

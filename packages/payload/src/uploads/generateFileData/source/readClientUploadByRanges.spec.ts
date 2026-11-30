@@ -59,11 +59,9 @@ const posterOwner: PlannedHookOwner = {
 }
 
 const getStages = ({
-  bridgeTransformer,
   hookOwners = [posterOwner],
   pipeline = [],
-}: Partial<Pick<UploadStages, 'bridgeTransformer' | 'hookOwners' | 'pipeline'>> = {}) => ({
-  bridgeTransformer,
+}: Partial<Pick<UploadStages, 'hookOwners' | 'pipeline'>> = {}) => ({
   hookOwners,
   pipeline,
 })
@@ -144,16 +142,6 @@ describe('shouldReadClientUploadByRanges', () => {
         collection,
         file: probedClientUpload,
         stages: getStages({ pipeline: [posterTransformer] }),
-      }),
-    ).toBe(false)
-  })
-
-  it('should not read by ranges when the upload bridge is planned', () => {
-    expect(
-      shouldReadClientUploadByRanges({
-        collection,
-        file: probedClientUpload,
-        stages: getStages({ bridgeTransformer: posterTransformer }),
       }),
     ).toBe(false)
   })

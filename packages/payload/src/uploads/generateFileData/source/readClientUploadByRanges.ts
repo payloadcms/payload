@@ -45,8 +45,8 @@ export function hasDeferredContentChecks({
 
 /**
  * True when a client upload that arrived without its whole contents is read by byte ranges: no
- * main-file stage or upload bridge needs the whole file, and a hook owner reads it or its
- * collection's allow-list check runs over ranges.
+ * main-file stage needs the whole file, and a hook owner reads it or its collection's allow-list
+ * check runs over ranges.
  */
 export function shouldReadClientUploadByRanges({
   collection,
@@ -55,12 +55,11 @@ export function shouldReadClientUploadByRanges({
 }: {
   collection: SanitizedCollectionConfig
   file: IncomingFile
-  stages: Pick<UploadStages, 'bridgeTransformer' | 'hookOwners' | 'pipeline'>
+  stages: Pick<UploadStages, 'hookOwners' | 'pipeline'>
 }): boolean {
   return (
     canReadByRanges({ file }) &&
     stages.pipeline.length === 0 &&
-    !stages.bridgeTransformer &&
     (stages.hookOwners.length > 0 || hasMimeTypeAllowList({ uploadConfig: collection.upload }))
   )
 }
