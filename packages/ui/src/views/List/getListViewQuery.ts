@@ -22,18 +22,23 @@ export async function getListViewQuery({
   overrideEntityVisibility,
   query: queryFromArgs,
 }: Pick<RenderListViewArgs, 'initPageResult' | 'overrideEntityVisibility' | 'query'>) {
-  const { collectionConfig, permissions, req, visibleEntities } = initPageResult
+  const {
+    collectionConfig,
+    collectionConfig: { slug: collectionSlug },
+    permissions,
+    req,
+    visibleEntities,
+  } = initPageResult
   const { payload, query: queryFromReq, user } = req
 
   if (
     !collectionConfig ||
-    !permissions?.collections?.[collectionConfig.slug]?.read ||
-    (!visibleEntities.collections.includes(collectionConfig.slug) && !overrideEntityVisibility)
+    !permissions?.collections?.[collectionSlug]?.read ||
+    (!visibleEntities.collections.includes(collectionSlug) && !overrideEntityVisibility)
   ) {
     throw new Error('not-found')
   }
 
-  const { slug: collectionSlug } = collectionConfig
   const query: ListQuery = queryFromArgs || queryFromReq
 
   const columnsFromQuery: ColumnPreference[] = transformColumnsToPreferences(query?.columns)
