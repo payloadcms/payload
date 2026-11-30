@@ -13,13 +13,15 @@ import { ResizePreviewMedia } from './collections/ResizePreviewMedia/index.js'
 import { SeveralOwnersMedia } from './collections/SeveralOwnersMedia/index.js'
 import { TransformerMedia } from './collections/TransformerMedia/index.js'
 import { VariantMedia } from './collections/VariantMedia/index.js'
+import { VersionedHookVariantMedia } from './collections/VersionedHookVariantMedia/index.js'
 import { contractTransformers } from './contractFixtures.js'
 import {
   blurTransformer,
   posterTransformer,
-  recordingStage,
+  recordingImageStage,
   recordingVideoOnlyStage,
   stageAndHookOwnerTransformer,
+  svgThumbnailTransformer,
 } from './hookVariantFixtures.js'
 import {
   convertedVariantMediaSlug,
@@ -58,6 +60,7 @@ export default buildConfigWithDefaults({
       SeveralOwnersMedia,
       ContractMedia,
       HookVariantMedia,
+      VersionedHookVariantMedia,
     ],
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
@@ -100,7 +103,8 @@ export default buildConfigWithDefaults({
         posterTransformer,
         blurTransformer,
         stageAndHookOwnerTransformer,
-        recordingStage,
+        svgThumbnailTransformer,
+        recordingImageStage,
         recordingVideoOnlyStage,
         requestVariantsTransformer,
         ...testTransformers,

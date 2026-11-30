@@ -9,8 +9,9 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 /**
- * Sharp owns `thumbnail` and `card` for images. For videos, the `poster` hook owns `thumbnail`,
- * the `blur` hook owns `blurhash`, and the `stage-owner` hook owns `preview`.
+ * Sharp owns `thumbnail` and `card` for images, and the `svg-thumbnail` hook owns `thumbnail` for
+ * SVGs. For videos, the `poster` hook owns `thumbnail`, the `blur` hook owns `blurhash`, and the
+ * `stage-owner` hook owns `preview`.
  */
 export const HookVariantMedia: CollectionConfig = {
   slug: hookVariantMediaSlug,
@@ -18,6 +19,7 @@ export const HookVariantMedia: CollectionConfig = {
     { name: 'posterBehaviour', type: 'text' },
     { name: 'blurBehaviour', type: 'text' },
     { name: 'hasStageOwner', type: 'checkbox' },
+    { name: 'imageStageBehaviour', type: 'text' },
   ],
   upload: {
     mimeTypes: ['image/*', 'video/*'],
