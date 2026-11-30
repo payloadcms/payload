@@ -160,6 +160,7 @@ export async function runRequestTimeFileRestore<T>({
               staticPath: collection.upload.disableLocalStorage
                 ? undefined
                 : collection.upload.staticDir,
+              variantNames: requestTimeVariantNames,
             })
           : {}
       const restored: JsonObject = {
@@ -168,9 +169,7 @@ export async function runRequestTimeFileRestore<T>({
           getRequestTimeDefaultFileData({ original: copiedOriginal, transforms })),
         variants: {
           ...copiedVariants,
-          ...Object.fromEntries(
-            requestTimeVariantNames.map((name) => [name, requestTimeVariants[name]]),
-          ),
+          ...requestTimeVariants,
         },
       }
 
