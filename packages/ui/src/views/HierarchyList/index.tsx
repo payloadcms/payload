@@ -12,10 +12,8 @@ import type { DocumentLayout } from '../../elements/LayoutToggle/index.js'
 import type { StepNavItem } from '../../elements/StepNav/index.js'
 
 import { CreateDocumentButton } from '../../elements/CreateDocumentButton/index.js'
-import { hasHierarchyContents } from '../../elements/Hierarchy/hasHierarchyContents.js'
 import { LayoutToggle } from '../../elements/LayoutToggle/index.js'
 import { ListControlsBar } from '../../elements/ListControlsBar/index.js'
-import { useListDrawerContext } from '../../elements/ListDrawer/Provider.js'
 import { RenderCustomComponent } from '../../elements/RenderCustomComponent/index.js'
 import { ListSearchFilter } from '../../elements/Search/ListSearchFilter/index.js'
 import { useStepNav } from '../../elements/StepNav/index.js'
@@ -47,7 +45,7 @@ export function HierarchyListView(props: ListViewClientProps) {
     currentHierarchyItem,
     Description,
     documentLayout,
-    hasCreatePermission: hasCreatePermissionFromProps,
+    hasCreatePermission,
     hierarchyData,
     HierarchyIcon,
     HierarchySmallIcon,
@@ -59,13 +57,6 @@ export function HierarchyListView(props: ListViewClientProps) {
   const [layout, setLayout] = useState<DocumentLayout>(documentLayout ?? 'table')
   const searchParams = useSearchParams()
   const { startRouteTransition } = useRouteTransition()
-
-  const { allowCreate, isInDrawer } = useListDrawerContext()
-
-  const hasCreatePermission =
-    allowCreate !== undefined
-      ? allowCreate && hasCreatePermissionFromProps
-      : hasCreatePermissionFromProps
 
   const {
     config: {
@@ -126,8 +117,6 @@ export function HierarchyListView(props: ListViewClientProps) {
 
   // Get search from URL params
   const searchFromURL = searchParams.get('search') || ''
-  const showSearchResultsInTable =
-    Boolean(searchFromURL) && !isInDrawer && hasHierarchyContents({ collection: collectionConfig })
 
   // Update URL when search changes (debouncing is handled by ListSearchFilter)
   // This triggers a server refetch via Next.js router
@@ -162,48 +151,38 @@ export function HierarchyListView(props: ListViewClientProps) {
       : undefined
 
   useEffect(() => {
-    if (!isInDrawer) {
-      // The trail ends with the current item as plain text rather than a link back to itself.
-      const breadcrumbs = hierarchyData?.breadcrumbs || []
+    // The trail ends with the current item as plain text rather than a link back to itself.
+    const breadcrumbs = hierarchyData?.breadcrumbs || []
 
-      const baseLabel: StepNavItem = {
-        label: collectionLabel,
-        url: getHierarchyListURL({
-          adminRoute,
-          collectionSlug,
-        }),
-      }
-
-      let navItems = [baseLabel]
-
-      if (breadcrumbs.length > 0) {
-        const lastIndex = breadcrumbs.length - 1
-        const hierarchyBreadcrumbs: StepNavItem[] = breadcrumbs.map((crumb, index) => ({
-          label: crumb.title,
-          url:
-            index === lastIndex
-              ? undefined
-              : getHierarchyListURL({
-                  adminRoute,
-                  collectionSlug,
-                  parentFieldName,
-                  parentID: crumb.id,
-                }),
-        }))
-        navItems = [...navItems, ...hierarchyBreadcrumbs]
-      }
-
-      setStepNav(navItems)
+    const baseLabel: StepNavItem = {
+      label: collectionLabel,
+      url: getHierarchyListURL({
+        adminRoute,
+        collectionSlug,
+      }),
     }
-  }, [
-    adminRoute,
-    setStepNav,
-    isInDrawer,
-    collectionSlug,
-    hierarchyData,
-    collectionLabel,
-    parentFieldName,
-  ])
+
+    let navItems = [baseLabel]
+
+    if (breadcrumbs.length > 0) {
+      const lastIndex = breadcrumbs.length - 1
+      const hierarchyBreadcrumbs: StepNavItem[] = breadcrumbs.map((crumb, index) => ({
+        label: crumb.title,
+        url:
+          index === lastIndex
+            ? undefined
+            : getHierarchyListURL({
+                adminRoute,
+                collectionSlug,
+                parentFieldName,
+                parentID: crumb.id,
+              }),
+      }))
+      navItems = [...navItems, ...hierarchyBreadcrumbs]
+    }
+
+    setStepNav(navItems)
+  }, [adminRoute, setStepNav, collectionSlug, hierarchyData, collectionLabel, parentFieldName])
 
   const parentId = hierarchyData?.parentId ?? null
 
@@ -325,18 +304,12 @@ export function HierarchyListView(props: ListViewClientProps) {
     [router, searchParams, startRouteTransition, typeOptions.length],
   )
 
-  // Filter children based on selected types (client-side for immediate feedback)
-  // Server already filters, but this handles the hierarchy collection toggle
-  const filteredChildrenData = useMemo(() => {
-    if (!hierarchyData?.childrenData) {
-      return undefined
-    }
-    return hierarchyData.childrenData
-  }, [hierarchyData?.childrenData])
+  const filteredChildrenData = hierarchyData?.childrenData
+  const relatedDocumentsByCollection = hierarchyData?.relatedDocumentsByCollection
 
   // Filter related groups based on selected types
   const filteredRelatedGroups = useMemo(() => {
-    return Object.entries(hierarchyData?.relatedDocumentsByCollection || {})
+    return Object.entries(relatedDocumentsByCollection || {})
       .filter(([slug]) => selectedTypes.includes(slug))
       .map(([slug, related]) => ({
         collectionSlug: slug,
@@ -345,7 +318,7 @@ export function HierarchyListView(props: ListViewClientProps) {
         hasMany: related.hasMany,
         label: related.label,
       }))
-  }, [hierarchyData?.relatedDocumentsByCollection, selectedTypes])
+  }, [relatedDocumentsByCollection, selectedTypes])
 
   const loadMoreDocuments = async (onLastPage: () => void) => {
     if (
@@ -493,9 +466,7 @@ export function HierarchyListView(props: ListViewClientProps) {
                   onSave={handleSave}
                 />
               )}
-              {!isInDrawer && !showSearchResultsInTable && (
-                <LayoutToggle layout={layout} onChange={handleLayoutChange} />
-              )}
+              <LayoutToggle layout={layout} onChange={handleLayoutChange} />
             </ListControlsBar>
 
             <HierarchyTable
@@ -512,7 +483,7 @@ export function HierarchyListView(props: ListViewClientProps) {
               )
                 .map(([slug, r]) => `${slug}:${r.result.totalDocs}`)
                 .join(',')}`}
-              layout={showSearchResultsInTable ? 'table' : layout}
+              layout={layout}
               onLoadMoreDocuments={loadMoreDocuments}
               parentId={parentId}
               relatedGroups={filteredRelatedGroups}

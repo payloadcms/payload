@@ -20,7 +20,7 @@ export async function getHierarchyListParent({
 
   if (isHierarchyCollection) {
     const parentParam = searchParams?.[hierarchyParentFieldName]
-    if (parentParam === 'null' || parentParam === undefined) {
+    if (parentParam === '' || parentParam === 'null' || parentParam === undefined) {
       hierarchyParentId = null
     } else if (typeof parentParam === 'string') {
       hierarchyParentId =

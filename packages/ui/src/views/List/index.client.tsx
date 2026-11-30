@@ -111,7 +111,7 @@ export function DefaultListView(props: ListViewClientProps) {
   const previousSearch = useRef(resolvedSearch || '')
   const searchChangeResults = useRef<unknown>(null)
   const isDataGrouped = groupedData !== undefined
-  const shouldRenderGrid = layout === 'grid' && !isInDrawer
+  const shouldRenderGrid = layout === 'grid'
 
   const hasWhereParam = useRef(Boolean(query?.where))
   const [isWhereOpen, setIsWhereOpen] = useState(hasActiveFilters)
@@ -340,7 +340,7 @@ export function DefaultListView(props: ListViewClientProps) {
               hasDeletePermission={hasDeletePermission}
               isWhereOpen={isWhereOpen}
               layoutToggle={
-                !hierarchyData && !isInDrawer ? (
+                !hierarchyData ? (
                   <LayoutToggle layout={layout} onChange={handleLayoutChange} />
                 ) : undefined
               }

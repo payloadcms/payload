@@ -111,11 +111,14 @@ export const HierarchySidebarTab: React.FC<
   )
 
   const handleNavigateToParent = useCallback(
-    ({ id }: { id: number | string }) => {
+    ({ id }: { id: null | number | string }) => {
       const url = formatAdminURL({
         adminRoute,
         path: `/collections/${hierarchyCollectionSlug}${qs.stringify(
-          { [resolvedParentFieldName]: id, view: 'hierarchy' },
+          {
+            ...(id !== null ? { [resolvedParentFieldName]: id } : {}),
+            view: 'hierarchy',
+          },
           { addQueryPrefix: true },
         )}`,
       })
