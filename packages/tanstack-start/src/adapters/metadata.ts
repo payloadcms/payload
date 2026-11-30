@@ -28,9 +28,9 @@ type AdminPageIcon = {
 
 type AdminPageOGImage = {
   alt?: string
-  height?: number
+  height?: number | string
   url: string
-  width?: number
+  width?: number | string
 }
 
 type AdminPageAlternate = {
@@ -164,7 +164,10 @@ export function getAdminMeta(metadata?: AdminPageMetadata): {
       meta.push({ content: og.type, property: 'og:type' })
     }
 
-    for (const image of og.images ?? []) {
+    // TanStack Router keeps one tag per `name` or `property`, the last one, so render only the
+    // first (primary) image. The same applies to Twitter images and repeated `other` values below.
+    const image = og.images?.[0]
+    if (image) {
       meta.push({ content: image.url, property: 'og:image' })
       if (image.width) {
         meta.push({ content: String(image.width), property: 'og:image:width' })
@@ -201,13 +204,18 @@ export function getAdminMeta(metadata?: AdminPageMetadata): {
     if (twitter.description) {
       meta.push({ name: 'twitter:description', content: twitter.description })
     }
-    for (const image of twitter.images ?? []) {
+    const image = twitter.images?.[0]
+    if (image) {
       meta.push({ name: 'twitter:image', content: image })
     }
   }
 
+  const otherNames = new Set<string>()
   for (const { name, content } of metadata.other ?? []) {
-    meta.push({ name, content })
+    if (!otherNames.has(name)) {
+      otherNames.add(name)
+      meta.push({ name, content })
+    }
   }
 
   for (const icon of metadata.icons ?? []) {
@@ -337,7 +345,15 @@ const resolveIcons = (icons: unknown): AdminPageIcon[] => {
  * other non-serializable values that seroval cannot cross the wire, so only the
  * fields `getAdminMeta` renders are extracted.
  */
-export const toAdminPageMetadata = (meta: MetaConfig): AdminPageMetadata => {
+export const toAdminPageMetadata = (
+  meta: MetaConfig,
+  {
+    pathname,
+  }: {
+    /** The page's path, which `./` canonical and alternate URLs are relative to. */
+    pathname?: string
+  } = {},
+): AdminPageMetadata => {
   // Next.js resolves relative URL fields against `metadataBase`. Crawlers ignore relative
   // `og:image` and canonical URLs, so do the same here.
   const metadataBase = meta.metadataBase ? String(meta.metadataBase) : undefined
@@ -346,6 +362,17 @@ export const toAdminPageMetadata = (meta: MetaConfig): AdminPageMetadata => {
       return url
     }
     return new URL(url, metadataBase).toString()
+  }
+
+  // Like Next.js, a canonical or alternate URL starting with `./` is relative to the page itself.
+  const toAlternateURL = (url: string): string => {
+    if (!pathname || !url.startsWith('./')) {
+      return toAbsoluteURL(url)
+    }
+    const resolved = new URL(url, `http://localhost${pathname.replace(/\/?$/, '/')}`)
+    const resolvedPathname =
+      resolved.pathname.length > 1 ? resolved.pathname.replace(/\/$/, '') : resolved.pathname
+    return toAbsoluteURL(`${resolvedPathname}${resolved.search}${resolved.hash}`)
   }
 
   const og = asRecord(meta.openGraph)
@@ -358,14 +385,14 @@ export const toAdminPageMetadata = (meta: MetaConfig): AdminPageMetadata => {
       const descriptor = asRecord(image)
       return {
         alt: asString(descriptor?.alt),
-        height: typeof descriptor?.height === 'number' ? descriptor.height : undefined,
+        height: asDimension(descriptor?.height),
         url: toAbsoluteURL(url),
-        width: typeof descriptor?.width === 'number' ? descriptor.width : undefined,
+        width: asDimension(descriptor?.width),
       }
     })
     .filter(isDefined)
 
-  const ogTitle = asString(og?.title)
+  const ogTitle = resolveTitle(og?.title)
   const ogDescription = asString(og?.description)
   const ogURL = asURL(og?.url)
 
@@ -393,7 +420,7 @@ export const toAdminPageMetadata = (meta: MetaConfig): AdminPageMetadata => {
         ? {
             ...attributes,
             title: asString(asRecord(alternate)?.title),
-            url: toAbsoluteURL(url),
+            url: toAlternateURL(url),
           }
         : undefined
     })
@@ -414,7 +441,7 @@ export const toAdminPageMetadata = (meta: MetaConfig): AdminPageMetadata => {
   return {
     alternates: alternateLinks.length ? alternateLinks : undefined,
     applicationName: asString(meta.applicationName),
-    canonical: canonical ? toAbsoluteURL(canonical) : undefined,
+    canonical: canonical ? toAlternateURL(canonical) : undefined,
     description: typeof meta.description === 'string' ? meta.description : undefined,
     googleBot: resolveRobots(asRecord(meta.robots)?.googleBot),
     icons: icons.length ? icons : undefined,
@@ -450,21 +477,21 @@ export const toAdminPageMetadata = (meta: MetaConfig): AdminPageMetadata => {
             images: twitterImages.length ? twitterImages : undefined,
             site: asString(twitter?.site),
             siteId: asString(twitter?.siteId),
-            title: asString(twitter?.title) ?? ogTitle,
+            title: resolveTitle(twitter?.title) ?? ogTitle,
           }
         : undefined,
   }
 }
 
-const resolveTitle = (title: MetaConfig['title']): string | undefined => {
-  if (!title) {
-    return undefined
-  }
+/** A title is a string or a Next.js template object (`{ absolute }` or `{ default, template }`). */
+const resolveTitle = (title: unknown): string | undefined => {
   if (typeof title === 'string') {
     return title
   }
-  if ('absolute' in title) {
-    return title.absolute
-  }
-  return title.default
+  const template = asRecord(title)
+  return asString(template?.absolute) ?? asString(template?.default)
 }
+
+/** Next.js metadata allows image dimensions as numbers or strings. */
+const asDimension = (value: unknown): number | string | undefined =>
+  typeof value === 'number' || typeof value === 'string' ? value : undefined

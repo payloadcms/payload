@@ -4,6 +4,7 @@ import type { ImportMap, SanitizedConfig } from 'payload'
 import { getViewportContent } from '@payloadcms/ui/shared'
 import { renderServerComponent } from '@tanstack/react-start/rsc'
 import { getRequest } from '@tanstack/react-start/server'
+import { formatAdminURL } from 'payload/shared'
 
 import type { AdminPageMetadata } from '../metadata.js'
 
@@ -227,7 +228,12 @@ export async function loadAdminPage({
 
     return {
       metadata: {
-        ...toAdminPageMetadata(meta),
+        ...toAdminPageMetadata(meta, {
+          pathname: formatAdminURL({
+            adminRoute: config.routes.admin,
+            path: splatSegments.length ? `/${splatSegments.join('/')}` : '',
+          }),
+        }),
         viewport: getViewportContent(userAgent),
       },
       routeKey: splat ?? '',

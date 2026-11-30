@@ -21,17 +21,30 @@ export const CustomViews2: CollectionConfig = {
   admin: {
     meta: {
       alternates: {
-        canonical: '/custom-views-canonical',
+        canonical: './',
         languages: { es: '/es/custom-views' },
       },
       applicationName: 'Custom Views App',
       icons: { apple: '/custom-apple-touch-icon.png', icon: '/custom-views-favicon.png' },
       manifest: '/custom-views.webmanifest',
-      openGraph: { locale: 'en_US', type: 'website', url: '/custom-views' },
+      openGraph: {
+        images: [
+          { height: '630', url: '/custom-views-og.png', width: '1200' },
+          { url: '/custom-views-og-secondary.png' },
+        ],
+        locale: 'en_US',
+        type: 'website',
+        url: '/custom-views',
+      },
       other: { 'custom-views-meta': 'custom other meta' },
       robots: { follow: true, googleBot: { follow: false, index: false }, index: false },
       title: customCollectionMetaTitle,
-      twitter: { card: 'summary', creator: '@payloadcms', site: '@payloadcms_site' },
+      twitter: {
+        card: 'summary',
+        creator: '@payloadcms',
+        site: '@payloadcms_site',
+        title: { absolute: 'Custom Views on X' },
+      },
     },
     components: {
       views: {

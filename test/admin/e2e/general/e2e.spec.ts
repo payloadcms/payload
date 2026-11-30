@@ -381,7 +381,17 @@ describe('General', () => {
         await expectMeta('meta[name="twitter:card"]', 'summary')
         await expectMeta('meta[name="twitter:site"]', '@payloadcms_site')
         await expectMeta('meta[name="twitter:creator"]', '@payloadcms')
-        await expectLink('link[rel="canonical"]', /^https?:\/\/[^/]+\/custom-views-canonical$/)
+        await expectMeta('meta[name="twitter:title"]', 'Custom Views on X')
+        // The first image is the primary one, and its dimensions are given as strings.
+        const ogImage = (property: string) => head.locator(`meta[property="${property}"]`).first()
+        await expect(ogImage('og:image')).toHaveAttribute('content', /\/custom-views-og\.png$/)
+        await expect(ogImage('og:image:width')).toHaveAttribute('content', '1200')
+        await expect(ogImage('og:image:height')).toHaveAttribute('content', '630')
+        // `./` is relative to the page itself.
+        await expectLink(
+          'link[rel="canonical"]',
+          new RegExp(`^https?://[^/]+${new URL(customViewsURL.list).pathname}$`),
+        )
         await expectLink('link[rel="alternate"][hreflang="es"]', /\/es\/custom-views$/)
         await expectLink('link[rel="manifest"]', /\/custom-views\.webmanifest$/)
         await expectLink('link[rel="icon"]', /\/custom-views-favicon\.png$/)
