@@ -540,6 +540,38 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     ).toBe(true)
   })
 
+  test('should store what the hook makes when a crop reset keeps the retained original', async ({
+    payload,
+    restClient,
+  }) => {
+    const created = await payload.create({
+      collection: versionedHookVariantMediaSlug,
+      data: {},
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    expect(created.variants?.thumbnail?.filename).toEqual(expect.any(String))
+
+    const reset = await restClient.PATCH(`/${versionedHookVariantMediaSlug}/${created.id}`, {
+      body: JSON.stringify({ posterBehaviour: 'skip' }),
+      query: { uploadEdits: { crop: { height: 100, unit: '%', width: 100, x: 0, y: 0 } } },
+    })
+
+    expect(reset.status).toBe(200)
+
+    const current = await payload.findByID({
+      id: created.id,
+      collection: versionedHookVariantMediaSlug,
+      overrideAccess: true,
+    })
+
+    expect(recordedPosterOptions).toHaveLength(2)
+    expect(current.filename).toBe(created.filename)
+    expect(current.original?.filename).toBe(created.original?.filename)
+    expect(current.variants?.thumbnail).toMatchObject({ filename: null })
+  })
+
   test('should not run a stage for videos on a PNG variant', async ({ payload }) => {
     await payload.create({
       collection: hookVariantMediaSlug,
