@@ -251,6 +251,293 @@ test.suite('Polymorphic join drafts', { config: './drafts.config.ts' }, () => {
         )
 
         test.options(
+          'should preserve ascending draft timestamps before pagination',
+          { db: 'mongo' },
+          async ({ payload }) => {
+            const project = await payload.create({
+              overrideAccess: true,
+              collection: draftJoinProjectsSlug,
+              data: { title: 'Project', _status: 'published' },
+            })
+            const oldest = await payload.create({
+              overrideAccess: true,
+              collection: draftJoinArticlesSlug,
+              draft: true,
+              data: {
+                title: 'Oldest article',
+                project: project.id,
+                createdAt: '2020-01-01T00:00:00.000Z',
+              },
+            })
+            const newest = await payload.create({
+              overrideAccess: true,
+              collection: draftJoinArticlesSlug,
+              draft: true,
+              data: {
+                title: 'Newest article',
+                project: project.id,
+                createdAt: '2022-01-01T00:00:00.000Z',
+              },
+            })
+
+            for (const [index, article] of [oldest, newest].entries()) {
+              const result = await payload.findByID({
+                collection: draftJoinProjectsSlug,
+                id: project.id,
+                depth: 0,
+                draft: true,
+                joins: { documents: { count: true, limit: 1, page: index + 1, sort: 'createdAt' } },
+              })
+
+              expect(result.documents).toMatchObject({
+                docs: [{ relationTo: draftJoinArticlesSlug, value: article.id }],
+                hasNextPage: index === 0,
+                totalDocs: 2,
+              })
+            }
+          },
+        )
+
+        test.options(
+          'should use document timestamps to break ties across draft and unversioned targets',
+          { db: useJoinAggregations ? () => false : 'mongo' },
+          async ({ payload }) => {
+            const project = await payload.create({
+              collection: draftJoinProjectsSlug,
+              overrideAccess: true,
+              data: { title: 'Project', _status: 'published' },
+            })
+            const article = await payload.create({
+              collection: draftJoinArticlesSlug,
+              draft: true,
+              overrideAccess: true,
+              data: {
+                title: 'Hello',
+                project: project.id,
+                createdAt: '2020-01-01T00:00:00.000Z',
+              },
+            })
+            const note = await payload.create({
+              collection: draftJoinNotesSlug,
+              overrideAccess: true,
+              data: {
+                title: 'Hello',
+                project: project.id,
+                createdAt: '2022-01-01T00:00:00.000Z',
+              },
+            })
+
+            // A new article version must not move the older document ahead of the newer note.
+            await payload.update({
+              collection: draftJoinArticlesSlug,
+              id: article.id,
+              draft: true,
+              overrideAccess: true,
+              data: { tags: ['included'] },
+            })
+
+            for (const [index, expected] of [
+              { relationTo: draftJoinNotesSlug, value: note.id },
+              { relationTo: draftJoinArticlesSlug, value: article.id },
+            ].entries()) {
+              const result = await payload.findByID({
+                collection: draftJoinProjectsSlug,
+                id: project.id,
+                depth: 0,
+                draft: true,
+                joins: { documents: { count: true, limit: 1, page: index + 1, sort: 'title' } },
+              })
+
+              expect(result.documents).toMatchObject({
+                docs: [expected],
+                totalDocs: 2,
+                hasNextPage: index === 0,
+              })
+            }
+          },
+        )
+
+        for (const { firstTags, secondTags, sort } of [
+          { firstTags: ['included', 'excluded'], secondTags: ['included'], sort: 'tags' },
+          { firstTags: ['excluded', 'included'], secondTags: ['excluded'], sort: '-tags' },
+        ] as const) {
+          test.options(
+            `should preserve MongoDB array ordering for draft joins sorted by ${sort}`,
+            { db: useJoinAggregations ? () => false : 'mongo' },
+            async ({ payload }) => {
+              const project = await payload.create({
+                collection: draftJoinProjectsSlug,
+                overrideAccess: true,
+                data: { title: 'Project', _status: 'published' },
+              })
+              const first = await payload.create({
+                collection: draftJoinArticlesSlug,
+                draft: true,
+                overrideAccess: true,
+                data: {
+                  title: 'First by array value',
+                  project: project.id,
+                  tags: [...firstTags],
+                  createdAt: '2020-01-01T00:00:00.000Z',
+                },
+              })
+              const second = await payload.create({
+                collection: draftJoinArticlesSlug,
+                draft: true,
+                overrideAccess: true,
+                data: {
+                  title: 'Second by array value',
+                  project: project.id,
+                  tags: [...secondTags],
+                  createdAt: '2022-01-01T00:00:00.000Z',
+                },
+              })
+
+              for (const [index, article] of [first, second].entries()) {
+                const result = await payload.findByID({
+                  collection: draftJoinProjectsSlug,
+                  id: project.id,
+                  depth: 0,
+                  draft: true,
+                  joins: { documents: { count: true, limit: 1, page: index + 1, sort } },
+                })
+
+                expect(result.documents).toMatchObject({
+                  docs: [{ relationTo: draftJoinArticlesSlug, value: article.id }],
+                  hasNextPage: index === 0,
+                  totalDocs: 2,
+                })
+              }
+            },
+          )
+        }
+
+        test.options(
+          'should sort multiple draft rows by canonical document ID in both directions',
+          { db: 'mongo' },
+          async ({ payload }) => {
+            const project = await payload.create({
+              overrideAccess: true,
+              collection: draftJoinProjectsSlug,
+              data: { title: 'Project', _status: 'published' },
+            })
+            const first = await payload.create({
+              overrideAccess: true,
+              collection: draftJoinArticlesSlug,
+              draft: true,
+              data: { title: 'First article', project: project.id },
+            })
+            const second = await payload.create({
+              overrideAccess: true,
+              collection: draftJoinArticlesSlug,
+              draft: true,
+              data: { title: 'Second article', project: project.id },
+            })
+
+            // Reverse version creation order so a version timestamp cannot stand in for the ID.
+            await payload.update({
+              overrideAccess: true,
+              collection: draftJoinArticlesSlug,
+              id: first.id,
+              draft: true,
+              data: { title: 'Updated first article' },
+            })
+
+            for (const [sort, articles] of [
+              ['id', [first, second]],
+              ['-id', [second, first]],
+              ['_id', [first, second]],
+              ['-_id', [second, first]],
+            ] as const) {
+              for (const [index, article] of articles.entries()) {
+                const result = await payload.findByID({
+                  collection: draftJoinProjectsSlug,
+                  id: project.id,
+                  depth: 0,
+                  draft: true,
+                  joins: { documents: { count: true, limit: 1, page: index + 1, sort } },
+                })
+
+                expect(result.documents).toMatchObject({
+                  docs: [{ relationTo: draftJoinArticlesSlug, value: article.id }],
+                  hasNextPage: index === 0,
+                  totalDocs: 2,
+                })
+              }
+            }
+          },
+        )
+
+        test.options(
+          'should resolve localized draft memberships without changing published memberships',
+          { db: useJoinAggregations ? () => false : 'mongo' },
+          async ({ payload }) => {
+            const original = await payload.create({
+              overrideAccess: true,
+              collection: draftJoinWorkspacesSlug,
+              data: { title: 'Original workspace' },
+            })
+            const destination = await payload.create({
+              overrideAccess: true,
+              collection: draftJoinWorkspacesSlug,
+              data: { title: 'Destination workspace' },
+            })
+            const article = await payload.create({
+              overrideAccess: true,
+              collection: draftJoinArticlesSlug,
+              locale: 'fr',
+              data: { title: 'Article', localizedWorkspace: original.id, _status: 'published' },
+            })
+            const note = await payload.create({
+              overrideAccess: true,
+              collection: draftJoinNotesSlug,
+              locale: 'fr',
+              data: { title: 'Note', localizedWorkspace: destination.id },
+            })
+
+            await payload.update({
+              overrideAccess: true,
+              collection: draftJoinArticlesSlug,
+              id: article.id,
+              draft: true,
+              locale: 'fr',
+              data: { localizedWorkspace: destination.id },
+            })
+
+            for (const draft of [false, true]) {
+              const result = await payload.findByID({
+                collection: draftJoinWorkspacesSlug,
+                id: destination.id,
+                depth: 0,
+                draft,
+                locale: 'fr',
+                joins: { localizedDocuments: { count: true, limit: 0, sort: 'title' } },
+              })
+
+              expect(result.localizedDocuments).toMatchObject({
+                docs: [
+                  ...(draft ? [{ relationTo: draftJoinArticlesSlug, value: article.id }] : []),
+                  { relationTo: draftJoinNotesSlug, value: note.id },
+                ],
+                totalDocs: draft ? 2 : 1,
+                hasNextPage: false,
+              })
+            }
+
+            const english = await payload.findByID({
+              collection: draftJoinWorkspacesSlug,
+              id: destination.id,
+              depth: 0,
+              draft: true,
+              locale: 'en',
+              fallbackLocale: false,
+              joins: { localizedDocuments: { count: true, limit: 0 } },
+            })
+            expect(english.localizedDocuments).toMatchObject({ docs: [], totalDocs: 0 })
+          },
+        )
+
+        test.options(
           'should count each joined draft once when sorting across locales',
           { db: 'drizzle' },
           async ({ payload }) => {

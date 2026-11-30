@@ -1,11 +1,6 @@
 import type { JoinQuery, SanitizedJoins, Where } from 'payload'
 
-import {
-  appendVersionToQueryKey,
-  buildVersionCollectionFields,
-  combineQueries,
-  getQueryDraftsSort,
-} from 'payload'
+import { appendVersionToQueryKey, buildVersionCollectionFields, combineQueries } from 'payload'
 import { fieldShouldBeLocalized } from 'payload/shared'
 
 import type { MongooseAdapter } from '../index.js'
@@ -148,7 +143,7 @@ export async function resolveJoins({
       if (isPolymorphicJoin) {
         const condition = resolveWhereForCollection({
           collectionSlug: joinCollectionSlug,
-          fieldNames: new Set(targetConfig.flattenedFields.map(({ name }) => name)),
+          flattenedFields: targetConfig.flattenedFields,
           usesObjectIDs: !adapter.payload.collections[joinCollectionSlug]?.customIDType,
           where: joinQuery.where || {},
         })
@@ -190,9 +185,7 @@ export async function resolveJoins({
       if (effectiveLocale && typeof localizationConfig === 'object' && localizationConfig) {
         const pathSegments = joinDef.field.on.split('.')
         const transformedSegments: string[] = []
-        const fields = readLatestChildVersion
-          ? buildVersionCollectionFields(adapter.payload.config, targetConfig, true)
-          : targetConfig.flattenedFields
+        const fields = targetConfig.flattenedFields
 
         for (let i = 0; i < pathSegments.length; i++) {
           const segment = pathSegments[i]!
@@ -231,24 +224,37 @@ export async function resolveJoins({
         whereQuery = { ...whereQuery, ...parentRestriction }
       }
 
-      // Build the sort parameters for the query
-      const fields = readLatestChildVersion
-        ? buildVersionCollectionFields(adapter.payload.config, targetConfig, true)
-        : targetConfig.flattenedFields
+      // buildSortParam appends a fallback, so preserve caller and configured sort arrays.
+      let requestedSort = joinQuery.sort || joinDef.field.defaultSort || targetConfig.defaultSort
 
-      const sort = buildSortParam({
+      if (Array.isArray(requestedSort)) {
+        requestedSort = [...requestedSort]
+      }
+
+      // Resolve document fields and fallback sorting before translating to the version schema.
+      const documentSort = buildSortParam({
         adapter,
         config: adapter.payload.config,
-        fields,
+        fields: targetConfig.flattenedFields,
         locale,
-        sort: readLatestChildVersion
-          ? getQueryDraftsSort({
-              collectionConfig: targetConfig,
-              sort: joinQuery.sort || joinDef.field.defaultSort || targetConfig.defaultSort,
-            })
-          : joinQuery.sort || joinDef.field.defaultSort || targetConfig.defaultSort,
+        sort: requestedSort,
         timestamps: true,
       })
+
+      let sort = documentSort
+
+      if (readLatestChildVersion) {
+        sort = {}
+
+        for (const [path, direction] of Object.entries(documentSort)) {
+          if (path === '_id') {
+            sort.parent = direction
+            continue
+          }
+
+          sort[`version.${path}`] = direction
+        }
+      }
 
       const projection = buildJoinProjection(dbFieldName, readLatestChildVersion, sort)
 
@@ -277,11 +283,12 @@ export async function resolveJoins({
         readLatestChildVersion,
         results,
         sort: Object.fromEntries(
-          Object.entries(sort).map(([path, direction]) => {
-            const documentIDPath = readLatestChildVersion ? 'parent' : '_id'
-            const documentPath = readLatestChildVersion ? path.replace(/^version\./, '') : path
+          Object.entries(documentSort).map(([path, direction]) => {
+            if (path === '_id') {
+              return ['id', direction]
+            }
 
-            return [path === documentIDPath ? 'id' : documentPath, direction]
+            return [path, direction]
           }),
         ),
       }
@@ -310,8 +317,11 @@ export async function resolveJoins({
       countFromDatabase += count
 
       for (const result of results) {
+        let document: Record<string, unknown> = result
+
         if (readLatestChildVersion) {
           result.id = result.parent
+          document = result.version as Record<string, unknown>
         }
 
         const parentValues = getByPathWithArrays(result, dbFieldName) as (
@@ -356,7 +366,7 @@ export async function resolveJoins({
 
           // Always store the ObjectID reference in polymorphic format
           grouped[parentKey].docs.push({
-            ...(readLatestChildVersion ? (result.version as Record<string, unknown>) : result),
+            ...document,
             id: result.id,
             __joinData: joinData,
           })
@@ -365,14 +375,16 @@ export async function resolveJoins({
     }
 
     for (const results of Object.values(grouped)) {
-      // Results from one collection are already in database order. Sorting them again here would
-      // disagree with MongoDB on arrays (sorted by their min or max value) and pick the wrong page.
+      // Keep MongoDB's order for regular joins; only combined polymorphic results need sorting.
       if (isPolymorphicJoin) {
         results.docs.sort((a, b) => {
           for (const [fieldName, sortOrder] of Object.entries(results.sort)) {
             const sort = sortOrder === 'asc' ? 1 : -1
-            const aValue = getByPathWithArrays(a, fieldName)[0] as Date | number | string
-            const bValue = getByPathWithArrays(b, fieldName)[0] as Date | number | string
+            const aValue = getJoinSortValue({ ascending: sort === 1, doc: a, path: fieldName })
+            const bValue = getJoinSortValue({ ascending: sort === 1, doc: b, path: fieldName })
+            if (aValue === undefined || bValue === undefined) {
+              continue
+            }
             if (aValue < bValue) {
               return -1 * sort
             }
@@ -511,6 +523,33 @@ function buildJoinProjection(
   }
 
   return projection
+}
+
+/** MongoDB sorts arrays by their minimum ascending or maximum descending value. */
+function getJoinSortValue({
+  ascending,
+  doc,
+  path,
+}: {
+  ascending: boolean
+  doc: unknown
+  path: string
+}): Date | number | string | undefined {
+  const values = getByPathWithArrays(doc, path) as (Date | number | string)[]
+  let sortValue = values[0]
+
+  for (const value of values) {
+    if (sortValue === undefined) {
+      sortValue = value
+      continue
+    }
+
+    if ((ascending && value < sortValue) || (!ascending && value > sortValue)) {
+      sortValue = value
+    }
+  }
+
+  return sortValue
 }
 
 /**

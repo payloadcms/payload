@@ -1,15 +1,19 @@
 import type { SQL } from 'drizzle-orm'
 import type { LibSQLDatabase } from 'drizzle-orm/libsql'
 import type { SQLiteSelect } from 'drizzle-orm/sqlite-core'
+import type { FlattenedJoinField, Where } from 'payload'
 
 import { and, asc, count, desc, eq, getTableName, sql } from 'drizzle-orm'
-import { type FlattenedJoinField, getFieldByPath, type Where } from 'payload'
+import { buildVersionCollectionFields, getFieldByPath } from 'payload'
 import { hasDraftsEnabled } from 'payload/shared'
 import toSnakeCase from 'to-snake-case'
 
+import type { BuildQueryJoinAliases } from '../queries/buildQuery.js'
 import type { DrizzleAdapter, GenericTable } from '../types.js'
 import type { PolymorphicJoinWherePlan } from './createPolymorphicJoinWherePlan.js'
 
+import { getTableColumnFromPath } from '../queries/getTableColumnFromPath.js'
+import { resolveRelationshipPath } from '../queries/resolveRelationshipPath.js'
 import { jsonAggBuildObject } from '../utilities/json.js'
 import { buildPolymorphicJoinWhere } from './buildPolymorphicJoinWhere.js'
 import { createPolymorphicJoinWherePlan } from './createPolymorphicJoinWherePlan.js'
@@ -23,6 +27,7 @@ type BuildPolymorphicJoinQueryArgs = {
   locale?: string
   page?: number
   pageSize?: number
+  parentCollectionSlug?: string
   path: string
   shouldCount: boolean
   sort?: string | string[]
@@ -43,8 +48,8 @@ type PolymorphicJoinQuery = {
  * with different schemas can still share one ordered union.
  *
  * `field.collection` must contain at least one configured collection. Each mapped table must have
- * an `id` column and the column named by `field.on`. The supplied `limit` is used as-is; callers can
- * include an extra look-ahead row and supply the original `pageSize` for offset calculation.
+ * an `id` column and either a direct relationship column or a matching relationship table. The
+ * supplied `limit` can include a look-ahead row. `pageSize` controls the offset.
  *
  * @returns The stable projection name, the document projection, and the count projection when
  * `shouldCount` is true.
@@ -54,16 +59,17 @@ type PolymorphicJoinQuery = {
 export const buildPolymorphicJoinQuery = ({
   adapter,
   currentTableName,
-  draftsEnabled: readDraftChildren,
+  draftsEnabled,
   field,
   limit,
   locale,
   page,
   pageSize = limit,
+  parentCollectionSlug,
   path,
   shouldCount,
   sort,
-  versions: parentIsVersion,
+  versions,
   where,
 }: BuildPolymorphicJoinQueryArgs): PolymorphicJoinQuery => {
   if (!Array.isArray(field.collection)) {
@@ -81,18 +87,19 @@ export const buildPolymorphicJoinQuery = ({
   const collections = field.collection
   const columnName = `${path.replaceAll('.', '_')}${field.name}`
   const db = adapter.drizzle as LibSQLDatabase
-  const onPath = field.on.split('.').join('_')
   const collectionTables = collections.map((collection) => {
-    if (!adapter.payload.collections[collection]) {
+    const target = adapter.payload.collections[collection]
+
+    if (!target) {
       throw new Error(`Unknown polymorphic join collection "${collection}"`)
     }
 
-    const readLatestChildVersion = Boolean(
-      (readDraftChildren || parentIsVersion) &&
-      hasDraftsEnabled(adapter.payload.collections[collection].config),
+    // A join can mix draft-enabled targets with targets that only have live rows.
+    const shouldUseVersionTable = Boolean(
+      (versions || draftsEnabled) && hasDraftsEnabled(target.config),
     )
     const tableName = adapter.tableNameMap.get(
-      readLatestChildVersion
+      shouldUseVersionTable
         ? `_${toSnakeCase(collection)}${adapter.versionsSuffix}`
         : toSnakeCase(collection),
     )
@@ -106,30 +113,152 @@ export const buildPolymorphicJoinQuery = ({
       throw new Error(`Polymorphic join collection "${collection}" has no "id" column`)
     }
 
-    const joinOnColumnName = readLatestChildVersion ? `version_${onPath}` : onPath
+    const fields = shouldUseVersionTable
+      ? buildVersionCollectionFields(adapter.payload.config, target.config, true)
+      : target.config.flattenedFields
+    // Version rows nest configured fields under `version`, including relationship and upload fields.
+    const relationshipFieldPath = shouldUseVersionTable ? `version.${field.on}` : field.on
+    const relationshipField = getFieldByPath({ fields, path: relationshipFieldPath })?.field
+    const isRelationshipOrUpload =
+      relationshipField?.type === 'relationship' || relationshipField?.type === 'upload'
 
-    if (!table[joinOnColumnName]) {
-      throw new Error(`Polymorphic join collection "${collection}" has no "${onPath}" column`)
+    if (isRelationshipOrUpload && Array.isArray(relationshipField.relationTo)) {
+      throw new Error(
+        `Polymorphic join collection "${collection}" does not support relationTo arrays at "${field.on}"`,
+      )
     }
 
-    return { joinOnColumnName, collection, readLatestChildVersion, table }
+    const relationshipPath = isRelationshipOrUpload
+      ? resolveRelationshipPath({
+          adapter,
+          fields,
+          locale,
+          parentIsLocalized: false,
+          path: relationshipFieldPath,
+        })
+      : null
+
+    if (isRelationshipOrUpload && relationshipField.hasMany) {
+      const relationshipTable = adapter.tables[`${tableName}${adapter.relationshipsSuffix}`]
+      const parentColumn = relationshipTable?.[`${relationshipField.relationTo}ID`]
+
+      if (
+        !relationshipTable ||
+        !relationshipPath ||
+        !parentColumn ||
+        (parentCollectionSlug && relationshipField.relationTo !== parentCollectionSlug)
+      ) {
+        throw new Error(
+          `Polymorphic join collection "${collection}" has no supported relationship at "${field.on}"`,
+        )
+      }
+
+      const relationshipLocale = relationshipPath.locale
+      const pathSegments = relationshipPath.path.split('.')
+      const isPostgres = adapter.name === 'postgres'
+      // Array markers are tracked separately so a literal `%` in a field name stays literal.
+      const relationshipPathPattern = pathSegments
+        .map((segment, index) => {
+          if (relationshipPath.arrayPositionIndices.includes(index)) {
+            return isPostgres ? '%' : '*'
+          }
+
+          return isPostgres ? segment.replace(/[\\%_]/g, '\\$&') : segment.replace(/[[*?]/g, '[$&]')
+        })
+        .join('.')
+      const expectedDotCount = pathSegments.length - 1
+      // SQLite GLOB compares field names case-sensitively; the dot count keeps wildcards in one segment.
+      const relationshipPathCondition = relationshipPath.arrayPositionIndices.length
+        ? and(
+            isPostgres
+              ? sql`${relationshipTable.path} like ${relationshipPathPattern} escape '\\'`
+              : sql`${relationshipTable.path} glob ${relationshipPathPattern}`,
+            sql`length(${relationshipTable.path}) - length(replace(${relationshipTable.path}, '.', '')) = ${expectedDotCount}`,
+          )
+        : eq(relationshipTable.path, relationshipPath.path)
+      // The relationship row belongs to the target row's ID, which is a version ID for drafts.
+      const relationshipRowCondition = and(
+        eq(table['id'], relationshipTable.parent),
+        relationshipPathCondition,
+        relationshipPath.isLocalized && relationshipLocale && relationshipLocale !== 'all'
+          ? eq(relationshipTable.locale, relationshipLocale)
+          : undefined,
+      )
+
+      return {
+        collection,
+        parentColumn,
+        relationshipRowCondition,
+        relationshipTable,
+        shouldUseVersionTable,
+        table,
+      }
+    } else {
+      if (relationshipPath?.arrayPositionIndices.length) {
+        // A singular reference inside an array is a column on the array table.
+        const arrayJoins: BuildQueryJoinAliases = []
+        const resolvedColumn = getTableColumnFromPath({
+          adapter,
+          collectionPath: relationshipFieldPath,
+          fields,
+          joins: arrayJoins,
+          locale,
+          parentIsLocalized: false,
+          pathSegments: relationshipFieldPath.split('.'),
+          selectFields: {},
+          tableName,
+          value: undefined,
+        })
+        const parentColumn = resolvedColumn.columnName
+          ? resolvedColumn.table[resolvedColumn.columnName]
+          : undefined
+
+        if (!parentColumn) {
+          throw new Error(
+            `Polymorphic join collection "${collection}" has no supported relationship at "${field.on}"`,
+          )
+        }
+
+        return { arrayJoins, collection, parentColumn, shouldUseVersionTable, table }
+      }
+
+      const relationshipColumnName = relationshipFieldPath.replaceAll('.', '_')
+      const parentColumn = table[relationshipColumnName]
+      if (!parentColumn) {
+        throw new Error(
+          `Polymorphic join collection "${collection}" has no "${relationshipColumnName}" column`,
+        )
+      }
+
+      return { collection, parentColumn, shouldUseVersionTable, table }
+    }
   })
   const sortField = getSortField({ adapter, collections, sort })
   const sortOrder = sortField.startsWith('-') ? desc : asc
   const sortFieldPath = sortField.replace('-', '')
-  const sortColumnName = sortFieldPath.split('.').join('_')
+  const sortPath = sortFieldPath.split('.').join('_')
   const readsAllLocales = !locale || locale === 'all'
   const wherePlan: PolymorphicJoinWherePlan = where
     ? createPolymorphicJoinWherePlan({
         adapter,
         collections,
-        readDraftChildren: readDraftChildren || parentIsVersion,
+        readDraftChildren: draftsEnabled || versions,
         where,
       })
     : new Map()
   let unionQuery: null | SQLiteSelect = null
 
-  for (const { joinOnColumnName, collection, readLatestChildVersion, table } of collectionTables) {
+  for (const collectionTable of collectionTables) {
+    const {
+      arrayJoins,
+      collection,
+      parentColumn,
+      relationshipRowCondition,
+      relationshipTable,
+      shouldUseVersionTable,
+      table,
+    } = collectionTable
+
     const sortFieldAtPath = getFieldByPath({
       fields: adapter.payload.collections[collection].config.flattenedFields,
       path: sortFieldPath,
@@ -142,64 +271,76 @@ export const buildPolymorphicJoinQuery = ({
     })
     const needsLocaleRows = hasLocalizedSort || hasLocalizedWhere
     const localesTable = adapter.tables[`${getTableName(table)}${adapter.localesSuffix}`]
-
-    const idColumn = readLatestChildVersion ? table['parent'] : table['id']
+    const idColumn = shouldUseVersionTable ? table['parent'] : table['id']
     const sortTable = hasLocalizedSort ? localesTable : table
-    const sortColumn =
-      sortFieldPath === 'id'
-        ? idColumn
-        : sortTable?.[readLatestChildVersion ? `version_${sortColumnName}` : sortColumnName]
+    const versionSortColumnName = `version_${sortPath}`
+    const sortColumnName = shouldUseVersionTable ? versionSortColumnName : sortPath
+    let sortColumn = sortTable?.[sortColumnName]
+
+    if (sortFieldPath === 'id') {
+      sortColumn = idColumn
+    }
 
     const shouldCollapseLocaleRows = needsLocaleRows && readsAllLocales
     // A shared sort value lets DISTINCT collapse translations of the same document.
     const sortValue =
       shouldCollapseLocaleRows && hasLocalizedSort && sortColumn
         ? sql`first_value(${sortColumn}) over (
-            partition by ${table[joinOnColumnName]}, ${table['id']}
+            partition by ${parentColumn}, ${table['id']}
             order by ${sortOrder(sortColumn)} nulls last
           )`
         : (sortColumn ?? null)
+    // Return document IDs so versioned targets can be populated by their parent.
     const selectFields = {
-      id: readLatestChildVersion ? sql`${idColumn}`.as('id') : idColumn,
-      parent: sql`${table[joinOnColumnName]}`.as(onPath),
+      id: sql`${idColumn}`.as('id'),
+      parent: sql`${parentColumn}`.as('parent'),
       relationTo: sql`${collection}`.as('relationTo'),
       sortValue: sql`${sortValue}`.as('sortValue'),
     }
+    const collectionWhere =
+      where && Object.keys(where).length > 0
+        ? buildPolymorphicJoinWhere({
+            adapter,
+            collection,
+            locale,
+            shouldUseVersionTable,
+            table,
+            where,
+            wherePlan,
+          })
+        : undefined
+    // Multiple relationship rows can match one target; count and page the document once.
+    const shouldDeduplicate =
+      Boolean(relationshipTable || arrayJoins?.length) || shouldCollapseLocaleRows
     let collectionQuery = (
-      shouldCollapseLocaleRows ? db.selectDistinct(selectFields) : db.select(selectFields)
+      shouldDeduplicate ? db.selectDistinct(selectFields) : db.select(selectFields)
     )
       .from(table)
       .$dynamic()
+
+    if (relationshipTable) {
+      collectionQuery = collectionQuery.innerJoin(relationshipTable, relationshipRowCondition)
+    }
+
+    for (const { condition, table: arrayTable } of arrayJoins ?? []) {
+      collectionQuery = collectionQuery.innerJoin(arrayTable, condition)
+    }
 
     if (needsLocaleRows) {
       collectionQuery = collectionQuery.leftJoin(
         localesTable,
         and(
           eq(table['id'], localesTable._parentID),
-          readsAllLocales ? undefined : eq(localesTable._locale, locale),
+          locale && locale !== 'all' ? eq(localesTable._locale, locale) : undefined,
         ),
       )
     }
 
-    const targetWhere =
-      where && Object.keys(where).length > 0
-        ? buildPolymorphicJoinWhere({
-            adapter,
-            collection,
-            locale,
-            readLatestChildVersion,
-            table,
-            where,
-            wherePlan,
-          })
-        : undefined
-    const collectionWhere = and(
-      targetWhere,
-      readLatestChildVersion ? eq(table['latest'], true) : undefined,
-    )
-
-    if (collectionWhere) {
-      collectionQuery = collectionQuery.where(collectionWhere)
+    // Older versions may contain the same relationship; exclude them before counting and paging.
+    if (collectionWhere || shouldUseVersionTable) {
+      collectionQuery = collectionQuery.where(
+        and(collectionWhere, shouldUseVersionTable ? eq(table['latest'], true) : undefined),
+      )
     }
 
     if (unionQuery === null) {
@@ -210,9 +351,10 @@ export const buildPolymorphicJoinQuery = ({
   }
 
   const subQueryAlias = `${columnName}_subquery`
-  const currentIDColumnName = parentIsVersion ? adapter.tables[currentTableName].parent.name : 'id'
-  const currentID = sql.raw(`"${currentTableName}"."${currentIDColumnName}"`)
-  const parentConstraint = eq(currentID, sql.raw(`"${subQueryAlias}"."${onPath}"`))
+  // A versioned parent has a separate version ID; relationships point at its document ID.
+  const parentIDColumn = adapter.tables[currentTableName][versions ? 'parent' : 'id']
+  const parentID = sql`${sql.identifier(currentTableName)}.${sql.identifier(parentIDColumn.name)}`
+  const parentConstraint = eq(parentID, sql`${sql.identifier(subQueryAlias)}."parent"`)
   const countExpression = shouldCount
     ? sql`${db
         .select({ count: count() })
@@ -235,7 +377,8 @@ export const buildPolymorphicJoinQuery = ({
     }
   }
 
-  const parentWhere = eq(sql.raw(`"${sortedUnionAlias}"."${onPath}"`), currentID)
+  const parentWhere = eq(sql`${sql.identifier(sortedUnionAlias)}."parent"`, parentID)
+  // Sort each parent's rows before limiting; relationTo and ID keep equal sort values stable.
   const documents = sql`(
     SELECT ${jsonAggBuildObject(adapter, {
       id: sql.raw(`"${subQueryAlias}"."id"`),
@@ -244,7 +387,7 @@ export const buildPolymorphicJoinQuery = ({
     FROM (
       SELECT * FROM ${sql`${unionQuery.as(sortedUnionAlias)}`}
       WHERE ${parentWhere}
-      order by ${sortOrder(sql`"sortValue"`)}${limitOffsetSQL}
+      order by ${sortOrder(sql`"sortValue"`)}, ${asc(sql`"relationTo"`)}, ${asc(sql`"id"`)}${limitOffsetSQL}
     ) AS ${sql.raw(`"${subQueryAlias}"`)}
   )`.as(columnName)
 

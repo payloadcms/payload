@@ -2784,6 +2784,33 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
       expect(doc.localized).toMatchObject(arrayDefaultValue)
     })
 
+    test('should keep nested array rows under their parent row when an earlier row has none', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection,
+        data: {
+          items: [{ text: 'first' }, { subArray: [{ text: 'P' }, { text: 'U' }], text: 'second' }],
+        },
+        overrideAccess: true,
+      })
+
+      const result = await payload.findByID({
+        id: created.id,
+        collection,
+        overrideAccess: true,
+      })
+
+      expect(created.items[1].subArray.map(({ text }) => text)).toStrictEqual(['P', 'U'])
+      expect(result.items[1].subArray.map(({ text }) => text)).toStrictEqual(['P', 'U'])
+
+      await payload.delete({
+        id: created.id,
+        collection,
+        overrideAccess: true,
+      })
+    })
+
     test('should create and update localized subfields with versions', async ({ payload }) => {
       const doc = await payload.create({
         collection,
@@ -4852,6 +4879,43 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
         expect(docValues).toContain(1)
         expect(docIDs).toContain(stringValue.id)
         expect(docValues).not.toContain(2)
+      })
+
+      test('should query top-level values - in and not_in', async ({ payload }) => {
+        const isTrue = await payload.create({
+          collection: 'json-fields',
+          data: { customJSON: true },
+          overrideAccess: true,
+        })
+        const isFalse = await payload.create({
+          collection: 'json-fields',
+          data: { customJSON: false },
+          overrideAccess: true,
+        })
+        const isNumber = await payload.create({
+          collection: 'json-fields',
+          data: { customJSON: 7 },
+          overrideAccess: true,
+        })
+
+        const inResult = await payload.find({
+          collection: 'json-fields',
+          overrideAccess: true,
+          where: { customJSON: { in: [true, 7] } },
+        })
+
+        expect(inResult.docs.map(({ id }) => id).sort()).toEqual([isTrue.id, isNumber.id].sort())
+
+        const notInResult = await payload.find({
+          collection: 'json-fields',
+          overrideAccess: true,
+          where: { customJSON: { not_in: [true, 7] } },
+        })
+        const notInIDs = notInResult.docs.map(({ id }) => id)
+
+        expect(notInIDs).toContain(isFalse.id)
+        expect(notInIDs).not.toContain(isTrue.id)
+        expect(notInIDs).not.toContain(isNumber.id)
       })
 
       test('should query nested numbers with multiple clauses - equals_and_in', async ({

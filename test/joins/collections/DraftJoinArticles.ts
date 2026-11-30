@@ -7,6 +7,12 @@ export const DraftJoinArticles: CollectionConfig = {
   versions: { drafts: true },
   access: { read: () => true },
   fields: [
+    {
+      name: 'localizedWorkspace',
+      type: 'relationship',
+      localized: true,
+      relationTo: draftJoinWorkspacesSlug,
+    },
     { name: 'title', type: 'text', localized: true },
     { name: 'tags', type: 'select', hasMany: true, options: ['included', 'excluded'] },
     {
