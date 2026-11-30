@@ -608,6 +608,55 @@ describe('getFileFromUploadInstructions', () => {
     expect(fs.readFileSync(file.tempFilePath!)).toEqual(MINIMAL_PNG)
   })
 
+  // The header-only fetch when no owner makes variants for the type is covered by "fetches only
+  // a bounded header for an image with no configured adjustments".
+  it('fetches the whole file in one call for an image when a hook owner makes variants for its type', async () => {
+    const ranges: (null | string)[] = []
+    const handler = vi.fn(async (handlerReq: PayloadRequest) => {
+      const range = handlerReq.headers.get('range')
+      ranges.push(range)
+      // The fixture fits in the header probe, so a ranged answer has the whole file too.
+      return new Response(MINIMAL_PNG, {
+        headers: range
+          ? {
+              'Content-Range': `bytes 0-${MINIMAL_PNG.length - 1}/${MINIMAL_PNG.length}`,
+              'Content-Type': 'image/png',
+            }
+          : { 'Content-Type': 'image/png' },
+        status: range ? 206 : 200,
+      })
+    })
+    const req = createReq([handler], {
+      variantOwners: [{ slug: 'blurhash', mimeTypes: ['image/png'], variantNames: ['blurhash'] }],
+      variants: [{ name: 'blurhash' }],
+    })
+    req.payload.config.upload.transformers = [
+      {
+        slug: 'blurhash',
+        mimeTypes: ['image/png'],
+        transformVariant: () => Promise.resolve({ status: 'skip' }),
+      },
+    ]
+
+    const file = await getFileFromUploadInstructions({
+      collectionSlug: 'media',
+      file: createUploadReferenceFile({
+        filename: 'photo.png',
+        mimeType: 'image/png',
+        size: MINIMAL_PNG.length,
+      }),
+      req,
+    })
+
+    if (file.tempFilePath) {
+      tempFilesToClean.push(file.tempFilePath)
+    }
+
+    // No range header: one fetch of the whole file, not a header fetch and a download later.
+    expect(ranges).toEqual([null])
+    expect(file.tempFilePath).toBeTruthy()
+  })
+
   it('stops reading once it has enough bytes to probe dimensions, even if the handler ignores the range hint', async () => {
     const prefix = Buffer.alloc(HEADER_PROBE_BYTE_LENGTH)
     MINIMAL_PNG.copy(prefix)
