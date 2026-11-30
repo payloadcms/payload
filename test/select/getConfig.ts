@@ -81,6 +81,58 @@ export const getConfig: () => Partial<Config> = () => ({
       versions: false,
     },
     {
+      slug: 'array-tabled-fields',
+      fields: [
+        {
+          name: 'title',
+          type: 'text',
+        },
+        {
+          name: 'links',
+          type: 'array',
+          fields: [
+            {
+              name: 'label',
+              type: 'text',
+            },
+            {
+              name: 'one',
+              type: 'relationship',
+              relationTo: 'rels',
+            },
+            {
+              name: 'polyOne',
+              type: 'relationship',
+              relationTo: ['rels', 'posts'],
+            },
+            {
+              name: 'many',
+              type: 'relationship',
+              hasMany: true,
+              relationTo: 'rels',
+            },
+            {
+              name: 'polyMany',
+              type: 'relationship',
+              hasMany: true,
+              relationTo: ['rels', 'posts'],
+            },
+            {
+              name: 'tags',
+              type: 'text',
+              hasMany: true,
+            },
+            {
+              name: 'weights',
+              type: 'number',
+              hasMany: true,
+            },
+          ],
+        },
+      ],
+      versions: false,
+    },
+    {
       slug: 'select-documents',
       fields: [
         {

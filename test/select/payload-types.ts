@@ -139,18 +139,18 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_95EF44AB".
+ * via the `definition` "LexicalNodes_5F065A94".
  */
-export type LexicalNodes_95EF44AB =
+export type LexicalNodes_5F065A94 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_95EF44AB>
-  | SerializedAutoLinkNode<LexicalNodes_95EF44AB, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_95EF44AB, LexicalLinkFields>
+  | SerializedParagraphNode<LexicalNodes_5F065A94>
+  | SerializedAutoLinkNode<LexicalNodes_5F065A94, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_5F065A94, LexicalLinkFields>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'upload'>
-  | SerializedQuoteNode<LexicalNodes_95EF44AB>
+  | SerializedQuoteNode<LexicalNodes_5F065A94>
   | SerializedRelationshipNode<
       | 'posts'
       | 'localized-posts'
@@ -161,6 +161,7 @@ export type LexicalNodes_95EF44AB =
       | 'force-select'
       | 'rels'
       | 'relationships-blocks'
+      | 'array-tabled-fields'
       | 'select-documents'
       | 'custom-ids'
       | 'users'
@@ -169,9 +170,9 @@ export type LexicalNodes_95EF44AB =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedListNode<LexicalNodes_95EF44AB>
-  | SerializedListItemNode<LexicalNodes_95EF44AB>
-  | SerializedHeadingNode<LexicalNodes_95EF44AB>;
+  | SerializedListNode<LexicalNodes_5F065A94>
+  | SerializedListItemNode<LexicalNodes_5F065A94>
+  | SerializedHeadingNode<LexicalNodes_5F065A94>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -201,6 +202,7 @@ export interface Config {
     upload: Upload;
     rels: Rel;
     'relationships-blocks': RelationshipsBlock;
+    'array-tabled-fields': ArrayTabledField;
     'select-documents': SelectDocument;
     'custom-ids': CustomId;
     users: User;
@@ -222,6 +224,7 @@ export interface Config {
     upload: UploadSelect<false> | UploadSelect<true>;
     rels: RelsSelect<false> | RelsSelect<true>;
     'relationships-blocks': RelationshipsBlocksSelect<false> | RelationshipsBlocksSelect<true>;
+    'array-tabled-fields': ArrayTabledFieldsSelect<false> | ArrayTabledFieldsSelect<true>;
     'select-documents': SelectDocumentsSelect<false> | SelectDocumentsSelect<true>;
     'custom-ids': CustomIdsSelect<false> | CustomIdsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
@@ -232,7 +235,7 @@ export interface Config {
     'payload-llm-instructions': PayloadLlmInstructionsSelect<false> | PayloadLlmInstructionsSelect<true>;
   };
   db: {
-    defaultIDType: string;
+    defaultIDType: number;
   };
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'de') | ('en' | 'de')[];
   globals: {
@@ -280,7 +283,7 @@ export interface UserAuthOperations {
  * via the `definition` "posts".
  */
 export interface Post {
-  id: string;
+  id: number;
   text?: string | null;
   number?: number | null;
   select?: ('a' | 'b') | null;
@@ -303,26 +306,26 @@ export interface Post {
   };
   unnamedTabText?: string | null;
   unnamedTabNumber?: number | null;
-  hasOne?: (string | null) | Rel;
-  hasMany?: (string | Rel)[] | null;
-  hasManyUpload?: (string | Upload)[] | null;
+  hasOne?: (number | null) | Rel;
+  hasMany?: (number | Rel)[] | null;
+  hasManyUpload?: (number | Upload)[] | null;
   hasOnePoly?: {
     relationTo: 'rels';
-    value: string | Rel;
+    value: number | Rel;
   } | null;
   hasManyPoly?:
     | {
         relationTo: 'rels';
-        value: string | Rel;
+        value: number | Rel;
       }[]
     | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -354,15 +357,15 @@ export interface Cta {
  * via the `definition` "rels".
  */
 export interface Rel {
-  id: string;
+  id: number;
   text?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -372,16 +375,16 @@ export interface Rel {
  * via the `definition` "users".
  */
 export interface User {
-  id: string;
+  id: number;
   name?: string | null;
   number?: number | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -415,15 +418,15 @@ export interface User {
  * via the `definition` "upload".
  */
 export interface Upload {
-  id: string;
-  link?: (string | null) | Rel;
+  id: number;
+  link?: (number | null) | Rel;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -455,7 +458,7 @@ export interface Upload {
  * via the `definition` "localized-posts".
  */
 export interface LocalizedPost {
-  id: string;
+  id: number;
   text?: string | null;
   number?: number | null;
   select?: ('a' | 'b') | null;
@@ -486,11 +489,11 @@ export interface LocalizedPost {
   blocksSecond?: (First | Second)[] | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -522,7 +525,7 @@ export interface Second {
  * via the `definition` "versioned-posts".
  */
 export interface VersionedPost {
-  id: string;
+  id: number;
   text?: string | null;
   number?: number | null;
   array?:
@@ -534,11 +537,11 @@ export interface VersionedPost {
   blocks?: Test[] | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -559,7 +562,7 @@ export interface Test {
  * via the `definition` "deep-posts".
  */
 export interface DeepPost {
-  id: string;
+  id: number;
   group?: {
     array?:
       | {
@@ -587,11 +590,11 @@ export interface DeepPost {
     | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -612,8 +615,8 @@ export interface Block {
  * via the `definition` "pages".
  */
 export interface Page {
-  id: string;
-  relatedPage?: (string | null) | Page;
+  id: number;
+  relatedPage?: (number | null) | Page;
   content?: Introduction[] | null;
   slug: string;
   additional?: string | null;
@@ -627,11 +630,11 @@ export interface Page {
   blocks?: Some[] | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -645,19 +648,19 @@ export interface Introduction {
   link: {
     docPoly?: {
       relationTo: 'pages';
-      value: string | Page;
+      value: number | Page;
     } | null;
-    doc?: (string | null) | Page;
-    docMany?: (string | Page)[] | null;
+    doc?: (number | null) | Page;
+    docMany?: (number | Page)[] | null;
     docHasManyPoly?:
       | {
           relationTo: 'pages';
-          value: string | Page;
+          value: number | Page;
         }[]
       | null;
     label: string;
   };
-  richTextLexical?: LexicalRichText<LexicalNodes_95EF44AB> | null;
+  richTextLexical?: LexicalRichText<LexicalNodes_5F065A94> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'introduction';
@@ -678,7 +681,7 @@ export interface Some {
  * via the `definition` "points".
  */
 export interface Point {
-  id: string;
+  id: number;
   text?: string | null;
   /**
    * @minItems 2
@@ -687,11 +690,11 @@ export interface Point {
   point?: [number, number] | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -701,17 +704,17 @@ export interface Point {
  * via the `definition` "force-select".
  */
 export interface ForceSelect {
-  id: string;
+  id: number;
   text?: string | null;
   field1?: string | null;
   field2?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -721,15 +724,15 @@ export interface ForceSelect {
  * via the `definition` "relationships-blocks".
  */
 export interface RelationshipsBlock {
-  id: string;
-  blocks?: Block_421D958C[] | null;
+  id: number;
+  blocks?: Block_51FBEF53[] | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -738,30 +741,79 @@ export interface RelationshipsBlock {
  * Multiple blocks resolve to the `Block` interface with different fields, so a content hash is appended to keep the generated types stable and unambiguous. Set a unique `interfaceName` on the block to choose the name yourself. See https://payloadcms.com/docs/typescript/generating-types#block-interface-name-collisions
  *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "Block_421D958C".
+ * via the `definition` "Block_51FBEF53".
  */
-export interface Block_421D958C {
-  hasMany?: (string | Rel)[] | null;
-  hasOne?: (string | null) | Rel;
+export interface Block_51FBEF53 {
+  hasMany?: (number | Rel)[] | null;
+  hasOne?: (number | null) | Rel;
   id?: string | null;
   blockName?: string | null;
   blockType: 'block';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "select-documents".
+ * via the `definition` "array-tabled-fields".
  */
-export interface SelectDocument {
-  id: string;
-  blocks?: SelectRelationshipBlock[] | null;
-  upload?: (string | null) | Upload;
+export interface ArrayTabledField {
+  id: number;
+  title?: string | null;
+  links?:
+    | {
+        label?: string | null;
+        one?: (number | null) | Rel;
+        polyOne?:
+          | ({
+              relationTo: 'rels';
+              value: number | Rel;
+            } | null)
+          | ({
+              relationTo: 'posts';
+              value: number | Post;
+            } | null);
+        many?: (number | Rel)[] | null;
+        polyMany?:
+          | (
+              | {
+                  relationTo: 'rels';
+                  value: number | Rel;
+                }
+              | {
+                  relationTo: 'posts';
+                  value: number | Post;
+                }
+            )[]
+          | null;
+        tags?: string[] | null;
+        weights?: number[] | null;
+        id?: string | null;
+      }[]
+    | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "select-documents".
+ */
+export interface SelectDocument {
+  id: number;
+  blocks?: SelectRelationshipBlock[] | null;
+  upload?: (number | null) | Upload;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -771,7 +823,7 @@ export interface SelectDocument {
  * via the `definition` "SelectRelationshipBlock".
  */
 export interface SelectRelationshipBlock {
-  link?: (string | null) | Rel;
+  link?: (number | null) | Rel;
   id?: string | null;
   blockName?: string | null;
   blockType: 'select-relationship-block';
@@ -785,11 +837,11 @@ export interface CustomId {
   text?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -799,7 +851,7 @@ export interface CustomId {
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
-  id: string;
+  id: number;
   key: string;
   data:
     | {
@@ -816,51 +868,55 @@ export interface PayloadKv {
  * via the `definition` "payload-locked-documents".
  */
 export interface PayloadLockedDocument {
-  id: string;
+  id: number;
   document?:
     | ({
         relationTo: 'posts';
-        value: string | Post;
+        value: number | Post;
       } | null)
     | ({
         relationTo: 'localized-posts';
-        value: string | LocalizedPost;
+        value: number | LocalizedPost;
       } | null)
     | ({
         relationTo: 'versioned-posts';
-        value: string | VersionedPost;
+        value: number | VersionedPost;
       } | null)
     | ({
         relationTo: 'deep-posts';
-        value: string | DeepPost;
+        value: number | DeepPost;
       } | null)
     | ({
         relationTo: 'pages';
-        value: string | Page;
+        value: number | Page;
       } | null)
     | ({
         relationTo: 'points';
-        value: string | Point;
+        value: number | Point;
       } | null)
     | ({
         relationTo: 'force-select';
-        value: string | ForceSelect;
+        value: number | ForceSelect;
       } | null)
     | ({
         relationTo: 'upload';
-        value: string | Upload;
+        value: number | Upload;
       } | null)
     | ({
         relationTo: 'rels';
-        value: string | Rel;
+        value: number | Rel;
       } | null)
     | ({
         relationTo: 'relationships-blocks';
-        value: string | RelationshipsBlock;
+        value: number | RelationshipsBlock;
+      } | null)
+    | ({
+        relationTo: 'array-tabled-fields';
+        value: number | ArrayTabledField;
       } | null)
     | ({
         relationTo: 'select-documents';
-        value: string | SelectDocument;
+        value: number | SelectDocument;
       } | null)
     | ({
         relationTo: 'custom-ids';
@@ -868,12 +924,12 @@ export interface PayloadLockedDocument {
       } | null)
     | ({
         relationTo: 'users';
-        value: string | User;
+        value: number | User;
       } | null);
   globalSlug?: string | null;
   user: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   };
   updatedAt: string;
   createdAt: string;
@@ -883,10 +939,10 @@ export interface PayloadLockedDocument {
  * via the `definition` "payload-preferences".
  */
 export interface PayloadPreference {
-  id: string;
+  id: number;
   user: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   };
   key?: string | null;
   value?:
@@ -906,7 +962,7 @@ export interface PayloadPreference {
  * via the `definition` "payload-migrations".
  */
 export interface PayloadMigration {
-  id: string;
+  id: number;
   name?: string | null;
   batch?: number | null;
   updatedAt: string;
@@ -925,11 +981,11 @@ export interface PayloadLlmInstruction {
   systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -1302,6 +1358,29 @@ export interface RelationshipsBlocksSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "array-tabled-fields_select".
+ */
+export interface ArrayTabledFieldsSelect<T extends boolean = true> {
+  title?: T;
+  links?:
+    | T
+    | {
+        label?: T;
+        one?: T;
+        polyOne?: T;
+        many?: T;
+        polyMany?: T;
+        tags?: T;
+        weights?: T;
+        id?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "select-documents_select".
  */
 export interface SelectDocumentsSelect<T extends boolean = true> {
@@ -1430,16 +1509,16 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
  * via the `definition` "global-post".
  */
 export interface GlobalPost {
-  id: string;
+  id: number;
   text?: string | null;
   number?: number | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -1449,17 +1528,17 @@ export interface GlobalPost {
  * via the `definition` "force-select-global".
  */
 export interface ForceSelectGlobal {
-  id: string;
+  id: number;
   text?: string | null;
   field1?: string | null;
   field2?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -1529,6 +1608,7 @@ export interface CollectionQueryWidget {
       | 'upload'
       | 'rels'
       | 'relationships-blocks'
+      | 'array-tabled-fields'
       | 'select-documents'
       | 'custom-ids'
       | 'users';
@@ -1565,6 +1645,7 @@ export interface ActivityWidget {
           | 'upload'
           | 'rels'
           | 'relationships-blocks'
+          | 'array-tabled-fields'
           | 'select-documents'
           | 'custom-ids'
           | 'users'

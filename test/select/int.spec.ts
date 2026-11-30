@@ -2852,6 +2852,128 @@ test.suite('Select', { config: './config.ts', resetBetweenTests: false }, () => 
     expect(result.blocks[0]?.hasOne.text).toBe('rel-1')
     expect(result.blocks[0]?.hasMany[0].text).toBe('rel-1')
   })
+
+  test('should preserve tabled fields when selecting an array field as a whole', async ({
+    payload,
+  }) => {
+    const relDoc = await payload.create({
+      collection: 'rels',
+      data: { text: 'rel-array' },
+      overrideAccess: true,
+    })
+    const postDoc = await payload.create({
+      collection: 'posts',
+      data: { text: 'post-array' },
+      overrideAccess: true,
+    })
+    const doc = await payload.create({
+      collection: 'array-tabled-fields',
+      data: {
+        title: 'Menu',
+        links: [
+          {
+            label: 'Home',
+            one: relDoc.id,
+            polyOne: { relationTo: 'rels', value: relDoc.id },
+            many: [relDoc.id],
+            polyMany: [{ relationTo: 'posts', value: postDoc.id }],
+            tags: ['a', 'b'],
+            weights: [1, 2],
+          },
+        ],
+      },
+      overrideAccess: true,
+    })
+
+    const included = await payload.findByID({
+      id: doc.id,
+      collection: 'array-tabled-fields',
+      depth: 0,
+      select: { links: true },
+      overrideAccess: true,
+    })
+
+    expect(included.title).toBeUndefined()
+    expect(included.links?.[0]).toMatchObject({
+      label: 'Home',
+      one: relDoc.id,
+      polyOne: { relationTo: 'rels', value: relDoc.id },
+      many: [relDoc.id],
+      polyMany: [{ relationTo: 'posts', value: postDoc.id }],
+      tags: ['a', 'b'],
+      weights: [1, 2],
+    })
+
+    const populated = await payload.findByID({
+      id: doc.id,
+      collection: 'array-tabled-fields',
+      depth: 1,
+      select: { links: true },
+      overrideAccess: true,
+    })
+
+    expect(populated.links?.[0]).toMatchObject({
+      label: 'Home',
+      one: { id: relDoc.id, text: 'rel-array' },
+      polyOne: { relationTo: 'rels', value: { id: relDoc.id, text: 'rel-array' } },
+      many: [{ id: relDoc.id, text: 'rel-array' }],
+      polyMany: [{ relationTo: 'posts', value: { id: postDoc.id, text: 'post-array' } }],
+      tags: ['a', 'b'],
+      weights: [1, 2],
+    })
+  })
+
+  test('should preserve tabled fields in an array field when excluding another field', async ({
+    payload,
+  }) => {
+    const relDoc = await payload.create({
+      collection: 'rels',
+      data: { text: 'rel-exclude' },
+      overrideAccess: true,
+    })
+    const postDoc = await payload.create({
+      collection: 'posts',
+      data: { text: 'post-exclude' },
+      overrideAccess: true,
+    })
+    const doc = await payload.create({
+      collection: 'array-tabled-fields',
+      data: {
+        title: 'Excluded Title',
+        links: [
+          {
+            label: 'About',
+            one: relDoc.id,
+            polyOne: { relationTo: 'posts', value: postDoc.id },
+            many: [relDoc.id],
+            polyMany: [{ relationTo: 'rels', value: relDoc.id }],
+            tags: ['x', 'y'],
+            weights: [3, 4],
+          },
+        ],
+      },
+      overrideAccess: true,
+    })
+
+    const excluded = await payload.findByID({
+      id: doc.id,
+      collection: 'array-tabled-fields',
+      depth: 0,
+      select: { title: false },
+      overrideAccess: true,
+    })
+
+    expect(excluded.title).toBeUndefined()
+    expect(excluded.links?.[0]).toMatchObject({
+      label: 'About',
+      one: relDoc.id,
+      polyOne: { relationTo: 'posts', value: postDoc.id },
+      many: [relDoc.id],
+      polyMany: [{ relationTo: 'rels', value: relDoc.id }],
+      tags: ['x', 'y'],
+      weights: [3, 4],
+    })
+  })
 })
 
 async function createPost({ payload }: { payload: Payload }) {
