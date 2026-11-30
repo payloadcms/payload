@@ -2629,7 +2629,7 @@ By default, MCP items require an authenticated user. Built-in collection and glo
 
 **HTTP requests have a size limit.** `POST /api/mcp` now answers request bodies over 4 MiB with `413`. Base64 file uploads count toward this limit. Raise it with `mcp.maxRequestBodySize`.
 
-**`updateDocument` and `deleteDocuments` respect document locks.** Like the REST API, they no longer change a document that another user has open. Pass `overrideLock: true` to take over the lock.
+**MCP write tools respect document locks.** `updateDocument`, `deleteDocuments`, and `updateGlobal` no longer change a document that another user has open. Pass `overrideLock: true` to take over the lock.
 
 ### Admin UI styles now use CSS and semantic tokens
 

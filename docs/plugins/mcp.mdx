@@ -211,8 +211,8 @@ limit, but normal request-size and execution-time limits still apply.
 Pass `returning: true` when the agent needs the complete documents. You can also
 pass `select` with `returning: true` to limit which fields come back.
 
-`updateDocument` and `deleteDocuments` respect [document locks](../admin/locked-documents)
-held by other users, like the REST API. Pass `overrideLock: true` to take over a lock.
+`updateDocument`, `deleteDocuments`, and `updateGlobal` respect [document locks](../admin/locked-documents)
+held by other users. Pass `overrideLock: true` to take over a lock.
 
 ## Uploading files
 

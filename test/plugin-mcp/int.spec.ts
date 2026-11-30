@@ -3276,6 +3276,57 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
           'Global "site-settings" updated successfully',
         )
       })
+      it('should not update a global locked by another user unless overrideLock is true', async ({
+        getApiKey,
+        limitedUserId,
+        mcp,
+        payload,
+      }) => {
+        const { siteName } = await payload.findGlobal({
+          slug: 'site-settings',
+          overrideAccess: true,
+        })
+        onTestFinished(() =>
+          payload.updateGlobal({ slug: 'site-settings', data: { siteName }, overrideAccess: true }),
+        )
+        // Another user has the global open in the Admin Panel
+        const lock = await payload.create({
+          collection: 'payload-locked-documents',
+          data: {
+            globalSlug: 'site-settings',
+            user: { relationTo: 'users', value: limitedUserId },
+          },
+          overrideAccess: true,
+        })
+        onTestFinished(() =>
+          payload.delete({
+            collection: 'payload-locked-documents',
+            overrideAccess: true,
+            where: { id: { equals: lock.id } },
+          }),
+        )
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+
+        const lockedResponse = await client.callTool({
+          arguments: { slug: 'site-settings', data: { siteName: 'Updated through lock' } },
+          name: 'updateGlobal',
+        })
+        expect(lockedResponse.isError).toBe(true)
+        expect(getToolText(lockedResponse)).toContain('currently locked')
+
+        const overrideResponse = await client.callTool({
+          arguments: {
+            slug: 'site-settings',
+            data: { siteName: 'Updated through lock' },
+            overrideLock: true,
+          },
+          name: 'updateGlobal',
+        })
+        expect(overrideResponse.isError).not.toBe(true)
+        const settings = await payload.findGlobal({ slug: 'site-settings', overrideAccess: true })
+        expect(settings.siteName).toBe('Updated through lock')
+      })
       it('should update site-settings global with select', async ({ mcp, getApiKey }) => {
         const apiKey = await getApiKey()
         const client = await mcp.connect(apiKey)
