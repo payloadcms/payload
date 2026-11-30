@@ -175,15 +175,8 @@ export async function planUploadPipeline({
   documentID?: number | string
   mimeType: string
 } & PlanArgs): Promise<UploadPlan> {
-  const { collectionSlug, pipelineOriginalDoc, req } = planArgs
-  const canTransformArgs: CanTransformArgs = {
-    collectionSlug,
-    doc: pipelineOriginalDoc,
-    mimeType,
-    operation: 'upload',
-    originalDoc: pipelineOriginalDoc,
-    req,
-  }
+  const { collectionSlug, req } = planArgs
+  const canTransformArgs = getUploadCanTransformArgs({ ...planArgs, mimeType })
   const transformers = req.payload.config.upload?.transformers ?? []
   const plan = await planTransformerPipeline({
     args: canTransformArgs,
@@ -202,6 +195,51 @@ export async function planUploadPipeline({
       : plan),
     hookOwners,
     mimeType,
+  }
+}
+
+/**
+ * Plans the `transformFile` stages that run on one variant file after its owner's hook returns it.
+ * They are planned from the variant file's own MIME type, which can differ from the upload's: the
+ * JPEG poster of a video gets the image stages. The owner and the upload bridges do not run on a
+ * variant.
+ */
+export function planVariantStages({
+  mimeType,
+  ownerTransformer,
+  ...planArgs
+}: {
+  /** The variant file's MIME type. */
+  mimeType: string
+  ownerTransformer: UploadTransformer
+} & Omit<PlanArgs, 'pipelineDoc'>): Promise<PlannedTransformerPipeline> {
+  const transformers = (planArgs.req.payload.config.upload?.transformers ?? []).filter(
+    (transformer) =>
+      transformer !== ownerTransformer &&
+      !getUploadTransformerInternal(transformer)?.transformUpload,
+  )
+
+  return planTransformerPipeline({
+    args: getUploadCanTransformArgs({ ...planArgs, mimeType }),
+    capability: 'transformFile',
+    transformers,
+  })
+}
+
+/** The `canTransform` arguments for planning an upload of one MIME type. */
+function getUploadCanTransformArgs({
+  collectionSlug,
+  mimeType,
+  pipelineOriginalDoc,
+  req,
+}: { mimeType: string } & Omit<PlanArgs, 'pipelineDoc'>): CanTransformArgs {
+  return {
+    collectionSlug,
+    doc: pipelineOriginalDoc,
+    mimeType,
+    operation: 'upload',
+    originalDoc: pipelineOriginalDoc,
+    req,
   }
 }
 
