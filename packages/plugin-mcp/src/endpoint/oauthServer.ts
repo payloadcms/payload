@@ -46,10 +46,15 @@ type RefreshToken = {
   refreshToken: string
 }
 
+const tokenExchangeGrantType = 'urn:ietf:params:oauth:grant-type:token-exchange'
+
+type GrantType = 'authorization_code' | 'refresh_token' | typeof tokenExchangeGrantType
+
 /**
  * Turns Payload into the OAuth authorization server for MCP clients when `oauth.type` is
  * `'builtin'`. Clients register, the user allows them after logging in to the admin panel, and
- * the client receives the tokens `issueToken` creates.
+ * the client receives the tokens `issueToken` creates. `MCPBuiltinOAuthConfig` lists the steps
+ * and where each hook runs.
  *
  * Clients, consent forms, authorization codes, and refresh tokens are encrypted and handed to the
  * client instead of being stored. Only the default tokens write to the database, to the user's
@@ -58,7 +63,7 @@ type RefreshToken = {
 export const oauthServerEndpoints: Endpoint[] = [
   {
     disableAuth: true,
-    handler: (req) => withIssuer(req, (issuer) => metadataResponse(issuer)),
+    handler: (req) => withIssuer(req, (issuer) => metadataResponse({ issuer, req })),
     method: 'get',
     // OpenID discovery is the only metadata location MCP clients check below the issuer's path,
     // which lets this work under /api without a route at the site root
@@ -116,13 +121,13 @@ const withIssuer = (
 const getBrowserUser = (req: PayloadRequest): PayloadRequest['user'] =>
   req.headers.has('Authorization') ? null : req.user
 
-const metadataResponse = (issuer: string): Response =>
+const metadataResponse = ({ issuer, req }: { issuer: string; req: PayloadRequest }): Response =>
   Response.json(
     {
       authorization_endpoint: `${issuer}/authorize`,
       authorization_response_iss_parameter_supported: true,
       code_challenge_methods_supported: ['S256'],
-      grant_types_supported: ['authorization_code', 'refresh_token'],
+      grant_types_supported: getGrantTypes(req),
       // Required by OpenID discovery. No ID tokens are issued.
       id_token_signing_alg_values_supported: ['RS256'],
       issuer,
@@ -157,7 +162,7 @@ const register: PayloadHandler = async (req) => {
     {
       client_id: seal({ type: 'client', data: client, req }),
       client_name: client.name,
-      grant_types: ['authorization_code', 'refresh_token'],
+      grant_types: getGrantTypes(req),
       redirect_uris: client.redirectURIs,
       response_types: ['code'],
       token_endpoint_auth_method: 'none',
@@ -304,26 +309,26 @@ const approve = async ({
 const token: PayloadHandler = async (req) => {
   const form = new URLSearchParams(await req.text!())
   const clientID = form.get('client_id')
-  const grantType = form.get('grant_type')
+  const grantType = getGrantTypes(req).find((type) => type === form.get('grant_type'))
 
-  if (grantType !== 'authorization_code' && grantType !== 'refresh_token') {
+  if (!grantType) {
     return Response.json(
-      { error: grantType ? OAuthErrorCode.UnsupportedGrantType : OAuthErrorCode.InvalidRequest },
+      {
+        error: form.get('grant_type')
+          ? OAuthErrorCode.UnsupportedGrantType
+          : OAuthErrorCode.InvalidRequest,
+      },
       { status: 400 },
     )
   }
 
-  const requiredParams =
-    grantType === 'refresh_token' ? ['refresh_token'] : ['code', 'code_verifier']
+  const grant = grants[grantType]
 
-  if (!clientID || requiredParams.some((param) => !form.get(param))) {
+  if (!clientID || grant.params.some((param) => !form.get(param))) {
     return Response.json({ error: OAuthErrorCode.InvalidRequest }, { status: 400 })
   }
 
-  const tokens =
-    grantType === 'refresh_token'
-      ? await refresh({ clientID, form, req })
-      : await redeemCode({ clientID, form, req })
+  const tokens = await grant.getTokens({ clientID, form, req })
 
   if (!tokens) {
     return Response.json({ error: OAuthErrorCode.InvalidGrant }, { status: 400 })
@@ -333,6 +338,11 @@ const token: PayloadHandler = async (req) => {
     {
       access_token: tokens.accessToken,
       expires_in: tokens.expiresIn,
+      // Token exchange responses say what kind of token they issued
+      issued_token_type:
+        grantType === tokenExchangeGrantType
+          ? 'urn:ietf:params:oauth:token-type:access_token'
+          : undefined,
       refresh_token:
         tokens.refreshToken &&
         seal({
@@ -341,20 +351,22 @@ const token: PayloadHandler = async (req) => {
           req,
         }),
       token_type: 'Bearer',
-    } satisfies OAuthTokens,
+    } satisfies { issued_token_type?: string } & OAuthTokens,
     { headers: { 'Cache-Control': 'no-store' } },
   )
+}
+
+type GrantArgs = {
+  clientID: string
+  form: URLSearchParams
+  req: PayloadRequest
 }
 
 const redeemCode = async ({
   clientID,
   form,
   req,
-}: {
-  clientID: string
-  form: URLSearchParams
-  req: PayloadRequest
-}): Promise<MCPOAuthTokens | null | undefined> => {
+}: GrantArgs): Promise<MCPOAuthTokens | null | undefined> => {
   const code = unseal<Code>({ type: 'code', req, value: form.get('code') })
 
   if (
@@ -386,11 +398,7 @@ const refresh = async ({
   clientID,
   form,
   req,
-}: {
-  clientID: string
-  form: URLSearchParams
-  req: PayloadRequest
-}): Promise<MCPOAuthTokens | null | undefined> => {
+}: GrantArgs): Promise<MCPOAuthTokens | null | undefined> => {
   const refreshToken = unseal<RefreshToken>({
     type: 'refresh',
     req,
@@ -406,13 +414,57 @@ const refresh = async ({
   }
 }
 
-/** `issueToken` and `refreshToken`, or the defaults for Payload login tokens. */
+const exchange = async ({
+  clientID,
+  form,
+  req,
+}: GrantArgs): Promise<MCPOAuthTokens | null | undefined> => {
+  const client = unseal<Client>({ type: 'client', req, value: clientID })
+
+  // Only registered clients, so `exchangeToken` knows which one is asking
+  if (client) {
+    return await getTokenHooks(req).exchangeToken?.({
+      client: { name: client.name },
+      req,
+      subjectToken: form.get('subject_token')!,
+      subjectTokenType: form.get('subject_token_type')!,
+    })
+  }
+}
+
+/** The parameters each grant type needs at the token endpoint, and how it gets the tokens. */
+const grants: Record<
+  GrantType,
+  {
+    getTokens: (args: GrantArgs) => Promise<MCPOAuthTokens | null | undefined>
+    params: string[]
+  }
+> = {
+  authorization_code: { getTokens: redeemCode, params: ['code', 'code_verifier'] },
+  refresh_token: { getTokens: refresh, params: ['refresh_token'] },
+  [tokenExchangeGrantType]: {
+    getTokens: exchange,
+    params: ['subject_token', 'subject_token_type'],
+  },
+}
+
+/** The grant types the token endpoint accepts. Token exchange needs `exchangeToken`. */
+const getGrantTypes = (req: PayloadRequest): GrantType[] =>
+  getTokenHooks(req).exchangeToken
+    ? ['authorization_code', 'refresh_token', tokenExchangeGrantType]
+    : ['authorization_code', 'refresh_token']
+
+/** The token hooks, or the defaults for Payload login tokens, which don't exchange tokens. */
 const getTokenHooks = (req: PayloadRequest) => {
   const oauth = getPluginConfig({ config: req.payload.config }).oauth as MCPBuiltinOAuthConfig
 
   return oauth.issueToken
-    ? { issueToken: oauth.issueToken, refreshToken: oauth.refreshToken }
-    : { issueToken: issueLoginToken, refreshToken: refreshLoginToken }
+    ? {
+        exchangeToken: oauth.exchangeToken,
+        issueToken: oauth.issueToken,
+        refreshToken: oauth.refreshToken,
+      }
+    : { exchangeToken: undefined, issueToken: issueLoginToken, refreshToken: refreshLoginToken }
 }
 
 const redirect = ({

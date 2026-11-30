@@ -340,8 +340,52 @@ export type MCPOAuthConfig = MCPBuiltinOAuthConfig | MCPExternalOAuthConfig
 /**
  * This Payload app is the authorization server. Users sign in to the admin panel and allow the
  * MCP client, which then gets an access token for them.
+ *
+ * How a client signs in, and where each hook runs, with the default `/api` route:
+ *
+ * 1. `POST /api/mcp` without a token is answered with a `401` that links to the metadata, which
+ *    lists the endpoints below.
+ * 2. `POST /api/mcp/oauth/register`: the client registers and gets a `client_id`.
+ * 3. `GET /api/mcp/oauth/authorize`: the client opens this in the user's browser. Users who aren't
+ *    logged in to the admin panel log in first. The plugin's `access` decides whether they see the
+ *    Allow page.
+ * 4. `POST /api/mcp/oauth/authorize`: the user clicks Allow. `access` runs again, then `issueToken`
+ *    creates the tokens. The browser returns to the client with a one-time code that holds them.
+ * 5. `POST /api/mcp/oauth/token` with `grant_type=authorization_code`: the client trades the code
+ *    for the tokens. `refreshToken` runs on the code's refresh token, so the code only works once.
+ * 6. `POST /api/mcp` with the access token: Payload's auth strategies check it, and `authenticate`
+ *    runs if none of them accepted it.
+ * 7. `POST /api/mcp/oauth/token` with `grant_type=refresh_token`: once the access token expires,
+ *    `refreshToken` trades the refresh token for new tokens.
+ *
+ * A client that already has a token for the user from another service can skip steps 3 to 5 with
+ * `POST /api/mcp/oauth/token` and `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`.
+ * `exchangeToken` trades that token for this app's tokens, and the client continues at step 6.
  */
 export type MCPBuiltinOAuthConfig = {
+  /**
+   * Trades a token the client already has for the user, e.g. from your identity provider, for
+   * this app's tokens, so the user doesn't sign in or click Allow. Clients send it to the token
+   * endpoint as an OAuth token exchange (RFC 8693), which is only offered when this is set. `req`
+   * is the MCP client's request, without a user. Only used together with `issueToken`, and the
+   * refresh token it returns goes to `refreshToken` like any other.
+   *
+   * Return `null` to refuse the token. Anyone holding a token you accept can sign in as its user
+   * without being asked, so only accept tokens meant for this app, and check that the user may
+   * still use it.
+   */
+  exchangeToken?: (args: {
+    /** The MCP client that sent the token, as it registered. */
+    client: { name: string }
+    req: PayloadRequest
+    /** The token, from the request's `subject_token`. */
+    subjectToken: string
+    /**
+     * What kind of token it is, from the request's `subject_token_type`, e.g.
+     * `urn:ietf:params:oauth:token-type:access_token`.
+     */
+    subjectTokenType: string
+  }) => MaybePromise<MCPOAuthTokens | null>
   /**
    * Creates the tokens the MCP client gets when the user clicks Allow. `req` is the user's own
    * browser request, so `req.user` is the user who allowed it. Pass `authenticate` too if
@@ -356,9 +400,10 @@ export type MCPBuiltinOAuthConfig = {
     req: PayloadRequest
   }) => MaybePromise<MCPOAuthTokens>
   /**
-   * Trades a refresh token from `issueToken`, or from an earlier refresh, for new tokens. Return
-   * `null` when it's no longer valid, and the client sends the user through sign-in again. `req`
-   * is the MCP client's request, without a user. Only used together with `issueToken`.
+   * Trades a refresh token from `issueToken`, `exchangeToken`, or an earlier refresh, for new
+   * tokens. Return `null` when it's no longer valid, and the client sends the user through sign-in
+   * again. `req` is the MCP client's request, without a user. Only used together with
+   * `issueToken`.
    *
    * OAuth requires noticing copied refresh tokens: return a new refresh token every time, and
    * revoke the tokens when an already used refresh token comes back.

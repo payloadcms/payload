@@ -365,6 +365,32 @@ to work only once, so refuse that refresh token if it was used before, even
 moments ago. Otherwise, `reuseInterval` is missing, and you can allow the leeway
 you usually do, e.g. for clients that refresh twice at once.
 
+Clients that already have a token for the user from another service, like your
+identity provider, can trade it for tokens without the user clicking Allow. Pass
+`exchangeToken` together with `issueToken`. It runs when a client sends that token
+to `/api/mcp/oauth/token` as an
+[OAuth token exchange](https://www.rfc-editor.org/rfc/rfc8693), and returns tokens
+like `issueToken` does, or `null` to refuse the token. Refresh tokens it returns
+go to your `refreshToken`:
+
+```ts
+mcpPlugin({
+  oauth: {
+    type: 'builtin',
+    issueToken,
+    refreshToken,
+    exchangeToken: async ({ subjectToken }) => {
+      const user = await getUserForToken(subjectToken) // ask the service that issued it
+      return user ? await createTokens(user) : null
+    },
+  },
+})
+```
+
+Anyone with a token you accept can sign in as its user without being asked, so
+only accept tokens meant for your app, and check that the user may still use it.
+Without `exchangeToken`, the token endpoint doesn't offer token exchange.
+
 #### Use another authorization server
 
 ```ts
