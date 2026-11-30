@@ -25,7 +25,9 @@ export const incrementName = (name: string): string => {
   } else {
     const matchedName = found[1]
     const matchedNumber = found[2]
-    const incremented = Number(matchedNumber) + 1
+    // BigInt keeps suffixes above Number.MAX_SAFE_INTEGER moving, so the name always changes. The
+    // regex always captures the number when it matches.
+    const incremented = BigInt(matchedNumber!) + 1n
     incrementedName = `${matchedName}-${incremented}`
   }
   return `${incrementedName}${extension}`
