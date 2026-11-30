@@ -173,22 +173,26 @@ export const sanitizeGlobal = (
     global.versions.max = typeof global.versions.max === 'number' ? global.versions.max : 100
 
     if (global.versions.drafts) {
-      if (global.versions.drafts === true) {
-        global.versions.drafts = {
-          autosave: false,
-          validate: false,
-        }
-      }
+      const rawDrafts =
+        global.versions.drafts === true
+          ? {
+              autosave: false,
+              validate: false,
+            }
+          : { ...global.versions.drafts }
 
       const hasLocalizedFields = traverseForLocalizedFields(global.fields)
 
       // Auto-enable per-locale status when localization is configured and the global has localized fields,
-      // while respecting an explicit `localizeStatus: false` opt-out.
-      ;(global.versions.drafts as SanitizedDrafts).localizeStatus = resolveDraftLocalizeStatus({
-        drafts: global.versions.drafts as SanitizedDrafts,
-        hasLocalizedFields,
-        localization: config.localization,
-      })
+      // while respecting an explicit `localizeStatus: false` opt-out without mutating caller input.
+      global.versions.drafts = {
+        ...rawDrafts,
+        localizeStatus: resolveDraftLocalizeStatus({
+          drafts: rawDrafts,
+          hasLocalizedFields,
+          localization: config.localization,
+        }),
+      }
 
       if (global.versions.drafts.autosave === true) {
         global.versions.drafts.autosave = {

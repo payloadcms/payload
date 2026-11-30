@@ -339,22 +339,26 @@ export const sanitizeCollection = (
       typeof sanitized.versions.maxPerDoc === 'number' ? sanitized.versions.maxPerDoc : 100
 
     if (sanitized.versions.drafts) {
-      if (sanitized.versions.drafts === true) {
-        sanitized.versions.drafts = {
-          autosave: false,
-          validate: false,
-        }
-      }
+      const rawDrafts =
+        sanitized.versions.drafts === true
+          ? {
+              autosave: false,
+              validate: false,
+            }
+          : { ...sanitized.versions.drafts }
 
       const hasLocalizedFields = traverseForLocalizedFields(sanitized.fields)
 
       // Auto-enable per-locale status when localization is configured and the collection has localized fields,
-      // while respecting an explicit `localizeStatus: false` opt-out.
-      ;(sanitized.versions.drafts as SanitizedDrafts).localizeStatus = resolveDraftLocalizeStatus({
-        drafts: sanitized.versions.drafts as SanitizedDrafts,
-        hasLocalizedFields,
-        localization: config.localization,
-      })
+      // while respecting an explicit `localizeStatus: false` opt-out without mutating caller input.
+      sanitized.versions.drafts = {
+        ...rawDrafts,
+        localizeStatus: resolveDraftLocalizeStatus({
+          drafts: rawDrafts,
+          hasLocalizedFields,
+          localization: config.localization,
+        }),
+      }
 
       if (sanitized.versions.drafts.autosave === true) {
         sanitized.versions.drafts.autosave = {
