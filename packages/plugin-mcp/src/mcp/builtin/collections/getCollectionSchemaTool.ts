@@ -1,4 +1,10 @@
-import { getAccessResults, getCollectionInputSchema, getCollectionSchemaInputSchema } from 'payload'
+import {
+  getAccessResults,
+  getCollectionInputSchema,
+  getCollectionSchemaInputSchema,
+  strictObject,
+  z,
+} from 'payload'
 import { getLLMInstructions } from 'payload/internal'
 
 import { defaultAccess } from '../../../defaultAccess.js'
@@ -20,6 +26,23 @@ export const getCollectionSchemaTool = defineCollectionTool({
   description:
     'Get the input schema and LLM instructions before creating or updating documents in a collection.',
   input: getCollectionSchemaInputSchema,
+  output: strictObject({
+    slug: z.string(),
+    instructions: z.optional(z.string()),
+    schema: z
+      .record(z.string(), z.unknown())
+      .check(z.describe('JSON Schema for the document data.')),
+    upload: z.union([
+      z.object({ enabled: z.literal(false) }),
+      z.object({
+        enabled: z.literal(true),
+        filesRequiredOnCreate: z.boolean(),
+        maxFileSize: z.optional(z.number()),
+        mimeTypes: z.array(z.string()),
+        sources: z.array(z.enum(['base64', 'externalURL', 'uploadReference'])),
+      }),
+    ]),
+  }),
 }).handler(async ({ slug, authorizedMCP, req }) => {
   const permissions = authorizedMCP.overrideAccess
     ? null
