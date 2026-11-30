@@ -11,12 +11,10 @@ import { getTransformStateError } from '../transformState/validateTransformState
 import { createFileSource } from './createFileSource.js'
 
 /**
- * Runs one file through every eligible `transformFile` stage in declaration
- * order. Used both for the ordinary top-level upload call (each stage's own
- * `canTransform` options) and, via the private v4 bridge's `transform` callback,
- * once per legacy task (the main file, crop output, or a named image size) with
- * that task's own `options`. Retains only the current file — never a history array —
- * so passing the same `File` through unchanged never copies its buffer.
+ * Runs one file through every eligible `transformFile` stage in declaration order: once for the
+ * main file, and once for each variant that a hook owner made (see runVariantHooks.ts). Retains
+ * only the current file — never a history array — so passing the same `File` through unchanged
+ * never copies its buffer.
  *
  * Each stage gets the same `doc` and changes it in place, so later stages and the caller see
  * earlier `_transforms` changes. A stage that changes any other field, changes a `_transforms` key
@@ -122,8 +120,8 @@ function assertOnlyTransformsChanged({
 
 /**
  * A stage may not change a `_transforms` key that another stage claims. The claiming stage may
- * have read its value already: the Sharp bridge gets its crop before any stage runs. The saved
- * value would then not match the file.
+ * have run already, or a variant may have been made with the old value. The saved value would
+ * then not match the files.
  *
  * Rejecting is the simple choice for now. To allow it later, core would read `_transforms` again
  * after each stage and give the new value to the claiming stage.

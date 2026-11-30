@@ -3,7 +3,6 @@ import type { UploadTransformer } from './transformers/types.js'
 import type { ImageSize, SanitizedUploadConfig, VariantsOwner } from './types.js'
 
 import { mimePatternsOverlap } from './mimePatternsOverlap.js'
-import { getUploadTransformerInternal } from './transformers/uploadTransformerBridge.js'
 
 const RESERVED_VARIANT_NAMES = [
   'filename',
@@ -21,9 +20,8 @@ const RESERVED_VARIANT_NAMES = [
 /**
  * Registers a transformer's variants on upload collections. Call it from a transformer's `init`.
  * Several transformers can register variants on one collection. A variant name can have only one
- * owner for each MIME type, and a MIME type that has an upload-bridge owner can have no other
- * owner. Two owners of one name must give it the same `admin` and `generateImageName` options. It
- * writes onto copies and never changes the given config.
+ * owner for each MIME type. Two owners of one name must give it the same `admin` and
+ * `generateImageName` options. It writes onto copies and never changes the given config.
  *
  * @param transformerSlug The registering transformer's `slug`, saved as the owner of the sizes and
  *   used in error messages. It must match a transformer in `upload.transformers`. Payload writes
@@ -74,7 +72,6 @@ export function registerUploadVariants({
           collectionSlug: slug,
           existingUpload: collection.upload as Partial<SanitizedUploadConfig>,
           transformer,
-          transformers,
           variants: registration.variants,
         }),
       )
@@ -157,13 +154,11 @@ function getOwnerErrors({
   collectionSlug,
   existingUpload,
   transformer,
-  transformers,
   variants,
 }: {
   collectionSlug: string
   existingUpload: Partial<SanitizedUploadConfig>
   transformer: UploadTransformer
-  transformers: UploadTransformer[]
   variants: ImageSize[]
 }): string[] {
   const errors: string[] = []
@@ -177,17 +172,6 @@ function getOwnerErrors({
     }
 
     const sharedPattern = getSharedPattern({ a: transformer.mimeTypes, b: owner.mimeTypes })
-    const ownerTransformer = transformers.find((candidate) => candidate.slug === owner.slug)
-    const bridgeSlug = [transformer, ownerTransformer].find((candidate) =>
-      Boolean(candidate && getUploadTransformerInternal(candidate)?.transformUpload),
-    )?.slug
-
-    if (sharedPattern && bridgeSlug) {
-      errors.push(
-        `collections."${collectionSlug}": "${transformer.slug}" and "${owner.slug}" both make variants for "${sharedPattern}", and "${bridgeSlug}" uses the upload bridge. A MIME type with a bridge owner can have no other owner.`,
-      )
-      continue
-    }
 
     for (const variant of variants) {
       if (!owner.variantNames.includes(variant.name)) {
