@@ -39,13 +39,16 @@ export const renderDocumentHandler: RenderDocumentServerFunction = async (args) 
 
   await canAccessAdmin({ req })
 
-  const clientConfig = getClientConfig({
+  const clientConfig = await applyLocaleFiltering({
+    clientConfig: getClientConfig({
+      config,
+      i18n,
+      importMap: req.payload.importMap,
+      user,
+    }),
     config,
-    i18n,
-    importMap: req.payload.importMap,
-    user,
+    req,
   })
-  await applyLocaleFiltering({ clientConfig, config, req })
 
   let preferences: DocumentPreferences
 
