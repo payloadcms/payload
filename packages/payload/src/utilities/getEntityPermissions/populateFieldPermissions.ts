@@ -13,12 +13,119 @@ import type { DefaultDocumentIDType } from '../../index.js'
 import type { AllOperations, JsonObject, PayloadRequest } from '../../types/index.js'
 
 import { type Field, tabHasName } from '../../fields/config/types.js'
-import { deepCopyObject } from '../deepCopyObject.js'
 import { getAccessOperationRequest } from '../getAccessOperationRequest.js'
 import { markRecursiveBlockBoundary } from '../sanitizePermissions.js'
 
 const isThenable = (value: unknown): value is Promise<unknown> =>
   value != null && typeof (value as { then?: unknown }).then === 'function'
+
+/**
+ * Shares block permission subtrees within one entity calculation.
+ * A block's subtree depends only on the permissions it inherits and on which of the blocks it
+ * can reach are already active (those become recursion boundaries), so occurrences agreeing on
+ * both share one object instead of expanding the same subtree again.
+ */
+export type BlockPermissionCache = {
+  /** Identities of active blocks and pending access results, used in cache keys */
+  ids: WeakMap<object, number>
+  nextId: number
+  permissions: WeakMap<object, Map<string, BlockPermissions>>
+  reachableBlocks: WeakMap<object, Set<object>>
+  shared: WeakSet<object>
+}
+
+export const createBlockPermissionCache = (): BlockPermissionCache => ({
+  ids: new WeakMap(),
+  nextId: 0,
+  permissions: new WeakMap(),
+  reachableBlocks: new WeakMap(),
+  shared: new WeakSet(),
+})
+
+const collectReachableBlocks = ({
+  fields,
+  reachable,
+  req,
+}: {
+  fields: Field[]
+  reachable: Set<object>
+  req: PayloadRequest
+}): void => {
+  for (const field of fields) {
+    if (field.type === 'blocks') {
+      for (const _block of field.blocks) {
+        const block = typeof _block === 'string' ? req.payload.blocks[_block] : _block
+
+        if (block && !reachable.has(block)) {
+          reachable.add(block)
+          collectReachableBlocks({ fields: block.fields, reachable, req })
+        }
+      }
+    }
+
+    if ('fields' in field && field.fields) {
+      collectReachableBlocks({ fields: field.fields, reachable, req })
+    }
+
+    if (field.type === 'tabs') {
+      for (const tab of field.tabs) {
+        collectReachableBlocks({ fields: tab.fields, reachable, req })
+      }
+    }
+  }
+}
+
+const getIdentity = ({
+  blockPermissionCache,
+  value,
+}: {
+  blockPermissionCache: BlockPermissionCache
+  value: object
+}): number => {
+  let id = blockPermissionCache.ids.get(value)
+  if (id === undefined) {
+    id = blockPermissionCache.nextId++
+    blockPermissionCache.ids.set(value, id)
+  }
+
+  return id
+}
+
+/**
+ * Identifies the active ancestors that can occur inside this block's subtree, the only part of
+ * the ancestor path its permissions depend on.
+ */
+const getActiveBoundaryKey = ({
+  activeBlocks,
+  block,
+  blockPermissionCache,
+  req,
+}: {
+  activeBlocks: Set<object>
+  block: { fields: Field[] }
+  blockPermissionCache: BlockPermissionCache
+  req: PayloadRequest
+}): string => {
+  if (activeBlocks.size === 0) {
+    return ''
+  }
+
+  let reachable = blockPermissionCache.reachableBlocks.get(block)
+  if (!reachable) {
+    reachable = new Set()
+    collectReachableBlocks({ fields: block.fields, reachable, req })
+    blockPermissionCache.reachableBlocks.set(block, reachable)
+  }
+
+  const ids: number[] = []
+  for (const activeBlock of activeBlocks) {
+    if (reachable.has(activeBlock)) {
+      ids.push(getIdentity({ blockPermissionCache, value: activeBlock }))
+    }
+  }
+
+  return ids.sort((a, b) => a - b).join(',')
+}
 
 /**
  * Helper to set a permission value that might be a promise.
@@ -68,7 +175,7 @@ export const populateFieldPermissions = ({
   req,
 }: {
   activeBlocks?: Set<object>
-  blockPermissionCache: WeakMap<object, Map<string, BlockPermissions>>
+  blockPermissionCache: BlockPermissionCache
   /** The collection which the fields belong to. If the fields belong to a global, this will be null. */
   collection: null | SanitizedCollectionConfig
   data: JsonObject | undefined
@@ -199,8 +306,11 @@ export const populateFieldPermissions = ({
             }
 
             // Reference permissions belong to this usage: callbacks and inheritance depend on context.
-            // Initialize block permissions object if needed
-            if (!blocksPermissions[block.slug]) {
+            // Initialize block permissions object if needed. Never write into a shared subtree.
+            if (
+              !blocksPermissions[block.slug] ||
+              blockPermissionCache.shared.has(blocksPermissions[block.slug]!)
+            ) {
               blocksPermissions[block.slug] = {} as BlockPermissions
             }
 
@@ -254,25 +364,26 @@ export const populateFieldPermissions = ({
             continue
           }
 
-          // Nested occurrences depend on the active ancestor path. At the root,
-          // identical inherited permissions have the same finite subtree.
-          const inherited = operations.map(
-            (operation) =>
-              (blockPermission[operation as keyof BlockPermissions] as Permission | undefined)
-                ?.permission,
-          )
-          const cacheKey = inherited.some(isThenable)
-            ? undefined
-            : operations.map((operation, index) => `${operation}:${inherited[index]}`).join('|')
-          const cached =
-            cacheKey === undefined ? undefined : blockPermissionCache.get(block)?.get(cacheKey)
-          if (activeBlocks.size === 0 && cached) {
-            // Sanitization mutates permissions, so occurrences cannot share an object.
-            blocksPermissions[block.slug] = deepCopyObject(cached)
+          // The subtree depends on the inherited permissions and on which reachable blocks are
+          // already active. Occurrences agreeing on both share one subtree object. Population is
+          // synchronous, so a pending inherited result is identified by its promise, which
+          // resolves in place for every occurrence sharing the subtree.
+          const inheritedKey = operations
+            .map((operation) => {
+              const permission = (
+                blockPermission[operation as keyof BlockPermissions] as Permission | undefined
+              )?.permission
+
+              return `${operation}:${isThenable(permission) ? `#${getIdentity({ blockPermissionCache, value: permission })}` : permission}`
+            })
+            .join('|')
+          const cacheKey = `${inheritedKey}|${getActiveBoundaryKey({ activeBlocks, block, blockPermissionCache, req })}`
+          const cached = blockPermissionCache.permissions.get(block)?.get(cacheKey)
+          if (cached) {
+            blocksPermissions[block.slug] = cached
             continue
           }
 
-          const pendingPromises = promises.length
           activeBlocks.add(block)
           try {
             populateFieldPermissions({
@@ -292,19 +403,13 @@ export const populateFieldPermissions = ({
           } finally {
             activeBlocks.delete(block)
           }
-          // Do not clone trees whose access results are still resolving.
-          if (
-            activeBlocks.size === 0 &&
-            cacheKey !== undefined &&
-            promises.length === pendingPromises
-          ) {
-            let byAccess = blockPermissionCache.get(block)
-            if (!byAccess) {
-              byAccess = new Map()
-              blockPermissionCache.set(block, byAccess)
-            }
-            byAccess.set(cacheKey, blockPermission)
+          let byAccess = blockPermissionCache.permissions.get(block)
+          if (!byAccess) {
+            byAccess = new Map()
+            blockPermissionCache.permissions.set(block, byAccess)
           }
+          byAccess.set(cacheKey, blockPermission)
+          blockPermissionCache.shared.add(blockPermission)
         }
       }
     }
