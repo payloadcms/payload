@@ -501,11 +501,14 @@ transformVariant: (args: {
 
 Payload calls `transformVariant` once for each variant your transformer registered with [`registerUploadVariants`](#sizes-with-no-stored-file) for the file's MIME type. Return the variant's file. Payload then stores it. Never write to storage.
 
-| Result                                          | What Payload does                                |
-| ----------------------------------------------- | ------------------------------------------------ |
-| `{ status: 'complete', file, width?, height? }` | Stores the variant                               |
-| `{ status: 'skip' }`                            | Saves the variant as `null`. The upload succeeds |
-| An error is thrown                              | The upload fails with the generic upload error   |
+| Result                                          | What Payload does                                  |
+| ----------------------------------------------- | -------------------------------------------------- |
+| `{ status: 'complete', file, width?, height? }` | Stores the variant                                 |
+| `{ status: 'skip' }`                            | Saves the variant as `null`. The upload succeeds   |
+| An error is thrown                              | The upload fails with the generic upload error     |
+| Any other result                                | The upload fails with a `TransformerContractError` |
+
+Any other result, such as `complete` with no `file` or a `file` with no `type`, breaks the contract. The error names the transformer and the variant.
 
 Payload measures common image types, such as PNG, JPEG and WebP, itself. Pass `width` and `height` when the file is a type that Payload cannot measure. Otherwise Payload saves the variant with no size and names its file without one, for example `video-thumbnail.pdf`. Payload does not use `generateImageName` for a variant with no size, as for [sizes with no stored file](#sizes-with-no-stored-file). The file name is `<name>-<variantName>.<ext>`.
 
