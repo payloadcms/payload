@@ -47,6 +47,27 @@ export const LexicalAutosaveBlock: CollectionConfig = {
                   },
                 ],
               },
+              {
+                slug: 'blockWithUploads',
+                fields: [
+                  {
+                    name: 'photos',
+                    type: 'upload',
+                    hasMany: true,
+                    relationTo: uploads2Slug,
+                  },
+                  {
+                    name: 'firstPhoto',
+                    type: 'upload',
+                    relationTo: uploads2Slug,
+                  },
+                  {
+                    name: 'secondPhoto',
+                    type: 'upload',
+                    relationTo: uploads2Slug,
+                  },
+                ],
+              },
             ],
           }),
         ],
