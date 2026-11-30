@@ -2,7 +2,6 @@
 import type { RouterAdapterComponent, ServerFunctionClient } from 'payload'
 
 import { DndContext, pointerWithin } from '@dnd-kit/core'
-import { ModalContainer, ModalProvider } from '@faceless-ui/modal'
 import { ScrollInfoProvider } from '@faceless-ui/scroll-info'
 import React from 'react'
 
@@ -14,6 +13,7 @@ import { LoadingOverlayProvider } from '../../elements/LoadingOverlay/index.js'
 import { NavProvider } from '../../elements/Nav/context.js'
 import { StayLoggedInModal } from '../../elements/StayLoggedIn/index.js'
 import { StepNavProvider } from '../../elements/StepNav/index.js'
+import { AccessibilityProvider } from '../../providers/Accessibility/index.js'
 import { AdminTranslationProvider } from '../../providers/AdminTranslation/index.js'
 import { AuthProvider } from '../../providers/Auth/index.js'
 import { ClickOutsideProvider } from '../../providers/ClickOutside/index.js'
@@ -23,8 +23,7 @@ import { DocumentEventsProvider } from '../../providers/DocumentEvents/index.js'
 import { EmbedProvider } from '../../providers/Embed/index.js'
 import { HierarchyProvider } from '../../providers/Hierarchy/index.js'
 import { LocaleProvider } from '../../providers/Locale/index.js'
-import { ModalAccessibility } from '../../providers/ModalAccessibility/index.js'
-import { ModalFocusProvider } from '../../providers/ModalFocus/index.js'
+import { ModalContainer, ModalProvider } from '../../providers/Modal/index.js'
 import { PreferencesProvider } from '../../providers/Preferences/index.js'
 import { RouteCache } from '../../providers/RouteCache/index.js'
 import { RouteTransitionProvider } from '../../providers/RouteTransition/index.js'
@@ -60,6 +59,7 @@ export const RootProviders: React.FC<RootProviderProps> = ({
     languageOptions,
     locale,
     permissions,
+    shouldShowHelpTooltips,
     theme,
     translations,
     user,
@@ -94,17 +94,14 @@ export const RootProviders: React.FC<RootProviderProps> = ({
                         }}
                       >
                         <ScrollInfoProvider>
-                          <ModalProvider
-                            classPrefix="payload"
-                            transTime={0}
-                            zIndex="var(--z-modal)"
-                          >
-                            <ModalFocusProvider>
-                              <DrawerStackProvider>
-                                <ModalAccessibility />
-                                <CloseModalOnRouteChange />
-                                <AuthProvider permissions={permissions} user={user}>
-                                  <PreferencesProvider>
+                          <ModalProvider>
+                            <DrawerStackProvider>
+                              <CloseModalOnRouteChange />
+                              <AuthProvider permissions={permissions} user={user}>
+                                <PreferencesProvider>
+                                  <AccessibilityProvider
+                                    initialShouldShowHelpTooltips={shouldShowHelpTooltips}
+                                  >
                                     <HierarchyProvider>
                                       <RootThemeProvider
                                         highContrastMode={highContrastMode}
@@ -136,14 +133,14 @@ export const RootProviders: React.FC<RootProviderProps> = ({
                                         </EmbedProvider>
                                       </RootThemeProvider>
                                     </HierarchyProvider>
-                                  </PreferencesProvider>
-                                  <ModalContainer />
-                                  <StayLoggedInModal />
-                                </AuthProvider>
-                                {/* AuthProvider can unmount its children during logout; keep pending toasts alive. */}
-                                <ToastContainer config={config} />
-                              </DrawerStackProvider>
-                            </ModalFocusProvider>
+                                  </AccessibilityProvider>
+                                </PreferencesProvider>
+                                <ModalContainer />
+                                <StayLoggedInModal />
+                              </AuthProvider>
+                              {/* AuthProvider can unmount its children during logout; keep pending toasts alive. */}
+                              <ToastContainer config={config} />
+                            </DrawerStackProvider>
                           </ModalProvider>
                         </ScrollInfoProvider>
                       </WindowInfoProvider>
