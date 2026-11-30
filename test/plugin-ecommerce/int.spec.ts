@@ -1,5 +1,5 @@
 import path from 'path'
-import { type Payload } from 'payload'
+import { createLocalReq, initTransaction, killTransaction, type Payload } from 'payload'
 import { fileURLToPath } from 'url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -1329,6 +1329,37 @@ describe('ecommerce', () => {
       expect(userCartResponse.id).toBe(guestCartId)
       expect(userCartResponse.items).toHaveLength(1)
     })
+  })
+
+  it('should calculate cart subtotal inside the request transaction', async () => {
+    const req = await createLocalReq({}, payload)
+
+    await initTransaction(req)
+
+    try {
+      const product = await payload.create({
+        collection: 'products',
+        data: {
+          name: 'Transaction Product',
+          priceInUSD: 1500,
+          priceInUSDEnabled: true,
+        },
+        req,
+      })
+
+      const cart = await payload.create({
+        collection: 'carts',
+        data: {
+          currency: 'USD',
+          items: [{ product: product.id, quantity: 2 }],
+        },
+        req,
+      })
+
+      expect(cart.subtotal).toBe(3000)
+    } finally {
+      await killTransaction(req)
+    }
   })
 
   describe('Stripe payment settlement', () => {
