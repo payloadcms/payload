@@ -72,12 +72,19 @@ describe('Lexical: nested richText loses focus on parent autosave', () => {
     expect(isNestedFocused).toBe(true)
   })
 
-  test('keeps the page usable when autosave remounts an inline block with an afterRead field', async ({
+  test('keeps the drawer open and the page usable when autosave remounts an inline block with an afterRead field', async ({
     page,
   }) => {
     await lexical.slashCommand('inlineblockwithafterread')
 
+    const drawer = page.locator('.drawer--is-open')
+    await expect(drawer).toBeVisible()
+
     await waitForAutoSaveToRunAndComplete(page)
+
+    await expect(drawer).toBeVisible()
+    await drawer.locator('.drawer__header__close').click()
+    await expect(drawer).toBeHidden()
 
     await lexical.editor.first().click()
     await page.keyboard.type('still usable')

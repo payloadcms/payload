@@ -89,7 +89,8 @@ const DrawerInner: React.FC<Props> = ({
   const { closeModal, modalState } = useModal()
   const drawerDepth = useDrawerDepth()
   const uid = useId()
-  const { openDrawerDepths, registerDrawer, unregisterDrawer } = useDrawerStack()
+  const { isDrawerRegistered, openDrawerDepths, registerDrawer, unregisterDrawer } =
+    useDrawerStack()
 
   const isOpen = !!modalState[slug]?.isOpen
   const isMountedRef = useRef(false)
@@ -104,20 +105,29 @@ const DrawerInner: React.FC<Props> = ({
 
   useEffect(() => {
     if (isOpen) {
-      registerDrawer(uid, drawerDepth)
+      registerDrawer({ slug, depth: drawerDepth, uid })
 
       return () => {
         unregisterDrawer(uid)
         // An unmounted drawer can't be closed by the user, and its stale open state keeps the modal container covering the page.
-        // Deferred so Strict Mode's simulated unmount, which mounts again right away, doesn't close it.
+        // Deferred so Strict Mode's simulated unmount, or a drawer that takes its place with the same slug after a remount, keeps it open.
         queueMicrotask(() => {
-          if (!isMountedRef.current) {
+          if (!isMountedRef.current && !isDrawerRegistered(slug)) {
             closeModal(slug)
           }
         })
       }
     }
-  }, [isOpen, uid, drawerDepth, slug, registerDrawer, unregisterDrawer, closeModal])
+  }, [
+    isOpen,
+    uid,
+    drawerDepth,
+    slug,
+    registerDrawer,
+    unregisterDrawer,
+    isDrawerRegistered,
+    closeModal,
+  ])
 
   const layersFromTop = openDrawerDepths.filter((depth) => depth > drawerDepth).length
 
@@ -215,13 +225,15 @@ export const DrawerDepthProvider: React.FC<{ children: React.ReactNode }> = ({ c
 export const useDrawerDepth = (): number => use(DrawerDepthContext)
 
 type DrawerStackContextType = {
+  isDrawerRegistered: (slug: string) => boolean
   /** Depths of every currently-open drawer, used to compute layer offsets. */
   openDrawerDepths: number[]
-  registerDrawer: (uid: string, depth: number) => void
+  registerDrawer: (args: { depth: number; slug: string; uid: string }) => void
   unregisterDrawer: (uid: string) => void
 }
 
 const DrawerStackContext = createContext<DrawerStackContextType>({
+  isDrawerRegistered: () => false,
   openDrawerDepths: [],
   registerDrawer: () => {},
   unregisterDrawer: () => {},
@@ -244,12 +256,24 @@ const DrawerStackContext = createContext<DrawerStackContextType>({
  */
 export const DrawerStackProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [openDrawers, setOpenDrawers] = useState<Record<string, number>>({})
+  // A ref, not state, so it's up to date for unmount cleanups that run before the next render
+  const drawerSlugs = useRef(new Map<string, string>())
 
-  const registerDrawer = useCallback((uid: string, depth: number) => {
-    setOpenDrawers((prev) => (prev[uid] === depth ? prev : { ...prev, [uid]: depth }))
-  }, [])
+  const registerDrawer = useCallback(
+    ({ slug, depth, uid }: { depth: number; slug: string; uid: string }) => {
+      drawerSlugs.current.set(uid, slug)
+      setOpenDrawers((prev) => (prev[uid] === depth ? prev : { ...prev, [uid]: depth }))
+    },
+    [],
+  )
+
+  const isDrawerRegistered = useCallback(
+    (slug: string) => [...drawerSlugs.current.values()].includes(slug),
+    [],
+  )
 
   const unregisterDrawer = useCallback((uid: string) => {
+    drawerSlugs.current.delete(uid)
     setOpenDrawers((prev) => {
       if (!(uid in prev)) {
         return prev
@@ -263,11 +287,12 @@ export const DrawerStackProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const value = useMemo<DrawerStackContextType>(
     () => ({
+      isDrawerRegistered,
       openDrawerDepths: Object.values(openDrawers),
       registerDrawer,
       unregisterDrawer,
     }),
-    [openDrawers, registerDrawer, unregisterDrawer],
+    [isDrawerRegistered, openDrawers, registerDrawer, unregisterDrawer],
   )
 
   return <DrawerStackContext value={value}>{children}</DrawerStackContext>
