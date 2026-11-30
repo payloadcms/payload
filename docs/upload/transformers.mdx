@@ -525,7 +525,7 @@ Payload takes the variant's extension from its bytes. A text-like file, such as 
 How the hook runs:
 
 - The transformer takes part in an upload only when its `canTransform` passes. A transformer with no `canTransform` always passes. Payload calls `canTransform` once for each upload, and passes its `options` to every `transformVariant` call.
-- The hook runs even when no `transformFile` stage matches the file. A transformer can have only `transformVariant`.
+- The hook runs even when no `transformFile` stage matches the file. A transformer can have only `transformVariant`. When `sharpTransformer` processes the upload, no `transformVariant` owner runs for it, whichever transformer owns the variants.
 - `source` is the main file after the pipeline. `originalSource` is the retained original. Read the saved crop and focal point from `doc._transforms`.
 - After the hook returns a file, Payload plans the `transformFile` stages for the returned file's type, and runs them on that file. A stage runs when its `mimeTypes` match that type and its `canTransform`, called with that type, passes. It gets the `options` from that call. For example, a stage for `image/*` runs on the JPEG poster of a video. The variant's owner and `sharpTransformer` do not run on the variant. Set `type` on the `File` you return.
 - Build the variant from `originalSource`, so that each later stage is applied to it once, as for Sharp's sizes. The stages already ran on `source`. A variant built from `source` gets those stages again when its type matches them. For example, an `image/*` watermark stage is applied twice to a variant of an image upload, and a `*/*` stage is applied twice to every variant.
