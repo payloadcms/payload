@@ -127,7 +127,7 @@ export const EditManyBulkUploadsDrawerContent: React.FC<
             </div>
             {selectedFields.length === 0 ? null : (
               <div className={`${baseClass}__edit`}>
-                <RequiredFieldsInfo />
+                <RequiredFieldsInfo fields={selectedFields.map(({ value }) => value.field)} />
                 <div className="render-fields">
                   <FieldPathContext value={undefined}>
                     {selectedFields.map((option, i) => {

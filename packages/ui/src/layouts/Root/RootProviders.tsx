@@ -59,6 +59,7 @@ export const RootProviders: React.FC<RootProviderProps> = ({
     languageOptions,
     locale,
     permissions,
+    shouldShowHelpTooltips,
     theme,
     translations,
     user,
@@ -98,7 +99,9 @@ export const RootProviders: React.FC<RootProviderProps> = ({
                               <CloseModalOnRouteChange />
                               <AuthProvider permissions={permissions} user={user}>
                                 <PreferencesProvider>
-                                  <AccessibilityProvider>
+                                  <AccessibilityProvider
+                                    initialShouldShowHelpTooltips={shouldShowHelpTooltips}
+                                  >
                                     <HierarchyProvider>
                                       <RootThemeProvider
                                         highContrastMode={highContrastMode}

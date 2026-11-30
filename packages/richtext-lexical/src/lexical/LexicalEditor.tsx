@@ -42,7 +42,7 @@ export const LexicalEditor: React.FC<
   const instructionsID = React.useId()
   const { shouldShowHelpTooltips } = useAccessibility()
   const shouldShowKeyboardHint =
-    shouldShowHelpTooltips && isEditable && editorConfig.features.enabledFeatures.includes('indent')
+    isEditable && editorConfig.features.enabledFeatures.includes('indent')
 
   const [floatingAnchorElem, setFloatingAnchorElem] = useState<HTMLDivElement | null>(null)
   const onRef = (_floatingAnchorElem: HTMLDivElement) => {
@@ -200,7 +200,11 @@ export const LexicalEditor: React.FC<
         })}
       </div>
       {shouldShowKeyboardHint && (
-        <p className="ContentEditable__keyboard-hint" id={instructionsID}>
+        <p
+          className="ContentEditable__keyboard-hint"
+          hidden={!shouldShowHelpTooltips}
+          id={instructionsID}
+        >
           {t('lexical:indent:keyboardHint')}
         </p>
       )}

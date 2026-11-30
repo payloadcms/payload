@@ -330,7 +330,7 @@ export const EditManyDrawerContent: React.FC<EditManyDrawerContentProps> = (prop
             </div>
             {selectedFields.length === 0 ? null : (
               <div className={`${baseClass}__edit`}>
-                <RequiredFieldsInfo />
+                <RequiredFieldsInfo fields={selectedFields.map(({ value }) => value.field)} />
                 <div className="render-fields">
                   {selectedFields.map((option, i) => {
                     const {

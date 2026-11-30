@@ -27,7 +27,10 @@ const Context = createContext<AccessibilityContext>({
   shouldShowHelpTooltips: true,
 })
 
-export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AccessibilityProvider: React.FC<{
+  children: React.ReactNode
+  initialShouldShowHelpTooltips?: boolean
+}> = ({ children, initialShouldShowHelpTooltips }) => {
   const { user } = useAuth()
   const { config } = useConfig()
   const userKey = user ? `${user.collection}:${user.id}` : undefined
@@ -35,10 +38,11 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     apiRoute: config.routes.api,
     path: '/payload-preferences/showHelpTooltips',
   })
+  const initialPreference = useRef({ shouldShow: initialShouldShowHelpTooltips, userKey })
   const [preference, setPreferenceState] = useState({
     isLoading: Boolean(userKey),
     isSaving: false,
-    shouldShowHelpTooltips: true,
+    shouldShowHelpTooltips: initialShouldShowHelpTooltips ?? true,
     userKey,
   })
   const requestController = useRef<AbortController | null>(null)
@@ -55,10 +59,18 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     const controller = new AbortController()
 
     requestController.current = controller
+    const initialShouldShow =
+      initialPreference.current.userKey === userKey
+        ? initialPreference.current.shouldShow
+        : undefined
+
+    if (initialPreference.current.userKey !== userKey) {
+      initialPreference.current.shouldShow = undefined
+    }
     setPreferenceState({
       isLoading: Boolean(userKey),
       isSaving: false,
-      shouldShowHelpTooltips: true,
+      shouldShowHelpTooltips: initialShouldShow ?? true,
       userKey,
     })
     if (userKey) {

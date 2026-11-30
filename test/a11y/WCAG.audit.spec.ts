@@ -9262,6 +9262,25 @@ test.describe('WCAG 2.2 Level AA', () => {
       },
     )
 
+    test('should hide required-field help for optional globals and bulk-edit selections', async () => {
+      await page.goto(formatAdminURL({ adminRoute: '/admin', path: '/globals/menu', serverURL }))
+      await expect(page.locator('#field-globalText')).toBeVisible()
+      await expect(page.locator('.required-fields-info')).toHaveCount(0)
+      const fieldSelect = await openBulkEditFieldSelect({ page, postsURL })
+      const drawer = page.locator('#edit-posts')
+
+      await selectInput({
+        multiSelect: false,
+        option: 'Subtitle',
+        page,
+        selectLocator: fieldSelect,
+      })
+      await expect(drawer.locator('#field-subtitle')).toBeVisible()
+      await expect(drawer.locator('.required-fields-info')).toHaveCount(0)
+      await selectInput({ multiSelect: false, option: 'Title', page, selectLocator: fieldSelect })
+      await expect(drawer.locator('.required-fields-info')).toBeVisible()
+    })
+
     test(
       'should show required-field help in editable document forms and drawers',
       { tag: ['@document-editing'] },
@@ -9325,11 +9344,11 @@ test.describe('WCAG 2.2 Level AA', () => {
 
         await expect(editor).toHaveAccessibleDescription(/Press Escape.*Move Up:/)
         releasePreference.resolve()
-        await expect(page.locator('.ContentEditable__keyboard-hint')).toHaveCount(0)
-        await expect(editor).not.toHaveAccessibleDescription(/Press Escape/)
+        await expect(page.locator('.ContentEditable__keyboard-hint')).toBeHidden()
+        await expect(editor).toHaveAccessibleDescription(/Press Escape/)
         await expect(editor).toHaveAccessibleDescription(/Move Up: Alt \+ Shift \+ ↑/)
         await page.setViewportSize({ height: viewport.height, width: 600 })
-        await expect(editor).not.toHaveAttribute('aria-describedby')
+        await expect(editor).toHaveAccessibleDescription(/Press Escape/)
       } finally {
         await page.setViewportSize(viewport)
         releasePreference.resolve()
@@ -9601,13 +9620,30 @@ test.describe('WCAG 2.2 Level AA', () => {
         await expect(help).toBeFocused()
         await page.reload()
         await expect(help).not.toBeChecked()
+        const serverContext = await page
+          .context()
+          .browser()!
+          .newContext({
+            javaScriptEnabled: false,
+            storageState: await page.context().storageState(),
+          })
+
+        try {
+          const serverPage = await serverContext.newPage()
+
+          await serverPage.goto(postsURL.create)
+          await expect(serverPage.locator('.document-fields')).toBeVisible()
+          await expect(serverPage.locator('.required-fields-info')).toHaveCount(0)
+        } finally {
+          await serverContext.close()
+        }
         await gotoCreatePost({ page, postsURL })
         const editor = page.locator('[data-field-path="content"] [contenteditable="true"]')
 
         await expect(editor).toBeVisible()
         await expect(page.locator('.required-fields-info')).toHaveCount(0)
-        await expect(page.locator('.ContentEditable__keyboard-hint')).toHaveCount(0)
-        await expect(editor).not.toHaveAccessibleDescription(/Press Escape, then Tab or Shift\+Tab/)
+        await expect(page.locator('.ContentEditable__keyboard-hint')).toBeHidden()
+        await expect(editor).toHaveAccessibleDescription(/Press Escape, then Tab or Shift\+Tab/)
         await expectRequiredState({ input: page.locator('#field-title') })
         await editor.focus()
         await editor.press('Escape')

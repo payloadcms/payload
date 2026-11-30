@@ -82,7 +82,7 @@ export const DocumentFields: React.FC<Args> = ({
       <div className={`${baseClass}__main`}>
         <Gutter className={`${baseClass}__edit`}>
           {isTrashed && <TrashBanner />}
-          {!readOnly && <RequiredFieldsInfo />}
+          {!readOnly && <RequiredFieldsInfo fields={fields} />}
           {BeforeFields}
           <RenderFields
             className={`${baseClass}__fields`}
