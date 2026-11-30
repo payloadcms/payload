@@ -28,6 +28,7 @@ export { getFileFromUploadInstructions } from '../uploads/getFileFromUploadInstr
 export { isXmlMimeType } from '../uploads/getFileTypeIdentity.js'
 export { getRangeRequestInfo } from '../uploads/getRangeRequestInfo.js'
 export { getSafeFileName, incrementName } from '../uploads/getSafeFilename.js'
+export { getVariantOwners } from '../uploads/getVariantOwners.js'
 export { isOriginalFileRequest } from '../uploads/isOriginalFileRequest.js'
 export { isRequestTimeFile } from '../uploads/isRequestTimeFile.js'
 export { parseRangeHeader } from '../uploads/parseRangeHeader.js'

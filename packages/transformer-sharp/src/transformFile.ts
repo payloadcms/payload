@@ -9,11 +9,10 @@ import type { ResizeOptions, SharpOptions } from 'sharp'
 
 import type { SharpDependency, SharpUploadTaskOptions } from './types.js'
 
+import { ANIMATED_MIME_TYPES } from './animatedMimeTypes.js'
 import { createSharpFromFile } from './createSharpFromFile.js'
 import { optionallyAppendMetadata } from './optionallyAppendMetadata.js'
 import { getSavedCrop, getSavedFocalPoint } from './readSavedTransforms.js'
-
-const ANIMATED_MIME_TYPES = ['image/avif', 'image/gif', 'image/webp']
 
 /**
  * The Sharp package's public one-file-in/one-file-out upload primitive.

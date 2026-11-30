@@ -1,15 +1,22 @@
 import type { Config, TransformFileArgs, TransformFileResult, UploadTransformer } from 'payload'
 import type { TransformerWithInternalBridge } from 'payload/internal'
 
-import { getUploadTransformerInternal, uploadTransformerInternal } from 'payload/internal'
+import { uploadTransformerInternal } from 'payload/internal'
 import bundledSharp from 'sharp'
 
+import type { SharpOwnership } from './sharpOwnership.js'
 import type { SharpDynamicDefaults, SharpDynamicOptions, SharpTransformerOptions } from './types.js'
 
+import { canTransformUpload } from './canTransformUpload.js'
 import { createTransformUpload } from './createTransformUpload.js'
 import { createHandleRequest } from './handleRequest.js'
 import { initSharpCollections } from './initSharpCollections.js'
 import { parseDynamicResize } from './parseDynamicResize.js'
+import {
+  getSharpInstanceCollections,
+  getSharpOwnership,
+  markSharpInstance,
+} from './sharpOwnership.js'
 import { createTransformFile } from './transformFile.js'
 
 const DEFAULT_MIME_TYPES = [
@@ -61,14 +68,19 @@ export function sharpTransformer(
   const collections = options.collections ?? {}
   const handlesCollection = ({ collectionSlug }: { collectionSlug: string }) =>
     Boolean(collections[collectionSlug])
+  // Before `init`, the instance acts as the only one.
+  let ownership: SharpOwnership = {
+    isFallbackInstance: true,
+    listedCollectionSlugs: new Set(Object.keys(collections)),
+  }
 
   const transformer: TransformerWithInternalBridge & UploadTransformer = {
     slug: options.slug ?? 'sharp',
     canTransform: (args) => {
-      // Upload-time eligibility is already decided by the MIME match that ran
-      // before `canTransform`; only dynamic request routing needs the query.
       if (args.operation === 'upload') {
-        return { canTransform: true, handledTransformKeys: ['crop', 'focalPoint'] }
+        return canTransformUpload({ args, collections, ownership })
+          ? { canTransform: true, handledTransformKeys: ['crop', 'focalPoint'] }
+          : false
       }
 
       // Sharp applies saved transforms at upload time, so it resizes only for the request phase.
@@ -91,6 +103,7 @@ export function sharpTransformer(
     init: (config) => {
       assertDynamicCollectionsExist({ config, dynamicOptions })
       assertCollectionsOwnedOnce({ collections, config, transformer })
+      ownership = getSharpOwnership({ config, transformer })
 
       return initSharpCollections({ collections, config, transformerSlug: transformer.slug })
     },
@@ -106,12 +119,12 @@ export function sharpTransformer(
     ) => Promise<TransformFileResult>,
   }
 
-  return transformer
+  return markSharpInstance({ collections, transformer })
 }
 
 /**
- * Core drives each upload through a single Sharp instance, so a collection's upload settings
- * split across instances would silently lose all but one of them.
+ * A collection's upload settings must live on one Sharp instance. Only one instance runs on an
+ * upload, so settings split across instances would lose all but one of them.
  */
 function assertCollectionsOwnedOnce({
   collections,
@@ -130,7 +143,7 @@ function assertCollectionsOwnedOnce({
     const owners = (config.upload?.transformers ?? []).filter(
       (candidate) =>
         candidate === transformer ||
-        getUploadTransformerInternal(candidate)?.handlesCollection?.({ collectionSlug }),
+        Boolean(getSharpInstanceCollections({ transformer: candidate })?.[collectionSlug]),
     )
 
     if (owners.length > 1) {
