@@ -210,124 +210,116 @@ async function createContributorSection(commits: GitCommit[]): Promise<string> {
   return contributorsSection
 }
 
-async function getContributors(commits: GitCommit[]): Promise<Contributor[]> {
-  const contributors: Contributor[] = []
-  const emails = new Set<string>()
+type Contributor = { name: string; username: string }
 
-  const headers = {
+type GitActor = { email: string; name: string; user: { login: string } | null }
+
+type CommitAuthorsResponse = {
+  data?: { repository: Record<string, { authors: { nodes: GitActor[] } } | null> }
+  errors?: { message: string }[]
+}
+
+/** GitHub links these accounts to commit emails, but they are bots or AI agents */
+const NON_HUMAN_LOGINS = new Set(['claude', 'copilot'])
+/** 50 commits with up to 100 authors each stays far below the GraphQL node limit */
+const COMMITS_PER_QUERY = 50
+
+/**
+ * Lists the git author and `Co-authored-by` co-authors of each commit, in commit order.
+ * GitHub parses the trailers server-side and links emails to accounts, private emails included.
+ */
+async function getContributors(commits: GitCommit[]): Promise<Contributor[]> {
+  const contributors = new Map<string, Contributor>()
+
+  for (const actor of await fetchCommitAuthors(commits.map((c) => c.shortHash))) {
+    const username = actor.user?.login ?? (await getLoginFromNoreplyEmail(actor.email))
+    if (!username || isNonHuman({ email: actor.email, username })) {
+      continue
+    }
+    const key = username.toLowerCase()
+    if (!contributors.has(key)) {
+      contributors.set(key, { name: actor.name, username })
+    }
+  }
+
+  return [...contributors.values()]
+}
+
+async function fetchCommitAuthors(hashes: string[]): Promise<GitActor[]> {
+  const actors: GitActor[] = []
+
+  for (let start = 0; start < hashes.length; start += COMMITS_PER_QUERY) {
+    const batch = hashes.slice(start, start + COMMITS_PER_QUERY)
+    const commitFields = batch
+      .map((hash, i) => `c${i}: object(expression: "${hash}") { ...Authors }`)
+      .join('\n')
+    const query = `query {
+      repository(owner: "payloadcms", name: "payload") { ${commitFields} }
+    }
+    fragment Authors on Commit {
+      authors(first: 100) { nodes { email name user { login } } }
+    }`
+
+    const res = await fetch('https://api.github.com/graphql', {
+      body: JSON.stringify({ query }),
+      headers: getGitHubHeaders(),
+      method: 'POST',
+    })
+    const body: CommitAuthorsResponse = await res.json()
+    if (!res.ok || body.errors?.length || !body.data) {
+      throw new Error(
+        `Failed to fetch commit authors: ${res.status} ${JSON.stringify(body.errors)}`,
+      )
+    }
+
+    batch.forEach((hash, i) => {
+      const commit = body.data?.repository[`c${i}`]
+      if (!commit) {
+        console.log(`WARNING: Commit ${hash} not found on GitHub, its authors are not credited`)
+        return
+      }
+      actors.push(...commit.authors.nodes)
+    })
+  }
+
+  return actors
+}
+
+/**
+ * Returns the current login for a GitHub noreply email that GraphQL does not link to a user.
+ * `ID+login@` emails resolve by ID, because the login part goes stale after a rename.
+ * `login@` emails (accounts from before July 18, 2017) have no ID, so the login is used as is.
+ */
+async function getLoginFromNoreplyEmail(email: string): Promise<string | undefined> {
+  const match = email.match(/^(?:(?<id>\d+)\+)?(?<login>[a-z\d-]+)@users\.noreply\.github\.com$/i)
+  if (!match?.groups?.id) {
+    return match?.groups?.login
+  }
+
+  const res = await fetch(`https://api.github.com/user/${match.groups.id}`, {
+    headers: getGitHubHeaders(),
+  })
+  if (!res.ok) {
+    console.log(`WARNING: Failed to fetch user for ${email}: ${res.status}`)
+    return undefined
+  }
+  const user: { login: string; type: string } = await res.json()
+  return user.type === 'User' ? user.login : undefined
+}
+
+function isNonHuman({ email, username }: { email: string; username: string }): boolean {
+  return (
+    username.endsWith('[bot]') ||
+    email.includes('[bot]') ||
+    NON_HUMAN_LOGINS.has(username.toLowerCase())
+  )
+}
+
+function getGitHubHeaders(): Record<string, string> {
+  return {
     Accept: 'application/vnd.github.v3+json',
     Authorization: `token ${process.env.GITHUB_TOKEN}`,
   }
-
-  for (const commit of commits) {
-    console.log(`Fetching details for ${commit.message} - ${commit.shortHash}`)
-    if (emails.has(commit.author.email) || commit.author.name.includes('[bot]')) {
-      continue
-    }
-
-    const res = await fetch(
-      `https://api.github.com/repos/payloadcms/payload/commits/${commit.shortHash}`,
-      {
-        headers,
-      },
-    )
-
-    if (!res.ok) {
-      console.error(await res.text())
-      console.log(`Failed to fetch commit: ${res.status} ${res.statusText}`)
-      continue
-    }
-
-    const { author } = (await res.json()) as { author: { email: string; login: string } }
-
-    if (!contributors.some((c) => c.username === author.login)) {
-      contributors.push({ name: commit.author.name, username: author.login })
-    }
-    emails.add(author.email)
-
-    // Check git commit for 'Co-authored-by:' lines
-    const coAuthorPattern = /Co-authored-by: (?<name>[^<]+) <(?<email>[^>]+)>/g
-    const coAuthors = Array.from(
-      commit.body.matchAll(coAuthorPattern),
-      (match) => match.groups,
-    ).filter((e) => !e?.email?.includes('[bot]')) as { email: string; name: string }[]
-
-    if (!coAuthors.length) {
-      continue
-    }
-
-    console.log(
-      `Fetching co-author details for hash: ${commit.shortHash}. Co-authors:`,
-      coAuthors.map((c) => c.email).join(', '),
-    )
-
-    // Attempt to co-authors by email
-    await Promise.all(
-      (coAuthors || [])
-        .map(async ({ name, email }) => {
-          // Check if this co-author has already been added
-          if (emails.has(email)) {
-            return null
-          }
-
-          // The user search never matches GitHub noreply emails, so read the login from them
-          const noreplyLogin = getLoginFromNoreplyEmail(email)
-          if (noreplyLogin) {
-            if (!contributors.some((c) => c.username === noreplyLogin)) {
-              contributors.push({ name, username: noreplyLogin })
-            }
-            return noreplyLogin
-          }
-
-          // Get co-author's GitHub username by email
-          try {
-            const response = await fetch(
-              `https://api.github.com/search/users?q=${encodeURIComponent(email)}+in:email`,
-              {
-                headers,
-              },
-            )
-
-            if (!response.ok) {
-              console.log('Bad response from GitHub API fetching co-author by email')
-              console.error(response.status)
-              return null
-            }
-
-            const data = (await response.json()) as { items?: { login: string }[] }
-            const user = data.items?.[0]
-
-            if (!user) {
-              return null
-            }
-
-            console.log(`Found co-author by email: ${user.login}`)
-
-            if (!contributors.some((c) => c.username === user.login)) {
-              contributors.push({ name, username: user.login })
-            }
-            emails.add(email)
-            return user.login
-          } catch (error) {
-            console.log(`ERROR: Failed to fetch co-author by email`)
-            console.error(error)
-            return null
-          }
-        })
-        .filter(Boolean),
-    )
-  }
-  return contributors
-}
-
-type Contributor = { name: string; username: string }
-
-/**
- * Returns the login in a GitHub noreply email: `ID+login@users.noreply.github.com`,
- * or `login@users.noreply.github.com` for older accounts.
- */
-function getLoginFromNoreplyEmail(email: string): string | undefined {
-  return email.match(/^(?:\d+\+)?(?<login>[a-z\d-]+)@users\.noreply\.github\.com$/i)?.groups?.login
 }
 
 function formatCommitForChangelog(commit: GitCommit, includeBreakingNotes = false): string {

@@ -34,6 +34,262 @@ const releaseBumpCommit: GitCommit = {
   type: 'chore',
 }
 
+type GitActor = { email: string; name: string; user: { login: string } | null }
+
+const GRAPHQL_URL = 'https://api.github.com/graphql'
+const COMMIT_ALIAS_PATTERN = /c(\d+): object\(expression: "(\w+)"\)/g
+
+function makeCommit({ authorName, shortHash }: { authorName: string; shortHash: string }) {
+  return {
+    ...featureCommit,
+    author: { email: `${authorName}@example.com`, name: authorName },
+    authors: [{ email: `${authorName}@example.com`, name: authorName }],
+    references: [{ type: 'hash' as const, value: shortHash }],
+    shortHash,
+  }
+}
+
+function actor({ email, login, name }: { email?: string; login?: string; name: string }): GitActor {
+  return {
+    email: email ?? `${name.toLowerCase()}@example.com`,
+    name,
+    user: login ? { login } : null,
+  }
+}
+
+/**
+ * Emulates the GitHub API: GraphQL `Commit.authors` per aliased commit, and `GET /user/{id}`.
+ */
+function stubGitHub({
+  authorsByHash = {},
+  graphqlErrors,
+  usersById = {},
+}: {
+  authorsByHash?: Record<string, GitActor[]>
+  graphqlErrors?: { message: string }[]
+  usersById?: Record<string, { login: string; type: string }>
+}) {
+  const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input)
+
+    if (url === GRAPHQL_URL) {
+      if (graphqlErrors) {
+        return Response.json({ errors: graphqlErrors })
+      }
+      const { query } = JSON.parse(String(init?.body))
+      const repository = Object.fromEntries(
+        Array.from(String(query).matchAll(COMMIT_ALIAS_PATTERN), ([, index, hash]) => [
+          `c${index}`,
+          { authors: { nodes: authorsByHash[hash] ?? [] } },
+        ]),
+      )
+      return Response.json({ data: { repository } })
+    }
+
+    const userId = url.match(/^https:\/\/api\.github\.com\/user\/(\d+)$/)?.[1]
+    const user = userId ? usersById[userId] : undefined
+    if (user) {
+      return Response.json(user)
+    }
+
+    return Response.json({ message: 'Not Found' }, { status: 404 })
+  })
+
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+async function getContributorLines(commits: GitCommit[]): Promise<string[]> {
+  vi.mocked(getLatestCommits).mockResolvedValueOnce(commits)
+  const { releaseNotes } = await generateReleaseNotes({
+    fromVersion: 'v4.0.0-beta.1',
+    toVersion: 'v4.0.0-beta.2',
+  })
+  return releaseNotes.split('\n').filter((line) => line.startsWith('- '))
+}
+
+describe('generateReleaseNotes contributors', () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('should credit a co-author whose private email GitHub links to an account', async () => {
+    stubGitHub({
+      authorsByHash: {
+        aaaaaaa: [
+          actor({ login: 'author', name: 'Author' }),
+          actor({ email: 'private@company.com', login: 'coauthor', name: 'Co Author' }),
+        ],
+      },
+    })
+
+    const lines = await getContributorLines([
+      makeCommit({ authorName: 'Author', shortHash: 'aaaaaaa' }),
+    ])
+
+    expect(lines).toEqual(['- Author (@author)', '- Co Author (@coauthor)'])
+  })
+
+  it('should resolve an unlinked ID noreply email by account ID', async () => {
+    stubGitHub({
+      authorsByHash: {
+        aaaaaaa: [actor({ email: '123+oldname@users.noreply.github.com', name: 'Renamed' })],
+      },
+      usersById: { '123': { login: 'newname', type: 'User' } },
+    })
+
+    const lines = await getContributorLines([
+      makeCommit({ authorName: 'Renamed', shortHash: 'aaaaaaa' }),
+    ])
+
+    expect(lines).toEqual(['- Renamed (@newname)'])
+  })
+
+  it('should skip an ID noreply email whose account is not a user', async () => {
+    stubGitHub({
+      authorsByHash: {
+        aaaaaaa: [actor({ email: '456+some-org@users.noreply.github.com', name: 'Org' })],
+      },
+      usersById: { '456': { login: 'some-org', type: 'Organization' } },
+    })
+
+    const lines = await getContributorLines([
+      makeCommit({ authorName: 'Org', shortHash: 'aaaaaaa' }),
+    ])
+
+    expect(lines).toEqual([])
+  })
+
+  it('should use the login of an unlinked noreply email without ID', async () => {
+    stubGitHub({
+      authorsByHash: {
+        aaaaaaa: [actor({ email: 'oldtimer@users.noreply.github.com', name: 'Old Timer' })],
+      },
+    })
+
+    const lines = await getContributorLines([
+      makeCommit({ authorName: 'Old Timer', shortHash: 'aaaaaaa' }),
+    ])
+
+    expect(lines).toEqual(['- Old Timer (@oldtimer)'])
+  })
+
+  it('should skip an email linked to no account', async () => {
+    stubGitHub({
+      authorsByHash: { aaaaaaa: [actor({ email: 'dev@laptop.local', name: 'Unknown' })] },
+    })
+
+    const lines = await getContributorLines([
+      makeCommit({ authorName: 'Unknown', shortHash: 'aaaaaaa' }),
+    ])
+
+    expect(lines).toEqual([])
+  })
+
+  it('should exclude bots and AI agents', async () => {
+    stubGitHub({
+      authorsByHash: {
+        aaaaaaa: [
+          actor({ login: 'author', name: 'Author' }),
+          actor({
+            email: '223556219+Copilot@users.noreply.github.com',
+            login: 'Copilot',
+            name: 'Copilot',
+          }),
+          actor({ email: 'noreply@anthropic.com', login: 'claude', name: 'Claude' }),
+          actor({ login: 'renovate[bot]', name: 'renovate' }),
+          actor({
+            email: '41898282+github-actions[bot]@users.noreply.github.com',
+            name: 'github-actions[bot]',
+          }),
+        ],
+      },
+    })
+
+    const lines = await getContributorLines([
+      makeCommit({ authorName: 'Author', shortHash: 'aaaaaaa' }),
+    ])
+
+    expect(lines).toEqual(['- Author (@author)'])
+  })
+
+  it('should credit a co-author on a bot-authored commit', async () => {
+    stubGitHub({
+      authorsByHash: {
+        aaaaaaa: [
+          actor({ email: '1+audit-deps[bot]@users.noreply.github.com', name: 'audit-deps[bot]' }),
+          actor({ login: 'human', name: 'Human' }),
+        ],
+      },
+    })
+
+    const lines = await getContributorLines([
+      makeCommit({ authorName: 'audit-deps[bot]', shortHash: 'aaaaaaa' }),
+    ])
+
+    expect(lines).toEqual(['- Human (@human)'])
+  })
+
+  it('should list each login once, ignoring case, with the first name seen', async () => {
+    stubGitHub({
+      authorsByHash: {
+        aaaaaaa: [actor({ login: 'GermanJablo', name: 'German' })],
+        bbbbbbb: [actor({ email: 'germanjablo@users.noreply.github.com', name: 'German Jablo' })],
+      },
+    })
+
+    const lines = await getContributorLines([
+      makeCommit({ authorName: 'German', shortHash: 'aaaaaaa' }),
+      makeCommit({ authorName: 'German Jablo', shortHash: 'bbbbbbb' }),
+    ])
+
+    expect(lines).toEqual(['- German (@GermanJablo)'])
+  })
+
+  it('should credit co-authors on a later commit by an already credited author', async () => {
+    stubGitHub({
+      authorsByHash: {
+        aaaaaaa: [actor({ login: 'alex', name: 'Alex' })],
+        bbbbbbb: [actor({ login: 'alex', name: 'Alex' }), actor({ login: 'sam', name: 'Sam' })],
+      },
+    })
+
+    const lines = await getContributorLines([
+      makeCommit({ authorName: 'Alex', shortHash: 'aaaaaaa' }),
+      makeCommit({ authorName: 'Alex', shortHash: 'bbbbbbb' }),
+    ])
+
+    expect(lines).toEqual(['- Alex (@alex)', '- Sam (@sam)'])
+  })
+
+  it('should query commits in batches of 50', async () => {
+    const commits = Array.from({ length: 51 }, (_, i) =>
+      makeCommit({ authorName: `Dev${i}`, shortHash: `abc${String(i).padStart(4, '0')}` }),
+    )
+    const fetchMock = stubGitHub({
+      authorsByHash: Object.fromEntries(
+        commits.map((c, i) => [c.shortHash, [actor({ login: `dev${i}`, name: `Dev${i}` })]]),
+      ),
+    })
+
+    const lines = await getContributorLines(commits)
+
+    const graphqlCalls = fetchMock.mock.calls.filter(([url]) => String(url) === GRAPHQL_URL)
+    expect(graphqlCalls).toHaveLength(2)
+    expect(lines).toHaveLength(51)
+    expect(lines[50]).toBe('- Dev50 (@dev50)')
+  })
+
+  it('should throw when the GraphQL query fails', async () => {
+    stubGitHub({ graphqlErrors: [{ message: 'Something went wrong' }] })
+
+    await expect(
+      getContributorLines([makeCommit({ authorName: 'Author', shortHash: 'aaaaaaa' })]),
+    ).rejects.toThrow('Failed to fetch commit authors')
+  })
+})
+
 describe('generateReleaseNotes', () => {
   afterEach(() => {
     vi.clearAllMocks()
@@ -66,13 +322,7 @@ describe('generateReleaseNotes', () => {
 
   it('should include changes between the previous and new tag without the bump commit', async () => {
     vi.mocked(getLatestCommits).mockResolvedValueOnce([releaseBumpCommit, featureCommit])
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({ author: { email: 'dev@example.com', login: 'dev' } }),
-      })),
-    )
+    stubGitHub({ authorsByHash: { '1234567': [actor({ login: 'dev', name: 'Dev' })] } })
 
     const { changelog, releaseNotes, releaseTag, releaseUrl } = await generateReleaseNotes({
       fromVersion: 'v4.0.0-canary.8',
@@ -130,77 +380,6 @@ describe('generateReleaseNotes', () => {
     expect(releaseNotes).not.toContain('v4.0.0-canary.8')
   })
 
-  it('should credit co-authors with GitHub noreply emails', async () => {
-    vi.mocked(getLatestCommits).mockResolvedValueOnce([
-      {
-        ...featureCommit,
-        body: [
-          'Co-authored-by: New User <12345678+new-user@users.noreply.github.com>',
-          'Co-authored-by: Old User <old-user@users.noreply.github.com>',
-          'Co-authored-by: Public User <public@example.com>',
-        ].join('\n'),
-      },
-    ])
-    // The user search finds public emails only, never noreply emails
-    const fetchMock = vi.fn(async (url: string) => ({
-      ok: true,
-      json: async () => {
-        if (url.includes('/search/users')) {
-          return { items: url.includes('public%40example.com') ? [{ login: 'public-user' }] : [] }
-        }
-        return { author: { email: 'dev@example.com', login: 'dev' } }
-      },
-    }))
-    vi.stubGlobal('fetch', fetchMock)
-
-    const { releaseNotes } = await generateReleaseNotes({
-      fromVersion: 'v4.0.0-canary.8',
-      toVersion: 'v4.0.0-canary.10',
-    })
-
-    expect(releaseNotes).toContain('- Dev (@dev)')
-    expect(releaseNotes).toContain('- New User (@new-user)')
-    expect(releaseNotes).toContain('- Old User (@old-user)')
-    expect(releaseNotes).toContain('- Public User (@public-user)')
-    // Only the public email is searched
-    expect(fetchMock.mock.calls.filter(([url]) => url.includes('/search/users'))).toHaveLength(1)
-  })
-
-  it('should credit co-authors on commits by an author who co-authored an earlier commit', async () => {
-    vi.mocked(getLatestCommits).mockResolvedValueOnce([
-      {
-        ...featureCommit,
-        body: 'Co-authored-by: New User <12345678+new-user@users.noreply.github.com>',
-      },
-      {
-        ...featureCommit,
-        author: { email: '12345678+new-user@users.noreply.github.com', name: 'New User' },
-        authors: [{ email: '12345678+new-user@users.noreply.github.com', name: 'New User' }],
-        body: 'Co-authored-by: Other User <other-user@users.noreply.github.com>',
-        references: [{ type: 'hash', value: '7654321fedcba098' }],
-        shortHash: '7654321',
-      },
-    ])
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string) => ({
-        ok: true,
-        json: async () =>
-          url.endsWith('/7654321')
-            ? { author: { email: '12345678+new-user@users.noreply.github.com', login: 'new-user' } }
-            : { author: { email: 'dev@example.com', login: 'dev' } },
-      })),
-    )
-
-    const { releaseNotes } = await generateReleaseNotes({
-      fromVersion: 'v4.0.0-canary.8',
-      toVersion: 'v4.0.0-canary.10',
-    })
-
-    expect(releaseNotes).toContain('- New User (@new-user)')
-    expect(releaseNotes).toContain('- Other User (@other-user)')
-  })
-
   it('should label notes with releaseTag for a HEAD range', async () => {
     vi.stubGlobal('fetch', vi.fn())
 
@@ -218,13 +397,7 @@ describe('generateReleaseNotes', () => {
 
   it('should drop release bump commits from a HEAD range', async () => {
     vi.mocked(getLatestCommits).mockResolvedValueOnce([releaseBumpCommit, featureCommit])
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({ author: { email: 'dev@example.com', login: 'dev' } }),
-      })),
-    )
+    stubGitHub({ authorsByHash: { '1234567': [actor({ login: 'dev', name: 'Dev' })] } })
 
     const { changelog } = await generateReleaseNotes({
       fromVersion: 'v4.0.0-canary.9',
