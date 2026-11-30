@@ -436,4 +436,32 @@ describe('versions.drafts.localizeStatus', () => {
         localizedResult.versions.drafts.localizeStatus,
     ).toBe(true)
   })
+
+  it('does not mutate a shared versions object across globals', () => {
+    const sharedVersions = { drafts: { autosave: true } }
+
+    const nonLocalizedResult = sanitizeGlobal(localizedConfig, {
+      slug: 'non-localized-global-shared-versions',
+      fields: [{ name: 'title', type: 'text' }],
+      versions: sharedVersions,
+    })
+
+    const localizedResult = sanitizeGlobal(localizedConfig, {
+      slug: 'localized-global-shared-versions',
+      fields: [{ name: 'title', type: 'text', localized: true }],
+      versions: sharedVersions,
+    })
+
+    expect(sharedVersions).toEqual({ drafts: { autosave: true } })
+    expect(
+      nonLocalizedResult.versions &&
+        nonLocalizedResult.versions.drafts &&
+        nonLocalizedResult.versions.drafts.localizeStatus,
+    ).toBe(false)
+    expect(
+      localizedResult.versions &&
+        localizedResult.versions.drafts &&
+        localizedResult.versions.drafts.localizeStatus,
+    ).toBe(true)
+  })
 })

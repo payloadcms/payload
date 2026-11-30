@@ -333,6 +333,8 @@ export const sanitizeCollection = (
         drafts: false,
         maxPerDoc: 100,
       }
+    } else {
+      sanitized.versions = { ...sanitized.versions }
     }
 
     sanitized.versions.maxPerDoc =

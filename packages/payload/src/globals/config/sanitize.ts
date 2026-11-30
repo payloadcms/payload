@@ -168,6 +168,8 @@ export const sanitizeGlobal = (
         drafts: false,
         max: 100,
       }
+    } else {
+      global.versions = { ...global.versions }
     }
 
     global.versions.max = typeof global.versions.max === 'number' ? global.versions.max : 100
