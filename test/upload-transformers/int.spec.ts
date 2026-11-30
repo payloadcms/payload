@@ -20,6 +20,7 @@ import {
   resizePreviewMediaSlug,
   severalOwnersMediaSlug,
   transformerMediaSlug,
+  unstoredRequestVariantsMediaSlug,
   usersSlug,
   variantMediaSlug,
 } from './shared.js'
@@ -536,6 +537,42 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
         })
 
         expect(doc).toMatchObject({ height: 800, variants, width: 800 })
+      },
+    )
+
+    // No upload stage applies the saved key, and the request-time owners cannot apply it either.
+    test.for([
+      {
+        name: 'no original can be stored',
+        collection: unstoredRequestVariantsMediaSlug,
+        fixture: 'image.png',
+        key: 'crop',
+        message:
+          'No configured transformer applies this key at upload. "request-variants" builds the image/png variants of "unstored-request-variants-media" on request, and the original file is not stored.',
+        transforms: { crop: { height: 20, width: 30, x: 0, y: 0 } },
+      },
+      {
+        name: 'they do not apply it at request time',
+        collection: severalOwnersMediaSlug,
+        fixture: '../uploads/test-pdf.pdf',
+        key: 'pageRange',
+        message:
+          'No configured transformer applies this key at upload. "pdf-preview" and "pdf-cover" build the application/pdf variants of "several-owners-media" on request, but do not apply this key at request time.',
+        transforms: { pageRange: { endPage: 1, startPage: 1 } },
+      },
+    ])(
+      'should name the request-time owners when a key is saved and $name',
+      async ({ collection, fixture, key, message, transforms }, { payload }) => {
+        await expect(
+          payload.create({
+            collection: collection as CollectionSlug,
+            data: { _transforms: transforms },
+            file: await getFileByPath(path.resolve(dirname, fixture)),
+            overrideAccess: true,
+          }),
+        ).rejects.toMatchObject({
+          data: { errors: [expect.objectContaining({ message, path: `_transforms.${key}` })] },
+        })
       },
     )
   })

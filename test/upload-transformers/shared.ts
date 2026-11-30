@@ -17,3 +17,4 @@ export const contractMediaDir = path.resolve(
   'contract-media',
 )
 export const severalOwnersMediaSlug = 'several-owners-media'
+export const unstoredRequestVariantsMediaSlug = 'unstored-request-variants-media'

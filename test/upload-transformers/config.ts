@@ -13,6 +13,7 @@ import { RequestVariantsMedia } from './collections/RequestVariantsMedia/index.j
 import { ResizePreviewMedia } from './collections/ResizePreviewMedia/index.js'
 import { SeveralOwnersMedia } from './collections/SeveralOwnersMedia/index.js'
 import { TransformerMedia } from './collections/TransformerMedia/index.js'
+import { UnstoredRequestVariantsMedia } from './collections/UnstoredRequestVariantsMedia/index.js'
 import { VariantMedia } from './collections/VariantMedia/index.js'
 import { VersionedHookVariantMedia } from './collections/VersionedHookVariantMedia/index.js'
 import { contractTransformers } from './contractFixtures.js'
@@ -61,6 +62,7 @@ export default buildConfigWithDefaults({
       VariantMedia,
       ConvertedVariantMedia,
       RequestVariantsMedia,
+      UnstoredRequestVariantsMedia,
       SeveralOwnersMedia,
       ContractMedia,
       HookVariantMedia,
