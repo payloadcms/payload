@@ -196,8 +196,19 @@ export default buildConfigWithDefaults({
         oauth: false,
         hooks: {
           afterToolCall: [
-            ({ response, toolName }) => {
+            ({ input, response, toolName }) => {
               if (toolName !== 'scoredRoll') {
+                return response
+              }
+
+              // scoredRoll's overrideResponse drops structuredContent. Leave it dropped for
+              // `sides: 3` so a test can check that the result then fails output validation.
+              if (
+                typeof input === 'object' &&
+                input !== null &&
+                'sides' in input &&
+                input.sides === 3
+              ) {
                 return response
               }
 

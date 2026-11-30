@@ -111,8 +111,8 @@ export type Tool<TSchema extends ToolInputSchema | undefined = ToolInputSchema |
   input?: TSchema
   /**
    * Schema for the handler's `structuredContent`, advertised as the MCP `outputSchema`.
-   * Accepts the same values as `input`. When set, that `structuredContent` is kept
-   * through `overrideResponse` and `hooks.afterToolCall`.
+   * Accepts the same values as `input`. `overrideResponse` and `hooks.afterToolCall` must
+   * return `structuredContent` that matches it, or the call fails output validation.
    */
   output?: ToolInputSchema
   /**

@@ -1367,7 +1367,10 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         // @ts-expect-error - doc.user is a string | User
         expect(roll?.user?.id).toBe(userId)
       })
-      it('should advertise outputSchema and keep structuredContent', async ({ mcp, getApiKey }) => {
+      it('should return structuredContent changed by overrides and hooks', async ({
+        mcp,
+        getApiKey,
+      }) => {
         const apiKey = await getApiKey()
         const client = await mcp.connect(apiKey)
         const callResponse = await client.callTool({
@@ -1378,7 +1381,22 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         })
         expect(callResponse.isError).not.toBe(true)
         expect(getToolText(callResponse)).toBe('hook replaced the text')
-        expect(callResponse.structuredContent).toEqual({ result: 4, sides: 6 })
+        expect(callResponse.structuredContent).toEqual({ result: 1, sides: 1 })
+      })
+      it('should fail output validation when overrides drop structuredContent', async ({
+        mcp,
+        getApiKey,
+      }) => {
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+        const callResponse = await client.callTool({
+          arguments: {
+            sides: 3,
+          },
+          name: 'scoredRoll',
+        })
+        expect(callResponse.isError).toBe(true)
+        expect(getToolText(callResponse)).toContain('Output validation error')
       })
     })
     test.describe('Collections', () => {

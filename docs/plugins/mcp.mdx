@@ -613,9 +613,9 @@ The plugin ships four helpers - `defineTool`, `defineCollectionTool`, `defineGlo
 Tool inputs and prompt arguments accept Standard Schema libraries such as Zod, or raw
 JSON Schema 2020-12. A custom tool can also set `output` in those same forms. The
 plugin advertises it as the MCP `outputSchema`. Return the matching value on
-`structuredContent`. When `output` is set, that `structuredContent` stays as the
-handler returned it. `overrideResponse` and `hooks.afterToolCall` can still change
-the rest of the response.
+`structuredContent`. When `output` is set, `overrideResponse` and
+`hooks.afterToolCall` must also return a matching `structuredContent`, otherwise
+the call fails output validation.
 
 ### Top-level tools
 
