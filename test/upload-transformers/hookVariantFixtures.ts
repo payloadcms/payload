@@ -21,6 +21,9 @@ export const recordedVideoOnlyStageFileTypes: string[] = []
 /** The `options` each `poster` hook call got, in order. */
 export const recordedPosterOptions: unknown[] = []
 
+/** The `signal` each `poster` hook call got, in order. */
+export const recordedPosterSignals: AbortSignal[] = []
+
 /** What each `svg-thumbnail` hook call read from `source` and from `originalSource`, in order. */
 export const recordedSvgThumbnailReads: { originalSource: string; source: string }[] = []
 
@@ -35,6 +38,7 @@ export const resetHookVariantRecords = (): void => {
   recordedImageStageOptions.length = 0
   recordedVideoOnlyStageFileTypes.length = 0
   recordedPosterOptions.length = 0
+  recordedPosterSignals.length = 0
   recordedSvgThumbnailReads.length = 0
   stageOwnerCanTransformCalls.count = 0
 }
@@ -84,8 +88,9 @@ export const posterTransformer: UploadTransformer = {
       config,
       transformerSlug: 'poster',
     }),
-  transformVariant: async ({ doc, options }) => {
+  transformVariant: async ({ doc, options, signal }) => {
     recordedPosterOptions.push(options)
+    recordedPosterSignals.push(signal)
 
     if (doc.posterBehaviour === 'skip') {
       return { status: 'skip' }

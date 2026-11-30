@@ -120,7 +120,10 @@ export type TransformVariantArgs<TOptions = unknown> = {
    */
   originalSource: FileSource
   req: PayloadRequest
-  /** Stop the work when this is aborted. */
+  /**
+   * Stop the work when this is aborted. It is `req.signal` when the request has one. Otherwise it
+   * is a signal that is never aborted.
+   */
   signal: AbortSignal
   /**
    * The main file after the pipeline, so the main file's `transformFile` stages already ran on it.

@@ -133,8 +133,9 @@ export async function runUploadTransformers({
     if (hookOwners.length > 0) {
       // Variants share a read-only copy of the main file's result, as the bridge's size tasks do.
       const variantDoc = deepFreeze(deepCopyObject(pipelineDoc))
-      // Nothing aborts an upload request yet. A background job will pass its own signal.
-      const { signal } = new AbortController()
+      // A request with no signal, such as a Local API call without one, gets a signal that is
+      // never aborted.
+      const signal = req.signal ?? new AbortController().signal
 
       for (const hookOwner of hookOwners) {
         sizeResults.push(
