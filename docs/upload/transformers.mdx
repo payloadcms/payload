@@ -514,7 +514,7 @@ How the hook runs:
 - The transformer takes part in an upload only when its `canTransform` passes. A transformer with no `canTransform` always passes. Payload calls `canTransform` once for each upload, and passes its `options` to every `transformVariant` call.
 - The hook runs even when no `transformFile` stage matches the file. A transformer can have only `transformVariant`.
 - `source` is the main file after the pipeline. `originalSource` is the retained original. Read the saved crop and focal point from `doc._transforms`.
-- After the hook returns a file, Payload runs the other planned `transformFile` stages whose `mimeTypes` match the returned file's type. Set `type` on the `File` you return.
+- After the hook returns a file, Payload plans the `transformFile` stages for the returned file's type, and runs them on that file. A stage runs when its `mimeTypes` match that type and its `canTransform`, called with that type, passes. It gets the `options` from that call. For example, a stage for `image/*` runs on the JPEG poster of a video. The variant's owner and `sharpTransformer` do not run on the variant. Set `type` on the `File` you return.
 - A thrown error is logged on the server and fails the upload. Use `skip` for an expected failure, such as a codec the transformer cannot read.
 - On a collection with more than one variants owner, Payload saves `null` for every variant that no owner made for the upload, so an entry from an earlier file does not stay.
 - For a client upload (`clientUploads`), Payload downloads the whole file when a transformer with this hook will run, because the hook reads the file.

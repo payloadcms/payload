@@ -139,17 +139,14 @@ export async function runUploadTransformers({
       for (const hookOwner of hookOwners) {
         sizeResults.push(
           ...(await runVariantHooks({
-            claims: claimsOfStagesThatRun,
             collectionSlug,
             doc: variantDoc,
-            getOptions: (transformer) => plan.options.get(transformer),
             hookOwner,
             mainFile,
             originalFile,
             pipelineOriginalDoc,
             req,
             signal,
-            stagesThatRun,
           })),
         )
       }
