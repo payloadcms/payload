@@ -272,20 +272,24 @@ export async function resolveJoins({
         results,
         sort: Object.fromEntries(
           Object.entries(sort).map(([path, direction]) => {
-            const documentIDPath = readLatestChildVersion ? 'parent' : '_id'
-            const documentPath = readLatestChildVersion
-              ? path.startsWith('version.')
-                ? path.replace(/^version\./, '')
-                : `__joinMetadata.${path}`
-              : path
+            if (path === '_id') {
+              return ['id', direction]
+            }
+
+            if (!readLatestChildVersion) {
+              return [path, direction]
+            }
 
             // MongoDB's ID alias must also resolve after flattening a version row.
-            return [
-              path === documentIDPath || path === '_id' || documentPath === '_id'
-                ? 'id'
-                : documentPath,
-              direction,
-            ]
+            if (path === 'parent' || path === 'version._id') {
+              return ['id', direction]
+            }
+
+            if (path.startsWith('version.')) {
+              return [path.slice('version.'.length), direction]
+            }
+
+            return [`__joinMetadata.${path}`, direction]
           }),
         ),
       }
@@ -314,8 +318,15 @@ export async function resolveJoins({
       countFromDatabase += count
 
       for (const result of results) {
+        let document: Record<string, unknown> = result
+
         if (readLatestChildVersion) {
           result.id = result.parent
+          document = {
+            ...(result.version as Record<string, unknown>),
+            // Keep version metadata separate from the document timestamps used by explicit sorts.
+            __joinMetadata: { createdAt: result.createdAt },
+          }
         }
 
         const parentValues = getByPathWithArrays(result, dbFieldName) as (
@@ -352,11 +363,9 @@ export async function resolveJoins({
 
           // Always store the ObjectID reference in polymorphic format
           grouped[parentKey].docs.push({
-            ...(readLatestChildVersion ? (result.version as Record<string, unknown>) : result),
+            ...document,
             id: result.id,
             __joinData: joinData,
-            // Keep version metadata separate from the document timestamps used by explicit sorts.
-            __joinMetadata: readLatestChildVersion ? { createdAt: result.createdAt } : undefined,
           })
         }
       }
