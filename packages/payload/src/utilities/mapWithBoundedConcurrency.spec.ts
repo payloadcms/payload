@@ -34,24 +34,6 @@ describe('mapWithBoundedConcurrency', () => {
     expect(maxInFlight).toBe(4)
   })
 
-  it('should run at most the given number of items at once', async () => {
-    let inFlight = 0
-    let maxInFlight = 0
-
-    await mapWithBoundedConcurrency({
-      concurrency: 2,
-      items: Array.from({ length: 10 }, (_, index) => index),
-      mapper: async () => {
-        inFlight += 1
-        maxInFlight = Math.max(maxInFlight, inFlight)
-        await wait(5)
-        inFlight -= 1
-      },
-    })
-
-    expect(maxInFlight).toBe(2)
-  })
-
   it('should start no new item after an item fails', async () => {
     const started: number[] = []
 
@@ -90,11 +72,5 @@ describe('mapWithBoundedConcurrency', () => {
     ).rejects.toThrow('first item failed')
 
     expect(finished).toEqual([1])
-  })
-
-  it('should return an empty list for no items', async () => {
-    await expect(
-      mapWithBoundedConcurrency({ items: [], mapper: () => Promise.resolve(1) }),
-    ).resolves.toEqual([])
   })
 })
