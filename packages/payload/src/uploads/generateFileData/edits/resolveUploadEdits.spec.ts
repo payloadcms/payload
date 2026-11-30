@@ -11,10 +11,13 @@ const resolve = ({
   data,
   file,
   originalDoc,
+  uploadEdits,
 }: {
   data: object
   file?: object
   originalDoc: object
+  /** The `uploadEdits` query that the admin editor sends. */
+  uploadEdits?: object
 }) =>
   resolveUploadEdits({
     collectionSlug: 'media',
@@ -25,7 +28,8 @@ const resolve = ({
     req: {
       file,
       payload: { config: { upload: { transformers: [] } } },
-      query: {},
+      query: uploadEdits ? { uploadEdits } : {},
+      t: (key: string) => key,
     } as unknown as PayloadRequest,
   })
 
@@ -134,5 +138,58 @@ describe('resolveUploadEdits', () => {
 
     // An unrounded value differs from the sent focalX, which makes the pipeline reprocess the file.
     expect(uploadEdits.focalPoint).toEqual({ x: 33, y: 50 })
+  })
+})
+
+describe('resolveUploadEdits - admin crop size', () => {
+  it('should save the pixel size that the admin editor sends as strings', async () => {
+    const { applyTransformState } = await resolve({
+      data: {},
+      originalDoc: { ...original },
+      uploadEdits: {
+        crop: { height: '100', unit: '%', width: '100', x: '0', y: '0' },
+        heightInPixels: '1000',
+        widthInPixels: '1999',
+      },
+    })
+
+    expect(applyTransformState({})).toEqual({
+      _transforms: { crop: { height: 1000, width: 1999, x: 0, y: 0 } },
+    })
+  })
+
+  // Core sends a whole-image crop with the image's size to the pipeline when a crop is removed.
+  // That size is not the request's own, so the removal is kept.
+  it('should not save a crop when a saved crop is removed on a document without an original', async () => {
+    const { applyTransformState } = await resolve({
+      data: { _transforms: null },
+      originalDoc: { ...original, _transforms: { crop } },
+    })
+
+    expect(applyTransformState({})).toEqual({ _transforms: null })
+  })
+
+  it('should reject an admin crop size larger than the image and give both sizes', async () => {
+    await expect(
+      resolve({
+        data: {},
+        originalDoc: { ...original },
+        uploadEdits: {
+          crop: { height: 100, unit: '%', width: 100, x: 0, y: 0 },
+          heightInPixels: '1000',
+          widthInPixels: '2500',
+        },
+      }),
+    ).rejects.toMatchObject({
+      data: {
+        errors: [
+          {
+            message:
+              'The crop is larger than the image. The crop is 2500 × 1000 pixels, and the image is 2000 × 1000 pixels.',
+            path: '_transforms.crop',
+          },
+        ],
+      },
+    })
   })
 })
