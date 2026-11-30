@@ -20,6 +20,7 @@ import type { State } from './reducer.js'
 
 import { fieldReducer } from '../../../forms/Form/fieldReducer.js'
 import { useEffectEvent } from '../../../hooks/useEffectEvent.js'
+import { useAuth } from '../../../providers/Auth/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useLocale } from '../../../providers/Locale/index.js'
 import { useServerFunctions } from '../../../providers/ServerFunctions/index.js'
@@ -117,11 +118,8 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
 
   const [documentSlots, setDocumentSlots] = React.useState<DocumentSlots>({})
   const [hasSubmitted, setHasSubmitted] = React.useState(false)
-  const [docPermissions, setDocPermissions] = React.useState<SanitizedDocumentPermissions>()
-  const [hasSavePermission, setHasSavePermission] = React.useState(false)
   const [hasPublishPermission, setHasPublishPermission] = React.useState(false)
   const [hasInitializedState, setHasInitializedState] = React.useState(false)
-  const [hasInitializedDocPermissions, setHasInitializedDocPermissions] = React.useState(false)
   const [isInitializing, setIsInitializing] = React.useState(false)
   const [state, dispatch] = React.useReducer(formsManagementReducer, initialState)
   const { activeIndex, forms, totalErrorCount } = state
@@ -150,17 +148,23 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
     ? collectionConfig.hierarchy.parentFieldName
     : undefined
 
+  // Bulk Upload only creates documents, so it uses the collection permissions that are already
+  // loaded, like the create view does. They must be ready before the first form state request,
+  // because the server fixes the `readOnly` prop of server-rendered fields (e.g. tag fields) there.
+  const { permissions } = useAuth()
+  const docPermissions = permissions?.collections?.[collectionSlug]
+  const hasSavePermission = getHasSavePermission({
+    collectionSlug,
+    docPermissions,
+    isEditing: false,
+  })
+
   const [isUploading, setIsUploading] = React.useState(false)
   const [loadingText, setLoadingText] = React.useState('')
 
   const hasInitializedWithFiles = React.useRef(false)
   const initialStateRef = React.useRef<FormState>(null)
   const initializedStateCollectionSlugRef = React.useRef<string | undefined>(undefined)
-  const initializedPermissionsCollectionSlugRef = React.useRef<string | undefined>(undefined)
-  const initializingCollectionRef = React.useRef<{
-    promise: Promise<FormState | null>
-    slug: string
-  }>(null)
   const currentCollectionSlugRef = React.useRef(collectionSlug)
   currentCollectionSlugRef.current = collectionSlug
   const getFormDataRef = React.useRef<() => Data>(() => ({}))
@@ -199,8 +203,6 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
       }
       setIsInitializing(true)
       setHasInitializedState(false)
-      setHasInitializedDocPermissions(false)
-      setHasSavePermission(false)
       setHasPublishPermission(false)
       setCollectionSlug(slug)
     },
@@ -221,13 +223,20 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
     path: `/${collectionSlug}`,
   })
 
-  const initializeSharedDocPermissions = React.useCallback(async () => {
-    const params = {
-      locale: code || undefined,
+  // Publish access can depend on the document data, so the server checks it with
+  // `_status: 'published'`. It only controls the publish button, so nothing waits for it.
+  React.useEffect(() => {
+    if (!collectionSlug) {
+      return
     }
 
-    const docAccessPath: `/${string}/access?${string}` = `/${collectionSlug}/access?${qs.stringify(params)}`
-    const res = await fetch(formatAdminURL({ apiRoute: api, path: docAccessPath }), {
+    let isCurrentRequest = true
+    const docAccessPath: `/${string}/access?${string}` = `/${collectionSlug}/access?${qs.stringify({ locale: code || undefined })}`
+
+    fetch(formatAdminURL({ apiRoute: api, path: docAccessPath }), {
+      body: JSON.stringify({
+        _status: 'published',
+      }),
       credentials: 'include',
       headers: {
         'Accept-Language': i18n.language,
@@ -235,56 +244,32 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
       },
       method: 'POST',
     })
+      .then((res) => res.json())
+      .then((publishedAccessJSON) => {
+        if (isCurrentRequest) {
+          setHasPublishPermission(Boolean(publishedAccessJSON?.update))
+        }
+      })
+      .catch(() => {
+        if (isCurrentRequest) {
+          setHasPublishPermission(false)
+        }
+      })
 
-    const json: SanitizedDocumentPermissions = await readAccessResponse({ response: res })
-    const publishedAccessJSON = await fetch(
-      formatAdminURL({ apiRoute: api, path: docAccessPath }),
-      {
-        body: JSON.stringify({
-          _status: 'published',
-        }),
-        credentials: 'include',
-        headers: {
-          'Accept-Language': i18n.language,
-          'Content-Type': 'application/json',
-        },
-        method: 'POST',
-      },
-    ).then((response) => readAccessResponse({ response }))
-
-    if (currentCollectionSlugRef.current !== collectionSlug) {
-      return null
+    return () => {
+      isCurrentRequest = false
     }
-
-    setDocPermissions(json)
-
-    setHasSavePermission(
-      getHasSavePermission({
-        collectionSlug,
-        docPermissions: json,
-        isEditing: false,
-      }),
-    )
-
-    setHasPublishPermission(publishedAccessJSON?.update)
-    initializedPermissionsCollectionSlugRef.current = collectionSlug
-    setHasInitializedDocPermissions(true)
-    return json
   }, [api, code, collectionSlug, i18n.language])
 
-  /**
-   * Builds the shared form state template. It requires the loaded document permissions,
-   * because the server renders custom field components (e.g. tag fields) here, and fixes
-   * their `readOnly` prop from these permissions.
-   */
   const initializeSharedFormState = React.useCallback(
-    async ({
-      docPermissions,
-      documentSlots,
-    }: {
-      docPermissions: SanitizedDocumentPermissions
-      documentSlots: DocumentSlots
-    }) => {
+    async (abortController?: AbortController) => {
+      if (abortController?.signal) {
+        abortController.abort('aborting previous fetch for initial form state without files')
+      }
+
+      // FETCH AND SET THE DOCUMENT SLOTS HERE!
+      const documentSlots = await getDocumentSlots({ collectionSlug })
+
       try {
         const { state: formStateWithoutFiles } = await getFormState({
           collectionSlug,
@@ -321,58 +306,8 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
         return null
       }
     },
-    [collectionSlug, getFormState, code, folderFieldName],
+    [getDocumentSlots, collectionSlug, getFormState, docPermissions, code, folderFieldName],
   )
-
-  /**
-   * Loads the document permissions and document slots, then builds the shared form state
-   * with them. Callers for the same collection share one request, so files added during
-   * initialization do not start a second one.
-   */
-  const initializeCollection = React.useCallback((): Promise<FormState | null> => {
-    // Both must belong to this collection. Switching collections can replace the
-    // permissions while the previous collection's template is still stored.
-    if (
-      initializedStateCollectionSlugRef.current === collectionSlug &&
-      initializedPermissionsCollectionSlugRef.current === collectionSlug
-    ) {
-      return Promise.resolve(initialStateRef.current)
-    }
-
-    if (initializingCollectionRef.current?.slug === collectionSlug) {
-      return initializingCollectionRef.current.promise
-    }
-
-    const promise = (async () => {
-      try {
-        const [docPermissions, documentSlots] = await Promise.all([
-          initializeSharedDocPermissions(),
-          getDocumentSlots({ collectionSlug }),
-        ])
-
-        if (!docPermissions) {
-          return null
-        }
-
-        return await initializeSharedFormState({ docPermissions, documentSlots })
-      } catch (_err) {
-        // Callers treat `null` as a failed start-up: they hide their loading overlay and can try again.
-        return null
-      }
-    })()
-
-    initializingCollectionRef.current = { slug: collectionSlug, promise }
-
-    // Forget a failed attempt so the next caller can try again.
-    const forgetIfFailed = (formState?: FormState | null) => {
-      if (!formState && initializingCollectionRef.current?.promise === promise) {
-        initializingCollectionRef.current = null
-      }
-    }
-    void promise.then(forgetIfFailed)
-
-    return promise
-  }, [collectionSlug, getDocumentSlots, initializeSharedDocPermissions, initializeSharedFormState])
 
   const setActiveIndex: FormsManagerContext['setActiveIndex'] = React.useCallback(
     (index: number) => {
@@ -440,7 +375,10 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
       }
 
       toggleLoadingOverlay({ isLoading: true, key: 'addingDocs' })
-      const initialFormState = await initializeCollection()
+      let initialFormState = initialStateRef.current
+      if (initializedStateCollectionSlugRef.current !== collectionSlug) {
+        initialFormState = await initializeSharedFormState()
+      }
       if (currentCollectionSlugRef.current !== collectionSlug || !initialFormState) {
         toggleLoadingOverlay({ isLoading: false, key: 'addingDocs' })
         return false
@@ -456,7 +394,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
       return true
     },
     [
-      initializeCollection,
+      initializeSharedFormState,
       collectionSlug,
       toggleLoadingOverlay,
       activeIndex,
@@ -472,7 +410,10 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
   const addInitialForms = useEffectEvent(async (initialForms: InitialForms) => {
     toggleLoadingOverlay({ isLoading: true, key: 'addingDocs' })
 
-    const initialFormState = await initializeCollection()
+    let initialFormState = initialStateRef.current
+    if (initializedStateCollectionSlugRef.current !== collectionSlug) {
+      initialFormState = await initializeSharedFormState()
+    }
     if (currentCollectionSlugRef.current !== collectionSlug || !initialFormState) {
       toggleLoadingOverlay({ isLoading: false, key: 'addingDocs' })
       return
@@ -778,13 +719,12 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
     if (!collectionSlug) {
       return
     }
-    void initializeCollection()
+    if (initializedStateCollectionSlugRef.current !== collectionSlug) {
+      void initializeSharedFormState()
+    }
 
     if (initialFiles || initialForms) {
-      if (
-        initializedStateCollectionSlugRef.current !== collectionSlug ||
-        initializedPermissionsCollectionSlugRef.current !== collectionSlug
-      ) {
+      if (initializedStateCollectionSlugRef.current !== collectionSlug) {
         setIsInitializing(true)
       } else {
         setIsInitializing(false)
@@ -793,9 +733,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
 
     if (
       hasInitializedState &&
-      hasInitializedDocPermissions &&
       initializedStateCollectionSlugRef.current === collectionSlug &&
-      initializedPermissionsCollectionSlugRef.current === collectionSlug &&
       pendingCollectionChangeRef.current?.slug === collectionSlug
     ) {
       const previousForms = pendingCollectionChangeRef.current.forms
@@ -829,9 +767,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
 
     if (
       hasInitializedState &&
-      hasInitializedDocPermissions &&
       initializedStateCollectionSlugRef.current === collectionSlug &&
-      initializedPermissionsCollectionSlugRef.current === collectionSlug &&
       (initialForms?.length || initialFiles?.length) &&
       !hasInitializedWithFiles.current
     ) {
@@ -846,10 +782,9 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
     return
   }, [
     initialFiles,
-    initializeCollection,
+    initializeSharedFormState,
     collectionSlug,
     hasInitializedState,
-    hasInitializedDocPermissions,
     initialForms,
     applyFolderToState,
   ])
@@ -894,13 +829,4 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
 
 export function useFormsManager() {
   return React.use(Context)
-}
-
-/** Reads an access response, and throws on an HTTP error so the caller can try again. */
-async function readAccessResponse({ response }: { response: Response }) {
-  if (!response.ok) {
-    throw new Error(`Access request failed with status ${response.status}`)
-  }
-
-  return response.json()
 }
