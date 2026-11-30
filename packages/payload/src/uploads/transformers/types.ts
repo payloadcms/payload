@@ -121,7 +121,7 @@ export type TransformFileResult =
     }
 
 /**
- * @experimental This API can change in a minor release until `transformer-sharp` uses it.
+ * @experimental This API can change in a minor release while variant conversions are designed.
  */
 export type TransformVariantArgs<TOptions = unknown> = {
   collectionSlug: string
@@ -156,7 +156,7 @@ export type TransformVariantArgs<TOptions = unknown> = {
 }
 
 /**
- * @experimental This API can change in a minor release until `transformer-sharp` uses it.
+ * @experimental This API can change in a minor release while variant conversions are designed.
  *
  * - `complete`: core runs the other eligible stages on `file`, then stores it as the variant.
  * - `skip`: the variant is saved as `null`, and the upload still succeeds. Use it for an expected
