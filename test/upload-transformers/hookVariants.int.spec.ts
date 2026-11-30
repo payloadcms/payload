@@ -794,6 +794,31 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     ])
   })
 
+  test('should fail the upload when a stage returns complete before the Sharp stage that applies the saved crop', async ({
+    payload,
+  }) => {
+    await expect(
+      payload.create({
+        collection: variantMediaSlug,
+        context: { isWatermarkStageComplete: true, isWatermarkStageEnabled: true },
+        data: { _transforms: { crop: { height: 20, width: 30, x: 0, y: 0 } } },
+        file: await getFileByPath(imagePath),
+        overrideAccess: true,
+      }),
+    ).rejects.toMatchObject({
+      data: {
+        errors: [
+          expect.objectContaining({
+            message:
+              'The "watermark-stage" transformer returned complete, so the "sharp-variants" transformer, which applies this key, did not run.',
+            path: '_transforms.crop',
+          }),
+        ],
+      },
+      status: 400,
+    })
+  })
+
   test("should run an image hook owner next to the first Sharp instance, and not crop the owner's variant with Sharp", async ({
     payload,
   }) => {

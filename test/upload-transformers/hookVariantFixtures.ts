@@ -396,18 +396,22 @@ export const recordingVideoOnlyStage: UploadTransformer = {
 
 /**
  * Stands in for a stage that draws a watermark. It is listed before every Sharp instance, runs
- * only when a test sets `context.isWatermarkStageEnabled`, and records the size of each file.
+ * only when a test sets `context.isWatermarkStageEnabled`, and records the size of each file. When
+ * a test also sets `context.isWatermarkStageComplete`, it returns `complete`, so no later stage
+ * runs.
  */
 export const watermarkStage: UploadTransformer = {
   slug: 'watermark-stage',
   mimeTypes: ['image/*'],
   canTransform: ({ collectionSlug, req }) =>
     collectionSlug === variantMediaSlug && req.context?.isWatermarkStageEnabled === true,
-  transformFile: async ({ file, options }) => {
+  transformFile: async ({ file, options, req }) => {
     const { height, width } = await sharp(Buffer.from(await file.arrayBuffer())).metadata()
     recordedWatermarkRuns.push({ height, options, width })
 
-    return { status: 'continue' }
+    return req.context?.isWatermarkStageComplete === true
+      ? { file, status: 'complete' }
+      : { status: 'continue' }
   },
 }
 

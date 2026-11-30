@@ -4,8 +4,10 @@ import type { Document, PayloadRequest } from '../../types/index.js'
 import type { FileSource, UploadTransformer } from './types.js'
 
 import { TransformerContractError } from '../../errors/TransformerContractError.js'
+import { ValidationError } from '../../errors/ValidationError.js'
 import { deepCopyObject } from '../../utilities/deepCopyObject.js'
 import { getChangedTransformKeys } from '../transformState/getChangedTransformKeys.js'
+import { isClaimRequired } from '../transformState/transformKeyClaims.js'
 import { getNonJSONValueError } from '../transformState/transformStateInput.js'
 import { getTransformStateError } from '../transformState/validateTransformState.js'
 import { createFileSource } from './createFileSource.js'
@@ -19,7 +21,8 @@ import { createFileSource } from './createFileSource.js'
  * Each stage gets the same `doc` and changes it in place, so later stages and the caller see
  * earlier `_transforms` changes. A stage that changes any other field, changes a `_transforms` key
  * that another stage claims, or writes a `_transforms` value that is not valid, stops the pipeline
- * with a `TransformerContractError`. Returns the output file.
+ * with a `TransformerContractError`. On the main file, a stage that returns `complete` before a
+ * stage that applies a saved key fails with a `ValidationError`. Returns the output file.
  */
 export async function transformUploadFile({
   claims,
@@ -50,7 +53,7 @@ export async function transformUploadFile({
 }): Promise<File> {
   let currentFile = file
 
-  for (const transformer of pipeline) {
+  for (const [index, transformer] of pipeline.entries()) {
     if (typeof transformer.transformFile !== 'function') {
       continue
     }
@@ -88,11 +91,60 @@ export async function transformUploadFile({
     }
 
     if (result.status === 'complete') {
+      if (variantName === undefined) {
+        assertNoSkippedClaims({
+          claims,
+          collectionSlug,
+          completedTransformer: transformer,
+          req,
+          skippedTransformers: pipeline.slice(index + 1),
+          transforms: doc._transforms,
+        })
+      }
+
       return currentFile
     }
   }
 
   return currentFile
+}
+
+/**
+ * Planning counted the claims of every stage, so a saved key that a skipped stage claims would be
+ * saved although the file does not apply it. For example, a saved crop with an uncropped file.
+ *
+ * Only the main file is checked. Planning checks the saved keys against the main-file stages only,
+ * and a variant's owner decides whether main-file keys apply to its variants. So a stage that
+ * skips the rest of a variant's stages leaves no saved key unapplied.
+ */
+function assertNoSkippedClaims({
+  claims,
+  collectionSlug,
+  completedTransformer,
+  req,
+  skippedTransformers,
+  transforms,
+}: {
+  claims: ReadonlyMap<UploadTransformer, string[]>
+  collectionSlug: string
+  completedTransformer: UploadTransformer
+  req: PayloadRequest
+  /** The stages after the one that returned `complete`, which do not run. */
+  skippedTransformers: UploadTransformer[]
+  transforms: null | Record<string, unknown> | undefined
+}): void {
+  const errors = skippedTransformers.flatMap((skippedTransformer) =>
+    (claims.get(skippedTransformer) ?? [])
+      .filter((key) => isClaimRequired(key) && transforms?.[key] != null)
+      .map((key) => ({
+        message: `The "${completedTransformer.slug}" transformer returned complete, so the "${skippedTransformer.slug}" transformer, which applies this key, did not run.`,
+        path: `_transforms.${key}`,
+      })),
+  )
+
+  if (errors.length > 0) {
+    throw new ValidationError({ collection: collectionSlug, errors, req }, req.t)
+  }
 }
 
 /**

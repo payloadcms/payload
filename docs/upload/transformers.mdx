@@ -68,7 +68,7 @@ For both upload-time and request-time processing, Payload builds a fixed, ordere
 The result is a plan — a fixed list — computed before any transformer actually runs. Within each phase, every eligible transformer runs once, in the order it appears in `upload.transformers`, passing its result to the next:
 
 - **`continue`** — hand the (possibly-replaced) file/response to the next transformer in the pipeline. Returning `continue` without a replacement preserves the same object reference; nothing is copied.
-- **`complete`** — stop the pipeline here and use this result. No later transformer runs.
+- **`complete`** — stop the pipeline here and use this result. No later transformer runs. At upload, if a later stage claims a saved built-in key such as `crop`, a `complete` on the main file fails the upload with a validation error for `_transforms.<key>`, because that key would be saved but not applied. A `complete` on a variant does not.
 - **Throwing** — aborts the pipeline immediately. For dynamic requests, the error is logged and rethrown: an `APIError` keeps its own status, anything else becomes a `500`. For uploads, the error fails the upload with a `FileUploadError`, no document is committed, and no partial file is written. A `canTransform` that throws aborts planning the same way, before any stage runs.
 
 Payload only ever keeps the current accumulator, never a history of every stage's output.
