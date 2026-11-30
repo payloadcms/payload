@@ -1,3 +1,4 @@
+import { buildEditorState } from '@payloadcms/richtext-lexical'
 import { expect, test } from '@playwright/test'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -9,7 +10,7 @@ import { ensureCompilationIsDone } from '../../../__helpers/e2e/helpers.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
 import { TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
-import { lexicalAutosaveBlockSlug } from '../../slugs.js'
+import { lexicalAutosaveBlockSlug, uploads2Slug } from '../../slugs.js'
 import { LexicalHelpers } from '../utils.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -19,7 +20,7 @@ const dirname = path.resolve(currentFolder, '../../')
 let payload: PayloadTestSDK<Config>
 let serverURL: string
 
-const { beforeAll, beforeEach, describe } = test
+const { afterEach, beforeAll, beforeEach, describe } = test
 
 // Repro: when the parent collection has autosave enabled, every autosave
 // re-renders the outer richText, which unmounts/remounts the block decorator
@@ -70,5 +71,76 @@ describe('Lexical: nested richText loses focus on parent autosave', () => {
       return document.activeElement === editors[1]
     })
     expect(isNestedFocused).toBe(true)
+  })
+})
+
+describe('Lexical: upload inside an array inside a block', () => {
+  let docID: number | string
+  let uploadID: number | string
+
+  beforeAll(async ({ browser }, testInfo) => {
+    testInfo.setTimeout(TEST_TIMEOUT_LONG)
+    process.env.SEED_IN_CONFIG_ONINIT = 'false'
+    ;({ payload, serverURL } = await initPayloadE2ENoConfig<Config>({ dirname }))
+
+    const page = await browser.newPage()
+    await ensureCompilationIsDone({ page, serverURL })
+    await page.close()
+  })
+
+  beforeEach(async () => {
+    const upload = await payload.create({
+      collection: uploads2Slug,
+      data: {
+        caption: buildEditorState({ text: 'Upload caption' }),
+      },
+      filePath: path.resolve(dirname, './uploads/payload.png'),
+    })
+    uploadID = upload.id
+
+    const doc = await payload.create({
+      collection: lexicalAutosaveBlockSlug,
+      data: {},
+    })
+    docID = doc.id
+  })
+
+  afterEach(async () => {
+    await payload.delete({ id: docID, collection: lexicalAutosaveBlockSlug })
+    await payload.delete({ id: uploadID, collection: uploads2Slug })
+  })
+
+  test('should keep array rows when selecting an existing upload', async ({ page }) => {
+    const url = new AdminUrlUtil(serverURL, lexicalAutosaveBlockSlug)
+    const lexical = new LexicalHelpers(page)
+
+    await page.goto(url.edit(docID))
+    await lexical.editor.first().focus()
+    await lexical.slashCommand('blockwithuploadarray', true, 'Block With Upload Array')
+
+    const block = page.locator('.LexicalEditorTheme__block').first()
+    const rows = block.locator('.array-field__row')
+
+    await block.getByRole('button', { name: 'Add Item' }).click()
+    await expect(rows).toHaveCount(1)
+
+    await rows.first().getByRole('button', { name: 'Choose from existing' }).click()
+
+    const listDrawer = page.locator('dialog[id^=list-drawer_1_]').first()
+    const uploadInDrawer = listDrawer.getByText(/payload(?:-\d+)?\.png/).first()
+
+    await expect(uploadInDrawer).toBeVisible()
+    await expect(rows).toHaveCount(1)
+
+    await uploadInDrawer.click()
+    await expect(listDrawer).toBeHidden()
+
+    await expect(rows).toHaveCount(1)
+    await expect(rows.first().locator('.upload-relationship-details__filename')).toHaveText(
+      /payload(?:-\d+)?\.png/,
+    )
+
+    await block.getByRole('button', { name: 'Add Item' }).click()
+    await expect(rows).toHaveCount(2)
   })
 })

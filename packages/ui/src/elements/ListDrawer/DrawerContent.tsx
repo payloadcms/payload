@@ -204,8 +204,10 @@ export const ListDrawerContent: React.FC<ListDrawerProps> = ({
       selectedOption={selectedOption}
       setSelectedOption={setMySelectedOption}
     >
-      {ListView}
-      <DocumentDrawer onSave={onCreateNew} />
+      <React.Suspense fallback={<LoadingOverlay />}>
+        {ListView}
+        <DocumentDrawer onSave={onCreateNew} />
+      </React.Suspense>
     </ListDrawerContextProvider>
   )
 }

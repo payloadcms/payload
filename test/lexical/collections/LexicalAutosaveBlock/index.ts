@@ -2,7 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 
-import { lexicalAutosaveBlockSlug } from '../../slugs.js'
+import { lexicalAutosaveBlockSlug, uploads2Slug } from '../../slugs.js'
 
 export const LexicalAutosaveBlock: CollectionConfig = {
   slug: lexicalAutosaveBlockSlug,
@@ -28,6 +28,22 @@ export const LexicalAutosaveBlock: CollectionConfig = {
                     name: 'nestedRichText',
                     type: 'richText',
                     editor: lexicalEditor(),
+                  },
+                ],
+              },
+              {
+                slug: 'blockWithUploadArray',
+                fields: [
+                  {
+                    name: 'items',
+                    type: 'array',
+                    fields: [
+                      {
+                        name: 'image',
+                        type: 'upload',
+                        relationTo: uploads2Slug,
+                      },
+                    ],
                   },
                 ],
               },
