@@ -155,6 +155,43 @@ const parseSortItem = (item: string): { direction: SortDirection; property: stri
     ? { direction: 'desc', property: item.substring(1) }
     : { direction: 'asc', property: item }
 
+/**
+ * Whether every document holds a distinct value at `path`, so sorting by it is already a total order.
+ * Optional and localized unique fields get a sparse index (see `buildSchema`), so documents without a
+ * value tie. The path may only go through groups and named tabs. A relationship, upload, array or
+ * blocks field in between means many documents can share the value.
+ */
+const isUniqueSortPath = ({
+  fields,
+  path,
+}: {
+  fields: FlattenedField[]
+  path: string
+}): boolean => {
+  const segments = path.split('.')
+  let currentFields = fields
+
+  for (let i = 0; i < segments.length; i++) {
+    const field = currentFields.find((each) => each.name === segments[i])
+
+    if (!field || field.localized) {
+      return false
+    }
+
+    if (i === segments.length - 1) {
+      return Boolean(field.unique && 'required' in field && field.required)
+    }
+
+    if (field.type !== 'group' && field.type !== 'tab') {
+      return false
+    }
+
+    currentFields = field.flattenedFields
+  }
+
+  return false
+}
+
 export const buildSortParam = ({
   adapter,
   config,
@@ -179,10 +216,11 @@ export const buildSortParam = ({
   }
 
   // We use this flag to determine if the sort is unique or not to decide whether to add a fallback sort.
-  const isUniqueSort = sort.some((item) => {
-    const field = getFieldByPath({ fields, path: parseSortItem(item).property })
-    return field?.field?.unique
-  })
+  // Version collections are built without unique indexes, and everything under a localized parent is localized.
+  const isUniqueSort =
+    !versions &&
+    !parentIsLocalized &&
+    sort.some((item) => isUniqueSortPath({ fields, path: parseSortItem(item).property }))
 
   // In the case of Mongo, when sorting by a field that is not unique, the results are not guaranteed to be in the same order each time.
   // So we add a fallback sort to ensure that the results are always in the same order.
