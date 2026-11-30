@@ -6,6 +6,8 @@ import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import {
+  noLocalStorageStoredFiles,
+  readFramesVariantPng,
   recordedImageStageFileTypes,
   recordedImageStageOptions,
   recordedPosterOptions,
@@ -16,7 +18,11 @@ import {
   stageOwnerCanTransformCalls,
   svgStamp,
 } from './hookVariantFixtures.js'
-import { hookVariantMediaSlug, versionedHookVariantMediaSlug } from './shared.js'
+import {
+  hookVariantMediaSlug,
+  noLocalStorageHookVariantMediaSlug,
+  versionedHookVariantMediaSlug,
+} from './shared.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const videoPath = path.resolve(dirname, '../uploads/christmas-mariachi-in-guadalajara.mp4')
@@ -128,6 +134,34 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
 
     expect(doc.variants?.thumbnail?.filename).toEqual(expect.any(String))
     expect(doc.variants?.blurhash?.filename).toEqual(expect.any(String))
+  })
+
+  test('should give variants with the same size and different bytes different names when local storage is off', async ({
+    payload,
+  }) => {
+    const doc = await payload.create({
+      collection: noLocalStorageHookVariantMediaSlug,
+      data: {},
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    const frontFilename = doc.variants?.front?.filename
+    const backFilename = doc.variants?.back?.filename
+
+    expect(frontFilename).toBe('christmas-mariachi-in-guadalajara-1600x1600.png')
+    expect(backFilename).toEqual(expect.any(String))
+    expect(backFilename).not.toBe(frontFilename)
+
+    const frontBytes = Buffer.from(
+      await (await readFramesVariantPng({ variantName: 'front' })).arrayBuffer(),
+    )
+    const backBytes = Buffer.from(
+      await (await readFramesVariantPng({ variantName: 'back' })).arrayBuffer(),
+    )
+
+    expect(noLocalStorageStoredFiles.get(frontFilename as string)?.equals(frontBytes)).toBe(true)
+    expect(noLocalStorageStoredFiles.get(backFilename as string)?.equals(backBytes)).toBe(true)
   })
 
   test('should save a variant with no owner for the MIME type as null', async ({ payload }) => {

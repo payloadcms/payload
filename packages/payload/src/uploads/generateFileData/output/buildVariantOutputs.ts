@@ -7,7 +7,7 @@ import type { FileData, FileSizes, FileToSave } from '../../types.js'
 
 import { getFallbackExtension } from '../../getFileTypeFallback.js'
 import { getFileExtension, getSanitizedUploadFilename } from '../../getFileTypeIdentity.js'
-import { getUnplannedSafeFileName } from '../../getSafeFilename.js'
+import { getUnplannedFileName, getUnplannedSafeFileName } from '../../getSafeFilename.js'
 import { isProcessableImage } from '../../isProcessableImage.js'
 import { isRequestTimeFile } from '../../isRequestTimeFile.js'
 import { parseFilename } from '../../parseFilename.js'
@@ -123,20 +123,24 @@ export async function buildVariantOutputs({
             width: size.width,
           })
 
-    if (!disableLocalStorage || shouldStageCloudFiles) {
-      imageName = await getUnplannedSafeFileName({
-        // A size with the same bytes as a planned file can share that file's name.
-        canUseName: (name) =>
-          Boolean(plannedSizeBuffers.get(name)?.equals(sizeBuffer)) || !plannedNames.has(name),
-        collectionSlug: collection.slug,
-        desiredFilename: imageName,
-        excludeDocumentID,
-        prefix,
-        req,
-        staticPath: disableLocalStorage ? undefined : staticPath!,
-      })
-      plannedNames.add(imageName)
-    }
+    // A size with the same bytes as a planned file can share that file's name.
+    const canUseName = (name: string) =>
+      Boolean(plannedSizeBuffers.get(name)?.equals(sizeBuffer)) || !plannedNames.has(name)
+
+    imageName =
+      !disableLocalStorage || shouldStageCloudFiles
+        ? await getUnplannedSafeFileName({
+            canUseName,
+            collectionSlug: collection.slug,
+            desiredFilename: imageName,
+            excludeDocumentID,
+            prefix,
+            req,
+            staticPath: disableLocalStorage ? undefined : staticPath!,
+          })
+        : // Storage is not checked, but the files of this upload must still get different names.
+          getUnplannedFileName({ canUseName, desiredFilename: imageName })
+    plannedNames.add(imageName)
 
     variants[sizeName] = {
       ...replacedEntryFields,

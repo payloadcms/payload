@@ -96,6 +96,26 @@ export async function getSafeFileName({
   return modifiedFilename
 }
 
+/**
+ * Finds a name that `canUseName` accepts for this save, without looking in storage. Use it when
+ * storage is not checked, so that the files of one save still get different names.
+ */
+export function getUnplannedFileName({
+  canUseName,
+  desiredFilename,
+}: {
+  canUseName: (filename: string) => boolean
+  desiredFilename: string
+}): string {
+  let filename = desiredFilename
+
+  while (!canUseName(filename)) {
+    filename = incrementName(filename)
+  }
+
+  return filename
+}
+
 /** Finds a name that is free in storage and that `canUseName` accepts for this save. */
 export async function getUnplannedSafeFileName({
   canUseName,
