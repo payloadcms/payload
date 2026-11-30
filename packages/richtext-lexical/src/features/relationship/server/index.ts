@@ -7,7 +7,10 @@ import { filterEnabledRelationshipCollections } from '../shared/filterEnabledRel
 import { relationshipPopulationPromiseHOC } from './graphQLPopulationPromise.js'
 import { i18n } from './i18n.js'
 import { RelationshipServerNode } from './nodes/RelationshipNode.js'
-import { createRelationshipNodeJSONSchema } from './schema.js'
+import {
+  createRelationshipNodeJSONSchema,
+  createRelationshipNodeJSONSchemaHashKey,
+} from './schema.js'
 
 export type { RelationshipData, SerializedRelationshipNode } from './schema.js'
 
@@ -124,6 +127,7 @@ export const RelationshipFeature = createServerFeature<
             ],
           },
           jsonSchema: createRelationshipNodeJSONSchema(props),
+          jsonSchemaHashKey: createRelationshipNodeJSONSchemaHashKey(props),
           node: RelationshipServerNode,
           validations: [
             ({

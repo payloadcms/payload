@@ -139,24 +139,24 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_FE65E5AC".
+ * via the `definition` "LexicalNodes_FFC6F2F1".
  */
-export type LexicalNodes_FE65E5AC =
+export type LexicalNodes_FFC6F2F1 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_FE65E5AC>
+  | SerializedParagraphNode<LexicalNodes_FFC6F2F1>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_FE65E5AC>
+  | SerializedHeadingNode<LexicalNodes_FFC6F2F1>
   | SerializedUploadNode<'draft-with-upload'>
   | SerializedUploadNode<'draft-with-upload-cloud-storage'>
   | SerializedUploadNode<'media', LexicalUploadFields_1AB4670B>
   | SerializedUploadNode<'media2'>
-  | SerializedQuoteNode<LexicalNodes_FE65E5AC>
-  | SerializedListNode<LexicalNodes_FE65E5AC>
-  | SerializedListItemNode<LexicalNodes_FE65E5AC>
-  | SerializedAutoLinkNode<LexicalNodes_FE65E5AC, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_FE65E5AC, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_FFC6F2F1>
+  | SerializedListNode<LexicalNodes_FFC6F2F1>
+  | SerializedListItemNode<LexicalNodes_FFC6F2F1>
+  | SerializedAutoLinkNode<LexicalNodes_FFC6F2F1, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_FFC6F2F1, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'disable-publish'
       | 'posts'
@@ -192,13 +192,13 @@ export type LexicalNodes_FE65E5AC =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_1FAC9198".
+ * via the `definition` "LexicalNodes_A1E1948E".
  */
-export type LexicalNodes_1FAC9198 =
+export type LexicalNodes_A1E1948E =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_1FAC9198>
+  | SerializedParagraphNode<LexicalNodes_A1E1948E>
   | SerializedRelationshipNode<
       | 'disable-publish'
       | 'posts'
@@ -590,7 +590,7 @@ export interface AutosavePost {
   title: string;
   relationship?: (string | null) | Post;
   computedTitle?: string | null;
-  richText?: LexicalRichText<LexicalNodes_FE65E5AC> | null;
+  richText?: LexicalRichText<LexicalNodes_FFC6F2F1> | null;
   json?:
     | {
         [k: string]: unknown;
@@ -1223,9 +1223,9 @@ export interface Diff {
     | null;
   zeroDepthRelationship?: (string | null) | User;
   constrainedRelationship?: (string | null) | Text;
-  richtext?: LexicalRichText<LexicalNodes_FE65E5AC> | null;
-  richtextWithConstrainedRelationship?: LexicalRichText<LexicalNodes_1FAC9198> | null;
-  richtextWithCustomDiff?: LexicalRichText<LexicalNodes_FE65E5AC> | null;
+  richtext?: LexicalRichText<LexicalNodes_FFC6F2F1> | null;
+  richtextWithConstrainedRelationship?: LexicalRichText<LexicalNodes_A1E1948E> | null;
+  richtextWithCustomDiff?: LexicalRichText<LexicalNodes_FFC6F2F1> | null;
   textInRow?: string | null;
   textCannotRead?: string | null;
   select?: ('option1' | 'option2') | null;

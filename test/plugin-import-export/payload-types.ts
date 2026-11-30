@@ -140,15 +140,15 @@ export type UploadTransforms = {
 } | null;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_59905BD7".
+ * via the `definition` "LexicalNodes_FFC6F2F1".
  */
-export type LexicalNodes_59905BD7 =
+export type LexicalNodes_FFC6F2F1 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_59905BD7>
+  | SerializedParagraphNode<LexicalNodes_FFC6F2F1>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_59905BD7>
+  | SerializedHeadingNode<LexicalNodes_FFC6F2F1>
   | SerializedUploadNode<'media', LexicalUploadFields_1AB4670B>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'posts-export'>
@@ -167,11 +167,11 @@ export type LexicalNodes_59905BD7 =
   | SerializedUploadNode<'posts-with-hooks-jobs-import'>
   | SerializedUploadNode<'posts-with-field-hooks-import'>
   | SerializedUploadNode<'posts-with-column-map-import'>
-  | SerializedQuoteNode<LexicalNodes_59905BD7>
-  | SerializedListNode<LexicalNodes_59905BD7>
-  | SerializedListItemNode<LexicalNodes_59905BD7>
-  | SerializedAutoLinkNode<LexicalNodes_59905BD7, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_59905BD7, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_FFC6F2F1>
+  | SerializedListNode<LexicalNodes_FFC6F2F1>
+  | SerializedListItemNode<LexicalNodes_FFC6F2F1>
+  | SerializedAutoLinkNode<LexicalNodes_FFC6F2F1, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_FFC6F2F1, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'users'
       | 'pages'
@@ -434,7 +434,7 @@ export interface Page {
     | number
     | boolean
     | null;
-  richTextField?: LexicalRichText<LexicalNodes_59905BD7> | null;
+  richTextField?: LexicalRichText<LexicalNodes_FFC6F2F1> | null;
   relationship?: (string | null) | User;
   excerpt?: string | null;
   /**
@@ -510,7 +510,7 @@ export interface Hero {
  * via the `definition` "Content".
  */
 export interface Content {
-  richText?: LexicalRichText<LexicalNodes_59905BD7> | null;
+  richText?: LexicalRichText<LexicalNodes_FFC6F2F1> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'content';
@@ -523,7 +523,7 @@ export interface FaqSection {
   faqs?:
     | {
         question?: string | null;
-        answer?: LexicalRichText<LexicalNodes_59905BD7> | null;
+        answer?: LexicalRichText<LexicalNodes_FFC6F2F1> | null;
         id?: string | null;
       }[]
     | null;
@@ -538,7 +538,7 @@ export interface FaqSection {
 export interface Post {
   id: string;
   title: string;
-  content?: LexicalRichText<LexicalNodes_59905BD7> | null;
+  content?: LexicalRichText<LexicalNodes_FFC6F2F1> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -598,7 +598,7 @@ export interface Media {
 export interface PostsExportsOnly {
   id: string;
   title: string;
-  content?: LexicalRichText<LexicalNodes_59905BD7> | null;
+  content?: LexicalRichText<LexicalNodes_FFC6F2F1> | null;
   disabledForImportExport?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -619,7 +619,7 @@ export interface PostsExportsOnly {
 export interface PostsImportsOnly {
   id: string;
   title: string;
-  content?: LexicalRichText<LexicalNodes_59905BD7> | null;
+  content?: LexicalRichText<LexicalNodes_FFC6F2F1> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -639,7 +639,7 @@ export interface PostsImportsOnly {
 export interface PostsNoJobsQueue {
   id: string;
   title: string;
-  content?: LexicalRichText<LexicalNodes_59905BD7> | null;
+  content?: LexicalRichText<LexicalNodes_FFC6F2F1> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;

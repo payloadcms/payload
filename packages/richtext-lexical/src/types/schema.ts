@@ -17,7 +17,8 @@ import {
 import { elementNodeSchema } from './jsonSchemaHelpers.js'
 
 /**
- * The node-union name is a hash of its own schema (so identical editors dedupe).
+ * The node-union name is a hash of its own schema (so identical editors dedupe), using the
+ * `jsonSchemaHashKey` of nodes that provide one instead of their schema.
  * Since the schema references the union name, we use a placeholder during build
  * and substitute the real hash once everything's assembled. Features can derive
  * sibling names (e.g. `LexicalLinkFields_<hash>`) using the bare hash placeholder.
@@ -60,16 +61,29 @@ export const getFieldToJSONSchema: (args: {
       variant,
     }
 
-    const nodeSchemas: JSONSchema4[] = [
-      // Add built-in node schemas
+    const builtInNodeSchemas: JSONSchema4[] = [
       textNodeJSONSchema(nodeJsonSchemaArgs),
       tabNodeJSONSchema(nodeJsonSchemaArgs),
       lineBreakNodeJSONSchema(nodeJsonSchemaArgs),
       paragraphNodeJSONSchema(nodeJsonSchemaArgs),
-      // Add feature node schemas
-      ...editorConfig.features.nodes
-        .filter((node) => node.jsonSchema)
-        .map((node) => node.jsonSchema!(nodeJsonSchemaArgs)),
+    ]
+    const featureNodes = editorConfig.features.nodes.filter((node) => node.jsonSchema)
+    const featureNodeSchemas = featureNodes.map((node) => node.jsonSchema!(nodeJsonSchemaArgs))
+    const nodeSchemas: JSONSchema4[] = [...builtInNodeSchemas, ...featureNodeSchemas]
+
+    // Relationship and upload nodes list every eligible collection unless filtered, so they're
+    // hashed by their filter to keep the name when collections are added. The node type keeps two
+    // nodes with equal keys apart.
+    const nodeHashInputs: unknown[] = [
+      ...builtInNodeSchemas,
+      ...featureNodes.map((node, index) =>
+        node.jsonSchemaHashKey
+          ? {
+              type: 'with' in node.node ? node.node.replace.getType() : node.node.getType(),
+              hashKey: node.jsonSchemaHashKey(nodeJsonSchemaArgs),
+            }
+          : featureNodeSchemas[index],
+      ),
     ]
     const rootSchemaWithPlaceholder = rootNodeJSONSchema(nodeJsonSchemaArgs)
 
@@ -88,9 +102,11 @@ export const getFieldToJSONSchema: (args: {
       .filter(([key]) => key.includes(NODE_UNION_HASH_PLACEHOLDER))
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
 
-    const hashInput = pendingDefinitions.length
-      ? JSON.stringify({ definitions: pendingDefinitions, oneOf: nodeSchemas })
-      : nodeUnionJson
+    const hashInput = JSON.stringify(
+      pendingDefinitions.length
+        ? { definitions: pendingDefinitions, oneOf: nodeHashInputs }
+        : { oneOf: nodeHashInputs },
+    )
 
     const hash = createHash('sha256').update(hashInput).digest('hex').slice(0, 8).toUpperCase()
 

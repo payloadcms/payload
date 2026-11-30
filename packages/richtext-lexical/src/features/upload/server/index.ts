@@ -12,7 +12,7 @@ import { uploadPopulationPromiseHOC } from './graphQLPopulationPromise.js'
 import { i18n } from './i18n.js'
 import { PAYLOAD_UPLOAD } from './markdownTransformer.js'
 import { UploadServerNode } from './nodes/UploadNode.js'
-import { createUploadNodeJSONSchema } from './schema.js'
+import { createUploadNodeJSONSchema, createUploadNodeJSONSchemaHashKey } from './schema.js'
 import { uploadValidation } from './validate.js'
 
 export type { Internal_UploadData, SerializedUploadNode, UploadData } from './schema.js'
@@ -208,6 +208,7 @@ export const UploadFeature = createServerFeature<
             ],
           },
           jsonSchema: createUploadNodeJSONSchema(props),
+          jsonSchemaHashKey: createUploadNodeJSONSchemaHashKey(props),
           node: UploadServerNode,
           validations: [uploadValidation(props)],
         }),

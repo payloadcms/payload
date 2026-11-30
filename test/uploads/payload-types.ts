@@ -139,15 +139,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_7CBEE868".
+ * via the `definition` "LexicalNodes_FFC6F2F1".
  */
-export type LexicalNodes_7CBEE868 =
+export type LexicalNodes_FFC6F2F1 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_7CBEE868>
+  | SerializedParagraphNode<LexicalNodes_FFC6F2F1>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_7CBEE868>
+  | SerializedHeadingNode<LexicalNodes_FFC6F2F1>
   | SerializedUploadNode<'gif-resize'>
   | SerializedUploadNode<'filename-compound-index'>
   | SerializedUploadNode<'no-image-sizes'>
@@ -207,11 +207,11 @@ export type LexicalNodes_7CBEE868 =
   | SerializedUploadNode<'prefix-media'>
   | SerializedUploadNode<'file-access-media'>
   | SerializedUploadNode<'media-with-fields'>
-  | SerializedQuoteNode<LexicalNodes_7CBEE868>
-  | SerializedListNode<LexicalNodes_7CBEE868>
-  | SerializedListItemNode<LexicalNodes_7CBEE868>
-  | SerializedAutoLinkNode<LexicalNodes_7CBEE868, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_7CBEE868, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_FFC6F2F1>
+  | SerializedListNode<LexicalNodes_FFC6F2F1>
+  | SerializedListItemNode<LexicalNodes_FFC6F2F1>
+  | SerializedAutoLinkNode<LexicalNodes_FFC6F2F1, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_FFC6F2F1, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'relation'
       | 'audio'
@@ -821,7 +821,7 @@ export interface Uploads1 {
   singleUpload?: (string | null) | Uploads2;
   hasManyThumbnailUpload?: (string | AdminThumbnailSize)[] | null;
   singleThumbnailUpload?: (string | null) | AdminThumbnailSize;
-  richText?: LexicalRichText<LexicalNodes_7CBEE868> | null;
+  richText?: LexicalRichText<LexicalNodes_FFC6F2F1> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;

@@ -139,21 +139,21 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_EFCC9EC0".
+ * via the `definition` "LexicalNodes_FFC6F2F1".
  */
-export type LexicalNodes_EFCC9EC0 =
+export type LexicalNodes_FFC6F2F1 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_EFCC9EC0>
+  | SerializedParagraphNode<LexicalNodes_FFC6F2F1>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_EFCC9EC0>
+  | SerializedHeadingNode<LexicalNodes_FFC6F2F1>
   | SerializedUploadNode<'media', LexicalUploadFields_1AB4670B>
-  | SerializedQuoteNode<LexicalNodes_EFCC9EC0>
-  | SerializedListNode<LexicalNodes_EFCC9EC0>
-  | SerializedListItemNode<LexicalNodes_EFCC9EC0>
-  | SerializedAutoLinkNode<LexicalNodes_EFCC9EC0, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_EFCC9EC0, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_FFC6F2F1>
+  | SerializedListNode<LexicalNodes_FFC6F2F1>
+  | SerializedListItemNode<LexicalNodes_FFC6F2F1>
+  | SerializedAutoLinkNode<LexicalNodes_FFC6F2F1, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_FFC6F2F1, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'users'
       | 'pages'
@@ -326,7 +326,7 @@ export interface Page {
 export interface Media {
   id: string;
   media?: (string | null) | Media;
-  richText?: LexicalRichText<LexicalNodes_EFCC9EC0> | null;
+  richText?: LexicalRichText<LexicalNodes_FFC6F2F1> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
