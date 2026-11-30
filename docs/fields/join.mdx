@@ -240,6 +240,8 @@ The following query options are supported:
 
 These can be applied to the Local API, GraphQL, and REST API.
 
+For polymorphic joins queried with `draft: true`, draft-enabled targets use their latest draft's relationships and sort values. Targets without drafts use their current documents. MongoDB's fallback reader also resolves localized draft relationships in the requested locale. For example, `joins: { documents: { sort: 'createdAt', limit: 1 } }` returns the oldest matching document when reading drafts.
+
 ### Local API
 
 By adding `joins` to the Local API you can customize the request for each join field by the `name` of the field.

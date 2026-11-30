@@ -186,9 +186,7 @@ export async function resolveJoins({
       if (effectiveLocale && typeof localizationConfig === 'object' && localizationConfig) {
         const pathSegments = joinDef.field.on.split('.')
         const transformedSegments: string[] = []
-        const fields = readLatestChildVersion
-          ? buildVersionCollectionFields(adapter.payload.config, targetConfig, true)
-          : targetConfig.flattenedFields
+        const fields = targetConfig.flattenedFields
 
         for (let i = 0; i < pathSegments.length; i++) {
           const segment = pathSegments[i]!
@@ -275,9 +273,19 @@ export async function resolveJoins({
         sort: Object.fromEntries(
           Object.entries(sort).map(([path, direction]) => {
             const documentIDPath = readLatestChildVersion ? 'parent' : '_id'
-            const documentPath = readLatestChildVersion ? path.replace(/^version\./, '') : path
+            const documentPath = readLatestChildVersion
+              ? path.startsWith('version.')
+                ? path.replace(/^version\./, '')
+                : `__joinMetadata.${path}`
+              : path
 
-            return [path === documentIDPath ? 'id' : documentPath, direction]
+            // MongoDB's ID alias must also resolve after flattening a version row.
+            return [
+              path === documentIDPath || path === '_id' || documentPath === '_id'
+                ? 'id'
+                : documentPath,
+              direction,
+            ]
           }),
         ),
       }
@@ -347,6 +355,8 @@ export async function resolveJoins({
             ...(readLatestChildVersion ? (result.version as Record<string, unknown>) : result),
             id: result.id,
             __joinData: joinData,
+            // Keep version metadata separate from the document timestamps used by explicit sorts.
+            __joinMetadata: readLatestChildVersion ? { createdAt: result.createdAt } : undefined,
           })
         }
       }
