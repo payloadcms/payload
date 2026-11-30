@@ -1068,6 +1068,26 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         expect(diceRoll.inputSchema.properties.sides).toBeDefined()
         expect(diceRoll.inputSchema.properties.sides.minimum).toBe(2)
         expect(diceRoll.inputSchema.properties.sides.maximum).toBe(1000)
+        expect(diceRoll.outputSchema).toBeUndefined()
+        const scoredRoll = toolsByName['scoredRoll']
+        expect(scoredRoll).toBeDefined()
+        expect(scoredRoll.outputSchema.type).toBe('object')
+        expect(scoredRoll.outputSchema.properties.result).toBeDefined()
+        expect(scoredRoll.outputSchema.properties.sides).toBeDefined()
+        expect(scoredRoll.outputSchema.required).toEqual(
+          expect.arrayContaining(['result', 'sides']),
+        )
+        // The advertised schema is the side the server validates, where `z.object` allows extra keys
+        expect(scoredRoll.outputSchema.additionalProperties).toBeUndefined()
+        // Built-in tools only declare output schemas when their result has a fixed shape
+        expect(toolsByName['findDocuments'].outputSchema).toBeUndefined()
+        expect(toolsByName['getCollectionSchema'].outputSchema.required).toEqual(
+          expect.arrayContaining(['schema', 'slug', 'upload']),
+        )
+        expect(toolsByName['getGlobalSchema'].outputSchema.required).toEqual(
+          expect.arrayContaining(['schema', 'slug']),
+        )
+        expect(toolsByName['getUploadInstructions'].outputSchema.required).toEqual(['instructions'])
       })
       it('should return config info', async ({ mcp, getApiKey }) => {
         const apiKey = await getApiKey()
@@ -1357,6 +1377,40 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         expect(roll?.result).toBeDefined()
         // @ts-expect-error - doc.user is a string | User
         expect(roll?.user?.id).toBe(userId)
+      })
+      it('should return structuredContent changed by overrides and hooks', async ({
+        mcp,
+        getApiKey,
+      }) => {
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+        // The SDK client validates structuredContent only for tools it has listed
+        await client.listTools()
+        const callResponse = await client.callTool({
+          arguments: {
+            sides: 6,
+          },
+          name: 'scoredRoll',
+        })
+        expect(callResponse.isError).not.toBe(true)
+        expect(getToolText(callResponse)).toBe('hook replaced the text')
+        // The SDK client validates against the advertised schema, which must allow the extra key
+        expect(callResponse.structuredContent).toEqual({ result: 1, rolledBy: 'hook', sides: 1 })
+      })
+      it('should fail output validation when overrides drop structuredContent', async ({
+        mcp,
+        getApiKey,
+      }) => {
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+        const callResponse = await client.callTool({
+          arguments: {
+            sides: 3,
+          },
+          name: 'scoredRoll',
+        })
+        expect(callResponse.isError).toBe(true)
+        expect(getToolText(callResponse)).toContain('Output validation error')
       })
     })
     test.describe('Collections', () => {
@@ -3409,6 +3463,37 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         expect(deniedUpdateSchema.properties?.title).toBeDefined()
         expect(deniedUpdateSchema.required).toContain('title')
       })
+      it('getCollectionSchema: should list writable fields when update access returns a query', async ({
+        getApiKey,
+        mcp,
+        payload,
+      }) => {
+        const pagesConfig = payload.collections.pages.config
+        const originalUpdateAccess = pagesConfig.access.update
+        // Row-level access, such as a multi-tenant rule: update is allowed on some documents only.
+        pagesConfig.access.update = () => ({ title: { exists: true } })
+        onTestFinished(() => {
+          pagesConfig.access.update = originalUpdateAccess
+        })
+        const apiKey = await getApiKey({
+          collections: {
+            pages: {
+              create: false,
+            },
+          },
+        })
+        const client = await mcp.connect(apiKey)
+        const response = await client.callTool({
+          arguments: {
+            slug: 'pages',
+          },
+          name: 'getCollectionSchema',
+        })
+        expect(response.isError).not.toBe(true)
+        const schema = getToolDoc<JsonSchemaType>(response)
+        expect(schema.properties?.title).toBeDefined()
+        expect(schema).toHaveProperty('properties.layout.items.oneOf.0.properties.heading')
+      })
       it('getCollectionSchema: should reject when Payload access denies all write operations', async ({
         mcp,
         getApiKey,
@@ -4597,7 +4682,7 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
 
     test('should sign MCP clients in through the admin login', async ({ payload, restClient }) => {
       enableOAuth(payload, { type: 'builtin' })
-      let authorizationURL: URL | undefined
+      let authorizationURL: undefined | URL
       let clientInformation: Awaited<ReturnType<OAuthClientProvider['clientInformation']>>
       let codeVerifier = ''
       let tokens: Awaited<ReturnType<OAuthClientProvider['tokens']>>

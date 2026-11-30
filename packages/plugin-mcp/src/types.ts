@@ -31,7 +31,7 @@ export type { MCPCollectionAuthToolName, MCPCollectionBuiltinName, MCPGlobalBuil
 export type { JsonSchemaType, StandardSchemaWithJSON, ToolAnnotations }
 
 /**
- * What a tool's `input` (or a prompt's `argsSchema`) can be — either a raw
+ * What a tool's `input` or `output` (or a prompt's `argsSchema`) can be — either a raw
  * JSON Schema 2020-12 literal, or a Standard Schema instance (Zod, Valibot, …).
  * Raw schemas may omit `$schema`; when present it must declare the 2020-12 dialect.
  */
@@ -110,6 +110,12 @@ export type Tool<TSchema extends ToolInputSchema | undefined = ToolInputSchema |
   handler: (args: ToolHandlerArgs<TSchema>) => MaybePromise<MCPToolResponse>
   input?: TSchema
   /**
+   * Schema for the handler's `structuredContent`, advertised as the MCP `outputSchema`.
+   * Accepts the same values as `input`. `overrideResponse` and `hooks.afterToolCall` must
+   * return `structuredContent` that matches it, or the call fails output validation.
+   */
+  output?: ToolInputSchema
+  /**
    * Override the return value of the tool handler
    */
   overrideResponse?: MCPResponseOverride
@@ -127,7 +133,7 @@ export type CollectionTool<
   access?: (args: CollectionMCPAccessArgs) => MaybePromise<boolean>
   handler: (args: CollectionToolHandlerArgs<TSchema>) => MaybePromise<MCPToolResponse>
   input?: TSchema
-} & Pick<Tool, 'annotations' | 'description' | 'overrideResponse'>
+} & Pick<Tool, 'annotations' | 'description' | 'output' | 'overrideResponse'>
 
 export type GlobalTool<TSchema extends ToolInputSchema | undefined = ToolInputSchema | undefined> =
   {
@@ -140,7 +146,7 @@ export type GlobalTool<TSchema extends ToolInputSchema | undefined = ToolInputSc
     access?: (args: GlobalMCPAccessArgs) => MaybePromise<boolean>
     handler: (args: GlobalToolHandlerArgs<TSchema>) => MaybePromise<MCPToolResponse>
     input?: TSchema
-  } & Pick<Tool, 'annotations' | 'description' | 'overrideResponse'>
+  } & Pick<Tool, 'annotations' | 'description' | 'output' | 'overrideResponse'>
 
 /**
  * Configures (or disables) a built-in tool without replacing it.
