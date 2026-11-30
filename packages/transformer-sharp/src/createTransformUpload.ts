@@ -37,7 +37,7 @@ export function createTransformUpload({
   collections: Partial<Record<string, SharpCollectionConfig>>
   sharpDependency: SharpDependency
 }): NonNullable<UploadTransformerInternal['transformUpload']> {
-  return async function transformUpload({ collectionSlug, cropSize, file, req, transform }) {
+  return async function transformUpload({ collectionSlug, file, req, transform }) {
     const collectionUpload = collections[collectionSlug] ?? {}
 
     const fileSupportsResize = canResizeImage(file.type)
@@ -59,7 +59,6 @@ export function createTransformUpload({
       fieldPath: 'filename',
       options: {
         collectionUpload,
-        cropSize,
         kind: 'main',
         originalDimensions,
       } satisfies SharpUploadTaskOptions,

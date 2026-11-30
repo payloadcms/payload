@@ -136,11 +136,9 @@ describe('createTransformFile', () => {
   describe('main crop', () => {
     const cropMain = async ({
       crop,
-      cropSize,
       image,
     }: {
       crop?: { height: number; width: number; x: number; y: number }
-      cropSize?: { height: number; width: number }
       image: Buffer
     }) => {
       const transformFile = createTransformFile({ sharpDependency: sharp })
@@ -150,7 +148,6 @@ describe('createTransformFile', () => {
         file: new File([image], 'photo.png', { type: 'image/png' }),
         options: {
           collectionUpload: {},
-          cropSize,
           kind: 'main',
           originalDimensions: { height: 10, width: 100 },
         } satisfies SharpUploadTaskOptions,
@@ -179,28 +176,6 @@ describe('createTransformFile', () => {
 
       const raw = await cropped.raw().toBuffer({ resolveWithObject: true })
       expect(sampleRawPixel({ ...raw, x: 0, y: 0 })).toEqual({ b: 255, g: 0, r: 0 })
-    })
-
-    it('should keep a crop inside the image when the request crop size is larger than the saved crop', async () => {
-      // The request's `widthInPixels` is 70, and 31 + 70 would pass the right edge of a 100px image.
-      const cropped = await cropMain({
-        crop: { height: 10, width: 69, x: 31, y: 0 },
-        cropSize: { height: 10, width: 70 },
-        image: await makeImageBuffer({ height: 10, width: 100 }),
-      })
-
-      expect((await cropped.metadata()).width).toBe(70)
-    })
-
-    it('should extract the request crop size from the top-left corner when no crop is saved', async () => {
-      // A full-image selection saves no crop, but the request can still send a smaller
-      // `widthInPixels`/`heightInPixels` to extract.
-      const cropped = await cropMain({
-        cropSize: { height: 5, width: 20 },
-        image: await makeImageBuffer({ height: 10, width: 100 }),
-      })
-
-      expect(await cropped.metadata()).toMatchObject({ height: 5, width: 20 })
     })
   })
 
