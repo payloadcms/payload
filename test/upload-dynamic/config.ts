@@ -12,6 +12,7 @@ import { VersionedCloudMedia } from './collections/VersionedCloudMedia.js'
 import { VersionedDynamicMedia } from './collections/VersionedDynamicMedia.js'
 import { publicCloudMediaSlug, versionedCloudMediaSlug } from './shared.js'
 import {
+  declinedArchiveTransformer,
   requestCropTransformer,
   uploadBridgeTransformer,
   uploadCropTransformer,
@@ -53,7 +54,12 @@ export default buildConfigWithDefaults({
       outputFile: path.resolve(dirname, 'payload-types.ts'),
     },
     upload: {
-      transformers: [uploadCropTransformer, uploadBridgeTransformer, requestCropTransformer],
+      transformers: [
+        uploadCropTransformer,
+        uploadBridgeTransformer,
+        requestCropTransformer,
+        declinedArchiveTransformer,
+      ],
     },
   },
   seed: async (payload) => {

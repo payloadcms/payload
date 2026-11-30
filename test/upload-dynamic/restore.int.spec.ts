@@ -268,6 +268,74 @@ test.suite('Restore request-time files', { config: './config.ts' }, () => {
     }
   })
 
+  test('should fail with 400 when a request-time variant of the version has no owner for its MIME type', async ({
+    payload,
+  }) => {
+    const { created, selected } = await prepareHistory({ payload })
+    const upload = payload.collections[versionedDynamicMediaSlug].config.upload
+    const { variantOwners } = upload
+    const docBefore = await payload.db.findOne({
+      collection: versionedDynamicMediaSlug,
+      where: { id: { equals: created.id } },
+    })
+
+    expect(selected.version.variants?.card?._stored).toBe(false)
+
+    // `card` is still declared, but its owner now makes variants only for videos.
+    upload.variantOwners = variantOwners?.map((owner) => ({ ...owner, mimeTypes: ['video/*'] }))
+
+    try {
+      await expect(
+        payload.restoreVersion({
+          id: String(selected.id),
+          collection: versionedDynamicMediaSlug,
+          overrideAccess: true,
+        }),
+      ).rejects.toMatchObject({
+        message: 'No compatible transformer can restore the configured file variants.',
+        status: 400,
+      })
+      expect(
+        await payload.db.findOne({
+          collection: versionedDynamicMediaSlug,
+          where: { id: { equals: created.id } },
+        }),
+      ).toEqual(docBefore)
+    } finally {
+      upload.variantOwners = variantOwners
+    }
+  })
+
+  test('should restore a request-time variant its owner can build when another owner cannot build its own variant', async ({
+    payload,
+  }) => {
+    const { selected } = await prepareMixedHistory({ payload })
+    const upload = payload.collections[versionedDynamicMediaSlug].config.upload
+    const { variantOwners } = upload
+
+    expect(selected.version.variants?.archive?.filename).toBeFalsy()
+
+    // `declined-archive` now owns `archive` for images, but declines to build it at request time.
+    upload.variantOwners = variantOwners?.map((owner) =>
+      owner.slug === 'declined-archive' ? { ...owner, mimeTypes: ['image/*'] } : owner,
+    )
+
+    try {
+      const restored = await payload.restoreVersion({
+        id: String(selected.id),
+        collection: versionedDynamicMediaSlug,
+        overrideAccess: true,
+      })
+
+      expect(restored.variants?.card).toMatchObject({ _stored: false })
+      expect(restored.variants?.card?.filename).toBeTruthy()
+      expect(restored.variants?.archive?.filename).toBeFalsy()
+      expect(sourceReadCalls).toHaveLength(0)
+    } finally {
+      upload.variantOwners = variantOwners
+    }
+  })
+
   test('should reconcile virtual variants with the current size declarations', async ({
     payload,
   }) => {
