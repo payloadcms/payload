@@ -223,6 +223,9 @@ importers:
       slash:
         specifier: 3.0.0
         version: 3.0.0
+      srvx:
+        specifier: 0.11.22
+        version: 0.11.22
       stylelint:
         specifier: ^16.12.0
         version: 16.26.1(@typescript/typescript6@6.0.2)(supports-color@10.2.2)
