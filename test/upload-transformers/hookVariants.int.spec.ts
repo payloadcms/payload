@@ -9,6 +9,7 @@ import {
   recordedImageStageFileTypes,
   recordedImageStageOptions,
   recordedPosterOptions,
+  recordedPosterSignals,
   recordedSvgThumbnailReads,
   recordedVideoOnlyStageFileTypes,
   resetHookVariantRecords,
@@ -442,6 +443,21 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
 
     await expect(result).rejects.toThrow(TransformerContractError)
     await expect(result).rejects.toThrow(/"poster".*"thumbnail"/)
+  })
+
+  test("should pass the request's signal to the hook", async ({ payload }) => {
+    const controller = new AbortController()
+
+    await payload.create({
+      collection: hookVariantMediaSlug,
+      data: {},
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+      req: { signal: controller.signal },
+    })
+
+    expect(recordedPosterSignals).toHaveLength(1)
+    expect(recordedPosterSignals[0]).toBe(controller.signal)
   })
 
   test('should restore the hook variant file of an earlier version', async ({ payload }) => {
