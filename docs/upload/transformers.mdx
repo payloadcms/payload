@@ -201,6 +201,7 @@ transformFile: (args: {
   originalSource: FileSource
   req: PayloadRequest
   source: FileSource
+  variantName?: string
 }) =>
   Promise<
     { file?: File; status: 'continue' } | { file: File; status: 'complete' }
@@ -209,13 +210,14 @@ transformFile: (args: {
 
 `transformFile` is a one-file-in, one-file-out primitive — it never writes to storage itself. Payload's upload pipeline calls every eligible transformer's `transformFile` in declaration order, threading the result of one into the next, then persists whatever the pipeline produces. `options` is what this stage's `canTransform` returned as `options`, or `undefined`. Inside Sharp's processing, a stage that returned no `options` gets Sharp's task object (see the note below).
 
-| Argument         | Description                                                                                                                                                                                                                                                                              |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `source`         | The current pipeline file as a [`FileSource`](#the-filesource-type): the upload, or the file the previous stage returned.                                                                                                                                                                |
-| `file`           | The same file as `source`, as a `File`.                                                                                                                                                                                                                                                  |
-| `originalSource` | The retained original file, before any transformer changed it. On a re-crop, this is the stored original, not the cropped file. In a run on a variant that a [`transformVariant`](#the-transformvariant-capability-uploads-experimental) hook made, this is still the upload's original. |
-| `doc`            | The working copy of the document. See [Changing the document](#changing-the-document).                                                                                                                                                                                                   |
-| `originalDoc`    | A frozen snapshot of the document, taken before the pipeline runs. It never changes. This is not the hooks `originalDoc`: on an update, it already includes the incoming data.                                                                                                           |
+| Argument         | Description                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source`         | The current pipeline file as a [`FileSource`](#the-filesource-type): the upload, or the file the previous stage returned.                                                                                                                                                                                                                                              |
+| `file`           | The same file as `source`, as a `File`.                                                                                                                                                                                                                                                                                                                                |
+| `originalSource` | The retained original file, before any transformer changed it. On a re-crop, this is the stored original, not the cropped file. In a run on a variant that a [`transformVariant`](#the-transformvariant-capability-uploads-experimental) hook made, this is still the upload's original.                                                                               |
+| `doc`            | The working copy of the document. See [Changing the document](#changing-the-document).                                                                                                                                                                                                                                                                                 |
+| `originalDoc`    | A frozen snapshot of the document, taken before the pipeline runs. It never changes. This is not the hooks `originalDoc`: on an update, it already includes the incoming data.                                                                                                                                                                                         |
+| `variantName`    | The variant this run finishes, when the stage runs on a variant that its owner made with [`transformVariant`](#the-transformvariant-capability-uploads-experimental). `undefined` for the main file. Each owner applies main-file keys such as `crop` to its own variants, so a stage that applies them can return `{ status: 'continue' }` when `variantName` is set. |
 
 ### Changing the document
 

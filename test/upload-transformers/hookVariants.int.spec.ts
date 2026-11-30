@@ -13,6 +13,7 @@ import {
   recordedPosterOptions,
   recordedPosterSignals,
   recordedSquarePosterFocalPoints,
+  recordedStageVariantNames,
   recordedSvgThumbnailReads,
   recordedVideoOnlyStageFileTypes,
   resetHookVariantRecords,
@@ -755,5 +756,19 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     } finally {
       loggedError.mockRestore()
     }
+  })
+
+  test('should give a later stage no variant name for the main file and the name in each variant run', async ({
+    payload,
+  }) => {
+    await payload.create({
+      collection: hookVariantMediaSlug,
+      data: {},
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    // The video main file, then the `poster` owner's thumbnail, then the `blur` owner's blurhash.
+    expect(recordedStageVariantNames).toEqual([undefined, 'thumbnail', 'blurhash'])
   })
 })

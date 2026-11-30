@@ -102,6 +102,12 @@ export type TransformFileArgs<TOptions = unknown> = {
   req: PayloadRequest
   /** The current pipeline file: the upload, or the file that the previous stage returned. */
   source: FileSource
+  /**
+   * The variant this run finishes. Set when core runs this stage on a variant that its owner made
+   * with `transformVariant`; `undefined` for the main file. Main-file keys such as `crop` are
+   * applied by each variant's owner, so a stage that applies them can skip a variant run.
+   */
+  variantName?: string
 }
 
 export type TransformFileResult =
