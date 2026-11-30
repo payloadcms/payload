@@ -4,15 +4,18 @@ import type { UploadTransformation } from '../transformers/uploadTransformerBrid
 import type { PlannedHookOwner } from '../transformState/planUpload.js'
 
 import { TransformerContractError } from '../../errors/TransformerContractError.js'
+import { mapWithBoundedConcurrency } from '../../utilities/mapWithBoundedConcurrency.js'
 import { transformUploadFile } from '../transformers/transformUploadFile.js'
 import { planVariantStages } from '../transformState/planUpload.js'
 
 /**
  * Makes one hook owner's stored variants. Core calls the owner's `transformVariant` once for each
- * variant in `variantNames`, then runs the later stages on each result. The later stages are
- * planned from the variant file's own MIME type, so an image stage runs on the image poster of a
- * video. A skipped variant has no file, so it is saved as null, as a Sharp size that is too small
- * to make is.
+ * variant in `variantNames`, up to 4 at once, then runs the later stages on each result. The later
+ * stages are planned from the variant file's own MIME type, so an image stage runs on the image
+ * poster of a video. The results are in `variantNames` order, so file names are given in the same
+ * order every time. A skipped variant has no file, so it is saved as null, as a Sharp size
+ * that is too small to make is. After a call fails, no new call starts, and this fails after the
+ * running calls finish.
  */
 export async function runVariantHooks({
   collectionSlug,
@@ -36,64 +39,65 @@ export async function runVariantHooks({
   signal: AbortSignal
   /** The main file after the pipeline. */
   source: FileSource
-  /** The owner's variants to make. The variants that the rebuild keeps as stored are left out. */
+  /**
+   * The owner's variants to make, in its `variantNames` order. The variants that the rebuild keeps
+   * as stored are left out.
+   */
   variantNames: string[]
 }): Promise<UploadTransformation[]> {
-  const results: UploadTransformation[] = []
+  return mapWithBoundedConcurrency({
+    items: variantNames,
+    mapper: async ({ item: variantName }): Promise<UploadTransformation> => {
+      const fieldPath = `variants.${variantName}` as const
+      const result = getValidVariantResult({
+        result: await ownerTransformer.transformVariant({
+          collectionSlug,
+          doc,
+          options,
+          originalSource,
+          req,
+          signal,
+          source,
+          variantName,
+        }),
+        transformerSlug: ownerTransformer.slug,
+        variantName,
+      })
 
-  for (const variantName of variantNames) {
-    const fieldPath = `variants.${variantName}` as const
-    const result = getValidVariantResult({
-      result: await ownerTransformer.transformVariant({
+      if (result.status === 'skip') {
+        return { fieldPath }
+      }
+
+      const laterStages = await planVariantStages({
+        collectionSlug,
+        mimeType: result.file.type,
+        ownerTransformer,
+        pipelineOriginalDoc,
+        req,
+      })
+      const file = await transformUploadFile({
+        claims: laterStages.claims,
         collectionSlug,
         doc,
-        options,
+        file: result.file,
+        getOptions: (transformer) => laterStages.options.get(transformer),
+        originalDoc: pipelineOriginalDoc,
         originalSource,
+        pipeline: laterStages.pipeline,
         req,
-        signal,
-        source,
-        variantName,
-      }),
-      transformerSlug: ownerTransformer.slug,
-      variantName,
-    })
+      })
+      // A later stage can change the file, so the hook's size is kept only for its own file.
+      const isHookFile = file === result.file
 
-    if (result.status === 'skip') {
-      results.push({ fieldPath })
-      continue
-    }
-
-    const laterStages = await planVariantStages({
-      collectionSlug,
-      mimeType: result.file.type,
-      ownerTransformer,
-      pipelineOriginalDoc,
-      req,
-    })
-    const file = await transformUploadFile({
-      claims: laterStages.claims,
-      collectionSlug,
-      doc,
-      file: result.file,
-      getOptions: (transformer) => laterStages.options.get(transformer),
-      originalDoc: pipelineOriginalDoc,
-      originalSource,
-      pipeline: laterStages.pipeline,
-      req,
-    })
-    // A later stage can change the file, so the hook's size is kept only for its own file.
-    const isHookFile = file === result.file
-
-    results.push({
-      fieldPath,
-      file,
-      height: isHookFile ? result.height : undefined,
-      mimeType: file.type,
-      width: isHookFile ? result.width : undefined,
-    })
-  }
-
-  return results
+      return {
+        fieldPath,
+        file,
+        height: isHookFile ? result.height : undefined,
+        mimeType: file.type,
+        width: isHookFile ? result.width : undefined,
+      }
+    },
+  })
 }
 
 /**
