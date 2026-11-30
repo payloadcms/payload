@@ -240,7 +240,7 @@ The following query options are supported:
 
 These can be applied to the Local API, GraphQL, and REST API.
 
-For polymorphic joins queried with `draft: true`, draft-enabled targets use their latest draft's relationships and sort values. Targets without drafts use their current documents. MongoDB's fallback timestamp sort uses document creation dates for both draft and unversioned targets. MongoDB's fallback reader also resolves localized draft relationships in the requested locale. For example, `joins: { documents: { sort: 'createdAt', limit: 1 } }` returns the oldest matching document when reading drafts.
+For polymorphic joins queried with `draft: true`, draft-enabled targets use their latest draft's relationships and sort values. Targets without drafts use their current documents. MongoDB's fallback timestamp sort uses document creation dates for both draft and unversioned targets. When sorting an array field, the fallback reader uses its lowest value for ascending sorts and highest value for descending sorts. MongoDB's fallback reader also resolves localized draft relationships in the requested locale. For example, `joins: { documents: { sort: 'createdAt', limit: 1 } }` returns the oldest matching document when reading drafts.
 
 ### Local API
 

@@ -366,8 +366,11 @@ export async function resolveJoins({
       results.docs.sort((a, b) => {
         for (const [fieldName, sortOrder] of Object.entries(results.sort)) {
           const sort = sortOrder === 'asc' ? 1 : -1
-          const aValue = getByPathWithArrays(a, fieldName)[0] as Date | number | string
-          const bValue = getByPathWithArrays(b, fieldName)[0] as Date | number | string
+          const aValue = getJoinSortValue({ ascending: sort === 1, doc: a, path: fieldName })
+          const bValue = getJoinSortValue({ ascending: sort === 1, doc: b, path: fieldName })
+          if (aValue === undefined || bValue === undefined) {
+            continue
+          }
           if (aValue < bValue) {
             return -1 * sort
           }
@@ -505,6 +508,33 @@ function buildJoinProjection(
   }
 
   return projection
+}
+
+/** MongoDB sorts arrays by their minimum ascending or maximum descending value. */
+function getJoinSortValue({
+  ascending,
+  doc,
+  path,
+}: {
+  ascending: boolean
+  doc: unknown
+  path: string
+}): Date | number | string | undefined {
+  const values = getByPathWithArrays(doc, path) as (Date | number | string)[]
+  let sortValue = values[0]
+
+  for (const value of values) {
+    if (sortValue === undefined) {
+      sortValue = value
+      continue
+    }
+
+    if ((ascending && value < sortValue) || (!ascending && value > sortValue)) {
+      sortValue = value
+    }
+  }
+
+  return sortValue
 }
 
 /**

@@ -357,6 +357,61 @@ test.suite('Polymorphic join drafts', { config: './drafts.config.ts' }, () => {
           },
         )
 
+        for (const { firstTags, secondTags, sort } of [
+          { firstTags: ['included', 'excluded'], secondTags: ['included'], sort: 'tags' },
+          { firstTags: ['excluded', 'included'], secondTags: ['excluded'], sort: '-tags' },
+        ] as const) {
+          test.options(
+            `should preserve MongoDB array ordering for draft joins sorted by ${sort}`,
+            { db: useJoinAggregations ? () => false : 'mongo' },
+            async ({ payload }) => {
+              const project = await payload.create({
+                collection: draftJoinProjectsSlug,
+                overrideAccess: true,
+                data: { title: 'Project', _status: 'published' },
+              })
+              const first = await payload.create({
+                collection: draftJoinArticlesSlug,
+                draft: true,
+                overrideAccess: true,
+                data: {
+                  title: 'First by array value',
+                  project: project.id,
+                  tags: [...firstTags],
+                  createdAt: '2020-01-01T00:00:00.000Z',
+                },
+              })
+              const second = await payload.create({
+                collection: draftJoinArticlesSlug,
+                draft: true,
+                overrideAccess: true,
+                data: {
+                  title: 'Second by array value',
+                  project: project.id,
+                  tags: [...secondTags],
+                  createdAt: '2022-01-01T00:00:00.000Z',
+                },
+              })
+
+              for (const [index, article] of [first, second].entries()) {
+                const result = await payload.findByID({
+                  collection: draftJoinProjectsSlug,
+                  id: project.id,
+                  depth: 0,
+                  draft: true,
+                  joins: { documents: { count: true, limit: 1, page: index + 1, sort } },
+                })
+
+                expect(result.documents).toMatchObject({
+                  docs: [{ relationTo: draftJoinArticlesSlug, value: article.id }],
+                  hasNextPage: index === 0,
+                  totalDocs: 2,
+                })
+              }
+            },
+          )
+        }
+
         test.options(
           'should sort multiple draft rows by canonical document ID in both directions',
           { db: 'mongo' },
