@@ -54,6 +54,7 @@ describe('needsFullClientUpload', () => {
         stages: getStages({
           hookOwners: [
             {
+              handledTransformKeys: [],
               options: undefined,
               owner: { slug: 'poster', mimeTypes: ['video/mp4'], variantNames: ['thumbnail'] },
               transformer: posterTransformer as PlannedHookOwner['transformer'],

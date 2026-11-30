@@ -8,6 +8,7 @@ import { getHookVariantOwners, getVariantOwners } from '../getVariantOwners.js'
 import {
   getCandidateTransformers,
   getCanTransformResult,
+  getHandledTransformKeys,
   isEligible,
   planTransformerPipeline,
 } from '../transformers/planTransformerPipeline.js'
@@ -19,6 +20,13 @@ import { isClaimRequired, isFocalPointKey } from './transformKeyClaims.js'
 
 /** A variants owner whose `transformVariant` makes its stored variants for this upload. */
 export type PlannedHookOwner = {
+  /**
+   * The saved keys that this owner's variants use, from its `canTransform` result. A change to one
+   * of them makes this owner's variants again. They are not claims: two owners can list the same
+   * key, and they do not count as applying it. Empty for an owner that is also an upload stage,
+   * because its stage claims already count.
+   */
+  handledTransformKeys: string[]
   /** The `options` from the transformer's own `canTransform` result, or `undefined`. */
   options: unknown
 } & HookVariantOwner
@@ -137,9 +145,10 @@ export async function planUploadRebuild({
 }
 
 /**
- * Whether a stage that runs claims a changed key that rebuilds the file only when claimed: a
- * focal point or a custom key. An edit sent through `uploadEdits`, `focalX` or `focalY` is not in
- * `changedKeys`, because those inputs predate `_transforms`; it counts as a focal point change.
+ * Whether a changed key that rebuilds the file only when it is used, a focal point or a custom key,
+ * is claimed by a stage that runs or listed by a planned hook owner that is not a stage. An edit
+ * sent through `uploadEdits`, `focalX` or `focalY` is not in `changedKeys`, because those inputs
+ * predate `_transforms`; it counts as a focal point change.
  */
 function hasClaimedOptionalChange({
   changedKeys,
@@ -158,8 +167,12 @@ function hasClaimedOptionalChange({
     optionalChangedKeys.push('focalPoint')
   }
 
-  return getStagesThatRun({ collectionSlug, plan }).stagesThatRun.some((transformer) =>
-    plan.claims.get(transformer)?.some((key) => optionalChangedKeys.includes(key)),
+  const isChanged = (key: string): boolean => optionalChangedKeys.includes(key)
+
+  return (
+    getStagesThatRun({ collectionSlug, plan }).stagesThatRun.some((transformer) =>
+      plan.claims.get(transformer)?.some(isChanged),
+    ) || plan.hookOwners.some(({ handledTransformKeys }) => handledTransformKeys.some(isChanged))
   )
 }
 
@@ -269,7 +282,11 @@ async function planHookOwners({
     const { transformer } = hookOwner
 
     if (stagePlan.pipeline.includes(transformer)) {
-      plannedHookOwners.push({ ...hookOwner, options: stagePlan.options.get(transformer) })
+      plannedHookOwners.push({
+        ...hookOwner,
+        handledTransformKeys: [],
+        options: stagePlan.options.get(transformer),
+      })
       continue
     }
 
@@ -283,6 +300,7 @@ async function planHookOwners({
     if (isEligible({ result })) {
       plannedHookOwners.push({
         ...hookOwner,
+        handledTransformKeys: getHandledTransformKeys({ result, transformer }),
         options: typeof result === 'object' ? result.options : undefined,
       })
     }
