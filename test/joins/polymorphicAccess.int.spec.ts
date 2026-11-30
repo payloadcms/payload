@@ -52,7 +52,7 @@ test.suite('Polymorphic join collection access', { config: './config.ts' }, () =
             })
             const note = await payload.create({
               collection: accessJoinNotesSlug,
-              data: { parent: parent.id, tags: 'available', title: 'C live note' },
+              data: { parent: parent.id, tags: ['available'], title: 'C live note' },
               overrideAccess: true,
             })
             const joins = {
