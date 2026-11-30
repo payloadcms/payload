@@ -43,12 +43,7 @@ export function getFileComparison({
     return null
   }
 
-  const hasChanged =
-    !isSameFile({ fileFrom, fileTo }) ||
-    !dequal(
-      getStoredFileState({ versionData: versionFromData }),
-      getStoredFileState({ versionData: versionToData }),
-    )
+  const hasChanged = !isSameFile({ versionFromData, versionToData })
 
   if (modifiedOnly && !hasChanged) {
     return null
@@ -76,42 +71,35 @@ function getVersionFile({ versionData }: { versionData: VersionData }): null | V
 }
 
 /**
- * Compares the stored file details, not the URLs. Each version's URLs include its own version ID,
- * so they differ even when the file is the same.
- */
-function isSameFile({
-  fileFrom,
-  fileTo,
-}: {
-  fileFrom: null | VersionFile
-  fileTo: null | VersionFile
-}): boolean {
-  if (!fileFrom || !fileTo) {
-    return false
-  }
-
-  return (
-    fileFrom.filename === fileTo.filename &&
-    fileFrom.filesize === fileTo.filesize &&
-    fileFrom.mimeType === fileTo.mimeType &&
-    fileFrom.width === fileTo.width &&
-    fileFrom.height === fileTo.height
-  )
-}
-
-/**
- * The stored state that can change while the file details above stay the same:
+ * The stored fields that identify a version's file. URLs are not included: each version's URLs
+ * include its own version ID, so they differ even when the file is the same.
  * - `_objectKey`: with managed cloud storage, a new file can keep its filename and get only a
  *   new object key.
  * - `_transforms`: with request-time processing, a moved crop changes only the saved transforms.
- *
- * A missing value and `null` mean the same, so versions saved before these fields existed match.
  */
-function getStoredFileState({ versionData }: { versionData: VersionData }) {
-  const data = (versionData ?? {}) as Record<string, unknown>
+const storedFileFields = [
+  'filename',
+  'filesize',
+  'mimeType',
+  'width',
+  'height',
+  '_objectKey',
+  '_transforms',
+] as const
 
-  return {
-    objectKey: data._objectKey ?? null,
-    transforms: data._transforms ?? null,
-  }
+/**
+ * A missing value and `null` mean the same, so versions saved before a field existed still match.
+ * A version without a file has no `filename`, so it never matches a version that has one.
+ */
+function isSameFile({
+  versionFromData,
+  versionToData,
+}: {
+  versionFromData: VersionData
+  versionToData: VersionData
+}): boolean {
+  const dataFrom = (versionFromData ?? {}) as Record<string, unknown>
+  const dataTo = (versionToData ?? {}) as Record<string, unknown>
+
+  return storedFileFields.every((field) => dequal(dataFrom[field] ?? null, dataTo[field] ?? null))
 }
