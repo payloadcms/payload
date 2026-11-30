@@ -11,7 +11,7 @@ import type { Payload } from 'payload'
 import type { RowIDMigrationPlan } from '../../packages/drizzle/src/migrations/rowIDs/types.js'
 
 import { sql } from 'drizzle-orm'
-import { readFileSync, readdirSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dynamicImport } from 'payload'
@@ -246,11 +246,36 @@ test.suite(
       })
     })
 
+    test('should refuse to create the predefined migration without a previous snapshot', async ({
+      payload,
+    }) => {
+      const adapter = payload.db as unknown as DrizzleAdapter
+      const originalMigrationDir = adapter.migrationDir
+      const migrationDir = mkdtempSync(path.join(fixtureDirectory, '../generated-'))
+
+      try {
+        adapter.migrationDir = migrationDir
+        await expect(
+          adapter.createMigration({
+            payload,
+            file: `${adapter.packageName}/row-ids`,
+            shouldPrompt: false,
+          }),
+        ).rejects.toThrow('requires a previous migration snapshot')
+        expect(readdirSync(migrationDir)).toEqual([])
+      } finally {
+        adapter.migrationDir = originalMigrationDir
+        rmSync(migrationDir, { force: true, recursive: true })
+      }
+    })
+
     test('should require the row ID migration before pushing a v3 schema', async ({ payload }) => {
       await withV3Database({
         payload,
         run: async ({ adapter, upgrade }) => {
-          await expect(assertRowIDsCanBePushed({ adapter })).rejects.toThrow('push: false')
+          await expect(assertRowIDsCanBePushed({ adapter })).rejects.toThrow(
+            `--file ${adapter.packageName}/row-ids`,
+          )
           await upgrade()
           await expect(assertRowIDsCanBePushed({ adapter })).resolves.toBeUndefined()
         },
@@ -274,6 +299,7 @@ async function withV3Database({
   }) => Promise<void>
 }) {
   const adapter = payload.db as unknown as DrizzleAdapter
+  const originalMigrationDir = adapter.migrationDir
   const keyMode =
     adapter.idType === 'uuid' || adapter.idType === 'uuidv7' ? `-${adapter.idType}` : ''
   const mode =
@@ -306,6 +332,7 @@ async function withV3Database({
     empty.schemas = { [adapter.schemaName]: adapter.schemaName }
   }
   const restoreStatements = await generateMigration(empty, snapshot)
+  const migrationDir = mkdtempSync(path.join(fixtureDirectory, '../generated-'))
 
   try {
     await adapter.dropDatabase({ adapter })
@@ -317,7 +344,7 @@ async function withV3Database({
     const before = JSON.parse(
       readFileSync(path.join(baselineDirectory, baselineName.replace('.ts', '.json')), 'utf8'),
     )
-    const { plan } = await buildRowIDMigration({
+    const { plan, snapshot: convertedSnapshot } = await buildRowIDMigration({
       adapter,
       before,
       after: snapshot,
@@ -326,17 +353,32 @@ async function withV3Database({
 
     if (!plan) throw new Error('Expected a v3 row ID conversion plan')
     const { migrateSQLRowIDs } = await import(`${adapter.packageName}/migration-utils`)
+    copyFileSync(
+      path.join(baselineDirectory, baselineName.replace('.ts', '.json')),
+      path.join(migrationDir, baselineName.replace('.ts', '.json')),
+    )
+    adapter.migrationDir = migrationDir
+    const created = await adapter.createMigration({
+      payload,
+      file: `${adapter.packageName}/row-ids`,
+      migrationName: 'row_ids',
+      shouldPrompt: false,
+    })
+
+    if (!created.created) throw new Error('Expected a predefined row ID migration')
+    const generated = await dynamicImport<Migration>(created.path)
+    const generatedSnapshot = JSON.parse(readFileSync(created.path.replace('.ts', '.json'), 'utf8'))
+    const generatedCode = readFileSync(created.path, 'utf8')
+
+    expect(generatedSnapshot.tables).toEqual(convertedSnapshot.tables)
+    expect(generatedSnapshot.prevId).toBe(before.id)
+    expect(generatedSnapshot.id).not.toBe(before.id)
+    expect(generatedCode).toContain(`from '${adapter.packageName}/migration-utils'`)
+    expect(generatedCode.split('export async function down')[1]).toContain('// Migration code')
+    expect(generatedCode.split('export async function down')[1]).not.toContain('await ')
     const upgrade = async () => {
       await adapter.migrate({
-        migrations: [
-          {
-            name: 'v4_row_ids',
-            up: async ({ db }) => {
-              await migrateSQLRowIDs({ db, plan })
-            },
-            down: async () => {},
-          },
-        ],
+        migrations: [{ ...generated, name: 'v4_row_ids' }],
         shouldPrompt: false,
         forceAcceptWarning: true,
       })
@@ -344,10 +386,15 @@ async function withV3Database({
 
     await run({ adapter, query, table, upgrade, plan, migrate: migrateSQLRowIDs })
   } finally {
-    await adapter.dropDatabase({ adapter })
-    if ('createExtensions' in adapter && typeof adapter.createExtensions === 'function') {
-      await adapter.createExtensions()
+    adapter.migrationDir = originalMigrationDir
+    try {
+      await adapter.dropDatabase({ adapter })
+      if ('createExtensions' in adapter && typeof adapter.createExtensions === 'function') {
+        await adapter.createExtensions()
+      }
+      for (const statement of restoreStatements) await query({ statement: sql.raw(statement) })
+    } finally {
+      rmSync(migrationDir, { force: true, recursive: true })
     }
-    for (const statement of restoreStatements) await query({ statement: sql.raw(statement) })
   }
 }
