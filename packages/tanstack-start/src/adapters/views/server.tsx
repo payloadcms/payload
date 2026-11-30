@@ -102,6 +102,7 @@ export async function loadAdminPage({
     const result = await initAdminContext({
       configPromise: args.configPromise,
       importMap: args.importMap,
+      key: args.key,
       overrides: args.overrides,
       serverAdapter: pageServerAdapter,
     })
