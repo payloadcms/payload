@@ -165,6 +165,62 @@ test.suite('File transform state', { config: './config.ts' }, () => {
     ).resolves.toMatchObject({ format: 'png' })
   })
 
+  test('should save an admin crop 1 pixel narrower than the image as the saved crop', async ({
+    payload,
+    restClient,
+  }) => {
+    const created = await createImage({ payload })
+
+    const response = await restClient.PATCH(`/${transformedMediaSlug}/${created.id}`, {
+      body: JSON.stringify({}),
+      query: {
+        uploadEdits: {
+          crop: { height: 100, unit: '%', width: 100, x: 0, y: 0 },
+          heightInPixels: 1600,
+          widthInPixels: 1599,
+        },
+      },
+    })
+    const { doc } = await response.json()
+
+    expect(doc._transforms).toEqual({ crop: { height: 1600, width: 1599, x: 0, y: 0 } })
+    expect(doc).toMatchObject({ height: 1600, width: 1599 })
+  })
+
+  test('should reject an admin crop larger than the image and give both sizes', async ({
+    payload,
+  }) => {
+    const created = await createImage({ payload })
+
+    await expect(
+      payload.update({
+        id: created.id,
+        collection: transformedMediaSlug,
+        data: {},
+        overrideAccess: true,
+        req: {
+          query: {
+            uploadEdits: {
+              crop: { height: 100, unit: '%', width: 100, x: 0, y: 0 },
+              heightInPixels: 1600,
+              widthInPixels: 2000,
+            },
+          },
+        },
+      }),
+    ).rejects.toMatchObject({
+      data: {
+        errors: [
+          {
+            message:
+              'The crop is larger than the image. The crop is 2000 × 1600 pixels, and the image is 1600 × 1600 pixels.',
+            path: '_transforms.crop',
+          },
+        ],
+      },
+    })
+  })
+
   test.for([
     { name: 'a saved crop', data: { _transforms: { crop: savedCrop } }, query: {} },
     {

@@ -52,6 +52,37 @@ describe('applyLegacyEdits', () => {
       args: { currentFocalPoint: { x: 30, y: 70 }, state: { crop }, submitted: { crop } },
       expected: { crop },
     },
+    {
+      name: 'save the request pixel size of a whole-image admin crop that is smaller than the image',
+      args: {
+        adminCrop: { height: 100, unit: '%' as const, width: 100, x: 0, y: 0 },
+        adminCropSize: { height: 1000, width: 1999 },
+      },
+      expected: { crop: { height: 1000, width: 1999, x: 0, y: 0 } },
+    },
+    {
+      name: 'not save a crop when the request pixel size covers the whole image',
+      args: {
+        adminCrop: { height: 100, unit: '%' as const, width: 100, x: 0, y: 0 },
+        adminCropSize: { height: 1000, width: 2000 },
+        state: { crop, watermark: true },
+      },
+      expected: { watermark: true },
+    },
+    {
+      // 55% of 2000 is 1100, and 1100 + 901 passes the right edge, so the crop moves left by 1.
+      name: 'move the crop left so the request pixel size stays inside the image',
+      args: {
+        adminCrop: { height: 100, unit: '%' as const, width: 45, x: 55, y: 0 },
+        adminCropSize: { height: 1000, width: 901 },
+      },
+      expected: { crop: { height: 1000, width: 901, x: 1099, y: 0 } },
+    },
+    {
+      name: 'save the percent crop when the request sends no pixel size',
+      args: { adminCrop: { height: 50, unit: '%' as const, width: 50, x: 10, y: 10 } },
+      expected: { crop: { height: 500, width: 1000, x: 200, y: 100 } },
+    },
   ])('should $name', ({ args, expected }) => {
     expect(legacyEdits(args)).toEqual(expected)
   })
