@@ -21,6 +21,7 @@ import {
   listDrawerSlug,
   placeholderCollectionSlug,
   postsCollectionSlug,
+  uploadCollectionSlug,
   virtualsSlug,
   with300DocumentsSlug,
 } from '../../slugs.js'
@@ -53,7 +54,7 @@ import { addListFilter, openListFilters } from '../../../__helpers/e2e/filters/i
 import { getRowByCellValueAndAssert } from '../../../__helpers/e2e/getRowByCellValueAndAssert.js'
 import { goToNextPage, goToPreviousPage } from '../../../__helpers/e2e/goToNextPage.js'
 import { goToFirstCell } from '../../../__helpers/e2e/navigateToDoc.js'
-import { deletePreferences } from '../../../__helpers/e2e/preferences.js'
+import { deletePreferences, upsertPreferences } from '../../../__helpers/e2e/preferences.js'
 import { getSelectMenu } from '../../../__helpers/e2e/selectInput.js'
 import { expectPerPageLimits, setPerPageLimit } from '../../../__helpers/e2e/setPerPageLimit.js'
 import { openDocDrawer } from '../../../__helpers/e2e/toggleDocDrawer.js'
@@ -2449,6 +2450,34 @@ describe('List View', () => {
       // onSelect handler).
       const linkableRow = listDrawer.locator('table tbody tr').filter({ hasText: 'linkable' })
       await expect(linkableRow.locator('button.default-cell__first-cell')).toHaveCount(1)
+    })
+  })
+
+  describe('default layout', () => {
+    test('should default upload collections to grid layout', async () => {
+      await page.goto(new AdminUrlUtil(serverURL, uploadCollectionSlug).list)
+
+      await expect(page.getByRole('radio', { name: 'Grid' })).toBeChecked()
+      await expect(page.locator('.table')).toBeHidden()
+    })
+
+    test('should default other collections to table layout', async () => {
+      await page.goto(postsUrl.list)
+
+      await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
+    })
+
+    test('should keep a saved table layout for upload collections', async () => {
+      await upsertPreferences({
+        key: `collection-${uploadCollectionSlug}`,
+        payload,
+        user,
+        value: { documentLayout: 'table' },
+      })
+
+      await page.goto(new AdminUrlUtil(serverURL, uploadCollectionSlug).list)
+
+      await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
     })
   })
 })
