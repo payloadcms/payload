@@ -267,6 +267,7 @@ export const getLexicalHooks: (args: {
                         for (const hook of afterPopulateHooksForNode) {
                           await hook({
                             context,
+                            locale: locale!,
                             node,
                             parentRichTextFieldPath: path,
                             parentRichTextFieldSchemaPath: schemaPath,
