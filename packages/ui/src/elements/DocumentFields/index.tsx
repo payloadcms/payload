@@ -41,8 +41,6 @@ export const DocumentFields: React.FC<Args> = ({
   schemaPathSegments,
 }) => {
   const { hasSidebarFields, mainFields, sidebarFields } = useMemo(() => {
-    // When the sidebar stacks below the main column and there are no visible main fields,
-    // the empty main column would only add space above the sidebar fields
     const hasVisibleMainFields = fields.some(
       (field) => !fieldIsSidebar(field) && !fieldIsHiddenOrDisabled(field) && !field.admin?.hidden,
     )
