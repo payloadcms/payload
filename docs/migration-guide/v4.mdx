@@ -376,6 +376,32 @@ The spawned CLI discovers the Payload config from `cwd` or `PAYLOAD_CONFIG_PATH`
 
 `generateTypes` now returns `{ types, outputFile, written }` instead of returning the generated source directly when using `returnString: true`. `generateImportMap` now returns `{ outputFile, written }`, and `payload.db.generateSchema()` returns `{ outputFile }`. Code that ignores these return values does not need to change.
 
+### SQL array and block tables now store two IDs
+
+SQL array and block tables now separate the public row ID from the database primary key:
+
+| Column  | v3                            | v4                                                       |
+| ------- | ----------------------------- | -------------------------------------------------------- |
+| `id`    | Public row ID and primary key | Generated primary key, following the adapter's `idType`  |
+| `_uuid` | Absent                        | Existing public row ID, with its original value and type |
+
+Payload still returns the same `row.id`. The migration moves existing IDs into `_uuid` and updates dependent foreign keys to reference the new primary keys. If you query SQL directly, use `_uuid` for public row IDs and `id` for database joins.
+
+Existing SQL projects must migrate, even without branching or versions enabled:
+
+1. Back up your database and set `push: false` on the adapter. Development schema push cannot perform this conversion.
+2. Ensure you have a migration snapshot matching your v3 database schema. See [migration workflows](/docs/database/migrations).
+3. After upgrading, generate, review, and apply the migration:
+
+   ```sh
+   pnpm payload migrate:create uniform-row-ids
+   pnpm payload migrate
+   ```
+
+Keep the generated snapshot with the migration. This conversion is forward-only; restoring a pre-upgrade backup or writing a custom migration is required to undo it.
+
+MongoDB, collection document IDs, blocks stored as JSON, and version tables already using both columns are unaffected.
+
 ### Default query depth has been reduced
 
 Queries that omit `depth` now populate one relationship level instead of two. This reduces database work and response size by default.

@@ -1,0 +1,353 @@
+import type {
+  DrizzleAdapter,
+  Migration,
+  migrateSQLRowIDs,
+  PostgresDB,
+  SQLiteDB,
+} from '@payloadcms/drizzle'
+import type { SQL, SQLWrapper } from 'drizzle-orm'
+import type { Payload } from 'payload'
+
+import type { RowIDMigrationPlan } from '../../packages/drizzle/src/migrations/rowIDs/types.js'
+
+import { sql } from 'drizzle-orm'
+import { readFileSync, readdirSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { dynamicImport } from 'payload'
+import { expect } from 'vitest'
+
+import { buildRowIDMigration } from '../../packages/drizzle/src/migrations/rowIDs/buildMigration.js'
+import { assertRowIDsCanBePushed } from '../../packages/drizzle/src/migrations/rowIDs/assertCanPush.js'
+import { test } from '../__helpers/int/vitest.js'
+import { rowIDStorageSlug, writeInputSlug } from './shared.js'
+
+const fixtureDirectory = fileURLToPath(new URL('./row-id-migration/migrations/', import.meta.url))
+
+test.suite(
+  'SQL row ID migration',
+  {
+    config: './config.ts',
+    db: (adapter) =>
+      adapter.startsWith('postgres') ||
+      adapter.startsWith('sqlite') ||
+      adapter.startsWith('vercel-postgres') ||
+      adapter === 'supabase' ||
+      adapter === 'd1',
+  },
+  () => {
+    test('should migrate a committed v3 schema without changing public row IDs', async ({
+      payload,
+    }) => {
+      await withV3Database({
+        payload,
+        run: async ({ adapter, query, table, upgrade, plan, migrate }) => {
+          const documentID =
+            adapter.idType === 'uuid' || adapter.idType === 'uuidv7'
+              ? '019b3534-0000-7000-8000-000000000001'
+              : 1
+          const rows = table({ name: 'row_id_storage' })
+          const items = table({ name: 'row_id_storage_items' })
+          const blocks = table({ name: 'write_input_blocks_content' })
+          const nestedItems = table({ name: 'write_input_blocks_content_items' })
+          const localized = table({ name: 'write_input_blocks_content_items_locales' })
+
+          await query({ statement: sql`INSERT INTO ${rows} (id) VALUES (${documentID})` })
+          await query({
+            statement: sql`INSERT INTO ${items} (_order, _parent_id, id, label) VALUES (1, ${documentID}, 'public-id', 'Original')`,
+          })
+          await query({
+            statement: sql`INSERT INTO ${table({ name: 'write_input' })} (id) VALUES (${documentID})`,
+          })
+          await query({
+            statement: sql`INSERT INTO ${blocks} (_order, _parent_id, _path, id) VALUES (1, ${documentID}, 'layout', 'block-id')`,
+          })
+          await query({
+            statement: sql`INSERT INTO ${nestedItems} (_order, _parent_id, id, settings_label) VALUES (1, 'block-id', 'nested-id', 'Nested')`,
+          })
+          await query({
+            statement: sql`INSERT INTO ${localized} (id, _locale, _parent_id, translations_label) VALUES (27, 'es', 'nested-id', 'Traducido')`,
+          })
+          await upgrade()
+          const found = await payload.findByID({
+            collection: rowIDStorageSlug,
+            id: documentID,
+            select: { items: true },
+            overrideAccess: true,
+          })
+
+          expect(found.items).toEqual([{ id: 'public-id', label: 'Original' }])
+          const nested = await payload.findByID({
+            collection: writeInputSlug,
+            id: documentID,
+            select: { layout: true },
+            locale: 'es',
+            overrideAccess: true,
+          })
+
+          expect(nested.layout).toMatchObject([
+            {
+              id: 'block-id',
+              blockType: 'content',
+              items: [
+                {
+                  id: 'nested-id',
+                  settings: { label: 'Nested' },
+                  translations: { label: 'Traducido' },
+                },
+              ],
+            },
+          ])
+          const keys = await query({ statement: sql`SELECT id, _uuid FROM ${nestedItems}` })
+
+          if (adapter.idType === 'uuid' || adapter.idType === 'uuidv7') {
+            expect(keys[0].id).toMatch(
+              adapter.idType === 'uuidv7' ? /^[\da-f-]{14}7[\da-f-]+$/ : /^[\da-f-]{36}$/,
+            )
+          } else {
+            expect(Number(keys[0].id)).toBeGreaterThan(0)
+          }
+          await migrate({ db: adapter.drizzle, plan })
+          expect(await query({ statement: sql`SELECT id, _uuid FROM ${nestedItems}` })).toEqual(
+            keys,
+          )
+          const inserted = await query({
+            statement: sql`INSERT INTO ${localized} (_parent_id, _locale, translations_label) SELECT id, 'en', 'New' FROM ${nestedItems} RETURNING id`,
+          })
+
+          expect(Number(inserted[0].id)).toBe(28)
+          if (adapter.name === 'sqlite') {
+            expect(await query({ statement: sql`PRAGMA foreign_key_check` })).toEqual([])
+            expect(await query({ statement: sql`PRAGMA foreign_keys` })).toEqual([
+              { foreign_keys: 1 },
+            ])
+          }
+        },
+      })
+    })
+
+    test('should migrate empty v3 array and block tables', async ({ payload }) => {
+      await withV3Database({
+        payload,
+        run: async ({ query, table, upgrade }) => {
+          await upgrade()
+          expect(
+            await query({
+              statement: sql`SELECT _uuid FROM ${table({ name: 'row_id_storage_items' })}`,
+            }),
+          ).toEqual([])
+          expect(
+            await query({
+              statement: sql`SELECT _uuid FROM ${table({ name: 'row_id_storage_blocks_content' })}`,
+            }),
+          ).toEqual([])
+        },
+      })
+    })
+
+    test('should preserve a zero numeric public row ID from v3', async ({ payload }) => {
+      await withV3Database({
+        payload,
+        run: async ({ adapter, query, table, upgrade }) => {
+          const id =
+            adapter.idType === 'uuid' || adapter.idType === 'uuidv7'
+              ? '019b3534-0000-7000-8000-000000000001'
+              : 1
+
+          await query({
+            statement: sql`INSERT INTO ${table({ name: 'row_id_storage' })} (id) VALUES (${id})`,
+          })
+          await query({
+            statement: sql`INSERT INTO ${table({ name: 'row_id_storage_numeric_items' })} (_order, _parent_id, id, label) VALUES (1, ${id}, 0, 'Zero')`,
+          })
+          await upgrade()
+          const found = await payload.findByID({
+            collection: rowIDStorageSlug,
+            id,
+            select: { numericItems: true },
+            overrideAccess: true,
+          })
+
+          expect(found.numericItems).toEqual([{ id: 0, label: 'Zero' }])
+        },
+      })
+    })
+
+    test('should refuse to discard custom triggers on a v3 table', async ({ payload }) => {
+      await withV3Database({
+        payload,
+        run: async ({ adapter, query, table, upgrade }) => {
+          const name = 'row_id_migration_trigger'
+          const rows = table({ name: 'row_id_storage_items' })
+
+          if (adapter.name === 'postgres') {
+            await query({
+              statement: sql`CREATE FUNCTION ${table({ name })}() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END;'`,
+            })
+            await query({
+              statement: sql`CREATE TRIGGER ${sql.identifier(name)} AFTER INSERT ON ${rows} FOR EACH ROW EXECUTE FUNCTION ${table({ name })}()`,
+            })
+          } else {
+            await query({
+              statement: sql`CREATE TRIGGER ${sql.identifier(name)} AFTER INSERT ON ${rows} BEGIN SELECT 1; END`,
+            })
+          }
+          await expect(upgrade()).rejects.toThrow('custom triggers')
+          const triggers =
+            adapter.name === 'postgres'
+              ? await query({
+                  statement: sql`SELECT tgname AS name FROM pg_trigger WHERE tgname = ${name}`,
+                })
+              : await query({
+                  statement: sql`SELECT name FROM sqlite_master WHERE type = 'trigger' AND name = ${name}`,
+                })
+
+          expect(triggers).toEqual([{ name }])
+        },
+      })
+    })
+
+    test('should preserve the v3 schema and data when conversion fails', async ({ payload }) => {
+      await withV3Database({
+        payload,
+        run: async ({ adapter, plan, migrate, query, table, upgrade }) => {
+          const id =
+            adapter.idType === 'uuid' || adapter.idType === 'uuidv7'
+              ? '019b3534-0000-7000-8000-000000000001'
+              : 1
+          const rows = table({ name: 'row_id_storage_items' })
+
+          await query({
+            statement: sql`INSERT INTO ${table({ name: 'row_id_storage' })} (id) VALUES (${id})`,
+          })
+          await query({
+            statement: sql`INSERT INTO ${rows} (_order, _parent_id, id, label) VALUES (1, ${id}, 'public-id', 'Original')`,
+          })
+          await expect(
+            migrate({
+              db: adapter.drizzle,
+              plan: {
+                ...plan,
+                createStatements: [
+                  ...plan.createStatements,
+                  'SELECT * FROM row_id_migration_missing_table',
+                ],
+              },
+            }),
+          ).rejects.toThrow()
+          expect(await query({ statement: sql`SELECT id, label FROM ${rows}` })).toEqual([
+            { id: 'public-id', label: 'Original' },
+          ])
+          await upgrade()
+          expect(await query({ statement: sql`SELECT _uuid, label FROM ${rows}` })).toEqual([
+            { _uuid: 'public-id', label: 'Original' },
+          ])
+        },
+      })
+    })
+
+    test('should require the row ID migration before pushing a v3 schema', async ({ payload }) => {
+      await withV3Database({
+        payload,
+        run: async ({ adapter, upgrade }) => {
+          await expect(assertRowIDsCanBePushed({ adapter })).rejects.toThrow('push: false')
+          await upgrade()
+          await expect(assertRowIDsCanBePushed({ adapter })).resolves.toBeUndefined()
+        },
+      })
+    })
+  },
+)
+
+async function withV3Database({
+  payload,
+  run,
+}: {
+  payload: Payload
+  run: (fixture: {
+    adapter: DrizzleAdapter
+    plan: RowIDMigrationPlan
+    migrate: typeof migrateSQLRowIDs
+    query: (args: { statement: SQL }) => Promise<Record<string, unknown>[]>
+    table: (args: { name: string }) => SQLWrapper
+    upgrade: () => Promise<void>
+  }) => Promise<void>
+}) {
+  const adapter = payload.db as unknown as DrizzleAdapter
+  const keyMode =
+    adapter.idType === 'uuid' || adapter.idType === 'uuidv7' ? `-${adapter.idType}` : ''
+  const mode =
+    adapter.name === 'postgres'
+      ? adapter.schemaName
+        ? 'postgres-custom-schema'
+        : `postgres${keyMode}`
+      : `sqlite${keyMode}`
+  const baselineDirectory = path.join(fixtureDirectory, mode)
+  const baselineName = readdirSync(baselineDirectory).find((name) => name.endsWith('.ts'))!
+  const baseline = await dynamicImport<Migration>(path.join(baselineDirectory, baselineName))
+  const query = async ({ statement }: { statement: SQL }): Promise<Record<string, unknown>[]> => {
+    if (adapter.name === 'postgres') {
+      return (await (adapter.drizzle as PostgresDB).execute(statement)).rows as Record<
+        string,
+        unknown
+      >[]
+    }
+    return (adapter.drizzle as SQLiteDB).all(statement)
+  }
+  const table = ({ name }: { name: string }) =>
+    adapter.name === 'postgres' && adapter.schemaName
+      ? sql`${sql.identifier(adapter.schemaName)}.${sql.identifier(name)}`
+      : sql.identifier(name)
+  const { generateDrizzleJson, generateMigration } = await adapter.requireDrizzleKit()
+  const snapshot = await generateDrizzleJson(adapter.schema)
+  const empty = structuredClone(adapter.defaultDrizzleSnapshot)
+
+  if (adapter.schemaName) {
+    empty.schemas = { [adapter.schemaName]: adapter.schemaName }
+  }
+  const restoreStatements = await generateMigration(empty, snapshot)
+
+  try {
+    await adapter.dropDatabase({ adapter })
+    await adapter.migrate({
+      migrations: [{ ...baseline, name: 'v3_baseline' }],
+      shouldPrompt: false,
+      forceAcceptWarning: true,
+    })
+    const before = JSON.parse(
+      readFileSync(path.join(baselineDirectory, baselineName.replace('.ts', '.json')), 'utf8'),
+    )
+    const { plan } = await buildRowIDMigration({
+      adapter,
+      before,
+      after: snapshot,
+      generateMigration,
+    })
+
+    if (!plan) throw new Error('Expected a v3 row ID conversion plan')
+    const { migrateSQLRowIDs } = await import(`${adapter.packageName}/migration-utils`)
+    const upgrade = async () => {
+      await adapter.migrate({
+        migrations: [
+          {
+            name: 'v4_row_ids',
+            up: async ({ db }) => {
+              await migrateSQLRowIDs({ db, plan })
+            },
+            down: async () => {},
+          },
+        ],
+        shouldPrompt: false,
+        forceAcceptWarning: true,
+      })
+    }
+
+    await run({ adapter, query, table, upgrade, plan, migrate: migrateSQLRowIDs })
+  } finally {
+    await adapter.dropDatabase({ adapter })
+    if ('createExtensions' in adapter && typeof adapter.createExtensions === 'function') {
+      await adapter.createExtensions()
+    }
+    for (const statement of restoreStatements) await query({ statement: sql.raw(statement) })
+  }
+}
