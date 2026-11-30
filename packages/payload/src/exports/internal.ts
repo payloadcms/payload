@@ -62,16 +62,6 @@ export {
   getUploadFilePath,
   setUploadFilePath,
 } from '../uploads/transformers/uploadFilePath.js'
-export {
-  getUploadTransformerInternal,
-  uploadTransformerInternal,
-} from '../uploads/transformers/uploadTransformerBridge.js'
-export type {
-  TransformerWithInternalBridge,
-  UploadTransformation,
-  UploadTransformerInternal,
-  UploadTransformTask,
-} from '../uploads/transformers/uploadTransformerBridge.js'
 export { uploadContentSecurityPolicy } from '../uploads/uploadContentSecurityPolicy.js'
 export {
   batchProcessing,
