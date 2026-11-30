@@ -5,12 +5,15 @@ import path from 'path'
 import { registerUploadVariants } from 'payload'
 import { fileURLToPath } from 'url'
 
-import { hookVariantMediaSlug } from './shared.js'
+import { hookVariantMediaSlug, versionedHookVariantMediaSlug } from './shared.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
-/** The MIME type of each file the recording stage saw, in order. */
-export const recordedStageFileTypes: string[] = []
+/** The MIME type of each file the image-only recording stage saw, in order. */
+export const recordedImageStageFileTypes: string[] = []
+
+/** The `options` each image-only recording stage call got, in order. */
+export const recordedImageStageOptions: unknown[] = []
 
 /** The MIME type of each file the video-only recording stage saw, in order. */
 export const recordedVideoOnlyStageFileTypes: string[] = []
@@ -22,7 +25,8 @@ export const recordedPosterOptions: unknown[] = []
 export const stageOwnerCanTransformCalls = { count: 0 }
 
 export const resetHookVariantRecords = (): void => {
-  recordedStageFileTypes.length = 0
+  recordedImageStageFileTypes.length = 0
+  recordedImageStageOptions.length = 0
   recordedVideoOnlyStageFileTypes.length = 0
   recordedPosterOptions.length = 0
   stageOwnerCanTransformCalls.count = 0
@@ -42,6 +46,9 @@ const readFixturePdf = async () =>
 const isHookVariantMedia = ({ collectionSlug }: { collectionSlug: string }) =>
   collectionSlug === hookVariantMediaSlug
 
+/** The `poster` variants, registered on each collection that tests them. */
+const posterVariants = { variants: [{ name: 'thumbnail' }] }
+
 /**
  * Makes `thumbnail` for videos. `posterBehaviour` on the document picks the result, so one
  * fixture covers ineligible, complete, skip and throw, a PNG with no size and a PDF.
@@ -53,7 +60,10 @@ export const posterTransformer: UploadTransformer = {
     doc.posterBehaviour === 'ineligible' ? false : { canTransform: true, options: { frame: 1 } },
   init: (config) =>
     registerUploadVariants({
-      collections: { [hookVariantMediaSlug]: { variants: [{ name: 'thumbnail' }] } },
+      collections: {
+        [hookVariantMediaSlug]: posterVariants,
+        [versionedHookVariantMediaSlug]: posterVariants,
+      },
       config,
       transformerSlug: 'poster',
     }),
@@ -133,13 +143,42 @@ export const stageAndHookOwnerTransformer: UploadTransformer = {
   }),
 }
 
-/** A main-file stage for videos and PNGs that records each file it gets. */
-export const recordingStage: UploadTransformer = {
-  slug: 'recording-stage',
-  mimeTypes: ['video/mp4', 'image/png'],
-  canTransform: isHookVariantMedia,
-  transformFile: ({ file }) => {
-    recordedStageFileTypes.push(file.type)
+/**
+ * Makes `thumbnail` for SVG images, a type that Sharp does not claim, so it is the only owner of
+ * that variant for SVGs.
+ */
+export const svgThumbnailTransformer: UploadTransformer = {
+  slug: 'svg-thumbnail',
+  mimeTypes: ['image/svg+xml'],
+  init: (config) =>
+    registerUploadVariants({
+      collections: { [hookVariantMediaSlug]: { variants: [{ name: 'thumbnail' }] } },
+      config,
+      transformerSlug: 'svg-thumbnail',
+    }),
+  transformVariant: async () => ({
+    file: await readFixturePng(),
+    height: 1600,
+    status: 'complete',
+    width: 1600,
+  }),
+}
+
+/**
+ * A main-file stage for PNGs only, such as a watermark, that records each file and its
+ * `options`. `imageStageBehaviour: 'ineligible'` on the document makes its `canTransform`
+ * return false.
+ */
+export const recordingImageStage: UploadTransformer = {
+  slug: 'recording-image-stage',
+  mimeTypes: ['image/png'],
+  canTransform: (args) =>
+    isHookVariantMedia(args) && args.doc.imageStageBehaviour !== 'ineligible'
+      ? { canTransform: true, options: { watermark: args.mimeType } }
+      : false,
+  transformFile: ({ file, options }) => {
+    recordedImageStageFileTypes.push(file.type)
+    recordedImageStageOptions.push(options)
     return Promise.resolve({ status: 'continue' })
   },
 }

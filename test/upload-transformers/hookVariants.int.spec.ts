@@ -6,19 +6,22 @@ import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import {
+  recordedImageStageFileTypes,
+  recordedImageStageOptions,
   recordedPosterOptions,
-  recordedStageFileTypes,
   recordedVideoOnlyStageFileTypes,
   resetHookVariantRecords,
   stageOwnerCanTransformCalls,
 } from './hookVariantFixtures.js'
-import { hookVariantMediaSlug } from './shared.js'
+import { hookVariantMediaSlug, versionedHookVariantMediaSlug } from './shared.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const videoPath = path.resolve(dirname, '../uploads/christmas-mariachi-in-guadalajara.mp4')
 /** A one-frame WebM. No upload stage matches `video/webm`; only the `blur` hook owner does. */
 const webmPath = path.resolve(dirname, 'clip.webm')
 const imagePath = path.resolve(dirname, 'image.png')
+const svgPath = path.resolve(dirname, '../uploads/image.svg')
+const mediaDir = path.resolve(dirname, 'media')
 
 test.suite('Upload variants hook', { config: './config.ts' }, () => {
   test.afterEach(() => {
@@ -312,7 +315,7 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     expect(recordedPosterOptions).toEqual([{ frame: 1 }])
   })
 
-  test('should run the later eligible stages on each variant', async ({ payload }) => {
+  test('should run an image-only stage on each PNG variant of a video', async ({ payload }) => {
     await payload.create({
       collection: hookVariantMediaSlug,
       data: {},
@@ -320,7 +323,104 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
       overrideAccess: true,
     })
 
-    expect(recordedStageFileTypes).toEqual(['video/mp4', 'image/png', 'image/png'])
+    expect(recordedImageStageFileTypes).toEqual(['image/png', 'image/png'])
+  })
+
+  test("should not run an image-only stage on a variant when the stage's canTransform returns false", async ({
+    payload,
+  }) => {
+    const doc = await payload.create({
+      collection: hookVariantMediaSlug,
+      data: { imageStageBehaviour: 'ineligible' },
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    expect(doc.variants?.thumbnail?.filename).toEqual(expect.any(String))
+    expect(recordedImageStageFileTypes).toEqual([])
+  })
+
+  test("should pass the options from a later stage's canTransform for the variant's type", async ({
+    payload,
+  }) => {
+    await payload.create({
+      collection: hookVariantMediaSlug,
+      data: {},
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    expect(recordedImageStageOptions).toEqual([
+      { watermark: 'image/png' },
+      { watermark: 'image/png' },
+    ])
+  })
+
+  test('should store the variant that a hook owner makes for an image type that Sharp does not claim', async ({
+    payload,
+  }) => {
+    const doc = await payload.create({
+      collection: hookVariantMediaSlug,
+      data: {},
+      file: await getFileByPath(svgPath),
+      overrideAccess: true,
+    })
+
+    expect(doc.mimeType).toBe('image/svg+xml')
+    expect(doc.variants?.thumbnail).toMatchObject({
+      height: 1600,
+      mimeType: 'image/png',
+      width: 1600,
+    })
+    expect(fs.existsSync(path.resolve(mediaDir, doc.variants?.thumbnail?.filename as string))).toBe(
+      true,
+    )
+  })
+
+  test('should restore the hook variant file of an earlier version', async ({ payload }) => {
+    const created = await payload.create({
+      collection: versionedHookVariantMediaSlug,
+      data: {},
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    expect(created.variants?.thumbnail?.filename).toEqual(expect.any(String))
+
+    const replaced = await payload.update({
+      id: created.id,
+      collection: versionedHookVariantMediaSlug,
+      data: { posterBehaviour: 'skip' },
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    expect(replaced.variants?.thumbnail).toMatchObject({ filename: null })
+
+    const { docs: versions } = await payload.findVersions({
+      collection: versionedHookVariantMediaSlug,
+      overrideAccess: true,
+      pagination: false,
+      where: { parent: { equals: created.id } },
+    })
+    const firstVersion = versions.find(({ version }) => version.variants?.thumbnail?.filename)!
+
+    expect(firstVersion).toBeDefined()
+
+    const restored = await payload.restoreVersion({
+      id: String(firstVersion.id),
+      collection: versionedHookVariantMediaSlug,
+      overrideAccess: true,
+    })
+
+    expect(restored.variants?.thumbnail).toMatchObject({
+      height: 1600,
+      mimeType: 'image/png',
+      width: 1600,
+    })
+    expect(
+      fs.existsSync(path.resolve(mediaDir, restored.variants?.thumbnail?.filename as string)),
+    ).toBe(true)
   })
 
   test('should not run a stage for videos on a PNG variant', async ({ payload }) => {
