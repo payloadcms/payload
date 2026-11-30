@@ -33,6 +33,7 @@ export async function transformUploadFile({
   originalSource,
   pipeline,
   req,
+  variantName,
 }: {
   /** The `_transforms` keys each stage that runs claims. */
   claims: ReadonlyMap<UploadTransformer, string[]>
@@ -46,6 +47,8 @@ export async function transformUploadFile({
   originalSource: FileSource
   pipeline: UploadTransformer[]
   req: PayloadRequest
+  /** The variant this file is, when a hook owner made it. `undefined` for the main file. */
+  variantName?: string
 }): Promise<File> {
   let currentFile = file
 
@@ -65,6 +68,7 @@ export async function transformUploadFile({
       originalSource,
       req,
       source: createFileSource({ file: currentFile }),
+      variantName,
     })
 
     assertOnlyTransformsChanged({ doc, originalDoc, transformerSlug: transformer.slug })

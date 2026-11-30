@@ -22,6 +22,12 @@ export const recordedImageStageOptions: unknown[] = []
 /** The MIME type of each file the video-only recording stage saw, in order. */
 export const recordedVideoOnlyStageFileTypes: string[] = []
 
+/**
+ * The `variantName` of each run of the two recording stages, in order. `undefined` is the main
+ * file.
+ */
+export const recordedStageVariantNames: (string | undefined)[] = []
+
 /** The `options` each `poster` hook call got, in order. */
 export const recordedPosterOptions: unknown[] = []
 
@@ -47,6 +53,7 @@ export const resetHookVariantRecords = (): void => {
   recordedImageStageFileTypes.length = 0
   recordedImageStageOptions.length = 0
   recordedVideoOnlyStageFileTypes.length = 0
+  recordedStageVariantNames.length = 0
   recordedPosterOptions.length = 0
   recordedPosterSignals.length = 0
   recordedSvgThumbnailReads.length = 0
@@ -318,9 +325,10 @@ export const recordingImageStage: UploadTransformer = {
     isHookVariantMedia(args) && args.doc.imageStageBehaviour !== 'ineligible'
       ? { canTransform: true, options: { watermark: args.mimeType } }
       : false,
-  transformFile: ({ file, options }) => {
+  transformFile: ({ file, options, variantName }) => {
     recordedImageStageFileTypes.push(file.type)
     recordedImageStageOptions.push(options)
+    recordedStageVariantNames.push(variantName)
     return Promise.resolve({ status: 'continue' })
   },
 }
@@ -330,8 +338,9 @@ export const recordingVideoOnlyStage: UploadTransformer = {
   slug: 'recording-video-only-stage',
   mimeTypes: ['video/mp4'],
   canTransform: isHookVariantMedia,
-  transformFile: ({ file }) => {
+  transformFile: ({ file, variantName }) => {
     recordedVideoOnlyStageFileTypes.push(file.type)
+    recordedStageVariantNames.push(variantName)
     return Promise.resolve({ status: 'continue' })
   },
 }

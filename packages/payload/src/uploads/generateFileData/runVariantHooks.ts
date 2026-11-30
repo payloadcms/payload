@@ -79,6 +79,7 @@ export async function runVariantHooks({
         originalSource,
         pipeline: laterStages.pipeline,
         req,
+        variantName,
       })
       // A later stage can change the file, so the hook's size is kept only for its own file.
       const isHookFile = file === result.file
