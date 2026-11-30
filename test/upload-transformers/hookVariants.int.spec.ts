@@ -1,6 +1,6 @@
 import fs from 'fs'
 import path from 'path'
-import { getFileByPath } from 'payload'
+import { getFileByPath, TransformerContractError } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect, vi } from 'vitest'
 
@@ -428,6 +428,20 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
 
     expect(doc.variants?.thumbnail?.mimeType).toBe('image/svg+xml')
     expect(doc.variants?.thumbnail?.filename).toMatch(/\.svg$/)
+  })
+
+  test('should fail the upload with a contract error that names the transformer when the hook returns no file', async ({
+    payload,
+  }) => {
+    const result = payload.create({
+      collection: hookVariantMediaSlug,
+      data: { posterBehaviour: 'no-file' },
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    await expect(result).rejects.toThrow(TransformerContractError)
+    await expect(result).rejects.toThrow(/"poster".*"thumbnail"/)
   })
 
   test('should restore the hook variant file of an earlier version', async ({ payload }) => {

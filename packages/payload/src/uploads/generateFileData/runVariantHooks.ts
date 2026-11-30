@@ -1,7 +1,9 @@
 import type { Document, PayloadRequest } from '../../types/index.js'
+import type { TransformVariantResult } from '../transformers/types.js'
 import type { UploadTransformation } from '../transformers/uploadTransformerBridge.js'
 import type { PlannedHookOwner } from '../transformState/planUpload.js'
 
+import { TransformerContractError } from '../../errors/TransformerContractError.js'
 import { createFileSource } from '../transformers/createFileSource.js'
 import { transformUploadFile } from '../transformers/transformUploadFile.js'
 import { planVariantStages } from '../transformState/planUpload.js'
@@ -37,14 +39,18 @@ export async function runVariantHooks({
 
   for (const variantName of owner.variantNames) {
     const fieldPath = `variants.${variantName}` as const
-    const result = await ownerTransformer.transformVariant({
-      collectionSlug,
-      doc,
-      options,
-      originalSource: createFileSource({ file: originalFile }),
-      req,
-      signal,
-      source: createFileSource({ file: mainFile }),
+    const result = getValidVariantResult({
+      result: await ownerTransformer.transformVariant({
+        collectionSlug,
+        doc,
+        options,
+        originalSource: createFileSource({ file: originalFile }),
+        req,
+        signal,
+        source: createFileSource({ file: mainFile }),
+        variantName,
+      }),
+      transformerSlug: ownerTransformer.slug,
       variantName,
     })
 
@@ -84,4 +90,31 @@ export async function runVariantHooks({
   }
 
   return results
+}
+
+/**
+ * A transformer written in JavaScript has no type checks, so the result is checked before core
+ * plans stages from its file type.
+ */
+function getValidVariantResult({
+  result,
+  transformerSlug,
+  variantName,
+}: {
+  result: TransformVariantResult | undefined
+  transformerSlug: string
+  variantName: string
+}): TransformVariantResult {
+  if (result?.status === 'skip') {
+    return result
+  }
+
+  // The file's type picks the later stages, so a file with no type cannot be finished.
+  if (result?.status === 'complete' && result.file?.type) {
+    return result
+  }
+
+  throw new TransformerContractError(
+    `The "${transformerSlug}" transformer's transformVariant returned an invalid result for the "${variantName}" variant. Return { status: 'skip' }, or { status: 'complete', file } with a File that has a type.`,
+  )
 }

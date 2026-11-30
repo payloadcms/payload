@@ -67,8 +67,8 @@ const posterVariants = { variants: [{ name: 'thumbnail' }] }
 
 /**
  * Makes `thumbnail` for videos. `posterBehaviour` on the document picks the result, so one
- * fixture covers ineligible, complete, skip and throw, a PNG with no size, a PDF, and an SVG
- * with and without an extension in its name.
+ * fixture covers ineligible, complete, skip and throw, a PNG with no size, a PDF, an SVG with
+ * and without an extension in its name, and a result with no file.
  */
 export const posterTransformer: UploadTransformer = {
   slug: 'poster',
@@ -109,6 +109,11 @@ export const posterTransformer: UploadTransformer = {
 
     if (doc.posterBehaviour === 'svg-without-extension') {
       return { file: await readFixtureSvg({ name: 'frame' }), status: 'complete' }
+    }
+
+    if (doc.posterBehaviour === 'no-file') {
+      // @ts-expect-error -- a hook written in JavaScript can break the contract, so core checks it.
+      return { status: 'complete' }
     }
 
     return { file: await readFixturePng(), height: 1600, status: 'complete', width: 1600 }
