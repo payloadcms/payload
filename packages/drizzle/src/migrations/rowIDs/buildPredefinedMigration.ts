@@ -40,8 +40,8 @@ export const buildDynamicPredefinedRowIDMigration = ({
 
     const { plan, snapshot } = await buildRowIDMigration({
       adapter,
-      before,
       after,
+      before,
       generateMigration,
     })
 
