@@ -40,6 +40,27 @@ export function getSharpInstanceCollections({
   ]
 }
 
+/**
+ * Whether `candidate` is this Sharp instance or a copy of it. A plugin can replace each transformer
+ * in `upload.transformers` with a copy. The copy keeps the marker, whose value is the instance's
+ * own `collections` object, so the markers are compared and not the objects.
+ */
+export function isSameSharpInstance({
+  candidate,
+  transformer,
+}: {
+  candidate: undefined | UploadTransformer
+  transformer: UploadTransformer
+}): boolean {
+  const collections = getSharpInstanceCollections({ transformer })
+
+  if (!candidate || !collections) {
+    return false
+  }
+
+  return getSharpInstanceCollections({ transformer: candidate }) === collections
+}
+
 /** Where this instance stands among the `sharpTransformer` instances of the config. */
 export function getSharpOwnership({
   config,
@@ -59,7 +80,10 @@ export function getSharpOwnership({
     ),
   )
 
-  return { isFallbackInstance: instances[0] === transformer, listedCollectionSlugs }
+  return {
+    isFallbackInstance: isSameSharpInstance({ candidate: instances[0], transformer }),
+    listedCollectionSlugs,
+  }
 }
 
 /** Rule 1: the instance lists the collection, or it is the fallback and no instance lists it. */

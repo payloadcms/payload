@@ -40,6 +40,7 @@ import {
   variantMediaSlug,
 } from './shared.js'
 import {
+  copyTransformer,
   countingDynamicOnlySharp,
   pdfCoverTransformer,
   pdfPreviewTransformer,
@@ -79,9 +80,12 @@ export default buildConfigWithDefaults({
     upload: {
       transformers: [
         watermarkStage,
-        sharpTransformer({
-          dynamic: { collections: [resizePreviewMediaSlug] },
-          sharp: countingDynamicOnlySharp,
+        // The fallback Sharp instance, copied as a plugin that wraps each transformer copies it.
+        copyTransformer({
+          transformer: sharpTransformer({
+            dynamic: { collections: [resizePreviewMediaSlug] },
+            sharp: countingDynamicOnlySharp,
+          }),
         }),
         sharpTransformer({
           slug: 'sharp-outside',

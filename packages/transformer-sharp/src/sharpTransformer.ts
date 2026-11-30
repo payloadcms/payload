@@ -12,6 +12,7 @@ import { parseDynamicResize } from './parseDynamicResize.js'
 import {
   getSharpInstanceCollections,
   getSharpOwnership,
+  isSameSharpInstance,
   markSharpInstance,
 } from './sharpOwnership.js'
 import { createTransformFile } from './transformFile.js'
@@ -130,7 +131,7 @@ function assertCollectionsOwnedOnce({
 
     const owners = (config.upload?.transformers ?? []).filter(
       (candidate) =>
-        candidate === transformer ||
+        isSameSharpInstance({ candidate, transformer }) ||
         Boolean(getSharpInstanceCollections({ transformer: candidate })?.[collectionSlug]),
     )
 
