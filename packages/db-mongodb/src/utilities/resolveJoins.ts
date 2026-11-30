@@ -1,11 +1,6 @@
 import type { JoinQuery, SanitizedJoins, Where } from 'payload'
 
-import {
-  appendVersionToQueryKey,
-  buildVersionCollectionFields,
-  combineQueries,
-  getQueryDraftsSort,
-} from 'payload'
+import { appendVersionToQueryKey, buildVersionCollectionFields, combineQueries } from 'payload'
 import { fieldShouldBeLocalized } from 'payload/shared'
 
 import type { MongooseAdapter } from '../index.js'
@@ -225,24 +220,37 @@ export async function resolveJoins({
         whereQuery = { ...whereQuery, ...parentRestriction }
       }
 
-      // Build the sort parameters for the query
-      const fields = readLatestChildVersion
-        ? buildVersionCollectionFields(adapter.payload.config, targetConfig, true)
-        : targetConfig.flattenedFields
+      // buildSortParam appends a fallback, so preserve caller and configured sort arrays.
+      let requestedSort = joinQuery.sort || joinDef.field.defaultSort || targetConfig.defaultSort
 
-      const sort = buildSortParam({
+      if (Array.isArray(requestedSort)) {
+        requestedSort = [...requestedSort]
+      }
+
+      // Resolve document fields and fallback sorting before translating to the version schema.
+      const documentSort = buildSortParam({
         adapter,
         config: adapter.payload.config,
-        fields,
+        fields: targetConfig.flattenedFields,
         locale,
-        sort: readLatestChildVersion
-          ? getQueryDraftsSort({
-              collectionConfig: targetConfig,
-              sort: joinQuery.sort || joinDef.field.defaultSort || targetConfig.defaultSort,
-            })
-          : joinQuery.sort || joinDef.field.defaultSort || targetConfig.defaultSort,
+        sort: requestedSort,
         timestamps: true,
       })
+
+      let sort = documentSort
+
+      if (readLatestChildVersion) {
+        sort = {}
+
+        for (const [path, direction] of Object.entries(documentSort)) {
+          if (path === '_id') {
+            sort.parent = direction
+            continue
+          }
+
+          sort[`version.${path}`] = direction
+        }
+      }
 
       const projection = buildJoinProjection(dbFieldName, readLatestChildVersion, sort)
 
@@ -271,25 +279,12 @@ export async function resolveJoins({
         readLatestChildVersion,
         results,
         sort: Object.fromEntries(
-          Object.entries(sort).map(([path, direction]) => {
+          Object.entries(documentSort).map(([path, direction]) => {
             if (path === '_id') {
               return ['id', direction]
             }
 
-            if (!readLatestChildVersion) {
-              return [path, direction]
-            }
-
-            // MongoDB's ID alias must also resolve after flattening a version row.
-            if (path === 'parent' || path === 'version._id') {
-              return ['id', direction]
-            }
-
-            if (path.startsWith('version.')) {
-              return [path.slice('version.'.length), direction]
-            }
-
-            return [`__joinMetadata.${path}`, direction]
+            return [path, direction]
           }),
         ),
       }
@@ -322,11 +317,7 @@ export async function resolveJoins({
 
         if (readLatestChildVersion) {
           result.id = result.parent
-          document = {
-            ...(result.version as Record<string, unknown>),
-            // Keep version metadata separate from the document timestamps used by explicit sorts.
-            __joinMetadata: { createdAt: result.createdAt },
-          }
+          document = result.version as Record<string, unknown>
         }
 
         const parentValues = getByPathWithArrays(result, dbFieldName) as (

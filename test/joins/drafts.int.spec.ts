@@ -299,6 +299,65 @@ test.suite('Polymorphic join drafts', { config: './drafts.config.ts' }, () => {
         )
 
         test.options(
+          'should use document timestamps to break ties across draft and unversioned targets',
+          { db: useJoinAggregations ? () => false : 'mongo' },
+          async ({ payload }) => {
+            const project = await payload.create({
+              collection: draftJoinProjectsSlug,
+              overrideAccess: true,
+              data: { title: 'Project', _status: 'published' },
+            })
+            const article = await payload.create({
+              collection: draftJoinArticlesSlug,
+              draft: true,
+              overrideAccess: true,
+              data: {
+                title: 'Hello',
+                project: project.id,
+                createdAt: '2020-01-01T00:00:00.000Z',
+              },
+            })
+            const note = await payload.create({
+              collection: draftJoinNotesSlug,
+              overrideAccess: true,
+              data: {
+                title: 'Hello',
+                project: project.id,
+                createdAt: '2022-01-01T00:00:00.000Z',
+              },
+            })
+
+            // A new article version must not move the older document ahead of the newer note.
+            await payload.update({
+              collection: draftJoinArticlesSlug,
+              id: article.id,
+              draft: true,
+              overrideAccess: true,
+              data: { tags: ['included'] },
+            })
+
+            for (const [index, expected] of [
+              { relationTo: draftJoinNotesSlug, value: note.id },
+              { relationTo: draftJoinArticlesSlug, value: article.id },
+            ].entries()) {
+              const result = await payload.findByID({
+                collection: draftJoinProjectsSlug,
+                id: project.id,
+                depth: 0,
+                draft: true,
+                joins: { documents: { count: true, limit: 1, page: index + 1, sort: 'title' } },
+              })
+
+              expect(result.documents).toMatchObject({
+                docs: [expected],
+                totalDocs: 2,
+                hasNextPage: index === 0,
+              })
+            }
+          },
+        )
+
+        test.options(
           'should sort multiple draft rows by canonical document ID in both directions',
           { db: 'mongo' },
           async ({ payload }) => {
