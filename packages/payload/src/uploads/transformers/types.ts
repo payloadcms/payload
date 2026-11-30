@@ -110,7 +110,10 @@ export type TransformFileResult =
  */
 export type TransformVariantArgs<TOptions = unknown> = {
   collectionSlug: string
-  /** Read-only. The crop and focal point are in `doc._transforms`. */
+  /**
+   * Read-only. The crop and focal point are in `doc._transforms`. The later stages that run on the
+   * variant get the same read-only `doc`.
+   */
   doc: Readonly<Document>
   /** The options from this transformer's `canTransform` result, or `undefined`. */
   options: TOptions
