@@ -28,6 +28,12 @@ export type ResolveJoinsArgs = {
   versions?: boolean
 }
 
+type ResolvedJoin = {
+  docs: unknown[]
+  hasNextPage: boolean
+  totalDocs?: number
+}
+
 /**
  * Resolves join relationships for a collection of documents.
  * This function fetches related documents based on join configurations and
@@ -109,9 +115,7 @@ export async function resolveJoins({
     const page = joinQuery.page ?? 1
     const skip = (page - 1) * limit
 
-    // A database limit or count would be shared by every parent, so page each parent's children
-    // in memory when there is more than one parent or more than one target collection.
-    const shouldPaginateInMemory = isPolymorphicJoin || docs.length > 1
+    const regularResultsByParent = new Map<string, ResolvedJoin>()
 
     // Process collections concurrently
     const collectionPromises = allCollections.map(async (joinCollectionSlug) => {
@@ -258,27 +262,91 @@ export async function resolveJoins({
 
       const projection = buildJoinProjection(dbFieldName, readLatestChildVersion, sort)
 
-      const [results, dbCount] = await Promise.all([
-        JoinModel.find(whereQuery, projection, {
-          sort,
-          ...(shouldPaginateInMemory ? {} : { limit, skip }),
-        }).lean(),
-        shouldPaginateInMemory ? Promise.resolve(0) : JoinModel.countDocuments(whereQuery),
-      ])
+      let resultFields = targetConfig.fields
+
+      if (readLatestChildVersion) {
+        resultFields = buildVersionCollectionFields(adapter.payload.config, targetConfig, false)
+      }
+
+      if (!isPolymorphicJoin) {
+        const parentQueryBatchSize = 4
+
+        for (let offset = 0; offset < parentIDs.length; offset += parentQueryBatchSize) {
+          const batch = parentIDs.slice(offset, offset + parentQueryBatchSize)
+
+          await Promise.all(
+            batch.map(async (parentID) => {
+              let membership: Record<string, unknown> = { [dbFieldName]: parentID }
+
+              if (isPolymorphic) {
+                membership = {
+                  [`${dbFieldName}.relationTo`]: collectionSlug,
+                  [`${dbFieldName}.value`]: parentID,
+                }
+              }
+
+              const parentWhere = { $and: [whereQuery, membership] }
+              const query = JoinModel.find(parentWhere, projection, { skip, sort })
+
+              if (limit > 0) {
+                query.limit(limit + 1)
+              }
+
+              let countPromise: Promise<number | undefined> = Promise.resolve(undefined)
+
+              if (joinQuery.count) {
+                countPromise = JoinModel.countDocuments(parentWhere).exec()
+              }
+
+              const [results, totalDocs] = await Promise.all([query.lean(), countPromise])
+              const value: ResolvedJoin = {
+                docs: [],
+                hasNextPage: limit > 0 && results.length > limit,
+              }
+              let pageResults = results
+
+              if (limit > 0) {
+                pageResults = results.slice(0, limit)
+              }
+
+              transform({
+                adapter,
+                data: pageResults,
+                fields: resultFields,
+                operation: 'read',
+              })
+
+              value.docs = pageResults.map((result) => {
+                if (readLatestChildVersion) {
+                  return result.parent
+                }
+                return result.id
+              })
+
+              if (joinQuery.count) {
+                value.totalDocs = totalDocs
+              }
+
+              regularResultsByParent.set(String(parentID), value)
+            }),
+          )
+        }
+
+        return null
+      }
+
+      const results = await JoinModel.find(whereQuery, projection, { sort }).lean()
 
       transform({
         adapter,
         data: results,
-        fields: readLatestChildVersion
-          ? buildVersionCollectionFields(adapter.payload.config, targetConfig, false)
-          : targetConfig.fields,
+        fields: resultFields,
         operation: 'read',
       })
 
       // Return results with collection info for grouping
       return {
         collectionSlug: joinCollectionSlug,
-        count: dbCount,
         dbFieldName,
         readLatestChildVersion,
         results,
@@ -305,16 +373,13 @@ export async function resolveJoins({
       }
     > = {}
 
-    let countFromDatabase = 0
     for (const collectionResult of collectionResults) {
       if (!collectionResult) {
         continue
       }
 
-      const { collectionSlug, count, dbFieldName, readLatestChildVersion, results, sort } =
+      const { collectionSlug, dbFieldName, readLatestChildVersion, results, sort } =
         collectionResult
-
-      countFromDatabase += count
 
       for (const result of results) {
         let document: Record<string, unknown> = result
@@ -415,13 +480,12 @@ export async function resolveJoins({
     const localizedJoinPath = `${joinPath}${localeSuffix}`
 
     return {
-      countFromDatabase,
       grouped,
+      isPolymorphicJoin,
       joinQuery,
       limit,
       localizedJoinPath,
-      page,
-      shouldPaginateInMemory,
+      regularResultsByParent,
       skip,
     }
   })
@@ -436,12 +500,12 @@ export async function resolveJoins({
     }
 
     const {
-      countFromDatabase,
       grouped,
+      isPolymorphicJoin,
       joinQuery,
       limit,
       localizedJoinPath,
-      shouldPaginateInMemory,
+      regularResultsByParent,
       skip,
     } = joinResult
 
@@ -450,27 +514,32 @@ export async function resolveJoins({
       const id = (
         parentIsVersion ? (doc.parent ?? doc._id ?? doc.id) : (doc._id ?? doc.id)
       ) as string
-      const children = grouped[String(id)]?.docs || []
-      const totalDocs = shouldPaginateInMemory ? children.length : countFromDatabase
+      let value = regularResultsByParent.get(String(id))
 
-      // Calculate the slice for pagination
-      // When limit is 0, it means unlimited - return all results
-      const slice = shouldPaginateInMemory
-        ? limit === 0
-          ? children
-          : children.slice(skip, skip + limit)
-        : // With one parent and one collection, page and limit were applied in the database
-          children
+      if (isPolymorphicJoin) {
+        const children = grouped[String(id)]?.docs || []
+        let slice = children
 
-      // Create the join result object with pagination metadata
-      const value: Record<string, unknown> = {
-        docs: slice,
-        hasNextPage: limit === 0 ? false : totalDocs > skip + slice.length,
+        if (limit !== 0) {
+          slice = children.slice(skip, skip + limit)
+        }
+
+        value = {
+          docs: slice,
+          hasNextPage: limit !== 0 && children.length > skip + slice.length,
+        }
+
+        if (joinQuery.count) {
+          value.totalDocs = children.length
+        }
       }
 
-      // Include total count if requested
-      if (joinQuery.count) {
-        value.totalDocs = totalDocs
+      if (!value) {
+        value = { docs: [], hasNextPage: false }
+
+        if (joinQuery.count) {
+          value.totalDocs = 0
+        }
       }
 
       // Navigate to the correct nested location in the document and set the join data
