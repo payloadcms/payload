@@ -24,7 +24,6 @@ import { getHookVariantOwners } from './getVariantOwners.js'
 import { hasCropOrResizeEdit } from './hasCropOrResizeEdit.js'
 import { holdUploadSessionObject } from './sessions/holdUploadSessionObject.js'
 import { getStagedFile } from './stagedUpload.js'
-import { getUploadTransformerInternal } from './transformers/uploadTransformerBridge.js'
 
 export const getFileFromUploadInstructions = async ({
   collectionSlug,
@@ -192,7 +191,6 @@ export const getFileFromUploadInstructions = async ({
     filename: providerFilename,
     hasSizeEdits: requestHasSizeEdits(req),
     hasVariantsBuiltOnRequest: !hasUploadTimeVariants({
-      collectionSlug,
       mimeType: file.mimeType,
       transformers: req.payload.config.upload?.transformers ?? [],
       uploadConfig,
@@ -359,33 +357,18 @@ const getClientData = ({
 
 /**
  * Whether a transformer stores this file's variants at upload, so they are built from the
- * uploaded bytes: a hook owner for the file's MIME type, or Sharp's upload bridge for the
- * collection. Otherwise each variant is built from the original when it is requested.
+ * uploaded bytes: a hook owner for the file's MIME type. Otherwise each variant is built from the
+ * original when it is requested.
  */
 const hasUploadTimeVariants = ({
-  collectionSlug,
   mimeType,
   transformers,
   uploadConfig,
 }: {
-  collectionSlug: string
   mimeType: string
   transformers: UploadTransformer[]
   uploadConfig: SanitizedUploadConfig
-}): boolean => {
-  const hasBridgeOwner = transformers.some((transformer) => {
-    const bridge = getUploadTransformerInternal(transformer)
-
-    return (
-      Boolean(bridge?.transformUpload) && bridge?.handlesCollection?.({ collectionSlug }) !== false
-    )
-  })
-
-  return (
-    hasBridgeOwner ||
-    getHookVariantOwners({ mimeType, transformers, upload: uploadConfig }).length > 0
-  )
-}
+}): boolean => getHookVariantOwners({ mimeType, transformers, upload: uploadConfig }).length > 0
 
 /**
  * Whether the request's `uploadEdits` query param carries a crop or resize edit - reads the raw

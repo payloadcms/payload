@@ -311,7 +311,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
     ? await getCheckedClientUploadSource({ collection, file, req })
     : undefined
 
-  if (!rangedSource && needsFullClientUpload({ collection, file, pipelineDoc, stages })) {
+  if (!rangedSource && needsFullClientUpload({ collection, file, stages })) {
     const download = await downloadClientUpload({ collection, fetchFullClientUpload, file, req })
     file = download.file
 
