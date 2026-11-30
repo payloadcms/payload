@@ -22,7 +22,8 @@ export function createTransformFile({
   sharpDependency: SharpDependency
 }): (args: TransformFileArgs) => Promise<TransformFileResult> {
   return async function transformFile({ collectionSlug, doc, file, req, variantName }) {
-    // `crop` belongs to the main file. Each variant's owner applies it to its own variant.
+    // `crop` belongs to the main file. Each variant's owner decides whether its variants get it.
+    // Sharp makes its own sizes from the uncropped original.
     if (variantName) {
       return { status: 'continue' }
     }

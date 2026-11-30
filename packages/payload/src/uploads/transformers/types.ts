@@ -104,8 +104,9 @@ export type TransformFileArgs<TOptions = unknown> = {
   source: FileSource
   /**
    * The variant this run finishes. Set when core runs this stage on a variant that its owner made
-   * with `transformVariant`; `undefined` for the main file. Main-file keys such as `crop` are
-   * applied by each variant's owner, so a stage that applies them can skip a variant run.
+   * with `transformVariant`; `undefined` for the main file. The variant's owner decides whether
+   * main-file keys such as `crop` apply to its variants (Sharp makes its sizes from the uncropped
+   * original), so a stage that applies them can skip a variant run.
    */
   variantName?: string
 }
