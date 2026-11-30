@@ -2,7 +2,7 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb'
 import type { CollectionBeforeChangeHook, Payload } from 'payload'
 
-import { readFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
@@ -120,6 +120,49 @@ test.suite('File transform state', { config: './config.ts' }, () => {
       crop: { height: 800, width: 400, x: 160, y: 320 },
       focalPoint: { x: 30, y: 60 },
     })
+  })
+
+  test('should store an old document without an original again when the admin crop selects the whole image', async ({
+    payload,
+    restClient,
+  }) => {
+    // Uploaded before file versioning, so it has no `original`. Converted media converts to JPEG,
+    // so the stored format shows whether Sharp's adjustments ran again.
+    const bytes = await readFile(imageFixture)
+    await mkdir(convertedMediaDir, { recursive: true })
+    await writeFile(path.join(convertedMediaDir, 'old-whole.png'), bytes)
+    const old = await payload.db.create({
+      collection: convertedMediaSlug,
+      data: {
+        alt: 'old',
+        filename: 'old-whole.png',
+        filesize: bytes.length,
+        height: 1600,
+        mimeType: 'image/png',
+        url: `/api/${convertedMediaSlug}/file/old-whole.png`,
+        width: 1600,
+      },
+    })
+
+    // The admin editor always sends a crop, here the whole image at its own size.
+    const response = await restClient.PATCH(`/${convertedMediaSlug}/${old.id}`, {
+      body: JSON.stringify({ alt: 'saved from the editor' }),
+      query: {
+        uploadEdits: {
+          crop: { height: 100, unit: '%', width: 100, x: 0, y: 0 },
+          heightInPixels: 1600,
+          widthInPixels: 1600,
+        },
+      },
+    })
+    const { doc } = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(doc._transforms).toBeNull()
+    expect(doc).toMatchObject({ height: 1600, mimeType: 'image/png', width: 1600 })
+    await expect(
+      sharp(path.join(convertedMediaDir, doc.filename)).metadata(),
+    ).resolves.toMatchObject({ format: 'png' })
   })
 
   test.for([
