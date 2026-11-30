@@ -5,10 +5,10 @@ import { randomUUID } from 'node:crypto'
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { Document, PayloadRequest } from '../../../types/index.js'
 import type { UploadTransformer } from '../../transformers/types.js'
-import type { UploadTransformation } from '../../transformers/uploadTransformerBridge.js'
 import type { FileData, FileToSave, FocalPoint, OriginalFileData } from '../../types.js'
 import type { UploadTransformerOutput } from '../runUploadTransformers.js'
 import type { UploadStorage } from '../utils/getUploadStorage.js'
+import type { VariantResult } from '../variantResult.js'
 
 import { formatAdminURL } from '../../../utilities/formatAdminURL.js'
 import { isNumber } from '../../../utilities/isNumber.js'
@@ -16,7 +16,7 @@ import { canResizeImage } from '../../canResizeImage.js'
 import { getFileExtension, getSanitizedUploadFilename } from '../../getFileTypeIdentity.js'
 import { getImageSize } from '../../getImageSize.js'
 import { getSafeFileName, getUnplannedSafeFileName } from '../../getSafeFilename.js'
-import { getHookVariantOwners, getVariantOwner, getVariantOwners } from '../../getVariantOwners.js'
+import { getHookVariantOwners, getVariantOwners } from '../../getVariantOwners.js'
 import { isProcessableImage } from '../../isProcessableImage.js'
 import { isRequestTimeFile } from '../../isRequestTimeFile.js'
 import { getRequestTimeDefaultFileData, getRequestTimeVariants } from '../../requestTimeFileData.js'
@@ -32,7 +32,7 @@ type IncomingFile = NonNullable<PayloadRequest['file']>
  * 1. The main file: its name, type, size and dimensions.
  * 2. The original, when it can be stored.
  * 3. The main file to store. This also updates `req.file` or the temp file to the stored bytes.
- * 4. The variants that the upload bridge or the hook owners built.
+ * 4. The variants that the hook owners made.
  * 5. The fields for files that request-time stages build.
  *
  * A crop reset that no stage changed reuses the retained original as the main file. It stores
@@ -99,18 +99,9 @@ export async function buildUploadOutput({
   const fileData: Partial<FileData> = {}
   const files: FileToSave[] = []
 
-  if (transformed?.bridgeDimensions) {
-    fileData.width = transformed.bridgeDimensions.width
-    fileData.height = transformed.bridgeDimensions.height
-  }
-
   // Saved for any resizable image, not just one a transformer processed, so it's kept with no
   // transformer registered and on a header-only client upload.
-  if (
-    isFocalPointEnabled &&
-    focalPoint.value &&
-    (transformed?.bridgeDimensions || canResizeImage(file.mimetype))
-  ) {
+  if (isFocalPointEnabled && focalPoint.value && canResizeImage(file.mimetype)) {
     fileData.focalX = isNumber(focalPoint.value.x) ? Math.round(focalPoint.value.x) : 50
     fileData.focalY = isNumber(focalPoint.value.y) ? Math.round(focalPoint.value.y) : 50
   }
@@ -118,30 +109,22 @@ export async function buildUploadOutput({
   const variantResults = [
     ...sizeResults,
     ...getUnmadeVariantResults({
-      bridgeSlug: transformed?.bridgeTransformer?.slug,
       mimeType: file.mimetype,
       sizeResults,
       transformers: req.payload.config.upload?.transformers ?? [],
       upload: collection.upload,
     }),
   ]
-  // The upload bridge builds its sizes from the original without the crop, so a crop reset keeps
-  // the stored ones. Without the bridge, the variants are stored as for any other upload.
-  const isKeepingStoredVariants =
-    Boolean(transformed?.bridgeTransformer) || variantResults.length === 0
 
-  if (reusedOriginal && !focalPoint.hasChange && isKeepingStoredVariants) {
+  // A hook can read the crop, so a crop reset stores the variants the hook owners made.
+  if (reusedOriginal && !focalPoint.hasChange && variantResults.length === 0) {
     return {
       fileData: getRetainedOriginalFileData({ currentFileData, retainedOriginal: reusedOriginal }),
       files: [],
     }
   }
 
-  const main = await describeMainFile({
-    file,
-    shouldProbeDimensions: !transformed?.bridgeDimensions,
-    transformedMainFile,
-  })
+  const main = await describeMainFile({ file, transformedMainFile })
 
   fileData.mimeType = main.mimeType
   fileData.filesize = main.filesize
@@ -292,16 +275,13 @@ export async function buildUploadOutput({
     fileData._stored = null
   }
 
-  // A bridge stores only the sizes it owns. A planned bridge does not run when the saved keys are
-  // applied at request time.
-  // Each owner that is not the bridge and made nothing at upload builds its variants from the
-  // original when they are requested, if it runs at request time.
+  // Each owner that made nothing at upload builds its variants from the original when they are
+  // requested, if it runs at request time.
   if (fileData.original) {
     const requestTimeNames: string[] = []
 
     for (const owner of getVariantOwners({ mimeType: file.mimetype, upload: collection.upload })) {
       if (
-        transformed?.bridgeTransformer?.slug !== owner.slug &&
         !transformed?.hookOwnerSlugs.includes(owner.slug) &&
         (await canBuildAtRequest({
           collectionSlug: collection.slug,
@@ -338,40 +318,31 @@ export async function buildUploadOutput({
 }
 
 /**
- * A result with no file for each collection variant that no owner made for this upload, so each
- * one is saved as null and no variant from an earlier file stays. A bridge saves the sizes it
- * builds:
- * - Without a bridge, every variant that was not made is null when the file's type has a hook
- *   owner.
- * - With a bridge, on a collection with several owners, every variant whose owner for this file
- *   is not the bridge is null. A collection with one owner keeps its other entries.
+ * A result with no file for each collection variant that no owner made for this upload, when a
+ * hook owner makes variants for the file's MIME type. Each one is saved as null, so no variant
+ * from an earlier file stays.
  */
 function getUnmadeVariantResults({
-  bridgeSlug,
   mimeType,
   sizeResults,
   transformers,
   upload,
 }: {
-  /** The slug of the upload bridge that ran, if one did. */
-  bridgeSlug?: string
   mimeType: string
-  sizeResults: UploadTransformation[]
+  sizeResults: VariantResult[]
   transformers: UploadTransformer[]
   upload: SanitizedCollectionConfig['upload']
-}): UploadTransformation[] {
-  const madePaths = new Set(sizeResults.map(({ fieldPath }) => fieldPath))
-  const hasHookOwner = getHookVariantOwners({ mimeType, transformers, upload }).length > 0
-  const hasSeveralOwners = (upload.variantOwners?.length ?? 0) > 1
-  const isSavedAsNull = (variantName: string): boolean =>
-    bridgeSlug
-      ? hasSeveralOwners && getVariantOwner({ mimeType, upload, variantName })?.slug !== bridgeSlug
-      : hasHookOwner
-  const nullNames = (upload.variants ?? [])
-    .map(({ name }) => name)
-    .filter((name) => !madePaths.has(`variants.${name}`) && isSavedAsNull(name))
+}): VariantResult[] {
+  if (getHookVariantOwners({ mimeType, transformers, upload }).length === 0) {
+    return []
+  }
 
-  return nullNames.map((name) => ({ fieldPath: `variants.${name}` as const }))
+  const madePaths = new Set(sizeResults.map(({ fieldPath }) => fieldPath))
+
+  return (upload.variants ?? [])
+    .map(({ name }) => name)
+    .filter((name) => !madePaths.has(`variants.${name}`))
+    .map((name) => ({ fieldPath: `variants.${name}` as const }))
 }
 
 /** The saved fields when the retained original becomes the main file again, as on a crop reset. */
@@ -403,12 +374,9 @@ function getRetainedOriginalFileData({
  */
 async function describeMainFile({
   file,
-  shouldProbeDimensions,
   transformedMainFile,
 }: {
   file: IncomingFile
-  /** False when the upload bridge gave the dimensions. */
-  shouldProbeDimensions: boolean
   transformedMainFile?: File
 }): Promise<{
   dimensions?: { height: number; width: number }
@@ -448,7 +416,7 @@ async function describeMainFile({
 
   // Only probe formats that could carry dimensions - probing reads the file, and a large
   // non-image upload may only exist as a temp file we deliberately never buffer.
-  if (shouldProbeDimensions && isProcessableImage(mimeType)) {
+  if (isProcessableImage(mimeType)) {
     try {
       const probed = await getImageSize({
         file: transformedBuffer

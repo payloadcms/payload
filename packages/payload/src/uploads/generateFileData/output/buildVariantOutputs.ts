@@ -2,8 +2,8 @@ import { fileTypeFromBuffer } from 'file-type'
 
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { PayloadRequest } from '../../../types/index.js'
-import type { UploadTransformation } from '../../transformers/uploadTransformerBridge.js'
 import type { FileData, FileSizes, FileToSave } from '../../types.js'
+import type { VariantResult } from '../variantResult.js'
 
 import { getFallbackExtension } from '../../getFileTypeFallback.js'
 import { getFileExtension, getSanitizedUploadFilename } from '../../getFileTypeIdentity.js'
@@ -15,8 +15,8 @@ import { probeImageSize } from '../../probeImageSize.js'
 import { generateImageSizeFilename } from '../utils/generateImageSizeFilename.js'
 
 /**
- * The saved entry and the file to store for each size that the upload bridge built. A size with
- * the same bytes as another planned size shares its file.
+ * The saved entry and the file to store for each variant that an owner made. A variant with the
+ * same bytes as another planned variant shares its file.
  */
 export async function buildVariantOutputs({
   collection,
@@ -46,7 +46,7 @@ export async function buildVariantOutputs({
   prefix?: string
   req: PayloadRequest
   shouldStageCloudFiles: boolean
-  sizeResults: UploadTransformation[]
+  sizeResults: VariantResult[]
   /** The prefix saved on each size entry. */
   storedPrefix?: string
 }): Promise<{
@@ -177,7 +177,7 @@ function getVariantSize({
 }: {
   buffer: Buffer
   mimeType: string
-  result: UploadTransformation
+  result: VariantResult
 }): { height: number; width: number } | undefined {
   if (result.height !== undefined && result.width !== undefined) {
     return { height: result.height, width: result.width }

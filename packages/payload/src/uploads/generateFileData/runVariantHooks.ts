@@ -1,7 +1,7 @@
 import type { Document, PayloadRequest } from '../../types/index.js'
 import type { FileSource, TransformVariantResult } from '../transformers/types.js'
-import type { UploadTransformation } from '../transformers/uploadTransformerBridge.js'
 import type { PlannedHookOwner } from '../transformState/planUpload.js'
+import type { VariantResult } from './variantResult.js'
 
 import { TransformerContractError } from '../../errors/TransformerContractError.js'
 import { mapWithBoundedConcurrency } from '../../utilities/mapWithBoundedConcurrency.js'
@@ -38,10 +38,10 @@ export async function runVariantHooks({
   signal: AbortSignal
   /** The main file after the pipeline. */
   source: FileSource
-}): Promise<UploadTransformation[]> {
+}): Promise<VariantResult[]> {
   return mapWithBoundedConcurrency({
     items: owner.variantNames,
-    mapper: async ({ item: variantName }): Promise<UploadTransformation> => {
+    mapper: async ({ item: variantName }): Promise<VariantResult> => {
       const fieldPath = `variants.${variantName}` as const
       const result = getValidVariantResult({
         result: await ownerTransformer.transformVariant({
