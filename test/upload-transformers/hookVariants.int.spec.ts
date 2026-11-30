@@ -402,6 +402,34 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     expect(countStamps(readStoredText(doc.variants?.thumbnail?.filename))).toBe(1)
   })
 
+  test('should name a variant of a type the bytes do not show with the extension of its file name', async ({
+    payload,
+  }) => {
+    const doc = await payload.create({
+      collection: hookVariantMediaSlug,
+      data: { posterBehaviour: 'svg' },
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    expect(doc.variants?.thumbnail?.mimeType).toBe('image/svg+xml')
+    expect(doc.variants?.thumbnail?.filename).toMatch(/\.svg$/)
+  })
+
+  test('should name a variant of a type the bytes do not show with the extension of its MIME type', async ({
+    payload,
+  }) => {
+    const doc = await payload.create({
+      collection: hookVariantMediaSlug,
+      data: { posterBehaviour: 'svg-without-extension' },
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    expect(doc.variants?.thumbnail?.mimeType).toBe('image/svg+xml')
+    expect(doc.variants?.thumbnail?.filename).toMatch(/\.svg$/)
+  })
+
   test('should restore the hook variant file of an earlier version', async ({ payload }) => {
     const created = await payload.create({
       collection: versionedHookVariantMediaSlug,
