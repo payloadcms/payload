@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { createPayloadRequest, initTransaction, killTransaction } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect, vi } from 'vitest'
 
@@ -1389,6 +1390,39 @@ test.suite('ecommerce', { config: './config.ts', resetBetweenTests: false }, () 
       expect(userCartResponse.id).toBe(guestCartId)
       expect(userCartResponse.items).toHaveLength(1)
     })
+  })
+
+  test('should calculate cart subtotal inside the request transaction', async ({ payload }) => {
+    const req = await createPayloadRequest({ payload })
+
+    await initTransaction(req)
+
+    try {
+      const product = await payload.create({
+        collection: 'products',
+        data: {
+          name: 'Transaction Product',
+          priceInUSD: 1500,
+          priceInUSDEnabled: true,
+        },
+        overrideAccess: true,
+        req,
+      })
+
+      const cart = await payload.create({
+        collection: 'carts',
+        data: {
+          currency: 'USD',
+          items: [{ product: product.id, quantity: 2 }],
+        },
+        overrideAccess: true,
+        req,
+      })
+
+      expect(cart.subtotal).toBe(3000)
+    } finally {
+      await killTransaction(req)
+    }
   })
 
   test.describe('Stripe payment settlement', () => {
