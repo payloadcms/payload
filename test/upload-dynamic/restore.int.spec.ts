@@ -306,6 +306,47 @@ test.suite('Restore request-time files', { config: './config.ts' }, () => {
     }
   })
 
+  test('should leave out a request-time variant of the version whose name is no longer configured', async ({
+    payload,
+  }) => {
+    const { created, selected } = await prepareHistory({ payload })
+    const upload = payload.collections[versionedDynamicMediaSlug].config.upload
+    const { variantOwners, variants } = upload
+
+    expect(selected.version.variants?.card?._stored).toBe(false)
+
+    // Every owner of `card` is gone from the config, so `card` is no longer a variant.
+    upload.variants = variants?.filter(({ name }) => name !== 'card')
+    upload.variantOwners = variantOwners?.map((owner) => ({
+      ...owner,
+      variantNames: owner.variantNames.filter((name) => name !== 'card'),
+    }))
+
+    try {
+      const restored = await payload.restoreVersion({
+        id: String(selected.id),
+        collection: versionedDynamicMediaSlug,
+        overrideAccess: true,
+      })
+
+      expect(restored._stored).toBe(false)
+      expect(restored.variants?.card?.filename ?? null).toBeNull()
+      expect(restored.variants?.card?._stored ?? null).toBeNull()
+
+      const stored = await payload.db.findOne<Record<string, any>>({
+        collection: versionedDynamicMediaSlug,
+        where: { id: { equals: created.id } },
+      })
+
+      expect(stored?.variants?.card?.filename ?? null).toBeNull()
+      expect(stored?.variants?.card?._stored ?? null).toBeNull()
+      expect(sourceReadCalls).toHaveLength(0)
+    } finally {
+      upload.variants = variants
+      upload.variantOwners = variantOwners
+    }
+  })
+
   test('should restore a request-time variant its owner can build when another owner cannot build its own variant', async ({
     payload,
   }) => {
