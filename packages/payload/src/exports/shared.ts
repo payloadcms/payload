@@ -76,7 +76,10 @@ export {
 export { isImage } from '../uploads/isImage.js'
 export { appendUploadSelectFields } from '../utilities/appendUploadSelectFields.js'
 
-export { applyLocaleFiltering } from '../utilities/applyLocaleFiltering.js'
+export {
+  applyLocaleFiltering,
+  filterClientConfigLocales,
+} from '../utilities/applyLocaleFiltering.js'
 
 export { combineWhereConstraints } from '../utilities/combineWhereConstraints.js'
 export {

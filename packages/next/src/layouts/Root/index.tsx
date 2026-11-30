@@ -5,7 +5,7 @@ import { rtlLanguages } from '@payloadcms/translations'
 import { ProgressBar, RootProvider } from '@payloadcms/ui'
 import { getClientConfig } from '@payloadcms/ui/utilities/getClientConfig'
 import { cookies as nextCookies } from 'next/headers.js'
-import { applyLocaleFiltering } from 'payload/shared'
+import { filterClientConfigLocales } from 'payload/shared'
 import React, { Suspense } from 'react'
 
 import { getNavPrefs } from '../../elements/Nav/getNavPrefs.js'
@@ -112,14 +112,16 @@ const RootLayoutContent = async ({
 
   const navPrefs = await getNavPrefs(req)
 
-  const clientConfig = getClientConfig({
+  const clientConfig = await filterClientConfigLocales({
+    clientConfig: getClientConfig({
+      config,
+      i18n: req.i18n,
+      importMap,
+      user: userWithReadAccess,
+    }),
     config,
-    i18n: req.i18n,
-    importMap,
-    user: userWithReadAccess,
+    req,
   })
-
-  await applyLocaleFiltering({ clientConfig, config, req })
 
   return (
     <html
