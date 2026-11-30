@@ -173,6 +173,7 @@ export interface Config {
     'contract-media': ContractMedia;
     'hook-variant-media': HookVariantMedia;
     'versioned-hook-variant-media': VersionedHookVariantMedia;
+    'no-local-storage-hook-variant-media': NoLocalStorageHookVariantMedia;
     'payload-kv': PayloadKv;
     users: User;
     'payload-locked-documents': PayloadLockedDocument;
@@ -192,6 +193,7 @@ export interface Config {
     'contract-media': ContractMediaSelect<false> | ContractMediaSelect<true>;
     'hook-variant-media': HookVariantMediaSelect<false> | HookVariantMediaSelect<true>;
     'versioned-hook-variant-media': VersionedHookVariantMediaSelect<false> | VersionedHookVariantMediaSelect<true>;
+    'no-local-storage-hook-variant-media': NoLocalStorageHookVariantMediaSelect<false> | NoLocalStorageHookVariantMediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -815,6 +817,69 @@ export interface VersionedHookVariantMedia {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "no-local-storage-hook-variant-media".
+ */
+export interface NoLocalStorageHookVariantMedia {
+  id: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+  variants?: {
+    front?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    back?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -876,6 +941,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'versioned-hook-variant-media';
         value: string | VersionedHookVariantMedia;
+      } | null)
+    | ({
+        relationTo: 'no-local-storage-hook-variant-media';
+        value: string | NoLocalStorageHookVariantMedia;
       } | null)
     | ({
         relationTo: 'users';
@@ -1468,6 +1537,70 @@ export interface VersionedHookVariantMediaSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "no-local-storage-hook-variant-media_select".
+ */
+export interface NoLocalStorageHookVariantMediaSelect<T extends boolean = true> {
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+  variants?:
+    | T
+    | {
+        front?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        back?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -1590,6 +1723,7 @@ export interface CollectionQueryWidget {
       | 'contract-media'
       | 'hook-variant-media'
       | 'versioned-hook-variant-media'
+      | 'no-local-storage-hook-variant-media'
       | 'users';
     where?:
       | {
@@ -1624,6 +1758,7 @@ export interface ActivityWidget {
           | 'contract-media'
           | 'hook-variant-media'
           | 'versioned-hook-variant-media'
+          | 'no-local-storage-hook-variant-media'
           | 'users'
         )[]
       | null;
@@ -1648,6 +1783,7 @@ export interface UploadDropzoneWidget {
           | 'contract-media'
           | 'hook-variant-media'
           | 'versioned-hook-variant-media'
+          | 'no-local-storage-hook-variant-media'
         )[]
       | null;
   };

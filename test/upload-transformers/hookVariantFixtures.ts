@@ -5,7 +5,11 @@ import path from 'path'
 import { registerUploadVariants } from 'payload'
 import { fileURLToPath } from 'url'
 
-import { hookVariantMediaSlug, versionedHookVariantMediaSlug } from './shared.js'
+import {
+  hookVariantMediaSlug,
+  noLocalStorageHookVariantMediaSlug,
+  versionedHookVariantMediaSlug,
+} from './shared.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -30,6 +34,12 @@ export const recordedSvgThumbnailReads: { originalSource: string; source: string
 /** How many times the `stage-owner` transformer's `canTransform` ran for an upload. */
 export const stageOwnerCanTransformCalls = { count: 0 }
 
+/**
+ * The variant files of each `no-local-storage-hook-variant-media` upload, by file name, as a
+ * storage adapter stores them. A later file with the same name replaces the earlier one.
+ */
+export const noLocalStorageStoredFiles = new Map<string, Buffer>()
+
 /** The marker that `svgStampStage` adds to the end of each SVG it gets. */
 export const svgStamp = '<!-- svg-stamp-stage -->'
 
@@ -41,6 +51,7 @@ export const resetHookVariantRecords = (): void => {
   recordedPosterSignals.length = 0
   recordedSvgThumbnailReads.length = 0
   stageOwnerCanTransformCalls.count = 0
+  noLocalStorageStoredFiles.clear()
 }
 
 const readFixturePng = async () =>
@@ -206,6 +217,42 @@ export const svgThumbnailTransformer: UploadTransformer = {
       status: 'complete',
     }
   },
+}
+
+/** Different bytes for each `frames` variant: the fixture PNG with the variant name at the end. */
+export const readFramesVariantPng = async ({
+  variantName,
+}: {
+  variantName: string
+}): Promise<File> => {
+  const png = await fs.readFile(path.resolve(dirname, 'image.png'))
+
+  return new File([png, variantName], 'frame.png', { type: 'image/png' })
+}
+
+/**
+ * Makes `front` and `back` for videos with the hook. They have the same size and different bytes,
+ * so their default names are the same.
+ */
+export const framesTransformer: UploadTransformer = {
+  slug: 'frames',
+  mimeTypes: ['video/*'],
+  init: (config) =>
+    registerUploadVariants({
+      collections: {
+        [noLocalStorageHookVariantMediaSlug]: {
+          variants: [{ name: 'front' }, { name: 'back' }],
+        },
+      },
+      config,
+      transformerSlug: 'frames',
+    }),
+  transformVariant: async ({ variantName }) => ({
+    file: await readFramesVariantPng({ variantName }),
+    height: 1600,
+    status: 'complete',
+    width: 1600,
+  }),
 }
 
 /**
