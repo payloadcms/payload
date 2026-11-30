@@ -3,7 +3,11 @@ import type { UploadTransformer } from 'payload'
 import { registerUploadVariants } from 'payload'
 import sharp from 'sharp'
 
-import { requestVariantsMediaSlug, severalOwnersMediaSlug } from './shared.js'
+import {
+  requestVariantsMediaSlug,
+  severalOwnersMediaSlug,
+  unstoredRequestVariantsMediaSlug,
+} from './shared.js'
 
 /**
  * Call counters for the fake transformers below, reset by each test that needs
@@ -172,6 +176,11 @@ export const replaceFileTransformer: UploadTransformer = {
 
 type Crop = { height: number; width: number; x: number; y: number }
 
+const requestVariantsCollectionSlugs: string[] = [
+  requestVariantsMediaSlug,
+  unstoredRequestVariantsMediaSlug,
+]
+
 /**
  * Registers a `card` size and applies the saved crop when the file is requested, as a CDN
  * transformer would. It never runs at upload, so the collection stores only the original.
@@ -179,7 +188,7 @@ type Crop = { height: number; width: number; x: number; y: number }
 export const requestVariantsTransformer: UploadTransformer = {
   slug: 'request-variants',
   canTransform: ({ collectionSlug, operation, purpose }) =>
-    collectionSlug === requestVariantsMediaSlug &&
+    requestVariantsCollectionSlugs.includes(collectionSlug) &&
     operation === 'request' &&
     purpose === 'persisted-default'
       ? { canTransform: true, handledTransformKeys: ['crop', 'focalPoint'] }
@@ -200,7 +209,10 @@ export const requestVariantsTransformer: UploadTransformer = {
   },
   init: (config) =>
     registerUploadVariants({
-      collections: { [requestVariantsMediaSlug]: { variants: [{ name: 'card' }] } },
+      collections: {
+        [requestVariantsMediaSlug]: { variants: [{ name: 'card' }] },
+        [unstoredRequestVariantsMediaSlug]: { variants: [{ name: 'card' }] },
+      },
       config,
       transformerSlug: 'request-variants',
     }),

@@ -169,6 +169,7 @@ export interface Config {
     'variant-media': VariantMedia;
     'converted-variant-media': ConvertedVariantMedia;
     'request-variants-media': RequestVariantsMedia;
+    'unstored-request-variants-media': UnstoredRequestVariantsMedia;
     'several-owners-media': SeveralOwnersMedia;
     'contract-media': ContractMedia;
     'hook-variant-media': HookVariantMedia;
@@ -189,6 +190,7 @@ export interface Config {
     'variant-media': VariantMediaSelect<false> | VariantMediaSelect<true>;
     'converted-variant-media': ConvertedVariantMediaSelect<false> | ConvertedVariantMediaSelect<true>;
     'request-variants-media': RequestVariantsMediaSelect<false> | RequestVariantsMediaSelect<true>;
+    'unstored-request-variants-media': UnstoredRequestVariantsMediaSelect<false> | UnstoredRequestVariantsMediaSelect<true>;
     'several-owners-media': SeveralOwnersMediaSelect<false> | SeveralOwnersMediaSelect<true>;
     'contract-media': ContractMediaSelect<false> | ContractMediaSelect<true>;
     'hook-variant-media': HookVariantMediaSelect<false> | HookVariantMediaSelect<true>;
@@ -513,6 +515,58 @@ export interface ConvertedVariantMedia {
  * via the `definition` "request-variants-media".
  */
 export interface RequestVariantsMedia {
+  id: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+  variants?: {
+    card?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "unstored-request-variants-media".
+ */
+export interface UnstoredRequestVariantsMedia {
   id: string;
   createdBy?: {
     relationTo: 'users';
@@ -933,6 +987,10 @@ export interface PayloadLockedDocument {
         value: string | RequestVariantsMedia;
       } | null)
     | ({
+        relationTo: 'unstored-request-variants-media';
+        value: string | UnstoredRequestVariantsMedia;
+      } | null)
+    | ({
         relationTo: 'several-owners-media';
         value: string | SeveralOwnersMedia;
       } | null)
@@ -1230,6 +1288,57 @@ export interface ConvertedVariantMediaSelect<T extends boolean = true> {
  * via the `definition` "request-variants-media_select".
  */
 export interface RequestVariantsMediaSelect<T extends boolean = true> {
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+  variants?:
+    | T
+    | {
+        card?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "unstored-request-variants-media_select".
+ */
+export interface UnstoredRequestVariantsMediaSelect<T extends boolean = true> {
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1725,6 +1834,7 @@ export interface CollectionQueryWidget {
       | 'variant-media'
       | 'converted-variant-media'
       | 'request-variants-media'
+      | 'unstored-request-variants-media'
       | 'several-owners-media'
       | 'contract-media'
       | 'hook-variant-media'
@@ -1760,6 +1870,7 @@ export interface ActivityWidget {
           | 'variant-media'
           | 'converted-variant-media'
           | 'request-variants-media'
+          | 'unstored-request-variants-media'
           | 'several-owners-media'
           | 'contract-media'
           | 'hook-variant-media'
@@ -1785,6 +1896,7 @@ export interface UploadDropzoneWidget {
           | 'variant-media'
           | 'converted-variant-media'
           | 'request-variants-media'
+          | 'unstored-request-variants-media'
           | 'several-owners-media'
           | 'contract-media'
           | 'hook-variant-media'

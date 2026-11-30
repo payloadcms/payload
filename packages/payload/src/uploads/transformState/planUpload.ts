@@ -2,6 +2,7 @@ import type { Document, PayloadRequest } from '../../types/index.js'
 import type { HookVariantOwner } from '../getVariantOwners.js'
 import type { PlannedTransformerPipeline } from '../transformers/planTransformerPipeline.js'
 import type { CanTransformArgs, UploadTransformer } from '../transformers/types.js'
+import type { VariantsOwner } from '../types.js'
 
 import { ValidationError } from '../../errors/ValidationError.js'
 import { getHookVariantOwners, getVariantOwners } from '../getVariantOwners.js'
@@ -473,7 +474,21 @@ export async function resolveTransformKeyCoverage({
     return { isAppliedAtRequest: true }
   }
 
-  throw new ValidationError({ collection: collectionSlug, errors, req }, req.t)
+  // An owner that builds this type's variants on request explains why no stage applies the key.
+  const reason = getRequestTimeOwnerReason({
+    canApplyAtRequest,
+    collectionSlug,
+    mimeType,
+    owners,
+    req,
+  })
+  const reportedErrors = errors.map((error) =>
+    reason && !uploadClaimedKeys.has(error.path.slice('_transforms.'.length))
+      ? { ...error, message: `No configured transformer applies this key at upload. ${reason}` }
+      : error,
+  )
+
+  throw new ValidationError({ collection: collectionSlug, errors: reportedErrors, req }, req.t)
 }
 
 /** Fails before any file work when a saved key has no claiming stage, or more than one. */
@@ -575,4 +590,43 @@ export function areVariantsBuildableAtRequest({
     Boolean(variantsOwnerSlug) &&
     isBuildableAtRequest({ requestTimeBuild, requiredTransformerSlug: variantsOwnerSlug })
   )
+}
+
+/**
+ * Why request-time stages cannot apply a key that no upload stage applies, when owners with no
+ * `transformVariant` build this MIME type's variants on request. Names them by slug. `undefined`
+ * when there is no such owner.
+ */
+function getRequestTimeOwnerReason({
+  canApplyAtRequest,
+  collectionSlug,
+  mimeType,
+  owners,
+  req,
+}: {
+  canApplyAtRequest: boolean
+  collectionSlug: string
+  mimeType: string
+  owners: VariantsOwner[]
+  req: PayloadRequest
+}): string | undefined {
+  const transformers = req.payload.config.upload?.transformers ?? []
+  const requestTimeSlugs = owners
+    .filter(
+      ({ slug }) =>
+        typeof transformers.find((transformer) => transformer.slug === slug)?.transformVariant !==
+        'function',
+    )
+    .map(({ slug }) => `"${slug}"`)
+
+  if (requestTimeSlugs.length === 0) {
+    return undefined
+  }
+
+  const isOne = requestTimeSlugs.length === 1
+  const builder = `${requestTimeSlugs.join(' and ')} ${isOne ? 'builds' : 'build'} the ${mimeType} variants of "${collectionSlug}" on request`
+
+  return canApplyAtRequest
+    ? `${builder}, but ${isOne ? 'does' : 'do'} not apply this key at request time.`
+    : `${builder}, and the original file is not stored.`
 }
