@@ -33,5 +33,6 @@ export const Pages: CollectionConfig = {
       relationTo: 'forms',
     },
   ],
+  generateFrontendPath: ({ doc }) => (doc.slug ? `/${doc.slug}` : null),
   versions: false,
 }
