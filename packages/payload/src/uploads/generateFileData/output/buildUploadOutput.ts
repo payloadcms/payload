@@ -301,6 +301,15 @@ export async function buildUploadOutput({
     }
 
     if (requestTimeNames.length > 0) {
+      // The variants that this upload stores are not on disk or in the database yet, so the name
+      // checks cannot find them.
+      const storedVariantFilenames = Object.entries(fileData.variants ?? {}).flatMap(
+        ([variantName, variant]) =>
+          !requestTimeNames.includes(variantName) && typeof variant?.filename === 'string'
+            ? [variant.filename]
+            : [],
+      )
+
       fileData.variants = {
         ...fileData.variants,
         ...(await getRequestTimeVariants({
@@ -310,6 +319,7 @@ export async function buildUploadOutput({
           original: fileData.original,
           prefix,
           req,
+          reservedFilenames: storedVariantFilenames,
           staticPath: disableLocalStorage ? undefined : staticDir!,
           variantNames: requestTimeNames,
         })),
