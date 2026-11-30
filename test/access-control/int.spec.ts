@@ -29,8 +29,8 @@ import {
   it as vitestIt,
 } from 'vitest'
 
-import type { DatabaseAdapterType } from '../generateDatabaseAdapter.js'
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import type { DatabaseAdapterType } from '../generateDatabaseAdapter.js'
 import type {
   FullyRestricted,
   PayloadLockedDocument,
@@ -40,8 +40,8 @@ import type {
 } from './payload-types.js'
 
 import { it } from '../__helpers/int/vitest.js'
-import { mongooseList } from '../__helpers/shared/isMongoose.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
+import { mongooseList } from '../__helpers/shared/isMongoose.js'
 import { devUser } from '../credentials.js'
 import { requestHeaders } from './getConfig.js'
 import {
@@ -258,12 +258,71 @@ describe('Access Control', () => {
         expect(permissions.fields.first?.blocks?.shared?.fields.title?.read?.permission).toBe(true)
         expect(permissions.fields.second?.blocks?.shared?.fields.title?.read?.permission).toBe(true)
         expect(evaluations).toBe(1)
-        expect(permissions.fields.first?.blocks?.shared).not.toBe(
+        expect(permissions.fields.first?.blocks?.shared).toBe(
           permissions.fields.second?.blocks?.shared,
         )
         const sanitized = sanitizePermissions({ collections: { [entity.slug]: permissions } })
         expect(sanitized.collections[entity.slug].fields.first).not.toBe(true)
         expect(sanitized.collections[entity.slug].fields.second).not.toBe(true)
+        expect(sanitized.collections[entity.slug].fields.second).toEqual(
+          sanitized.collections[entity.slug].fields.first,
+        )
+      })
+
+      it('should reuse block permissions nested in different blocks', async () => {
+        let evaluations = 0
+        const leaf = {
+          slug: 'leaf',
+          fields: [
+            {
+              name: 'title',
+              type: 'text',
+              access: {
+                read: () => {
+                  evaluations++
+                  return true
+                },
+              },
+            },
+            { name: 'private', type: 'text', access: { read: () => false } },
+          ],
+        }
+        const makeParent = (slug: string) => ({
+          slug,
+          fields: [{ name: 'children', type: 'blocks', blocks: [leaf] }],
+        })
+        const entity = payload.collections[blocksFieldAccessSlug].config
+        const req = await createLocalReq({}, payload)
+        const permissions = await getEntityPermissions({
+          blockReferencesPermissions: {},
+          entity: {
+            ...entity,
+            fields: [
+              {
+                name: 'layout',
+                type: 'blocks',
+                blocks: [makeParent('first'), makeParent('second')],
+              },
+            ] as unknown as typeof entity.fields,
+          },
+          entityType: 'collection',
+          fetchData: false,
+          operations: ['read'],
+          req,
+        })
+
+        const { first, second } = permissions.fields.layout!.blocks!
+        expect(evaluations).toBe(1)
+        expect(first?.fields.children?.blocks?.leaf).toBe(second?.fields.children?.blocks?.leaf)
+
+        const sanitized = JSON.parse(
+          JSON.stringify(sanitizePermissions({ collections: { [entity.slug]: permissions } })),
+        )
+        const { blocks } = sanitized.collections[entity.slug].fields.layout
+        // `private` is denied, so the leaf must not collapse to full access in either parent.
+        const expectedLeaf = { fields: { title: true }, read: true }
+        expect(blocks.first.fields.children.blocks.leaf).toEqual(expectedLeaf)
+        expect(blocks.second.fields.children.blocks.leaf).toEqual(expectedLeaf)
       })
 
       it('should keep repeated block permissions finite and scoped to each parent', async () => {
