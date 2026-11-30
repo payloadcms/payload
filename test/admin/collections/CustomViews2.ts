@@ -34,7 +34,7 @@ export const CustomViews2: CollectionConfig = {
         ],
         locale: 'en_US',
         type: 'website',
-        url: '/custom-views',
+        url: './',
       },
       other: { 'custom-views-meta': 'custom other meta' },
       robots: { follow: true, googleBot: { follow: false, index: false }, index: false },
@@ -42,6 +42,7 @@ export const CustomViews2: CollectionConfig = {
       twitter: {
         card: 'summary',
         creator: '@payloadcms',
+        images: [{ alt: 'Custom views preview', url: '/custom-views-x.png' }],
         site: '@payloadcms_site',
         title: { absolute: 'Custom Views on X' },
       },

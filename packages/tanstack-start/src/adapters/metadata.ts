@@ -75,7 +75,7 @@ export type AdminPageMetadata = {
     creator?: string
     creatorId?: string
     description?: string
-    images?: string[]
+    images?: { alt?: string; url: string }[]
     site?: string
     siteId?: string
     title?: string
@@ -206,7 +206,10 @@ export function getAdminMeta(metadata?: AdminPageMetadata): {
     }
     const image = twitter.images?.[0]
     if (image) {
-      meta.push({ name: 'twitter:image', content: image })
+      meta.push({ name: 'twitter:image', content: image.url })
+      if (image.alt) {
+        meta.push({ name: 'twitter:image:alt', content: image.alt })
+      }
     }
   }
 
@@ -364,8 +367,9 @@ export const toAdminPageMetadata = (
     return new URL(url, metadataBase).toString()
   }
 
-  // Like Next.js, a canonical or alternate URL starting with `./` is relative to the page itself.
-  const toAlternateURL = (url: string): string => {
+  // Like Next.js, a canonical, alternate or `og:url` URL starting with `./` is relative to the page
+  // itself.
+  const toPageRelativeURL = (url: string): string => {
     if (!pathname || !url.startsWith('./')) {
       return toAbsoluteURL(url)
     }
@@ -399,8 +403,13 @@ export const toAdminPageMetadata = (
   // Like Next.js, Twitter tags inherit the title, description and images from Open Graph.
   const twitter = asRecord(meta.twitter)
   const twitterImages = twitter?.images
-    ? asList(twitter.images).map(asURL).filter(isDefined).map(toAbsoluteURL)
-    : images.map((image) => image.url)
+    ? asList(twitter.images)
+        .map((image) => {
+          const url = asURL(image)
+          return url ? { alt: asString(asRecord(image)?.alt), url: toAbsoluteURL(url) } : undefined
+        })
+        .filter(isDefined)
+    : images.map(({ alt, url }) => ({ alt, url }))
 
   const alternates = asRecord(meta.alternates)
   const alternateLinks: AdminPageAlternate[] = [
@@ -420,7 +429,7 @@ export const toAdminPageMetadata = (
         ? {
             ...attributes,
             title: asString(asRecord(alternate)?.title),
-            url: toAlternateURL(url),
+            url: toPageRelativeURL(url),
           }
         : undefined
     })
@@ -441,7 +450,7 @@ export const toAdminPageMetadata = (
   return {
     alternates: alternateLinks.length ? alternateLinks : undefined,
     applicationName: asString(meta.applicationName),
-    canonical: canonical ? toAlternateURL(canonical) : undefined,
+    canonical: canonical ? toPageRelativeURL(canonical) : undefined,
     description: typeof meta.description === 'string' ? meta.description : undefined,
     googleBot: resolveRobots(asRecord(meta.robots)?.googleBot),
     icons: icons.length ? icons : undefined,
@@ -460,7 +469,7 @@ export const toAdminPageMetadata = (
           locale: asString(og.locale),
           siteName: asString(og.siteName),
           title: ogTitle,
-          url: ogURL ? toAbsoluteURL(ogURL) : undefined,
+          url: ogURL ? toPageRelativeURL(ogURL) : undefined,
         }
       : undefined,
     other: other.length ? other : undefined,
