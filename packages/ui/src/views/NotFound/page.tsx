@@ -66,14 +66,16 @@ export const renderNotFoundPage = async ({
   const params = await paramsPromise
   const visibleEntities = getVisibleEntities({ req })
 
-  const clientConfig = getClientConfig({
+  const clientConfig = await applyLocaleFiltering({
+    clientConfig: getClientConfig({
+      config,
+      i18n: req.i18n,
+      importMap,
+      user,
+    }),
     config,
-    i18n: req.i18n,
-    importMap,
-    user,
+    req,
   })
-
-  await applyLocaleFiltering({ clientConfig, config, req })
 
   return (
     <PageConfigProvider config={clientConfig}>
