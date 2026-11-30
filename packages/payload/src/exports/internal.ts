@@ -55,10 +55,14 @@ export {
   UPLOAD_STAGING_PREFIX,
   withPermanentStorageErrors,
 } from '../uploads/sessions/storageHelpers.js'
+export { createFileSource } from '../uploads/transformers/createFileSource.js'
 export {
+  getFileSourceFile,
   getUploadFilePath,
-  getUploadTransformerInternal,
   setUploadFilePath,
+} from '../uploads/transformers/uploadFilePath.js'
+export {
+  getUploadTransformerInternal,
   uploadTransformerInternal,
 } from '../uploads/transformers/uploadTransformerBridge.js'
 export type {

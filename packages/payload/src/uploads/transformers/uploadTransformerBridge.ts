@@ -10,21 +10,6 @@ import type { PayloadRequest } from '../../types/index.js'
  * bridge".
  */
 export const uploadTransformerInternal = Symbol.for('payload.uploadTransformerInternal')
-const uploadFilePath = Symbol.for('payload.uploadFilePath')
-
-type FileWithUploadPath = {
-  [uploadFilePath]?: string
-} & File
-
-export function getUploadFilePath(file: File): string | undefined {
-  return (file as FileWithUploadPath)[uploadFilePath]
-}
-
-export function setUploadFilePath(file: File, filePath: string): File {
-  Object.defineProperty(file, uploadFilePath, { value: filePath })
-  return file
-}
-
 export type UploadTransformTask<TOptions = unknown> = {
   fieldPath: 'filename' | `variants.${string}`
   /** Source file for this task. Defaults to the original upload (e.g. pass the cropped main output so sizes derive from the crop). */

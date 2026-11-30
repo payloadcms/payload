@@ -9,10 +9,8 @@ import { deepCopyObject } from '../../utilities/deepCopyObject.js'
 import { deepFreeze } from '../../utilities/deepFreeze.js'
 import { createFileSource } from '../transformers/createFileSource.js'
 import { transformUploadFile } from '../transformers/transformUploadFile.js'
-import {
-  getUploadTransformerInternal,
-  setUploadFilePath,
-} from '../transformers/uploadTransformerBridge.js'
+import { setUploadFilePath } from '../transformers/uploadFilePath.js'
+import { getUploadTransformerInternal } from '../transformers/uploadTransformerBridge.js'
 import { assertTransformKeysCovered } from '../transformState/planUpload.js'
 import { runVariantHooks } from './runVariantHooks.js'
 
