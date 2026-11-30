@@ -7,6 +7,7 @@ import { devUser } from '../credentials.js'
 import { ContractMedia } from './collections/ContractMedia/index.js'
 import { ConvertedVariantMedia } from './collections/ConvertedVariantMedia/index.js'
 import { HookVariantMedia } from './collections/HookVariantMedia/index.js'
+import { ImageHookMedia } from './collections/ImageHookMedia/index.js'
 import { NoLocalStorageHookVariantMedia } from './collections/NoLocalStorageHookVariantMedia/index.js'
 import { OutsideFitMedia } from './collections/OutsideFitMedia/index.js'
 import { RequestVariantsMedia } from './collections/RequestVariantsMedia/index.js'
@@ -20,12 +21,14 @@ import { contractTransformers } from './contractFixtures.js'
 import {
   blurTransformer,
   framesTransformer,
+  imageBlurhashTransformer,
   posterTransformer,
   recordingImageStage,
   recordingVideoOnlyStage,
   stageAndHookOwnerTransformer,
   svgStampStage,
   svgThumbnailTransformer,
+  watermarkStage,
 } from './hookVariantFixtures.js'
 import {
   convertedVariantMediaSlug,
@@ -65,6 +68,7 @@ export default buildConfigWithDefaults({
       SeveralOwnersMedia,
       ContractMedia,
       HookVariantMedia,
+      ImageHookMedia,
       VersionedHookVariantMedia,
       NoLocalStorageHookVariantMedia,
     ],
@@ -73,6 +77,7 @@ export default buildConfigWithDefaults({
     },
     upload: {
       transformers: [
+        watermarkStage,
         sharpTransformer({
           dynamic: { collections: [resizePreviewMediaSlug] },
           sharp: countingDynamicOnlySharp,
@@ -108,6 +113,7 @@ export default buildConfigWithDefaults({
         }),
         posterTransformer,
         blurTransformer,
+        imageBlurhashTransformer,
         framesTransformer,
         stageAndHookOwnerTransformer,
         svgThumbnailTransformer,

@@ -173,6 +173,7 @@ export interface Config {
     'several-owners-media': SeveralOwnersMedia;
     'contract-media': ContractMedia;
     'hook-variant-media': HookVariantMedia;
+    'image-hook-media': ImageHookMedia;
     'versioned-hook-variant-media': VersionedHookVariantMedia;
     'no-local-storage-hook-variant-media': NoLocalStorageHookVariantMedia;
     'payload-kv': PayloadKv;
@@ -194,6 +195,7 @@ export interface Config {
     'several-owners-media': SeveralOwnersMediaSelect<false> | SeveralOwnersMediaSelect<true>;
     'contract-media': ContractMediaSelect<false> | ContractMediaSelect<true>;
     'hook-variant-media': HookVariantMediaSelect<false> | HookVariantMediaSelect<true>;
+    'image-hook-media': ImageHookMediaSelect<false> | ImageHookMediaSelect<true>;
     'versioned-hook-variant-media': VersionedHookVariantMediaSelect<false> | VersionedHookVariantMediaSelect<true>;
     'no-local-storage-hook-variant-media': NoLocalStorageHookVariantMediaSelect<false> | NoLocalStorageHookVariantMediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -824,6 +826,58 @@ export interface HookVariantMedia {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "image-hook-media".
+ */
+export interface ImageHookMedia {
+  id: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+  variants?: {
+    blurhash?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "versioned-hook-variant-media".
  */
 export interface VersionedHookVariantMedia {
@@ -1001,6 +1055,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'hook-variant-media';
         value: string | HookVariantMedia;
+      } | null)
+    | ({
+        relationTo: 'image-hook-media';
+        value: string | ImageHookMedia;
       } | null)
     | ({
         relationTo: 'versioned-hook-variant-media';
@@ -1600,6 +1658,57 @@ export interface HookVariantMediaSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "image-hook-media_select".
+ */
+export interface ImageHookMediaSelect<T extends boolean = true> {
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+  variants?:
+    | T
+    | {
+        blurhash?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "versioned-hook-variant-media_select".
  */
 export interface VersionedHookVariantMediaSelect<T extends boolean = true> {
@@ -1838,6 +1947,7 @@ export interface CollectionQueryWidget {
       | 'several-owners-media'
       | 'contract-media'
       | 'hook-variant-media'
+      | 'image-hook-media'
       | 'versioned-hook-variant-media'
       | 'no-local-storage-hook-variant-media'
       | 'users';
@@ -1874,6 +1984,7 @@ export interface ActivityWidget {
           | 'several-owners-media'
           | 'contract-media'
           | 'hook-variant-media'
+          | 'image-hook-media'
           | 'versioned-hook-variant-media'
           | 'no-local-storage-hook-variant-media'
           | 'users'
@@ -1900,6 +2011,7 @@ export interface UploadDropzoneWidget {
           | 'several-owners-media'
           | 'contract-media'
           | 'hook-variant-media'
+          | 'image-hook-media'
           | 'versioned-hook-variant-media'
           | 'no-local-storage-hook-variant-media'
         )[]
