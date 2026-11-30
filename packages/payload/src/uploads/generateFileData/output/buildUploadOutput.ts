@@ -35,8 +35,8 @@ type IncomingFile = NonNullable<PayloadRequest['file']>
  * 4. The variants that the upload bridge or the hook owners built.
  * 5. The fields for files that request-time stages build.
  *
- * A crop reset that no stage changed reuses the retained original as the main file, and stores
- * nothing.
+ * A crop reset that no stage changed reuses the retained original as the main file. It stores
+ * only the variants of the hook owners, because a hook can read the crop.
  */
 export async function buildUploadOutput({
   collection,
@@ -115,7 +115,22 @@ export async function buildUploadOutput({
     fileData.focalY = isNumber(focalPoint.value.y) ? Math.round(focalPoint.value.y) : 50
   }
 
-  if (reusedOriginal && !focalPoint.hasChange) {
+  const variantResults = [
+    ...sizeResults,
+    ...getUnmadeVariantResults({
+      bridgeSlug: transformed?.bridgeTransformer?.slug,
+      mimeType: file.mimetype,
+      sizeResults,
+      transformers: req.payload.config.upload?.transformers ?? [],
+      upload: collection.upload,
+    }),
+  ]
+  // The upload bridge builds its sizes from the original without the crop, so a crop reset keeps
+  // the stored ones. Without the bridge, the variants are stored as for any other upload.
+  const isKeepingStoredVariants =
+    Boolean(transformed?.bridgeTransformer) || variantResults.length === 0
+
+  if (reusedOriginal && !focalPoint.hasChange && isKeepingStoredVariants) {
     return {
       fileData: getRetainedOriginalFileData({ currentFileData, retainedOriginal: reusedOriginal }),
       files: [],
@@ -236,17 +251,6 @@ export async function buildUploadOutput({
       }
     }
   }
-
-  const variantResults = [
-    ...sizeResults,
-    ...getUnmadeVariantResults({
-      bridgeSlug: transformed?.bridgeTransformer?.slug,
-      mimeType: file.mimetype,
-      sizeResults,
-      transformers: req.payload.config.upload?.transformers ?? [],
-      upload: collection.upload,
-    }),
-  ]
 
   if (variantResults.length > 0) {
     const sizes = await buildVariantOutputs({
