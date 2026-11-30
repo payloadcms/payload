@@ -528,7 +528,10 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
 
       expect(doc.variants.thumbnail).toMatchObject({ filename: 'image-100x100.png', width: 100 })
       expect(doc.variants.thumbnail?._stored).not.toBe(false)
-      expect(doc.variants.preview?._stored).not.toBe(false)
+      // No owner makes `preview` for PNGs, so it has no file and is not built at request time.
+      expect(doc.variants.preview).toMatchObject({ url: null })
+      expect(doc.variants.preview?.filename ?? null).toBeNull()
+      expect(doc.variants.preview?._stored ?? null).toBeNull()
     })
 
     test("should save request-time entries for a PDF only for the request-time owner's variants", async () => {
