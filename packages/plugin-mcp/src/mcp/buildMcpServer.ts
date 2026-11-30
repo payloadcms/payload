@@ -174,6 +174,7 @@ export const buildMcpServer = ({
               annotations: item.tool.annotations,
               description: item.tool.description,
               inputSchema: toStandardSchema(inputSchema),
+              outputSchema: item.tool.output ? toStandardSchema(item.tool.output) : undefined,
             },
             async (input: unknown, ctx: ServerContext) =>
               callEntityTool({ input, item, serverContext: ctx }),

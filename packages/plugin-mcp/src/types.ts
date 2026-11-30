@@ -133,7 +133,7 @@ export type CollectionTool<
   access?: (args: CollectionMCPAccessArgs) => MaybePromise<boolean>
   handler: (args: CollectionToolHandlerArgs<TSchema>) => MaybePromise<MCPToolResponse>
   input?: TSchema
-} & Pick<Tool, 'annotations' | 'description' | 'overrideResponse'>
+} & Pick<Tool, 'annotations' | 'description' | 'output' | 'overrideResponse'>
 
 export type GlobalTool<TSchema extends ToolInputSchema | undefined = ToolInputSchema | undefined> =
   {
@@ -146,7 +146,7 @@ export type GlobalTool<TSchema extends ToolInputSchema | undefined = ToolInputSc
     access?: (args: GlobalMCPAccessArgs) => MaybePromise<boolean>
     handler: (args: GlobalToolHandlerArgs<TSchema>) => MaybePromise<MCPToolResponse>
     input?: TSchema
-  } & Pick<Tool, 'annotations' | 'description' | 'overrideResponse'>
+  } & Pick<Tool, 'annotations' | 'description' | 'output' | 'overrideResponse'>
 
 /**
  * Configures (or disables) a built-in tool without replacing it.
