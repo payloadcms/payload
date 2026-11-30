@@ -9,6 +9,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
 import type { PayloadRequest } from '../types/index.js'
+import type { UploadTransformer } from './transformers/types.js'
 import type { SanitizedUploadConfig, UploadEdits, UploadInstructions } from './types.js'
 
 import { APIError } from '../errors/APIError.js'
@@ -19,6 +20,7 @@ import { docWithFilenameExists } from './docWithFilenameExists.js'
 import { normalizeStorageKey } from './fileVersioning/naming.js'
 import { getFileContentRequirement, HEADER_PROBE_BYTE_LENGTH } from './getFileContentRequirement.js'
 import { getImageSize } from './getImageSize.js'
+import { getHookVariantOwners } from './getVariantOwners.js'
 import { hasCropOrResizeEdit } from './hasCropOrResizeEdit.js'
 import { getStagedFile } from './stagedUpload.js'
 import { getUploadTransformerInternal } from './transformers/uploadTransformerBridge.js'
@@ -184,17 +186,12 @@ export const getFileFromUploadInstructions = async ({
   const contentRequirement = getFileContentRequirement({
     filename: providerFilename,
     hasSizeEdits: requestHasSizeEdits(req),
-    // Only Sharp's bridge stores sizes.
-    hasVariantsBuiltOnRequest: !(req.payload.config.upload?.transformers ?? []).some(
-      (transformer) => {
-        const bridge = getUploadTransformerInternal(transformer)
-
-        return (
-          Boolean(bridge?.transformUpload) &&
-          bridge?.handlesCollection?.({ collectionSlug }) !== false
-        )
-      },
-    ),
+    hasVariantsBuiltOnRequest: !hasUploadTimeVariants({
+      collectionSlug,
+      mimeType: file.mimeType,
+      transformers: req.payload.config.upload?.transformers ?? [],
+      uploadConfig,
+    }),
     mimeType: file.mimeType,
     uploadConfig,
   })
@@ -353,6 +350,36 @@ const getClientData = ({
   )
 
   return entries.length ? Object.fromEntries(entries) : undefined
+}
+
+/**
+ * Whether a transformer stores this file's variants at upload, so they are built from the
+ * uploaded bytes: a hook owner for the file's MIME type, or Sharp's upload bridge for the
+ * collection. Otherwise each variant is built from the original when it is requested.
+ */
+const hasUploadTimeVariants = ({
+  collectionSlug,
+  mimeType,
+  transformers,
+  uploadConfig,
+}: {
+  collectionSlug: string
+  mimeType: string
+  transformers: UploadTransformer[]
+  uploadConfig: SanitizedUploadConfig
+}): boolean => {
+  const hasBridgeOwner = transformers.some((transformer) => {
+    const bridge = getUploadTransformerInternal(transformer)
+
+    return (
+      Boolean(bridge?.transformUpload) && bridge?.handlesCollection?.({ collectionSlug }) !== false
+    )
+  })
+
+  return (
+    hasBridgeOwner ||
+    getHookVariantOwners({ mimeType, transformers, upload: uploadConfig }).length > 0
+  )
 }
 
 /**
