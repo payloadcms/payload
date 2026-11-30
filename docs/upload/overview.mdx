@@ -173,6 +173,8 @@ beforeOperation: [
 The `req.file` object will have additional information about the file, such as mimeType and extension, and you also have full access to the file data itself.
 The filename from here will also be threaded to image sizes if they're enabled.
 
+A [client upload](./storage-adapters#upload-instructions), where the browser sends the file straight to storage, is an exception. When it is a video or an ISO base media audio file (such as M4A) and the collection sets `upload.mimeTypes`, Payload checks the file by byte ranges, and downloads it only when a transformer or the check needs the whole file. So `req.file` in collection hooks may not have the whole file.
+
 ## Variants
 
 If you declare image sizes, Payload will automatically crop and resize your uploads to fit each of the sizes specified by your config.
