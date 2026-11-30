@@ -8,7 +8,6 @@ import prompts from 'prompts'
 
 import type { DrizzleAdapter } from '../types.js'
 
-import { buildRowIDMigration } from '../migrations/rowIDs/buildMigration.js'
 import { getMigrationTemplate } from './getMigrationTemplate.js'
 
 export const buildCreateMigration = ({
@@ -100,18 +99,10 @@ export const buildCreateMigration = ({
       }
 
       payload.logger.info('Starting migration: generating UP statements...')
-      const rowIDsUp = await buildRowIDMigration({
-        adapter: this,
-        after: drizzleJsonAfter,
-        before: drizzleJsonBefore,
-        generateMigration,
-      })
-      const sqlStatementsUp = await generateMigration(rowIDsUp.snapshot as never, drizzleJsonAfter)
+      const sqlStatementsUp = await generateMigration(drizzleJsonBefore, drizzleJsonAfter)
 
       payload.logger.info('Migration UP complete. Generating DOWN statements...')
-      const sqlStatementsDown = rowIDsUp.plan
-        ? []
-        : await generateMigration(drizzleJsonAfter, drizzleJsonBefore)
+      const sqlStatementsDown = await generateMigration(drizzleJsonAfter, drizzleJsonBefore)
 
       payload.logger.info('Migration DOWN statements generation complete.')
 
@@ -122,11 +113,6 @@ export const buildCreateMigration = ({
       }
       if (sqlStatementsDown?.length) {
         downSQL = sanitizeStatements({ sqlExecute, statements: sqlStatementsDown })
-      }
-
-      if (rowIDsUp.plan) {
-        imports = `import { migrateSQLRowIDs } from '${this.packageName}/migration-utils'`
-        upSQL = `await migrateSQLRowIDs({ db, plan: ${JSON.stringify(rowIDsUp.plan, null, 2)} })\n${upSQL || ''}`
       }
 
       if (!upSQL?.length && !downSQL?.length && !forceAcceptWarning) {
