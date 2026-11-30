@@ -41,6 +41,13 @@ test.suite('Admin route search params', {}, () => {
 
     expect(search).toEqual({ 'operation[0]': 'update' })
   })
+
+  test('should keep a __proto__ query key as an own property', async () => {
+    const search = await loadSearchParams({ searchStr: '?__proto__=a&__proto__=b' })
+
+    expect(Object.getPrototypeOf(search)).toBe(Object.prototype)
+    expect(Object.getOwnPropertyDescriptor(search, '__proto__')?.value).toEqual(['a', 'b'])
+  })
 })
 
 test.suite('Admin route cancellation', {}, () => {

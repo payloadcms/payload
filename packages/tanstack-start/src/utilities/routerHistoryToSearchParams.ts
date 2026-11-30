@@ -72,12 +72,13 @@ const routerToSearchParams = ({
 
 const searchStringToRecord = ({ searchStr }: { searchStr: string }): ViewSearchParams => {
   const params = new URLSearchParams(searchStr)
-  const record: ViewSearchParams = {}
 
-  for (const key of new Set(params.keys())) {
-    const values = params.getAll(key)
-    record[key] = values.length > 1 ? values : (values[0] ?? '')
-  }
-
-  return record
+  // `Object.fromEntries` defines own properties, so a `__proto__` key stays an ordinary key
+  // instead of setting the record's prototype.
+  return Object.fromEntries(
+    [...new Set(params.keys())].map((key) => {
+      const values = params.getAll(key)
+      return [key, values.length > 1 ? values : (values[0] ?? '')]
+    }),
+  )
 }
