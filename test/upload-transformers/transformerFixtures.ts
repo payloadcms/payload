@@ -11,24 +11,29 @@ import {
 
 /**
  * A copy of a transformer whose `canTransform` calls the original's, as a plugin makes when it
- * wraps each transformer in `upload.transformers`. The copy keeps the hidden properties of the
- * original, such as the Sharp marker, but it is a different object.
+ * wraps each transformer in `upload.transformers`. Most plugins copy with spread (`spread`), which
+ * keeps only the enumerable own properties. Others copy every property descriptor
+ * (`descriptors`). Both copies must keep the Sharp marker, but each is a different object.
  */
 export const copyTransformer = ({
+  method,
   transformer,
 }: {
+  method: 'descriptors' | 'spread'
   transformer: UploadTransformer
-}): UploadTransformer =>
-  Object.create(Object.getPrototypeOf(transformer), {
+}): UploadTransformer => {
+  const canTransform = (args: Parameters<NonNullable<UploadTransformer['canTransform']>>[0]) =>
+    transformer.canTransform ? transformer.canTransform(args) : true
+
+  if (method === 'spread') {
+    return { ...transformer, canTransform }
+  }
+
+  return Object.create(Object.getPrototypeOf(transformer), {
     ...Object.getOwnPropertyDescriptors(transformer),
-    canTransform: {
-      configurable: true,
-      enumerable: true,
-      value: (args: Parameters<NonNullable<UploadTransformer['canTransform']>>[0]) =>
-        transformer.canTransform ? transformer.canTransform(args) : true,
-      writable: true,
-    },
+    canTransform: { configurable: true, enumerable: true, value: canTransform, writable: true },
   })
+}
 
 /**
  * Call counters for the fake transformers below, reset by each test that needs

@@ -80,11 +80,15 @@ export default buildConfigWithDefaults({
     upload: {
       transformers: [
         watermarkStage,
-        // The fallback Sharp instance, copied as a plugin that wraps each transformer copies it.
+        // The fallback Sharp instance, copied by two plugins that each wrap every transformer.
         copyTransformer({
-          transformer: sharpTransformer({
-            dynamic: { collections: [resizePreviewMediaSlug] },
-            sharp: countingDynamicOnlySharp,
+          method: 'descriptors',
+          transformer: copyTransformer({
+            method: 'spread',
+            transformer: sharpTransformer({
+              dynamic: { collections: [resizePreviewMediaSlug] },
+              sharp: countingDynamicOnlySharp,
+            }),
           }),
         }),
         sharpTransformer({

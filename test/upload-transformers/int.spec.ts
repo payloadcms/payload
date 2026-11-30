@@ -501,7 +501,7 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       expect(doc).toMatchObject({ height: crop.height, width: crop.width })
     })
 
-    test('should apply the crop with the fallback Sharp instance when a plugin copies it', async () => {
+    test('should apply the crop with the fallback Sharp instance when plugins copy it with spread and by descriptors', async () => {
       const crop = { height: 20, width: 30, x: 0, y: 0 }
 
       const doc = await payload.create({

@@ -17,7 +17,10 @@ export type SharpOwnership = {
   listedCollectionSlugs: ReadonlySet<string>
 }
 
-/** Puts the marker on the instance, hidden from its keys. */
+/**
+ * Puts the marker on the instance. It is enumerable, so a copy made with spread or
+ * `Object.assign` keeps it. It is a symbol key, so `Object.keys` and JSON still leave it out.
+ */
 export function markSharpInstance<T extends UploadTransformer>({
   collections,
   transformer,
@@ -25,7 +28,10 @@ export function markSharpInstance<T extends UploadTransformer>({
   collections: SharpCollections
   transformer: T
 }): T {
-  Object.defineProperty(transformer, sharpInstanceCollections, { value: collections })
+  Object.defineProperty(transformer, sharpInstanceCollections, {
+    enumerable: true,
+    value: collections,
+  })
   return transformer
 }
 
