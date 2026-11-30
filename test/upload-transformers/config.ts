@@ -22,6 +22,7 @@ import {
 } from './shared.js'
 import {
   countingDynamicOnlySharp,
+  pdfCoverTransformer,
   pdfPreviewTransformer,
   requestVariantsTransformer,
   testTransformers,
@@ -79,6 +80,7 @@ export default buildConfigWithDefaults({
         ...testTransformers,
         ...contractTransformers,
         pdfPreviewTransformer,
+        pdfCoverTransformer,
       ],
     },
   },

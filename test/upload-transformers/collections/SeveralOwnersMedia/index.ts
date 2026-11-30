@@ -10,7 +10,8 @@ const dirname = path.dirname(filename)
 
 /**
  * Sharp owns `thumbnail` for images and stores it at upload. `pdfPreviewTransformer` owns
- * `preview` for PDFs and builds it from the original when it is requested.
+ * `preview` and `pdfCoverTransformer` owns `cover` for PDFs. Each builds its variant from the
+ * original when it is requested.
  */
 export const SeveralOwnersMedia: CollectionConfig = {
   slug: severalOwnersMediaSlug,

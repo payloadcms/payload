@@ -615,6 +615,17 @@ export interface SeveralOwnersMedia {
       _objectKey?: string | null;
       _stored?: boolean | null;
     };
+    cover?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
   };
 }
 /**
@@ -1091,6 +1102,19 @@ export interface SeveralOwnersMediaSelect<T extends boolean = true> {
               _stored?: T;
             };
         preview?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        cover?:
           | T
           | {
               url?: T;

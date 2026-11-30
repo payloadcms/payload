@@ -7,7 +7,7 @@ import path from 'path'
 import { getFileByPath } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
@@ -24,6 +24,7 @@ import {
 } from './shared.js'
 import {
   fileRequestEvents,
+  pdfOwnerRequestCalls,
   resetTransformerCallCounts,
   resetTransformerMediaHookCallCounts,
   transformerCallCounts,
@@ -514,7 +515,7 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
   test.describe('Several variants owners', () => {
     type SeveralOwnersDoc = {
       variants: Record<
-        'preview' | 'thumbnail',
+        'cover' | 'preview' | 'thumbnail',
         { _stored?: boolean | null; filename?: null | string; width?: null | number } | null
       >
     }
@@ -542,6 +543,59 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       })
       expect(doc.variants.thumbnail?._stored).not.toBe(false)
       expect(doc.variants.thumbnail?.filename ?? null).toBeNull()
+    })
+
+    test.for([
+      { slug: 'pdf-preview', variantName: 'preview' },
+      { slug: 'pdf-cover', variantName: 'cover' },
+    ] as const)(
+      'should run only the owner of the requested $variantName variant when two request-time owners make variants for PDFs',
+      async ({ slug, variantName }) => {
+        const doc = (await uploadFixture({
+          collection: severalOwnersMediaSlug,
+          fixture: 'test-pdf.pdf',
+        })) as unknown as SeveralOwnersDoc
+        const variantFilename = doc.variants[variantName]?.filename
+
+        expect(variantFilename).toBeTruthy()
+
+        const response = await restClient.GET(`/${severalOwnersMediaSlug}/file/${variantFilename}`)
+
+        expect(response.status).toBe(200)
+        expect(await response.text()).toBe(originalPdfText)
+        expect(pdfOwnerRequestCalls).toEqual([{ slug, variantName }])
+      },
+    )
+
+    test("should still run another owner that applies a saved key when a PDF's variant is requested", async () => {
+      const doc = (await uploadFixture({
+        collection: severalOwnersMediaSlug,
+        fixture: 'test-pdf.pdf',
+      })) as unknown as SeveralOwnersDoc
+      const coverOwner = payload.config.upload.transformers.find(
+        ({ slug }) => slug === 'pdf-cover',
+      )!
+      const canTransform = vi
+        .spyOn(coverOwner, 'canTransform')
+        .mockImplementation(({ purpose }) =>
+          purpose === 'persisted-default'
+            ? { canTransform: true, handledTransformKeys: ['focalPoint'] }
+            : false,
+        )
+
+      try {
+        const response = await restClient.GET(
+          `/${severalOwnersMediaSlug}/file/${doc.variants.preview?.filename}`,
+        )
+
+        expect(response.status).toBe(200)
+        expect(pdfOwnerRequestCalls).toEqual([
+          { slug: 'pdf-preview', variantName: 'preview' },
+          { slug: 'pdf-cover', variantName: 'preview' },
+        ])
+      } finally {
+        canTransform.mockRestore()
+      }
     })
 
     test("should restore a PDF version when Sharp's variants have no owner for PDFs", async () => {

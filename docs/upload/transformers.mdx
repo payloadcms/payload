@@ -419,6 +419,8 @@ More than one transformer can register variants on a collection. For example, Sh
 
 Payload throws a startup error when a rule is broken.
 
+When a size is requested, its phase 1 runs its own owner and leaves out the other owners for the file's MIME type. An owner that claims a saved key still runs, so the saved keys are applied to every size. Such an owner gets the size's name as `variantName`, so it must check `variantName` against its own sizes before it applies a preset.
+
 #### Handing off to an image service
 
 A handler that returns a signed URL or redirect with `complete` must combine saved edits and request overrides in that one response. It cannot rely on a later `request-override` handler to run. Its `canTransform` must still accept the supported query parameters in the `request-override` phase, so Payload checks transform access before the signing handler runs.
