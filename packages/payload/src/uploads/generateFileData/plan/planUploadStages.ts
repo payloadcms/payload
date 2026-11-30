@@ -2,18 +2,11 @@ import type { Document, PayloadRequest } from '../../../types/index.js'
 import type { UploadTransformer } from '../../transformers/types.js'
 import type { PlannedHookOwner, UploadPlan } from '../../transformState/planUpload.js'
 
-import {
-  getStagesThatRun,
-  planUploadPipeline,
-  resolveTransformKeyCoverage,
-} from '../../transformState/planUpload.js'
+import { planUploadPipeline, resolveTransformKeyCoverage } from '../../transformState/planUpload.js'
 import { isFocalPointKey } from '../../transformState/transformKeyClaims.js'
 import { toFileUploadError } from '../utils/toFileUploadError.js'
 
 export type UploadStages = {
-  /** The one upload bridge that drives the upload, if the plan has any. */
-  bridgeTransformer?: UploadTransformer
-  claimsOfStagesThatRun: Map<UploadTransformer, string[]>
   /**
    * The variants owners whose `transformVariant` builds stored variants. Empty when
    * `isAppliedAtRequest`.
@@ -23,8 +16,8 @@ export type UploadStages = {
   isAppliedAtRequest: boolean
   /** The upload stages that build stored files. Empty when `isAppliedAtRequest`. */
   pipeline: UploadTransformer[]
+  /** The plan for the file's MIME type. `plan.claims` holds the keys each planned stage applies. */
   plan: UploadPlan
-  stagesThatRun: UploadTransformer[]
 }
 
 /**
@@ -60,9 +53,7 @@ export async function planUploadStages({
       earlierPlan?.plan.mimeType === mimeType
         ? earlierPlan.plan
         : await planUploadPipeline({
-            canApplyAtRequest,
             collectionSlug,
-            documentID,
             mimeType,
             pipelineDoc,
             pipelineOriginalDoc,
@@ -96,12 +87,11 @@ export async function planUploadStages({
     // Upload stages build stored files. A default file built at request time has none to build.
     pipeline: isAppliedAtRequest ? [] : plan.pipeline,
     plan,
-    ...getStagesThatRun({ collectionSlug, plan }),
   }
 }
 
 /**
- * The saved keys without the ones that the stages that run claim. A duplicate of a stored upload
+ * The saved keys without the ones that the planned stages claim. A duplicate of a stored upload
  * is made from the source's main file, which already has those keys applied, so the copy drops
  * them and they are not applied twice. A focal point only guides sizes, so it is kept.
  */
@@ -109,12 +99,10 @@ export function withoutAppliedKeys({
   stages,
   transforms,
 }: {
-  stages: Pick<UploadStages, 'claimsOfStagesThatRun'>
+  stages: Pick<UploadStages, 'plan'>
   transforms: NonNullable<Document['_transforms']>
 }): Document['_transforms'] {
-  const appliedKeys = [...stages.claimsOfStagesThatRun.values()]
-    .flat()
-    .filter((key) => !isFocalPointKey(key))
+  const appliedKeys = [...stages.plan.claims.values()].flat().filter((key) => !isFocalPointKey(key))
   const keptTransforms = Object.fromEntries(
     Object.entries(transforms).filter(([key]) => !appliedKeys.includes(key)),
   )
