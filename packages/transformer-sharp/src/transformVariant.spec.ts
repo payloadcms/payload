@@ -82,6 +82,7 @@ const makeVariant = ({
     options: undefined,
     originalSource: source,
     // Only the collection's `focalPoint` setting, which is all that Sharp reads from the request.
+    // The cast is needed because a full `PayloadRequest` needs a running Payload instance.
     req: {
       payload: {
         collections: { media: { config: { upload: { focalPoint: collectionFocalPoint } } } },
