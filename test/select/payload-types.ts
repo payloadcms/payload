@@ -139,18 +139,18 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_95EF44AB".
+ * via the `definition` "LexicalNodes_5B77A628".
  */
-export type LexicalNodes_95EF44AB =
+export type LexicalNodes_5B77A628 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_95EF44AB>
-  | SerializedAutoLinkNode<LexicalNodes_95EF44AB, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_95EF44AB, LexicalLinkFields>
+  | SerializedParagraphNode<LexicalNodes_5B77A628>
+  | SerializedAutoLinkNode<LexicalNodes_5B77A628, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_5B77A628, LexicalLinkFields>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'upload'>
-  | SerializedQuoteNode<LexicalNodes_95EF44AB>
+  | SerializedQuoteNode<LexicalNodes_5B77A628>
   | SerializedRelationshipNode<
       | 'posts'
       | 'localized-posts'
@@ -160,6 +160,7 @@ export type LexicalNodes_95EF44AB =
       | 'points'
       | 'force-select'
       | 'rels'
+      | 'select-array-rows'
       | 'relationships-blocks'
       | 'select-documents'
       | 'custom-ids'
@@ -169,9 +170,9 @@ export type LexicalNodes_95EF44AB =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedListNode<LexicalNodes_95EF44AB>
-  | SerializedListItemNode<LexicalNodes_95EF44AB>
-  | SerializedHeadingNode<LexicalNodes_95EF44AB>;
+  | SerializedListNode<LexicalNodes_5B77A628>
+  | SerializedListItemNode<LexicalNodes_5B77A628>
+  | SerializedHeadingNode<LexicalNodes_5B77A628>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -200,6 +201,7 @@ export interface Config {
     'force-select': ForceSelect;
     upload: Upload;
     rels: Rel;
+    'select-array-rows': SelectArrayRow;
     'relationships-blocks': RelationshipsBlock;
     'select-documents': SelectDocument;
     'custom-ids': CustomId;
@@ -221,6 +223,7 @@ export interface Config {
     'force-select': ForceSelectSelect<false> | ForceSelectSelect<true>;
     upload: UploadSelect<false> | UploadSelect<true>;
     rels: RelsSelect<false> | RelsSelect<true>;
+    'select-array-rows': SelectArrayRowsSelect<false> | SelectArrayRowsSelect<true>;
     'relationships-blocks': RelationshipsBlocksSelect<false> | RelationshipsBlocksSelect<true>;
     'select-documents': SelectDocumentsSelect<false> | SelectDocumentsSelect<true>;
     'custom-ids': CustomIdsSelect<false> | CustomIdsSelect<true>;
@@ -657,7 +660,7 @@ export interface Introduction {
       | null;
     label: string;
   };
-  richTextLexical?: LexicalRichText<LexicalNodes_95EF44AB> | null;
+  richTextLexical?: LexicalRichText<LexicalNodes_5B77A628> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'introduction';
@@ -705,6 +708,37 @@ export interface ForceSelect {
   text?: string | null;
   field1?: string | null;
   field2?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "select-array-rows".
+ */
+export interface SelectArrayRow {
+  id: string;
+  title?: string | null;
+  rows?:
+    | {
+        label?: string | null;
+        link?: {
+          relationTo: 'rels';
+          value: string | Rel;
+        } | null;
+        links?: (string | Rel)[] | null;
+        tags?: string[] | null;
+        weights?: number[] | null;
+        id?: string | null;
+      }[]
+    | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -853,6 +887,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'rels';
         value: string | Rel;
+      } | null)
+    | ({
+        relationTo: 'select-array-rows';
+        value: string | SelectArrayRow;
       } | null)
     | ({
         relationTo: 'relationships-blocks';
@@ -1280,6 +1318,27 @@ export interface RelsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "select-array-rows_select".
+ */
+export interface SelectArrayRowsSelect<T extends boolean = true> {
+  title?: T;
+  rows?:
+    | T
+    | {
+        label?: T;
+        link?: T;
+        links?: T;
+        tags?: T;
+        weights?: T;
+        id?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "relationships-blocks_select".
  */
 export interface RelationshipsBlocksSelect<T extends boolean = true> {
@@ -1528,6 +1587,7 @@ export interface CollectionQueryWidget {
       | 'force-select'
       | 'upload'
       | 'rels'
+      | 'select-array-rows'
       | 'relationships-blocks'
       | 'select-documents'
       | 'custom-ids'
@@ -1564,6 +1624,7 @@ export interface ActivityWidget {
           | 'force-select'
           | 'upload'
           | 'rels'
+          | 'select-array-rows'
           | 'relationships-blocks'
           | 'select-documents'
           | 'custom-ids'
