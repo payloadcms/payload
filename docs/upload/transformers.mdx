@@ -417,7 +417,15 @@ More than one transformer can register variants on a collection. For example, Sh
 - Two owners of one name must give it the same `admin` and `generateImageName` options.
 - A transformer registers variants on a collection once.
 
-Payload throws a startup error when a rule is broken. On a collection with more than one variants owner, when Sharp or a `transformVariant` owner takes part in an upload, Payload saves every variant that no owner made for that upload as `null`.
+Payload throws a startup error when a rule is broken.
+
+When a new file is uploaded, Payload saves some variants that no owner made for that file as `null`, so an entry from an earlier file does not stay:
+
+- When Sharp processes the upload, on a collection with more than one variants owner: every variant that Sharp does not own for the file's MIME type. On a collection where Sharp is the only owner, the other entries are kept.
+- When Sharp does not process the upload, and a `transformVariant` owner is registered on the collection for the file's MIME type: every variant that no hook made, even if that owner is the only variants owner. This includes the variants of an owner whose `canTransform` fails, and variants that a hook skipped.
+- In all other cases, Payload does not write the variants that no owner made.
+
+An owner that builds its variants at request time can write a request-time entry instead of `null`. See [Sizes with no stored file](#sizes-with-no-stored-file).
 
 When a size is requested, its phase 1 runs its own owner and leaves out the other owners for the file's MIME type. An owner that claims a saved key still runs, so the saved keys are applied to every size. Such an owner gets the size's name as `variantName`, so it must check `variantName` against its own sizes before it applies a preset.
 
@@ -521,9 +529,10 @@ How the hook runs:
 - `source` is the main file after the pipeline. `originalSource` is the retained original. Read the saved crop and focal point from `doc._transforms`.
 - After the hook returns a file, Payload plans the `transformFile` stages for the returned file's type, and runs them on that file. A stage runs when its `mimeTypes` match that type and its `canTransform`, called with that type, passes. It gets the `options` from that call. For example, a stage for `image/*` runs on the JPEG poster of a video. The variant's owner and `sharpTransformer` do not run on the variant. Set `type` on the `File` you return.
 - Build the variant from `originalSource`, so that each later stage is applied to it once, as for Sharp's sizes. The stages already ran on `source`. A variant built from `source` gets those stages again when its type matches them. For example, an `image/*` watermark stage is applied twice to a variant of an image upload, and a `*/*` stage is applied twice to every variant.
+- `doc` is read-only, and the later stages that run on the variant get the same read-only `doc`. A stage that changes `doc._transforms` in a variant run throws a `TypeError`, and the upload fails. Change `doc` only in the main-file run.
 - `signal` is `req.signal`, when the request has one. Stop the work when it aborts. When the request has no signal, such as a Local API call without `req.signal`, the hook gets a signal that is never aborted.
 - A thrown error is logged on the server and fails the upload. Use `skip` for an expected failure, such as a codec the transformer cannot read.
-- On a collection with more than one variants owner, Payload saves `null` for every variant that no owner made for the upload, so an entry from an earlier file does not stay.
+- When Sharp does not process the upload, and the file's MIME type has a `transformVariant` owner on the collection, Payload saves `null` for every variant that no hook made for the upload, so an entry from an earlier file does not stay. This is also true when that owner is the only variants owner. See [Several variants owners](#several-variants-owners).
 - For a client upload (`clientUploads`), Payload downloads the whole file when a transformer with this hook will run, because the hook reads the file.
 
 ```ts
