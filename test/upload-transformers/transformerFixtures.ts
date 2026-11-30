@@ -10,6 +10,27 @@ import {
 } from './shared.js'
 
 /**
+ * A copy of a transformer whose `canTransform` calls the original's, as a plugin makes when it
+ * wraps each transformer in `upload.transformers`. The copy keeps the hidden properties of the
+ * original, such as the Sharp marker, but it is a different object.
+ */
+export const copyTransformer = ({
+  transformer,
+}: {
+  transformer: UploadTransformer
+}): UploadTransformer =>
+  Object.create(Object.getPrototypeOf(transformer), {
+    ...Object.getOwnPropertyDescriptors(transformer),
+    canTransform: {
+      configurable: true,
+      enumerable: true,
+      value: (args: Parameters<NonNullable<UploadTransformer['canTransform']>>[0]) =>
+        transformer.canTransform ? transformer.canTransform(args) : true,
+      writable: true,
+    },
+  })
+
+/**
  * Call counters for the fake transformers below, reset by each test that needs
  * them. Each transformer's `canTransform` recognizes its own dedicated query
  * parameter so a single collection/MIME type can exercise every pipeline shape

@@ -501,6 +501,20 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       expect(doc).toMatchObject({ height: crop.height, width: crop.width })
     })
 
+    test('should apply the crop with the fallback Sharp instance when a plugin copies it', async () => {
+      const crop = { height: 20, width: 30, x: 0, y: 0 }
+
+      const doc = await payload.create({
+        collection: transformerMediaSlug,
+        data: { _transforms: { crop } },
+        file: await getFileByPath(path.resolve(dirname, 'image.png')),
+        overrideAccess: true,
+      })
+
+      expect(transformerCallCounts.dynamicOnlySharp).toBeGreaterThan(0)
+      expect(doc).toMatchObject({ height: crop.height, width: crop.width })
+    })
+
     test('should save a stored variant whose format is not in the upload MIME types', async () => {
       const doc = (await uploadFixture({
         collection: convertedVariantMediaSlug,
