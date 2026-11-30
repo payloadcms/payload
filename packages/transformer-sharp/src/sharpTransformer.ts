@@ -72,9 +72,9 @@ export function sharpTransformer(options: SharpTransformerOptions = {}): UploadT
 
   const transformer: UploadTransformer = {
     slug: options.slug ?? 'sharp',
-    canTransform: (args) => {
+    canTransform: async (args) => {
       if (args.operation === 'upload') {
-        return canTransformUpload({ args, collections, ownership })
+        return (await canTransformUpload({ args, collections, ownership }))
           ? { canTransform: true, handledTransformKeys: ['crop', 'focalPoint'] }
           : false
       }

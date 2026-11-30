@@ -209,14 +209,17 @@ const requestVariantsCollectionSlugs: string[] = [
 
 /**
  * Registers a `card` size and applies the saved crop when the file is requested, as a CDN
- * transformer would. It never runs at upload, so the collection stores only the original.
+ * transformer would. It never runs at upload, so the collection stores only the original. With
+ * `req.context.declineRequestVariants`, it declines the file, as a CDN declines a file it cannot
+ * build.
  */
 export const requestVariantsTransformer: UploadTransformer = {
   slug: 'request-variants',
-  canTransform: ({ collectionSlug, operation, purpose }) =>
+  canTransform: ({ collectionSlug, operation, purpose, req }) =>
     requestVariantsCollectionSlugs.includes(collectionSlug) &&
     operation === 'request' &&
-    purpose === 'persisted-default'
+    purpose === 'persisted-default' &&
+    !req.context.declineRequestVariants
       ? { canTransform: true, handledTransformKeys: ['crop', 'focalPoint'] }
       : false,
   handleRequest: async ({ doc, getOriginalFile, mimeType }) => {

@@ -62,6 +62,7 @@ export {
   getUploadFilePath,
   setUploadFilePath,
 } from '../uploads/transformers/uploadFilePath.js'
+export { canBuildAtRequest } from '../uploads/transformState/planUpload.js'
 export { uploadContentSecurityPolicy } from '../uploads/uploadContentSecurityPolicy.js'
 export {
   batchProcessing,
