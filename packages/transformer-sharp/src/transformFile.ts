@@ -49,9 +49,8 @@ async function transformMain({
   req: PayloadRequest
   sharpDependency: SharpDependency
 }): Promise<TransformFileResult> {
-  const { collectionUpload, cropSize, originalDimensions } = options
-  // A full-image selection saves no crop, but a request crop size still extracts from the corner.
-  const crop = getSavedCrop({ doc }) ?? (cropSize ? { ...cropSize, x: 0, y: 0 } : undefined)
+  const { collectionUpload, originalDimensions } = options
+  const crop = getSavedCrop({ doc })
   const { constructorOptions, formatOptions, resizeOptions, trimOptions, withMetadata } =
     collectionUpload
 
@@ -63,7 +62,6 @@ async function transformMain({
   if (crop && originalDimensions) {
     return transformCrop({
       crop,
-      cropSize,
       file,
       fileIsAnimatedType,
       originalDimensions,
@@ -110,7 +108,6 @@ async function transformMain({
 
 async function transformCrop({
   crop,
-  cropSize,
   file,
   fileIsAnimatedType,
   originalDimensions,
@@ -120,7 +117,6 @@ async function transformCrop({
   withMetadata,
 }: {
   crop: Omit<Crop, 'unit'>
-  cropSize: Extract<SharpUploadTaskOptions, { kind: 'main' }>['cropSize']
   file: File
   fileIsAnimatedType: boolean
   originalDimensions: { height: number; width: number }
@@ -131,8 +127,8 @@ async function transformCrop({
 }): Promise<TransformFileResult> {
   const sharpOptions: SharpOptions = fileIsAnimatedType ? { animated: true } : {}
 
-  const newWidth = Number(cropSize?.width ?? crop.width)
-  const newHeight = Number(cropSize?.height ?? crop.height)
+  const newWidth = crop.width
+  const newHeight = crop.height
   const dimensionsChanged =
     originalDimensions.width !== newWidth || originalDimensions.height !== newHeight
 
@@ -141,7 +137,7 @@ async function transformCrop({
   if (dimensionsChanged) {
     const formattedCropData = {
       height: newHeight,
-      // A request crop size larger than the saved crop could pass the far edge.
+      // Core keeps a saved crop inside the original. This only guards a probe that differs.
       left: Math.min(crop.x, originalDimensions.width - newWidth),
       top: Math.min(crop.y, originalDimensions.height - newHeight),
       width: newWidth,

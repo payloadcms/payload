@@ -51,7 +51,6 @@ export type UploadTransformerOutput = {
  */
 export async function runUploadTransformers({
   collectionSlug,
-  cropSize,
   file,
   pipelineDoc,
   pipelineOriginalDoc,
@@ -67,8 +66,6 @@ export async function runUploadTransformers({
   },
 }: {
   collectionSlug: string
-  /** The pixel size of a crop that the request sent, for the upload bridge. */
-  cropSize?: { height: number; width: number }
   /** The incoming file, with its whole contents. */
   file: NonNullable<PayloadRequest['file']>
   pipelineDoc: Document
@@ -100,7 +97,6 @@ export async function runUploadTransformers({
 
     const results = await bridge.transformUpload!({
       collectionSlug,
-      cropSize,
       file: originalFile,
       req,
       transform: async (task) => {

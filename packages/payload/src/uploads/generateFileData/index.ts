@@ -275,7 +275,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
     await fs.mkdir(collection.upload.staticDir!, { recursive: true })
   }
 
-  const { cropSize, hasFocalPointChange, isResettingCrop } = getCropResetAndFocalPointChange({
+  const { hasFocalPointChange, isResettingCrop } = getCropResetAndFocalPointChange({
     currentFileData,
     retainedOriginal,
     uploadEdits,
@@ -337,7 +337,6 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
   try {
     const transformed = await runPlannedStages({
       collectionSlug: collection.slug,
-      cropSize,
       file,
       pipelineDoc,
       pipelineOriginalDoc,

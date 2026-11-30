@@ -56,7 +56,6 @@ export type UploadTransformerInternal = {
    */
   transformUpload?: (args: {
     collectionSlug: string
-    cropSize?: { height: number; width: number }
     file: File
     req: PayloadRequest
     transform: (task: UploadTransformTask) => Promise<File>

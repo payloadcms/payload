@@ -176,11 +176,6 @@ export type SharpUploadTaskOptions =
     }
   | {
       collectionUpload: SharpCollectionConfig
-      /**
-       * The pixel size of a crop sent in the request (`uploadEdits.widthInPixels` and
-       * `heightInPixels`). It replaces the saved crop's size for this upload only.
-       */
-      cropSize?: { height: number; width: number }
       kind: 'main'
       /** The original's size. Without it, the saved crop cannot be applied. */
       originalDimensions?: ProbedImageSize

@@ -122,7 +122,7 @@ test.suite('File transform state', { config: './config.ts' }, () => {
     })
   })
 
-  test('should store an old document without an original again when the admin crop selects the whole image', async ({
+  test("should apply Sharp's adjustments to an old document without an original when the admin crop selects the whole image", async ({
     payload,
     restClient,
   }) => {
@@ -159,10 +159,11 @@ test.suite('File transform state', { config: './config.ts' }, () => {
 
     expect(response.status).toBe(200)
     expect(doc._transforms).toBeNull()
-    expect(doc).toMatchObject({ height: 1600, mimeType: 'image/png', width: 1600 })
+    // No crop is saved, so Sharp takes its normal path and applies `formatOptions`.
+    expect(doc).toMatchObject({ height: 1600, mimeType: 'image/jpeg', width: 1600 })
     await expect(
       sharp(path.join(convertedMediaDir, doc.filename)).metadata(),
-    ).resolves.toMatchObject({ format: 'png' })
+    ).resolves.toMatchObject({ format: 'jpeg' })
   })
 
   test('should save an admin crop 1 pixel narrower than the image as the saved crop', async ({
