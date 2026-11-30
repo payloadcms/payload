@@ -435,12 +435,13 @@ export const updateOperation = async <
       })
 
       if (localesToPublish) {
-        // Fetch every locale so updating allowed locales does not overwrite other or excluded locales.
+        // Access was already enforced against the latest draft/live global above.
+        // Fetch the unfiltered live snapshot so excluded locales retain their live content
+        // and `_status` even when a `where` access query only matches the latest draft.
         const currentGlobal = await payload.db.findGlobal({
           slug: globalConfig.slug,
           locale: 'all',
           req,
-          where: query,
         })
 
         localizedPublishData = buildLocalizedPublishData({

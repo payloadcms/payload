@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'path'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, Where } from 'payload'
 
 import type { LocalizedPost } from './payload-types.js'
 
@@ -602,6 +602,10 @@ export default buildConfigWithDefaults({
     globals: [
       {
         slug: localizedStatusSharedGlobalSlug,
+        access: {
+          update: ({ req }) =>
+            (req.context?.updateAccessWhere as undefined | Where) ?? Boolean(req.user),
+        },
         fields: [
           {
             name: 'localizedText',
