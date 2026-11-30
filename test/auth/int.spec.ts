@@ -938,6 +938,34 @@ describe('Auth', () => {
         expect(data.refreshedToken).toBeDefined()
       })
 
+      it('should return 403, not 500, when the session is revoked mid-refresh', async () => {
+        // Regression test for #19867. The `session-revoked-on-refresh` collection has a
+        // beforeOperation hook that clears the caller's session during the refresh operation,
+        // i.e. after the JWT strategy authenticated the request but before the operation reads
+        // the user again. Previously `existingSession` was undefined and the operation threw a
+        // TypeError (500); it must now be treated as Forbidden (403).
+        const revokeSlug = 'session-revoked-on-refresh'
+
+        await payload.create({
+          collection: revokeSlug,
+          data: { email: 'revoked@example.com', password },
+        })
+
+        const login = await restClient.POST(`/${revokeSlug}/login`, {
+          body: JSON.stringify({ email: 'revoked@example.com', password }),
+        })
+        const { token: revokeToken } = await login.json()
+        expect(revokeToken).toBeDefined()
+
+        const response = await restClient.POST(`/${revokeSlug}/refresh-token`, {
+          headers: {
+            Authorization: `JWT ${revokeToken}`,
+          },
+        })
+
+        expect(response.status).toBe(403)
+      })
+
       describe('refresh collection identity', () => {
         const alternateUserIDs: (number | string)[] = []
 
