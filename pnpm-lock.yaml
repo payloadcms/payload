@@ -1893,8 +1893,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
       srvx:
-        specifier: 0.11.21
-        version: 0.11.21
+        specifier: 1.0.8
+        version: 1.0.8
       vite:
         specifier: 8.3.0
         version: 8.3.0(@types/node@24.12.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.106.1)(sass@1.106.1)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
@@ -2598,6 +2598,9 @@ importers:
       shiki:
         specifier: ^4.0.2
         version: 4.5.0
+      srvx:
+        specifier: 1.0.8
+        version: 1.0.8
       string-argv:
         specifier: 0.3.2
         version: 0.3.2
@@ -14026,11 +14029,6 @@ packages:
   split2@4.2.0:
     resolution: {integrity: sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==}
     engines: {node: '>= 10.x'}
-
-  srvx@0.11.21:
-    resolution: {integrity: sha512-GWTHjKMeekX8CwJf4VU9Oo6mJpSGaflGMddbCvR+Cmmh9sslRMiGbAoqqZacE0r1ncARh6buCEETr2W52F8b1w==}
-    engines: {node: '>=20.16.0'}
-    hasBin: true
 
   srvx@0.11.22:
     resolution: {integrity: sha512-LqZxxBDMKuMAZzFzJnDCkFOrs9MZQZr0LvHiO/SuSZVdQaXD7xQ5UWTUxheJrQPve1qk9MG2B/yttUvJxw8egQ==}
@@ -28230,8 +28228,6 @@ snapshots:
       spdx-ranges: 2.1.1
 
   split2@4.2.0: {}
-
-  srvx@0.11.21: {}
 
   srvx@0.11.22: {}
 

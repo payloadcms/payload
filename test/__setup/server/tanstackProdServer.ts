@@ -83,9 +83,7 @@ export async function startTanstackProdServer({
     }
   }
 
-  // srvx is a transitive dep (no `.bin` entry),
-  // so point at its CLI in the pnpm virtual store, where every package is linked.
-  const srvxBin = path.join(pnpmVirtualStore, 'srvx/bin/srvx.mjs')
+  const srvxBin = resolveSrvxBin({ repoRoot, testNodeModules })
 
   return new Promise<DevServerResult>((resolve, reject) => {
     const server = spawn(
@@ -128,4 +126,40 @@ export async function startTanstackProdServer({
     process.on('SIGINT', () => server.kill('SIGINT'))
     process.on('SIGTERM', () => server.kill('SIGTERM'))
   })
+}
+
+/**
+ * Serve with the srvx that `test/package.json` pins, which must match the blank-tanstack template,
+ * so the prod e2e runs the same server real apps get from `pnpm start`. Never pick it up from
+ * pnpm's virtual-store hoist: that copy is whichever version some other package pulls in, and it
+ * changes (or disappears) as the dependency graph does.
+ */
+function resolveSrvxBin({
+  repoRoot,
+  testNodeModules,
+}: {
+  repoRoot: string
+  testNodeModules: string
+}): string {
+  const srvxDir = path.resolve(testNodeModules, 'srvx')
+  const srvxPackageJSONPath = path.resolve(srvxDir, 'package.json')
+  if (!fs.existsSync(srvxPackageJSONPath)) {
+    throw new Error(
+      `srvx is not installed in ${testNodeModules}. It's a devDependency of test/package.json, reinstall test/ dependencies.`,
+    )
+  }
+
+  const readJSON = (filePath: string) => JSON.parse(fs.readFileSync(filePath, 'utf8'))
+  const installedVersion: string = readJSON(srvxPackageJSONPath).version
+  const templateVersion: string | undefined = readJSON(
+    path.resolve(repoRoot, 'templates/blank-tanstack/package.json'),
+  ).dependencies?.srvx
+
+  if (installedVersion !== templateVersion) {
+    throw new Error(
+      `test/ has srvx ${installedVersion} but templates/blank-tanstack pins ${templateVersion}. Pin the same version in both package.json files.`,
+    )
+  }
+
+  return path.resolve(srvxDir, 'bin/srvx.mjs')
 }

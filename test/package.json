@@ -107,6 +107,7 @@
     "server-only": "^0.0.1",
     "sharp": "0.35.5",
     "shiki": "^4.0.2",
+    "srvx": "1.0.8",
     "string-argv": "0.3.2",
     "tempy": "^1.0.1",
     "ts-essentials": "10.0.3",
