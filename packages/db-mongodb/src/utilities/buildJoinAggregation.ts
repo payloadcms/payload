@@ -13,6 +13,7 @@ import {
   type SanitizedCollectionConfig,
   type Where,
 } from 'payload'
+import { polymorphicJoinWhereKey } from 'payload/internal'
 import { fieldShouldBeLocalized, hasDraftsEnabled } from 'payload/shared'
 
 import type { MongooseAdapter } from '../index.js'
@@ -88,8 +89,10 @@ export const buildJoinAggregation = async ({
       where: whereJoin = {},
     } = joins?.[join.joinPath] || {}
 
+    const whereByCollection = (
+      joins?.[join.joinPath] as { [polymorphicJoinWhereKey]?: Map<string, Where> } | undefined
+    )?.[polymorphicJoinWhereKey]
     const pageEnd = (page || 1) * limitJoin
-    const matchWhere = omitEmptyConditions({ where: whereJoin })
     const aggregatedFields: FlattenedField[] = []
     for (const collectionSlug of join.field.collection) {
       const { collectionConfig } = getCollection({ adapter, collectionSlug })
@@ -120,6 +123,12 @@ export const buildJoinAggregation = async ({
     const as = join.joinPath
 
     for (const collectionSlug of join.field.collection) {
+      const collectionWhere = whereByCollection?.get(collectionSlug)
+
+      if (whereByCollection && !collectionWhere) {
+        continue
+      }
+
       const { collectionConfig: targetConfig, Model: JoinModel } = getCollection({
         adapter,
         collectionSlug,
@@ -143,7 +152,7 @@ export const buildJoinAggregation = async ({
         },
         shouldResolveRelationTo: false,
         usesObjectIDs: !adapter.payload.collections[collectionSlug]?.customIDType,
-        where: matchWhere,
+        where: omitEmptyConditions({ where: collectionWhere ?? whereJoin }),
       })
 
       if (condition.matches === 'no-documents') {

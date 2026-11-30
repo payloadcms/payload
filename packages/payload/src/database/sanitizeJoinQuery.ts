@@ -9,6 +9,9 @@ import { validateQueryPaths } from './queryValidation/validateQueryPaths.js'
 import { validateSortQuery } from './queryValidation/validateSortQuery.js'
 import { sanitizeWhereQuery } from './sanitizeWhereQuery.js'
 
+/** Keeps each target's validated filters and access constraints available to database adapters. */
+export const polymorphicJoinWhereKey = Symbol.for('payload.polymorphicJoinWhere')
+
 type Args = {
   collectionConfig: SanitizedCollectionConfig
   joins?: JoinQuery
@@ -142,6 +145,7 @@ export const sanitizeJoinQuery = async ({
     }
 
     const readableCollections: Where[] = []
+    const whereByCollection = new Map<string, Where>()
 
     for (const collectionSlug of join.field.collection) {
       const collectionJoins: JoinQuery = {
@@ -162,11 +166,12 @@ export const sanitizeJoinQuery = async ({
 
       // Include only targets the current user can read.
       if (collectionQuery !== false) {
-        readableCollections.push(
-          combineQueries(collectionQuery?.where || {}, {
-            relationTo: { equals: collectionSlug },
-          }),
-        )
+        const collectionWhere = combineQueries(collectionQuery?.where || {}, {
+          relationTo: { equals: collectionSlug },
+        })
+
+        readableCollections.push(collectionWhere)
+        whereByCollection.set(collectionSlug, collectionWhere)
       }
     }
 
@@ -174,6 +179,12 @@ export const sanitizeJoinQuery = async ({
     joinsQuery[join.joinPath] = readableCollections.length
       ? { ...joinQuery, where: { or: readableCollections } }
       : false
+
+    if (joinsQuery[join.joinPath]) {
+      Object.defineProperty(joinsQuery[join.joinPath], polymorphicJoinWhereKey, {
+        value: whereByCollection,
+      })
+    }
   }
 
   await Promise.all(promises)

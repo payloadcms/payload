@@ -106,6 +106,26 @@ test.suite('Joins through relationships and uploads', { config: './config.ts' },
         hasNextPage: false,
         totalDocs: 0,
       })
+
+      const access = payload.collections[articlesSlug].config.access
+      const originalRead = access.read
+
+      access.read = () => ({ topics: { contains: { title: { equals: 'Featured' } } } })
+
+      try {
+        const members = await readPage({
+          page: 1,
+          where: { id: { in: [article.id, note.id] } },
+        })
+
+        expect(members).toMatchObject({
+          docs: [{ relationTo: articlesSlug, value: article.id }],
+          hasNextPage: true,
+          totalDocs: 2,
+        })
+      } finally {
+        access.read = originalRead
+      }
     },
   )
 
