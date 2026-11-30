@@ -218,7 +218,7 @@ export const sanitizeQueryValue = ({
       const isValid = Types.ObjectId.isValid(value)
 
       if (isValid) {
-        formattedValue.value = new Types.ObjectId(value)
+        formattedValue = { ...formattedValue, value: new Types.ObjectId(value) }
       }
 
       let localizedPath = path

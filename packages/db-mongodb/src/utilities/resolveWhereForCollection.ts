@@ -23,7 +23,8 @@ export function resolveWhereForCollection({
 }): ResolvedCollectionCondition {
   const conditions: ResolvedCollectionCondition[] = []
 
-  for (const [key, value] of Object.entries(where)) {
+  for (const [rawKey, value] of Object.entries(where)) {
+    const key = rawKey === '_id' ? 'id' : rawKey
     const operator = key.toLowerCase()
 
     // Resolve nested groups before combining them with the surrounding conditions.
@@ -164,10 +165,45 @@ function matchesCollectionConstraint({
 
   const matches = Object.entries(constraint).map(([operator, value]) => {
     switch (operator) {
+      case 'all': {
+        const values = typeof value === 'string' ? createArrayFromCommaDelineated(value) : value
+
+        return (
+          Array.isArray(values) &&
+          values.length > 0 &&
+          values.every((value) => value === collectionSlug)
+        )
+      }
+      case 'contains':
+        return (
+          typeof value === 'string' && collectionSlug.toLowerCase().includes(value.toLowerCase())
+        )
       case 'equals':
         return value === collectionSlug
+      case 'exists':
+        return value === true || value === 'true'
+      case 'greater_than':
+        return typeof value === 'string' && collectionSlug > value
+      case 'greater_than_equal':
+        return typeof value === 'string' && collectionSlug >= value
       case 'in':
         return includesCollection({ collectionSlug, constraint: value })
+      case 'less_than':
+        return typeof value === 'string' && collectionSlug < value
+      case 'less_than_equal':
+        return typeof value === 'string' && collectionSlug <= value
+      case 'like':
+      case 'not_like':
+        return (
+          typeof value === 'string' &&
+          value
+            .split(' ')
+            .every((word) =>
+              operator === 'like'
+                ? collectionSlug.toLowerCase().includes(word.toLowerCase())
+                : !collectionSlug.toLowerCase().includes(word.toLowerCase()),
+            )
+        )
       case 'not_equals':
         return value !== collectionSlug
       case 'not_in':

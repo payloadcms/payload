@@ -134,9 +134,9 @@ export const buildJoinAggregation = async ({
             fields: targetConfig.flattenedFields,
             incomingPath: path,
             locale,
-            overrideAccess: true,
             parentIsLocalized: false,
             payload: adapter.payload,
+            showHiddenFields: true,
           })
 
           return paths.length > 0 && paths.every(({ complete, invalid }) => complete && !invalid)
