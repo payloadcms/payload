@@ -139,21 +139,21 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_284A7CBE".
+ * via the `definition` "LexicalNodes_2BCF9756".
  */
-export type LexicalNodes_284A7CBE =
+export type LexicalNodes_2BCF9756 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_284A7CBE>
+  | SerializedParagraphNode<LexicalNodes_2BCF9756>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_284A7CBE>
+  | SerializedHeadingNode<LexicalNodes_2BCF9756>
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_284A7CBE>
-  | SerializedListNode<LexicalNodes_284A7CBE>
-  | SerializedListItemNode<LexicalNodes_284A7CBE>
-  | SerializedAutoLinkNode<LexicalNodes_284A7CBE, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_284A7CBE, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_2BCF9756>
+  | SerializedListNode<LexicalNodes_2BCF9756>
+  | SerializedListItemNode<LexicalNodes_2BCF9756>
+  | SerializedAutoLinkNode<LexicalNodes_2BCF9756, LexicalLinkFields_1B436A2C>
+  | SerializedLinkNode<LexicalNodes_2BCF9756, LexicalLinkFields_1B436A2C>
   | SerializedRelationshipNode<
       | 'error-fields'
       | 'validate-drafts-on'
@@ -307,7 +307,7 @@ export interface ErrorField {
           point: [number, number];
           radio: 'mint' | 'dark_gray';
           relationship: string | User;
-          richtext: LexicalRichText<LexicalNodes_284A7CBE>;
+          richtext: LexicalRichText<LexicalNodes_2BCF9756>;
           select: 'mint' | 'dark_gray';
           upload: string | Upload;
           text: string;
@@ -346,7 +346,7 @@ export interface ErrorField {
         point: [number, number];
         radio: 'mint' | 'dark_gray';
         relationship: string | User;
-        richtext: LexicalRichText<LexicalNodes_284A7CBE>;
+        richtext: LexicalRichText<LexicalNodes_2BCF9756>;
         select: 'mint' | 'dark_gray';
         upload: string | Upload;
         text: string;
@@ -435,7 +435,7 @@ export interface Upload {
   id: string;
   text?: string | null;
   media?: (string | null) | Upload;
-  richText?: LexicalRichText<LexicalNodes_284A7CBE> | null;
+  richText?: LexicalRichText<LexicalNodes_2BCF9756> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -504,7 +504,7 @@ export interface Block1 {
         point: [number, number];
         radio: 'mint' | 'dark_gray';
         relationship: string | User;
-        richtext: LexicalRichText<LexicalNodes_284A7CBE>;
+        richtext: LexicalRichText<LexicalNodes_2BCF9756>;
         select: 'mint' | 'dark_gray';
         upload: string | Upload;
         text: string;
@@ -1286,12 +1286,13 @@ export interface MyBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_0A7E9EC0".
+ * via the `definition` "LexicalLinkFields_1B436A2C".
  */
-export interface LexicalLinkFields_0A7E9EC0 {
+export interface LexicalLinkFields_1B436A2C {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {
+    frontendPath?: string | null;
     relationTo: string;
     value:
       | string
@@ -1420,6 +1421,7 @@ export interface SerializedListItemNode<TChildren> extends SerializedLexicalElem
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
+    frontendPath?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

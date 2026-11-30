@@ -152,17 +152,17 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_F0C4E4FB".
+ * via the `definition` "LexicalNodes_FB36D5AE".
  */
-export type LexicalNodes_F0C4E4FB =
+export type LexicalNodes_FB36D5AE =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_F0C4E4FB>
+  | SerializedParagraphNode<LexicalNodes_FB36D5AE>
   | SerializedUploadNode<'media', LexicalUploadFields_7C90EEAC>
   | SerializedUploadNode<'gallery', LexicalUploadFields_9521FA4A>
   | SerializedHorizontalRuleNode
-  | SerializedQuoteNode<LexicalNodes_F0C4E4FB>
+  | SerializedQuoteNode<LexicalNodes_FB36D5AE>
   | SerializedRelationshipNode<
       | 'posts'
       | 'pages'
@@ -176,24 +176,24 @@ export type LexicalNodes_F0C4E4FB =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_F0C4E4FB, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_F0C4E4FB, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_F0C4E4FB>
-  | SerializedListItemNode<LexicalNodes_F0C4E4FB>
-  | SerializedHeadingNode<LexicalNodes_F0C4E4FB>;
+  | SerializedAutoLinkNode<LexicalNodes_FB36D5AE, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_FB36D5AE, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_FB36D5AE>
+  | SerializedListItemNode<LexicalNodes_FB36D5AE>
+  | SerializedHeadingNode<LexicalNodes_FB36D5AE>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_02A1AB18_Input".
+ * via the `definition` "LexicalNodes_C8831647_Input".
  */
-export type LexicalNodes_02A1AB18_Input =
+export type LexicalNodes_C8831647_Input =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_02A1AB18_Input>
+  | SerializedParagraphNode<LexicalNodes_C8831647_Input>
   | SerializedUploadNodeInput<'media', LexicalUploadFields_7C90EEAC>
   | SerializedUploadNodeInput<'gallery', LexicalUploadFields_9521FA4A>
   | SerializedHorizontalRuleNode
-  | SerializedQuoteNode<LexicalNodes_02A1AB18_Input>
+  | SerializedQuoteNode<LexicalNodes_C8831647_Input>
   | SerializedRelationshipNodeInput<
       | 'posts'
       | 'pages'
@@ -207,20 +207,20 @@ export type LexicalNodes_02A1AB18_Input =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_02A1AB18_Input, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_02A1AB18_Input, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_02A1AB18_Input>
-  | SerializedListItemNode<LexicalNodes_02A1AB18_Input>
-  | SerializedHeadingNode<LexicalNodes_02A1AB18_Input>;
+  | SerializedAutoLinkNode<LexicalNodes_C8831647_Input, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_C8831647_Input, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_C8831647_Input>
+  | SerializedListItemNode<LexicalNodes_C8831647_Input>
+  | SerializedHeadingNode<LexicalNodes_C8831647_Input>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_37F3A7B4".
+ * via the `definition` "LexicalNodes_5CE45225".
  */
-export type LexicalNodes_37F3A7B4 =
+export type LexicalNodes_5CE45225 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_37F3A7B4>
+  | SerializedParagraphNode<LexicalNodes_5CE45225>
   | SerializedBlockNode<Cta>
   | SerializedRelationshipNode<
       | 'posts'
@@ -238,21 +238,21 @@ export type LexicalNodes_37F3A7B4 =
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'gallery'>
-  | SerializedQuoteNode<LexicalNodes_37F3A7B4>
-  | SerializedAutoLinkNode<LexicalNodes_37F3A7B4, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_37F3A7B4, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_37F3A7B4>
-  | SerializedListItemNode<LexicalNodes_37F3A7B4>
-  | SerializedHeadingNode<LexicalNodes_37F3A7B4>;
+  | SerializedQuoteNode<LexicalNodes_5CE45225>
+  | SerializedAutoLinkNode<LexicalNodes_5CE45225, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_5CE45225, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_5CE45225>
+  | SerializedListItemNode<LexicalNodes_5CE45225>
+  | SerializedHeadingNode<LexicalNodes_5CE45225>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_6A09E1D0_Input".
+ * via the `definition` "LexicalNodes_EA8226DF_Input".
  */
-export type LexicalNodes_6A09E1D0_Input =
+export type LexicalNodes_EA8226DF_Input =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_6A09E1D0_Input>
+  | SerializedParagraphNode<LexicalNodes_EA8226DF_Input>
   | SerializedBlockNode<CtaInput>
   | SerializedRelationshipNodeInput<
       | 'posts'
@@ -270,12 +270,12 @@ export type LexicalNodes_6A09E1D0_Input =
   | SerializedHorizontalRuleNode
   | SerializedUploadNodeInput<'media'>
   | SerializedUploadNodeInput<'gallery'>
-  | SerializedQuoteNode<LexicalNodes_6A09E1D0_Input>
-  | SerializedAutoLinkNode<LexicalNodes_6A09E1D0_Input, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_6A09E1D0_Input, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_6A09E1D0_Input>
-  | SerializedListItemNode<LexicalNodes_6A09E1D0_Input>
-  | SerializedHeadingNode<LexicalNodes_6A09E1D0_Input>;
+  | SerializedQuoteNode<LexicalNodes_EA8226DF_Input>
+  | SerializedAutoLinkNode<LexicalNodes_EA8226DF_Input, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_EA8226DF_Input, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_EA8226DF_Input>
+  | SerializedListItemNode<LexicalNodes_EA8226DF_Input>
+  | SerializedHeadingNode<LexicalNodes_EA8226DF_Input>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -434,7 +434,7 @@ export interface UserAuthOperations {
 export interface Post {
   id: string;
   text?: string | null;
-  richText: LexicalRichText<LexicalNodes_F0C4E4FB>;
+  richText: LexicalRichText<LexicalNodes_FB36D5AE>;
   title?: string | null;
   selectField: MySelectOptions;
   insideUnnamedGroup?: string | null;
@@ -786,7 +786,7 @@ export interface InputType {
         value: string | PagesCategory;
       } | null);
   image?: (string | null) | Media;
-  richText?: LexicalRichText<LexicalNodes_37F3A7B4> | null;
+  richText?: LexicalRichText<LexicalNodes_5CE45225> | null;
   computedTitle?: string | null;
   createdBy?:
     | ({
@@ -1228,7 +1228,7 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
 export interface Menu {
   id: string;
   text?: string | null;
-  richText?: LexicalRichText<LexicalNodes_F0C4E4FB> | null;
+  richText?: LexicalRichText<LexicalNodes_FB36D5AE> | null;
   createdBy?:
     | ({
         relationTo: 'fallback-users';
@@ -1396,7 +1396,7 @@ export interface UploadDropzoneWidget {
 export interface PostInput {
   id?: string;
   text?: string | null;
-  richText: LexicalRichText<LexicalNodes_02A1AB18_Input>;
+  richText: LexicalRichText<LexicalNodes_C8831647_Input>;
   title?: string | null;
   selectField: MySelectOptions;
   insideUnnamedGroup?: string | null;
@@ -1675,7 +1675,7 @@ export interface InputTypeInput {
         value: string;
       } | null);
   image?: string | null;
-  richText?: LexicalRichText<LexicalNodes_6A09E1D0_Input> | null;
+  richText?: LexicalRichText<LexicalNodes_EA8226DF_Input> | null;
   createdBy?:
     | ({
         relationTo: 'fallback-users';
@@ -1884,7 +1884,7 @@ export interface PayloadLlmInstructionInput {
 export interface MenuInput {
   id?: string;
   text?: string | null;
-  richText?: LexicalRichText<LexicalNodes_02A1AB18_Input> | null;
+  richText?: LexicalRichText<LexicalNodes_C8831647_Input> | null;
   createdBy?:
     | ({
         relationTo: 'fallback-users';
@@ -2063,6 +2063,7 @@ export type SerializedRelationshipNode<TSlugs extends keyof Config['collections'
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
+    frontendPath?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

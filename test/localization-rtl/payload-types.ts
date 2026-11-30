@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_D1EC83FD".
+ * via the `definition` "LexicalNodes_5BCFA7B0".
  */
-export type LexicalNodes_D1EC83FD =
+export type LexicalNodes_5BCFA7B0 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_D1EC83FD>
+  | SerializedParagraphNode<LexicalNodes_5BCFA7B0>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_D1EC83FD>
+  | SerializedHeadingNode<LexicalNodes_5BCFA7B0>
   | {
       type: 'upload';
       /**
@@ -80,11 +80,11 @@ export type LexicalNodes_D1EC83FD =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_D1EC83FD>
-  | SerializedListNode<LexicalNodes_D1EC83FD>
-  | SerializedListItemNode<LexicalNodes_D1EC83FD>
-  | SerializedAutoLinkNode<LexicalNodes_D1EC83FD, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_D1EC83FD, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_5BCFA7B0>
+  | SerializedListNode<LexicalNodes_5BCFA7B0>
+  | SerializedListItemNode<LexicalNodes_5BCFA7B0>
+  | SerializedAutoLinkNode<LexicalNodes_5BCFA7B0, LexicalLinkFields_1B436A2C>
+  | SerializedLinkNode<LexicalNodes_5BCFA7B0, LexicalLinkFields_1B436A2C>
   | SerializedRelationshipNode<
       'users' | 'posts' | 'payload-kv' | 'payload-locked-documents' | 'payload-preferences' | 'payload-migrations'
     >;
@@ -213,7 +213,7 @@ export interface Post {
   id: string;
   title?: string | null;
   description?: string | null;
-  content?: LexicalRichText<LexicalNodes_D1EC83FD> | null;
+  content?: LexicalRichText<LexicalNodes_5BCFA7B0> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -487,12 +487,13 @@ export interface MyBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_0A7E9EC0".
+ * via the `definition` "LexicalLinkFields_1B436A2C".
  */
-export interface LexicalLinkFields_0A7E9EC0 {
+export interface LexicalLinkFields_1B436A2C {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {
+    frontendPath?: string | null;
     relationTo: string;
     value:
       | string
@@ -621,6 +622,7 @@ export interface SerializedListItemNode<TChildren> extends SerializedLexicalElem
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
+    frontendPath?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;
