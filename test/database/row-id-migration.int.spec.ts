@@ -12,7 +12,7 @@ import type { Payload } from 'payload'
 import type { RowIDMigrationPlan } from '../../packages/drizzle/src/migrations/rowIDs/types.js'
 
 import { sql } from 'drizzle-orm'
-import { integer, pgSchema, pgTable, serial, varchar } from 'drizzle-orm/pg-core'
+import { integer, PgDialect, pgSchema, pgTable, serial, varchar } from 'drizzle-orm/pg-core'
 import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -286,7 +286,9 @@ test.suite(
       })
     })
 
-    test('should preserve the v3 schema and data when conversion fails', async ({ payload }) => {
+    test('should preserve the v3 schema and data when conversion fails after table replacement', async ({
+      payload,
+    }) => {
       await withV3Database({
         payload,
         run: async ({ adapter, plan, migrate, query, table, upgrade }) => {
@@ -300,26 +302,39 @@ test.suite(
             statement: sql`INSERT INTO ${table({ name: 'row_id_storage' })} (id) VALUES (${id})`,
           })
           await query({
-            statement: sql`INSERT INTO ${rows} (_order, _parent_id, id, label) VALUES (1, ${id}, 'public-id', 'Original')`,
+            statement: sql`INSERT INTO ${rows} (_order, _parent_id, id, label) VALUES (1, ${id}, 'public-id', 'Original'), (2, ${id}, 'second-public-id', 'Original')`,
           })
+          const failedIndex = new PgDialect().sqlToQuery(
+            sql`CREATE UNIQUE INDEX row_id_migration_duplicate_label ON ${rows} (label)`,
+          ).sql
+
           await expect(
             migrate({
               db: adapter.drizzle,
               plan: {
                 ...plan,
-                createStatements: [
-                  ...plan.createStatements,
-                  'SELECT * FROM row_id_migration_missing_table',
-                ],
+                indexStatements: [...plan.indexStatements, failedIndex],
               },
             }),
-          ).rejects.toThrow()
-          expect(await query({ statement: sql`SELECT id, label FROM ${rows}` })).toEqual([
+          ).rejects.toMatchObject({
+            cause: expect.objectContaining({
+              message: expect.stringMatching(
+                /could not create unique index|UNIQUE constraint failed/,
+              ),
+            }),
+          })
+          expect(
+            await query({ statement: sql`SELECT id, label FROM ${rows} ORDER BY _order` }),
+          ).toEqual([
             { id: 'public-id', label: 'Original' },
+            { id: 'second-public-id', label: 'Original' },
           ])
           await upgrade()
-          expect(await query({ statement: sql`SELECT _uuid, label FROM ${rows}` })).toEqual([
+          expect(
+            await query({ statement: sql`SELECT _uuid, label FROM ${rows} ORDER BY _order` }),
+          ).toEqual([
             { _uuid: 'public-id', label: 'Original' },
+            { _uuid: 'second-public-id', label: 'Original' },
           ])
         },
       })
