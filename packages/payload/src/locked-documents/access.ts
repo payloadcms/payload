@@ -49,7 +49,7 @@ const canUpdateTarget = async ({
     }
 
     const result = await executeAccess(
-      { id: target.id, disableErrors: true, req },
+      { id: target.id, slug: target.collection, disableErrors: true, req },
       collectionConfig.access.update,
     )
 
@@ -73,7 +73,12 @@ const canUpdateTarget = async ({
       return false
     }
 
-    return Boolean(await executeAccess({ disableErrors: true, req }, globalConfig.access.update))
+    return Boolean(
+      await executeAccess(
+        { slug: target.global, disableErrors: true, req },
+        globalConfig.access.update,
+      ),
+    )
   }
 
   return false
@@ -103,7 +108,7 @@ export const changeLockAccess =
       return changesTarget
     }
 
-    const lock = await req.payload.db.findOne<JsonObject>({
+    const lock = await req.payload.db.findOne<{ id: number | string } & JsonObject>({
       collection: lockedDocumentsSlug,
       req,
       where: { id: { equals: id } },
