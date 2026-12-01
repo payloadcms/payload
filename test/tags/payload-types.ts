@@ -829,16 +829,6 @@ export interface UploadDropzoneWidget {
   data?: {
     excludedCollections?: 'media'[] | null;
   };
-  width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "upload-dropzone_widget".
- */
-export interface UploadDropzoneWidget {
-  data?: {
-    excludedCollections?: 'media'[] | null;
-  };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
