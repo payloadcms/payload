@@ -1,4 +1,4 @@
-import type { Config, TextField } from 'payload'
+import type { Config, Field, TextField } from 'payload'
 
 import { randomUUID } from 'crypto'
 import { fileURLToPath } from 'node:url'
@@ -19,6 +19,10 @@ import {
   relationASlug,
   relationBSlug,
   relationshipsMigrationSlug,
+  rowIDStorageSlug,
+  versionedRowIDStorageSlug,
+  rowIDStorageGlobalSlug,
+  versionedRowIDStorageGlobalSlug,
 } from './shared.js'
 
 const defaultValueField: TextField = {
@@ -37,6 +41,8 @@ export const getConfig: () => Partial<Config> = () => ({
     },
   },
   collections: [
+    { slug: rowIDStorageSlug, fields: getRowIDFields() },
+    { slug: versionedRowIDStorageSlug, fields: getRowIDFields(), versions: true },
     WriteInput,
     {
       slug: 'noTimeStamps',
@@ -1297,6 +1303,8 @@ export const getConfig: () => Partial<Config> = () => ({
     },
   ],
   globals: [
+    { slug: rowIDStorageGlobalSlug, fields: getRowIDFields() },
+    { slug: versionedRowIDStorageGlobalSlug, fields: getRowIDFields(), versions: true },
     {
       slug: 'header',
       fields: [
@@ -1405,3 +1413,24 @@ export const getConfig: () => Partial<Config> = () => ({
 })
 
 export { seed }
+
+const getRowIDFields = (): Field[] => [
+  {
+    name: 'items',
+    type: 'array',
+    fields: [{ name: 'label', type: 'text' }],
+  },
+  {
+    name: 'layout',
+    type: 'blocks',
+    blocks: [{ slug: 'content', fields: [{ name: 'label', type: 'text' }] }],
+  },
+  {
+    name: 'numericItems',
+    type: 'array',
+    fields: [
+      { name: 'id', type: 'number' },
+      { name: 'label', type: 'text' },
+    ],
+  },
+]

@@ -275,8 +275,7 @@ export const traverseFields = ({
           disableNotNull: disableNotNullFromHere,
           disableRelsTableUnique: true,
           disableUnique,
-          fields:
-            disableUnique || isBranchable ? idToUUID(field.flattenedFields) : field.flattenedFields,
+          fields: idToUUID(field.flattenedFields),
           isBranchable,
           parentIsLocalized: parentIsLocalized || field.localized,
           rootRelationships: relationships,
@@ -537,11 +536,8 @@ export const traverseFields = ({
               disableNotNull: disableNotNullFromHere,
               disableRelsTableUnique: true,
               disableUnique,
-              fields:
-                disableUnique || isBranchable
-                  ? idToUUID(block.flattenedFields)
-                  : block.flattenedFields,
-              isBranchable,
+              fields: idToUUID(block.flattenedFields),
+          isBranchable,
               parentIsLocalized: parentIsLocalized || field.localized,
               rootRelationships: relationships,
               rootRelationsToBuild,
