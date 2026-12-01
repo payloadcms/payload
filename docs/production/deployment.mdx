@@ -419,6 +419,8 @@ export default withPayload(
     plugins: [
       // `rsc` runs in the same Worker as `ssr`
       cloudflare({
+        // Keep `vite dev` on local bindings, like the Payload CLI, even for bindings marked `remote`
+        remoteBindings: false,
         viteEnvironment: { name: 'ssr', childEnvironments: ['rsc'] },
       }),
       rsc(pluginOptions.rsc),
