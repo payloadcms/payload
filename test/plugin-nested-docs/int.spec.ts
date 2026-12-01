@@ -191,6 +191,62 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
     })
   })
 
+  test.describe('re-saving children', () => {
+    test('should not re-save children whose breadcrumbs do not change', async ({ payload }) => {
+      const parent = await payload.create({
+        collection: 'pages',
+        data: { _status: 'published', slug: 'unchanged-parent', title: 'unchanged parent' },
+        overrideAccess: true,
+      })
+      const child = await payload.create({
+        collection: 'pages',
+        data: {
+          _status: 'published',
+          parent: parent.id,
+          slug: 'unchanged-child',
+          title: 'unchanged child',
+        },
+        overrideAccess: true,
+      })
+      const grandchild = await payload.create({
+        collection: 'pages',
+        data: {
+          _status: 'published',
+          parent: child.id,
+          slug: 'unchanged-grandchild',
+          title: 'unchanged grandchild',
+        },
+        overrideAccess: true,
+      })
+
+      const versionsBefore = await payload.countVersions({
+        collection: 'pages',
+        overrideAccess: true,
+        where: { parent: { in: [child.id, grandchild.id] } },
+      })
+
+      // Publishing the parent again without a change to its title or slug.
+      await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { _status: 'published' },
+        overrideAccess: true,
+      })
+
+      const versionsAfter = await payload.countVersions({
+        collection: 'pages',
+        overrideAccess: true,
+        where: { parent: { in: [child.id, grandchild.id] } },
+      })
+
+      expect(versionsAfter.totalDocs).toBe(versionsBefore.totalDocs)
+
+      for (const id of [grandchild.id, child.id, parent.id]) {
+        await payload.delete({ id, collection: 'pages', overrideAccess: true })
+      }
+    })
+  })
+
   test.describe('versions', () => {
     const createdPageIDs: (number | string)[] = []
 

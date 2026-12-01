@@ -66,21 +66,33 @@ export const resaveChildren =
     })
 
     if (sortedChildren.length) {
+      const breadcrumbsFieldName = pluginConfig.breadcrumbsFieldSlug || 'breadcrumbs'
+
       try {
         for (const child of sortedChildren) {
           const isDraft = child._status !== 'published'
+          const storedBreadcrumbs = comparableBreadcrumbs(child[breadcrumbsFieldName])
+
+          const data = await populateBreadcrumbs({
+            breadcrumbsFieldName,
+            collection,
+            data: child,
+            generateLabel: pluginConfig.generateLabel,
+            generateURL: pluginConfig.generateURL,
+            parentFieldName: pluginConfig.parentFieldSlug,
+            req,
+          })
+
+          // Only a child whose breadcrumbs change is saved. Saving one runs this hook for its own
+          // children, so an unchanged child would otherwise re-save its whole subtree.
+          if (storedBreadcrumbs === comparableBreadcrumbs(data[breadcrumbsFieldName])) {
+            continue
+          }
 
           await req.payload.update({
             id: child.id,
             collection: collection.slug,
-            data: await populateBreadcrumbs({
-              collection,
-              data: child,
-              generateLabel: pluginConfig.generateLabel,
-              generateURL: pluginConfig.generateURL,
-              parentFieldName: pluginConfig.parentFieldSlug,
-              req,
-            }),
+            data,
             depth: 0,
             draft: isDraft,
             locale: req.locale,
@@ -100,8 +112,39 @@ export const resaveChildren =
             400,
           )
         }
+
+        // The parent's change and the children already saved would be kept with the rest
+        // missing their new breadcrumbs, so the save fails as a whole.
+        throw err
       }
     }
 
     return undefined
   }
+
+/**
+ * The parts of breadcrumbs that `populateBreadcrumbs` sets, as a string to compare.
+ */
+const comparableBreadcrumbs = (breadcrumbs: unknown): string => {
+  if (!Array.isArray(breadcrumbs)) {
+    return '[]'
+  }
+
+  return JSON.stringify(
+    breadcrumbs.map((breadcrumb: unknown) => {
+      const part = (key: string): unknown =>
+        typeof breadcrumb === 'object' && breadcrumb !== null
+          ? Reflect.get(breadcrumb, key)
+          : undefined
+      const doc = part('doc')
+      // `doc` is an id, or the parent document when it was populated.
+      const docID = typeof doc === 'object' && doc !== null ? Reflect.get(doc, 'id') : doc
+
+      return [
+        typeof docID === 'string' || typeof docID === 'number' ? String(docID) : null,
+        part('label') ?? null,
+        part('url') ?? null,
+      ]
+    }),
+  )
+}
