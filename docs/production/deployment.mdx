@@ -395,3 +395,60 @@ volumes:
   # pgdata:
   node_modules:
 ```
+
+## Cloudflare Workers
+
+Payload runs on [Cloudflare Workers](https://developers.cloudflare.com/workers/) with a [D1](https://developers.cloudflare.com/d1/) database (`@payloadcms/db-d1-sqlite`) and [R2](https://developers.cloudflare.com/r2/) storage (`@payloadcms/storage-r2`). Workers can't run `sharp`, so turn off `crop` and `focalPoint` on upload collections.
+
+The Workers Free plan allows 10 ms of CPU time per request, which logging in and rendering the Admin Panel exceed. Plan on [Workers Paid](https://developers.cloudflare.com/workers/platform/pricing/) to run the Admin Panel.
+
+### Next.js
+
+Next.js deploys to Workers through [OpenNext](https://opennext.js.org/cloudflare). Start from the [Cloudflare D1 template](https://github.com/payloadcms/payload/tree/main/templates/with-cloudflare-d1).
+
+### TanStack Start
+
+TanStack Start deploys to Workers through the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/), which runs your server inside `workerd` during `vite dev` as well as in production. Start from the [TanStack Start Cloudflare template](https://github.com/payloadcms/payload/tree/main/templates/with-cloudflare-d1-tanstack), or add the plugin to an existing app:
+
+```ts
+// vite.config.ts
+import { cloudflare } from '@cloudflare/vite-plugin'
+
+export default withPayload(
+  ({ pluginOptions }) => ({
+    plugins: [
+      // `rsc` runs in the same Worker as `ssr`
+      cloudflare({
+        viteEnvironment: { name: 'ssr', childEnvironments: ['rsc'] },
+      }),
+      rsc(pluginOptions.rsc),
+      tanstackStart(pluginOptions.tanstackStart),
+      viteReact(pluginOptions.react),
+    ],
+  }),
+  { payloadConfigPath: path.resolve(dirname, 'src', 'payload.config.ts') },
+)
+```
+
+`withPayload` detects the Worker environments and bundles all of Payload into them, since `workerd` can't load packages from `node_modules` at runtime.
+
+Your `wrangler.jsonc` needs these compatibility flags:
+
+- `nodejs_compat`, for the Node.js APIs Payload uses
+- `new_module_registry`, which defines `import.meta.url` in the deployed Worker
+- `disable_nodejs_console_module`, because React's development build calls `console.createTask`, which `workerd`'s native `node:console` throws on
+
+Read bindings in your Payload config from `cloudflare:workers`:
+
+```ts
+import { env } from 'cloudflare:workers'
+
+export default buildConfig({
+  db: sqliteD1Adapter({ binding: env.D1 }),
+  // ...
+})
+```
+
+The Payload CLI provides `cloudflare:workers` through wrangler's [`getPlatformProxy()`](https://developers.cloudflare.com/workers/wrangler/api/#getplatformproxy), so commands like `payload migrate` use the same local bindings as `vite dev`. Set `PAYLOAD_CLOUDFLARE_REMOTE=true` to use the bindings marked `"remote": true` in your wrangler config instead, for example to migrate your deployed D1 database.
+
+Drizzle Kit needs Node, so Payload can't push schema changes from inside `workerd`. During `vite dev`, `@payloadcms/tanstack-start` pushes them from a Node process when the dev server starts and whenever your config changes, and requests wait until it's done. Production doesn't push, so create migrations with `payload migrate:create` before you deploy.
