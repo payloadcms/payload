@@ -110,12 +110,18 @@ export const prepareMerge = async ({
   ) as PreparedBranchChange[]
   const resolved = await resolveEffectiveOperations({ branch, changes: pending, payload, req })
   const targetReq = createMainBranchRequest({ req })
+  const validationSources = new Map()
   const blocked = overrideAccess
     ? []
-    : await runMergePreflight({ payload, pending: resolved, req: targetReq })
+    : await runMergePreflight({ payload, pending: resolved, req: targetReq, validationSources })
   const blockedGlobals = overrideAccess
     ? []
-    : await runGlobalMergePreflight({ payload, pending: pendingGlobals, req: targetReq })
+    : await runGlobalMergePreflight({
+        payload,
+        pending: pendingGlobals,
+        req: targetReq,
+        validationSources,
+      })
 
   blocked.push(...blockedGlobals)
   blocked.push(
@@ -128,11 +134,13 @@ export const prepareMerge = async ({
     })),
   )
 
+  const blockedChangeIDs = new Set(blocked.map(({ changeID }) => String(changeID)))
   const validationCandidates = await prepareBranchMergeValidationCandidates({
     payload,
-    pending: resolved,
-    pendingGlobals,
+    pending: resolved.filter(({ change }) => !blockedChangeIDs.has(String(change.id))),
+    pendingGlobals: pendingGlobals.filter(({ id }) => !blockedChangeIDs.has(String(id))),
     req: targetReq,
+    validationSources,
   })
   const validation = await payload.config.branching.validate({
     branch,
@@ -239,15 +247,22 @@ export const revalidatePreparedMerge = async ({
     req,
   })
   const targetReq = createMainBranchRequest({ req })
+  const validationSources = new Map()
   const blocked = overrideAccess
     ? []
-    : await runMergePreflight({ payload, pending: refreshedResolved, req: targetReq })
+    : await runMergePreflight({
+        payload,
+        pending: refreshedResolved,
+        req: targetReq,
+        validationSources,
+      })
   const blockedGlobals = overrideAccess
     ? []
     : await runGlobalMergePreflight({
         payload,
         pending: applicableGlobals,
         req: targetReq,
+        validationSources,
       })
 
   blocked.push(...blockedGlobals)
@@ -261,11 +276,13 @@ export const revalidatePreparedMerge = async ({
     })),
   )
 
+  const blockedChangeIDs = new Set(blocked.map(({ changeID }) => String(changeID)))
   const validationCandidates = await prepareBranchMergeValidationCandidates({
     payload,
-    pending: refreshedResolved,
-    pendingGlobals: applicableGlobals,
+    pending: refreshedResolved.filter(({ change }) => !blockedChangeIDs.has(String(change.id))),
+    pendingGlobals: applicableGlobals.filter(({ id }) => !blockedChangeIDs.has(String(id))),
     req: targetReq,
+    validationSources,
   })
   const validation = await payload.config.branching.validate({
     branch,

@@ -251,7 +251,17 @@ test.suite(
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Second edited') {
             throw new Error('Simulated non-transactional merge failure')
           }
@@ -316,7 +326,17 @@ test.suite(
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Failure edited') {
             throw new Error('Simulated failure after versioned write')
           }
@@ -469,7 +489,17 @@ test.suite(
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Failure edited') {
             throw new Error('Simulated failure after branch create')
           }
@@ -622,7 +652,17 @@ test.suite(
           return updateOne(args)
         })
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Unknown recovery failure edited') {
             throw new Error('Simulated original merge failure')
           }
@@ -705,7 +745,17 @@ test.suite(
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
 
-        hookSpy.beforeChange = async ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = async ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Pruned recovery failure edited') {
             await payload.db.deleteVersions({
               collection: pagesSlug,
@@ -779,7 +829,17 @@ test.suite(
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
 
-        hookSpy.beforeChange = async ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = async ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Intervening recovery failure edit') {
             await payload.update({
               id: versionedDocument.id,
@@ -850,7 +910,17 @@ test.suite(
           .spyOn(payload, 'restoreVersion')
           .mockRejectedValueOnce(new Error('Simulated target recovery failure'))
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Later failure branch edit') {
             throw new Error('Simulated original merge failure before recovery')
           }
@@ -991,7 +1061,17 @@ test.suite(
 
           return originalDeleteOne(args)
         })
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Cleanup retry edited') {
             targetWriteCount += 1
           }
@@ -1532,11 +1612,17 @@ test.suite(
 
         hookSpy.beforeChange = async ({
           data,
+          operation,
           req,
         }: {
           data: Record<string, unknown>
+          operation: string
           req: PayloadRequest
         }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (typeof data.title === 'string') {
             targetHookTitles.push(data.title)
           }
@@ -1694,7 +1780,17 @@ test.suite(
           .mockImplementation((args) => batchProcessing(args))
         let targetWriteCount = 0
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Rejected batch edited') {
             targetWriteCount += 1
           }
@@ -1755,7 +1851,17 @@ test.suite(
         req.transactionID = 'caller-owned-merge-transaction'
         const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Caller-owned edited') {
             throw new Error('Simulated caller-owned merge failure')
           }

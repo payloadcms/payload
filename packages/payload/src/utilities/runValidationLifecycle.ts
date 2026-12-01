@@ -35,6 +35,9 @@ type RunValidationLifecycleArgs = {
   originalDoc: JsonObject
   overrideAccess: boolean
   req: PayloadRequest
+  /** Applies save-time field scope, draft validation, and untranslated-locale allowances. */
+  saveValidation?: { fieldsToValidate?: ReadonlySet<string>; skipValidation: boolean }
+  skipFieldAccess?: boolean
   skipMutationHooks?: boolean
   validateData?: (args: { data: JsonObject; dataWithLocales: JsonObject }) => Promise<void> | void
   validationOperation?: 'create' | 'update' | 'validate'
@@ -58,6 +61,8 @@ export async function runValidationLifecycle(
     originalDoc,
     overrideAccess,
     req,
+    saveValidation,
+    skipFieldAccess = false,
     skipMutationHooks = false,
     validateData,
     validationOperation = 'validate',
@@ -79,6 +84,7 @@ export async function runValidationLifecycle(
         operation: validationOperation,
         overrideAccess,
         req,
+        skipAccessControl: skipFieldAccess,
       })
       onValidationData?.(data)
 
@@ -145,11 +151,13 @@ export async function runValidationLifecycle(
 
     const dataForStorage = await beforeChange({
       id,
+      allowLocalizedFallback: Boolean(saveValidation),
       collection,
       context: req.context,
       data: id === undefined ? data : { ...data, id },
       doc: originalDoc,
       docWithLocales,
+      fieldsToValidate: saveValidation?.fieldsToValidate,
       global,
       isValidationOperation: true,
       onDataProcessed: (result) => {
@@ -159,6 +167,7 @@ export async function runValidationLifecycle(
       overrideAccess,
       req,
       skipHooks: skipMutationHooks,
+      skipValidation: saveValidation?.skipValidation,
     })
 
     const validationData = deepMergeWithSourceArraysIgnoringUndefined<JsonObject>(

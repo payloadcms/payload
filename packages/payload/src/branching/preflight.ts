@@ -1,8 +1,11 @@
 import type { Payload, PayloadRequest } from '../types/index.js'
 import type { EffectiveOperation, EffectiveWrite, ResolvedChange } from './effectiveOperations.js'
+import type { MergeValidationSources } from './mergeValidationSources.js'
 
 import { executeAccess } from '../auth/executeAccess.js'
 import { hasWhereAccessResult } from '../auth/types.js'
+import { getAccessOperationRequest } from '../utilities/getAccessOperationRequest.js'
+import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
 import { getLatestGlobalVersion } from '../versions/getLatestGlobalVersion.js'
@@ -18,10 +21,12 @@ import {
   readBranchGlobalWrite,
   resolveGlobalMergeWrites,
 } from './globalMergeWrites.js'
+import { getMergeValidationSourceKey } from './mergeValidationSources.js'
 import { readLocalizedBranchWrite } from './readLocalizedBranchWrite.js'
 import { isolateBranchState } from './resolveBranch.js'
 import { stripBranchMergeData, stripBranchMergeGlobalData } from './stripBranchMergeData.js'
 import { branchChangesCollectionSlug, branchDocIDField, branchField, MAIN_BRANCH } from './types.js'
+import { createBranchMergeValidationRequest } from './validation.js'
 
 export type { EffectiveOperation }
 
@@ -110,10 +115,12 @@ export const runMergePreflight = async ({
   payload,
   pending,
   req,
+  validationSources,
 }: {
   payload: Payload
   pending: ResolvedChange[]
   req: PayloadRequest
+  validationSources?: MergeValidationSources
 }): Promise<BlockedChange[]> => {
   const blocked: BlockedChange[] = []
   const blockedChangeIDs = new Set<string>()
@@ -158,6 +165,11 @@ export const runMergePreflight = async ({
     })
 
     for (const proposed of proposedWrites) {
+      proposed.req = getAccessOperationRequest({
+        operation: accessType,
+        req: createBranchMergeValidationRequest({ req: proposed.req }),
+      })
+
       const result = accessFn
         ? await executeAccess(
             {
@@ -247,6 +259,18 @@ export const runMergePreflight = async ({
         }
       }
 
+      if (operation !== 'delete') {
+        validationSources?.set(
+          getMergeValidationSourceKey({
+            changeID: resolved.change.id,
+            draft: item.write.draft,
+            locale: proposed.locale,
+            operation,
+          }),
+          currentDoc,
+        )
+      }
+
       if (
         proposed.data &&
         operation !== 'delete' &&
@@ -288,6 +312,10 @@ const getProposedWrites = async ({
 }): Promise<ProposedWrite[]> => {
   if (item.operation === 'delete') {
     return [{ dataShape: 'flattened', req }]
+  }
+
+  if (item.write.trashState === 'apply') {
+    return [{ data: { deletedAt: item.write.data.deletedAt ?? null }, dataShape: 'flattened', req }]
   }
 
   const fields = payload.collections[collectionSlug]!.config.fields
@@ -352,7 +380,7 @@ const getProposedWrites = async ({
 }
 
 const withLocale = ({ locale, req }: { locale: string; req: PayloadRequest }): PayloadRequest => {
-  const isolated = isolateBranchState({ req: req })
+  const isolated = isolateObjectProperty(isolateBranchState({ req }), ['locale'])
 
   isolated.locale = locale
 
@@ -369,10 +397,12 @@ export const runGlobalMergePreflight = async ({
   payload,
   pending,
   req,
+  validationSources,
 }: {
   payload: Payload
   pending: Record<string, unknown>[]
   req: PayloadRequest
+  validationSources?: MergeValidationSources
 }): Promise<BlockedChange[]> => {
   const blocked: BlockedChange[] = []
 
@@ -392,7 +422,10 @@ export const runGlobalMergePreflight = async ({
 
     for (const write of writes) {
       for (const locale of locales) {
-        const localeReq = withLocale({ locale, req })
+        const localeReq = getAccessOperationRequest({
+          operation: 'update',
+          req: createBranchMergeValidationRequest({ req: withLocale({ locale, req }) }),
+        })
         const storedData = await readBranchGlobalWrite({
           branch,
           draft: write.draft,
@@ -481,6 +514,19 @@ export const runGlobalMergePreflight = async ({
         ) {
           hasAccess = false
           break
+        }
+
+        // Always share current-main source, never a speculative preceding candidate.
+        if (!previousData) {
+          validationSources?.set(
+            getMergeValidationSourceKey({
+              changeID: change.id as number | string,
+              draft: write.draft,
+              locale,
+              operation: 'update',
+            }),
+            currentGlobal,
+          )
         }
 
         previousDataByLocale.set(locale, data)

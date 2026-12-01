@@ -16,6 +16,8 @@ type Args = {
   data: JsonObject
   dataWithLocales: JsonObject
   id?: number | string
+  /** Restricts cross-locale index probes when the caller validates each locale separately. */
+  localesToValidate?: readonly string[]
   req: PayloadRequest
 }
 
@@ -29,6 +31,7 @@ export const validateUniqueConstraints = async ({
   collection,
   data,
   dataWithLocales,
+  localesToValidate,
   req,
 }: Args): Promise<void> => {
   const uniqueFieldValues: UniqueFieldValue[] = []
@@ -99,7 +102,7 @@ export const validateUniqueConstraints = async ({
       )
       const locales =
         hasLocalizedPartialIndex && localization
-          ? localization.localeCodes
+          ? (localesToValidate ?? localization.localeCodes)
           : [req.locale ?? undefined]
 
       // A shared key update also changes indexes for locales outside the validation request.

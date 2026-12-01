@@ -424,7 +424,7 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
     expect(merged._status).toBe('draft')
   })
 
-  test('should skip structural validation for drafts when draft validation is disabled', async ({
+  test('should retain native preparation while skipping validators for unvalidated drafts', async ({
     payload,
   }) => {
     const req = await createPayloadRequest({ payload })
@@ -434,7 +434,7 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
         {
           changeID: 'malformed',
           collectionSlug: draftValidationSlug,
-          data: { title: 42, content: { root: 42 }, items: [{ label: 42 }] },
+          data: { title: 'Saved draft', content: null, metadata: { label: 42 } },
           draft: true,
           entityType: 'collection',
           operation: 'create',
