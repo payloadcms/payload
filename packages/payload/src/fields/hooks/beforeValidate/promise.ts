@@ -361,10 +361,12 @@ export const promise = async <T>({
       if (!accessResult) {
         // A restore skips the fallback below, so a field the user may not update keeps its
         // current value here instead of taking the value stored in the restored version.
-        if (req.context?.isRestoringVersion && typeof siblingDoc[field.name] !== 'undefined') {
-          siblingData[field.name] = deepCopyObjectSimple(siblingDoc[field.name])
+        const fieldName = field.name!
+
+        if (req.context?.isRestoringVersion && typeof siblingDoc[fieldName] !== 'undefined') {
+          siblingData[fieldName] = deepCopyObjectSimple(siblingDoc[fieldName])
         } else {
-          delete siblingData[field.name!]
+          delete siblingData[fieldName]
         }
       }
     }
