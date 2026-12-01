@@ -352,7 +352,9 @@ export type MCPOAuthConfig = MCPBuiltinOAuthConfig | MCPExternalOAuthConfig
  * 4. `POST /api/mcp/oauth/authorize`: the user clicks Allow. `access` runs again, then `issueToken`
  *    creates the tokens. The browser returns to the client with a one-time code that holds them.
  * 5. `POST /api/mcp/oauth/token` with `grant_type=authorization_code`: the client trades the code
- *    for the tokens. `refreshToken` runs on the code's refresh token, so the code only works once.
+ *    for the tokens. If they include a refresh token and `refreshToken` is set, it runs on that
+ *    refresh token, so the code only works once. Otherwise the code works until it expires, a
+ *    minute after the user clicked Allow.
  * 6. `POST /api/mcp` with the access token: Payload's auth strategies check it, and `authenticate`
  *    runs if none of them accepted it.
  * 7. `POST /api/mcp/oauth/token` with `grant_type=refresh_token`: once the access token expires,
@@ -369,7 +371,8 @@ export type MCPBuiltinOAuthConfig = {
    * endpoint as an OAuth token exchange (RFC 8693), which is only offered when this is set. `req`
    * is the MCP client's request, without a user. Only used together with `issueToken`, and the
    * refresh token it returns goes to `refreshToken` like any other. Requests with an `actor_token`
-   * (delegation), a `resource` or `audience` other than the MCP endpoint, or a `scope` are refused before this
+   * (delegation), a `resource` or `audience` other than the MCP endpoint, a
+   * `requested_token_type` other than an access token, or a `scope` are refused before this
    * runs.
    *
    * Return `null` to refuse the token. Anyone holding a token you accept can sign in as its user

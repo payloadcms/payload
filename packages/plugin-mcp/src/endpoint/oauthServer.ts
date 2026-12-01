@@ -48,6 +48,9 @@ type RefreshToken = {
 
 const tokenExchangeGrantType = 'urn:ietf:params:oauth:grant-type:token-exchange'
 
+/** The only kind of token a token exchange issues. */
+const accessTokenType = 'urn:ietf:params:oauth:token-type:access_token'
+
 type GrantType = 'authorization_code' | 'refresh_token' | typeof tokenExchangeGrantType
 
 /**
@@ -339,10 +342,7 @@ const token: PayloadHandler = async (req) => {
       access_token: tokens.accessToken,
       expires_in: tokens.expiresIn,
       // Token exchange responses say what kind of token they issued
-      issued_token_type:
-        grantType === tokenExchangeGrantType
-          ? 'urn:ietf:params:oauth:token-type:access_token'
-          : undefined,
+      issued_token_type: grantType === tokenExchangeGrantType ? accessTokenType : undefined,
       refresh_token:
         tokens.refreshToken &&
         seal({
@@ -435,6 +435,11 @@ const exchange = async ({ clientID, form, req }: GrantArgs): Promise<GrantResult
     )
   ) {
     return { error: OAuthErrorCode.InvalidTarget }
+  }
+
+  // Clients that ask for another kind of token, e.g. an ID token, couldn't use the access token
+  if (form.has('requested_token_type') && form.get('requested_token_type') !== accessTokenType) {
+    return { error: OAuthErrorCode.InvalidRequest }
   }
 
   // The tokens have no scopes, since access control decides what the user can do, so the response

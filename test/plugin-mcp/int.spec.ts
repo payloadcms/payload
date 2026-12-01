@@ -4914,12 +4914,20 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
       expect(otherAudience.status).toBe(400)
       expect(await otherAudience.json()).toEqual({ error: 'invalid_target' })
 
+      // Only access tokens are issued
+      const idToken = await exchange('token-from-another-service', {
+        requested_token_type: 'urn:ietf:params:oauth:token-type:id_token',
+      })
+      expect(idToken.status).toBe(400)
+      expect(await idToken.json()).toEqual({ error: 'invalid_request' })
+
       // The tokens have no scopes, so the response couldn't report the ones it grants
       const scoped = await exchange('token-from-another-service', { scope: 'read' })
       expect(scoped.status).toBe(400)
       expect(await scoped.json()).toEqual({ error: 'invalid_scope' })
 
       const exchanged = await exchange('token-from-another-service', {
+        requested_token_type: 'urn:ietf:params:oauth:token-type:access_token',
         resource: `${restClient.serverURL}/api/mcp`,
       }).then((res) => res.json())
 
