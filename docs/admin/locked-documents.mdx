@@ -18,6 +18,8 @@ When a user starts editing a document, Payload locks it for that user. If anothe
 - Take Over: Take over editing from the current user, which locks the document for the new editor and notifies the original user.
 - Return to Dashboard: Navigate away from the locked document and continue with other tasks.
 
+Only users who may update the document or global (its `access.update`) can lock it, take it over or release its lock, in the Admin Panel and through the API alike. Others can still see that it is locked.
+
 The lock will automatically expire after a set period of inactivity, configurable using the `duration` property in the `lockDocuments` configuration, after which others can resume editing.
 
 <Banner type="info">
