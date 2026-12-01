@@ -10,6 +10,7 @@ import { branchChangesSlug, branchesSlug, postsSlug, uniqueSlug } from './shared
 test.suite('Branching: write-time merge errors', { config: './config.ts', db: 'all' }, () => {
   test.afterEach(() => {
     hookSpy.beforeChange = undefined
+    vi.restoreAllMocks()
   })
 
   for (const isStream of [true, false]) {
@@ -76,7 +77,7 @@ test.suite('Branching: write-time merge errors', { config: './config.ts', db: 'a
       })
       const main = await payload.create({
         collection: uniqueSlug,
-        data: { slug: 'conflicting-slug' },
+        data: { slug: 'available-during-preview' },
         overrideAccess: true,
       })
       const doc = await payload.create({
@@ -95,6 +96,19 @@ test.suite('Branching: write-time merge errors', { config: './config.ts', db: 'a
 
       expect(preview.canMerge).toBe(true)
       expect(preview.validationErrors).toEqual([])
+
+      await payload.update({
+        id: main.id,
+        collection: uniqueSlug,
+        data: { slug: 'conflicting-slug' },
+        overrideAccess: true,
+      })
+
+      // Bypass the content precheck to exercise authoritative write-time uniqueness enforcement.
+      vi.spyOn(payload.config.branching, 'validate').mockImplementation(() => ({
+        errors: [],
+        valid: true,
+      }))
 
       await restClient.login({ slug: 'users' })
 
@@ -167,7 +181,11 @@ test.suite('Branching: write-time merge errors', { config: './config.ts', db: 'a
 
       await restClient.login({ slug: 'users' })
 
-      hookSpy.beforeChange = ({ req }) => {
+      hookSpy.beforeChange = ({ operation, req }) => {
+        if (operation === 'validate') {
+          return
+        }
+
         throw new ValidationError({
           collection: postsSlug,
           errors: [
@@ -237,7 +255,11 @@ test.suite('Branching: write-time merge errors', { config: './config.ts', db: 'a
         })
         await restClient.login({ slug: 'users' })
 
-        hookSpy.beforeChange = async ({ data, originalDoc, req }) => {
+        hookSpy.beforeChange = async ({ data, operation, originalDoc, req }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (originalDoc.id === nested.id) {
             throw new ValidationError({
               id: nested.id,

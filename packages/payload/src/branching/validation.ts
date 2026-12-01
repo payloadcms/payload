@@ -1,31 +1,34 @@
 import type { Field } from '../fields/config/types.js'
 import type { Payload, PayloadRequest } from '../types/index.js'
 import type { EffectiveOperation, ResolvedChange } from './effectiveOperations.js'
+import type { MergeValidationSources } from './mergeValidationSources.js'
 
-import { ValidationError } from '../errors/ValidationError.js'
 import { fieldIsVirtual, tabHasName } from '../fields/config/types.js'
-import {
-  validateCollectionData,
-  validateGlobalData,
-} from '../utilities/entityInputSchema/validateEntityData.js'
-import { hasDraftsEnabled, hasDraftValidationEnabled } from '../utilities/getVersionsConfig.js'
+import { cloneValidationRequest } from '../utilities/cloneValidationRequest.js'
+import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
 import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import {
   getGlobalMergeLocales,
   readBranchGlobalWrite,
   resolveGlobalMergeWrites,
 } from './globalMergeWrites.js'
+import {
+  attachMergeValidationSources,
+  getMergeValidationSourceKey,
+} from './mergeValidationSources.js'
 import { branchMergeValidationContextKey } from './mergeWriteGuard.js'
 import { readLocalizedBranchWrite } from './readLocalizedBranchWrite.js'
 import { isolateBranchState } from './resolveBranch.js'
 import { stripBranchMergeData, stripBranchMergeGlobalData } from './stripBranchMergeData.js'
 import { MAIN_BRANCH } from './types.js'
+import { validateMergeCandidate } from './validateMergeCandidate.js'
 
 export type BranchMergeValidationCandidate = {
   changeID: number | string
   collectionSlug?: string
   data?: Record<string, unknown>
   docID?: number | string
+  /** Draft-save intent for the write; each locale can have its own publication status. */
   draft: boolean
   entityType: 'collection' | 'global'
   globalSlug?: string
@@ -71,7 +74,9 @@ export const createBranchMergeValidationRequest = ({
 }: {
   req: PayloadRequest
 }): PayloadRequest => {
-  const validationReq = createMainBranchRequest({ req })
+  const validationReq = createMainBranchRequest({
+    req: cloneValidationRequest({ request: req }) as PayloadRequest,
+  })
   const validationContext = validationReq.context as Record<PropertyKey, unknown>
 
   validationContext[branchMergeValidationContextKey] = true
@@ -85,13 +90,16 @@ export const prepareBranchMergeValidationCandidates = async ({
   pending,
   pendingGlobals,
   req,
+  validationSources,
 }: {
   payload: Payload
   pending: ResolvedChange[]
   pendingGlobals: Record<string, unknown>[]
   req: PayloadRequest
+  validationSources?: MergeValidationSources
 }): Promise<BranchMergeValidationCandidate[]> => {
   const candidates: BranchMergeValidationCandidate[] = []
+  const candidateSources = new Map(validationSources)
 
   for (const resolved of pending) {
     const collectionConfig = payload.collections[resolved.collectionSlug]!.config
@@ -102,6 +110,14 @@ export const prepareBranchMergeValidationCandidates = async ({
         : undefined
 
     for (const write of resolved.writes) {
+      if (write.trashState === 'access') {
+        continue
+      }
+
+      const validationLocales =
+        write.operation === 'create' && localization && !hasLocalizeStatusEnabled(collectionConfig)
+          ? locales?.filter((locale) => locale === localization.defaultLocale)
+          : locales
       const baseCandidate = {
         changeID: resolved.change.id as number | string,
         collectionSlug: resolved.collectionSlug,
@@ -111,7 +127,22 @@ export const prepareBranchMergeValidationCandidates = async ({
         operation: write.operation,
       }
 
-      if (write.operation === 'delete' || !locales?.length) {
+      if (write.operation === 'create') {
+        // Execution updates the stored branch row and exposes that row through afterRead.
+        for (const locale of validationLocales?.length ? validationLocales : [undefined]) {
+          candidateSources.set(getMergeValidationSourceKey({ ...baseCandidate, locale }), {
+            ...write.data,
+            id: resolved.shadow?.id ?? resolved.docID,
+          })
+        }
+      }
+
+      if (write.trashState === 'apply') {
+        candidates.push({ ...baseCandidate, data: { deletedAt: write.data.deletedAt ?? null } })
+        continue
+      }
+
+      if (write.operation === 'delete' || !validationLocales?.length) {
         candidates.push({
           ...baseCandidate,
           data:
@@ -126,7 +157,7 @@ export const prepareBranchMergeValidationCandidates = async ({
         continue
       }
 
-      for (const locale of locales) {
+      for (const locale of validationLocales) {
         const data = await readLocalizedBranchWrite({
           branch: resolved.change.branch as string,
           collectionSlug: resolved.collectionSlug,
@@ -191,73 +222,31 @@ export const prepareBranchMergeValidationCandidates = async ({
     }
   }
 
-  return candidates
+  return attachMergeValidationSources({ candidates, sources: candidateSources })
 }
 
-/** Checks prepared content when the corresponding target write validates it. */
-export const defaultBranchMergeValidation: BranchMergeValidate = ({ candidates, req }) => {
+/** Checks every locale's prepared content under its draft-validation policy. */
+export const defaultBranchMergeValidation: BranchMergeValidate = async ({ candidates, req }) => {
   const errors: BranchMergeValidationError[] = []
 
+  // Sequential passes preserve caller-owned transaction/session semantics.
   for (const candidate of candidates) {
     if (!candidate.data || candidate.operation === 'delete') {
       continue
     }
 
-    const entityConfig =
-      candidate.entityType === 'collection' && candidate.collectionSlug
-        ? req.payload.collections[candidate.collectionSlug]?.config
-        : req.payload.globals.config.find(({ slug }) => slug === candidate.globalSlug)
+    const result = await validateMergeCandidate({ candidate, req })
 
-    // Match normal writes: unvalidated drafts can retain any content accepted by a draft save.
-    // A published locale still validates, even when another locale makes the overall write a draft.
-    if (
-      candidate.draft &&
-      candidate.data._status !== 'published' &&
-      entityConfig &&
-      hasDraftsEnabled(entityConfig) &&
-      !hasDraftValidationEnabled(entityConfig)
-    ) {
-      continue
-    }
-
-    const candidateReq = isolateBranchState({ req })
-
-    if (candidate.locale) {
-      candidateReq.locale = candidate.locale
-    }
-
-    try {
-      if (candidate.entityType === 'collection' && candidate.collectionSlug) {
-        validateCollectionData({
-          slug: candidate.collectionSlug as never,
-          data: candidate.data,
-          // Branch-created rows are promoted through updates, just like existing main rows.
-          partial: true,
-          req: candidateReq,
-        })
-      } else if (candidate.entityType === 'global' && candidate.globalSlug) {
-        validateGlobalData({
-          slug: candidate.globalSlug as never,
-          data: candidate.data,
-          req: candidateReq,
-        })
-      }
-    } catch (error) {
-      if (!(error instanceof ValidationError)) {
-        throw error
-      }
-
-      for (const fieldError of error.data.errors) {
-        errors.push({
-          changeID: candidate.changeID,
-          collectionSlug: candidate.collectionSlug,
-          docID: candidate.docID,
-          globalSlug: candidate.globalSlug,
-          locale: candidate.locale,
-          message: fieldError.message,
-          path: fieldError.path,
-        })
-      }
+    for (const fieldError of result.errors) {
+      errors.push({
+        changeID: candidate.changeID,
+        collectionSlug: candidate.collectionSlug,
+        docID: candidate.docID,
+        globalSlug: candidate.globalSlug,
+        locale: candidate.locale,
+        message: fieldError.message,
+        path: fieldError.path ? `data.${fieldError.path}` : undefined,
+      })
     }
   }
 

@@ -120,7 +120,17 @@ test.suite('Branching: transactions', { config: './config.ts', resetBetweenTests
           data: { title: 'C edited' },
         })
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'B edited') {
             throw new Error('Simulated validation failure')
           }

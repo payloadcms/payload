@@ -2,6 +2,7 @@ import type { Payload, PayloadRequest } from '../types/index.js'
 
 import { afterRead } from '../fields/hooks/afterRead/index.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
+import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { isolateBranchState, withoutBranch } from './resolveBranch.js'
 import { resolveBranchRowID } from './resolveBranchRowID.js'
 import { branchField } from './types.js'
@@ -26,7 +27,7 @@ export const readLocalizedBranchWrite = async ({
   payload,
   req,
 }: Args): Promise<null | Record<string, unknown>> => {
-  const branchReq = isolateBranchState({ req: req })
+  const branchReq = isolateObjectProperty(isolateBranchState({ req }), ['locale'])
 
   branchReq.branch = branch
   branchReq.locale = locale

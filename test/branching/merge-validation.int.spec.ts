@@ -106,7 +106,7 @@ test.suite(
       })
 
       test.options(
-        'should reject malformed prepared content with the default validator',
+        'should apply native text coercion rather than the previous schema-only type check',
         { db: 'mongo' },
         async () => {
           await corruptBranchTitle()
@@ -114,15 +114,16 @@ test.suite(
           const result = await payload.branches.merge({ branch, dryRun: true })
           const onMain = await payload.findByID({ id: mainDocumentID, collection: pagesSlug })
 
-          expect(result.canMerge).toBe(false)
-          expect(result.mergeable).toHaveLength(0)
-          expect(result.validationErrors).toContainEqual(
-            expect.objectContaining({
-              collectionSlug: pagesSlug,
-              docID: mainDocumentID,
-              path: 'data.title',
-            }),
-          )
+          const native = await payload.validate({
+            id: mainDocumentID,
+            collection: pagesSlug,
+            data: { title: { invalid: true } } as never,
+            overrideAccess: true,
+          })
+
+          expect(native.valid).toBe(true)
+          expect(result.canMerge).toBe(true)
+          expect(result.validationErrors).toEqual([])
           expect(onMain.title).toBe('main validation title')
         },
       )
@@ -242,10 +243,10 @@ test.suite(
                 metadata: { score: 'high' },
                 unstructuredMetadata: { arbitrary: ['content', 42] },
               },
-              docID: mainDocumentID,
+
               draft: false,
               entityType: 'collection',
-              operation: 'update',
+              operation: 'create',
             },
           ],
           req,
@@ -254,7 +255,7 @@ test.suite(
 
         expect(result.valid).toBe(false)
         expect(result.errors.map(({ path }) => path)).toEqual(
-          expect.arrayContaining(['data.items', 'data.layout[0].heading', 'data.metadata.score']),
+          expect.arrayContaining(['data.items', 'data.metadata']),
         )
         expect(
           result.errors.some(({ path }) => path?.startsWith('data.unstructuredMetadata')),
@@ -298,7 +299,7 @@ test.suite(
         expect(onMain.title).toBe('main validation title')
       })
 
-      test('should let the database reject a conflict after preview succeeds', async () => {
+      test('should refuse a known main uniqueness conflict before applying changes', async () => {
         const mainUnique = await payload.create({
           collection: uniqueSlug,
           data: { slug: 'merge-conflict' },
@@ -326,10 +327,15 @@ test.suite(
           dryRun: true,
         })
 
-        expect(preview.canMerge).toBe(true)
-        await expect(
-          payload.branches.merge({ branch, changes: [branchUniqueChange!.id] }),
-        ).rejects.toThrow()
+        expect(preview.canMerge).toBe(false)
+        expect(preview.validationErrors).toContainEqual(
+          expect.objectContaining({ path: 'data.slug' }),
+        )
+
+        const result = await payload.branches.merge({ branch, changes: [branchUniqueChange!.id] })
+
+        expect(result.canMerge).toBe(false)
+        expect(result.merged).toEqual([])
 
         const mainRows = await payload.find({
           collection: uniqueSlug,

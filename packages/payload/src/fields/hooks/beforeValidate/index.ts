@@ -18,6 +18,8 @@ type Args<T extends JsonObject> = {
   operation: BeforeValidateOperation
   overrideAccess: boolean
   req: PayloadRequest
+  /** Skips field access already checked by the caller without changing overrideAccess for hooks. */
+  skipAccessControl?: boolean
 }
 
 /**
@@ -40,6 +42,7 @@ export const beforeValidate = async <T extends JsonObject>({
   operation,
   overrideAccess,
   req,
+  skipAccessControl,
 }: Args<T>): Promise<T> => {
   await traverseFields({
     id,
@@ -60,6 +63,7 @@ export const beforeValidate = async <T extends JsonObject>({
     req,
     siblingData: incomingData,
     siblingDoc: doc!,
+    skipAccessControl,
   })
 
   return incomingData
