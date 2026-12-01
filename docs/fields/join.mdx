@@ -244,6 +244,15 @@ For polymorphic joins queried with `draft: true`, draft-enabled targets use thei
 
 With MongoDB's `useJoinAggregations: false`, regular joins query each parent's page separately and only count matching children when `count: true`. `limit: 0` returns all matching children.
 
+### Trash
+
+Join fields exclude trashed documents from collections with [Trash](../trash/overview) enabled.
+This filter is applied before counting and pagination, including when a polymorphic join targets
+both trash-enabled collections and collections without trash.
+
+Passing `trash: true` to the parent query includes trashed parent documents, but does not include
+trashed documents in its join fields.
+
 ### Local API
 
 By adding `joins` to the Local API you can customize the request for each join field by the `name` of the field.
