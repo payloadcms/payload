@@ -6,6 +6,8 @@ desc: Create isolated content branches, review their changes, and merge selected
 keywords: content branching, branches, merge, preview, workflow, Content Management System, cms, headless, javascript, node, react, nextjs
 ---
 
+Written with AI
+
 Content Branching lets editors create named workspaces for content changes. A branch inherits content from `main` until a document or global changes on that branch. Branch changes stay isolated until an editor merges them into `main`.
 
 You can use branches for release campaigns, large editorial updates, or other work that must be reviewed as one set. Branches support collections, globals, drafts, versions, localization, relationships, uploads, and Trash.
@@ -334,16 +336,37 @@ Do not undo a successful target write only because source cleanup failed.
 
 Branching adds branch identity to branchable content, global, and version storage. Unique fields and developer-defined unique indexes include the branch identity so separate branches can use the same value. The normal `main` constraint still applies during merge, so a collision on `main` fails the real write.
 
-Review generated migrations before deployment. For Postgres and SQLite, enable branching in the config and generate the normal schema migration:
+### Existing SQL projects
 
-```text
-pnpm payload migrate:create enable-branching
-```
+Postgres, Vercel Postgres, SQLite / libSQL, and D1 SQLite projects still need a schema migration when enabling branching. Branching adds bookkeeping columns, system tables, and branch-scoped indexes, including changes to global and version storage. New branch columns default existing rows to `main`.
 
-For an existing MongoDB database, generate the predefined branching migration:
+Complete the [v4 upgrade](/docs/migration-guide/v4), including the SQL array/block row-ID migration, before enabling branching. In v4, all relational array/block tables already separate public row IDs in `_uuid` from physical primary keys in `id`, regardless of branching configuration. Enabling branching later does not require another row-ID conversion. Projects without relational arrays or blocks still need the branching schema migration.
+
+Back up the database and verify the migration on a copy before deployment:
+
+1. Finish applying the v4 migrations with branching disabled. Keep the resulting migration snapshot aligned with the database.
+2. Set `push: false` on the SQL adapter before starting the app with branching enabled against the existing database.
+3. Enable branching in the config and generate the normal schema migration:
+
+   ```text
+   pnpm payload migrate:create enable-branching
+   ```
+
+4. Review the generated changes, then apply them before starting the branching-enabled app:
+
+   ```text
+   pnpm payload migrate
+   ```
+
+Use the normal SQL migration workflow for all four SQL adapters; there is no separate SQL `/branching` predefined migration. If the project has only used development schema push, establish a verified baseline snapshot matching the existing database before generating migrations. Do not apply an initial `CREATE TABLE` migration to populated tables. See [migration workflows](/docs/database/migrations).
+
+### Existing MongoDB projects
+
+MongoDB does not need the SQL array/block row-ID conversion, but existing projects still need the predefined branching migration. Enable branching in the config, then generate and run it:
 
 ```text
 pnpm payload migrate:create enable-branching --file @payloadcms/db-mongodb/branching
+pnpm payload migrate
 ```
 
 The MongoDB migration sets missing or null branch identities to `main` for branchable content, globals, and versions before it synchronizes indexes. If the backfill finds a uniqueness conflict, the migration stops before it removes the old index. Resolve the conflicting data and run the migration again.
