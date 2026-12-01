@@ -95,6 +95,31 @@ describe('Sort functionality', () => {
     }
   })
 
+  test('should not fall back to the default sort when the filter cannot be queried', async () => {
+    const created = await page.request.post(`${serverURL}/api/${defaultSortSlug}`, {
+      data: { number: 1, text: 'Stale sort D' },
+    })
+    await expect(created).toBeOK()
+    const createdID = (await created.json()).doc.id
+
+    // For this sort the base filter is invalid on the same path as the sort
+    const preferenceURL = `${serverURL}/api/payload-preferences/collection-${defaultSortSlug}`
+    const saved = await page.request.post(preferenceURL, {
+      data: { value: { sort: 'virtualText' } },
+    })
+    await expect(saved).toBeOK()
+
+    try {
+      await page.goto(new AdminUrlUtil(serverURL, defaultSortSlug).list)
+
+      await expect(page.locator('.no-results')).toBeVisible()
+      await expect(page.locator('tbody tr').filter({ hasText: 'Stale sort' })).toHaveCount(0)
+    } finally {
+      await page.request.delete(preferenceURL)
+      await page.request.delete(`${serverURL}/api/${defaultSortSlug}/${createdID}`)
+    }
+  })
+
   // eslint-disable-next-line playwright/expect-expect
   test('Orderable collection', async () => {
     const url = new AdminUrlUtil(serverURL, orderableSlug)

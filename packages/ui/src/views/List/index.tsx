@@ -12,7 +12,7 @@ import type {
   Where,
 } from 'payload'
 
-import { docAccessOperation } from 'payload'
+import { docAccessOperation, validateQueryPaths } from 'payload'
 import {
   appendDateTimezoneSelectFields,
   combineWhereConstraints,
@@ -375,17 +375,26 @@ export const renderListView = async (
     } catch (err) {
       // A sort saved in the user's preferences can outlive its field, e.g. after the field becomes virtual.
       // Fall back to the default sort instead of showing an empty list.
-      // The error must name the saved sort's own path, so that filter errors keep their handling.
-      const savedSortPaths = canFallBackToDefaultSort
-        ? String(collectionPreferences.sort)
-            .split(',')
-            .map((sort) => sort.trim().replace(/^-/, '').replace(/__/g, '.'))
-        : []
+      // `find` validates the filter before the sort, so a filter that passes validation on its own
+      // leaves the saved sort as the cause. Filter errors keep their handling.
+      let isSavedSortError = false
 
-      const isSavedSortError =
-        err.name === 'QueryError' &&
-        Array.isArray(err.data) &&
-        err.data.some(({ path }: { path?: string }) => savedSortPaths.includes(path))
+      if (canFallBackToDefaultSort && err.name === 'QueryError') {
+        try {
+          await validateQueryPaths({
+            collectionConfig,
+            overrideAccess: false,
+            req,
+            // Validation rewrites the query in place, so it gets a copy
+            where: structuredClone(whereWithMergedSearch),
+          })
+          isSavedSortError = true
+        } catch (filterErr) {
+          if (filterErr.name !== 'QueryError') {
+            throw filterErr
+          }
+        }
+      }
 
       if (isSavedSortError) {
         req.payload.logger.warn({
