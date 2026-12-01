@@ -7,7 +7,7 @@ export const usersSlug = 'users'
 export const folderFieldName = `_h_${foldersSlug}`
 export const tagFieldName = `_h_${tagsSlug}`
 
-export const hierarchyPresets = [
+export const hierarchyTestCases = [
   { collection: pagesSlug, parentField: 'parent' },
   { collection: articlesSlug, parentField: 'ancestor' },
   { collection: foldersSlug, parentField: folderFieldName },

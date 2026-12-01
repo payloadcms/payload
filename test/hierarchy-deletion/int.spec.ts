@@ -6,7 +6,7 @@ import {
   contentSlug,
   folderFieldName,
   foldersSlug,
-  hierarchyPresets,
+  hierarchyTestCases,
   localizedPagesSlug,
   pagesSlug,
   tagFieldName,
@@ -14,7 +14,7 @@ import {
 } from './shared.js'
 
 test.suite('Hierarchy child reparenting', { config: './config.ts' }, () => {
-  for (const { collection, parentField } of hierarchyPresets) {
+  for (const { collection, parentField } of hierarchyTestCases) {
     test(`should reparent only direct children by default for ${collection}`, async ({
       payload,
     }) => {

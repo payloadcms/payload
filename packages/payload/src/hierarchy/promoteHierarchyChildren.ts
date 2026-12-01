@@ -13,7 +13,7 @@ import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersi
 type HierarchyDocument = JsonObject & TypeWithID
 
 export async function promoteHierarchyChildren({
-  id,
+  id: removedDocumentID,
   collection,
   parentFieldName,
   req,
@@ -23,26 +23,26 @@ export async function promoteHierarchyChildren({
   parentFieldName: string
   req: PayloadRequest
 }): Promise<Set<number | string>> {
-  const structuralReq = isolateObjectProperty(req, 'locale')
+  const allLocalesReq = isolateObjectProperty(req, 'locale')
 
-  structuralReq.locale = 'all'
-  shareFileOperationScope({ owner: req, req: structuralReq })
+  allLocalesReq.locale = 'all'
+  shareFileOperationScope({ owner: req, req: allLocalesReq })
 
   const hasDrafts = hasDraftsEnabled(collection)
   const query = {
     collection: collection.slug,
     joins: false as const,
     locale: 'all',
-    req: structuralReq,
+    req: allLocalesReq,
   }
-  const where = { [parentFieldName]: { equals: id } }
+  const where = { [parentFieldName]: { equals: removedDocumentID } }
   const storedChildren = await req.payload.db.find<HierarchyDocument>({
     ...query,
     limit: 0,
     pagination: false,
     where,
   })
-  const latestChildren = hasDrafts
+  const latestVersionChildren = hasDrafts
     ? await req.payload.db.queryDrafts<HierarchyDocument>({
         ...query,
         limit: 0,
@@ -51,7 +51,10 @@ export async function promoteHierarchyChildren({
       })
     : storedChildren
   const childIDs = new Map(
-    [...storedChildren.docs, ...latestChildren.docs].map((child) => [String(child.id), child.id]),
+    [...storedChildren.docs, ...latestVersionChildren.docs].map((child) => [
+      String(child.id),
+      child.id,
+    ]),
   )
 
   if (!childIDs.size) {
@@ -65,7 +68,7 @@ export async function promoteHierarchyChildren({
     )
   }
 
-  const parentQuery = { ...query, where: { id: { equals: id } } }
+  const parentQuery = { ...query, where: { id: { equals: removedDocumentID } } }
   const storedParent = await req.payload.db.findOne<HierarchyDocument>(parentQuery)
 
   if (!storedParent) {
@@ -74,11 +77,11 @@ export async function promoteHierarchyChildren({
 
   const latestParent = hasDrafts
     ? await getLatestCollectionVersion<HierarchyDocument>({
-        id,
+        id: removedDocumentID,
         config: collection,
         payload: req.payload,
         query: parentQuery,
-        req: structuralReq,
+        req: allLocalesReq,
       })
     : storedParent
 
@@ -91,7 +94,7 @@ export async function promoteHierarchyChildren({
         depth: 0,
         locale: 'all',
         overrideAccess: true,
-        req: structuralReq,
+        req: allLocalesReq,
         trash: true,
         user: req.user,
       })
@@ -105,7 +108,7 @@ export async function promoteHierarchyChildren({
       config: collection,
       payload: req.payload,
       query: childQuery,
-      req: structuralReq,
+      req: allLocalesReq,
     })
 
     if (!storedChild || !latestChild) {
@@ -114,37 +117,37 @@ export async function promoteHierarchyChildren({
 
     const storedSnapshot = deepCopyObjectSimple(storedChild)
     const latestSnapshot = deepCopyObjectSimple(latestChild)
-    const shouldUpdateStored =
+    const storedChildNeedsReparenting =
       storedSnapshot[parentFieldName] != null &&
-      String(storedSnapshot[parentFieldName]) === String(id)
+      String(storedSnapshot[parentFieldName]) === String(removedDocumentID)
     const hasPendingDraft = latestSnapshot._status === 'draft'
 
-    if (shouldUpdateStored) {
-      await reparentSnapshot({
+    if (storedChildNeedsReparenting) {
+      await saveChildSnapshotWithParent({
         collection,
         doc: storedSnapshot,
         draft: false,
         parentFieldName,
         parentID: storedParent[parentFieldName] ?? null,
-        req: structuralReq,
+        req: allLocalesReq,
       })
     }
 
     if (hasPendingDraft) {
-      const shouldUpdateDraft =
+      const draftChildNeedsReparenting =
         latestSnapshot[parentFieldName] != null &&
-        String(latestSnapshot[parentFieldName]) === String(id)
+        String(latestSnapshot[parentFieldName]) === String(removedDocumentID)
 
-      if (shouldUpdateStored || shouldUpdateDraft) {
-        await reparentSnapshot({
+      if (storedChildNeedsReparenting || draftChildNeedsReparenting) {
+        await saveChildSnapshotWithParent({
           collection,
           doc: latestSnapshot,
           draft: true,
           parentFieldName,
-          parentID: shouldUpdateDraft
+          parentID: draftChildNeedsReparenting
             ? (latestParent?.[parentFieldName] ?? null)
             : (latestSnapshot[parentFieldName] ?? null),
-          req: structuralReq,
+          req: allLocalesReq,
         })
       }
     }
@@ -153,7 +156,7 @@ export async function promoteHierarchyChildren({
   return new Set(childIDs.values())
 }
 
-async function reparentSnapshot({
+async function saveChildSnapshotWithParent({
   collection,
   doc,
   draft,
