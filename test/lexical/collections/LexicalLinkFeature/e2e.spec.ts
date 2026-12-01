@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
-import { waitForFormReady } from '../../../__helpers/e2e/helpers.js'
+import { saveDocAndAssert, waitForFormReady } from '../../../__helpers/e2e/helpers.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
 import { ensureCompilationIsDone } from '../../../__setup/e2e/ensureCompilationIsDone.js'
@@ -493,5 +493,34 @@ describe('Lexical Link Feature', () => {
     await expect(linkDrawer.getByRole('textbox', { name: 'Enter a URL', exact: true })).toHaveValue(
       finalizedURL,
     )
+  })
+
+  test('should not modify the document when an unchanged link drawer is opened and closed', async ({
+    page,
+  }) => {
+    const lexical = new LexicalHelpers(page)
+    const drawer = page.locator('.lexical-link-edit-drawer')
+
+    await lexical.editor.fill('Unchanged link')
+    await lexical.editor.selectText()
+    await lexical.inlineToolbar.getByRole('button', { name: 'Link', exact: true }).click()
+    await drawer
+      .getByRole('textbox', { name: 'Enter a URL', exact: true })
+      .fill('https://example.com')
+    await lexical.save('drawer')
+    await saveDocAndAssert(page)
+    await page.reload()
+    await waitForFormReady(page)
+    await expect(page.locator('#action-save')).toBeDisabled()
+
+    await lexical.editor.getByRole('link', { name: 'Unchanged link' }).click({ force: true })
+    await page.getByRole('button', { name: 'Edit link', exact: true }).click()
+    await expect(drawer.getByRole('textbox', { name: 'Enter a URL', exact: true })).toHaveValue(
+      'https://example.com',
+    )
+    await drawer.getByRole('button', { name: 'Close' }).first().click()
+    await expect(drawer).toBeHidden()
+    await page.waitForTimeout(1000)
+    await expect(page.locator('#action-save')).toBeDisabled()
   })
 })

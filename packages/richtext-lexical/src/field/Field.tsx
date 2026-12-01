@@ -148,7 +148,8 @@ const RichTextComponent: React.FC<
     (editorState: EditorState) => {
       // Capture `editorState` in the closure so we can safely run later.
       const updateFieldValue = () => {
-        const newState = editorState.toJSON()
+        // Drop undefined-valued keys so the result can be compared with the stored JSON
+        const newState = JSON.parse(JSON.stringify(editorState.toJSON()))
 
         if (dequal(prevValueRef.current, newState)) {
           return
