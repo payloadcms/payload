@@ -43,7 +43,11 @@ pnpm payload migrate:create
 
 `deploy` builds the app, runs your migrations against the remote D1 (`PAYLOAD_CLOUDFLARE_REMOTE=true payload migrate`), and then deploys it with `wrangler deploy`, so a failed build never leaves a migrated database behind. To try the production build locally first, run `pnpm preview`.
 
-To deploy another environment, add it under `env` in `wrangler.jsonc`, set its secret with `pnpm wrangler secret put PAYLOAD_SECRET --env staging`, and run `CLOUDFLARE_ENV=staging pnpm run deploy`.
+To deploy another environment, like the commented-out `staging` example in `wrangler.jsonc`:
+
+1. Create its database and bucket (`pnpm wrangler d1 create my-app-staging`, `pnpm wrangler r2 bucket create my-app-staging`) and put its D1 `database_id` under `env.staging` in `wrangler.jsonc`
+2. Set its secret: `pnpm wrangler secret put PAYLOAD_SECRET --env staging`
+3. `CLOUDFLARE_ENV=staging pnpm run deploy`
 
 ## Worker limits
 
