@@ -12,6 +12,7 @@ import { expect, vi } from 'vitest'
 import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
+import { recordedWatermarkRuns } from './hookVariantFixtures.js'
 import {
   convertedVariantMediaSlug,
   hookVariantMediaSlug,
@@ -529,6 +530,7 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
     test('should save a stored variant whose format is not in the upload MIME types', async () => {
       const doc = (await uploadFixture({
         collection: convertedVariantMediaSlug,
+        context: { isWatermarkStageEnabled: true },
         fixture: 'image.png',
       })) as unknown as { variants: { webp: { filename: null | string; mimeType: null | string } } }
 
@@ -536,6 +538,8 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
         filename: 'image-50x50.webp',
         mimeType: 'image/webp',
       })
+      // The later stages get the size as a WebP file: the main file, then the size.
+      expect(recordedWatermarkRuns.map(({ type }) => type)).toEqual(['image/png', 'image/webp'])
     })
 
     // Four Sharp instances are registered. If more than one ran, the upload would fail with

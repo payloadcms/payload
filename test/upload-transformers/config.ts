@@ -1,5 +1,6 @@
 import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import path from 'path'
+import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
@@ -102,7 +103,13 @@ export default buildConfigWithDefaults({
             [variantMediaSlug]: { variants: [{ name: 'thumbnail', height: 100, width: 100 }] },
             [convertedVariantMediaSlug]: {
               variants: [
-                { name: 'webp', formatOptions: { format: 'webp' }, height: 50, width: 50 },
+                // Sharp's format object, not the string, so the size's type comes from its `id`.
+                {
+                  name: 'webp',
+                  formatOptions: { format: sharp.format.webp },
+                  height: 50,
+                  width: 50,
+                },
               ],
             },
             [severalOwnersMediaSlug]: {

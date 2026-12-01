@@ -7,6 +7,7 @@ import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
 import {
+  convertedVariantMediaSlug,
   hookVariantMediaSlug,
   imageHookMediaSlug,
   noLocalStorageHookVariantMediaSlug,
@@ -49,7 +50,12 @@ export const recordedSvgThumbnailReads: { originalSource: string; source: string
 export const stageOwnerCanTransformCalls = { count: 0 }
 
 /** The size and `options` of each file the watermark stage got, in order. */
-export const recordedWatermarkRuns: { height?: number; options: unknown; width?: number }[] = []
+export const recordedWatermarkRuns: {
+  height?: number
+  options: unknown
+  type: string
+  width?: number
+}[] = []
 
 /**
  * The variant files of each `no-local-storage-hook-variant-media` upload, by file name, as a
@@ -396,7 +402,8 @@ export const recordingVideoOnlyStage: UploadTransformer = {
 
 /**
  * Stands in for a stage that draws a watermark. It is listed before every Sharp instance, runs
- * only when a test sets `context.isWatermarkStageEnabled`, and records the size of each file. When
+ * only when a test sets `context.isWatermarkStageEnabled`, and records the size and type of each
+ * file. When
  * a test also sets `context.isWatermarkStageComplete`, it returns `complete`, so no later stage
  * runs.
  */
@@ -404,10 +411,11 @@ export const watermarkStage: UploadTransformer = {
   slug: 'watermark-stage',
   mimeTypes: ['image/*'],
   canTransform: ({ collectionSlug, req }) =>
-    collectionSlug === variantMediaSlug && req.context?.isWatermarkStageEnabled === true,
+    [convertedVariantMediaSlug, variantMediaSlug].includes(collectionSlug) &&
+    req.context?.isWatermarkStageEnabled === true,
   transformFile: async ({ file, options, req }) => {
     const { height, width } = await sharp(Buffer.from(await file.arrayBuffer())).metadata()
-    recordedWatermarkRuns.push({ height, options, width })
+    recordedWatermarkRuns.push({ height, options, type: file.type, width })
 
     return req.context?.isWatermarkStageComplete === true
       ? { file, status: 'complete' }

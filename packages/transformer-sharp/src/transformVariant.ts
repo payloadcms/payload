@@ -24,8 +24,10 @@ const FORMAT_MIME_TYPES: Record<string, string> = {
   avif: 'image/avif',
   gif: 'image/gif',
   heif: 'image/heif',
+  jp2: 'image/jp2',
   jpeg: 'image/jpeg',
   jpg: 'image/jpeg',
+  jxl: 'image/jxl',
   png: 'image/png',
   tif: 'image/tiff',
   tiff: 'image/tiff',
@@ -234,8 +236,9 @@ async function resizeFromSource({
 }
 
 /**
- * The variant's type: its `formatOptions` format, else the original's type. Later stages are
- * chosen by this type, so a WebP size reaches the stages that accept WebP.
+ * The variant's type: its `formatOptions` format, else the original's type. The format is a name,
+ * such as `'webp'`, or one of Sharp's format objects, such as `sharp.format.webp`, named by its
+ * `id`. Later stages are chosen by this type, so a WebP size reaches the stages that accept WebP.
  */
 function getVariantMimeType({
   imageResizeConfig,
@@ -245,6 +248,7 @@ function getVariantMimeType({
   mimeType: string
 }): string {
   const format = imageResizeConfig.formatOptions?.format
+  const formatName = typeof format === 'string' ? format : format?.id
 
-  return (typeof format === 'string' && FORMAT_MIME_TYPES[format]) || mimeType
+  return (formatName && FORMAT_MIME_TYPES[formatName]) || mimeType
 }

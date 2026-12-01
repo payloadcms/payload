@@ -789,8 +789,8 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     // The main file at the original's size, then the 100 x 100 thumbnail that Sharp made. The stage
     // returned no options, so it gets none in either run.
     expect(recordedWatermarkRuns).toEqual([
-      { height: 1600, options: undefined, width: 1600 },
-      { height: 100, options: undefined, width: 100 },
+      { height: 1600, options: undefined, type: 'image/png', width: 1600 },
+      { height: 100, options: undefined, type: 'image/png', width: 100 },
     ])
   })
 
