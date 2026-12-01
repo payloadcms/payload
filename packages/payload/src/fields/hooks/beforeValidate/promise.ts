@@ -11,6 +11,7 @@ import type {
 import type { Block, Field, TabAsField } from '../../config/types.js'
 
 import { MissingEditorProp, ValidationError } from '../../../errors/index.js'
+import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
 import { fieldAffectsData, tabHasName, valueIsValueWithRelation } from '../../config/types.js'
 import { getFieldPaths } from '../../getFieldPaths.js'
 import { getExistingRowDoc } from '../beforeChange/getExistingRowDoc.js'
@@ -358,7 +359,13 @@ export const promise = async <T>({
           )
 
       if (!accessResult) {
-        delete siblingData[field.name!]
+        // A restore skips the fallback below, so a field the user may not update keeps its
+        // current value here instead of taking the value stored in the restored version.
+        if (req.context?.isRestoringVersion && typeof siblingDoc[field.name] !== 'undefined') {
+          siblingData[field.name] = deepCopyObjectSimple(siblingDoc[field.name])
+        } else {
+          delete siblingData[field.name!]
+        }
       }
     }
 

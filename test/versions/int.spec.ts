@@ -4712,6 +4712,39 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(restored._status).toBe('draft')
       })
 
+      test('should keep the current value of a field the user may not update when restoring', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: restoreAccessCollectionSlug,
+          data: { createOnly: 'first', title: 'first' },
+          overrideAccess: true,
+        })
+        createdCollectionDocIDs.push(doc.id)
+
+        const firstVersionID = await findCollectionVersionByStatus(payload, doc.id, 'draft')
+
+        // A write that skips access control changes the field the user may not update.
+        await payload.update({
+          id: doc.id,
+          collection: restoreAccessCollectionSlug,
+          data: { createOnly: 'second', title: 'second' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        const restored = await payload.restoreVersion({
+          id: firstVersionID,
+          collection: restoreAccessCollectionSlug,
+          context: { restoreAccessMode: 'allow' },
+          overrideAccess: false,
+          user,
+        })
+
+        expect(restored.title).toBe('first')
+        expect(restored.createOnly).toBe('second')
+      })
+
       test('should deny restoring a draft version when update access denies unpublishing', async ({
         payload,
       }) => {
