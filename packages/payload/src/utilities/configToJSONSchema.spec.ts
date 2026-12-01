@@ -1,4 +1,5 @@
 import type { JSONSchema4 } from 'json-schema'
+import { compile } from 'json-schema-to-typescript'
 import { describe, it, expect } from 'vitest'
 
 import type { Config } from '../config/types.js'
@@ -8,6 +9,22 @@ import { configToJSONSchema, entityToStandaloneJSONSchema } from './configToJSON
 import type { Block, BlocksField, RichTextField } from '../fields/config/types.js'
 
 describe('configToJSONSchema', () => {
+  it('should generate never for empty supported timezones', async () => {
+    const config = sanitizeConfig({
+      admin: {
+        timezones: {
+          defaultTimezone: 'Europe/London',
+          supportedTimezones: [],
+        },
+      },
+      collections: [],
+    } as Config)
+    const { jsonSchema } = configToJSONSchema(config, 'text')
+    const types = await compile(jsonSchema, 'Config', { unreachableDefinitions: true })
+
+    expect(types).toContain('export type SupportedTimezones = never;')
+  })
+
   it('should handle optional arrays with required fields', () => {
     // @ts-expect-error
     const config: Config = {
@@ -27,6 +44,7 @@ describe('configToJSONSchema', () => {
               ],
             },
           ],
+          authorship: false,
           timestamps: false,
           versions: false,
         },
@@ -85,6 +103,7 @@ describe('configToJSONSchema', () => {
             { name: 'author', type: 'relationship', relationTo: 'authors' },
             { name: 'categories', type: 'relationship', hasMany: true, relationTo: 'categories' },
           ],
+          authorship: false,
         },
       ],
       typescript: { generateInputTypes: true },
@@ -231,6 +250,36 @@ describe('configToJSONSchema', () => {
     })
   })
 
+  it('should share one definition, titled after it, for json fields with the same interfaceName', () => {
+    const jsonField = {
+      name: 'settings',
+      type: 'json',
+      interfaceName: 'SharedSettings',
+      jsonSchema: {
+        fileMatch: ['a://b'],
+        schema: { type: 'object', title: 'Settings' },
+        uri: 'a://b',
+      },
+    } as const
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'posts', fields: [jsonField] },
+        { slug: 'pages', fields: [jsonField] },
+      ],
+    }
+
+    const { jsonSchema: schema } = configToJSONSchema(sanitizeConfig(config), 'text')
+
+    // json-schema-to-typescript names a type after its `title`, ahead of its $defs key.
+    expect(schema?.$defs?.SharedSettings).toStrictEqual({ type: 'object', title: 'SharedSettings' })
+    for (const slug of ['posts', 'pages']) {
+      expect((schema?.$defs?.[slug] as JSONSchema4).properties!.settings).toStrictEqual({
+        $ref: '#/$defs/SharedSettings',
+      })
+    }
+  })
+
   it('passes the variant to field-level jsonSchema transforms', () => {
     // @ts-expect-error partial config
     const config: Config = {
@@ -306,6 +355,7 @@ describe('configToJSONSchema', () => {
               ],
             },
           ],
+          authorship: false,
           timestamps: false,
           versions: false,
         },
@@ -466,6 +516,7 @@ describe('configToJSONSchema', () => {
               ],
             },
           ],
+          authorship: false,
           timestamps: false,
           versions: false,
         },
@@ -542,6 +593,7 @@ describe('configToJSONSchema', () => {
               },
             },
           ],
+          authorship: false,
           timestamps: false,
           versions: false,
         },
@@ -599,6 +651,7 @@ describe('configToJSONSchema', () => {
               blocks: [sharedBlock],
             },
           ],
+          authorship: false,
           timestamps: false,
           versions: false,
         },

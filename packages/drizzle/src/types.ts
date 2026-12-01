@@ -24,6 +24,7 @@ import type {
   BaseDatabaseAdapter,
   FlattenedField,
   MigrationData,
+  Operator,
   Payload,
   PayloadRequest,
 } from 'payload'
@@ -37,7 +38,7 @@ import type { DrizzleSnapshotJSON } from 'drizzle-kit/api'
 import type { SQLiteRaw } from 'drizzle-orm/sqlite-core/query-builders/raw'
 import type { QueryResult } from 'pg'
 
-import type { Operators } from './queries/operatorMap.js'
+import type { DrizzleResolvedOperator, Operators } from './queries/operatorMap.js'
 
 export type PostgresDB = NodePgDatabase<Record<string, unknown>>
 
@@ -121,7 +122,7 @@ export type Insert = (args: {
   values: Record<string, unknown> | Record<string, unknown>[]
 }) => Promise<Record<string, unknown>[]>
 
-export type RequireDrizzleKit = () => {
+export type RequireDrizzleKit = () => Promise<{
   generateDrizzleJson: (
     args: Record<string, unknown>,
   ) => DrizzleSnapshotJSON | Promise<DrizzleSnapshotJSON>
@@ -134,7 +135,7 @@ export type RequireDrizzleKit = () => {
     extensionsFilter?: string[],
   ) => Promise<{ apply; hasDataLoss; warnings }>
   upSnapshot?: (snapshot: Record<string, unknown>) => DrizzleSnapshotJSON
-}
+}>
 
 export type Migration = {
   down: ({
@@ -194,6 +195,8 @@ export type RawTable = {
   indexes?: Record<string, RawIndex>
   name: string
 }
+
+export type RawTableKind = 'companion' | 'field' | 'root'
 
 /**
  * Abstract SQL foreign key that later gets converted by database specific implementation to Drizzle
@@ -347,8 +350,7 @@ export interface BaseBlocksToJsonEntityToMigrate {
   originalData: Record<string, any>
 }
 
-export interface CollectionOrVersionBlocksToJsonEntityToMigrate
-  extends BaseBlocksToJsonEntityToMigrate {
+export interface CollectionOrVersionBlocksToJsonEntityToMigrate extends BaseBlocksToJsonEntityToMigrate {
   id: number | string
   slug: string
   type: 'collection' | 'collectionVersion' | 'globalVersion'
@@ -382,6 +384,60 @@ export interface BlocksToJsonMigrator {
   ): Promise<void>
   setTempFolder(tempFolderPath: string): void
   updatePayloadConfigFile(): Promise<void>
+}
+
+/**
+ * The information passed to a query-operator handler for one user-facing leaf comparison.
+ */
+export type DrizzleOperatorHandlerContext = {
+  adapter: DrizzleAdapter
+  column: Column | SQL
+  field: FlattenedField
+  locale?: string
+  /** The operator supplied by the Payload query, before any adapter conversions. */
+  originalOperator: Operator
+  path: string
+  /** The operator actually sent to the database after Payload's existing conversions. */
+  resolvedOperator: DrizzleResolvedOperator
+  storage: 'column'
+  value: unknown
+}
+
+/**
+ * Transforms the column and/or value of a matching operator before the default (or replacement)
+ * comparison runs. Multiple matching transform handlers compose in configuration order.
+ */
+export type DrizzleOperandTransformHandler = {
+  build?: never
+  /** Restricts the handler to these Payload field types. Omit to match every field type. */
+  fieldTypes?: FlattenedField['type'][]
+  name: string
+  operators: DrizzleResolvedOperator[]
+  transformOperands: (context: DrizzleOperatorHandlerContext) => {
+    column: Column | SQL
+    value: unknown
+  }
+}
+
+/**
+ * Replaces the default comparison for a matching operator entirely. Runs after every matching
+ * `transformOperands` handler has already run.
+ */
+export type DrizzleOperatorReplacementHandler = {
+  build: (context: DrizzleOperatorHandlerContext) => SQL
+  /** Restricts the handler to these Payload field types. Omit to match every field type. */
+  fieldTypes?: FlattenedField['type'][]
+  name: string
+  operators: DrizzleResolvedOperator[]
+  transformOperands?: never
+}
+
+export type DrizzleOperatorHandler =
+  | DrizzleOperandTransformHandler
+  | DrizzleOperatorReplacementHandler
+
+export type DrizzleQueryConfig = {
+  operatorHandlers?: DrizzleOperatorHandler[]
 }
 
 export interface DrizzleAdapter extends BaseDatabaseAdapter {
@@ -419,6 +475,7 @@ export interface DrizzleAdapter extends BaseDatabaseAdapter {
   limitedBoundParameters?: boolean
   localesSuffix?: string
   logger: DrizzleConfig['logger']
+  operatorHandlers: DrizzleOperatorHandler[]
   operators: Operators
   /**
    * When read replicas are configured, holds the unwrapped primary drizzle instance
@@ -428,6 +485,13 @@ export interface DrizzleAdapter extends BaseDatabaseAdapter {
   primaryDrizzle?: PostgresDB
   push: boolean
   rawRelations: Record<string, Record<string, RawRelation>>
+  /**
+   * What each table in `rawTables` was built for while the schema is built: a collection or global
+   * (`root`), an array, block or `hasMany` select field (`field`), or a `_rels`, `_texts`,
+   * `_numbers` or `_locales` table of its parent (`companion`).
+   * @internal
+   */
+  rawTableKinds?: Map<string, RawTableKind>
   rawTables: Record<string, RawTable>
   /**
    * How long (ms) after a write to route reads to the primary instead of a
@@ -452,6 +516,26 @@ export interface DrizzleAdapter extends BaseDatabaseAdapter {
       resolve: () => Promise<void>
     }
   }
+  /**
+   * Table names used by two tables when neither is a companion table, such as two arrays whose
+   * names convert to the same snake_case name. The later table replaces the earlier one, as it
+   * always has, and Payload warns about these names.
+   * @internal
+   */
+  sharedTableNames?: Set<string>
+  /**
+   * Array and `hasMany` select table names that turned out to equal a companion table of their
+   * parent (`_rels`, `_texts`, `_numbers`, `_locales`) while the schema was built. The schema is
+   * then built again with the names from `subTableNameReplacements`, until no new clashes are found.
+   * @internal
+   */
+  subTableNameClashes?: Set<string>
+  /**
+   * Maps each name in `subTableNameClashes` to a name no other table uses or starts with.
+   * Kept across builds; `createTableName` uses it on every build after the first.
+   * @internal
+   */
+  subTableNameReplacements?: Map<string, string>
   tableNameMap: Map<string, string>
   tables: Record<string, any>
   transactionOptions: unknown

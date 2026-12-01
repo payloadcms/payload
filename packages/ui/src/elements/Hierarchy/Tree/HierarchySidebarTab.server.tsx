@@ -2,7 +2,7 @@ import type { SidebarTabServerProps, Where } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import { DEFAULT_HIERARCHY_TREE_LIMIT, getInitialTreeData } from 'payload'
-import { PREFERENCE_KEYS } from 'payload/shared'
+import { HIERARCHY_CONTENTS_FIELD, PREFERENCE_KEYS } from 'payload/shared'
 import React from 'react'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary
@@ -130,6 +130,7 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
             id: currentNodeId,
             collection: hierarchyCollectionSlug,
             depth: 0,
+            joins: { [HIERARCHY_CONTENTS_FIELD]: false },
             overrideAccess: false,
             user,
           })

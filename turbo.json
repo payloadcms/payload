@@ -1,5 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "agentGuidance": false,
   "tasks": {
     "clean": {
       "cache": false,
@@ -23,11 +24,35 @@
     "dev": {
       "cache": false
     },
-    "lint": {
-      "cache": false
+    "create-payload-app#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tools/upgrade/**",
+        "$TURBO_ROOT$/tools/releaser/src/lib/publishList.ts",
+        "$TURBO_ROOT$/packages/*/package.json"
+      ],
+      "outputs": ["dist/**", "src/upgrade-shared/**"]
     },
-    "lint:fix": {
-      "cache": false
+    "create-payload-app#build:debug": {
+      "dependsOn": ["^build:debug"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tools/upgrade/**",
+        "$TURBO_ROOT$/tools/releaser/src/lib/publishList.ts",
+        "$TURBO_ROOT$/packages/*/package.json"
+      ],
+      "outputs": ["dist/**", "src/upgrade-shared/**"]
+    },
+    "@payloadcms/codemod#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tools/upgrade/**",
+        "$TURBO_ROOT$/tools/releaser/src/lib/publishList.ts",
+        "$TURBO_ROOT$/packages/*/package.json"
+      ],
+      "outputs": ["dist/**", "src/upgrade-shared/**"]
     }
   }
 }
