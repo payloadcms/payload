@@ -332,9 +332,9 @@ const resolveWherePath = ({
   let column: Column | SQL = sql`null`
 
   if (fieldContext) {
-    const columnName = shouldUseVersionTable
-      ? `version_${pathPlan.columnPath}`
-      : pathPlan.columnPath
+    const columnName =
+      fieldContext.columnPath ??
+      (shouldUseVersionTable ? `version_${pathPlan.columnPath}` : pathPlan.columnPath)
 
     if (fieldContext.isLocalized) {
       column = adapter.tables[`${getTableName(table)}${adapter.localesSuffix}`][columnName]
@@ -377,7 +377,7 @@ const getHasManySelectExpression = ({
     .join('_')
   const valuesTableName = adapter.tableNameMap.get(
     shouldUseVersionTable
-      ? `${getTableName(table)}_version_${selectTablePath}`
+      ? `_${toSnakeCase(collection)}${adapter.versionsSuffix}_version_${selectTablePath}`
       : `${toSnakeCase(collection)}_${selectTablePath}`,
   )
 
