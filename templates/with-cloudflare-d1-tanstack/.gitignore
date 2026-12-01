@@ -27,16 +27,14 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# local env files
-.env*.local
+# local env files, including wrangler's per-environment ones like .env.staging
+.env*
 
 # vercel
 .vercel
 
 # TypeScript
 *.tsbuildinfo
-
-.env
 
 /media
 
