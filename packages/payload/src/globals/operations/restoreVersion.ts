@@ -238,6 +238,7 @@ export const restoreVersionOperation = async <T extends JsonObject = any>(
       context: req.context,
       data: result,
       doc: result,
+      draft: Boolean(draft),
       global: globalConfig,
       operation: 'update',
       previousDoc,

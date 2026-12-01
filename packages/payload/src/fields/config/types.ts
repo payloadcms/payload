@@ -196,6 +196,7 @@ export type FieldHookArgs<TData extends TypeWithID = any, TValue = any, TSibling
    * Only available in the `afterRead` hook.
    */
   depth?: number
+  /** For write hooks, whether this operation saves a draft version. In afterRead, whether draft data was requested. */
   draft?: boolean
   /** The field which the hook is running against. */
   field: FieldAffectingData

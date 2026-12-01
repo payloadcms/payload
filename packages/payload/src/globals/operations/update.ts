@@ -284,6 +284,7 @@ export const updateOperation = async <
       data,
       doc: originalDoc,
       docForHooks: publicationFieldPolicyDoc,
+      draft: isSavingDraft,
       global: globalConfig,
       onFieldAccess: ({ accessResult, path }) => {
         if (path === '_status') {
@@ -354,6 +355,7 @@ export const updateOperation = async <
       data,
       doc: publicationHookDoc,
       docWithLocales: globalJSON,
+      draft: isSavingDraft,
       fieldsToValidate: submittedTopLevelFieldNames,
       global: globalConfig,
       operation: 'update',
@@ -614,6 +616,7 @@ export const updateOperation = async <
       context: req.context,
       data,
       doc: result,
+      draft: isSavingDraft,
       global: globalConfig,
       operation: 'update',
       previousDoc: originalDoc,
