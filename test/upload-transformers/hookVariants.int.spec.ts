@@ -39,6 +39,11 @@ const readStoredText = (filename?: null | string): string =>
 
 const countStamps = (text: string): number => text.split(svgStamp).length - 1
 
+// D1 allows 100 bound parameters per query, and an update of this collection binds every column twice
+const replaceTestOptions: Parameters<typeof test.options>[1] = {
+  db: (adapter) => adapter !== 'd1',
+}
+
 test.suite('Upload variants hook', { config: './config.ts' }, () => {
   test.afterEach(() => {
     resetHookVariantRecords()
@@ -177,110 +182,118 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     expect(doc.variants?.card).toMatchObject({ filename: null, url: null })
   })
 
-  test('should not keep an old variant when an image is replaced by a video', async ({
-    payload,
-  }) => {
-    const image = await payload.create({
-      collection: hookVariantMediaSlug,
-      data: {},
-      file: await getFileByPath(imagePath),
-      overrideAccess: true,
-    })
+  test.options(
+    'should not keep an old variant when an image is replaced by a video',
+    replaceTestOptions,
+    async ({ payload }) => {
+      const image = await payload.create({
+        collection: hookVariantMediaSlug,
+        data: {},
+        file: await getFileByPath(imagePath),
+        overrideAccess: true,
+      })
 
-    expect(image.variants?.card?.filename).toEqual(expect.any(String))
+      expect(image.variants?.card?.filename).toEqual(expect.any(String))
 
-    const video = await payload.update({
-      id: image.id,
-      collection: hookVariantMediaSlug,
-      data: {},
-      file: await getFileByPath(videoPath),
-      overrideAccess: true,
-    })
+      const video = await payload.update({
+        id: image.id,
+        collection: hookVariantMediaSlug,
+        data: {},
+        file: await getFileByPath(videoPath),
+        overrideAccess: true,
+      })
 
-    expect(video.variants?.card).toMatchObject({ filename: null, url: null })
-  })
+      expect(video.variants?.card).toMatchObject({ filename: null, url: null })
+    },
+  )
 
-  test('should not keep an old hook variant when a video is replaced by an image', async ({
-    payload,
-  }) => {
-    const video = await payload.create({
-      collection: hookVariantMediaSlug,
-      data: {},
-      file: await getFileByPath(videoPath),
-      overrideAccess: true,
-    })
+  test.options(
+    'should not keep an old hook variant when a video is replaced by an image',
+    replaceTestOptions,
+    async ({ payload }) => {
+      const video = await payload.create({
+        collection: hookVariantMediaSlug,
+        data: {},
+        file: await getFileByPath(videoPath),
+        overrideAccess: true,
+      })
 
-    expect(video.variants?.blurhash?.filename).toEqual(expect.any(String))
+      expect(video.variants?.blurhash?.filename).toEqual(expect.any(String))
 
-    const image = await payload.update({
-      id: video.id,
-      collection: hookVariantMediaSlug,
-      data: {},
-      file: await getFileByPath(imagePath),
-      overrideAccess: true,
-    })
+      const image = await payload.update({
+        id: video.id,
+        collection: hookVariantMediaSlug,
+        data: {},
+        file: await getFileByPath(imagePath),
+        overrideAccess: true,
+      })
 
-    expect(image.variants).toMatchObject({
-      blurhash: { filename: null, height: null, mimeType: null, url: null, width: null },
-      card: { height: 300, mimeType: 'image/png', width: 300 },
-      thumbnail: { height: 100, mimeType: 'image/png', width: 100 },
-    })
-  })
+      expect(image.variants).toMatchObject({
+        blurhash: { filename: null, height: null, mimeType: null, url: null, width: null },
+        card: { height: 300, mimeType: 'image/png', width: 300 },
+        thumbnail: { height: 100, mimeType: 'image/png', width: 100 },
+      })
+    },
+  )
 
-  test('should not keep old variants when no hook owner can transform the new video', async ({
-    payload,
-  }) => {
-    const image = await payload.create({
-      collection: hookVariantMediaSlug,
-      data: {},
-      file: await getFileByPath(imagePath),
-      overrideAccess: true,
-    })
+  test.options(
+    'should not keep old variants when no hook owner can transform the new video',
+    replaceTestOptions,
+    async ({ payload }) => {
+      const image = await payload.create({
+        collection: hookVariantMediaSlug,
+        data: {},
+        file: await getFileByPath(imagePath),
+        overrideAccess: true,
+      })
 
-    expect(image.variants?.thumbnail?.filename).toEqual(expect.any(String))
+      expect(image.variants?.thumbnail?.filename).toEqual(expect.any(String))
 
-    const video = await payload.update({
-      id: image.id,
-      collection: hookVariantMediaSlug,
-      data: { blurBehaviour: 'ineligible', posterBehaviour: 'ineligible' },
-      file: await getFileByPath(videoPath),
-      overrideAccess: true,
-    })
+      const video = await payload.update({
+        id: image.id,
+        collection: hookVariantMediaSlug,
+        data: { blurBehaviour: 'ineligible', posterBehaviour: 'ineligible' },
+        file: await getFileByPath(videoPath),
+        overrideAccess: true,
+      })
 
-    expect(video.variants).toMatchObject({
-      blurhash: { filename: null, url: null },
-      card: { filename: null, url: null },
-      thumbnail: { filename: null, url: null },
-    })
-  })
+      expect(video.variants).toMatchObject({
+        blurhash: { filename: null, url: null },
+        card: { filename: null, url: null },
+        thumbnail: { filename: null, url: null },
+      })
+    },
+  )
 
-  test('should not keep old variants when an image is replaced by a WebM that no owner can transform', async ({
-    payload,
-  }) => {
-    const image = await payload.create({
-      collection: hookVariantMediaSlug,
-      data: {},
-      file: await getFileByPath(imagePath),
-      overrideAccess: true,
-    })
+  test.options(
+    'should not keep old variants when an image is replaced by a WebM that no owner can transform',
+    replaceTestOptions,
+    async ({ payload }) => {
+      const image = await payload.create({
+        collection: hookVariantMediaSlug,
+        data: {},
+        file: await getFileByPath(imagePath),
+        overrideAccess: true,
+      })
 
-    expect(image.variants?.thumbnail?.filename).toEqual(expect.any(String))
+      expect(image.variants?.thumbnail?.filename).toEqual(expect.any(String))
 
-    const webm = await payload.update({
-      id: image.id,
-      collection: hookVariantMediaSlug,
-      data: { blurBehaviour: 'ineligible', posterBehaviour: 'ineligible' },
-      file: await getFileByPath(webmPath),
-      overrideAccess: true,
-    })
+      const webm = await payload.update({
+        id: image.id,
+        collection: hookVariantMediaSlug,
+        data: { blurBehaviour: 'ineligible', posterBehaviour: 'ineligible' },
+        file: await getFileByPath(webmPath),
+        overrideAccess: true,
+      })
 
-    expect(webm.mimeType).toBe('video/webm')
-    expect(webm.variants).toMatchObject({
-      blurhash: { filename: null, url: null },
-      card: { filename: null, url: null },
-      thumbnail: { filename: null, url: null },
-    })
-  })
+      expect(webm.mimeType).toBe('video/webm')
+      expect(webm.variants).toMatchObject({
+        blurhash: { filename: null, url: null },
+        card: { filename: null, url: null },
+        thumbnail: { filename: null, url: null },
+      })
+    },
+  )
 
   test('should keep Sharp as the owner for images on the same collection', async ({ payload }) => {
     const doc = await payload.create({
