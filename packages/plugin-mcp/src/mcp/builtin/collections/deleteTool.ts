@@ -23,7 +23,7 @@ export const deleteDocumentsTool = defineCollectionTool({
   const payload = req.payload
   const logger = getLogger({ payload })
 
-  const { id, depth, fallbackLocale, locale, trash, where } = input
+  const { id, depth, fallbackLocale, locale, overrideLock, trash, where } = input
 
   logger.info(
     `Deleting document from collection: ${slug}${id ? ` with ID: ${id}` : ' with where clause'}${locale ? `, locale: ${locale}` : ''}`,
@@ -36,6 +36,7 @@ export const deleteDocumentsTool = defineCollectionTool({
         collection: slug,
         depth,
         overrideAccess: authorizedMCP.overrideAccess,
+        overrideLock,
         req,
         trash,
         ...(locale && { locale }),
@@ -63,6 +64,7 @@ export const deleteDocumentsTool = defineCollectionTool({
       collection: slug,
       depth,
       overrideAccess: authorizedMCP.overrideAccess,
+      overrideLock,
       req,
       trash,
       where,
