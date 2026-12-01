@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SelectionWithPath } from '../Modal/types.js'
 
 import { useForm, useFormFields } from '../../../forms/Form/context.js'
+import { useAuth } from '../../../providers/Auth/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentInfo } from '../../../providers/DocumentInfo/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
@@ -40,9 +41,45 @@ export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
 }) => {
   const { i18n, t } = useTranslation()
   const { config, getEntityConfig } = useConfig()
-  const { id: documentId, collectionSlug: documentCollectionSlug } = useDocumentInfo()
+  const {
+    id: documentId,
+    collectionSlug: documentCollectionSlug,
+    currentEditor,
+    docPermissions,
+    documentIsLocked,
+    hasSavePermission,
+  } = useDocumentInfo()
+  const { permissions, user } = useAuth()
   const { disabled: formDisabled, setModified } = useForm()
-  const readOnly = readOnlyFromProps || formDisabled
+
+  const isLockedByAnotherUser = Boolean(
+    documentIsLocked &&
+    currentEditor &&
+    (typeof currentEditor === 'object'
+      ? currentEditor.id !== user?.id
+      : currentEditor !== user?.id),
+  )
+
+  const fieldsPermissions =
+    docPermissions?.fields ??
+    (documentCollectionSlug
+      ? permissions?.collections?.[documentCollectionSlug]?.fields
+      : undefined)
+  const fieldPermissions =
+    fieldsPermissions === true ? true : fieldName ? fieldsPermissions?.[fieldName] : undefined
+  const hasFieldUpdatePermission =
+    fieldsPermissions === undefined
+      ? true
+      : fieldPermissions === true ||
+        (typeof fieldPermissions === 'object' && Boolean(fieldPermissions?.update))
+
+  const readOnly = Boolean(
+    readOnlyFromProps ||
+    formDisabled ||
+    hasSavePermission === false ||
+    hasFieldUpdatePermission === false ||
+    isLockedByAnotherUser,
+  )
   const dispatchField = useFormFields(([_, dispatch]) => dispatch)
 
   const currentFieldValue = useFormFields(([fields]) => (fields && fields?.[fieldName]) || null)
@@ -161,6 +198,10 @@ export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
       closeModal: () => void
       selections: Map<number | string, SelectionWithPath>
     }) => {
+      if (readOnly) {
+        closeModal()
+        return
+      }
       const ids = Array.from(selections.keys())
       const newValue = hasMany ? ids : (ids[0] ?? null)
 
@@ -174,7 +215,7 @@ export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
       }
       closeModal()
     },
-    [currentFieldValue?.value, dispatchField, fieldName, hasMany, setModified],
+    [currentFieldValue?.value, dispatchField, fieldName, hasMany, readOnly, setModified],
   )
 
   const handleClick = useCallback(() => {
@@ -191,13 +232,16 @@ export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
     hierarchyCollectionSlug
 
   const handleRemove = useCallback(() => {
+    if (readOnly) {
+      return
+    }
     dispatchField({
       type: 'UPDATE',
       path: fieldName,
       value: null,
     })
     setModified(true)
-  }, [dispatchField, fieldName, setModified])
+  }, [dispatchField, fieldName, readOnly, setModified])
 
   const goTo = useMemo(
     () =>
@@ -230,16 +274,17 @@ export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
     <>
       <HierarchyActionsMenu
         goTo={goTo}
-        hasActions={hasSingleSelection && !readOnly}
+        hasActions={hasSingleSelection}
         hierarchyLabel={hierarchyLabel}
         onMove={openModal}
         onRemove={handleRemove}
+        readOnly={readOnly}
         renderTrigger={(triggerProps) => (
           <Button
             aria-label={`${t('hierarchy:folderLocation')}: ${label}`}
             buttonStyle="secondary"
             className={buttonClassName}
-            disabled={readOnly}
+            disabled={triggerProps ? false : readOnly}
             extraButtonProps={triggerProps?.extraButtonProps}
             icon={SmallIcon ?? Icon}
             iconPosition="left"

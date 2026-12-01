@@ -2,6 +2,7 @@
 import type { DefaultCellComponentProps, RelationshipFieldClient } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
+import { parseErrorResponse } from 'payload/shared'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -10,6 +11,7 @@ import type { SelectionWithPath } from '../../../../Hierarchy/Modal/types.js'
 import { useIntersect } from '../../../../../hooks/useIntersect.js'
 import { FolderIcon } from '../../../../../icons/Folder/index.js'
 import { TagIcon } from '../../../../../icons/Tag/index.js'
+import { useAuth } from '../../../../../providers/Auth/index.js'
 import { useConfig } from '../../../../../providers/Config/index.js'
 import { useTranslation } from '../../../../../providers/Translation/index.js'
 import { canUseDOM } from '../../../../../utilities/canUseDOM.js'
@@ -36,17 +38,49 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
   customCellProps,
   field,
   rowData,
+  viewType,
 }) => {
   const relationTo = 'relationTo' in field ? field.relationTo : undefined
   const hasMany = field.hasMany ?? false
 
   const { config, getEntityConfig } = useConfig()
+  const { permissions, user } = useAuth()
   const [intersectionRef, entry] = useIntersect()
   const [values, setValues] = useState<Value[]>([])
   const { documents, getRelationships } = useListRelationships()
   const hasRequestedRef = useRef(false)
   const prevCellDataRef = useRef<typeof cellDataFromProps>(undefined)
   const { i18n, t } = useTranslation()
+
+  const collectionPermissions = collectionSlug
+    ? permissions?.collections?.[collectionSlug]
+    : undefined
+  const fieldsPermissions = collectionPermissions?.fields
+  const fieldPermissions = fieldsPermissions === true ? true : fieldsPermissions?.[field.name]
+  const hasFieldUpdatePermission =
+    fieldsPermissions === undefined
+      ? true
+      : fieldPermissions === true ||
+        (typeof fieldPermissions === 'object' && Boolean(fieldPermissions?.update))
+  const hasUpdatePermission =
+    collectionPermissions === undefined
+      ? true
+      : Boolean(collectionPermissions.update) && hasFieldUpdatePermission
+
+  const isLockedByAnotherUser = Boolean(
+    rowData?._isLocked &&
+    rowData?._userEditing &&
+    (typeof rowData._userEditing === 'object'
+      ? rowData._userEditing.id !== user?.id
+      : rowData._userEditing !== user?.id),
+  )
+
+  const isReadOnly = Boolean(
+    customCellProps?.readOnly ||
+    viewType === 'trash' ||
+    !hasUpdatePermission ||
+    isLockedByAnotherUser,
+  )
 
   const isAboveViewport = canUseDOM ? entry?.boundingClientRect?.top < window.innerHeight : false
 
@@ -123,13 +157,16 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
   const shouldOpenAfterMountRef = useRef(false)
 
   const handleOpenModal = useCallback(() => {
+    if (isReadOnly) {
+      return
+    }
     if (hasMountedModal) {
       openModal()
       return
     }
     shouldOpenAfterMountRef.current = true
     setHasMountedModal(true)
-  }, [hasMountedModal, openModal])
+  }, [hasMountedModal, isReadOnly, openModal])
 
   // Open the modal once it has mounted (state update from handleOpenModal).
   useEffect(() => {
@@ -180,7 +217,7 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
   const initialSelections = useMemo(() => values.map(({ value }) => value), [values])
 
   const saveIds = useCallback(
-    async (selectedIds: (number | string)[]) => {
+    async (selectedIds: (number | string)[], destinationTitle?: string) => {
       try {
         const response = await fetch(
           `${config.serverURL}${config.routes.api}/${collectionSlug}/${rowData.id}`,
@@ -198,13 +235,24 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
 
         if (!response.ok) {
           const responseData = await response.json().catch(() => null)
+          const { fieldErrors, message, nonFieldErrors } = parseErrorResponse({
+            body: responseData,
+          })
+          const allErrors = [...fieldErrors, ...nonFieldErrors]
           const errorMessage =
-            responseData?.errors?.[0]?.message ||
-            responseData?.error ||
-            responseData?.message ||
-            t('error:unknown')
+            fieldErrors[0]?.message || nonFieldErrors[0]?.message || message || t('error:unknown')
 
-          toast.error(errorMessage)
+          if (allErrors.length > 1) {
+            toast.error(message || t('error:unknown'), {
+              description: allErrors
+                .map((error) => error.message)
+                .filter(Boolean)
+                .join('\n'),
+            })
+          } else {
+            toast.error(errorMessage)
+          }
+
           return false
         }
 
@@ -221,6 +269,30 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
             getRelationships(newValues)
           }
         }
+
+        const relatedCollection = getEntityConfig({ collectionSlug })
+        const docTitle = formatDocTitle({
+          collectionConfig: relatedCollection,
+          data: rowData?.id !== undefined ? (rowData as { id: number | string }) : null,
+          dateFormat: config.admin.dateFormat,
+          fallback: `${t('general:untitled')} - ID: ${rowData.id}`,
+          i18n,
+        })
+
+        if (selectedIds.length === 0) {
+          toast.success(
+            t('hierarchy:itemsMovedToRoot', {
+              title: docTitle,
+            }),
+          )
+        } else if (destinationTitle) {
+          toast.success(
+            t('hierarchy:itemsMovedTo', {
+              destination: destinationTitle,
+              title: docTitle,
+            }),
+          )
+        }
       } catch {
         toast.error(t('error:unknown'))
         return false
@@ -228,7 +300,18 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
 
       return true
     },
-    [collectionSlug, config, field.name, hasMany, rowData, relationTo, getRelationships, t],
+    [
+      collectionSlug,
+      config,
+      field.name,
+      getEntityConfig,
+      hasMany,
+      i18n,
+      relationTo,
+      rowData,
+      getRelationships,
+      t,
+    ],
   )
 
   const handleSave = useCallback(
@@ -239,7 +322,12 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
       closeModal: () => void
       selections: Map<number | string, SelectionWithPath>
     }) => {
-      if (await saveIds(Array.from(selections.keys()))) {
+      const firstSelection = selections.values().next().value
+      const destinationTitle =
+        firstSelection?.path?.[firstSelection.path.length - 1]?.title ||
+        (firstSelection?.id !== undefined ? String(firstSelection.id) : undefined)
+
+      if (await saveIds(Array.from(selections.keys()), destinationTitle)) {
         closeModal()
       }
     },
@@ -309,11 +397,15 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
         hierarchyLabel={hierarchyLabel}
         onMove={handleOpenModal}
         onRemove={handleRemove}
+        readOnly={isReadOnly}
         renderTrigger={(triggerProps) => (
           <Button
             aria-label={triggerProps ? label : undefined}
             buttonStyle="secondary"
-            className={`${baseClass}__button`}
+            className={[`${baseClass}__button`, isReadOnly && `${baseClass}__button--read-only`]
+              .filter(Boolean)
+              .join(' ')}
+            disabled={triggerProps ? false : isReadOnly}
             extraButtonProps={triggerProps?.extraButtonProps}
             icon={displayIcon}
             iconPosition="left"

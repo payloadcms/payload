@@ -715,6 +715,24 @@ test.describe('Hierarchy Sidebar', () => {
         }
       })
     }
+
+    test('should disable the folder button in the document header when the folder cannot be updated', async () => {
+      const folder = await payload.create({
+        collection: 'folders',
+        data: { name: `Locked Folder Header Test ${Date.now()}`, isLocked: true },
+        overrideAccess: true,
+      })
+      const foldersURL = new AdminUrlUtil(serverURL, 'folders')
+
+      try {
+        await page.goto(foldersURL.edit(String(folder.id)))
+        const hierarchyButton = page.locator('.hierarchy-button')
+        await expect(hierarchyButton).toBeVisible()
+        await expect(hierarchyButton).toBeDisabled()
+      } finally {
+        await payload.delete({ id: folder.id, collection: 'folders', overrideAccess: true })
+      }
+    })
   })
 
   test.describe('Selection State', () => {
@@ -2098,6 +2116,28 @@ test.describe('Hierarchy Sidebar', () => {
       await expect(page.getByText('Move rejected')).toBeVisible()
       await expect(modal).toBeVisible()
       await page.unroute(`**/api/products/${product.id}`)
+    })
+
+    test('should show success toast and update cell when list-cell move succeeds', async () => {
+      await page.goto(productsURL.list)
+
+      const productRow = page.locator('tr', { hasText: 'List Cell Product' })
+      const cellButton = productRow.locator('.hierarchy-cell__button')
+
+      await cellButton.click()
+
+      const modal = page.locator('.hierarchy-modal')
+      const productsDestination = modal.getByRole('checkbox', {
+        name: 'Products Only',
+        exact: true,
+      })
+
+      await productsDestination.click()
+      await modal.getByRole('button', { name: 'Confirm' }).click()
+
+      await expect(modal).toBeHidden()
+      await expect(page.locator('.payload-toast-container')).toContainText('moved to')
+      await expect(cellButton).toHaveText(productsOnlyFolderName)
     })
   })
 })

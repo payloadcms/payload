@@ -17,6 +17,11 @@
     }
   }
 
+  .hierarchy-cell__button--read-only {
+    cursor: default;
+    color: var(--color-text-disabled);
+  }
+
   .hierarchy-cell__truncate {
     display: block;
     max-inline-size: calc(var(--spacer-6) * 4);

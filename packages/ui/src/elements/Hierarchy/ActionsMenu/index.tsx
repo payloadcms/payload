@@ -36,6 +36,7 @@ export type HierarchyActionsMenuProps = {
   onMove: () => void
   /** Return `false` when the remove failed, so focus stays where it is. */
   onRemove: () => boolean | Promise<boolean> | void
+  readOnly?: boolean
   renderTrigger: (triggerProps: HierarchyActionsMenuTriggerProps) => React.ReactNode
   /** Show icons next to the move and remove actions. */
   showActionIcons?: boolean
@@ -47,6 +48,7 @@ export const HierarchyActionsMenu: React.FC<HierarchyActionsMenuProps> = ({
   hierarchyLabel,
   onMove,
   onRemove,
+  readOnly = false,
   renderTrigger,
   showActionIcons = false,
 }) => {
@@ -68,36 +70,42 @@ export const HierarchyActionsMenu: React.FC<HierarchyActionsMenuProps> = ({
     }
   }, [onRemove])
 
+  const canShowActions = hasActions && (Boolean(goTo) || !readOnly)
+
   return (
     <div className={baseClass} ref={controlRef}>
-      {hasActions ? (
+      {canShowActions ? (
         <Popup
           caret={false}
           horizontalAlign="left"
           portalClassName={`${baseClass}__popup-content`}
           render={({ close }) => (
             <PopupList.MenuItem>
-              <PopupList.Button
-                icon={showActionIcons ? <ArrowIcon direction="right" /> : undefined}
-                onClick={() => {
-                  close()
-                  requestAnimationFrame(onMove)
-                }}
-              >
-                {t('hierarchy:moveTo')}
-              </PopupList.Button>
-              <PopupList.Button
-                icon={showActionIcons ? <XIcon /> : undefined}
-                onClick={() => {
-                  close()
-                  void handleRemove()
-                }}
-              >
-                {t('hierarchy:removeFrom', { label: hierarchyLabel })}
-              </PopupList.Button>
+              {!readOnly && (
+                <PopupList.Button
+                  icon={showActionIcons ? <ArrowIcon direction="right" /> : undefined}
+                  onClick={() => {
+                    close()
+                    requestAnimationFrame(onMove)
+                  }}
+                >
+                  {t('hierarchy:moveTo')}
+                </PopupList.Button>
+              )}
+              {!readOnly && (
+                <PopupList.Button
+                  icon={showActionIcons ? <XIcon /> : undefined}
+                  onClick={() => {
+                    close()
+                    void handleRemove()
+                  }}
+                >
+                  {t('hierarchy:removeFrom', { label: hierarchyLabel })}
+                </PopupList.Button>
+              )}
               {goTo ? (
                 <React.Fragment>
-                  <PopupList.Divider />
+                  {!readOnly && <PopupList.Divider />}
                   <PopupList.Button href={goTo.href} onClick={close}>
                     <span className={`${baseClass}__truncate`} title={goTo.name}>
                       {t('hierarchy:goTo', { name: goTo.name })}
