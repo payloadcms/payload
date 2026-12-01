@@ -703,6 +703,66 @@ test.suite('Lexical', { config: './config.ts' }, () => {
     })
   })
 
+  test('should store relative link addresses as typed', async ({ payload }) => {
+    const urls = ['/search?q=a+b', '/products/(sale)', '/page?campaign={{code}}', '#section']
+    const link = (url: string, index: number) => ({
+      type: 'link',
+      children: [
+        {
+          type: 'text',
+          detail: 0,
+          format: 0,
+          mode: 'normal',
+          style: '',
+          text: url,
+          version: 1,
+        },
+      ],
+      direction: 'ltr' as const,
+      // The editor gives every link an id; field hooks of link fields run on nodes that have one.
+      fields: { id: `6a1c2e3f4b5d6e7f8a9b0c1${index}`, linkType: 'custom', newTab: false, url },
+      format: '' as const,
+      indent: 0,
+      version: 3,
+    })
+
+    const doc = await payload.create({
+      collection: lexicalFieldsSlug,
+      data: {
+        lexicalWithBlocks: {
+          root: {
+            type: 'root',
+            children: [
+              {
+                type: 'paragraph',
+                children: urls.map(link),
+                direction: 'ltr',
+                format: '',
+                indent: 0,
+                version: 1,
+              },
+            ],
+            direction: 'ltr',
+            format: '',
+            indent: 0,
+            version: 1,
+          },
+        },
+        title: 'Relative links',
+      },
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    const paragraph = doc.lexicalWithBlocks.root.children[0] as {
+      children: { fields: { url: string } }[]
+    }
+
+    expect(paragraph.children.map(({ fields }) => fields.url)).toEqual(urls)
+
+    await payload.delete({ id: doc.id, collection: lexicalFieldsSlug, overrideAccess: true })
+  })
+
   test('ensure link nodes convert to markdown', async ({ payload }) => {
     const newLexicalDoc = await payload.create({
       collection: lexicalFieldsSlug,

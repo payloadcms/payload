@@ -101,3 +101,22 @@ export function validateUrl(url: string): boolean {
 
   return false
 }
+
+/**
+ * Whether a link address is relative to the current site: a path, a query or a fragment.
+ * Unlike `relativeOrAnchorRegExp` this accepts any characters a browser accepts there
+ * (`/search?q=a+b`, `/products/(sale)`, `/ä`), the same way `validateUrl` accepts any absolute URL
+ * the `URL` constructor parses. A protocol-relative address (`//host`) is not relative.
+ */
+export function isRelativeUrl(url: string): boolean {
+  if (!url || url.includes(' ') || url.startsWith('//') || !/^[/?#]/.test(url)) {
+    return false
+  }
+
+  try {
+    new URL(url, 'https://example.com')
+    return true
+  } catch {
+    return false
+  }
+}
