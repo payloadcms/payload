@@ -638,6 +638,8 @@ export const arTranslations: DefaultTranslationsObject = {
     cropBottom: 'مقبض الاقتصاص السفلي',
     cropBottomLeft: 'مقبض الاقتصاص السفلي الأيسر',
     cropBottomRight: 'مقبض الاقتصاص السفلي الأيمن',
+    cropLargerThanImage:
+      'منطقة القص أكبر من الصورة. منطقة القص {{cropWidth}} × {{cropHeight}} بكسل، والصورة {{imageWidth}} × {{imageHeight}} بكسل.',
     cropLeft: 'مقبض الاقتصاص الأيسر',
     cropRight: 'مقبض الاقتصاص الأيمن',
     cropToolDescription: 'اسحب الزوايا المحددة للمنطقة، رسم منطقة جديدة أو قم بضبط القيم أدناه.',
@@ -674,6 +676,16 @@ export const arTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'حدد النقطة البؤرية',
     sizes: 'الاحجام',
     sizesFor: 'أحجام لـ {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. يبني {{owners}} متغيرات {{mimeType}} لـ "{{collection}}" عند الطلب، ولا يتم تخزين الملف الأصلي.',
+    transformKeyNeedsStoredOriginal_other:
+      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. يبني {{owners}} متغيرات {{mimeType}} لـ "{{collection}}" عند الطلب، ولا يتم تخزين الملف الأصلي.',
+    transformKeyNotAppliedAtRequest_one:
+      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. يبني {{owners}} متغيرات {{mimeType}} لـ "{{collection}}" عند الطلب، لكنه لا يطبّق هذا المفتاح وقت الطلب.',
+    transformKeyNotAppliedAtRequest_other:
+      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. يبني {{owners}} متغيرات {{mimeType}} لـ "{{collection}}" عند الطلب، لكنها لا تطبّق هذا المفتاح وقت الطلب.',
+    transformKeySkippedByCompleteStage:
+      'أعاد المحوّل "{{completedTransformer}}" الحالة complete، لذلك لم يعمل المحوّل "{{skippedTransformer}}" الذي يطبّق هذا المفتاح.',
     uploadFileMismatch: 'الملف المحدد لا يطابق الرفع الذي تمت مقاطعته.',
     uploadingFile: 'جارٍ رفع {{filename}}',
     uploadingFileProgress: 'جارٍ رفع {{filename}}: {{percent}}%',

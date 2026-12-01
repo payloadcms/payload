@@ -649,6 +649,8 @@ export const slTranslations: DefaultTranslationsObject = {
     cropBottom: 'Spodnja ročica za obrezovanje',
     cropBottomLeft: 'Spodnja leva ročica za obrezovanje',
     cropBottomRight: 'Spodnja desna ročica za obrezovanje',
+    cropLargerThanImage:
+      'Obrez je večji od slike. Obrez meri {{cropWidth}} × {{cropHeight}} slikovnih pik, slika pa {{imageWidth}} × {{imageHeight}} slikovnih pik.',
     cropLeft: 'Leva ročica za obrezovanje',
     cropRight: 'Desna ročica za obrezovanje',
     cropToolDescription:
@@ -687,6 +689,16 @@ export const slTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Nastavi žarišče',
     sizes: 'Velikosti',
     sizesFor: 'Velikosti za {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Noben konfiguriran pretvornik ne uporabi tega ključa pri nalaganju. {{owners}} ustvari {{mimeType}} različice zbirke "{{collection}}" na zahtevo, izvirna datoteka pa ni shranjena.',
+    transformKeyNeedsStoredOriginal_other:
+      'Noben konfiguriran pretvornik ne uporabi tega ključa pri nalaganju. {{owners}} ustvarijo {{mimeType}} različice zbirke "{{collection}}" na zahtevo, izvirna datoteka pa ni shranjena.',
+    transformKeyNotAppliedAtRequest_one:
+      'Noben konfiguriran pretvornik ne uporabi tega ključa pri nalaganju. {{owners}} ustvari {{mimeType}} različice zbirke "{{collection}}" na zahtevo, vendar tega ključa ne uporabi ob zahtevi.',
+    transformKeyNotAppliedAtRequest_other:
+      'Noben konfiguriran pretvornik ne uporabi tega ključa pri nalaganju. {{owners}} ustvarijo {{mimeType}} različice zbirke "{{collection}}" na zahtevo, vendar tega ključa ne uporabijo ob zahtevi.',
+    transformKeySkippedByCompleteStage:
+      'Pretvornik "{{completedTransformer}}" je vrnil complete, zato se pretvornik "{{skippedTransformer}}", ki uporablja ta ključ, ni zagnal.',
     uploadFileMismatch: 'Izbrana datoteka se ne ujema s prekinjenim nalaganjem.',
     uploadingFile: 'Nalaganje datoteke {{filename}}',
     uploadingFileProgress: 'Nalaganje datoteke {{filename}}: {{percent}} %',

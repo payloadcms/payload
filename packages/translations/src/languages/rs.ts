@@ -649,6 +649,8 @@ export const rsTranslations: DefaultTranslationsObject = {
     cropBottom: 'Доња ручица за исецање',
     cropBottomLeft: 'Доња лева ручица за исецање',
     cropBottomRight: 'Доња десна ручица за исецање',
+    cropLargerThanImage:
+      'Исецање је веће од слике. Исецање је {{cropWidth}} × {{cropHeight}} пиксела, а слика је {{imageWidth}} × {{imageHeight}} пиксела.',
     cropLeft: 'Лева ручица за исецање',
     cropRight: 'Десна ручица за исецање',
     cropToolDescription:
@@ -687,6 +689,16 @@ export const rsTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Поставите централну тачку',
     sizes: 'Величине',
     sizesFor: 'Величине за {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} прави {{mimeType}} варијанте колекције "{{collection}}" на захтев, а оригинална датотека се не чува.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} праве {{mimeType}} варијанте колекције "{{collection}}" на захтев, а оригинална датотека се не чува.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} прави {{mimeType}} варијанте колекције "{{collection}}" на захтев, али не примењује овај кључ у тренутку захтева.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} праве {{mimeType}} варијанте колекције "{{collection}}" на захтев, али не примењују овај кључ у тренутку захтева.',
+    transformKeySkippedByCompleteStage:
+      'Трансформатор "{{completedTransformer}}" је вратио complete, па се трансформатор "{{skippedTransformer}}", који примењује овај кључ, није покренуо.',
     uploadFileMismatch: 'Изабрана датотека не одговара прекинутом отпремању.',
     uploadingFile: 'Отпремање датотеке {{filename}}',
     uploadingFileProgress: 'Отпремање датотеке {{filename}}: {{percent}}%',

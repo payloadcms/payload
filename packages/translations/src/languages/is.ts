@@ -648,6 +648,8 @@ export const isTranslations: DefaultTranslationsObject = {
     cropBottom: 'Neðra skurðarhandfang',
     cropBottomLeft: 'Neðra vinstra skurðarhandfang',
     cropBottomRight: 'Neðra hægra skurðarhandfang',
+    cropLargerThanImage:
+      'Skurðurinn er stærri en myndin. Skurðurinn er {{cropWidth}} × {{cropHeight}} dílar og myndin er {{imageWidth}} × {{imageHeight}} dílar.',
     cropLeft: 'Vinstra skurðarhandfang',
     cropRight: 'Hægra skurðarhandfang',
     cropToolDescription:
@@ -686,6 +688,16 @@ export const isTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Stilla brennipunkt',
     sizes: 'Stærðir',
     sizesFor: 'Stærðir fyrir {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Enginn stilltur umbreytir beitir þessum lykli við upphleðslu. {{owners}} býr til {{mimeType}} útgáfur af "{{collection}}" eftir beiðni, og upprunalega skráin er ekki vistuð.',
+    transformKeyNeedsStoredOriginal_other:
+      'Enginn stilltur umbreytir beitir þessum lykli við upphleðslu. {{owners}} búa til {{mimeType}} útgáfur af "{{collection}}" eftir beiðni, og upprunalega skráin er ekki vistuð.',
+    transformKeyNotAppliedAtRequest_one:
+      'Enginn stilltur umbreytir beitir þessum lykli við upphleðslu. {{owners}} býr til {{mimeType}} útgáfur af "{{collection}}" eftir beiðni, en beitir ekki þessum lykli við beiðnina.',
+    transformKeyNotAppliedAtRequest_other:
+      'Enginn stilltur umbreytir beitir þessum lykli við upphleðslu. {{owners}} búa til {{mimeType}} útgáfur af "{{collection}}" eftir beiðni, en beita ekki þessum lykli við beiðnina.',
+    transformKeySkippedByCompleteStage:
+      'Umbreytirinn "{{completedTransformer}}" skilaði complete, svo umbreytirinn "{{skippedTransformer}}", sem beitir þessum lykli, keyrði ekki.',
     uploadFileMismatch: 'Valin skrá passar ekki við rofna upphleðslu.',
     uploadingFile: 'Hleð upp {{filename}}',
     uploadingFileProgress: 'Hleð upp {{filename}}: {{percent}}%',

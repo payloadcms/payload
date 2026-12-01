@@ -101,7 +101,7 @@ export async function resolveUploadEdits({
 
   const adminCropSize = getQueryCropSize({ edits: queryEdits })
   const adminCropSizeError = original
-    ? getAdminCropSizeError({ cropSize: adminCropSize, original })
+    ? getAdminCropSizeError({ cropSize: adminCropSize, original, t: req.t })
     : undefined
 
   if (adminCropSizeError) {

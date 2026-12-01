@@ -628,6 +628,8 @@ export const thTranslations: DefaultTranslationsObject = {
     cropBottom: 'จุดปรับการครอบตัดด้านล่าง',
     cropBottomLeft: 'จุดปรับการครอบตัดมุมซ้ายล่าง',
     cropBottomRight: 'จุดปรับการครอบตัดมุมขวาล่าง',
+    cropLargerThanImage:
+      'พื้นที่ครอปใหญ่กว่ารูปภาพ พื้นที่ครอปมีขนาด {{cropWidth}} × {{cropHeight}} พิกเซล และรูปภาพมีขนาด {{imageWidth}} × {{imageHeight}} พิกเซล',
     cropLeft: 'จุดปรับการครอบตัดด้านซ้าย',
     cropRight: 'จุดปรับการครอบตัดด้านขวา',
     cropToolDescription: 'ลากมุมของพื้นที่ที่เลือก, วาดพื้นที่ใหม่หรือปรับค่าด้านล่าง',
@@ -664,6 +666,16 @@ export const thTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'ตั้งจุดโฟกัส',
     sizes: 'ขนาด',
     sizesFor: 'ขนาดสำหรับ {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'ไม่มีตัวแปลงที่กำหนดค่าไว้ใช้คีย์นี้ขณะอัปโหลด {{owners}} สร้างตัวแปร {{mimeType}} ของ "{{collection}}" เมื่อมีการร้องขอ และไม่ได้จัดเก็บไฟล์ต้นฉบับ',
+    transformKeyNeedsStoredOriginal_other:
+      'ไม่มีตัวแปลงที่กำหนดค่าไว้ใช้คีย์นี้ขณะอัปโหลด {{owners}} สร้างตัวแปร {{mimeType}} ของ "{{collection}}" เมื่อมีการร้องขอ และไม่ได้จัดเก็บไฟล์ต้นฉบับ',
+    transformKeyNotAppliedAtRequest_one:
+      'ไม่มีตัวแปลงที่กำหนดค่าไว้ใช้คีย์นี้ขณะอัปโหลด {{owners}} สร้างตัวแปร {{mimeType}} ของ "{{collection}}" เมื่อมีการร้องขอ แต่ไม่ได้ใช้คีย์นี้ขณะร้องขอ',
+    transformKeyNotAppliedAtRequest_other:
+      'ไม่มีตัวแปลงที่กำหนดค่าไว้ใช้คีย์นี้ขณะอัปโหลด {{owners}} สร้างตัวแปร {{mimeType}} ของ "{{collection}}" เมื่อมีการร้องขอ แต่ไม่ได้ใช้คีย์นี้ขณะร้องขอ',
+    transformKeySkippedByCompleteStage:
+      'ตัวแปลง "{{completedTransformer}}" ส่งคืน complete ดังนั้นตัวแปลง "{{skippedTransformer}}" ซึ่งใช้คีย์นี้จึงไม่ได้ทำงาน',
     uploadFileMismatch: 'ไฟล์ที่เลือกไม่ตรงกับการอัปโหลดที่ถูกขัดจังหวะ',
     uploadingFile: 'กำลังอัปโหลด {{filename}}',
     uploadingFileProgress: 'กำลังอัปโหลด {{filename}}: {{percent}}%',

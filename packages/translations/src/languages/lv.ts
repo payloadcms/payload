@@ -649,6 +649,8 @@ export const lvTranslations: DefaultTranslationsObject = {
     cropBottom: 'Apakšējais apgriešanas rokturis',
     cropBottomLeft: 'Apakšējais kreisais apgriešanas rokturis',
     cropBottomRight: 'Apakšējais labais apgriešanas rokturis',
+    cropLargerThanImage:
+      'Apgriezums ir lielāks par attēlu. Apgriezums ir {{cropWidth}} × {{cropHeight}} pikseļi, un attēls ir {{imageWidth}} × {{imageHeight}} pikseļi.',
     cropLeft: 'Kreisais apgriešanas rokturis',
     cropRight: 'Labais apgriešanas rokturis',
     cropToolDescription:
@@ -687,6 +689,16 @@ export const lvTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Iestatīt fokusa punktu',
     sizes: 'Izmēri',
     sizesFor: 'Izmēri priekš {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Neviens konfigurēts transformators nepiemēro šo atslēgu augšupielādes laikā. {{owners}} veido kolekcijas "{{collection}}" {{mimeType}} variantus pēc pieprasījuma, un oriģinālais fails netiek saglabāts.',
+    transformKeyNeedsStoredOriginal_other:
+      'Neviens konfigurēts transformators nepiemēro šo atslēgu augšupielādes laikā. {{owners}} veido kolekcijas "{{collection}}" {{mimeType}} variantus pēc pieprasījuma, un oriģinālais fails netiek saglabāts.',
+    transformKeyNotAppliedAtRequest_one:
+      'Neviens konfigurēts transformators nepiemēro šo atslēgu augšupielādes laikā. {{owners}} veido kolekcijas "{{collection}}" {{mimeType}} variantus pēc pieprasījuma, bet nepiemēro šo atslēgu pieprasījuma laikā.',
+    transformKeyNotAppliedAtRequest_other:
+      'Neviens konfigurēts transformators nepiemēro šo atslēgu augšupielādes laikā. {{owners}} veido kolekcijas "{{collection}}" {{mimeType}} variantus pēc pieprasījuma, bet nepiemēro šo atslēgu pieprasījuma laikā.',
+    transformKeySkippedByCompleteStage:
+      'Transformators "{{completedTransformer}}" atgrieza complete, tāpēc transformators "{{skippedTransformer}}", kas piemēro šo atslēgu, netika palaists.',
     uploadFileMismatch: 'Atlasītais fails neatbilst pārtrauktajai augšupielādei.',
     uploadingFile: 'Augšupielādē {{filename}}',
     uploadingFileProgress: 'Augšupielādē {{filename}}: {{percent}}%',

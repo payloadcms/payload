@@ -121,8 +121,7 @@ export async function planUploadRebuild({
   const hasRequiredChange =
     isDuplicating || hasCropOrResizeEdit || changedKeys.some(isClaimRequired)
   const shouldRebuild =
-    hasRequiredChange ||
-    hasUsedOptionalChange({ changedKeys, plan: rebuildPlan })
+    hasRequiredChange || hasUsedOptionalChange({ changedKeys, plan: rebuildPlan })
 
   if (!shouldRebuild) {
     return { keptVariantNames: [], outcome: 'keep', rebuildPlan }
@@ -410,7 +409,7 @@ export async function resolveTransformKeyCoverage({
   }
 
   // An owner that builds this type's variants on request explains why no stage applies the key.
-  const reason = getRequestTimeOwnerReason({
+  const ownerMessage = getRequestTimeOwnerMessage({
     canApplyAtRequest,
     collectionSlug,
     mimeType,
@@ -418,8 +417,8 @@ export async function resolveTransformKeyCoverage({
     req,
   })
   const reportedErrors = errors.map((error) =>
-    reason && !uploadClaimedKeys.has(error.path.slice('_transforms.'.length))
-      ? { ...error, message: `No configured transformer applies this key at upload. ${reason}` }
+    ownerMessage && !uploadClaimedKeys.has(error.path.slice('_transforms.'.length))
+      ? { ...error, message: ownerMessage }
       : error,
   )
 
@@ -527,11 +526,11 @@ export function areVariantsBuildableAtRequest({
 }
 
 /**
- * Why request-time stages cannot apply a key that no upload stage applies, when owners with no
- * `transformVariant` build this MIME type's variants on request. Names them by slug. `undefined`
- * when there is no such owner.
+ * The error message for a key that no upload stage applies, when owners with no `transformVariant`
+ * build this MIME type's variants on request. It says why request-time stages cannot apply the
+ * key, and names the owners by slug. `undefined` when there is no such owner.
  */
-function getRequestTimeOwnerReason({
+function getRequestTimeOwnerMessage({
   canApplyAtRequest,
   collectionSlug,
   mimeType,
@@ -557,10 +556,17 @@ function getRequestTimeOwnerReason({
     return undefined
   }
 
-  const isOne = requestTimeSlugs.length === 1
-  const builder = `${requestTimeSlugs.join(' and ')} ${isOne ? 'builds' : 'build'} the ${mimeType} variants of "${collectionSlug}" on request`
+  const vars = {
+    collection: collectionSlug,
+    count: requestTimeSlugs.length,
+    mimeType,
+    // In the request's language, for example `"a" and "b"` in English.
+    owners: new Intl.ListFormat(req.i18n.language, { type: 'conjunction' }).format(
+      requestTimeSlugs,
+    ),
+  }
 
   return canApplyAtRequest
-    ? `${builder}, but ${isOne ? 'does' : 'do'} not apply this key at request time.`
-    : `${builder}, and the original file is not stored.`
+    ? req.t('upload:transformKeyNotAppliedAtRequest', vars)
+    : req.t('upload:transformKeyNeedsStoredOriginal', vars)
 }

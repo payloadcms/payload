@@ -659,6 +659,8 @@ export const huTranslations: DefaultTranslationsObject = {
     cropBottom: 'Alsó vágófogantyú',
     cropBottomLeft: 'Bal alsó vágófogantyú',
     cropBottomRight: 'Jobb alsó vágófogantyú',
+    cropLargerThanImage:
+      'A vágás nagyobb a képnél. A vágás {{cropWidth}} × {{cropHeight}} képpont, a kép pedig {{imageWidth}} × {{imageHeight}} képpont.',
     cropLeft: 'Bal oldali vágófogantyú',
     cropRight: 'Jobb oldali vágófogantyú',
     cropToolDescription:
@@ -698,6 +700,16 @@ export const huTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Állítsa be a fókuszpontot',
     sizes: 'Méretek',
     sizesFor: 'Méretek a {{címke}} számára',
+    transformKeyNeedsStoredOriginal_one:
+      'Egyetlen beállított átalakító sem alkalmazza ezt a kulcsot feltöltéskor. {{owners}} kérésre készíti el a(z) "{{collection}}" {{mimeType}} változatait, és az eredeti fájl nincs tárolva.',
+    transformKeyNeedsStoredOriginal_other:
+      'Egyetlen beállított átalakító sem alkalmazza ezt a kulcsot feltöltéskor. {{owners}} kérésre készítik el a(z) "{{collection}}" {{mimeType}} változatait, és az eredeti fájl nincs tárolva.',
+    transformKeyNotAppliedAtRequest_one:
+      'Egyetlen beállított átalakító sem alkalmazza ezt a kulcsot feltöltéskor. {{owners}} kérésre készíti el a(z) "{{collection}}" {{mimeType}} változatait, de a kérés idején nem alkalmazza ezt a kulcsot.',
+    transformKeyNotAppliedAtRequest_other:
+      'Egyetlen beállított átalakító sem alkalmazza ezt a kulcsot feltöltéskor. {{owners}} kérésre készítik el a(z) "{{collection}}" {{mimeType}} változatait, de a kérés idején nem alkalmazzák ezt a kulcsot.',
+    transformKeySkippedByCompleteStage:
+      'A(z) "{{completedTransformer}}" átalakító complete értéket adott vissza, ezért a kulcsot alkalmazó "{{skippedTransformer}}" átalakító nem futott le.',
     uploadFileMismatch: 'A kiválasztott fájl nem egyezik a megszakított feltöltéssel.',
     uploadingFile: '{{filename}} feltöltése',
     uploadingFileProgress: '{{filename}} feltöltése: {{percent}}%',

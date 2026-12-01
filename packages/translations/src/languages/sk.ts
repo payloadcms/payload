@@ -647,6 +647,8 @@ export const skTranslations: DefaultTranslationsObject = {
     cropBottom: 'Dolná rukoväť orezania',
     cropBottomLeft: 'Ľavá dolná rukoväť orezania',
     cropBottomRight: 'Pravá dolná rukoväť orezania',
+    cropLargerThanImage:
+      'Orezanie je väčšie ako obrázok. Orezanie má {{cropWidth}} × {{cropHeight}} pixelov a obrázok má {{imageWidth}} × {{imageHeight}} pixelov.',
     cropLeft: 'Ľavá rukoväť orezania',
     cropRight: 'Pravá rukoväť orezania',
     cropToolDescription:
@@ -685,6 +687,16 @@ export const skTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Nastaviť stredobod',
     sizes: 'Veľkosti',
     sizesFor: 'Veľkosti pre {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužije. {{owners}} vytvára varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie a pôvodný súbor sa neukladá.',
+    transformKeyNeedsStoredOriginal_other:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužije. {{owners}} vytvárajú varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie a pôvodný súbor sa neukladá.',
+    transformKeyNotAppliedAtRequest_one:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužije. {{owners}} vytvára varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie, ale tento kľúč pri požiadavke nepoužije.',
+    transformKeyNotAppliedAtRequest_other:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužije. {{owners}} vytvárajú varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie, ale tento kľúč pri požiadavke nepoužijú.',
+    transformKeySkippedByCompleteStage:
+      'Transformátor "{{completedTransformer}}" vrátil complete, takže transformátor "{{skippedTransformer}}", ktorý tento kľúč používa, sa nespustil.',
     uploadFileMismatch: 'Vybraný súbor nezodpovedá prerušenému nahrávaniu.',
     uploadingFile: 'Nahráva sa {{filename}}',
     uploadingFileProgress: 'Nahráva sa {{filename}}: {{percent}} %',

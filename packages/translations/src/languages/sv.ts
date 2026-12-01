@@ -652,6 +652,8 @@ export const svTranslations: DefaultTranslationsObject = {
     cropBottom: 'Nedre beskärningshandtag',
     cropBottomLeft: 'Nedre vänstra beskärningshandtag',
     cropBottomRight: 'Nedre högra beskärningshandtag',
+    cropLargerThanImage:
+      'Beskärningen är större än bilden. Beskärningen är {{cropWidth}} × {{cropHeight}} pixlar och bilden är {{imageWidth}} × {{imageHeight}} pixlar.',
     cropLeft: 'Vänstra beskärningshandtag',
     cropRight: 'Högra beskärningshandtag',
     cropToolDescription:
@@ -690,6 +692,16 @@ export const svTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Ställ in fokuspunkt',
     sizes: 'Storlekar',
     sizesFor: 'Storlekar för {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ingen konfigurerad transformator tillämpar den här nyckeln vid uppladdning. {{owners}} skapar {{mimeType}}-varianterna av "{{collection}}" vid begäran, och originalfilen lagras inte.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ingen konfigurerad transformator tillämpar den här nyckeln vid uppladdning. {{owners}} skapar {{mimeType}}-varianterna av "{{collection}}" vid begäran, och originalfilen lagras inte.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ingen konfigurerad transformator tillämpar den här nyckeln vid uppladdning. {{owners}} skapar {{mimeType}}-varianterna av "{{collection}}" vid begäran, men tillämpar inte den här nyckeln vid begäran.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ingen konfigurerad transformator tillämpar den här nyckeln vid uppladdning. {{owners}} skapar {{mimeType}}-varianterna av "{{collection}}" vid begäran, men tillämpar inte den här nyckeln vid begäran.',
+    transformKeySkippedByCompleteStage:
+      'Transformatorn "{{completedTransformer}}" returnerade complete, så transformatorn "{{skippedTransformer}}", som tillämpar den här nyckeln, kördes inte.',
     uploadFileMismatch: 'Den valda filen matchar inte den avbrutna uppladdningen.',
     uploadingFile: 'Laddar upp {{filename}}',
     uploadingFileProgress: 'Laddar upp {{filename}}: {{percent}} %',

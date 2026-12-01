@@ -4,6 +4,8 @@
  * decide on rebuilds and crop resets. The general `_transforms` rules are in
  * transformState/transformStateInput.ts.
  */
+import type { TFunction } from '@payloadcms/translations'
+
 import { isDeepStrictEqual } from 'node:util'
 
 import type { Document, PayloadRequest } from '../../../types/index.js'
@@ -214,9 +216,11 @@ export function getQueryCropSize({
 export function getAdminCropSizeError({
   cropSize,
   original,
+  t,
 }: {
   cropSize?: Dimensions
   original: Dimensions
+  t: TFunction
 }): { message: string; path: string } | undefined {
   if (!cropSize) {
     return undefined
@@ -230,7 +234,12 @@ export function getAdminCropSizeError({
   }
 
   return {
-    message: `The crop is larger than the image. The crop is ${width} × ${height} pixels, and the image is ${original.width} × ${original.height} pixels.`,
+    message: t('upload:cropLargerThanImage', {
+      cropHeight: height,
+      cropWidth: width,
+      imageHeight: original.height,
+      imageWidth: original.width,
+    }),
     path: '_transforms.crop',
   }
 }

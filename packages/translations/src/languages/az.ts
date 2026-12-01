@@ -656,6 +656,8 @@ export const azTranslations: DefaultTranslationsObject = {
     cropBottom: 'Aşağı kəsmə tutacağı',
     cropBottomLeft: 'Aşağı sol kəsmə tutacağı',
     cropBottomRight: 'Aşağı sağ kəsmə tutacağı',
+    cropLargerThanImage:
+      'Kəsim şəkildən böyükdür. Kəsim {{cropWidth}} × {{cropHeight}} pikseldir, şəkil isə {{imageWidth}} × {{imageHeight}} pikseldir.',
     cropLeft: 'Sol kəsmə tutacağı',
     cropRight: 'Sağ kəsmə tutacağı',
     cropToolDescription:
@@ -694,6 +696,16 @@ export const azTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Fokus nöqtəsi təyin et',
     sizes: 'Ölçülər',
     sizesFor: '{{label}} üçün ölçülər',
+    transformKeyNeedsStoredOriginal_one:
+      'Yükləmə zamanı bu açarı tətbiq edən konfiqurasiya edilmiş transformator yoxdur. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradır və orijinal fayl saxlanılmır.',
+    transformKeyNeedsStoredOriginal_other:
+      'Yükləmə zamanı bu açarı tətbiq edən konfiqurasiya edilmiş transformator yoxdur. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradır və orijinal fayl saxlanılmır.',
+    transformKeyNotAppliedAtRequest_one:
+      'Yükləmə zamanı bu açarı tətbiq edən konfiqurasiya edilmiş transformator yoxdur. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradır, lakin bu açarı sorğu zamanı tətbiq etmir.',
+    transformKeyNotAppliedAtRequest_other:
+      'Yükləmə zamanı bu açarı tətbiq edən konfiqurasiya edilmiş transformator yoxdur. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradır, lakin bu açarı sorğu zamanı tətbiq etmir.',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" transformatoru complete qaytardı, buna görə də bu açarı tətbiq edən "{{skippedTransformer}}" transformatoru işləmədi.',
     uploadFileMismatch: 'Seçilmiş fayl kəsilmiş yükləmə ilə uyğun gəlmir.',
     uploadingFile: '{{filename}} yüklənir',
     uploadingFileProgress: '{{filename}} yüklənir: {{percent}}%',

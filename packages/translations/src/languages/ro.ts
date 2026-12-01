@@ -657,6 +657,8 @@ export const roTranslations: DefaultTranslationsObject = {
     cropBottom: 'Mâner de decupare inferior',
     cropBottomLeft: 'Mâner de decupare din stânga jos',
     cropBottomRight: 'Mâner de decupare din dreapta jos',
+    cropLargerThanImage:
+      'Decuparea este mai mare decât imaginea. Decuparea are {{cropWidth}} × {{cropHeight}} pixeli, iar imaginea are {{imageWidth}} × {{imageHeight}} pixeli.',
     cropLeft: 'Mâner de decupare din stânga',
     cropRight: 'Mâner de decupare din dreapta',
     cropToolDescription:
@@ -695,6 +697,16 @@ export const roTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Setează punctul focal',
     sizes: 'Dimensiuni',
     sizesFor: 'Mărimi pentru {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Niciun transformator configurat nu aplică această cheie la încărcare. {{owners}} creează variantele {{mimeType}} ale "{{collection}}" la cerere, iar fișierul original nu este stocat.',
+    transformKeyNeedsStoredOriginal_other:
+      'Niciun transformator configurat nu aplică această cheie la încărcare. {{owners}} creează variantele {{mimeType}} ale "{{collection}}" la cerere, iar fișierul original nu este stocat.',
+    transformKeyNotAppliedAtRequest_one:
+      'Niciun transformator configurat nu aplică această cheie la încărcare. {{owners}} creează variantele {{mimeType}} ale "{{collection}}" la cerere, dar nu aplică această cheie în momentul cererii.',
+    transformKeyNotAppliedAtRequest_other:
+      'Niciun transformator configurat nu aplică această cheie la încărcare. {{owners}} creează variantele {{mimeType}} ale "{{collection}}" la cerere, dar nu aplică această cheie în momentul cererii.',
+    transformKeySkippedByCompleteStage:
+      'Transformatorul "{{completedTransformer}}" a returnat complete, așa că transformatorul "{{skippedTransformer}}", care aplică această cheie, nu a rulat.',
     uploadFileMismatch: 'Fișierul selectat nu corespunde încărcării întrerupte.',
     uploadingFile: 'Se încarcă {{filename}}',
     uploadingFileProgress: 'Se încarcă {{filename}}: {{percent}}%',

@@ -655,6 +655,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     cropBottom: 'Apatinė apkirpimo rankenėlė',
     cropBottomLeft: 'Apatinė kairioji apkirpimo rankenėlė',
     cropBottomRight: 'Apatinė dešinioji apkirpimo rankenėlė',
+    cropLargerThanImage:
+      'Apkarpymas didesnis už vaizdą. Apkarpymas yra {{cropWidth}} × {{cropHeight}} pikselių, o vaizdas yra {{imageWidth}} × {{imageHeight}} pikselių.',
     cropLeft: 'Kairioji apkirpimo rankenėlė',
     cropRight: 'Dešinioji apkirpimo rankenėlė',
     cropToolDescription:
@@ -693,6 +695,16 @@ export const ltTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Nustatyti fokuso tašką',
     sizes: 'Dydžiai',
     sizesFor: 'Dydžiai skirti {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Joks sukonfigūruotas transformatorius netaiko šio rakto įkeliant. {{owners}} kuria kolekcijos "{{collection}}" {{mimeType}} variantus pagal užklausą, o originalus failas nesaugomas.',
+    transformKeyNeedsStoredOriginal_other:
+      'Joks sukonfigūruotas transformatorius netaiko šio rakto įkeliant. {{owners}} kuria kolekcijos "{{collection}}" {{mimeType}} variantus pagal užklausą, o originalus failas nesaugomas.',
+    transformKeyNotAppliedAtRequest_one:
+      'Joks sukonfigūruotas transformatorius netaiko šio rakto įkeliant. {{owners}} kuria kolekcijos "{{collection}}" {{mimeType}} variantus pagal užklausą, bet netaiko šio rakto užklausos metu.',
+    transformKeyNotAppliedAtRequest_other:
+      'Joks sukonfigūruotas transformatorius netaiko šio rakto įkeliant. {{owners}} kuria kolekcijos "{{collection}}" {{mimeType}} variantus pagal užklausą, bet netaiko šio rakto užklausos metu.',
+    transformKeySkippedByCompleteStage:
+      'Transformatorius "{{completedTransformer}}" grąžino complete, todėl transformatorius "{{skippedTransformer}}", kuris taiko šį raktą, nebuvo paleistas.',
     uploadFileMismatch: 'Pasirinktas failas neatitinka nutraukto įkėlimo.',
     uploadingFile: 'Įkeliamas {{filename}}',
     uploadingFileProgress: 'Įkeliamas {{filename}}: {{percent}} %',

@@ -650,6 +650,8 @@ export const daTranslations: DefaultTranslationsObject = {
     cropBottom: 'Nederste beskæringshåndtag',
     cropBottomLeft: 'Nederste venstre beskæringshåndtag',
     cropBottomRight: 'Nederste højre beskæringshåndtag',
+    cropLargerThanImage:
+      'Beskæringen er større end billedet. Beskæringen er {{cropWidth}} × {{cropHeight}} pixels, og billedet er {{imageWidth}} × {{imageHeight}} pixels.',
     cropLeft: 'Venstre beskæringshåndtag',
     cropRight: 'Højre beskæringshåndtag',
     cropToolDescription:
@@ -688,6 +690,16 @@ export const daTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Indstil fokuspunkt',
     sizes: 'Størrelse',
     sizesFor: 'Størrelse for {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} bygger {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, og den originale fil gemmes ikke.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} bygger {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, og den originale fil gemmes ikke.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} bygger {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, men anvender ikke denne nøgle ved forespørgslen.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} bygger {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, men anvender ikke denne nøgle ved forespørgslen.',
+    transformKeySkippedByCompleteStage:
+      'Transformeren "{{completedTransformer}}" returnerede complete, så transformeren "{{skippedTransformer}}", som anvender denne nøgle, kørte ikke.',
     uploadFileMismatch: 'Den valgte fil matcher ikke den afbrudte upload.',
     uploadingFile: 'Uploader {{filename}}',
     uploadingFileProgress: 'Uploader {{filename}}: {{percent}}%',

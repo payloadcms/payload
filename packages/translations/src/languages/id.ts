@@ -655,6 +655,8 @@ export const idTranslations: DefaultTranslationsObject = {
     cropBottom: 'Pegangan pemotongan bawah',
     cropBottomLeft: 'Pegangan pemotongan kiri bawah',
     cropBottomRight: 'Pegangan pemotongan kanan bawah',
+    cropLargerThanImage:
+      'Potongan lebih besar dari gambar. Potongan berukuran {{cropWidth}} × {{cropHeight}} piksel, dan gambar berukuran {{imageWidth}} × {{imageHeight}} piksel.',
     cropLeft: 'Pegangan pemotongan kiri',
     cropRight: 'Pegangan pemotongan kanan',
     cropToolDescription:
@@ -694,6 +696,16 @@ export const idTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Atur titik fokus',
     sizes: 'Ukuran',
     sizesFor: 'Ukuran untuk {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Tidak ada transformer terkonfigurasi yang menerapkan kunci ini saat unggah. {{owners}} membuat varian {{mimeType}} dari "{{collection}}" saat diminta, dan file asli tidak disimpan.',
+    transformKeyNeedsStoredOriginal_other:
+      'Tidak ada transformer terkonfigurasi yang menerapkan kunci ini saat unggah. {{owners}} membuat varian {{mimeType}} dari "{{collection}}" saat diminta, dan file asli tidak disimpan.',
+    transformKeyNotAppliedAtRequest_one:
+      'Tidak ada transformer terkonfigurasi yang menerapkan kunci ini saat unggah. {{owners}} membuat varian {{mimeType}} dari "{{collection}}" saat diminta, tetapi tidak menerapkan kunci ini saat permintaan.',
+    transformKeyNotAppliedAtRequest_other:
+      'Tidak ada transformer terkonfigurasi yang menerapkan kunci ini saat unggah. {{owners}} membuat varian {{mimeType}} dari "{{collection}}" saat diminta, tetapi tidak menerapkan kunci ini saat permintaan.',
+    transformKeySkippedByCompleteStage:
+      'Transformer "{{completedTransformer}}" mengembalikan complete, sehingga transformer "{{skippedTransformer}}", yang menerapkan kunci ini, tidak dijalankan.',
     uploadFileMismatch: 'File yang dipilih tidak cocok dengan unggahan yang terputus.',
     uploadingFile: 'Mengunggah {{filename}}',
     uploadingFileProgress: 'Mengunggah {{filename}}: {{percent}}%',

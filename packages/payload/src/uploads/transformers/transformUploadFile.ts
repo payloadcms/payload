@@ -137,7 +137,10 @@ function assertNoSkippedClaims({
     (claims.get(skippedTransformer) ?? [])
       .filter((key) => isClaimRequired(key) && transforms?.[key] != null)
       .map((key) => ({
-        message: `The "${completedTransformer.slug}" transformer returned complete, so the "${skippedTransformer.slug}" transformer, which applies this key, did not run.`,
+        message: req.t('upload:transformKeySkippedByCompleteStage', {
+          completedTransformer: completedTransformer.slug,
+          skippedTransformer: skippedTransformer.slug,
+        }),
         path: `_transforms.${key}`,
       })),
   )

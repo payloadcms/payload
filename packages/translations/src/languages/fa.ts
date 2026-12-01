@@ -643,6 +643,8 @@ export const faTranslations: DefaultTranslationsObject = {
     cropBottom: 'دستگیرهٔ پایین برش',
     cropBottomLeft: 'دستگیرهٔ پایین چپ برش',
     cropBottomRight: 'دستگیرهٔ پایین راست برش',
+    cropLargerThanImage:
+      'برش بزرگ‌تر از تصویر است. برش {{cropWidth}} × {{cropHeight}} پیکسل و تصویر {{imageWidth}} × {{imageHeight}} پیکسل است.',
     cropLeft: 'دستگیرهٔ چپ برش',
     cropRight: 'دستگیرهٔ راست برش',
     cropToolDescription:
@@ -680,6 +682,16 @@ export const faTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'تنظیم نقطه کانونی',
     sizes: 'اندازه‌ها',
     sizesFor: 'اندازه‌ها برای {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'هیچ مبدل پیکربندی‌شده‌ای این کلید را هنگام بارگذاری اعمال نمی‌کند. {{owners}} نسخه‌های {{mimeType}} مجموعه "{{collection}}" را هنگام درخواست می‌سازد و فایل اصلی ذخیره نمی‌شود.',
+    transformKeyNeedsStoredOriginal_other:
+      'هیچ مبدل پیکربندی‌شده‌ای این کلید را هنگام بارگذاری اعمال نمی‌کند. {{owners}} نسخه‌های {{mimeType}} مجموعه "{{collection}}" را هنگام درخواست می‌سازند و فایل اصلی ذخیره نمی‌شود.',
+    transformKeyNotAppliedAtRequest_one:
+      'هیچ مبدل پیکربندی‌شده‌ای این کلید را هنگام بارگذاری اعمال نمی‌کند. {{owners}} نسخه‌های {{mimeType}} مجموعه "{{collection}}" را هنگام درخواست می‌سازد، اما این کلید را هنگام درخواست اعمال نمی‌کند.',
+    transformKeyNotAppliedAtRequest_other:
+      'هیچ مبدل پیکربندی‌شده‌ای این کلید را هنگام بارگذاری اعمال نمی‌کند. {{owners}} نسخه‌های {{mimeType}} مجموعه "{{collection}}" را هنگام درخواست می‌سازند، اما این کلید را هنگام درخواست اعمال نمی‌کنند.',
+    transformKeySkippedByCompleteStage:
+      'مبدل "{{completedTransformer}}" مقدار complete را برگرداند، بنابراین مبدل "{{skippedTransformer}}" که این کلید را اعمال می‌کند اجرا نشد.',
     uploadFileMismatch: 'فایل انتخاب‌شده با بارگذاری قطع‌شده مطابقت ندارد.',
     uploadingFile: 'در حال بارگذاری {{filename}}',
     uploadingFileProgress: 'در حال بارگذاری {{filename}}: {{percent}}%',

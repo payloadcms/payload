@@ -658,6 +658,8 @@ export const itTranslations: DefaultTranslationsObject = {
     cropBottom: 'Maniglia di ritaglio inferiore',
     cropBottomLeft: 'Maniglia di ritaglio inferiore sinistra',
     cropBottomRight: 'Maniglia di ritaglio inferiore destra',
+    cropLargerThanImage:
+      "Il ritaglio è più grande dell'immagine. Il ritaglio è di {{cropWidth}} × {{cropHeight}} pixel e l'immagine è di {{imageWidth}} × {{imageHeight}} pixel.",
     cropLeft: 'Maniglia di ritaglio sinistra',
     cropRight: 'Maniglia di ritaglio destra',
     cropToolDescription:
@@ -697,6 +699,16 @@ export const itTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Imposta punto focale',
     sizes: 'Formati',
     sizesFor: 'Dimensioni per {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} genera le varianti {{mimeType}} di "{{collection}}" su richiesta, e il file originale non viene salvato.',
+    transformKeyNeedsStoredOriginal_other:
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} generano le varianti {{mimeType}} di "{{collection}}" su richiesta, e il file originale non viene salvato.',
+    transformKeyNotAppliedAtRequest_one:
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} genera le varianti {{mimeType}} di "{{collection}}" su richiesta, ma non applica questa chiave al momento della richiesta.',
+    transformKeyNotAppliedAtRequest_other:
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} generano le varianti {{mimeType}} di "{{collection}}" su richiesta, ma non applicano questa chiave al momento della richiesta.',
+    transformKeySkippedByCompleteStage:
+      'Il trasformatore "{{completedTransformer}}" ha restituito complete, quindi il trasformatore "{{skippedTransformer}}", che applica questa chiave, non è stato eseguito.',
     uploadFileMismatch: 'Il file selezionato non corrisponde al caricamento interrotto.',
     uploadingFile: 'Caricamento di {{filename}}',
     uploadingFileProgress: 'Caricamento di {{filename}}: {{percent}}%',

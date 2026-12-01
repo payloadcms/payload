@@ -657,6 +657,8 @@ export const trTranslations: DefaultTranslationsObject = {
     cropBottom: 'Alt kırpma tutamacı',
     cropBottomLeft: 'Sol alt kırpma tutamacı',
     cropBottomRight: 'Sağ alt kırpma tutamacı',
+    cropLargerThanImage:
+      'Kırpma alanı görselden büyük. Kırpma alanı {{cropWidth}} × {{cropHeight}} piksel, görsel ise {{imageWidth}} × {{imageHeight}} piksel.',
     cropLeft: 'Sol kırpma tutamacı',
     cropRight: 'Sağ kırpma tutamacı',
     cropToolDescription:
@@ -695,6 +697,16 @@ export const trTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Odak noktasını ayarla',
     sizes: 'Boyutlar',
     sizesFor: '{{label}} için boyutlar',
+    transformKeyNeedsStoredOriginal_one:
+      'Yükleme sırasında bu anahtarı uygulayan yapılandırılmış bir dönüştürücü yok. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek anında oluşturur ve orijinal dosya saklanmaz.',
+    transformKeyNeedsStoredOriginal_other:
+      'Yükleme sırasında bu anahtarı uygulayan yapılandırılmış bir dönüştürücü yok. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek anında oluşturur ve orijinal dosya saklanmaz.',
+    transformKeyNotAppliedAtRequest_one:
+      'Yükleme sırasında bu anahtarı uygulayan yapılandırılmış bir dönüştürücü yok. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek anında oluşturur, ancak bu anahtarı istek sırasında uygulamaz.',
+    transformKeyNotAppliedAtRequest_other:
+      'Yükleme sırasında bu anahtarı uygulayan yapılandırılmış bir dönüştürücü yok. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek anında oluşturur, ancak bu anahtarı istek sırasında uygulamaz.',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" dönüştürücüsü complete döndürdü, bu nedenle bu anahtarı uygulayan "{{skippedTransformer}}" dönüştürücüsü çalışmadı.',
     uploadFileMismatch: 'Seçilen dosya kesintiye uğrayan yüklemeyle eşleşmiyor.',
     uploadingFile: '{{filename}} yükleniyor',
     uploadingFileProgress: '{{filename}} yükleniyor: %{{percent}}',

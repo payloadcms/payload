@@ -651,6 +651,8 @@ export const bgTranslations: DefaultTranslationsObject = {
     cropBottom: 'Долен манипулатор за изрязване',
     cropBottomLeft: 'Долен ляв манипулатор за изрязване',
     cropBottomRight: 'Долен десен манипулатор за изрязване',
+    cropLargerThanImage:
+      'Изрязването е по-голямо от изображението. Изрязването е {{cropWidth}} × {{cropHeight}} пиксела, а изображението е {{imageWidth}} × {{imageHeight}} пиксела.',
     cropLeft: 'Ляв манипулатор за изрязване',
     cropRight: 'Десен манипулатор за изрязване',
     cropToolDescription:
@@ -689,6 +691,16 @@ export const bgTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Задай фокусна точка',
     sizes: 'Големини',
     sizesFor: 'Размери за {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Нито един конфигуриран трансформатор не прилага този ключ при качване. {{owners}} създава вариантите {{mimeType}} на "{{collection}}" при заявка, а оригиналният файл не се съхранява.',
+    transformKeyNeedsStoredOriginal_other:
+      'Нито един конфигуриран трансформатор не прилага този ключ при качване. {{owners}} създават вариантите {{mimeType}} на "{{collection}}" при заявка, а оригиналният файл не се съхранява.',
+    transformKeyNotAppliedAtRequest_one:
+      'Нито един конфигуриран трансформатор не прилага този ключ при качване. {{owners}} създава вариантите {{mimeType}} на "{{collection}}" при заявка, но не прилага този ключ по време на заявката.',
+    transformKeyNotAppliedAtRequest_other:
+      'Нито един конфигуриран трансформатор не прилага този ключ при качване. {{owners}} създават вариантите {{mimeType}} на "{{collection}}" при заявка, но не прилагат този ключ по време на заявката.',
+    transformKeySkippedByCompleteStage:
+      'Трансформаторът "{{completedTransformer}}" върна complete, затова трансформаторът "{{skippedTransformer}}", който прилага този ключ, не се изпълни.',
     uploadFileMismatch: 'Избраният файл не съвпада с прекъснатото качване.',
     uploadingFile: 'Качване на {{filename}}',
     uploadingFileProgress: 'Качване на {{filename}}: {{percent}}%',

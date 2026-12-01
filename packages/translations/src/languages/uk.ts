@@ -646,6 +646,8 @@ export const ukTranslations: DefaultTranslationsObject = {
     cropBottom: 'Нижній маркер обрізання',
     cropBottomLeft: 'Нижній лівий маркер обрізання',
     cropBottomRight: 'Нижній правий маркер обрізання',
+    cropLargerThanImage:
+      'Обрізка більша за зображення. Обрізка становить {{cropWidth}} × {{cropHeight}} пікселів, а зображення — {{imageWidth}} × {{imageHeight}} пікселів.',
     cropLeft: 'Лівий маркер обрізання',
     cropRight: 'Правий маркер обрізання',
     cropToolDescription:
@@ -685,6 +687,16 @@ export const ukTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Встановити точку фокусу',
     sizes: 'Розміри',
     sizesFor: 'Розміри для {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Жоден налаштований трансформер не застосовує цей ключ під час завантаження. {{owners}} створює варіанти {{mimeType}} колекції "{{collection}}" за запитом, а оригінальний файл не зберігається.',
+    transformKeyNeedsStoredOriginal_other:
+      'Жоден налаштований трансформер не застосовує цей ключ під час завантаження. {{owners}} створюють варіанти {{mimeType}} колекції "{{collection}}" за запитом, а оригінальний файл не зберігається.',
+    transformKeyNotAppliedAtRequest_one:
+      'Жоден налаштований трансформер не застосовує цей ключ під час завантаження. {{owners}} створює варіанти {{mimeType}} колекції "{{collection}}" за запитом, але не застосовує цей ключ під час запиту.',
+    transformKeyNotAppliedAtRequest_other:
+      'Жоден налаштований трансформер не застосовує цей ключ під час завантаження. {{owners}} створюють варіанти {{mimeType}} колекції "{{collection}}" за запитом, але не застосовують цей ключ під час запиту.',
+    transformKeySkippedByCompleteStage:
+      'Трансформер "{{completedTransformer}}" повернув complete, тому трансформер "{{skippedTransformer}}", який застосовує цей ключ, не запустився.',
     uploadFileMismatch: 'Вибраний файл не відповідає перерваному завантаженню.',
     uploadingFile: 'Завантаження {{filename}}',
     uploadingFileProgress: 'Завантаження {{filename}}: {{percent}}%',

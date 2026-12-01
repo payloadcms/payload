@@ -650,6 +650,8 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     cropBottom: 'Donja ručica za isecanje',
     cropBottomLeft: 'Donja leva ručica za isecanje',
     cropBottomRight: 'Donja desna ručica za isecanje',
+    cropLargerThanImage:
+      'Isecanje je veće od slike. Isecanje je {{cropWidth}} × {{cropHeight}} piksela, a slika je {{imageWidth}} × {{imageHeight}} piksela.',
     cropLeft: 'Leva ručica za isecanje',
     cropRight: 'Desna ručica za isecanje',
     cropToolDescription:
@@ -688,6 +690,16 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Postavite centralnu tačku',
     sizes: 'Veličine',
     sizesFor: 'Veličine za {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Nijedan konfigurisani transformator ne primenjuje ovaj ključ pri otpremanju. {{owners}} pravi {{mimeType}} varijante kolekcije "{{collection}}" na zahtev, a originalna datoteka se ne čuva.',
+    transformKeyNeedsStoredOriginal_other:
+      'Nijedan konfigurisani transformator ne primenjuje ovaj ključ pri otpremanju. {{owners}} prave {{mimeType}} varijante kolekcije "{{collection}}" na zahtev, a originalna datoteka se ne čuva.',
+    transformKeyNotAppliedAtRequest_one:
+      'Nijedan konfigurisani transformator ne primenjuje ovaj ključ pri otpremanju. {{owners}} pravi {{mimeType}} varijante kolekcije "{{collection}}" na zahtev, ali ne primenjuje ovaj ključ u trenutku zahteva.',
+    transformKeyNotAppliedAtRequest_other:
+      'Nijedan konfigurisani transformator ne primenjuje ovaj ključ pri otpremanju. {{owners}} prave {{mimeType}} varijante kolekcije "{{collection}}" na zahtev, ali ne primenjuju ovaj ključ u trenutku zahteva.',
+    transformKeySkippedByCompleteStage:
+      'Transformator "{{completedTransformer}}" je vratio complete, pa se transformator "{{skippedTransformer}}", koji primenjuje ovaj ključ, nije pokrenuo.',
     uploadFileMismatch: 'Izabrana datoteka ne odgovara prekinutom otpremanju.',
     uploadingFile: 'Otpremanje datoteke {{filename}}',
     uploadingFileProgress: 'Otpremanje datoteke {{filename}}: {{percent}}%',

@@ -659,6 +659,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     cropBottom: 'Onderste bijsnijdgreep',
     cropBottomLeft: 'Linkeronderste bijsnijdgreep',
     cropBottomRight: 'Rechteronderste bijsnijdgreep',
+    cropLargerThanImage:
+      'De uitsnede is groter dan de afbeelding. De uitsnede is {{cropWidth}} × {{cropHeight}} pixels en de afbeelding is {{imageWidth}} × {{imageHeight}} pixels.',
     cropLeft: 'Linker bijsnijdgreep',
     cropRight: 'Rechter bijsnijdgreep',
     cropToolDescription:
@@ -698,6 +700,16 @@ export const nlTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Stel het brandpunt in',
     sizes: 'Groottes',
     sizesFor: 'Maten voor {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Geen geconfigureerde transformer past deze sleutel toe bij het uploaden. {{owners}} maakt de {{mimeType}}-varianten van "{{collection}}" op aanvraag, en het originele bestand wordt niet opgeslagen.',
+    transformKeyNeedsStoredOriginal_other:
+      'Geen geconfigureerde transformer past deze sleutel toe bij het uploaden. {{owners}} maken de {{mimeType}}-varianten van "{{collection}}" op aanvraag, en het originele bestand wordt niet opgeslagen.',
+    transformKeyNotAppliedAtRequest_one:
+      'Geen geconfigureerde transformer past deze sleutel toe bij het uploaden. {{owners}} maakt de {{mimeType}}-varianten van "{{collection}}" op aanvraag, maar past deze sleutel niet toe bij de aanvraag.',
+    transformKeyNotAppliedAtRequest_other:
+      'Geen geconfigureerde transformer past deze sleutel toe bij het uploaden. {{owners}} maken de {{mimeType}}-varianten van "{{collection}}" op aanvraag, maar passen deze sleutel niet toe bij de aanvraag.',
+    transformKeySkippedByCompleteStage:
+      'De transformer "{{completedTransformer}}" gaf complete terug, dus de transformer "{{skippedTransformer}}", die deze sleutel toepast, is niet uitgevoerd.',
     uploadFileMismatch: 'Het geselecteerde bestand komt niet overeen met de onderbroken upload.',
     uploadingFile: '{{filename}} uploaden',
     uploadingFileProgress: '{{filename}} uploaden: {{percent}}%',

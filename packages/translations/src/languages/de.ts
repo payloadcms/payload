@@ -666,6 +666,8 @@ export const deTranslations: DefaultTranslationsObject = {
     cropBottom: 'Unterer Zuschneidegriff',
     cropBottomLeft: 'Unterer linker Zuschneidegriff',
     cropBottomRight: 'Unterer rechter Zuschneidegriff',
+    cropLargerThanImage:
+      'Der Zuschnitt ist größer als das Bild. Der Zuschnitt ist {{cropWidth}} × {{cropHeight}} Pixel groß, und das Bild ist {{imageWidth}} × {{imageHeight}} Pixel groß.',
     cropLeft: 'Linker Zuschneidegriff',
     cropRight: 'Rechter Zuschneidegriff',
     cropToolDescription:
@@ -705,6 +707,16 @@ export const deTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Fokuspunkt setzen',
     sizes: 'Bildgrößen',
     sizesFor: 'Bildgrößen für {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Kein konfigurierter Transformer wendet diesen Schlüssel beim Hochladen an. {{owners}} erstellt die {{mimeType}}-Varianten von "{{collection}}" bei Anfrage, und die Originaldatei wird nicht gespeichert.',
+    transformKeyNeedsStoredOriginal_other:
+      'Kein konfigurierter Transformer wendet diesen Schlüssel beim Hochladen an. {{owners}} erstellen die {{mimeType}}-Varianten von "{{collection}}" bei Anfrage, und die Originaldatei wird nicht gespeichert.',
+    transformKeyNotAppliedAtRequest_one:
+      'Kein konfigurierter Transformer wendet diesen Schlüssel beim Hochladen an. {{owners}} erstellt die {{mimeType}}-Varianten von "{{collection}}" bei Anfrage, wendet diesen Schlüssel aber bei der Anfrage nicht an.',
+    transformKeyNotAppliedAtRequest_other:
+      'Kein konfigurierter Transformer wendet diesen Schlüssel beim Hochladen an. {{owners}} erstellen die {{mimeType}}-Varianten von "{{collection}}" bei Anfrage, wenden diesen Schlüssel aber bei der Anfrage nicht an.',
+    transformKeySkippedByCompleteStage:
+      'Der Transformer "{{completedTransformer}}" hat complete zurückgegeben, daher wurde der Transformer "{{skippedTransformer}}", der diesen Schlüssel anwendet, nicht ausgeführt.',
     uploadFileMismatch: 'Die ausgewählte Datei stimmt nicht mit dem unterbrochenen Upload überein.',
     uploadingFile: '{{filename}} wird hochgeladen',
     uploadingFileProgress: '{{filename}} wird hochgeladen: {{percent}} %',
