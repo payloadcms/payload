@@ -46,7 +46,9 @@ const runCLI = async ({ isJSON }: { isJSON: boolean }): Promise<boolean> => {
   // /////////////////////////////////////
   if (process.argv.length === 2) {
     writeToCLIStdout({ output: cli.helpInformation() })
-    return false
+    // Exit like `payload --help` does, since loading the config may have started a
+    // local workerd for `cloudflare:workers` that would keep the process alive
+    return true
   }
 
   // /////////////////////////////////////
