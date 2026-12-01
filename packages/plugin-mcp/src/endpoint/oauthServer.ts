@@ -331,7 +331,16 @@ const token: PayloadHandler = async (req) => {
   const tokens = await grant.getTokens({ clientID, form, req })
 
   if (!tokens) {
-    return Response.json({ error: OAuthErrorCode.InvalidGrant }, { status: 400 })
+    return Response.json(
+      {
+        // Token exchange has no grant to be invalid, so RFC 8693 refuses the request instead
+        error:
+          grantType === tokenExchangeGrantType
+            ? OAuthErrorCode.InvalidRequest
+            : OAuthErrorCode.InvalidGrant,
+      },
+      { status: 400 },
+    )
   }
 
   return Response.json(
@@ -421,8 +430,9 @@ const exchange = async ({
 }: GrantArgs): Promise<MCPOAuthTokens | null | undefined> => {
   const client = unseal<Client>({ type: 'client', req, value: clientID })
 
-  // Only registered clients, so `exchangeToken` knows which one is asking
-  if (client) {
+  // Only registered clients, so `exchangeToken` knows which one is asking. Delegation, where an
+  // `actor_token` says who acts for the user, is refused, since nothing would validate that token.
+  if (client && !form.has('actor_token') && !form.has('actor_token_type')) {
     return await getTokenHooks(req).exchangeToken?.({
       client: { name: client.name },
       req,

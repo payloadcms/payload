@@ -368,7 +368,8 @@ export type MCPBuiltinOAuthConfig = {
    * this app's tokens, so the user doesn't sign in or click Allow. Clients send it to the token
    * endpoint as an OAuth token exchange (RFC 8693), which is only offered when this is set. `req`
    * is the MCP client's request, without a user. Only used together with `issueToken`, and the
-   * refresh token it returns goes to `refreshToken` like any other.
+   * refresh token it returns goes to `refreshToken` like any other. Requests with an `actor_token`
+   * (delegation) are refused before this runs.
    *
    * Return `null` to refuse the token. Anyone holding a token you accept can sign in as its user
    * without being asked, so only accept tokens meant for this app, and check that the user may

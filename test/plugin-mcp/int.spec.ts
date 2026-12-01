@@ -4877,18 +4877,29 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
       )
 
       const { client_id } = await register(restClient)
-      const exchange = (subjectToken: string) =>
+      const exchange = (subjectToken: string, params?: Record<string, string>) =>
         requestToken({
           params: {
             client_id,
             grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
             subject_token: subjectToken,
             subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+            ...params,
           },
           restClient,
         })
 
-      expect((await exchange('unknown-token')).status).toBe(400)
+      const refused = await exchange('unknown-token')
+      expect(refused.status).toBe(400)
+      expect(await refused.json()).toEqual({ error: 'invalid_request' })
+
+      // Nothing validates actor tokens, so delegation is refused even for an accepted subject token
+      const delegated = await exchange('token-from-another-service', {
+        actor_token: 'invalid',
+        actor_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+      })
+      expect(delegated.status).toBe(400)
+      expect(await delegated.json()).toEqual({ error: 'invalid_request' })
 
       const exchanged = await exchange('token-from-another-service').then((res) => res.json())
 
