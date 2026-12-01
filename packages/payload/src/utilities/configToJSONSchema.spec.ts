@@ -5,7 +5,11 @@ import { describe, it, expect } from 'vitest'
 import type { Config } from '../config/types.js'
 
 import { sanitizeConfig } from '../config/sanitize.js'
-import { configToJSONSchema, entityToStandaloneJSONSchema } from './configToJSONSchema.js'
+import {
+  configToJSONSchema,
+  entityToStandaloneJSONSchema,
+  registerBlockInterface,
+} from './configToJSONSchema.js'
 import type { Block, BlocksField, RichTextField } from '../fields/config/types.js'
 
 describe('configToJSONSchema', () => {
@@ -740,6 +744,28 @@ describe('configToJSONSchema', () => {
     } as unknown as Config
 
     expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow('interfaceName "Hero"')
+  })
+
+  it('appends a hash when the same block generates a different shape somewhere else', () => {
+    // Rich text editors register blocks with a required `id`, unlike blocks fields.
+    const blockSchema = (required: string[]): JSONSchema4 => ({
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        id: { type: 'string' },
+        blockType: { type: 'string', const: 'mediaBlock' },
+      },
+      required,
+    })
+    const block = { slug: 'mediaBlock', interfaceName: 'MediaBlock' }
+    const interfaceNameDefinitions = new Map<string, JSONSchema4>()
+
+    expect(
+      registerBlockInterface(block, blockSchema(['blockType']), interfaceNameDefinitions),
+    ).toBe('MediaBlock')
+    expect(
+      registerBlockInterface(block, blockSchema(['id', 'blockType']), interfaceNameDefinitions),
+    ).toMatch(/^MediaBlock_[0-9A-F]{8}$/)
   })
 
   it('throws when two fields set the same interfaceName with different fields', () => {

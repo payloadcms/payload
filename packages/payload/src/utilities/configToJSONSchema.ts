@@ -1571,7 +1571,12 @@ export function registerBlockInterface(
     if (isSameShape(existing, blockSchema)) {
       return baseName
     }
-    throw interfaceNameCollisionError(block.interfaceName)
+    // The same block can generate a different shape somewhere else, e.g. in a rich text editor, so
+    // only a different block claiming the name is a collision.
+    const existingSlug = (existing.properties?.blockType as JSONSchema4 | undefined)?.const
+    if (existingSlug !== block.slug) {
+      throw interfaceNameCollisionError(block.interfaceName)
+    }
   }
 
   // A different block already owns the name. Disambiguate this one with its hash.

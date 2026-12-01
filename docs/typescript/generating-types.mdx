@@ -307,7 +307,7 @@ export interface Hero_9C7E4012 {
 
 The suffix is derived from the block's fields, so the **same schema always produces the same name** across regenerations — it only changes when the block's fields change. If you import a hashed interface and later change that block, you'll get a type error that points you at the change instead of silently receiving the wrong shape.
 
-To choose the name yourself and avoid the hash, set an explicit [`interfaceName`](/docs/fields/blocks) on the block — explicit names are always used verbatim, and a [collision](#naming-collisions) with a different shape throws instead of getting a hash. This is the recommended fix when two blocks intentionally share a slug, or when you want a stable, human-readable name to import.
+To choose the name yourself and avoid the hash, set an explicit [`interfaceName`](/docs/fields/blocks) on the block. A [collision](#naming-collisions) with a different block throws instead of getting a hash. This is the recommended fix when two blocks intentionally share a slug, or when you want a stable, human-readable name to import. The one exception is the same block generating a different shape in another place, like inside a rich text editor, which still gets a hash.
 
 ## Using your types
 
