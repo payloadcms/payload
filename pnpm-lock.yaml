@@ -2490,7 +2490,7 @@ importers:
         version: link:../packages/email-resend
       '@payloadcms/figma':
         specifier: latest
-        version: 1.0.0-beta.2(@payloadcms/plugin-cloud-storage@packages+plugin-cloud-storage)(@payloadcms/richtext-lexical@packages+richtext-lexical)(@payloadcms/translations@packages+translations)(@payloadcms/ui@packages+ui)(payload@packages+payload)(react@19.3.1)
+        version: 1.0.0-beta.1(@payloadcms/plugin-cloud-storage@packages+plugin-cloud-storage)(@payloadcms/richtext-lexical@packages+richtext-lexical)(@payloadcms/translations@packages+translations)(@payloadcms/ui@packages+ui)(payload@packages+payload)(react@19.3.1)
       '@payloadcms/graphql':
         specifier: workspace:*
         version: link:../packages/graphql
@@ -6528,15 +6528,15 @@ packages:
     resolution: {integrity: sha512-7FNeNl8NCE7aINx7WXiKQrPYZWC/hvrTsmk6zmxbI7LTXE7hVek/n8AfVgpe2y82zl3w0HvCHN0bVKMBoJcC0w==}
     engines: {node: '>= 10.0.0'}
 
-  '@payloadcms/figma@1.0.0-beta.2':
-    resolution: {integrity: sha512-G25gRKvFLvFDnAvKJ1mkBlGTntAvAMfYjMJ2T+qqzXKMsndXfIikzRVP3GYTVbKixo4U6m76WIMtojElkweciQ==}
+  '@payloadcms/figma@1.0.0-beta.1':
+    resolution: {integrity: sha512-C2XcRfqqU69V/+Nb4PU08ikRJs9AezERrrcoEPfsPkUSQW6bcAhzu5QgCEnrlNf4Ndire8ScOD2unlAf/Fg1kw==}
     hasBin: true
     peerDependencies:
-      '@payloadcms/plugin-cloud-storage': '>=4.0.0-beta.8 <4.0.0-internal'
-      '@payloadcms/richtext-lexical': '>=4.0.0-beta.8 <4.0.0-internal'
-      '@payloadcms/translations': '>=4.0.0-beta.8 <4.0.0-internal'
-      '@payloadcms/ui': '>=4.0.0-beta.8 <4.0.0-internal'
-      payload: '>=4.0.0-beta.8 <4.0.0-internal'
+      '@payloadcms/plugin-cloud-storage': '>=4.0.0-beta.0 <4.0.0-internal'
+      '@payloadcms/richtext-lexical': '>=4.0.0-beta.0 <4.0.0-internal'
+      '@payloadcms/translations': '>=4.0.0-beta.0 <4.0.0-internal'
+      '@payloadcms/ui': '>=4.0.0-beta.0 <4.0.0-internal'
+      payload: '>=4.0.0-beta.0 <4.0.0-internal'
       react: 19.3.1
     peerDependenciesMeta:
       '@payloadcms/plugin-cloud-storage':
@@ -14904,6 +14904,11 @@ packages:
   util-extend@1.0.3:
     resolution: {integrity: sha512-mLs5zAK+ctllYBj+iAQvlDCwoxU/WDOUaJkcFudeiAX6OajC6BKXJUa9a+tbtkC11dz2Ufb7h0lyvIOVn4LADA==}
 
+  uuid@10.0.0:
+    resolution: {integrity: sha512-8XkAphELsDnEGrDxUOHB3RGvXz6TeuYSGEZBOjtTtPm2lwhGBjLgOzLHB63IUWfBpNucQjND6d3AOudO+H3RWQ==}
+    deprecated: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+    hasBin: true
+
   uuid@14.0.0:
     resolution: {integrity: sha512-Qo+uWgilfSmAhXCMav1uYFynlQO7fMFiMVZsQqZRMIXp0O7rR7qjkj+cPvBHLgBqi960QCoo/PH2/6ZtVqKvrg==}
     hasBin: true
@@ -19475,7 +19480,7 @@ snapshots:
       '@parcel/watcher-win32-x64': 2.6.0
     optional: true
 
-  '@payloadcms/figma@1.0.0-beta.2(@payloadcms/plugin-cloud-storage@packages+plugin-cloud-storage)(@payloadcms/richtext-lexical@packages+richtext-lexical)(@payloadcms/translations@packages+translations)(@payloadcms/ui@packages+ui)(payload@packages+payload)(react@19.3.1)':
+  '@payloadcms/figma@1.0.0-beta.1(@payloadcms/plugin-cloud-storage@packages+plugin-cloud-storage)(@payloadcms/richtext-lexical@packages+richtext-lexical)(@payloadcms/translations@packages+translations)(@payloadcms/ui@packages+ui)(payload@packages+payload)(react@19.3.1)':
     dependencies:
       '@clack/prompts': 0.11.0
       '@cloudflare/workers-types': 5.20260716.1
@@ -19503,6 +19508,7 @@ snapshots:
       tar: 7.5.22
       terminal-link: 5.0.0
       ts-morph: 21.0.1
+      uuid: 10.0.0
     optionalDependencies:
       '@payloadcms/plugin-cloud-storage': link:packages/plugin-cloud-storage
       '@payloadcms/richtext-lexical': link:packages/richtext-lexical
@@ -29208,6 +29214,8 @@ snapshots:
   util-deprecate@1.0.2: {}
 
   util-extend@1.0.3: {}
+
+  uuid@10.0.0: {}
 
   uuid@14.0.0: {}
 
