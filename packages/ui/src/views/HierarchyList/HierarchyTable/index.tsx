@@ -500,7 +500,13 @@ export function HierarchyTable({
 
     return (
       <DocumentCard
-        href={isHierarchyItem ? hierarchyURL : editURL}
+        href={
+          isHierarchyItem
+            ? hierarchyURL
+            : row._documentURL !== undefined
+              ? row._documentURL
+              : editURL
+        }
         isSelected={isSelected({ id: row.id, collectionSlug: row._collectionSlug })}
         onSelect={isRowLocked ? undefined : () => handleCheckboxChange(row)}
         placeholder={
