@@ -452,6 +452,20 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     expect(doc.variants?.thumbnail?.filename).toMatch(/\.svg$/)
   })
 
+  test('should save a variant SVG that starts with an XML declaration as an SVG', async ({
+    payload,
+  }) => {
+    const doc = await payload.create({
+      collection: hookVariantMediaSlug,
+      data: { posterBehaviour: 'svg-with-xml-declaration' },
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    expect(doc.variants?.thumbnail?.mimeType).toBe('image/svg+xml')
+    expect(doc.variants?.thumbnail?.filename).toMatch(/\.svg$/)
+  })
+
   test('should name a variant of a type the bytes do not show with the extension of its MIME type', async ({
     payload,
   }) => {

@@ -78,11 +78,26 @@ const readFixturePdf = async () =>
     type: 'application/pdf',
   })
 
-/** A file type that `file-type` cannot find from the bytes. */
-const readFixtureSvg = async ({ name }: { name: string }) =>
-  new File([await fs.readFile(path.resolve(dirname, '../uploads/image.svg'))], name, {
-    type: 'image/svg+xml',
-  })
+/**
+ * An SVG. `file-type` cannot find its type from the bytes, or it finds `application/xml` when
+ * `hasXmlDeclaration` makes the file start with `<?xml`, as most Inkscape and Illustrator exports do.
+ */
+const readFixtureSvg = async ({
+  hasXmlDeclaration = false,
+  name,
+}: {
+  hasXmlDeclaration?: boolean
+  name: string
+}) =>
+  new File(
+    [
+      await fs.readFile(
+        path.resolve(dirname, `../uploads/${hasXmlDeclaration ? 'svgWithXml.svg' : 'image.svg'}`),
+      ),
+    ],
+    name,
+    { type: 'image/svg+xml' },
+  )
 
 const readText = async (source: FileSource): Promise<string> =>
   new Response(await source.streamFile()).text()
@@ -96,7 +111,8 @@ const posterVariants = { variants: [{ name: 'thumbnail' }] }
 /**
  * Makes `thumbnail` for videos. `posterBehaviour` on the document picks the result, so one
  * fixture covers ineligible, complete, skip and throw, a PNG with no size, a PDF, an SVG with
- * and without an extension in its name, and a result with no file. With `focal-point`, the
+ * and without an extension in its name, an SVG that starts with an XML declaration, and a result
+ * with no file. With `focal-point`, the
  * transformer lists `focalPoint` as a key its variant uses, and adds the saved focal point to the
  * end of the PNG, as a smart crop would use it.
  */
@@ -145,6 +161,13 @@ export const posterTransformer: UploadTransformer = {
 
     if (doc.posterBehaviour === 'svg') {
       return { file: await readFixtureSvg({ name: 'frame.svg' }), status: 'complete' }
+    }
+
+    if (doc.posterBehaviour === 'svg-with-xml-declaration') {
+      return {
+        file: await readFixtureSvg({ hasXmlDeclaration: true, name: 'frame.svg' }),
+        status: 'complete',
+      }
     }
 
     if (doc.posterBehaviour === 'svg-without-extension') {

@@ -5,6 +5,7 @@ import type { PayloadRequest } from '../../../types/index.js'
 import type { UploadTransformation } from '../../transformers/uploadTransformerBridge.js'
 import type { FileData, FileSizes, FileToSave } from '../../types.js'
 
+import { detectSvgFromXml } from '../../detectSvgFromXml.js'
 import { getFallbackExtension } from '../../getFileTypeFallback.js'
 import { getFileExtension, getSanitizedUploadFilename } from '../../getFileTypeIdentity.js'
 import { getUnplannedFileName, getUnplannedSafeFileName } from '../../getSafeFilename.js'
@@ -88,7 +89,13 @@ export async function buildVariantOutputs({
     }
 
     const sizeBuffer = Buffer.from(await result.file.arrayBuffer())
-    const sizeTypeResult = await fileTypeFromBuffer(sizeBuffer)
+    const detectedType = await fileTypeFromBuffer(sizeBuffer)
+    // An SVG that starts with `<?xml`, as most Inkscape and Illustrator exports do, is detected as
+    // XML. It is checked as `checkFileRestrictions` checks an upload.
+    const sizeTypeResult =
+      detectedType?.mime === 'application/xml' && detectSvgFromXml(sizeBuffer)
+        ? { ext: 'svg', mime: 'image/svg+xml' }
+        : detectedType
     // Text-like files such as SVG have no signature to detect, so their extension comes from the
     // returned file's name, then its type, as for the main file.
     const sizeExt =
