@@ -33,6 +33,7 @@ export const LexicalAutosave: CollectionConfig = {
           name: 'richText',
           type: 'richText',
           editor: lexicalEditor({
+            interfaceName: 'LexicalAutosaveRichTextNodes',
             features: ({ defaultFeatures }) => [
               ...defaultFeatures,
               BlocksFeature({

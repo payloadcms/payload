@@ -23,6 +23,7 @@ export const LexicalBenchmark: CollectionConfig = {
       name: 'richText',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalBenchmarkRichTextNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           FixedToolbarFeature(),

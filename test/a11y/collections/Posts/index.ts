@@ -198,6 +198,7 @@ export const PostsCollection: CollectionConfig = {
         },
       },
       editor: lexicalEditor({
+        interfaceName: 'PostsContentNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           FixedToolbarFeature(),
@@ -212,6 +213,7 @@ export const PostsCollection: CollectionConfig = {
                     name: 'body',
                     type: 'richText',
                     editor: lexicalEditor({
+                      interfaceName: 'PostsBodyNodes',
                       features: ({ defaultFeatures }) => [
                         ...defaultFeatures,
                         FixedToolbarFeature(),
@@ -263,6 +265,7 @@ export const PostsCollection: CollectionConfig = {
               name: 'body',
               type: 'richText',
               editor: lexicalEditor({
+                interfaceName: 'PostsBody2Nodes',
                 features: ({ defaultFeatures }) => [...defaultFeatures, FixedToolbarFeature()],
               }),
             },

@@ -53,6 +53,7 @@ const Drawers: CollectionConfig = {
         description: 'Use the link and inline block toolbar items to open their drawers.',
       },
       editor: lexicalEditor({
+        interfaceName: 'DrawersContentNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           LinkFeature({

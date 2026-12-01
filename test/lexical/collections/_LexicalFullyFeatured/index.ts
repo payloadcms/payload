@@ -58,6 +58,7 @@ export const LexicalFullyFeatured: CollectionConfig = {
       name: 'richText',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalFullyFeaturedRichTextNodes',
         // Try to keep feature props simple and minimal in this collection
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,

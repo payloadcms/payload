@@ -22,6 +22,7 @@ export const LexicalAccessControl: CollectionConfig = {
       name: 'richText',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalAccessControlRichTextNodes',
         features: [
           ...defaultEditorFeatures,
           LinkFeature({

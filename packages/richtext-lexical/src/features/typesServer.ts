@@ -221,7 +221,10 @@ export type BeforeValidateNodeHook<T extends SerializedLexicalNode> = (
 export type JSONSchemaArgs = {
   elementNodeSchema: ElementNodeSchemaFn
   field: LexicalRichTextField
-  /** TS name of the node union - use in `tsType` annotations. */
+  /**
+   * TS name of the node union - use in `tsType` annotations, and in the key of definitions that
+   * belong to this editor (e.g. `${nodeUnionName}LinkFields`) so they're named after it.
+   */
   nodeUnionName: string
 } & Pick<
   FieldsToJSONSchemaArgs,

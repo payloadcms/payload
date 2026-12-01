@@ -24,6 +24,7 @@ const RichTextFields: CollectionConfig = {
         description: 'The main content of the document.',
       },
       editor: lexicalEditor({
+        interfaceName: 'RichTextContentNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           FixedToolbarFeature(),
@@ -87,6 +88,7 @@ const RichTextFields: CollectionConfig = {
         description: 'Rich text table field used to validate description spacing.',
       },
       editor: lexicalEditor({
+        interfaceName: 'RichTextTableNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           FixedToolbarFeature(),
@@ -101,6 +103,7 @@ const RichTextFields: CollectionConfig = {
         description: 'Rich text code block field used to validate description spacing.',
       },
       editor: lexicalEditor({
+        interfaceName: 'RichTextCodeNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           FixedToolbarFeature(),
@@ -117,6 +120,7 @@ const RichTextFields: CollectionConfig = {
         description: 'Rich text typography field used to validate description spacing.',
       },
       editor: lexicalEditor({
+        interfaceName: 'RichTextTypographyNodes',
         features: ({ defaultFeatures }) => [...defaultFeatures, FixedToolbarFeature()],
       }),
     },
@@ -127,6 +131,7 @@ const RichTextFields: CollectionConfig = {
         description: 'Rich text list field used to validate description spacing.',
       },
       editor: lexicalEditor({
+        interfaceName: 'RichTextListsNodes',
         features: ({ defaultFeatures }) => [...defaultFeatures, FixedToolbarFeature()],
       }),
     },

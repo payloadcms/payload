@@ -59,6 +59,7 @@ export default buildConfig({
     url: process.env.DATABASE_URL || '',
   }),
   editor: lexicalEditor({
+    interfaceName: 'RootEditorNodes',
     features: () => {
       return [
         UnderlineFeature(),

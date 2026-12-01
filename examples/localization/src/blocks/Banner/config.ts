@@ -26,6 +26,7 @@ export const Banner: Block = {
       type: 'richText',
       localized: true,
       editor: lexicalEditor({
+        interfaceName: 'BannerContentNodes',
         features: ({ rootFeatures }) => {
           return [...rootFeatures, FixedToolbarFeature(), InlineToolbarFeature()]
         },

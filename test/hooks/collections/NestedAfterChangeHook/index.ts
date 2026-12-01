@@ -39,6 +39,7 @@ const NestedAfterChangeHooks: CollectionConfig = {
       name: 'lexical',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'NestedAfterChangeHookLexicalNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           BlocksFeature({

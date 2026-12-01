@@ -215,6 +215,7 @@ export default buildConfigWithDefaults({
             name: 'richText',
             type: 'richText',
             editor: lexicalEditor({
+              interfaceName: 'TypesRichTextNodes',
               features: ({ defaultFeatures }) => [
                 ...defaultFeatures,
                 RelationshipFeature(),
@@ -242,6 +243,7 @@ export default buildConfigWithDefaults({
       user: 'users',
     },
     editor: lexicalEditor({
+      interfaceName: 'RootEditorNodes',
       features: ({ defaultFeatures }) => [
         ...defaultFeatures.filter((f) => f.key !== 'upload'),
         UploadFeature({

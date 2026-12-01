@@ -42,6 +42,7 @@ export const hero: Field = {
       name: 'richText',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'HeroRichTextNodes',
         features: ({ rootFeatures }) => {
           return [
             ...rootFeatures,

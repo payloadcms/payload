@@ -139,21 +139,21 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_9CC91930".
+ * via the `definition` "BuildConfigWithDefaultsConfigNodes".
  */
-export type LexicalNodes_9CC91930 =
+export type BuildConfigWithDefaultsConfigNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_9CC91930>
+  | SerializedParagraphNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_9CC91930>
+  | SerializedHeadingNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_9CC91930>
-  | SerializedListNode<LexicalNodes_9CC91930>
-  | SerializedListItemNode<LexicalNodes_9CC91930>
-  | SerializedAutoLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedListNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedListItemNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedAutoLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
+  | SerializedLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
   | SerializedRelationshipNode<
       | 'error-fields'
       | 'validate-drafts-on'
@@ -170,16 +170,16 @@ export type LexicalNodes_9CC91930 =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_3DE324E4".
+ * via the `definition` "LLMInstructionsEditorNodes".
  */
-export type LexicalNodes_3DE324E4 =
+export type LLMInstructionsEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_3DE324E4>
-  | SerializedListNode<LexicalNodes_3DE324E4>
-  | SerializedListItemNode<LexicalNodes_3DE324E4>
-  | SerializedHeadingNode<LexicalNodes_3DE324E4, 'h2' | 'h3' | 'h4'>;
+  | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedListNode<LLMInstructionsEditorNodes>
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -307,7 +307,7 @@ export interface ErrorField {
           point: [number, number];
           radio: 'mint' | 'dark_gray';
           relationship: string | User;
-          richtext: LexicalRichText<LexicalNodes_9CC91930>;
+          richtext: LexicalRichText<BuildConfigWithDefaultsConfigNodes>;
           select: 'mint' | 'dark_gray';
           upload: string | Upload;
           text: string;
@@ -346,7 +346,7 @@ export interface ErrorField {
         point: [number, number];
         radio: 'mint' | 'dark_gray';
         relationship: string | User;
-        richtext: LexicalRichText<LexicalNodes_9CC91930>;
+        richtext: LexicalRichText<BuildConfigWithDefaultsConfigNodes>;
         select: 'mint' | 'dark_gray';
         upload: string | Upload;
         text: string;
@@ -435,7 +435,7 @@ export interface Upload {
   id: string;
   text?: string | null;
   media?: (string | null) | Upload;
-  richText?: LexicalRichText<LexicalNodes_9CC91930> | null;
+  richText?: LexicalRichText<BuildConfigWithDefaultsConfigNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -504,7 +504,7 @@ export interface Block1 {
         point: [number, number];
         radio: 'mint' | 'dark_gray';
         relationship: string | User;
-        richtext: LexicalRichText<LexicalNodes_9CC91930>;
+        richtext: LexicalRichText<BuildConfigWithDefaultsConfigNodes>;
         select: 'mint' | 'dark_gray';
         upload: string | Upload;
         text: string;
@@ -776,8 +776,8 @@ export interface PayloadLlmInstruction {
   entitySlug: string;
   title?: string | null;
   entityType: 'collection' | 'global';
-  additionalInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
-  systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  additionalInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
+  systemInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1286,9 +1286,9 @@ export interface MyBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_0A7E9EC0".
+ * via the `definition` "BuildConfigWithDefaultsConfigNodesLinkFields".
  */
-export interface LexicalLinkFields_0A7E9EC0 {
+export interface BuildConfigWithDefaultsConfigNodesLinkFields {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {

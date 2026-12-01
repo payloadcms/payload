@@ -7,16 +7,13 @@ import type {
   UploadCollectionSlug,
 } from 'payload'
 
-import { createHash } from 'crypto'
-import { fieldsToJSONSchema, flattenAllFields } from 'payload'
+import { fieldsToJSONSchema, flattenAllFields, toWords } from 'payload'
 
-import type { JSONSchemaHashKeyFn } from '../../../types/jsonSchemaHashKey.js'
 import type { LexicalElementFormat } from '../../../types/nodeTypes.js'
 import type { JSONSchemaFn } from '../../typesServer.js'
 import type { UploadFeatureServerProps } from './index.js'
 
 import { formatSchema, versionSchema } from '../../../types/jsonSchemaHelpers.js'
-import { getCollectionFilterHashKey } from '../../relationship/shared/filterEnabledRelationshipCollections.js'
 
 export type UploadData<TFields extends JsonObject = JsonObject> = {
   [TCollectionSlug in UploadCollectionSlug]: {
@@ -86,9 +83,6 @@ const SERIALIZED_UPLOAD_NODE_INPUT_TS = `export type SerializedUploadNodeInput<T
   };
 }[TSlugs];`
 
-const hashUploadFields = (schema: JSONSchema4): string =>
-  createHash('sha256').update(JSON.stringify(schema)).digest('hex').slice(0, 8).toUpperCase()
-
 export const createUploadNodeJSONSchema =
   (props: UploadFeatureServerProps): JSONSchemaFn =>
   ({
@@ -96,6 +90,7 @@ export const createUploadNodeJSONSchema =
     config,
     i18n,
     interfaceNameDefinitions,
+    nodeUnionName,
     typeStringDefinitions,
     variant,
   }) => {
@@ -136,7 +131,7 @@ export const createUploadNodeJSONSchema =
       }
       let fieldsTypeName: string | undefined
       if (flattenedExtra.length > 0) {
-        fieldsTypeName = `LexicalUploadFields_${hashUploadFields(fieldsSchema)}`
+        fieldsTypeName = `${nodeUnionName}${toWords(slug, true)}UploadFields`
         interfaceNameDefinitions.set(fieldsTypeName, fieldsSchema)
         fieldsSchema = { $ref: `#/$defs/${fieldsTypeName}` }
       }
@@ -190,16 +185,3 @@ export const createUploadNodeJSONSchema =
 
     return schema
   }
-
-export const createUploadNodeJSONSchemaHashKey =
-  (props: UploadFeatureServerProps): JSONSchemaHashKeyFn =>
-  ({ schema, variant }) => ({
-    ...getCollectionFilterHashKey(props),
-    // Everything else in a collection's variant follows from the filter, but its extra fields come
-    // from the feature config.
-    extraFields: (schema.oneOf ?? [schema]).flatMap(({ properties }) =>
-      properties?.fields?.$ref ? [[properties.relationTo?.const, properties.fields.$ref]] : [],
-    ),
-    // Without collections, the node is the same for input and output.
-    variant: props.enabledCollectionSlugs.length ? variant : undefined,
-  })

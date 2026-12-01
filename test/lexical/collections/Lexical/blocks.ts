@@ -270,6 +270,7 @@ export const RichTextBlock: Block = {
       name: 'richTextField',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'BlocksRichTextFieldNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           FixedToolbarFeature(),

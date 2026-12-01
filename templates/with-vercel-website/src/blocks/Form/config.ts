@@ -29,6 +29,7 @@ export const FormBlock: Block = {
         condition: (_, { enableIntro }) => Boolean(enableIntro),
       },
       editor: lexicalEditor({
+        interfaceName: 'FormIntroContentNodes',
         features: ({ rootFeatures }) => {
           return [
             ...rootFeatures,

@@ -27,6 +27,7 @@ export const LexicalLocalizedFields: CollectionConfig = {
         description: 'Non-localized field with localized block subfields',
       },
       editor: lexicalEditor({
+        interfaceName: 'LexicalLocalizedLexicalBlocksSubLocalizedNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           BlocksFeature({
@@ -75,6 +76,7 @@ export const LexicalLocalizedFields: CollectionConfig = {
       type: 'richText',
       localized: true,
       editor: lexicalEditor({
+        interfaceName: 'LexicalLocalizedLexicalBlocksLocalizedNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           BlocksFeature({

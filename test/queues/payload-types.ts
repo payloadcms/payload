@@ -62,13 +62,13 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_B58BE913".
+ * via the `definition` "DefaultEditorNodes".
  */
-export type LexicalNodes_B58BE913 =
+export type DefaultEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_B58BE913>
+  | SerializedParagraphNode<DefaultEditorNodes>
   | SerializedHorizontalRuleNode
   | {
       type: 'upload';
@@ -79,7 +79,7 @@ export type LexicalNodes_B58BE913 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_B58BE913>
+  | SerializedQuoteNode<DefaultEditorNodes>
   | SerializedRelationshipNode<
       | 'posts'
       | 'simple'
@@ -90,23 +90,23 @@ export type LexicalNodes_B58BE913 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_B58BE913, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_B58BE913, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_B58BE913>
-  | SerializedListItemNode<LexicalNodes_B58BE913>
-  | SerializedHeadingNode<LexicalNodes_B58BE913>;
+  | SerializedAutoLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedListNode<DefaultEditorNodes>
+  | SerializedListItemNode<DefaultEditorNodes>
+  | SerializedHeadingNode<DefaultEditorNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_3DE324E4".
+ * via the `definition` "LLMInstructionsEditorNodes".
  */
-export type LexicalNodes_3DE324E4 =
+export type LLMInstructionsEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_3DE324E4>
-  | SerializedListNode<LexicalNodes_3DE324E4>
-  | SerializedListItemNode<LexicalNodes_3DE324E4>
-  | SerializedHeadingNode<LexicalNodes_3DE324E4, 'h2' | 'h3' | 'h4'>;
+  | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedListNode<LLMInstructionsEditorNodes>
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -227,7 +227,7 @@ export interface UserAuthOperations {
 export interface Post {
   id: string;
   title: string;
-  content?: LexicalRichText<LexicalNodes_B58BE913> | null;
+  content?: LexicalRichText<DefaultEditorNodes> | null;
   jobStep1Ran?: string | null;
   jobStep2Ran?: string | null;
   createdBy?: {
@@ -567,8 +567,8 @@ export interface PayloadLlmInstruction {
   entitySlug: string;
   title?: string | null;
   entityType: 'collection' | 'global';
-  additionalInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
-  systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  additionalInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
+  systemInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;

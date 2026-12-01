@@ -15,6 +15,7 @@ export const LexicalHeadingFeature: CollectionConfig = {
       name: 'richText',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalHeadingFeatureRichTextNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           FixedToolbarFeature(),

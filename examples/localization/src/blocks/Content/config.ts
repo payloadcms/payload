@@ -38,6 +38,7 @@ const columnFields: Field[] = [
     type: 'richText',
     localized: true,
     editor: lexicalEditor({
+      interfaceName: 'ContentRichTextNodes',
       features: ({ rootFeatures }) => {
         return [
           ...rootFeatures,

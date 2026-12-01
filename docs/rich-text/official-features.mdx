@@ -522,6 +522,7 @@ import { textStateConfig } from '@/fields/textStateConfig'
   name: 'richText',
   type: 'richText',
   editor: lexicalEditor({
+    interfaceName: 'TextStateEditorNodes',
     features: ({ rootFeatures }) => [
       ...rootFeatures,
       TextStateFeature({

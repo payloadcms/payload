@@ -275,6 +275,7 @@ export const Diff: CollectionConfig = {
       name: 'richtextWithConstrainedRelationship',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'DiffRichtextWithConstrainedRelationshipNodes',
         features: [ParagraphFeature(), RelationshipFeature({ maxDepth: 0 })],
       }),
     },

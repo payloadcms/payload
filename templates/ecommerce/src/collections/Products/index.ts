@@ -63,6 +63,7 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
               name: 'description',
               type: 'richText',
               editor: lexicalEditor({
+                interfaceName: 'ProductsDescriptionNodes',
                 features: ({ rootFeatures }) => {
                   return [
                     ...rootFeatures,

@@ -75,6 +75,7 @@ const createPreset = (): LexicalRichTextAdapter => {
       },
     },
     editor: lexicalEditor({
+      interfaceName: 'LlmInstructionsSpecConfigNodes',
       features: [
         ParagraphFeature(),
         HeadingFeature({ enabledHeadingSizes: ['h1', 'h6'] }),

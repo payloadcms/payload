@@ -61,6 +61,7 @@ export const PostsCollection: CollectionConfig = {
       name: 'richText',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'PostsRichTextNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           TreeViewFeature(),
@@ -84,6 +85,7 @@ export const PostsCollection: CollectionConfig = {
       name: 'richTextUnconverted',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'PostsRichTextUnconvertedNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           TreeViewFeature(),

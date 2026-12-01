@@ -18,6 +18,7 @@ export const PostsCollection: CollectionConfig = {
       name: 'content',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'PostsContentNodes',
         features: ({ defaultFeatures }) => [...defaultFeatures],
       }),
     },

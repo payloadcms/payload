@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_E04E5C7A".
+ * via the `definition` "BuildConfigWithDefaultsConfigNodes".
  */
-export type LexicalNodes_E04E5C7A =
+export type BuildConfigWithDefaultsConfigNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_E04E5C7A>
+  | SerializedParagraphNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_E04E5C7A>
+  | SerializedHeadingNode<BuildConfigWithDefaultsConfigNodes>
   | {
       type: 'upload';
       /**
@@ -80,26 +80,26 @@ export type LexicalNodes_E04E5C7A =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_E04E5C7A>
-  | SerializedListNode<LexicalNodes_E04E5C7A>
-  | SerializedListItemNode<LexicalNodes_E04E5C7A>
-  | SerializedAutoLinkNode<LexicalNodes_E04E5C7A, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_E04E5C7A, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedListNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedListItemNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedAutoLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
+  | SerializedLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
   | SerializedRelationshipNode<
       'users' | 'posts' | 'payload-kv' | 'payload-locked-documents' | 'payload-preferences' | 'payload-migrations'
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_3DE324E4".
+ * via the `definition` "LLMInstructionsEditorNodes".
  */
-export type LexicalNodes_3DE324E4 =
+export type LLMInstructionsEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_3DE324E4>
-  | SerializedListNode<LexicalNodes_3DE324E4>
-  | SerializedListItemNode<LexicalNodes_3DE324E4>
-  | SerializedHeadingNode<LexicalNodes_3DE324E4, 'h2' | 'h3' | 'h4'>;
+  | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedListNode<LLMInstructionsEditorNodes>
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -213,7 +213,7 @@ export interface Post {
   id: string;
   title?: string | null;
   description?: string | null;
-  content?: LexicalRichText<LexicalNodes_E04E5C7A> | null;
+  content?: LexicalRichText<BuildConfigWithDefaultsConfigNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -308,8 +308,8 @@ export interface PayloadLlmInstruction {
   entitySlug: string;
   title?: string | null;
   entityType: 'collection' | 'global';
-  additionalInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
-  systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  additionalInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
+  systemInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -487,9 +487,9 @@ export interface MyBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_0A7E9EC0".
+ * via the `definition` "BuildConfigWithDefaultsConfigNodesLinkFields".
  */
-export interface LexicalLinkFields_0A7E9EC0 {
+export interface BuildConfigWithDefaultsConfigNodesLinkFields {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {

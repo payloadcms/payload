@@ -97,6 +97,7 @@ export const MenuItems: CollectionConfig = {
       name: 'content',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'MenuItemsContentNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           BlocksFeature({

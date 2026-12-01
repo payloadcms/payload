@@ -9,6 +9,7 @@ export const LexicalInBlock: CollectionConfig = {
       name: 'content',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalInBlockContentNodes',
         features: [
           BlocksFeature({
             blocks: [
@@ -43,6 +44,7 @@ export const LexicalInBlock: CollectionConfig = {
               name: 'lexical',
               type: 'richText',
               editor: lexicalEditor({
+                interfaceName: 'LexicalInBlockLexicalNodes',
                 features: [
                   BlocksFeature({
                     inlineBlocks: [

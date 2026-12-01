@@ -61,6 +61,7 @@ export const plugins: Plugin[] = [
             return {
               ...field,
               editor: lexicalEditor({
+                interfaceName: 'FormConfirmationMessageNodes',
                 features: ({ rootFeatures }) => {
                   return [
                     ...rootFeatures,

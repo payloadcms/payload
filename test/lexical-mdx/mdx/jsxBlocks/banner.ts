@@ -40,6 +40,7 @@ export const BannerBlock: Block = {
       name: 'content',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'BannerContentNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           TreeViewFeature(),

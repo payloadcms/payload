@@ -28,6 +28,7 @@ import { lexicalEditor, BlocksFeature } from '@payloadcms/richtext-lexical'
   name: 'content',
   type: 'richText',
   editor: lexicalEditor({
+    interfaceName: 'BlocksEditorNodes',
     features: ({ defaultFeatures }) => [
       ...defaultFeatures,
       BlocksFeature({

@@ -106,6 +106,7 @@ const Talks: CollectionConfig = {
               name: 'abstract',
               type: 'richText',
               editor: lexicalEditor({
+                interfaceName: 'TalksAbstractNodes',
                 features: ({ defaultFeatures }) => [
                   ...defaultFeatures,
                   FixedToolbarFeature(),

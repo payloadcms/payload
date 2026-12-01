@@ -2012,6 +2012,7 @@ test.describe('Lexical root editor sanitization', () => {
         },
       ],
       editor: lexicalEditor({
+        interfaceName: 'LexicalIntSpecContentNodes',
         features: [BlocksFeature({ blocks: ['rootBlock' as BlockSlug] })],
       }),
     } as unknown as Config
@@ -2040,6 +2041,7 @@ test.describe('Lexical block interface generation', () => {
   test('content-hashes a colliding lexical block instead of silently overwriting it', () => {
     const heroEditor = (fieldName: string, fieldType: 'number' | 'text') =>
       lexicalEditor({
+        interfaceName: `Hero${fieldName.charAt(0).toUpperCase()}${fieldName.slice(1)}Nodes`,
         features: [
           BlocksFeature({
             blocks: [{ slug: 'hero', fields: [{ name: fieldName, type: fieldType }] }],
@@ -2087,18 +2089,17 @@ test.describe('Lexical block interface generation', () => {
 })
 
 test.describe('Lexical link fields interface generation', () => {
-  // The node-union name is a content hash of the editor's nodes. A link node only carries a `$ref`
-  // to its `LexicalLinkFields_<hash>` interface, whose *content* lives separately — so two editors
-  // with identical nodes but different custom LinkFeature fields must not hash the same, or one
-  // `LexicalLinkFields_<hash>` would overwrite the other and mistype a field.
-  test('gives editors with identical nodes but different custom link fields distinct interfaces', () => {
-    const linkEditor = (fieldName: string) =>
+  // A link node only carries a `$ref` to its custom link fields interface, whose content lives
+  // separately, so each editor needs its own interface or one would overwrite the other.
+  test('names custom link fields after the editor', () => {
+    const linkEditor = (interfaceName: string, fieldName: string) =>
       lexicalEditor({
         features: [
           LinkFeature({
             fields: ({ defaultFields }) => [...defaultFields, { name: fieldName, type: 'text' }],
           }),
         ],
+        interfaceName,
       })
 
     // Two richText fields with the same nodes, differing only in their custom link field.
@@ -2107,8 +2108,16 @@ test.describe('Lexical link fields interface generation', () => {
         {
           slug: 'linkCollisionTest',
           fields: [
-            { name: 'rt1', type: 'richText', editor: linkEditor('label') },
-            { name: 'rt2', type: 'richText', editor: linkEditor('trackingId') },
+            {
+              name: 'rt1',
+              type: 'richText',
+              editor: linkEditor('LabelLinkNodes', 'label'),
+            },
+            {
+              name: 'rt2',
+              type: 'richText',
+              editor: linkEditor('TrackedLinkNodes', 'trackingId'),
+            },
           ],
         },
       ],
@@ -2118,16 +2127,10 @@ test.describe('Lexical link fields interface generation', () => {
     const { jsonSchema } = configToJSONSchema(sanitizedConfig, 'text')
     const defs = jsonSchema.$defs!
 
-    // Each editor gets its own custom-link-fields interface (not a single shared, overwritten one).
-    const linkFieldsNames = Object.keys(defs).filter((k) =>
-      /^LexicalLinkFields_[0-9A-F]{8}$/.test(k),
-    )
-    expect(linkFieldsNames).toHaveLength(2)
-
-    // ...and each carries its own custom field (`label` vs `trackingId`), not a silent overwrite.
     const propsOf = (name: string): string[] =>
-      Object.keys((defs[name] as { properties: Record<string, unknown> }).properties).sort()
-    expect(propsOf(linkFieldsNames[0]!)).not.toEqual(propsOf(linkFieldsNames[1]!))
+      Object.keys((defs[name] as { properties: Record<string, unknown> }).properties)
+    expect(propsOf('LabelLinkNodesLinkFields')).toContain('label')
+    expect(propsOf('TrackedLinkNodesLinkFields')).toContain('trackingId')
   })
 })
 
@@ -2145,6 +2148,7 @@ test.describe('Lexical upload node type generation', () => {
               name: 'content',
               type: 'richText',
               editor: lexicalEditor({
+                interfaceName: 'LexicalIntSpecContent2Nodes',
                 features: [
                   UploadFeature({
                     collections: {
@@ -2189,6 +2193,7 @@ test.describe('Lexical inline block node type generation', () => {
               name: 'content',
               type: 'richText',
               editor: lexicalEditor({
+                interfaceName: 'LexicalIntSpecContent3Nodes',
                 features: [
                   BlocksFeature({
                     blocks: [
@@ -2259,113 +2264,6 @@ test.describe('Lexical inline block node type generation', () => {
   })
 })
 
-test.describe('Lexical node union naming', () => {
-  const getNodeUnionDefinitions = ({
-    collections,
-  }: {
-    collections: Record<string, unknown>[]
-  }): Record<string, unknown> => {
-    // Only `collections` matters for schema generation, so skip the rest of the config.
-    const config = { collections } as unknown as Config
-    const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
-
-    return Object.fromEntries(
-      Object.entries(jsonSchema.$defs!).filter(([name]) => name.startsWith('LexicalNodes_')),
-    )
-  }
-
-  test('keeps the node union name when collections are added', () => {
-    // Sanitizing a config resolves its editors in place, so each config needs its own collections.
-    const articles = () => ({
-      slug: 'articles',
-      fields: [
-        {
-          name: 'content',
-          type: 'richText',
-          editor: lexicalEditor({
-            features: [RelationshipFeature(), UploadFeature()],
-          }),
-        },
-      ],
-    })
-    const media = () => ({ slug: 'media', fields: [], upload: true })
-
-    const before = getNodeUnionDefinitions({
-      collections: [articles(), media()],
-    })
-    const after = getNodeUnionDefinitions({
-      collections: [
-        articles(),
-        media(),
-        { slug: 'pages', fields: [] },
-        { slug: 'documents', fields: [], upload: true },
-      ],
-    })
-
-    expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort())
-
-    // The union still lists the new collections, only its name stays the same.
-    const afterSchemas = JSON.stringify(after)
-    expect(afterSchemas).toContain("'pages'")
-    expect(afterSchemas).toContain("'documents'")
-  })
-
-  test('gives editors that reference different collections distinct node unions', () => {
-    const definitions = getNodeUnionDefinitions({
-      collections: [
-        {
-          slug: 'articles',
-          fields: [
-            {
-              name: 'allRelationships',
-              type: 'richText',
-              editor: lexicalEditor({ features: [RelationshipFeature()] }),
-            },
-            {
-              name: 'pageRelationships',
-              type: 'richText',
-              editor: lexicalEditor({
-                features: [RelationshipFeature({ enabledCollections: ['pages'] })],
-              }),
-            },
-            {
-              name: 'allUploads',
-              type: 'richText',
-              editor: lexicalEditor({ features: [UploadFeature()] }),
-            },
-            {
-              name: 'otherUploads',
-              type: 'richText',
-              editor: lexicalEditor({
-                features: [UploadFeature({ disabledCollections: ['media'] })],
-              }),
-            },
-            {
-              name: 'captionedUploads',
-              type: 'richText',
-              editor: lexicalEditor({
-                features: [
-                  UploadFeature({
-                    collections: {
-                      media: { fields: [{ name: 'caption', type: 'text' }] },
-                    },
-                  }),
-                ],
-              }),
-            },
-          ],
-        },
-        { slug: 'pages', fields: [] },
-        { slug: 'media', fields: [], upload: true },
-        { slug: 'documents', fields: [], upload: true },
-      ],
-    })
-
-    const outputUnionNames = Object.keys(definitions).filter((name) => !name.endsWith('_Input'))
-    expect(outputUnionNames).toHaveLength(5)
-  })
-})
-
 test.describe('Lexical editor interfaceName', () => {
   const generateSchema = ({ fields }: { fields: Record<string, unknown>[] }) => {
     // Only `collections` and `typescript` matter for schema generation, so skip the rest of the config.
@@ -2373,6 +2271,7 @@ test.describe('Lexical editor interfaceName', () => {
       collections: [
         { slug: 'articles', fields },
         { slug: 'pages', fields: [] },
+        { slug: 'media', fields: [], upload: true },
       ],
       typescript: { generateInputTypes: true },
     } as unknown as Config
@@ -2475,6 +2374,52 @@ test.describe('Lexical editor interfaceName', () => {
         ],
       }),
     ).toThrow('interfaceName "SharedNodes" is used for different shapes')
+  })
+
+  test('requires a name for editors with custom features', () => {
+    expect(() =>
+      lexicalEditor({ features: [] } as unknown as Parameters<typeof lexicalEditor>[0]),
+    ).toThrow('lexicalEditor() needs an interfaceName')
+  })
+
+  test('gives editors with the default features a shared name', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        { name: 'summary', type: 'richText', editor: lexicalEditor() },
+        {
+          name: 'notes',
+          type: 'richText',
+          editor: lexicalEditor({ admin: { hideGutter: true } }),
+        },
+      ],
+    })
+
+    const definitionNames = Object.keys(jsonSchema.$defs!)
+    expect(definitionNames).toContain('DefaultEditorNodes')
+    expect(definitionNames.some((name) => /_[0-9A-F]{8}/.test(name))).toBe(false)
+  })
+
+  test('names upload fields after the editor and the collection', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        {
+          name: 'content',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [
+              UploadFeature({
+                collections: {
+                  media: { fields: [{ name: 'caption', type: 'text' }] },
+                },
+              }),
+            ],
+            interfaceName: 'ArticleNodes',
+          }),
+        },
+      ],
+    })
+
+    expect(Object.keys(jsonSchema.$defs!)).toContain('ArticleNodesMediaUploadFields')
   })
 
   test('throws when the name is also the interface of a collection', () => {

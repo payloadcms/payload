@@ -139,37 +139,37 @@ export type UploadTransforms = {
 } | null;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_A61051A9".
+ * via the `definition` "DefaultEditorNodes".
  */
-export type LexicalNodes_A61051A9 =
+export type DefaultEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_A61051A9>
+  | SerializedParagraphNode<DefaultEditorNodes>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'documents'>
-  | SerializedQuoteNode<LexicalNodes_A61051A9>
+  | SerializedQuoteNode<DefaultEditorNodes>
   | SerializedRelationshipNode<
       'pages' | 'users' | 'payload-kv' | 'payload-locked-documents' | 'payload-preferences' | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_A61051A9>
-  | SerializedListItemNode<LexicalNodes_A61051A9>
-  | SerializedHeadingNode<LexicalNodes_A61051A9>;
+  | SerializedAutoLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedListNode<DefaultEditorNodes>
+  | SerializedListItemNode<DefaultEditorNodes>
+  | SerializedHeadingNode<DefaultEditorNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_3DE324E4".
+ * via the `definition` "LLMInstructionsEditorNodes".
  */
-export type LexicalNodes_3DE324E4 =
+export type LLMInstructionsEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_3DE324E4>
-  | SerializedListNode<LexicalNodes_3DE324E4>
-  | SerializedListItemNode<LexicalNodes_3DE324E4>
-  | SerializedHeadingNode<LexicalNodes_3DE324E4, 'h2' | 'h3' | 'h4'>;
+  | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedListNode<LLMInstructionsEditorNodes>
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -287,7 +287,7 @@ export interface Form {
     | null;
   submitButtonLabel?: string | null;
   confirmationType?: ('message' | 'redirect') | null;
-  confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9>;
+  confirmationMessage?: LexicalRichText<DefaultEditorNodes>;
   redirect?: {
     type?: ('reference' | 'custom') | null;
     reference?: {
@@ -304,7 +304,7 @@ export interface Form {
         replyTo?: string | null;
         emailFrom?: string | null;
         subject: string;
-        message?: LexicalRichText<LexicalNodes_A61051A9> | null;
+        message?: LexicalRichText<DefaultEditorNodes> | null;
         id?: string | null;
       }[]
     | null;
@@ -365,7 +365,7 @@ export interface Email {
  * via the `definition` "Message".
  */
 export interface Message {
-  message?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  message?: LexicalRichText<DefaultEditorNodes> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'message';
@@ -796,8 +796,8 @@ export interface PayloadLlmInstruction {
   entitySlug: string;
   title?: string | null;
   entityType: 'collection' | 'global';
-  additionalInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
-  systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  additionalInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
+  systemInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;

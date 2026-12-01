@@ -65,6 +65,7 @@ export async function buildConfigWithDefaults({
   const config: Config = {
     db: databaseAdapter,
     editor: lexicalEditor({
+      interfaceName: 'BuildConfigWithDefaultsConfigNodes',
       features: [
         ParagraphFeature(),
         RelationshipFeature(),

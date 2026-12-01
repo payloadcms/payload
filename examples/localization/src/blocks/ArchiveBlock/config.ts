@@ -16,6 +16,7 @@ export const Archive: Block = {
       type: 'richText',
       localized: true,
       editor: lexicalEditor({
+        interfaceName: 'ArchiveBlockIntroContentNodes',
         features: ({ rootFeatures }) => {
           return [
             ...rootFeatures,

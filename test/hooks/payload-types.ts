@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_90251171".
+ * via the `definition` "NestedAfterChangeHookLexicalNodes".
  */
-export type LexicalNodes_90251171 =
+export type NestedAfterChangeHookLexicalNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_90251171>
-  | SerializedAutoLinkNode<LexicalNodes_90251171, LexicalLinkFields_11D2ED94>
-  | SerializedLinkNode<LexicalNodes_90251171, LexicalLinkFields_11D2ED94>
+  | SerializedParagraphNode<NestedAfterChangeHookLexicalNodes>
+  | SerializedAutoLinkNode<NestedAfterChangeHookLexicalNodes, NestedAfterChangeHookLexicalNodesLinkFields>
+  | SerializedLinkNode<NestedAfterChangeHookLexicalNodes, NestedAfterChangeHookLexicalNodesLinkFields>
   | SerializedBlockNode<NestedBlock>
   | SerializedHorizontalRuleNode
   | {
@@ -82,7 +82,7 @@ export type LexicalNodes_90251171 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_90251171>
+  | SerializedQuoteNode<NestedAfterChangeHookLexicalNodes>
   | SerializedRelationshipNode<
       | 'beforeOperation'
       | 'before-change-hooks'
@@ -107,21 +107,21 @@ export type LexicalNodes_90251171 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedListNode<LexicalNodes_90251171>
-  | SerializedListItemNode<LexicalNodes_90251171>
-  | SerializedHeadingNode<LexicalNodes_90251171>;
+  | SerializedListNode<NestedAfterChangeHookLexicalNodes>
+  | SerializedListItemNode<NestedAfterChangeHookLexicalNodes>
+  | SerializedHeadingNode<NestedAfterChangeHookLexicalNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_3DE324E4".
+ * via the `definition` "LLMInstructionsEditorNodes".
  */
-export type LexicalNodes_3DE324E4 =
+export type LLMInstructionsEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_3DE324E4>
-  | SerializedListNode<LexicalNodes_3DE324E4>
-  | SerializedListItemNode<LexicalNodes_3DE324E4>
-  | SerializedHeadingNode<LexicalNodes_3DE324E4, 'h2' | 'h3' | 'h4'>;
+  | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedListNode<LLMInstructionsEditorNodes>
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -473,7 +473,7 @@ export interface NestedAfterChangeHook {
         }[]
       | null;
   };
-  lexical?: LexicalRichText<LexicalNodes_90251171> | null;
+  lexical?: LexicalRichText<NestedAfterChangeHookLexicalNodes> | null;
   createdBy?: {
     relationTo: 'hooks-users';
     value: string | HooksUser;
@@ -770,8 +770,8 @@ export interface PayloadLlmInstruction {
   entitySlug: string;
   title?: string | null;
   entityType: 'collection' | 'global';
-  additionalInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
-  systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  additionalInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
+  systemInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
   createdBy?: {
     relationTo: 'hooks-users';
     value: string | HooksUser;
@@ -1252,9 +1252,19 @@ export interface NestedLinkBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_11D2ED94".
+ * via the `definition` "NestedBlock".
  */
-export interface LexicalLinkFields_11D2ED94 {
+export interface NestedBlock {
+  id: string;
+  blockType: 'nestedBlock';
+  nestedAfterChange?: string | null;
+  blockName?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "NestedAfterChangeHookLexicalNodesLinkFields".
+ */
+export interface NestedAfterChangeHookLexicalNodesLinkFields {
   linkBlocks?: NestedLinkBlock[] | null;
   doc?: {
     relationTo: string;
@@ -1269,16 +1279,6 @@ export interface LexicalLinkFields_11D2ED94 {
   linkType: 'custom' | 'internal';
   newTab: boolean;
   url?: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "NestedBlock".
- */
-export interface NestedBlock {
-  id: string;
-  blockType: 'nestedBlock';
-  nestedAfterChange?: string | null;
-  blockName?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

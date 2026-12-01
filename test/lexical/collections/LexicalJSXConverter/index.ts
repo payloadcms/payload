@@ -11,6 +11,7 @@ export const LexicalJSXConverter: CollectionConfig = {
       name: 'richText',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalJSXConverterRichTextNodes',
         features: ({ defaultFeatures }) => [...defaultFeatures, DebugJsxConverterFeature()],
       }),
     },

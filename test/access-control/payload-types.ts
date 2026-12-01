@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_E04E5C7A".
+ * via the `definition` "BuildConfigWithDefaultsConfigNodes".
  */
-export type LexicalNodes_E04E5C7A =
+export type BuildConfigWithDefaultsConfigNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_E04E5C7A>
+  | SerializedParagraphNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_E04E5C7A>
+  | SerializedHeadingNode<BuildConfigWithDefaultsConfigNodes>
   | {
       type: 'upload';
       /**
@@ -80,11 +80,11 @@ export type LexicalNodes_E04E5C7A =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_E04E5C7A>
-  | SerializedListNode<LexicalNodes_E04E5C7A>
-  | SerializedListItemNode<LexicalNodes_E04E5C7A>
-  | SerializedAutoLinkNode<LexicalNodes_E04E5C7A, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_E04E5C7A, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedListNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedListItemNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedAutoLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
+  | SerializedLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
   | SerializedRelationshipNode<
       | 'users'
       | 'public-users'
@@ -133,13 +133,13 @@ export type LexicalNodes_E04E5C7A =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_B58BE913".
+ * via the `definition` "DefaultEditorNodes".
  */
-export type LexicalNodes_B58BE913 =
+export type DefaultEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_B58BE913>
+  | SerializedParagraphNode<DefaultEditorNodes>
   | SerializedHorizontalRuleNode
   | {
       type: 'upload';
@@ -150,7 +150,7 @@ export type LexicalNodes_B58BE913 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_B58BE913>
+  | SerializedQuoteNode<DefaultEditorNodes>
   | SerializedRelationshipNode<
       | 'users'
       | 'public-users'
@@ -197,23 +197,23 @@ export type LexicalNodes_B58BE913 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_B58BE913, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_B58BE913, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_B58BE913>
-  | SerializedListItemNode<LexicalNodes_B58BE913>
-  | SerializedHeadingNode<LexicalNodes_B58BE913>;
+  | SerializedAutoLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedListNode<DefaultEditorNodes>
+  | SerializedListItemNode<DefaultEditorNodes>
+  | SerializedHeadingNode<DefaultEditorNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_3DE324E4".
+ * via the `definition` "LLMInstructionsEditorNodes".
  */
-export type LexicalNodes_3DE324E4 =
+export type LLMInstructionsEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_3DE324E4>
-  | SerializedListNode<LexicalNodes_3DE324E4>
-  | SerializedListItemNode<LexicalNodes_3DE324E4>
-  | SerializedHeadingNode<LexicalNodes_3DE324E4, 'h2' | 'h3' | 'h4'>;
+  | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedListNode<LLMInstructionsEditorNodes>
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -1695,7 +1695,7 @@ export interface RichText {
  * via the `definition` "RichText".
  */
 export interface RichText1 {
-  richText?: LexicalRichText<LexicalNodes_E04E5C7A> | null;
+  richText?: LexicalRichText<BuildConfigWithDefaultsConfigNodes> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'richText';
@@ -1707,24 +1707,24 @@ export interface RichText1 {
 export interface Regression1 {
   id: string;
   group1?: {
-    richText1?: LexicalRichText<LexicalNodes_B58BE913> | null;
+    richText1?: LexicalRichText<DefaultEditorNodes> | null;
     text?: string | null;
   };
   tab1?: {
-    richText2?: LexicalRichText<LexicalNodes_B58BE913> | null;
-    blocks2?: MyBlock_A549EDA8[] | null;
+    richText2?: LexicalRichText<DefaultEditorNodes> | null;
+    blocks2?: MyBlock_E5753932[] | null;
   };
-  richText4?: LexicalRichText<LexicalNodes_B58BE913> | null;
+  richText4?: LexicalRichText<DefaultEditorNodes> | null;
   blocks3?: MyBlock2[] | null;
   array?:
     | {
-        art?: LexicalRichText<LexicalNodes_B58BE913> | null;
+        art?: LexicalRichText<DefaultEditorNodes> | null;
         id?: string | null;
       }[]
     | null;
   arrayWithAccessFalse?:
     | {
-        richText6?: LexicalRichText<LexicalNodes_B58BE913> | null;
+        richText6?: LexicalRichText<DefaultEditorNodes> | null;
         id?: string | null;
       }[]
     | null;
@@ -1762,10 +1762,10 @@ export interface Regression1 {
  * Multiple blocks resolve to the `MyBlock` interface with different fields, so a content hash is appended to keep the generated types stable and unambiguous. Set a unique `interfaceName` on the block to choose the name yourself. See https://payloadcms.com/docs/typescript/generating-types#block-interface-name-collisions
  *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "MyBlock_A549EDA8".
+ * via the `definition` "MyBlock_E5753932".
  */
-export interface MyBlock_A549EDA8 {
-  richText3?: LexicalRichText<LexicalNodes_B58BE913> | null;
+export interface MyBlock_E5753932 {
+  richText3?: LexicalRichText<DefaultEditorNodes> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'myBlock';
@@ -1775,7 +1775,7 @@ export interface MyBlock_A549EDA8 {
  * via the `definition` "MyBlock2".
  */
 export interface MyBlock2 {
-  richText5?: LexicalRichText<LexicalNodes_B58BE913> | null;
+  richText5?: LexicalRichText<DefaultEditorNodes> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'myBlock2';
@@ -1785,7 +1785,7 @@ export interface MyBlock2 {
  * via the `definition` "MyBlock3".
  */
 export interface MyBlock3 {
-  richText7?: LexicalRichText<LexicalNodes_B58BE913> | null;
+  richText7?: LexicalRichText<DefaultEditorNodes> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'myBlock3';
@@ -1797,12 +1797,12 @@ export interface MyBlock3 {
 export interface Regression2 {
   id: string;
   group?: {
-    richText1?: LexicalRichText<LexicalNodes_B58BE913> | null;
+    richText1?: LexicalRichText<DefaultEditorNodes> | null;
     text?: string | null;
   };
   array?:
     | {
-        richText2?: LexicalRichText<LexicalNodes_B58BE913> | null;
+        richText2?: LexicalRichText<DefaultEditorNodes> | null;
         id?: string | null;
       }[]
     | null;
@@ -2559,8 +2559,8 @@ export interface PayloadLlmInstruction {
   entitySlug: string;
   title?: string | null;
   entityType: 'collection' | 'global';
-  additionalInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
-  systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  additionalInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
+  systemInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
   createdBy?:
     | ({
         relationTo: 'users';
@@ -3994,9 +3994,9 @@ export interface MyBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_0A7E9EC0".
+ * via the `definition` "BuildConfigWithDefaultsConfigNodesLinkFields".
  */
-export interface LexicalLinkFields_0A7E9EC0 {
+export interface BuildConfigWithDefaultsConfigNodesLinkFields {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {

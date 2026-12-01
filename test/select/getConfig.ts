@@ -113,6 +113,7 @@ export const getConfig: () => Partial<Config> = () => ({
   ],
   cors: [`http://localhost:${process.env.PORT || 3000}`, 'http://localhost:3001'],
   editor: lexicalEditor({
+    interfaceName: 'RootEditorNodes',
     features: ({ defaultFeatures }) => [...defaultFeatures],
   }),
   globals: [

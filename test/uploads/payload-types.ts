@@ -139,15 +139,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_E1DE78B4".
+ * via the `definition` "BuildConfigWithDefaultsConfigNodes".
  */
-export type LexicalNodes_E1DE78B4 =
+export type BuildConfigWithDefaultsConfigNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_E1DE78B4>
+  | SerializedParagraphNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_E1DE78B4>
+  | SerializedHeadingNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedUploadNode<'gif-resize'>
   | SerializedUploadNode<'filename-compound-index'>
   | SerializedUploadNode<'no-image-sizes'>
@@ -159,7 +159,7 @@ export type LexicalNodes_E1DE78B4 =
   | SerializedUploadNode<'focal-only'>
   | SerializedUploadNode<'image-sizes-only'>
   | SerializedUploadNode<'focal-no-sizes'>
-  | SerializedUploadNode<'media', LexicalUploadFields_1AB4670B>
+  | SerializedUploadNode<'media', BuildConfigWithDefaultsConfigNodesMediaUploadFields>
   | SerializedUploadNode<'allow-list-media'>
   | SerializedUploadNode<'skip-safe-fetch-media'>
   | SerializedUploadNode<'skip-safe-fetch-header-filter'>
@@ -207,11 +207,11 @@ export type LexicalNodes_E1DE78B4 =
   | SerializedUploadNode<'prefix-media'>
   | SerializedUploadNode<'file-access-media'>
   | SerializedUploadNode<'media-with-fields'>
-  | SerializedQuoteNode<LexicalNodes_E1DE78B4>
-  | SerializedListNode<LexicalNodes_E1DE78B4>
-  | SerializedListItemNode<LexicalNodes_E1DE78B4>
-  | SerializedAutoLinkNode<LexicalNodes_E1DE78B4, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_E1DE78B4, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedListNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedListItemNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedAutoLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
+  | SerializedLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
   | SerializedRelationshipNode<
       | 'relation'
       | 'audio'
@@ -228,16 +228,16 @@ export type LexicalNodes_E1DE78B4 =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_3DE324E4".
+ * via the `definition` "LLMInstructionsEditorNodes".
  */
-export type LexicalNodes_3DE324E4 =
+export type LLMInstructionsEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_3DE324E4>
-  | SerializedListNode<LexicalNodes_3DE324E4>
-  | SerializedListItemNode<LexicalNodes_3DE324E4>
-  | SerializedHeadingNode<LexicalNodes_3DE324E4, 'h2' | 'h3' | 'h4'>;
+  | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedListNode<LLMInstructionsEditorNodes>
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -821,7 +821,7 @@ export interface Uploads1 {
   singleUpload?: (string | null) | Uploads2;
   hasManyThumbnailUpload?: (string | AdminThumbnailSize)[] | null;
   singleThumbnailUpload?: (string | null) | AdminThumbnailSize;
-  richText?: LexicalRichText<LexicalNodes_E1DE78B4> | null;
+  richText?: LexicalRichText<BuildConfigWithDefaultsConfigNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -4412,8 +4412,8 @@ export interface PayloadLlmInstruction {
   entitySlug: string;
   title?: string | null;
   entityType: 'collection' | 'global';
-  additionalInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
-  systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  additionalInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
+  systemInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -8223,16 +8223,16 @@ export interface MyBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalUploadFields_1AB4670B".
+ * via the `definition` "BuildConfigWithDefaultsConfigNodesMediaUploadFields".
  */
-export interface LexicalUploadFields_1AB4670B {
+export interface BuildConfigWithDefaultsConfigNodesMediaUploadFields {
   alt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_0A7E9EC0".
+ * via the `definition` "BuildConfigWithDefaultsConfigNodesLinkFields".
  */
-export interface LexicalLinkFields_0A7E9EC0 {
+export interface BuildConfigWithDefaultsConfigNodesLinkFields {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {

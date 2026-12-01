@@ -18,6 +18,7 @@ export const CallToAction: Block = {
       type: 'richText',
       localized: true,
       editor: lexicalEditor({
+        interfaceName: 'CallToActionRichTextNodes',
         features: ({ rootFeatures }) => {
           return [
             ...rootFeatures,

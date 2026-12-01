@@ -18,6 +18,7 @@ export const LexicalAutosaveBlock: CollectionConfig = {
       name: 'content',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalAutosaveBlockContentNodes',
         features: [
           BlocksFeature({
             blocks: [

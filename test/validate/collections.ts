@@ -156,6 +156,7 @@ const validationCollection: CollectionConfig = {
       name: 'blockRichText',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'ValidateBlockRichTextNodes',
         features: [BlocksFeature({ blocks: [nestedFieldValidateBlock] })],
       }),
     },

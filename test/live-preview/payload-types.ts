@@ -139,16 +139,16 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_A61051A9".
+ * via the `definition` "DefaultEditorNodes".
  */
-export type LexicalNodes_A61051A9 =
+export type DefaultEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_A61051A9>
+  | SerializedParagraphNode<DefaultEditorNodes>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedQuoteNode<LexicalNodes_A61051A9>
+  | SerializedQuoteNode<DefaultEditorNodes>
   | SerializedRelationshipNode<
       | 'users'
       | 'pages'
@@ -168,24 +168,24 @@ export type LexicalNodes_A61051A9 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_A61051A9>
-  | SerializedListItemNode<LexicalNodes_A61051A9>
-  | SerializedHeadingNode<LexicalNodes_A61051A9>;
+  | SerializedAutoLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedListNode<DefaultEditorNodes>
+  | SerializedListItemNode<DefaultEditorNodes>
+  | SerializedHeadingNode<DefaultEditorNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_8C80C290".
+ * via the `definition` "PagesRichTextLexicalNodes".
  */
-export type LexicalNodes_8C80C290 =
+export type PagesRichTextLexicalNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_8C80C290>
+  | SerializedParagraphNode<PagesRichTextLexicalNodes>
   | SerializedBlockNode<MediaBlock_1EDC4A89>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedQuoteNode<LexicalNodes_8C80C290>
+  | SerializedQuoteNode<PagesRichTextLexicalNodes>
   | SerializedRelationshipNode<
       | 'users'
       | 'pages'
@@ -205,28 +205,65 @@ export type LexicalNodes_8C80C290 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_8C80C290, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_8C80C290, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_8C80C290>
-  | SerializedListItemNode<LexicalNodes_8C80C290>
-  | SerializedHeadingNode<LexicalNodes_8C80C290>;
+  | SerializedAutoLinkNode<PagesRichTextLexicalNodes, LexicalLinkFields>
+  | SerializedLinkNode<PagesRichTextLexicalNodes, LexicalLinkFields>
+  | SerializedListNode<PagesRichTextLexicalNodes>
+  | SerializedListItemNode<PagesRichTextLexicalNodes>
+  | SerializedHeadingNode<PagesRichTextLexicalNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_E1DE78B4".
+ * via the `definition` "PagesRichTextLexicalLocalizedNodes".
  */
-export type LexicalNodes_E1DE78B4 =
+export type PagesRichTextLexicalLocalizedNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_E1DE78B4>
+  | SerializedParagraphNode<PagesRichTextLexicalLocalizedNodes>
+  | SerializedBlockNode<MediaBlock_1EDC4A89>
+  | SerializedHorizontalRuleNode
+  | SerializedUploadNode<'media'>
+  | SerializedQuoteNode<PagesRichTextLexicalLocalizedNodes>
+  | SerializedRelationshipNode<
+      | 'users'
+      | 'pages'
+      | 'posts'
+      | 'ssr'
+      | 'ssr-autosave'
+      | 'tenants'
+      | 'categories'
+      | 'collection-level-config'
+      | 'open-by-default'
+      | 'static-url'
+      | 'custom-live-preview'
+      | 'conditional-url'
+      | 'forbidden-url'
+      | 'payload-kv'
+      | 'payload-locked-documents'
+      | 'payload-preferences'
+      | 'payload-migrations'
+    >
+  | SerializedAutoLinkNode<PagesRichTextLexicalLocalizedNodes, LexicalLinkFields>
+  | SerializedLinkNode<PagesRichTextLexicalLocalizedNodes, LexicalLinkFields>
+  | SerializedListNode<PagesRichTextLexicalLocalizedNodes>
+  | SerializedListItemNode<PagesRichTextLexicalLocalizedNodes>
+  | SerializedHeadingNode<PagesRichTextLexicalLocalizedNodes>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "BuildConfigWithDefaultsConfigNodes".
+ */
+export type BuildConfigWithDefaultsConfigNodes =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_E1DE78B4>
-  | SerializedUploadNode<'media', LexicalUploadFields_1AB4670B>
-  | SerializedQuoteNode<LexicalNodes_E1DE78B4>
-  | SerializedListNode<LexicalNodes_E1DE78B4>
-  | SerializedListItemNode<LexicalNodes_E1DE78B4>
-  | SerializedAutoLinkNode<LexicalNodes_E1DE78B4, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_E1DE78B4, LexicalLinkFields_0A7E9EC0>
+  | SerializedHeadingNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedUploadNode<'media', BuildConfigWithDefaultsConfigNodesMediaUploadFields>
+  | SerializedQuoteNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedListNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedListItemNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedAutoLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
+  | SerializedLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
   | SerializedRelationshipNode<
       | 'users'
       | 'pages'
@@ -248,16 +285,16 @@ export type LexicalNodes_E1DE78B4 =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_3DE324E4".
+ * via the `definition` "LLMInstructionsEditorNodes".
  */
-export type LexicalNodes_3DE324E4 =
+export type LLMInstructionsEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_3DE324E4>
-  | SerializedListNode<LexicalNodes_3DE324E4>
-  | SerializedListItemNode<LexicalNodes_3DE324E4>
-  | SerializedHeadingNode<LexicalNodes_3DE324E4, 'h2' | 'h3' | 'h4'>;
+  | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedListNode<LLMInstructionsEditorNodes>
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -459,7 +496,7 @@ export interface Page {
   title: string;
   hero: {
     type: 'none' | 'highImpact' | 'lowImpact';
-    richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
+    richText?: LexicalRichText<DefaultEditorNodes> | null;
     media?: (string | null) | Media;
   };
   layout?: (Cta | Content | MediaBlock | Archive)[] | null;
@@ -469,8 +506,8 @@ export interface Page {
   testNumber?: number | null;
   localizedTitle?: string | null;
   relationToLocalized?: (string | null) | Post;
-  richTextLexical?: LexicalRichText<LexicalNodes_8C80C290> | null;
-  richTextLexicalLocalized?: LexicalRichText<LexicalNodes_8C80C290> | null;
+  richTextLexical?: LexicalRichText<PagesRichTextLexicalNodes> | null;
+  richTextLexicalLocalized?: LexicalRichText<PagesRichTextLexicalLocalizedNodes> | null;
   relationshipAsUpload?: (string | null) | Media;
   relationshipMonoHasOne?: (string | null) | Post;
   relationshipMonoHasMany?: (string | Post)[] | null;
@@ -487,7 +524,7 @@ export interface Page {
   arrayOfRelationships?:
     | {
         uploadInArray?: (string | null) | Media;
-        richTextInArray?: LexicalRichText<LexicalNodes_E1DE78B4> | null;
+        richTextInArray?: LexicalRichText<BuildConfigWithDefaultsConfigNodes> | null;
         relationshipInArrayMonoHasOne?: (string | null) | Post;
         relationshipInArrayMonoHasMany?: (string | Post)[] | null;
         relationshipInArrayPolyHasOne?: {
@@ -547,7 +584,7 @@ export interface Tenant {
  */
 export interface Cta {
   invertBackground?: boolean | null;
-  richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  richText?: LexicalRichText<DefaultEditorNodes> | null;
   links?:
     | {
         link: {
@@ -587,7 +624,7 @@ export interface Post {
   title: string;
   hero: {
     type: 'none' | 'highImpact' | 'lowImpact';
-    richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
+    richText?: LexicalRichText<DefaultEditorNodes> | null;
     media?: (string | null) | Media;
   };
   layout?: (Cta | Content | MediaBlock | Archive)[] | null;
@@ -619,7 +656,7 @@ export interface Content {
   columns?:
     | {
         size?: ('oneThird' | 'half' | 'twoThirds' | 'full') | null;
-        richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
+        richText?: LexicalRichText<DefaultEditorNodes> | null;
         enableLink?: boolean | null;
         link?: {
           type?: ('reference' | 'custom') | null;
@@ -652,7 +689,7 @@ export interface Content {
  * via the `definition` "Archive".
  */
 export interface Archive {
-  introContent?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  introContent?: LexicalRichText<DefaultEditorNodes> | null;
   populateBy?: ('collection' | 'selection') | null;
   relationTo?: 'posts' | null;
   categories?: (string | Category)[] | null;
@@ -711,7 +748,7 @@ export interface Ssr {
   title: string;
   hero: {
     type: 'none' | 'highImpact' | 'lowImpact';
-    richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
+    richText?: LexicalRichText<DefaultEditorNodes> | null;
     media?: (string | null) | Media;
   };
   layout?: (Cta | Content | MediaBlock | Archive)[] | null;
@@ -744,7 +781,7 @@ export interface SsrAutosave {
   title: string;
   hero: {
     type: 'none' | 'highImpact' | 'lowImpact';
-    richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
+    richText?: LexicalRichText<DefaultEditorNodes> | null;
     media?: (string | null) | Media;
   };
   layout?: (Cta | Content | MediaBlock | Archive)[] | null;
@@ -834,7 +871,7 @@ export interface CustomLivePreview {
   title: string;
   hero: {
     type: 'none' | 'highImpact' | 'lowImpact';
-    richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
+    richText?: LexicalRichText<DefaultEditorNodes> | null;
     media?: (string | null) | Media;
   };
   layout?: (Cta | Content | MediaBlock | Archive)[] | null;
@@ -1021,8 +1058,8 @@ export interface PayloadLlmInstruction {
   entitySlug: string;
   title?: string | null;
   entityType: 'collection' | 'global';
-  additionalInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
-  systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  additionalInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
+  systemInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -2029,16 +2066,16 @@ export interface MyBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalUploadFields_1AB4670B".
+ * via the `definition` "BuildConfigWithDefaultsConfigNodesMediaUploadFields".
  */
-export interface LexicalUploadFields_1AB4670B {
+export interface BuildConfigWithDefaultsConfigNodesMediaUploadFields {
   alt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_0A7E9EC0".
+ * via the `definition` "BuildConfigWithDefaultsConfigNodesLinkFields".
  */
-export interface LexicalLinkFields_0A7E9EC0 {
+export interface BuildConfigWithDefaultsConfigNodesLinkFields {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {

@@ -29,6 +29,7 @@ export const LexicalCopyPaste: CollectionConfig = {
       name: 'target',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalCopyPasteTargetNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           BlocksFeature({
@@ -67,6 +68,7 @@ function getSourceField({
       ],
     }),
     editor: lexicalEditor({
+      interfaceName: `LexicalCopyPaste${name.charAt(0).toUpperCase()}${name.slice(1)}Nodes`,
       features: ({ defaultFeatures }) => [...defaultFeatures, BlocksFeature({ blocks: [block] })],
     }),
   }

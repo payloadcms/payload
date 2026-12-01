@@ -12,6 +12,7 @@ export const RichTextCollection: CollectionConfig = {
       type: 'richText',
       localized: true,
       editor: lexicalEditor({
+        interfaceName: 'RichTextLexicalNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           FixedToolbarFeature(),

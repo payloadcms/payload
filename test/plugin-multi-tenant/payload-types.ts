@@ -139,17 +139,17 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_6F96F929".
+ * via the `definition` "MenuItemsContentNodes".
  */
-export type LexicalNodes_6F96F929 =
+export type MenuItemsContentNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_6F96F929>
+  | SerializedParagraphNode<MenuItemsContentNodes>
   | SerializedBlockNode<BlockWithRelationship>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedQuoteNode<LexicalNodes_6F96F929>
+  | SerializedQuoteNode<MenuItemsContentNodes>
   | SerializedRelationshipNode<
       | 'tenants'
       | 'users'
@@ -165,23 +165,23 @@ export type LexicalNodes_6F96F929 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_6F96F929, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_6F96F929, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_6F96F929>
-  | SerializedListItemNode<LexicalNodes_6F96F929>
-  | SerializedHeadingNode<LexicalNodes_6F96F929>;
+  | SerializedAutoLinkNode<MenuItemsContentNodes, LexicalLinkFields>
+  | SerializedLinkNode<MenuItemsContentNodes, LexicalLinkFields>
+  | SerializedListNode<MenuItemsContentNodes>
+  | SerializedListItemNode<MenuItemsContentNodes>
+  | SerializedHeadingNode<MenuItemsContentNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_3DE324E4".
+ * via the `definition` "LLMInstructionsEditorNodes".
  */
-export type LexicalNodes_3DE324E4 =
+export type LLMInstructionsEditorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_3DE324E4>
-  | SerializedListNode<LexicalNodes_3DE324E4>
-  | SerializedListItemNode<LexicalNodes_3DE324E4>
-  | SerializedHeadingNode<LexicalNodes_3DE324E4, 'h2' | 'h3' | 'h4'>;
+  | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedListNode<LLMInstructionsEditorNodes>
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -352,7 +352,7 @@ export interface FoodItem {
   tenant?: (string | null) | Tenant;
   name: string;
   localizedName?: string | null;
-  content?: LexicalRichText<LexicalNodes_6F96F929> | null;
+  content?: LexicalRichText<MenuItemsContentNodes> | null;
   polymorphicRelationship?:
     | ({
         relationTo: 'relationships';
@@ -683,8 +683,8 @@ export interface PayloadLlmInstruction {
   entitySlug: string;
   title?: string | null;
   entityType: 'collection' | 'global';
-  additionalInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
-  systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  additionalInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
+  systemInstructions?: LexicalRichText<LLMInstructionsEditorNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;

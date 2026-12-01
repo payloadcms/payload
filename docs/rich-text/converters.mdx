@@ -69,6 +69,7 @@ If you've created a global or reusable Lexical editor instance, you can access i
 
 ```ts
 const editor = lexicalEditor({
+  interfaceName: 'EditorNodes',
   features: ({ defaultFeatures }) => [
     ...defaultFeatures,
     FixedToolbarFeature(),

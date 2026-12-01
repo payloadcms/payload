@@ -22,6 +22,7 @@ export const LexicalListsFeature: CollectionConfig = {
       name: 'onlyOrderedList',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalListsFeatureOnlyOrderedListNodes',
         features: [
           TreeViewFeature(),
           FixedToolbarFeature(),

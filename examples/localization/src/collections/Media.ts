@@ -34,6 +34,7 @@ export const Media: CollectionConfig = {
       type: 'richText',
       localized: true,
       editor: lexicalEditor({
+        interfaceName: 'MediaCaptionNodes',
         features: ({ rootFeatures }) => {
           return [...rootFeatures, FixedToolbarFeature(), InlineToolbarFeature()]
         },

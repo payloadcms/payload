@@ -343,6 +343,7 @@ export const getLexicalFieldsCollection: (args: {
           description: 'A simple lexical field',
         },
         editor: lexicalEditor({
+          interfaceName: 'LexicalSimpleNodes',
           features: ({ defaultFeatures }) => [
             //TestRecorderFeature(),
             TreeViewFeature(),
@@ -387,6 +388,7 @@ export const getLexicalFieldsCollection: (args: {
           description: 'Should not be rendered',
         },
         editor: lexicalEditor({
+          interfaceName: 'LexicalWithBlocksNodes',
           admin: {
             hideGutter: false,
           },

@@ -10,6 +10,7 @@ import {
 } from '@payloadcms/richtext-lexical'
 
 export const defaultLexical = lexicalEditor({
+  interfaceName: 'DefaultLexicalNodes',
   features: [
     ParagraphFeature(),
     UnderlineFeature(),

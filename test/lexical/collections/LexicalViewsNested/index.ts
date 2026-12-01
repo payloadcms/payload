@@ -22,6 +22,7 @@ export const LexicalViewsNested: CollectionConfig = {
       name: 'parentRichText',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalViewsNestedParentRichTextNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           BlocksFeature({

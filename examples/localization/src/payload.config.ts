@@ -86,6 +86,7 @@ export default buildConfig({
   },
   // This config helps us configure global or default features that the other editors can inherit
   editor: lexicalEditor({
+    interfaceName: 'RootEditorNodes',
     features: () => {
       return [
         UnderlineFeature(),
@@ -179,6 +180,7 @@ export default buildConfig({
               return {
                 ...field,
                 editor: lexicalEditor({
+                  interfaceName: 'FormConfirmationMessageNodes',
                   features: ({ rootFeatures }) => {
                     return [
                       ...rootFeatures,

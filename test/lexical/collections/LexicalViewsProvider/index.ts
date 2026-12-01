@@ -23,6 +23,7 @@ export const LexicalViewsProvider: CollectionConfig = {
           name: 'richTextField',
           type: 'richText',
           editor: lexicalEditor({
+            interfaceName: 'LexicalViewsProviderRichTextFieldNodes',
             features: ({ defaultFeatures }) => [
               ...defaultFeatures,
               BlocksFeature({

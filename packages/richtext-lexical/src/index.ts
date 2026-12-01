@@ -1,6 +1,6 @@
 import type { GenericLanguages, GenericTranslationsObject } from '@payloadcms/translations'
 
-import { checkDependencies, deepMergeSimple } from 'payload'
+import { checkDependencies, deepMergeSimple, InvalidConfiguration } from 'payload'
 
 import type { FeatureProviderServer, ResolvedServerFeatureMap } from './features/typesServer.js'
 import type { SanitizedServerEditorConfig } from './lexical/config/types.js'
@@ -28,7 +28,19 @@ let checkedDependencies = false
 
 export const lexicalTargetVersion = '0.53.0'
 
+/** The generated type name of editors that use the default features. */
+export const DEFAULT_EDITOR_INTERFACE_NAME = 'DefaultEditorNodes'
+
 export function lexicalEditor(args?: LexicalEditorArgs): LexicalRichTextAdapterProvider {
+  const usesDefaultFeatures = !args?.features && !args?.lexical
+  const interfaceName =
+    args?.interfaceName ?? (usesDefaultFeatures ? DEFAULT_EDITOR_INTERFACE_NAME : undefined)
+  if (!interfaceName) {
+    throw new InvalidConfiguration(
+      'lexicalEditor() needs an interfaceName when it has custom features or lexical config. It names the type generated for the editor. See https://payloadcms.com/docs/rich-text/overview#naming-the-generated-type',
+    )
+  }
+
   if (
     process.env.NODE_ENV !== 'production' &&
     process.env.PAYLOAD_DISABLE_DEPENDENCY_CHECKER !== 'true' &&
@@ -171,11 +183,14 @@ export function lexicalEditor(args?: LexicalEditorArgs): LexicalRichTextAdapterP
       }),
       jsonSchema: getFieldToJSONSchema({
         editorConfig: finalSanitizedEditorConfig,
-        interfaceName: args?.interfaceName,
+        interfaceName,
       }),
       presets: {
         llmInstructions: (presetArgs) =>
-          lexicalEditor({ features: getLLMInstructionsFeatures })(presetArgs),
+          lexicalEditor({
+            features: getLLMInstructionsFeatures,
+            interfaceName: 'LLMInstructionsEditorNodes',
+          })(presetArgs),
       },
       validate: richTextValidateHOC({
         editorConfig: finalSanitizedEditorConfig,

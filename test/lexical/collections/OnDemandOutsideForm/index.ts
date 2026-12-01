@@ -18,6 +18,7 @@ export const OnDemandOutsideForm: CollectionConfig = {
       name: 'hiddenAnchor',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'OnDemandOutsideFormHiddenAnchorNodes',
         features: ({ rootFeatures }) => [...rootFeatures, TableFeature()],
       }),
       admin: {

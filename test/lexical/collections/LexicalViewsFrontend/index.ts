@@ -23,6 +23,7 @@ export const LexicalViewsFrontend: CollectionConfig = {
       name: 'customFrontendViews',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalViewsFrontendCustomFrontendViewsNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           FixedToolbarFeature(),

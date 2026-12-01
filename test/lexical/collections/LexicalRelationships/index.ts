@@ -21,6 +21,7 @@ export const LexicalRelationshipsFields: CollectionConfig = {
       name: 'richText',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalRelationshipsRichTextNodes',
         features: [
           ...defaultEditorFeatures,
           RelationshipFeature({
@@ -36,6 +37,7 @@ export const LexicalRelationshipsFields: CollectionConfig = {
       name: 'richText2',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalRelationshipsRichText2Nodes',
         features: [...defaultEditorFeatures, RelationshipFeature(), FixedToolbarFeature()],
       }),
     },
@@ -43,6 +45,7 @@ export const LexicalRelationshipsFields: CollectionConfig = {
       name: 'richText3',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalRelationshipsRichText3Nodes',
         features: [
           ...defaultEditorFeatures,
           UploadFeature({
@@ -56,6 +59,7 @@ export const LexicalRelationshipsFields: CollectionConfig = {
       type: 'richText',
       localized: true,
       editor: lexicalEditor({
+        interfaceName: 'LexicalRelationshipsRichTextLocalizedNodes',
         features: [
           ...defaultEditorFeatures,
           RelationshipFeature({

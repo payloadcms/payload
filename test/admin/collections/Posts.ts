@@ -109,6 +109,7 @@ export const Posts: CollectionConfig = {
               name: 'richText',
               type: 'richText',
               editor: lexicalEditor({
+                interfaceName: 'PostsRichTextNodes',
                 features: [FixedToolbarFeature(), RelationshipFeature()],
               }),
             },

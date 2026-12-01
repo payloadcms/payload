@@ -19,6 +19,7 @@ export const lexicalNestedBlocks: Block[] = [
         name: 'nestedRichText',
         type: 'richText',
         editor: lexicalEditor({
+          interfaceName: 'BlocksNestedRichTextNodes',
           features: ({ defaultFeatures }) => [...defaultFeatures],
           views: './collections/LexicalViewsNested/views.js#lexicalNestedViews',
         }),

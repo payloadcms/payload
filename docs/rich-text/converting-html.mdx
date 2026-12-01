@@ -134,6 +134,7 @@ const Pages: CollectionConfig = {
       name: 'customRichText',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'HTMLEditorNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           BlocksFeature({

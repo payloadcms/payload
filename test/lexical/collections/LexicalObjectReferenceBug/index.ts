@@ -18,6 +18,7 @@ export const LexicalObjectReferenceBugCollection: CollectionConfig = {
       name: 'lexicalEditor',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalObjectReferenceBugLexicalNodes',
         features: [
           UploadFeature({
             collections: {

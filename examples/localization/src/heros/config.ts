@@ -43,6 +43,7 @@ export const hero: Field = {
       type: 'richText',
       localized: true,
       editor: lexicalEditor({
+        interfaceName: 'HerosRichTextNodes',
         features: ({ rootFeatures }) => {
           return [
             ...rootFeatures,

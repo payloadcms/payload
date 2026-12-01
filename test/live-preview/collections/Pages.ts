@@ -90,6 +90,7 @@ export const Pages: CollectionConfig = {
               type: 'richText',
               name: 'richTextLexical',
               editor: lexicalEditor({
+                interfaceName: 'PagesRichTextLexicalNodes',
                 features: ({ defaultFeatures }) => [
                   ...defaultFeatures,
                   BlocksFeature({ blocks: ['mediaBlock'] }),
@@ -102,6 +103,7 @@ export const Pages: CollectionConfig = {
               name: 'richTextLexicalLocalized',
               localized: true,
               editor: lexicalEditor({
+                interfaceName: 'PagesRichTextLexicalLocalizedNodes',
                 features: ({ defaultFeatures }) => [
                   ...defaultFeatures,
                   BlocksFeature({ blocks: ['mediaBlock'] }),

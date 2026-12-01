@@ -1401,6 +1401,7 @@ The deprecated `HTMLConverterFeature`, `lexicalHTML`, and the per-node `converte
 + import { lexicalHTMLField, convertLexicalToHTML } from '@payloadcms/richtext-lexical'
 
   editor: lexicalEditor({
+    interfaceName: 'ContentEditorNodes',
     features: ({ defaultFeatures }) => [
       ...defaultFeatures,
 -     HTMLConverterFeature({}),
@@ -1477,6 +1478,7 @@ If your app imports Lexical types or adds custom features, check these changes f
 + import { TableFeature } from '@payloadcms/richtext-lexical'
 
   editor: lexicalEditor({
+    interfaceName: 'TableEditorNodes',
 -   features: ({ rootFeatures }) => [...rootFeatures, EXPERIMENTAL_TableFeature()],
 +   features: ({ rootFeatures }) => [...rootFeatures, TableFeature()],
   })
@@ -1710,7 +1712,16 @@ Inline blocks continue to work as before:
 
 ### Generated Lexical types are now strict
 
-`richText` fields backed by `lexicalEditor` used to emit a permissive `{ [k: string]: unknown }` per field. They now emit a discriminated union of strict per-node interfaces (`SerializedTextNode`, `SerializedParagraphNode`, `SerializedHeadingNode`, `SerializedBlockNode`, etc.) under a hash-named alias like `LexicalNodes_AB12CD34`.
+`richText` fields backed by `lexicalEditor` used to emit a permissive `{ [k: string]: unknown }` per field. They now emit a discriminated union of strict per-node interfaces (`SerializedTextNode`, `SerializedParagraphNode`, `SerializedHeadingNode`, `SerializedBlockNode`, etc.) under an alias named after the editor's `interfaceName`.
+
+An editor with custom `features` or `lexical` config now needs an `interfaceName`, and `lexicalEditor()` throws without one. Editors with the default features share the `DefaultEditorNodes` type and don't need one. See [Naming the generated type](../rich-text/overview#naming-the-generated-type).
+
+```diff
+  editor: lexicalEditor({
++   interfaceName: 'PostContentNodes',
+    features: ({ defaultFeatures }) => [...defaultFeatures, FixedToolbarFeature()],
+  })
+```
 
 Block nodes come through as `SerializedBlockNode<TFields>` / `SerializedInlineBlockNode<TFields>` referencing the per-block interface (see the `block.interfaceName` change above). The auto-added `id` is now required (`id: string`), since a stored lexical block always has one.
 

@@ -23,6 +23,7 @@ export const FormBlock: Block = {
         condition: (_, { enableIntro }) => Boolean(enableIntro),
       },
       editor: lexicalEditor({
+        interfaceName: 'FormIntroContentNodes',
         features: ({ rootFeatures }) => {
           return [...rootFeatures, HeadingFeature({ enabledHeadingSizes: ['h1', 'h2', 'h3'] })]
         },

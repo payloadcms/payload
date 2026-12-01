@@ -14,7 +14,10 @@ test.suite('LLM instructions', { config: './config.ts' }, () => {
   test('should exclude instructions from field-level Lexical relationship and link targets', ({
     config,
   }) => {
-    const editor = lexicalEditor({ features: [RelationshipFeature(), LinkFeature()] })({
+    const editor = lexicalEditor({
+      interfaceName: 'IntSpecNodes',
+      features: [RelationshipFeature(), LinkFeature()],
+    })({
       config: {
         ...config,
         collections: config.collections.map((collection) =>
@@ -328,7 +331,12 @@ test.suite('LLM instructions', { config: './config.ts' }, () => {
     )
     const hooks = payload.collections[instructionsCollectionSlug].config.hooks
     const originalHooks = hooks.beforeOperation
-    const syncRequests: { header: null | string; method: string; url: string }[] = []
+    const syncRequests: {
+      header: null | string
+      inTransaction: boolean
+      method: string
+      url: string
+    }[] = []
 
     onTestFinished(() => {
       hooks.beforeOperation = originalHooks
@@ -337,9 +345,9 @@ test.suite('LLM instructions', { config: './config.ts' }, () => {
       ...(originalHooks ?? []),
       ({ args, req }) => {
         if (req.context.syncLLMInstructions) {
-          expect(req.transactionID).toBeFalsy()
           syncRequests.push({
             header: req.headers.get('x-request-id'),
+            inTransaction: Boolean(req.transactionID),
             method: req.method,
             url: req.url,
           })
@@ -358,6 +366,7 @@ test.suite('LLM instructions', { config: './config.ts' }, () => {
 
     const expectedRequests = requests.map((req) => ({
       header: req.headers.get('x-request-id'),
+      inTransaction: false,
       method: req.method,
       url: req.url,
     }))

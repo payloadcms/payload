@@ -27,6 +27,7 @@ const createLexicalLinkFeature = ({
       name: 'richText',
       type: 'richText',
       editor: lexicalEditor({
+        interfaceName: 'LexicalLinkFeatureRichTextNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           TreeViewFeature(),

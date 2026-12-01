@@ -74,6 +74,7 @@ export const Pages: CollectionConfig<'pages'> = {
               name: 'richTextLexical',
               type: 'richText',
               editor: lexicalEditor({
+                interfaceName: 'PagesRichTextLexicalNodes',
                 features({ defaultFeatures }) {
                   return [...defaultFeatures, LinkFeature({ enabledCollections: ['pages'] })]
                 },
