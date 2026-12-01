@@ -136,7 +136,7 @@ export const findVersionByIDOperation = async <T extends TypeWithVersion<T> = an
 
   if (globalConfig.hooks?.beforeRead?.length) {
     for (const hook of globalConfig.hooks.beforeRead) {
-      result =
+      result.version =
         (await hook({
           context: req.context,
           doc: result.version,
