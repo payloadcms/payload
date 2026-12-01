@@ -18,6 +18,7 @@ import {
   buildEditorState,
   type DefaultNodeTypes,
   getEnabledNodes,
+  HeadingFeature,
   lexicalEditor,
   type LexicalRichTextAdapter,
   LinkFeature,
@@ -2336,6 +2337,33 @@ test.describe('Lexical editor interfaceName', () => {
     expect(definitionNames).toContain('PlainNodes')
     // Without relationship or upload nodes, reading and writing use the same type.
     expect(definitionNames).not.toContain('PlainNodesInput')
+  })
+
+  test('shares the name between editors whose features are in a different order', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        {
+          name: 'summary',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [LinkFeature(), HeadingFeature()],
+            interfaceName: 'LinkedNodes',
+          }),
+        },
+        {
+          name: 'notes',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [HeadingFeature(), LinkFeature()],
+            interfaceName: 'LinkedNodes',
+          }),
+        },
+      ],
+    })
+
+    const definitionNames = Object.keys(jsonSchema.$defs!)
+    expect(definitionNames).toContain('LinkedNodes')
+    expect(definitionNames).not.toContain('LinkedNodesInput')
   })
 
   test('throws when editors with the same name generate different types', () => {

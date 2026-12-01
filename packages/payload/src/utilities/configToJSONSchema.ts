@@ -1576,7 +1576,7 @@ export function registerExplicitInterface({
 }): string {
   if (variant === 'input') {
     const outputDef = interfaceNameDefinitions.get(interfaceName)
-    if (outputDef && JSON.stringify(outputDef) === JSON.stringify(getSchema(interfaceName))) {
+    if (outputDef && isSameShape(outputDef, getSchema(interfaceName))) {
       return interfaceName
     }
     const inputName = `${interfaceName}Input`
