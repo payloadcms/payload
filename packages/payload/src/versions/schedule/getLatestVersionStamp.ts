@@ -1,4 +1,5 @@
-import type { CollectionSlug, GlobalSlug, PayloadRequest, Where } from '../../types/index.js'
+import type { CollectionSlug, GlobalSlug } from '../../index.js'
+import type { PayloadRequest, Where } from '../../types/index.js'
 import type { ScheduledVersionStamp } from './types.js'
 
 /**
