@@ -11,6 +11,7 @@ type Args = {
   config: SanitizedGlobalConfig
   locale?: string
   payload: Payload
+  published?: boolean
   req?: PayloadRequest
   slug: string
   storageWhere?: Where
@@ -22,6 +23,7 @@ export const getLatestGlobalVersion = async ({
   config,
   locale,
   payload,
+  published = false,
   req,
   storageWhere,
   where,
@@ -33,7 +35,9 @@ export const getLatestGlobalVersion = async ({
 }> => {
   let latestVersion: TypeWithVersion<Document> | undefined
 
-  const whereQuery: Where = { latest: { equals: true } }
+  const whereQuery: Where = published
+    ? { 'version._status': { equals: 'published' } }
+    : { latest: { equals: true } }
 
   if (hasDraftsEnabled(config)) {
     latestVersion = (
@@ -43,9 +47,7 @@ export const getLatestGlobalVersion = async ({
         locale: locale || req?.locale || undefined,
         pagination: false,
         req,
-        where: storageWhere
-          ? combineQueries(whereQuery as unknown as Where, storageWhere)
-          : (whereQuery as unknown as Where),
+        where: storageWhere ? combineQueries(whereQuery, storageWhere) : whereQuery,
       })
     ).docs[0]
   }
@@ -88,7 +90,7 @@ export const getLatestGlobalVersion = async ({
         where: combineQueries(
           combineQueries(appendGlobalVersionToQueryKey(where), {
             id: { equals: latestVersion.id },
-            latest: { equals: true },
+            ...whereQuery,
           }),
           storageWhere ?? {},
         ),

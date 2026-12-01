@@ -83,4 +83,3 @@ const truncateUtf8ByByteLength = ({
 
   return result
 }
-

@@ -537,7 +537,7 @@ export const traverseFields = ({
               disableRelsTableUnique: true,
               disableUnique,
               fields: idToUUID(block.flattenedFields),
-          isBranchable,
+              isBranchable,
               parentIsLocalized: parentIsLocalized || field.localized,
               rootRelationships: relationships,
               rootRelationsToBuild,

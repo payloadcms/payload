@@ -409,7 +409,9 @@ describe('buildPolymorphicJoinQuery', () => {
 
     expect(query.sql.match(/"_branch" = \?/g)).toHaveLength(4)
     expect(query.sql).not.toContain('_branch_op')
-    expect(query.sql.match(/COALESCE\("_branch_doc_id", "id"\) as "id"/g)).toHaveLength(2)
+    expect(
+      query.sql.match(/COALESCE\((?:"[^"]+"\.)?"_branch_doc_id", (?:"[^"]+"\.)?"id"\) as "id"/g),
+    ).toHaveLength(2)
     expect(query.params.filter((value) => value === 'campaign')).toHaveLength(6)
   })
 

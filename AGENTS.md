@@ -74,4 +74,3 @@ When helping users enable or use Content Branching, start with the
 - Pass `user` and `overrideAccess: false` for user-facing Local API operations, including merge and discard. Branch permissions supplement normal content access. Preserve `req` in nested hook operations and carry the branch into authenticated Preview / Live Preview queries.
 - Preview merges with `dryRun: true` and review warnings. Merges target `main` with source-wins behavior, without field-level conflict resolution. Merging preserves draft/published state; it does not automatically publish drafts. A dry run does not guarantee success, and transaction-free merges do not guarantee atomic visibility or recovery.
 - Custom-ID collections and `@payloadcms/plugin-multi-tenant` are unsupported. Do not present branching as compatible with them.
-

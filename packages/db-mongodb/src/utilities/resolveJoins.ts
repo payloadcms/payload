@@ -150,7 +150,9 @@ export async function resolveJoins({
 
       // Extract all parent document IDs to use in the join query
       const parentIDs = docs.map((doc) =>
-        parentIsVersion ? projectBranchVersionParent(doc) : (doc[branchDocIDField] ?? doc._id ?? doc.id),
+        parentIsVersion
+          ? projectBranchVersionParent(doc)
+          : (doc[branchDocIDField] ?? doc._id ?? doc.id),
       )
 
       let whereQuery: Record<string, unknown> = joinQuery.where || {}
@@ -304,7 +306,12 @@ export async function resolveJoins({
         }
       }
 
-      const projection = buildJoinProjection(dbFieldName, readLatestChildVersion, sort, Boolean(joinBranchPredicate) || joinBranchReadState.useBranching)
+      const projection = buildJoinProjection(
+        dbFieldName,
+        readLatestChildVersion,
+        sort,
+        Boolean(joinBranchPredicate) || joinBranchReadState.useBranching,
+      )
       const branchVisibility = joinBranchReadState.useBranching
         ? buildBranchVisibilityStages({
             adapter,
@@ -529,7 +536,9 @@ export async function resolveJoins({
     // Attach the joined data to each parent document
     for (const doc of docs) {
       const id = (
-        parentIsVersion ? projectBranchVersionParent(doc) : (doc[branchDocIDField] ?? doc._id ?? doc.id)
+        parentIsVersion
+          ? projectBranchVersionParent(doc)
+          : (doc[branchDocIDField] ?? doc._id ?? doc.id)
       ) as string
       const children = grouped[id]?.docs || []
       const totalDocs = isPolymorphicJoin ? children.length : countFromDatabase

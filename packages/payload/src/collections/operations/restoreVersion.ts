@@ -85,7 +85,7 @@ export const restoreVersionOperation = async <
     showHiddenFields,
   } = args
   let shouldCommit = false
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req: incomingReq })
   const isBranchableCollection =
     payload.config.branching?.branchableCollections.has(collectionConfig.slug) ?? false
   const isBranchingDocument = branch !== MAIN_BRANCH && isBranchableCollection

@@ -12,7 +12,6 @@ import type {
 } from '../config/types.js'
 
 import { executeAccess } from '../../auth/executeAccess.js'
-import { cloneWhere } from '../../database/cloneWhere.js'
 import { assertBranchMergeValidationWriteAllowed } from '../../branching/mergeWriteGuard.js'
 import {
   refreshBranchState,
@@ -28,6 +27,7 @@ import {
 } from '../../branching/tombstone.js'
 import { MAIN_BRANCH } from '../../branching/types.js'
 import { resolveBranchOwnVersions } from '../../branching/versions.js'
+import { cloneWhere } from '../../database/cloneWhere.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { validateQueryPaths } from '../../database/queryValidation/validateQueryPaths.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
@@ -232,7 +232,7 @@ export const deleteOperation = async <
 
     const deletedDocumentIDs = new Map<string, number | string>()
     const hasWriteCapableBeforeDeleteHooks = Boolean(collectionConfig.hooks?.beforeDelete?.length)
-    const branch = resolveBranch({ req: req })
+    const branch = resolveBranch({ req })
     const isDeletingFromBranch =
       Boolean(
         config.branching?.enabled &&
@@ -786,7 +786,7 @@ export const deleteOperation = async <
         if (docShouldCommit) {
           await killTransaction(req)
           deletedDocumentIDs.delete(String(doc.id))
-          resetBranchState({ req: req })
+          resetBranchState({ req })
         }
 
         if (hasIndividualFileScope) {
@@ -1015,7 +1015,7 @@ export const deleteOperation = async <
 
         if (shouldCommit) {
           await killTransaction(req)
-          resetBranchState({ req: req })
+          resetBranchState({ req })
 
           for (const id of deletedInBatch) {
             deletedDocumentIDs.delete(String(id))
@@ -1065,7 +1065,7 @@ export const deleteOperation = async <
 
             didBatchDeleteFail = true
             await killTransaction(req)
-            resetBranchState({ req: req })
+            resetBranchState({ req })
             results.fill(null)
 
             for (const id of deletedInBatch) {
@@ -1182,7 +1182,7 @@ export const deleteOperation = async <
     }
 
     if (isDeletingFromBranch) {
-      refreshBranchState({ req: req })
+      refreshBranchState({ req })
     }
 
     return result

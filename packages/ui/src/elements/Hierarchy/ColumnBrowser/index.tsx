@@ -93,7 +93,14 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
       const whereWithBaseFilter = combineWhereConstraints([parentWhere, baseFilter])
 
       const queryString = qs.stringify(
-        { branch, joins: { [HIERARCHY_CONTENTS_FIELD]: false }, limit: treeLimit, page, sort: useAsTitle, where: whereWithBaseFilter },
+        {
+          branch,
+          joins: { [HIERARCHY_CONTENTS_FIELD]: false },
+          limit: treeLimit,
+          page,
+          sort: useAsTitle,
+          where: whereWithBaseFilter,
+        },
         { addQueryPrefix: true },
       )
 

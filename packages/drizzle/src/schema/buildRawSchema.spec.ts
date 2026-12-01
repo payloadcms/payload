@@ -64,7 +64,7 @@ const createAdapter = (
   }) as unknown as DrizzleAdapter
 
 describe('buildRawSchema', () => {
-  it('should separate logical nested row IDs from primary keys only for branchable entities', () => {
+  it('should separate logical nested row IDs from primary keys for all entities', () => {
     const nestedFields: NonNullable<Config['collections']>[number]['fields'] = [
       {
         name: 'items',
@@ -95,20 +95,14 @@ describe('buildRawSchema', () => {
       'pages_blocks_headline',
       'header_items',
       'header_blocks_headline',
+      'excluded_items',
+      'excluded_blocks_headline',
     ]) {
       expect(adapter.rawTables[tableName].columns.id).toMatchObject({
         type: 'serial',
         primaryKey: true,
       })
       expect(adapter.rawTables[tableName].columns._uuid).toMatchObject({ type: 'varchar' })
-    }
-
-    for (const tableName of ['excluded_items', 'excluded_blocks_headline']) {
-      expect(adapter.rawTables[tableName].columns.id).toMatchObject({
-        type: 'varchar',
-        primaryKey: true,
-      })
-      expect(adapter.rawTables[tableName].columns._uuid).toBeUndefined()
     }
   })
 

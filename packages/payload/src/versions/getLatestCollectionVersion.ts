@@ -12,6 +12,7 @@ type Args = {
   config: SanitizedCollectionConfig
   id: number | string
   payload: Payload
+  published?: boolean
   query: FindOneArgs
   req?: PayloadRequest
 }
@@ -20,13 +21,19 @@ export const getLatestCollectionVersion = async <T extends TypeWithID = any>({
   id,
   config,
   payload,
+  published = false,
   query,
   req,
 }: Args): Promise<T | undefined> => {
   let latestVersion!: TypeWithVersion<T>
 
   const parentID = await resolveBranchRowID({ id, collectionSlug: config.slug, req })
-  const whereQuery: Where = { and: [{ parent: { equals: parentID } }, { latest: { equals: true } }] }
+  const whereQuery: Where = {
+    and: [
+      { parent: { equals: parentID } },
+      published ? { 'version._status': { equals: 'published' } } : { latest: { equals: true } },
+    ],
+  }
 
   if (hasDraftsEnabled(config)) {
     const { docs } = await payload.db.findVersions<T>({

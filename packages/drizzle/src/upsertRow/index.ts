@@ -832,15 +832,17 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     for (const selectTableName of selectTableNames) {
       const tableRows = selectsToInsert[selectTableName] ?? []
       const selectTable = adapter.tables[selectTableName]
+      const parentTableName = adapter.rawRelations[selectTableName]?.parent?.to
+      const parentIDs = arraysBlocksUUIDMap.get(parentTableName)
       if (operation === 'update') {
         for (const selectToDelete of nestedWrite.selectsToDelete[selectTableName] ?? []) {
           let selectParent = selectToDelete.parent ?? insertedRow.id
 
           if (
             (typeof selectParent === 'number' || typeof selectParent === 'string') &&
-            selectParent in arraysBlocksUUIDMap
+            parentIDs?.has(String(selectParent))
           ) {
-            selectParent = arraysBlocksUUIDMap[selectParent]
+            selectParent = parentIDs.get(String(selectParent))
           }
 
           const deleteConstraints = [eq(selectTable.parent, selectParent)]
@@ -864,9 +866,6 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
           })
         }
       }
-
-      const parentTableName = adapter.rawRelations[selectTableName]?.parent?.to
-      const parentIDs = arraysBlocksUUIDMap.get(parentTableName)
 
       if (parentIDs) {
         tableRows.forEach((row: RelationshipRow) => {

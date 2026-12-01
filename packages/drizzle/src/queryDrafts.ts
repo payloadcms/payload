@@ -36,7 +36,11 @@ export const queryDrafts: QueryDrafts = async function queryDrafts(
       })
 
   const combinedWhere = combineQueries({ latest: { equals: true } }, branchedWhere ?? {})
-  const versionJoins = joins && Object.fromEntries(Object.entries(joins).map(([joinPath, joinQuery]) => [`version.${joinPath}`, joinQuery]))
+  const versionJoins =
+    joins &&
+    Object.fromEntries(
+      Object.entries(joins).map(([joinPath, joinQuery]) => [`version.${joinPath}`, joinQuery]),
+    )
 
   const result = await findMany({
     adapter: this,

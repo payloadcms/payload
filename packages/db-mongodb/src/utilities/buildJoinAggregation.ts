@@ -167,16 +167,17 @@ export const buildJoinAggregation = async ({
         collectionSlug,
         req,
       })
-      const branchMatch = joinBranchPredicate && !readLatestChildVersion
-        ? await buildQuery({
-            adapter,
-            branch,
-            fields: adapter.payload.collections[collectionSlug]!.config.flattenedFields,
-            locale,
-            req,
-            where: joinBranchPredicate,
-          })
-        : undefined
+      const branchMatch =
+        joinBranchPredicate && !readLatestChildVersion
+          ? await buildQuery({
+              adapter,
+              branch,
+              fields: adapter.payload.collections[collectionSlug]!.config.flattenedFields,
+              locale,
+              req,
+              where: joinBranchPredicate,
+            })
+          : undefined
       const branchVisibility = joinBranchReadState.useBranching
         ? buildBranchVisibilityStages({
             adapter,
@@ -186,17 +187,39 @@ export const buildJoinAggregation = async ({
           })
         : []
       const versionWhere = readLatestChildVersion
-        ? await resolveBranchVersionQuery({ branch, collectionSlug, req, where: { latest: { equals: true } } })
+        ? await resolveBranchVersionQuery({
+            branch,
+            collectionSlug,
+            req,
+            where: { latest: { equals: true } },
+          })
         : undefined
       const versionMatch = readLatestChildVersion
-        ? await JoinModel.buildQuery({ branch, locale, payload: adapter.payload, req, where: versionWhere ?? { latest: { equals: true } } })
+        ? await JoinModel.buildQuery({
+            branch,
+            locale,
+            payload: adapter.payload,
+            req,
+            where: versionWhere ?? { latest: { equals: true } },
+          })
         : undefined
       const basePipeline: Exclude<PipelineStage, PipelineStage.Merge | PipelineStage.Out>[] = [
-        ...(readLatestChildVersion ? [
-          { $match: versionMatch! },
-          ...branchVisibility,
-          { $replaceRoot: { newRoot: { $mergeObjects: ['$version', { _id: { $ifNull: ['$_branchParent', '$parent'] } }] } } },
-        ] : []),
+        ...(readLatestChildVersion
+          ? [
+              { $match: versionMatch! },
+              ...branchVisibility,
+              {
+                $replaceRoot: {
+                  newRoot: {
+                    $mergeObjects: [
+                      '$version',
+                      { _id: { $ifNull: ['$_branchParent', '$parent'] } },
+                    ],
+                  },
+                },
+              },
+            ]
+          : []),
         {
           $addFields: {
             relationTo: {

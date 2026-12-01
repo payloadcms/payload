@@ -4,7 +4,13 @@ import type { SQLiteSelect } from 'drizzle-orm/sqlite-core'
 import type { FlattenedJoinField, PayloadRequest, Where } from 'payload'
 
 import { and, asc, count, desc, eq, getTableName, sql } from 'drizzle-orm'
-import { buildVersionCollectionFields, getFieldByPath, combineQueries, getBranchPredicateSync, resolveBranchReadState } from 'payload'
+import {
+  buildVersionCollectionFields,
+  combineQueries,
+  getBranchPredicateSync,
+  getFieldByPath,
+  resolveBranchReadState,
+} from 'payload'
 import { hasDraftsEnabled } from 'payload/shared'
 import toSnakeCase from 'to-snake-case'
 
@@ -12,9 +18,9 @@ import type { BuildQueryJoinAliases } from '../queries/buildQuery.js'
 import type { DrizzleAdapter, GenericTable } from '../types.js'
 import type { PolymorphicJoinWherePlan } from './createPolymorphicJoinWherePlan.js'
 
+import { buildBranchVisibility } from '../queries/buildBranchVisibility.js'
 import { getTableColumnFromPath } from '../queries/getTableColumnFromPath.js'
 import { resolveRelationshipPath } from '../queries/resolveRelationshipPath.js'
-import { buildBranchVisibility } from '../queries/buildBranchVisibility.js'
 import { jsonAggBuildObject } from '../utilities/json.js'
 import { buildPolymorphicJoinWhere } from './buildPolymorphicJoinWhere.js'
 import { createPolymorphicJoinWherePlan } from './createPolymorphicJoinWherePlan.js'
@@ -254,10 +260,17 @@ export const buildPolymorphicJoinQuery = ({
       table,
     } = collectionTable
     const branchReadState = resolveBranchReadState({ collectionSlug: collection, req })
-    const branchPredicate = branchReadState.useBranching ? null : getBranchPredicateSync({ collectionSlug: collection, req })
+    const branchPredicate = branchReadState.useBranching
+      ? null
+      : getBranchPredicateSync({ collectionSlug: collection, req })
     const collectionWhere = branchPredicate ? combineQueries(where ?? {}, branchPredicate) : where
     const wherePlan: PolymorphicJoinWherePlan = collectionWhere
-      ? createPolymorphicJoinWherePlan({ adapter, collections, readDraftChildren: draftsEnabled || versions, where: collectionWhere })
+      ? createPolymorphicJoinWherePlan({
+          adapter,
+          collections,
+          readDraftChildren: draftsEnabled || versions,
+          where: collectionWhere,
+        })
       : new Map()
 
     const sortFieldAtPath = getFieldByPath({
@@ -274,7 +287,10 @@ export const buildPolymorphicJoinQuery = ({
     const localesTable = adapter.tables[`${getTableName(table)}${adapter.localesSuffix}`]
     const storedIDColumn = shouldUseVersionTable ? table['parent'] : table['id']
     const branchIDColumn = table[shouldUseVersionTable ? '_branchParent' : '_branchDocID']
-    const idColumn = (branchReadState.useBranching || branchPredicate) && branchIDColumn ? sql`COALESCE(${branchIDColumn}, ${storedIDColumn})` : storedIDColumn
+    const idColumn =
+      (branchReadState.useBranching || branchPredicate) && branchIDColumn
+        ? sql`COALESCE(${branchIDColumn}, ${storedIDColumn})`
+        : storedIDColumn
     const sortTable = hasLocalizedSort ? localesTable : table
     const versionSortColumnName = `version_${sortPath}`
     const sortColumnName = shouldUseVersionTable ? versionSortColumnName : sortPath
@@ -318,9 +334,9 @@ export const buildPolymorphicJoinQuery = ({
           buildBranchVisibility({
             adapter,
             branch: branchReadState.branch,
+            canonicalIDExpression: sql`${idColumn}`,
             collectionSlug: collection,
             table,
-            canonicalIDExpression: sql`${idColumn}`,
           }),
         )
       : parsedCollectionWhere
@@ -352,7 +368,9 @@ export const buildPolymorphicJoinQuery = ({
     }
 
     if (collectionWhereSQL || shouldUseVersionTable) {
-      collectionQuery = collectionQuery.where(and(collectionWhereSQL, shouldUseVersionTable ? eq(table['latest'], true) : undefined))
+      collectionQuery = collectionQuery.where(
+        and(collectionWhereSQL, shouldUseVersionTable ? eq(table['latest'], true) : undefined),
+      )
     }
 
     if (unionQuery === null) {

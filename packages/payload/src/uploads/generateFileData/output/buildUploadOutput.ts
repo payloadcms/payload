@@ -10,10 +10,10 @@ import type { UploadStorage } from '../utils/getUploadStorage.js'
 
 import { resolveBranch } from '../../../branching/resolveBranch.js'
 import { MAIN_BRANCH } from '../../../branching/types.js'
-import { getBranchUploadFilename } from '../../getBranchUploadFilename.js'
 import { formatAdminURL } from '../../../utilities/formatAdminURL.js'
 import { isNumber } from '../../../utilities/isNumber.js'
 import { canResizeImage } from '../../canResizeImage.js'
+import { getBranchUploadFilename } from '../../getBranchUploadFilename.js'
 import { getFileExtension, getSanitizedUploadFilename } from '../../getFileTypeIdentity.js'
 import { getImageSize } from '../../getImageSize.js'
 import { getSafeFileName, getUnplannedSafeFileName } from '../../getSafeFilename.js'
@@ -93,7 +93,10 @@ export async function buildUploadOutput({
   const transformedMainFile = transformed?.transformedMainFile
   const sizeResults = transformed?.sizeResults ?? []
   const reusedOriginal = isResettingCrop && !transformedMainFile ? retainedOriginal : undefined
-  const reusedCurrent = !reusedOriginal && !transformedMainFile && retainedOriginal && currentFileData?.filename ? currentFileData : undefined
+  const reusedCurrent =
+    !reusedOriginal && !transformedMainFile && retainedOriginal && currentFileData?.filename
+      ? currentFileData
+      : undefined
   // Each new cloud version is stored in its own `_objectKey` folder, so the document's own files
   // cannot collide with it and the name can stay the same.
   const ownDocumentID = hasManagedCloudStorage ? documentID : undefined
@@ -139,26 +142,33 @@ export async function buildUploadOutput({
 
   const branch = resolveBranch({ req })
   const isIsolatedProviderUpload = Boolean(
-    file.uploadReference && typeof file.uploadReference === 'object' &&
-    !Array.isArray(file.uploadReference) && '_objectKey' in file.uploadReference &&
+    file.uploadReference &&
+    typeof file.uploadReference === 'object' &&
+    !Array.isArray(file.uploadReference) &&
+    '_objectKey' in file.uploadReference &&
     typeof file.uploadReference._objectKey === 'string',
   )
   const shouldIsolateBranchFile = branch !== MAIN_BRANCH && !isIsolatedProviderUpload
-  const desiredFilename = shouldIsolateBranchFile ? getBranchUploadFilename({ branch, filename: main.filename }) : main.filename
+  const desiredFilename = shouldIsolateBranchFile
+    ? getBranchUploadFilename({ branch, filename: main.filename })
+    : main.filename
   const filename = reusedOriginal
     ? reusedOriginal.filename
-    : reusedCurrent ? reusedCurrent.filename : shouldIsolateBranchFile || !shouldOverwriteExistingFiles ||
-        !disableLocalStorage ||
-        (shouldStageCloudFiles && retainedOriginal)
-      ? await getSafeFileName({
-          collectionSlug: collection.slug,
-          desiredFilename,
-          excludeDocumentID: ownDocumentID,
-          prefix,
-          req,
-          staticPath: staticDir!,
-        })
-      : desiredFilename
+    : reusedCurrent
+      ? reusedCurrent.filename
+      : shouldIsolateBranchFile ||
+          !shouldOverwriteExistingFiles ||
+          !disableLocalStorage ||
+          (shouldStageCloudFiles && retainedOriginal)
+        ? await getSafeFileName({
+            collectionSlug: collection.slug,
+            desiredFilename,
+            excludeDocumentID: ownDocumentID,
+            prefix,
+            req,
+            staticPath: staticDir!,
+          })
+        : desiredFilename
 
   fileData.filename = filename
 

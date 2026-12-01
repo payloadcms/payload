@@ -286,7 +286,10 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
       const generation = requestGeneration.current
 
       if (!errorLoading && id !== 'null' && id && relation) {
-        const queryString = qs.stringify({ branch, depth: 0, locale: locale?.code }, { addQueryPrefix: true })
+        const queryString = qs.stringify(
+          { branch, depth: 0, locale: locale?.code },
+          { addQueryPrefix: true },
+        )
         const response = await fetch(
           formatAdminURL({ apiRoute: api, path: `/${relation}/${id}${queryString}` }),
           {

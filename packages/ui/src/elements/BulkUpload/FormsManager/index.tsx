@@ -21,6 +21,7 @@ import type { State } from './reducer.js'
 import { fieldReducer } from '../../../forms/Form/fieldReducer.js'
 import { useEffectEvent } from '../../../hooks/useEffectEvent.js'
 import { useAuth } from '../../../providers/Auth/index.js'
+import { useBranchParam } from '../../../providers/Branch/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useLocale } from '../../../providers/Locale/index.js'
 import { useServerFunctions } from '../../../providers/ServerFunctions/index.js'
@@ -307,15 +308,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
         return null
       }
     },
-    [
-      getDocumentSlots,
-      collectionSlug,
-      getFormState,
-      docPermissions,
-      code,
-      folderFieldName,
-      branch,
-    ],
+    [getDocumentSlots, collectionSlug, getFormState, docPermissions, code, folderFieldName, branch],
   )
 
   const setActiveIndex: FormsManagerContext['setActiveIndex'] = React.useCallback(

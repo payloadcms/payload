@@ -321,7 +321,14 @@ export const HierarchyProvider: React.FC<HierarchyProviderProps> = ({ children }
             : { [parentFieldName]: { equals: parentId } }
 
         const queryString = qs.stringify(
-          { branch, joins: { [HIERARCHY_CONTENTS_FIELD]: false }, limit: treeLimit, page: nextPage, sort: useAsTitle ?? 'id', where },
+          {
+            branch,
+            joins: { [HIERARCHY_CONTENTS_FIELD]: false },
+            limit: treeLimit,
+            page: nextPage,
+            sort: useAsTitle ?? 'id',
+            where,
+          },
           { addQueryPrefix: true },
         )
         const url = formatAdminURL({

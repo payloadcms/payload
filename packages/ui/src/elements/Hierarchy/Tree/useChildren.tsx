@@ -161,8 +161,8 @@ export const useChildren = ({
         const where = combineWhereConstraints([parentCondition, filterCondition, baseFilter])
 
         const queryParams: Record<string, unknown> = {
-          joins: { [HIERARCHY_CONTENTS_FIELD]: false },
           branch,
+          joins: { [HIERARCHY_CONTENTS_FIELD]: false },
           limit,
           page: pageToFetch,
           sort: useAsTitle ?? 'id',
