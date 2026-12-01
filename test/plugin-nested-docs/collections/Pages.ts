@@ -23,8 +23,12 @@ export const Pages: CollectionConfig = {
   },
   hooks: {
     beforeChange: [
-      ({ data, operation, originalDoc }) => {
-        if (operation === 'update' && originalDoc?.slug === failingResaveSlug) {
+      ({ context, data, operation, originalDoc }) => {
+        if (
+          context.failChildResave &&
+          operation === 'update' &&
+          originalDoc?.slug === failingResaveSlug
+        ) {
           throw new Error('Failed to resave child')
         }
 
