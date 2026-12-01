@@ -69,7 +69,7 @@ export function shouldReadClientUploadByRanges({
  * The ranged source of a client upload, after the content checks that the full download would
  * run: the type and allow-list check on the first bytes, and the ISO base media box check over
  * ranges. An invalid file fails with the same error as after a download. Undefined when the
- * download path must run: storage sends the whole file for the first range, storage gives another
+ * download path must run: storage sends more than the first range, storage gives another
  * type than the client claimed, the first bytes are not a type these checks cover, or the box check
  * needs too many reads. The caller then downloads the file.
  */

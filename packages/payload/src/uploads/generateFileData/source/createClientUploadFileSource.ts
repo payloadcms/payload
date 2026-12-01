@@ -9,8 +9,9 @@ import { resolveByteRange } from '../../transformers/createFileSource.js'
 type ByteRange = { endByte: number; startByte: number }
 
 /**
- * How the upload handler answers a range, once a response showed it. `ignored` means it sends the
- * whole file from byte 0: with a 200, or with a 206 as R2 does under Miniflare.
+ * How the upload handler answers a range, once a response showed it. `ignored` means it sends more
+ * than the range from byte 0: the whole file with a 200, the whole file with a 206 as R2 does under
+ * Miniflare, or a wider range with a 206 as a proxy that aligns ranges can.
  */
 type RangeHandling = 'honored' | 'ignored' | 'unknown'
 
@@ -38,8 +39,8 @@ export function createClientUploadFileSource({
    */
   getProviderContentType: () => null | string | undefined
   /**
-   * True when a read showed that storage sends the whole file for a range, with a 200 or with a
-   * 206. Then each read pulls the file from byte 0 again.
+   * True when a read showed that storage sends more than a range from byte 0: the whole file with
+   * a 200 or a 206, or a wider range with a 206. Then the caller downloads the file.
    */
   hasStorageIgnoredRange: () => boolean
 } {
@@ -72,7 +73,17 @@ export function createClientUploadFileSource({
       providerContentType = response.headers.get('Content-Type')
     }
 
-    assertRangeResponse({ range, response, sizeInBytes })
+    // Before a read shows how storage answers ranges, a wider range from byte 0 is handled as for
+    // storage that ignores the range, so the caller downloads the file. After that, it fails like
+    // any other range that was not asked.
+    if (
+      rangeHandling.value === 'unknown' &&
+      isWiderRangeFromStart({ range, response, sizeInBytes })
+    ) {
+      rangeHandling.value = 'ignored'
+    } else {
+      assertRangeResponse({ range, response, sizeInBytes })
+    }
 
     return readRangeChunks({ range, rangeHandling, response, sizeInBytes })
   }
@@ -149,6 +160,33 @@ function assertRangeResponse({
     void response.body?.cancel().catch(() => {})
     throw notReadableError()
   }
+}
+
+/**
+ * True for a 206 with more bytes than a range from byte 0, such as from a proxy that aligns ranges
+ * to blocks. Its body starts at byte 0, so it starts with the asked bytes.
+ */
+function isWiderRangeFromStart({
+  range,
+  response,
+  sizeInBytes,
+}: {
+  range: ByteRange
+  response: Response
+  sizeInBytes: number
+}): boolean {
+  if (range.startByte !== 0 || response.status !== 206 || response.body === null) {
+    return false
+  }
+
+  const [, lastByte, totalSize] =
+    response.headers.get('Content-Range')?.match(/^bytes 0-(\d+)\/(\d+)$/) ?? []
+
+  return (
+    Number(totalSize) === sizeInBytes &&
+    Number(lastByte) >= range.endByte &&
+    Number(lastByte) < sizeInBytes
+  )
 }
 
 /**

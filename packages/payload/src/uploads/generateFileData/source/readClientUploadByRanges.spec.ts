@@ -403,17 +403,23 @@ describe('getCheckedClientUploadSource with storage that ignores Range', () => {
 
       return Promise.resolve(new Response(body, { headers, status }))
     })
-    const req = {
+
+    return { handler, req: createHandlerReq({ handler }), sent }
+  }
+
+  const createHandlerReq = ({
+    handler,
+  }: {
+    handler: (req: PayloadRequest) => Promise<Response>
+  }): PayloadRequest =>
+    ({
       context: {},
       headers: new Headers(),
       payload: {
         collections: { media: { config: { upload: { handlers: [handler] } } } },
         logger: { error: vi.fn(), warn: vi.fn() },
       },
-    } as unknown as PayloadRequest
-
-    return { handler, req, sent }
-  }
+    }) as unknown as PayloadRequest
 
   it.each([206, 200] as const)(
     'should pull no more than one copy of the file when storage answers a range with a whole-file %i',
@@ -433,4 +439,32 @@ describe('getCheckedClientUploadSource with storage that ignores Range', () => {
       ).toBeLessThanOrEqual(stored.length)
     },
   )
+
+  it('should return no source when storage answers the first range with a wider range', async () => {
+    const stored = createFragmentedMP4({ fragmentCount: 16, mediaDataSize: 100_000 })
+    const blockSize = 64 * 1024
+    // A proxy can align each range to blocks and answer with the wider range.
+    const handler = vi.fn((req: PayloadRequest) => {
+      const [, start, end] = req.headers.get('range')!.match(/^bytes=(\d+)-(\d+)$/)!
+      const blockStart = Math.floor(Number(start) / blockSize) * blockSize
+      const blockEnd = Math.min(Math.ceil((Number(end) + 1) / blockSize) * blockSize, stored.length)
+
+      return Promise.resolve(
+        new Response(stored.subarray(blockStart, blockEnd), {
+          headers: { 'Content-Range': `bytes ${blockStart}-${blockEnd - 1}/${stored.length}` },
+          status: 206,
+        }),
+      )
+    })
+
+    const source = await getCheckedClientUploadSource({
+      collection: createCollection({ mimeTypes: ['video/*'] }),
+      file: { ...probedClientUpload, size: stored.length },
+      req: createHandlerReq({ handler }),
+    })
+
+    // The caller then downloads the file once.
+    expect(source).toBeUndefined()
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
 })
