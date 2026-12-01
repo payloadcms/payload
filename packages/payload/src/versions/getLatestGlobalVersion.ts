@@ -25,7 +25,12 @@ export const getLatestGlobalVersion = async ({
   req,
   storageWhere,
   where,
-}: Args): Promise<{ global: Document; globalExists: boolean; latestVersionExists: boolean }> => {
+}: Args): Promise<{
+  global: Document
+  globalExists: boolean
+  globalMatchesAccess: boolean
+  latestVersionExists: boolean
+}> => {
   let latestVersion: TypeWithVersion<Document> | undefined
 
   const whereQuery: Where = { latest: { equals: true } }
@@ -60,12 +65,14 @@ export const getLatestGlobalVersion = async ({
       })
     : global
   const globalExists = Boolean(existingGlobal && Object.keys(existingGlobal).length > 0)
+  const globalMatchesAccess = Boolean(global && Object.keys(global).length > 0)
   const latestVersionExists = Boolean(latestVersion)
 
   if (!latestVersion) {
     return {
       global,
       globalExists,
+      globalMatchesAccess,
       latestVersionExists,
     }
   }
@@ -81,6 +88,7 @@ export const getLatestGlobalVersion = async ({
         where: combineQueries(
           combineQueries(appendGlobalVersionToQueryKey(where), {
             id: { equals: latestVersion.id },
+            latest: { equals: true },
           }),
           storageWhere ?? {},
         ),
@@ -91,6 +99,7 @@ export const getLatestGlobalVersion = async ({
       return {
         global: {},
         globalExists,
+        globalMatchesAccess,
         latestVersionExists,
       }
     }
@@ -107,6 +116,7 @@ export const getLatestGlobalVersion = async ({
   return {
     global: latestVersion.version,
     globalExists,
+    globalMatchesAccess,
     latestVersionExists,
   }
 }
