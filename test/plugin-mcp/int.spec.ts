@@ -4908,6 +4908,11 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
       expect(elsewhere.status).toBe(400)
       expect(await elsewhere.json()).toEqual({ error: 'invalid_target' })
 
+      // The tokens have no scopes, so the response couldn't report the ones it grants
+      const scoped = await exchange('token-from-another-service', { scope: 'read' })
+      expect(scoped.status).toBe(400)
+      expect(await scoped.json()).toEqual({ error: 'invalid_scope' })
+
       const exchanged = await exchange('token-from-another-service', {
         resource: `${restClient.serverURL}/api/mcp`,
       }).then((res) => res.json())

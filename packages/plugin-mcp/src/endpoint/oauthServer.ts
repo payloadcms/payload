@@ -432,6 +432,12 @@ const exchange = async ({ clientID, form, req }: GrantArgs): Promise<GrantResult
     return { error: OAuthErrorCode.InvalidTarget }
   }
 
+  // The tokens have no scopes, since access control decides what the user can do, so the response
+  // couldn't say which of the requested scopes it grants, as RFC 8693 requires
+  if (form.has('scope')) {
+    return { error: OAuthErrorCode.InvalidScope }
+  }
+
   const tokens = await getTokenHooks(req).exchangeToken?.({
     client: { name: client.name },
     req,
