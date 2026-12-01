@@ -648,7 +648,7 @@ export const csTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'Levý dolní úchyt ořezu',
     cropBottomRight: 'Pravý dolní úchyt ořezu',
     cropLargerThanImage:
-      'Ořez je větší než obrázek. Ořez má {{cropWidth}} × {{cropHeight}} pixelů a obrázek má {{imageWidth}} × {{imageHeight}} pixelů.',
+      'Oblast ořezu je větší než obrázek. Oblast ořezu má {{cropWidth}} × {{cropHeight}} pixelů a obrázek má {{imageWidth}} × {{imageHeight}} pixelů.',
     cropLeft: 'Levý úchyt ořezu',
     cropRight: 'Pravý úchyt ořezu',
     cropToolDescription:
@@ -688,15 +688,15 @@ export const csTranslations: DefaultTranslationsObject = {
     sizes: 'Velikosti',
     sizesFor: 'Velikosti pro {{label}}',
     transformKeyNeedsStoredOriginal_one:
-      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužije. {{owners}} vytváří varianty {{mimeType}} kolekce "{{collection}}" na vyžádání a původní soubor se neukládá.',
+      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužívá. {{owners}} vytváří varianty {{mimeType}} kolekce "{{collection}}" na vyžádání a původní soubor se neukládá.',
     transformKeyNeedsStoredOriginal_other:
-      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužije. {{owners}} vytvářejí varianty {{mimeType}} kolekce "{{collection}}" na vyžádání a původní soubor se neukládá.',
+      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužívá. {{owners}} vytvářejí varianty {{mimeType}} kolekce "{{collection}}" na vyžádání a původní soubor se neukládá.',
     transformKeyNotAppliedAtRequest_one:
-      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužije. {{owners}} vytváří varianty {{mimeType}} kolekce "{{collection}}" na vyžádání, ale tento klíč při požadavku nepoužije.',
+      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužívá. {{owners}} vytváří varianty {{mimeType}} kolekce "{{collection}}" na vyžádání, ale tento klíč v době požadavku nepoužívá.',
     transformKeyNotAppliedAtRequest_other:
-      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužije. {{owners}} vytvářejí varianty {{mimeType}} kolekce "{{collection}}" na vyžádání, ale tento klíč při požadavku nepoužijí.',
+      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužívá. {{owners}} vytvářejí varianty {{mimeType}} kolekce "{{collection}}" na vyžádání, ale tento klíč v době požadavku nepoužívají.',
     transformKeySkippedByCompleteStage:
-      'Transformátor "{{completedTransformer}}" vrátil complete, takže transformátor "{{skippedTransformer}}", který tento klíč používá, se nespustil.',
+      'Transformátor "{{completedTransformer}}" vrátil complete, takže transformátor "{{skippedTransformer}}", který tento klíč používá, nebyl spuštěn.',
     uploadFileMismatch: 'Vybraný soubor neodpovídá přerušenému nahrávání.',
     uploadingFile: 'Nahrávání {{filename}}',
     uploadingFileProgress: 'Nahrávání {{filename}}: {{percent}} %',

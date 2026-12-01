@@ -659,7 +659,7 @@ export const itTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'Maniglia di ritaglio inferiore sinistra',
     cropBottomRight: 'Maniglia di ritaglio inferiore destra',
     cropLargerThanImage:
-      "Il ritaglio è più grande dell'immagine. Il ritaglio è di {{cropWidth}} × {{cropHeight}} pixel e l'immagine è di {{imageWidth}} × {{imageHeight}} pixel.",
+      "L'area di ritaglio è più grande dell'immagine. L'area di ritaglio misura {{cropWidth}} × {{cropHeight}} pixel e l'immagine misura {{imageWidth}} × {{imageHeight}} pixel.",
     cropLeft: 'Maniglia di ritaglio sinistra',
     cropRight: 'Maniglia di ritaglio destra',
     cropToolDescription:
@@ -700,9 +700,9 @@ export const itTranslations: DefaultTranslationsObject = {
     sizes: 'Formati',
     sizesFor: 'Dimensioni per {{label}}',
     transformKeyNeedsStoredOriginal_one:
-      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} genera le varianti {{mimeType}} di "{{collection}}" su richiesta, e il file originale non viene salvato.',
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} genera le varianti {{mimeType}} di "{{collection}}" su richiesta, e il file originale non viene archiviato.',
     transformKeyNeedsStoredOriginal_other:
-      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} generano le varianti {{mimeType}} di "{{collection}}" su richiesta, e il file originale non viene salvato.',
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} generano le varianti {{mimeType}} di "{{collection}}" su richiesta, e il file originale non viene archiviato.',
     transformKeyNotAppliedAtRequest_one:
       'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} genera le varianti {{mimeType}} di "{{collection}}" su richiesta, ma non applica questa chiave al momento della richiesta.',
     transformKeyNotAppliedAtRequest_other:

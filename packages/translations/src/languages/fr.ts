@@ -666,7 +666,7 @@ export const frTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'Poignée de recadrage inférieure gauche',
     cropBottomRight: 'Poignée de recadrage inférieure droite',
     cropLargerThanImage:
-      "Le recadrage est plus grand que l'image. Le recadrage mesure {{cropWidth}} × {{cropHeight}} pixels et l'image mesure {{imageWidth}} × {{imageHeight}} pixels.",
+      "La zone de recadrage est plus grande que l'image. La zone de recadrage mesure {{cropWidth}} × {{cropHeight}} pixels et l'image mesure {{imageWidth}} × {{imageHeight}} pixels.",
     cropLeft: 'Poignée de recadrage gauche',
     cropRight: 'Poignée de recadrage droite',
     cropToolDescription:
@@ -707,15 +707,15 @@ export const frTranslations: DefaultTranslationsObject = {
     sizes: 'Tailles',
     sizesFor: 'Tailles pour {{label}}',
     transformKeyNeedsStoredOriginal_one:
-      "Aucun transformateur configuré n'applique cette clé lors du téléversement. {{owners}} génère les variantes {{mimeType}} de « {{collection}} » à la demande, et le fichier original n'est pas stocké.",
+      'Aucun transformateur configuré n\'applique cette clé lors du téléversement. {{owners}} génère les variantes {{mimeType}} de "{{collection}}" à la demande, et le fichier original n\'est pas stocké.',
     transformKeyNeedsStoredOriginal_other:
-      "Aucun transformateur configuré n'applique cette clé lors du téléversement. {{owners}} génèrent les variantes {{mimeType}} de « {{collection}} » à la demande, et le fichier original n'est pas stocké.",
+      'Aucun transformateur configuré n\'applique cette clé lors du téléversement. {{owners}} génèrent les variantes {{mimeType}} de "{{collection}}" à la demande, et le fichier original n\'est pas stocké.',
     transformKeyNotAppliedAtRequest_one:
-      "Aucun transformateur configuré n'applique cette clé lors du téléversement. {{owners}} génère les variantes {{mimeType}} de « {{collection}} » à la demande, mais n'applique pas cette clé au moment de la requête.",
+      'Aucun transformateur configuré n\'applique cette clé lors du téléversement. {{owners}} génère les variantes {{mimeType}} de "{{collection}}" à la demande, mais n\'applique pas cette clé au moment de la requête.',
     transformKeyNotAppliedAtRequest_other:
-      "Aucun transformateur configuré n'applique cette clé lors du téléversement. {{owners}} génèrent les variantes {{mimeType}} de « {{collection}} » à la demande, mais n'appliquent pas cette clé au moment de la requête.",
+      'Aucun transformateur configuré n\'applique cette clé lors du téléversement. {{owners}} génèrent les variantes {{mimeType}} de "{{collection}}" à la demande, mais n\'appliquent pas cette clé au moment de la requête.',
     transformKeySkippedByCompleteStage:
-      "Le transformateur « {{completedTransformer}} » a renvoyé complete, donc le transformateur « {{skippedTransformer}} », qui applique cette clé, ne s'est pas exécuté.",
+      'Le transformateur "{{completedTransformer}}" a renvoyé complete ; le transformateur "{{skippedTransformer}}", qui applique cette clé, n\'a donc pas été exécuté.',
     uploadFileMismatch: 'Le fichier sélectionné ne correspond pas au téléversement interrompu.',
     uploadingFile: 'Téléversement de {{filename}}',
     uploadingFileProgress: 'Téléversement de {{filename}} : {{percent}} %',

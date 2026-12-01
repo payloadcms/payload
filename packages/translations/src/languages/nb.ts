@@ -654,7 +654,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'Nedre venstre beskjæringshåndtak',
     cropBottomRight: 'Nedre høyre beskjæringshåndtak',
     cropLargerThanImage:
-      'Beskjæringen er større enn bildet. Beskjæringen er {{cropWidth}} × {{cropHeight}} piksler, og bildet er {{imageWidth}} × {{imageHeight}} piksler.',
+      'Beskjæringsområdet er større enn bildet. Beskjæringsområdet er {{cropWidth}} × {{cropHeight}} piksler, og bildet er {{imageWidth}} × {{imageHeight}} piksler.',
     cropLeft: 'Venstre beskjæringshåndtak',
     cropRight: 'Høyre beskjæringshåndtak',
     cropToolDescription:
@@ -694,15 +694,15 @@ export const nbTranslations: DefaultTranslationsObject = {
     sizes: 'Størrelser',
     sizesFor: 'Størrelser for {{label}}',
     transformKeyNeedsStoredOriginal_one:
-      'Ingen konfigurert transformator bruker denne nøkkelen ved opplasting. {{owners}} lager {{mimeType}}-variantene av "{{collection}}" ved forespørsel, og originalfilen lagres ikke.',
+      'Ingen konfigurert transformator anvender denne nøkkelen ved opplasting. {{owners}} lager {{mimeType}}-variantene av "{{collection}}" ved forespørsel, og originalfilen lagres ikke.',
     transformKeyNeedsStoredOriginal_other:
-      'Ingen konfigurert transformator bruker denne nøkkelen ved opplasting. {{owners}} lager {{mimeType}}-variantene av "{{collection}}" ved forespørsel, og originalfilen lagres ikke.',
+      'Ingen konfigurert transformator anvender denne nøkkelen ved opplasting. {{owners}} lager {{mimeType}}-variantene av "{{collection}}" ved forespørsel, og originalfilen lagres ikke.',
     transformKeyNotAppliedAtRequest_one:
-      'Ingen konfigurert transformator bruker denne nøkkelen ved opplasting. {{owners}} lager {{mimeType}}-variantene av "{{collection}}" ved forespørsel, men bruker ikke denne nøkkelen ved forespørselen.',
+      'Ingen konfigurert transformator anvender denne nøkkelen ved opplasting. {{owners}} lager {{mimeType}}-variantene av "{{collection}}" ved forespørsel, men anvender ikke denne nøkkelen på tidspunktet for forespørselen.',
     transformKeyNotAppliedAtRequest_other:
-      'Ingen konfigurert transformator bruker denne nøkkelen ved opplasting. {{owners}} lager {{mimeType}}-variantene av "{{collection}}" ved forespørsel, men bruker ikke denne nøkkelen ved forespørselen.',
+      'Ingen konfigurert transformator anvender denne nøkkelen ved opplasting. {{owners}} lager {{mimeType}}-variantene av "{{collection}}" ved forespørsel, men anvender ikke denne nøkkelen på tidspunktet for forespørselen.',
     transformKeySkippedByCompleteStage:
-      'Transformatoren "{{completedTransformer}}" returnerte complete, så transformatoren "{{skippedTransformer}}", som bruker denne nøkkelen, ble ikke kjørt.',
+      'Transformatoren "{{completedTransformer}}" returnerte complete, så transformatoren "{{skippedTransformer}}", som anvender denne nøkkelen, ble ikke kjørt.',
     uploadFileMismatch: 'Den valgte filen samsvarer ikke med den avbrutte opplastingen.',
     uploadingFile: 'Laster opp {{filename}}',
     uploadingFileProgress: 'Laster opp {{filename}}: {{percent}} %',

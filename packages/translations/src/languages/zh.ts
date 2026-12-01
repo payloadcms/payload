@@ -660,15 +660,15 @@ export const zhTranslations: DefaultTranslationsObject = {
     sizes: '尺寸',
     sizesFor: '{{label}} 的尺寸',
     transformKeyNeedsStoredOriginal_one:
-      '没有已配置的转换器在上传时应用此键。{{owners}} 在请求时构建 "{{collection}}" 的 {{mimeType}} 变体，并且不存储原始文件。',
+      '没有已配置的转换器在上传时应用此键。{{owners}} 在请求时生成 "{{collection}}" 的 {{mimeType}} 变体，且不存储原始文件。',
     transformKeyNeedsStoredOriginal_other:
-      '没有已配置的转换器在上传时应用此键。{{owners}} 在请求时构建 "{{collection}}" 的 {{mimeType}} 变体，并且不存储原始文件。',
+      '没有已配置的转换器在上传时应用此键。{{owners}} 在请求时生成 "{{collection}}" 的 {{mimeType}} 变体，且不存储原始文件。',
     transformKeyNotAppliedAtRequest_one:
-      '没有已配置的转换器在上传时应用此键。{{owners}} 在请求时构建 "{{collection}}" 的 {{mimeType}} 变体，但在请求时不应用此键。',
+      '没有已配置的转换器在上传时应用此键。{{owners}} 在请求时生成 "{{collection}}" 的 {{mimeType}} 变体，但不会在请求时应用此键。',
     transformKeyNotAppliedAtRequest_other:
-      '没有已配置的转换器在上传时应用此键。{{owners}} 在请求时构建 "{{collection}}" 的 {{mimeType}} 变体，但在请求时不应用此键。',
+      '没有已配置的转换器在上传时应用此键。{{owners}} 在请求时生成 "{{collection}}" 的 {{mimeType}} 变体，但不会在请求时应用此键。',
     transformKeySkippedByCompleteStage:
-      '转换器 "{{completedTransformer}}" 返回了 complete，因此应用此键的转换器 "{{skippedTransformer}}" 没有运行。',
+      '转换器 "{{completedTransformer}}" 返回了 complete，因此应用此键的转换器 "{{skippedTransformer}}" 未运行。',
     uploadFileMismatch: '所选文件与中断的上传不匹配。',
     uploadingFile: '正在上传 {{filename}}',
     uploadingFileProgress: '正在上传 {{filename}}：{{percent}}%',

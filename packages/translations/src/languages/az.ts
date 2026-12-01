@@ -657,7 +657,7 @@ export const azTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'Aşağı sol kəsmə tutacağı',
     cropBottomRight: 'Aşağı sağ kəsmə tutacağı',
     cropLargerThanImage:
-      'Kəsim şəkildən böyükdür. Kəsim {{cropWidth}} × {{cropHeight}} pikseldir, şəkil isə {{imageWidth}} × {{imageHeight}} pikseldir.',
+      'Kəsmə sahəsi şəkildən böyükdür. Kəsmə sahəsi {{cropWidth}} × {{cropHeight}} pikseldir, şəkil isə {{imageWidth}} × {{imageHeight}} pikseldir.',
     cropLeft: 'Sol kəsmə tutacağı',
     cropRight: 'Sağ kəsmə tutacağı',
     cropToolDescription:
@@ -697,15 +697,15 @@ export const azTranslations: DefaultTranslationsObject = {
     sizes: 'Ölçülər',
     sizesFor: '{{label}} üçün ölçülər',
     transformKeyNeedsStoredOriginal_one:
-      'Yükləmə zamanı bu açarı tətbiq edən konfiqurasiya edilmiş transformator yoxdur. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradır və orijinal fayl saxlanılmır.',
+      'Konfiqurasiya edilmiş heç bir transformator bu açarı yükləmə zamanı tətbiq etmir. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradır və orijinal fayl saxlanılmır.',
     transformKeyNeedsStoredOriginal_other:
-      'Yükləmə zamanı bu açarı tətbiq edən konfiqurasiya edilmiş transformator yoxdur. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradır və orijinal fayl saxlanılmır.',
+      'Konfiqurasiya edilmiş heç bir transformator bu açarı yükləmə zamanı tətbiq etmir. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradırlar və orijinal fayl saxlanılmır.',
     transformKeyNotAppliedAtRequest_one:
-      'Yükləmə zamanı bu açarı tətbiq edən konfiqurasiya edilmiş transformator yoxdur. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradır, lakin bu açarı sorğu zamanı tətbiq etmir.',
+      'Konfiqurasiya edilmiş heç bir transformator bu açarı yükləmə zamanı tətbiq etmir. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradır, lakin bu açarı sorğu zamanı tətbiq etmir.',
     transformKeyNotAppliedAtRequest_other:
-      'Yükləmə zamanı bu açarı tətbiq edən konfiqurasiya edilmiş transformator yoxdur. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradır, lakin bu açarı sorğu zamanı tətbiq etmir.',
+      'Konfiqurasiya edilmiş heç bir transformator bu açarı yükləmə zamanı tətbiq etmir. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradırlar, lakin bu açarı sorğu zamanı tətbiq etmirlər.',
     transformKeySkippedByCompleteStage:
-      '"{{completedTransformer}}" transformatoru complete qaytardı, buna görə də bu açarı tətbiq edən "{{skippedTransformer}}" transformatoru işləmədi.',
+      '"{{completedTransformer}}" transformatoru complete qaytardı, buna görə də bu açarı tətbiq edən "{{skippedTransformer}}" transformatoru işə salınmadı.',
     uploadFileMismatch: 'Seçilmiş fayl kəsilmiş yükləmə ilə uyğun gəlmir.',
     uploadingFile: '{{filename}} yüklənir',
     uploadingFileProgress: '{{filename}} yüklənir: {{percent}}%',

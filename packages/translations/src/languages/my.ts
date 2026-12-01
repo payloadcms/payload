@@ -676,15 +676,15 @@ export const myTranslations: DefaultTranslationsObject = {
     sizes: 'အရွယ်အစားများ',
     sizesFor: '{{label}} အတွက် အရွယ်အစားများ',
     transformKeyNeedsStoredOriginal_one:
-      'တင်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} သည် "{{collection}}" ၏ {{mimeType}} variant များကို တောင်းဆိုချိန်တွင် တည်ဆောက်ပြီး မူရင်းဖိုင်ကို သိမ်းဆည်းမထားပါ။',
+      'အပ်လုဒ်လုပ်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} သည် "{{collection}}" ၏ {{mimeType}} မူကွဲများကို တောင်းဆိုချိန်တွင် ဖန်တီးပြီး မူရင်းဖိုင်ကို သိမ်းဆည်းမထားပါ။',
     transformKeyNeedsStoredOriginal_other:
-      'တင်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} တို့သည် "{{collection}}" ၏ {{mimeType}} variant များကို တောင်းဆိုချိန်တွင် တည်ဆောက်ပြီး မူရင်းဖိုင်ကို သိမ်းဆည်းမထားပါ။',
+      'အပ်လုဒ်လုပ်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} တို့သည် "{{collection}}" ၏ {{mimeType}} မူကွဲများကို တောင်းဆိုချိန်တွင် ဖန်တီးပြီး မူရင်းဖိုင်ကို သိမ်းဆည်းမထားပါ။',
     transformKeyNotAppliedAtRequest_one:
-      'တင်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} သည် "{{collection}}" ၏ {{mimeType}} variant များကို တောင်းဆိုချိန်တွင် တည်ဆောက်သော်လည်း တောင်းဆိုချိန်တွင် ဤ key ကို အသုံးမချပါ။',
+      'အပ်လုဒ်လုပ်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} သည် "{{collection}}" ၏ {{mimeType}} မူကွဲများကို တောင်းဆိုချိန်တွင် ဖန်တီးသော်လည်း တောင်းဆိုချိန်တွင် ဤ key ကို အသုံးမချပါ။',
     transformKeyNotAppliedAtRequest_other:
-      'တင်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} တို့သည် "{{collection}}" ၏ {{mimeType}} variant များကို တောင်းဆိုချိန်တွင် တည်ဆောက်သော်လည်း တောင်းဆိုချိန်တွင် ဤ key ကို အသုံးမချပါ။',
+      'အပ်လုဒ်လုပ်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} တို့သည် "{{collection}}" ၏ {{mimeType}} မူကွဲများကို တောင်းဆိုချိန်တွင် ဖန်တီးသော်လည်း တောင်းဆိုချိန်တွင် ဤ key ကို အသုံးမချပါ။',
     transformKeySkippedByCompleteStage:
-      '"{{completedTransformer}}" transformer သည် complete ကို ပြန်ပေးသောကြောင့် ဤ key ကို အသုံးချသည့် "{{skippedTransformer}}" transformer မလည်ပတ်ခဲ့ပါ။',
+      '"{{completedTransformer}}" transformer သည် complete ကို ပြန်ပေးသောကြောင့် ဤ key ကို အသုံးချသည့် "{{skippedTransformer}}" transformer ကို မလုပ်ဆောင်ခဲ့ပါ။',
     uploadFileMismatch: 'ရွေးချယ်ထားသော ဖိုင်သည် ကြားဖြတ်ခံရသော အပ်လုဒ်နှင့် မကိုက်ညီပါ။',
     uploadingFile: '{{filename}} ကို အပ်လုဒ်လုပ်နေသည်',
     uploadingFileProgress: '{{filename}} ကို အပ်လုဒ်လုပ်နေသည်: {{percent}}%',

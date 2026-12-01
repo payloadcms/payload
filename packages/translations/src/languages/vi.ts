@@ -693,15 +693,15 @@ export const viTranslations: DefaultTranslationsObject = {
     sizes: 'Các độ phân giải',
     sizesFor: 'Kích thước cho {{label}}',
     transformKeyNeedsStoredOriginal_one:
-      'Không có bộ chuyển đổi nào đã cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" theo yêu cầu, và tệp gốc không được lưu trữ.',
+      'Không có bộ chuyển đổi nào được cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" khi có yêu cầu, và tệp gốc không được lưu trữ.',
     transformKeyNeedsStoredOriginal_other:
-      'Không có bộ chuyển đổi nào đã cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" theo yêu cầu, và tệp gốc không được lưu trữ.',
+      'Không có bộ chuyển đổi nào được cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" khi có yêu cầu, và tệp gốc không được lưu trữ.',
     transformKeyNotAppliedAtRequest_one:
-      'Không có bộ chuyển đổi nào đã cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" theo yêu cầu, nhưng không áp dụng khóa này tại thời điểm yêu cầu.',
+      'Không có bộ chuyển đổi nào được cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" khi có yêu cầu, nhưng không áp dụng khóa này tại thời điểm yêu cầu.',
     transformKeyNotAppliedAtRequest_other:
-      'Không có bộ chuyển đổi nào đã cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" theo yêu cầu, nhưng không áp dụng khóa này tại thời điểm yêu cầu.',
+      'Không có bộ chuyển đổi nào được cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" khi có yêu cầu, nhưng không áp dụng khóa này tại thời điểm yêu cầu.',
     transformKeySkippedByCompleteStage:
-      'Bộ chuyển đổi "{{completedTransformer}}" đã trả về complete, vì vậy bộ chuyển đổi "{{skippedTransformer}}", vốn áp dụng khóa này, đã không chạy.',
+      'Bộ chuyển đổi "{{completedTransformer}}" đã trả về complete, vì vậy bộ chuyển đổi "{{skippedTransformer}}", vốn áp dụng khóa này, đã không được chạy.',
     uploadFileMismatch: 'Tệp đã chọn không khớp với lần tải lên bị gián đoạn.',
     uploadingFile: 'Đang tải lên {{filename}}',
     uploadingFileProgress: 'Đang tải lên {{filename}}: {{percent}}%',

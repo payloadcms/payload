@@ -656,7 +656,7 @@ export const ptTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'Alça de recorte inferior esquerda',
     cropBottomRight: 'Alça de recorte inferior direita',
     cropLargerThanImage:
-      'O recorte é maior do que a imagem. O recorte tem {{cropWidth}} × {{cropHeight}} pixels e a imagem tem {{imageWidth}} × {{imageHeight}} pixels.',
+      'A área de recorte é maior do que a imagem. A área de recorte tem {{cropWidth}} × {{cropHeight}} pixels e a imagem tem {{imageWidth}} × {{imageHeight}} pixels.',
     cropLeft: 'Alça de recorte esquerda',
     cropRight: 'Alça de recorte direita',
     cropToolDescription:
@@ -697,15 +697,15 @@ export const ptTranslations: DefaultTranslationsObject = {
     sizes: 'Tamanhos',
     sizesFor: 'Tamanhos para {{label}}',
     transformKeyNeedsStoredOriginal_one:
-      'Nenhum transformador configurado aplica esta chave no envio. {{owners}} gera as variantes {{mimeType}} de "{{collection}}" sob demanda, e o arquivo original não é armazenado.',
+      'Nenhum transformador configurado aplica esta chave durante o envio. {{owners}} gera as variantes {{mimeType}} de "{{collection}}" sob demanda, e o arquivo original não é armazenado.',
     transformKeyNeedsStoredOriginal_other:
-      'Nenhum transformador configurado aplica esta chave no envio. {{owners}} geram as variantes {{mimeType}} de "{{collection}}" sob demanda, e o arquivo original não é armazenado.',
+      'Nenhum transformador configurado aplica esta chave durante o envio. {{owners}} geram as variantes {{mimeType}} de "{{collection}}" sob demanda, e o arquivo original não é armazenado.',
     transformKeyNotAppliedAtRequest_one:
-      'Nenhum transformador configurado aplica esta chave no envio. {{owners}} gera as variantes {{mimeType}} de "{{collection}}" sob demanda, mas não aplica esta chave no momento da solicitação.',
+      'Nenhum transformador configurado aplica esta chave durante o envio. {{owners}} gera as variantes {{mimeType}} de "{{collection}}" sob demanda, mas não aplica esta chave no momento da solicitação.',
     transformKeyNotAppliedAtRequest_other:
-      'Nenhum transformador configurado aplica esta chave no envio. {{owners}} geram as variantes {{mimeType}} de "{{collection}}" sob demanda, mas não aplicam esta chave no momento da solicitação.',
+      'Nenhum transformador configurado aplica esta chave durante o envio. {{owners}} geram as variantes {{mimeType}} de "{{collection}}" sob demanda, mas não aplicam esta chave no momento da solicitação.',
     transformKeySkippedByCompleteStage:
-      'O transformador "{{completedTransformer}}" retornou complete, então o transformador "{{skippedTransformer}}", que aplica esta chave, não foi executado.',
+      'O transformador "{{completedTransformer}}" retornou complete, portanto o transformador "{{skippedTransformer}}", que aplica esta chave, não foi executado.',
     uploadFileMismatch: 'O arquivo selecionado não corresponde ao envio interrompido.',
     uploadingFile: 'Enviando {{filename}}',
     uploadingFileProgress: 'Enviando {{filename}}: {{percent}}%',

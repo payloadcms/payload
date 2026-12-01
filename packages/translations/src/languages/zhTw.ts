@@ -658,15 +658,15 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     sizes: '尺寸',
     sizesFor: '{{label}} 的尺寸',
     transformKeyNeedsStoredOriginal_one:
-      '沒有已設定的轉換器在上傳時套用此鍵。{{owners}} 在請求時建立 "{{collection}}" 的 {{mimeType}} 變體，且不會儲存原始檔案。',
+      '沒有已設定的轉換器會在上傳時套用此鍵。{{owners}} 會在請求時產生 "{{collection}}" 的 {{mimeType}} 變體，且不會儲存原始檔案。',
     transformKeyNeedsStoredOriginal_other:
-      '沒有已設定的轉換器在上傳時套用此鍵。{{owners}} 在請求時建立 "{{collection}}" 的 {{mimeType}} 變體，且不會儲存原始檔案。',
+      '沒有已設定的轉換器會在上傳時套用此鍵。{{owners}} 會在請求時產生 "{{collection}}" 的 {{mimeType}} 變體，且不會儲存原始檔案。',
     transformKeyNotAppliedAtRequest_one:
-      '沒有已設定的轉換器在上傳時套用此鍵。{{owners}} 在請求時建立 "{{collection}}" 的 {{mimeType}} 變體，但在請求時不會套用此鍵。',
+      '沒有已設定的轉換器會在上傳時套用此鍵。{{owners}} 會在請求時產生 "{{collection}}" 的 {{mimeType}} 變體，但不會在請求時套用此鍵。',
     transformKeyNotAppliedAtRequest_other:
-      '沒有已設定的轉換器在上傳時套用此鍵。{{owners}} 在請求時建立 "{{collection}}" 的 {{mimeType}} 變體，但在請求時不會套用此鍵。',
+      '沒有已設定的轉換器會在上傳時套用此鍵。{{owners}} 會在請求時產生 "{{collection}}" 的 {{mimeType}} 變體，但不會在請求時套用此鍵。',
     transformKeySkippedByCompleteStage:
-      '轉換器 "{{completedTransformer}}" 回傳了 complete，因此套用此鍵的轉換器 "{{skippedTransformer}}" 沒有執行。',
+      '轉換器 "{{completedTransformer}}" 回傳了 complete，因此套用此鍵的轉換器 "{{skippedTransformer}}" 未執行。',
     uploadFileMismatch: '所選檔案與中斷的上傳不相符。',
     uploadingFile: '正在上傳 {{filename}}',
     uploadingFileProgress: '正在上傳 {{filename}}：{{percent}}%',

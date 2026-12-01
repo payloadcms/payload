@@ -686,15 +686,15 @@ export const koTranslations: DefaultTranslationsObject = {
     sizes: '크기',
     sizesFor: '{{label}} 크기',
     transformKeyNeedsStoredOriginal_one:
-      '업로드 시 이 키를 적용하는 구성된 변환기가 없습니다. {{owners}}은(는) "{{collection}}"의 {{mimeType}} 변형을 요청 시 만들며, 원본 파일은 저장되지 않습니다.',
+      '업로드 시 이 키를 적용하도록 구성된 변환기가 없습니다. {{owners}}은(는) "{{collection}}"의 {{mimeType}} 변형을 요청 시 생성하며, 원본 파일은 저장되지 않습니다.',
     transformKeyNeedsStoredOriginal_other:
-      '업로드 시 이 키를 적용하는 구성된 변환기가 없습니다. {{owners}}은(는) "{{collection}}"의 {{mimeType}} 변형을 요청 시 만들며, 원본 파일은 저장되지 않습니다.',
+      '업로드 시 이 키를 적용하도록 구성된 변환기가 없습니다. {{owners}}은(는) "{{collection}}"의 {{mimeType}} 변형을 요청 시 생성하며, 원본 파일은 저장되지 않습니다.',
     transformKeyNotAppliedAtRequest_one:
-      '업로드 시 이 키를 적용하는 구성된 변환기가 없습니다. {{owners}}은(는) "{{collection}}"의 {{mimeType}} 변형을 요청 시 만들지만, 요청 시 이 키를 적용하지 않습니다.',
+      '업로드 시 이 키를 적용하도록 구성된 변환기가 없습니다. {{owners}}은(는) "{{collection}}"의 {{mimeType}} 변형을 요청 시 생성하지만, 요청 시점에는 이 키를 적용하지 않습니다.',
     transformKeyNotAppliedAtRequest_other:
-      '업로드 시 이 키를 적용하는 구성된 변환기가 없습니다. {{owners}}은(는) "{{collection}}"의 {{mimeType}} 변형을 요청 시 만들지만, 요청 시 이 키를 적용하지 않습니다.',
+      '업로드 시 이 키를 적용하도록 구성된 변환기가 없습니다. {{owners}}은(는) "{{collection}}"의 {{mimeType}} 변형을 요청 시 생성하지만, 요청 시점에는 이 키를 적용하지 않습니다.',
     transformKeySkippedByCompleteStage:
-      '변환기 "{{completedTransformer}}"이(가) complete를 반환하여 이 키를 적용하는 변환기 "{{skippedTransformer}}"이(가) 실행되지 않았습니다.',
+      '변환기 "{{completedTransformer}}"이(가) complete를 반환했으므로, 이 키를 적용하는 변환기 "{{skippedTransformer}}"이(가) 실행되지 않았습니다.',
     uploadFileMismatch: '선택한 파일이 중단된 업로드와 일치하지 않습니다.',
     uploadingFile: '{{filename}} 업로드 중',
     uploadingFileProgress: '{{filename}} 업로드 중: {{percent}}%',

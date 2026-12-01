@@ -650,7 +650,7 @@ export const slTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'Spodnja leva ročica za obrezovanje',
     cropBottomRight: 'Spodnja desna ročica za obrezovanje',
     cropLargerThanImage:
-      'Obrez je večji od slike. Obrez meri {{cropWidth}} × {{cropHeight}} slikovnih pik, slika pa {{imageWidth}} × {{imageHeight}} slikovnih pik.',
+      'Območje obrezovanja je večje od slike. Območje obrezovanja meri {{cropWidth}} × {{cropHeight}} slikovnih pik, slika pa {{imageWidth}} × {{imageHeight}} slikovnih pik.',
     cropLeft: 'Leva ročica za obrezovanje',
     cropRight: 'Desna ročica za obrezovanje',
     cropToolDescription:
@@ -690,15 +690,15 @@ export const slTranslations: DefaultTranslationsObject = {
     sizes: 'Velikosti',
     sizesFor: 'Velikosti za {{label}}',
     transformKeyNeedsStoredOriginal_one:
-      'Noben konfiguriran pretvornik ne uporabi tega ključa pri nalaganju. {{owners}} ustvari {{mimeType}} različice zbirke "{{collection}}" na zahtevo, izvirna datoteka pa ni shranjena.',
+      'Noben konfiguriran pretvornik pri nalaganju ne uporablja tega ključa. {{owners}} ustvari {{mimeType}} variante zbirke "{{collection}}" na zahtevo, izvirna datoteka pa ni shranjena.',
     transformKeyNeedsStoredOriginal_other:
-      'Noben konfiguriran pretvornik ne uporabi tega ključa pri nalaganju. {{owners}} ustvarijo {{mimeType}} različice zbirke "{{collection}}" na zahtevo, izvirna datoteka pa ni shranjena.',
+      'Noben konfiguriran pretvornik pri nalaganju ne uporablja tega ključa. {{owners}} ustvarijo {{mimeType}} variante zbirke "{{collection}}" na zahtevo, izvirna datoteka pa ni shranjena.',
     transformKeyNotAppliedAtRequest_one:
-      'Noben konfiguriran pretvornik ne uporabi tega ključa pri nalaganju. {{owners}} ustvari {{mimeType}} različice zbirke "{{collection}}" na zahtevo, vendar tega ključa ne uporabi ob zahtevi.',
+      'Noben konfiguriran pretvornik pri nalaganju ne uporablja tega ključa. {{owners}} ustvari {{mimeType}} variante zbirke "{{collection}}" na zahtevo, vendar tega ključa ob zahtevi ne uporabi.',
     transformKeyNotAppliedAtRequest_other:
-      'Noben konfiguriran pretvornik ne uporabi tega ključa pri nalaganju. {{owners}} ustvarijo {{mimeType}} različice zbirke "{{collection}}" na zahtevo, vendar tega ključa ne uporabijo ob zahtevi.',
+      'Noben konfiguriran pretvornik pri nalaganju ne uporablja tega ključa. {{owners}} ustvarijo {{mimeType}} variante zbirke "{{collection}}" na zahtevo, vendar tega ključa ob zahtevi ne uporabijo.',
     transformKeySkippedByCompleteStage:
-      'Pretvornik "{{completedTransformer}}" je vrnil complete, zato se pretvornik "{{skippedTransformer}}", ki uporablja ta ključ, ni zagnal.',
+      'Pretvornik "{{completedTransformer}}" je vrnil complete, zato pretvornik "{{skippedTransformer}}", ki uporablja ta ključ, ni bil zagnan.',
     uploadFileMismatch: 'Izbrana datoteka se ne ujema s prekinjenim nalaganjem.',
     uploadingFile: 'Nalaganje datoteke {{filename}}',
     uploadingFileProgress: 'Nalaganje datoteke {{filename}}: {{percent}} %',

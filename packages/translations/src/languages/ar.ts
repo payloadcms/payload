@@ -639,7 +639,7 @@ export const arTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'مقبض الاقتصاص السفلي الأيسر',
     cropBottomRight: 'مقبض الاقتصاص السفلي الأيمن',
     cropLargerThanImage:
-      'منطقة القص أكبر من الصورة. منطقة القص {{cropWidth}} × {{cropHeight}} بكسل، والصورة {{imageWidth}} × {{imageHeight}} بكسل.',
+      'منطقة القص أكبر من الصورة. أبعاد منطقة القص {{cropWidth}} × {{cropHeight}} بكسل، وأبعاد الصورة {{imageWidth}} × {{imageHeight}} بكسل.',
     cropLeft: 'مقبض الاقتصاص الأيسر',
     cropRight: 'مقبض الاقتصاص الأيمن',
     cropToolDescription: 'اسحب الزوايا المحددة للمنطقة، رسم منطقة جديدة أو قم بضبط القيم أدناه.',
@@ -677,15 +677,15 @@ export const arTranslations: DefaultTranslationsObject = {
     sizes: 'الاحجام',
     sizesFor: 'أحجام لـ {{label}}',
     transformKeyNeedsStoredOriginal_one:
-      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. يبني {{owners}} متغيرات {{mimeType}} لـ "{{collection}}" عند الطلب، ولا يتم تخزين الملف الأصلي.',
+      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. يُنشئ {{owners}} النسخ المشتقة بصيغة {{mimeType}} لـ "{{collection}}" عند الطلب، ولا يُخزَّن الملف الأصلي.',
     transformKeyNeedsStoredOriginal_other:
-      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. يبني {{owners}} متغيرات {{mimeType}} لـ "{{collection}}" عند الطلب، ولا يتم تخزين الملف الأصلي.',
+      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. تُنشئ {{owners}} النسخ المشتقة بصيغة {{mimeType}} لـ "{{collection}}" عند الطلب، ولا يُخزَّن الملف الأصلي.',
     transformKeyNotAppliedAtRequest_one:
-      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. يبني {{owners}} متغيرات {{mimeType}} لـ "{{collection}}" عند الطلب، لكنه لا يطبّق هذا المفتاح وقت الطلب.',
+      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. يُنشئ {{owners}} النسخ المشتقة بصيغة {{mimeType}} لـ "{{collection}}" عند الطلب، لكنه لا يطبّق هذا المفتاح وقت الطلب.',
     transformKeyNotAppliedAtRequest_other:
-      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. يبني {{owners}} متغيرات {{mimeType}} لـ "{{collection}}" عند الطلب، لكنها لا تطبّق هذا المفتاح وقت الطلب.',
+      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. تُنشئ {{owners}} النسخ المشتقة بصيغة {{mimeType}} لـ "{{collection}}" عند الطلب، لكنها لا تطبّق هذا المفتاح وقت الطلب.',
     transformKeySkippedByCompleteStage:
-      'أعاد المحوّل "{{completedTransformer}}" الحالة complete، لذلك لم يعمل المحوّل "{{skippedTransformer}}" الذي يطبّق هذا المفتاح.',
+      'أعاد المحوّل "{{completedTransformer}}" القيمة complete، لذلك لم يعمل المحوّل "{{skippedTransformer}}" الذي يطبّق هذا المفتاح.',
     uploadFileMismatch: 'الملف المحدد لا يطابق الرفع الذي تمت مقاطعته.',
     uploadingFile: 'جارٍ رفع {{filename}}',
     uploadingFileProgress: 'جارٍ رفع {{filename}}: {{percent}}%',

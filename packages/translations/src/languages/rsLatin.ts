@@ -651,7 +651,7 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'Donja leva ručica za isecanje',
     cropBottomRight: 'Donja desna ručica za isecanje',
     cropLargerThanImage:
-      'Isecanje je veće od slike. Isecanje je {{cropWidth}} × {{cropHeight}} piksela, a slika je {{imageWidth}} × {{imageHeight}} piksela.',
+      'Područje isecanja veće je od slike. Područje isecanja ima {{cropWidth}} × {{cropHeight}} piksela, a slika ima {{imageWidth}} × {{imageHeight}} piksela.',
     cropLeft: 'Leva ručica za isecanje',
     cropRight: 'Desna ručica za isecanje',
     cropToolDescription:
@@ -699,7 +699,7 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     transformKeyNotAppliedAtRequest_other:
       'Nijedan konfigurisani transformator ne primenjuje ovaj ključ pri otpremanju. {{owners}} prave {{mimeType}} varijante kolekcije "{{collection}}" na zahtev, ali ne primenjuju ovaj ključ u trenutku zahteva.',
     transformKeySkippedByCompleteStage:
-      'Transformator "{{completedTransformer}}" je vratio complete, pa se transformator "{{skippedTransformer}}", koji primenjuje ovaj ključ, nije pokrenuo.',
+      'Transformator "{{completedTransformer}}" vratio je complete, pa transformator "{{skippedTransformer}}", koji primenjuje ovaj ključ, nije pokrenut.',
     uploadFileMismatch: 'Izabrana datoteka ne odgovara prekinutom otpremanju.',
     uploadingFile: 'Otpremanje datoteke {{filename}}',
     uploadingFileProgress: 'Otpremanje datoteke {{filename}}: {{percent}}%',

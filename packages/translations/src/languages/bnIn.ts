@@ -652,7 +652,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'ছাঁটাইয়ের নীচের বাঁ হ্যান্ডেল',
     cropBottomRight: 'ছাঁটাইয়ের নীচের ডান হ্যান্ডেল',
     cropLargerThanImage:
-      'ক্রপটি ছবির চেয়ে বড়। ক্রপটি {{cropWidth}} × {{cropHeight}} পিক্সেল, এবং ছবিটি {{imageWidth}} × {{imageHeight}} পিক্সেল।',
+      'ছাঁটাই অংশটি ছবির থেকে বড়। ছাঁটাই অংশটি {{cropWidth}} × {{cropHeight}} পিক্সেল, এবং ছবিটি {{imageWidth}} × {{imageHeight}} পিক্সেল।',
     cropLeft: 'ছাঁটাইয়ের বাঁ হ্যান্ডেল',
     cropRight: 'ছাঁটাইয়ের ডান হ্যান্ডেল',
     cropToolDescription: 'নির্বাচিত অঞ্চলের কোণগুলি টানুন, একটি নতুন অঞ্চল আঁকুন বা নিচের মানগুলি সামঞ্জস্য করুন।',
@@ -690,15 +690,15 @@ export const bnInTranslations: DefaultTranslationsObject = {
     sizes: 'আকারগুলি',
     sizesFor: '{{label}} এর জন্য আকারগুলি',
     transformKeyNeedsStoredOriginal_one:
-      'আপলোডের সময় কোনো কনফিগার করা ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্ট তৈরি করে, এবং মূল ফাইলটি সংরক্ষিত হয় না।',
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, এবং মূল ফাইলটি সংরক্ষিত হয় না।',
     transformKeyNeedsStoredOriginal_other:
-      'আপলোডের সময় কোনো কনফিগার করা ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্ট তৈরি করে, এবং মূল ফাইলটি সংরক্ষিত হয় না।',
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, এবং মূল ফাইলটি সংরক্ষিত হয় না।',
     transformKeyNotAppliedAtRequest_one:
-      'আপলোডের সময় কোনো কনফিগার করা ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্ট তৈরি করে, কিন্তু অনুরোধের সময় এই কী প্রয়োগ করে না।',
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, কিন্তু অনুরোধের সময় এই কী প্রয়োগ করে না।',
     transformKeyNotAppliedAtRequest_other:
-      'আপলোডের সময় কোনো কনফিগার করা ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্ট তৈরি করে, কিন্তু অনুরোধের সময় এই কী প্রয়োগ করে না।',
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, কিন্তু অনুরোধের সময় এই কী প্রয়োগ করে না।',
     transformKeySkippedByCompleteStage:
-      '"{{completedTransformer}}" ট্রান্সফর্মার complete ফেরত দিয়েছে, তাই এই কী প্রয়োগকারী "{{skippedTransformer}}" ট্রান্সফর্মারটি চলেনি।',
+      '"{{completedTransformer}}" ট্রান্সফর্মারটি complete ফেরত দিয়েছে, তাই এই কী প্রয়োগকারী "{{skippedTransformer}}" ট্রান্সফর্মারটি চলেনি।',
     uploadFileMismatch: 'নির্বাচিত ফাইলটি বাধাপ্রাপ্ত আপলোডের সঙ্গে মেলে না।',
     uploadingFile: '{{filename}} আপলোড হচ্ছে',
     uploadingFileProgress: '{{filename}} আপলোড হচ্ছে: {{percent}}%',

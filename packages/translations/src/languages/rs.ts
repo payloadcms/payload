@@ -650,7 +650,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'Доња лева ручица за исецање',
     cropBottomRight: 'Доња десна ручица за исецање',
     cropLargerThanImage:
-      'Исецање је веће од слике. Исецање је {{cropWidth}} × {{cropHeight}} пиксела, а слика је {{imageWidth}} × {{imageHeight}} пиксела.',
+      'Подручје исецања веће је од слике. Подручје исецања има {{cropWidth}} × {{cropHeight}} пиксела, а слика има {{imageWidth}} × {{imageHeight}} пиксела.',
     cropLeft: 'Лева ручица за исецање',
     cropRight: 'Десна ручица за исецање',
     cropToolDescription:
@@ -698,7 +698,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     transformKeyNotAppliedAtRequest_other:
       'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} праве {{mimeType}} варијанте колекције "{{collection}}" на захтев, али не примењују овај кључ у тренутку захтева.',
     transformKeySkippedByCompleteStage:
-      'Трансформатор "{{completedTransformer}}" је вратио complete, па се трансформатор "{{skippedTransformer}}", који примењује овај кључ, није покренуо.',
+      'Трансформатор "{{completedTransformer}}" вратио је complete, па трансформатор "{{skippedTransformer}}", који примењује овај кључ, није покренут.',
     uploadFileMismatch: 'Изабрана датотека не одговара прекинутом отпремању.',
     uploadingFile: 'Отпремање датотеке {{filename}}',
     uploadingFileProgress: 'Отпремање датотеке {{filename}}: {{percent}}%',

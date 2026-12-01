@@ -656,7 +656,7 @@ export const caTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'Tirador inferior esquerre de retall',
     cropBottomRight: 'Tirador inferior dret de retall',
     cropLargerThanImage:
-      'El retall és més gran que la imatge. El retall fa {{cropWidth}} × {{cropHeight}} píxels i la imatge fa {{imageWidth}} × {{imageHeight}} píxels.',
+      "L'àrea de retall és més gran que la imatge. L'àrea de retall fa {{cropWidth}} × {{cropHeight}} píxels i la imatge fa {{imageWidth}} × {{imageHeight}} píxels.",
     cropLeft: 'Tirador esquerre de retall',
     cropRight: 'Tirador dret de retall',
     cropToolDescription:
@@ -696,13 +696,13 @@ export const caTranslations: DefaultTranslationsObject = {
     sizes: 'Mides',
     sizesFor: 'Mides per a {{label}}',
     transformKeyNeedsStoredOriginal_one:
-      'Cap transformador configurat aplica aquesta clau en pujar el fitxer. {{owners}} genera les variants {{mimeType}} de "{{collection}}" a petició, i el fitxer original no es desa.',
+      'Cap transformador configurat no aplica aquesta clau durant la càrrega. {{owners}} genera les variants {{mimeType}} de "{{collection}}" a petició, i el fitxer original no s\'emmagatzema.',
     transformKeyNeedsStoredOriginal_other:
-      'Cap transformador configurat aplica aquesta clau en pujar el fitxer. {{owners}} generen les variants {{mimeType}} de "{{collection}}" a petició, i el fitxer original no es desa.',
+      'Cap transformador configurat no aplica aquesta clau durant la càrrega. {{owners}} generen les variants {{mimeType}} de "{{collection}}" a petició, i el fitxer original no s\'emmagatzema.',
     transformKeyNotAppliedAtRequest_one:
-      'Cap transformador configurat aplica aquesta clau en pujar el fitxer. {{owners}} genera les variants {{mimeType}} de "{{collection}}" a petició, però no aplica aquesta clau en el moment de la petició.',
+      'Cap transformador configurat no aplica aquesta clau durant la càrrega. {{owners}} genera les variants {{mimeType}} de "{{collection}}" a petició, però no aplica aquesta clau en el moment de la petició.',
     transformKeyNotAppliedAtRequest_other:
-      'Cap transformador configurat aplica aquesta clau en pujar el fitxer. {{owners}} generen les variants {{mimeType}} de "{{collection}}" a petició, però no apliquen aquesta clau en el moment de la petició.',
+      'Cap transformador configurat no aplica aquesta clau durant la càrrega. {{owners}} generen les variants {{mimeType}} de "{{collection}}" a petició, però no apliquen aquesta clau en el moment de la petició.',
     transformKeySkippedByCompleteStage:
       'El transformador "{{completedTransformer}}" ha retornat complete, de manera que el transformador "{{skippedTransformer}}", que aplica aquesta clau, no s\'ha executat.',
     uploadFileMismatch: 'El fitxer seleccionat no coincideix amb la càrrega interrompuda.',

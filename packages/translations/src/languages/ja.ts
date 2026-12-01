@@ -651,7 +651,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     cropBottomLeft: '左下の切り抜きハンドル',
     cropBottomRight: '右下の切り抜きハンドル',
     cropLargerThanImage:
-      '切り抜き範囲が画像より大きいです。切り抜き範囲は {{cropWidth}} × {{cropHeight}} ピクセル、画像は {{imageWidth}} × {{imageHeight}} ピクセルです。',
+      '切り抜き範囲が画像より大きくなっています。切り抜き範囲は {{cropWidth}} × {{cropHeight}} ピクセル、画像は {{imageWidth}} × {{imageHeight}} ピクセルです。',
     cropLeft: '左の切り抜きハンドル',
     cropRight: '右の切り抜きハンドル',
     cropToolDescription:
@@ -691,13 +691,13 @@ export const jaTranslations: DefaultTranslationsObject = {
     sizes: '容量',
     sizesFor: '{{label}}のサイズ',
     transformKeyNeedsStoredOriginal_one:
-      'アップロード時にこのキーを適用する構成済みのトランスフォーマーがありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に作成し、元のファイルは保存されません。',
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成し、元のファイルは保存されません。',
     transformKeyNeedsStoredOriginal_other:
-      'アップロード時にこのキーを適用する構成済みのトランスフォーマーがありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に作成し、元のファイルは保存されません。',
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成し、元のファイルは保存されません。',
     transformKeyNotAppliedAtRequest_one:
-      'アップロード時にこのキーを適用する構成済みのトランスフォーマーがありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に作成しますが、リクエスト時にこのキーを適用しません。',
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成しますが、リクエスト時にこのキーを適用しません。',
     transformKeyNotAppliedAtRequest_other:
-      'アップロード時にこのキーを適用する構成済みのトランスフォーマーがありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に作成しますが、リクエスト時にこのキーを適用しません。',
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成しますが、リクエスト時にこのキーを適用しません。',
     transformKeySkippedByCompleteStage:
       'トランスフォーマー "{{completedTransformer}}" が complete を返したため、このキーを適用するトランスフォーマー "{{skippedTransformer}}" は実行されませんでした。',
     uploadFileMismatch: '選択したファイルは中断されたアップロードと一致しません。',
