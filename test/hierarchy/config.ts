@@ -11,7 +11,35 @@ import { createFolderField, createTagField } from 'payload'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { seed } from './seed.js'
-import { foldersSlug, folderTagDocumentsSlug } from './shared.js'
+import { bulkRestrictedSlug, foldersSlug, folderTagDocumentsSlug } from './shared.js'
+
+// Hierarchy collection that disables bulk edit and bulk delete
+export const BulkRestricted: CollectionConfig = {
+  slug: bulkRestrictedSlug,
+  admin: {
+    useAsTitle: 'title',
+  },
+  disableBulkDelete: true,
+  disableBulkEdit: true,
+  fields: [
+    {
+      name: 'title',
+      type: 'text',
+      required: true,
+    },
+  ],
+  hierarchy: {
+    admin: {
+      injectSidebarTab: false,
+    },
+    parentFieldName: 'parent',
+  },
+  labels: {
+    plural: 'Bulk Restricted Items',
+    singular: 'Bulk Restricted Item',
+  },
+  versions: false,
+}
 
 // Categories collection with sidebar tab disabled (should appear in nav, not as tab)
 export const Categories: CollectionConfig = {
@@ -299,6 +327,7 @@ export default buildConfigWithDefaults({
       },
     },
     collections: [
+      BulkRestricted,
       Categories,
       Departments,
       Divisions,

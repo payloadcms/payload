@@ -1,3 +1,4 @@
+export const bulkRestrictedSlug = 'bulk-restricted'
 export const categoriesSlug = 'categories'
 export const departmentsSlug = 'departments'
 export const divisionsSlug = 'divisions'

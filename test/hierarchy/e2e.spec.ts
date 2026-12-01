@@ -13,6 +13,7 @@ import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../playwright.config.js'
+import { bulkRestrictedSlug } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -2098,6 +2099,46 @@ test.describe('Hierarchy Sidebar', () => {
       await expect(page.getByText('Move rejected')).toBeVisible()
       await expect(modal).toBeVisible()
       await page.unroute(`**/api/products/${product.id}`)
+    })
+  })
+
+  test.describe('Bulk action restrictions', () => {
+    test('should hide bulk edit and delete in the hierarchy view when the collection disables them', async () => {
+      const uniqueSuffix = Date.now()
+      const titles = [`Restricted A ${uniqueSuffix}`, `Restricted B ${uniqueSuffix}`]
+      const createdIDs: (number | string)[] = []
+
+      try {
+        for (const title of titles) {
+          const doc = await payload.create({
+            collection: bulkRestrictedSlug,
+            data: { title },
+            overrideAccess: true,
+          })
+
+          createdIDs.push(doc.id)
+        }
+
+        await page.goto(new AdminUrlUtil(serverURL, bulkRestrictedSlug).hierarchy)
+
+        for (const title of titles) {
+          await page.locator('tr', { hasText: title }).getByRole('checkbox').check()
+        }
+
+        const selectionBar = page.locator('.list-selection')
+
+        await expect(selectionBar.locator('.list-selection__count')).toHaveText(/^2\s+selected$/)
+        await expect(selectionBar.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
+        await expect(selectionBar.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(
+          0,
+        )
+      } finally {
+        for (const id of createdIDs) {
+          await payload
+            .delete({ id, collection: bulkRestrictedSlug, overrideAccess: true })
+            .catch(() => {})
+        }
+      }
     })
   })
 })

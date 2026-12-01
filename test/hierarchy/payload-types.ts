@@ -79,6 +79,7 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    'bulk-restricted': BulkRestricted;
     categories: Category;
     departments: Department;
     divisions: Division;
@@ -101,6 +102,7 @@ export interface Config {
     };
   };
   collectionsSelect: {
+    'bulk-restricted': BulkRestrictedSelect<false> | BulkRestrictedSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     departments: DepartmentsSelect<false> | DepartmentsSelect<true>;
     divisions: DivisionsSelect<false> | DivisionsSelect<true>;
@@ -156,12 +158,12 @@ export interface UserAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "categories".
+ * via the `definition` "bulk-restricted".
  */
-export interface Category {
+export interface BulkRestricted {
   id: string;
-  parent?: (string | null) | Category;
-  name: string;
+  parent?: (string | null) | BulkRestricted;
+  title: string;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -215,6 +217,27 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories".
+ */
+export interface Category {
+  id: string;
+  parent?: (string | null) | Category;
+  name: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _h_slugPath?: string | null;
+  _h_titlePath?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -439,6 +462,10 @@ export interface PayloadLockedDocument {
   id: string;
   document?:
     | ({
+        relationTo: 'bulk-restricted';
+        value: string | BulkRestricted;
+      } | null)
+    | ({
         relationTo: 'categories';
         value: string | Category;
       } | null)
@@ -541,6 +568,20 @@ export interface PayloadLlmInstruction {
   } | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "bulk-restricted_select".
+ */
+export interface BulkRestrictedSelect<T extends boolean = true> {
+  parent?: T;
+  title?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _h_slugPath?: T;
+  _h_titlePath?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -791,6 +832,7 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection:
+      | 'bulk-restricted'
       | 'categories'
       | 'departments'
       | 'divisions'
@@ -824,6 +866,7 @@ export interface ActivityWidget {
   data?: {
     excludedCollections?:
       | (
+          | 'bulk-restricted'
           | 'categories'
           | 'departments'
           | 'divisions'
