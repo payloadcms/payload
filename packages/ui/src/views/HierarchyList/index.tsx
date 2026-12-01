@@ -110,9 +110,7 @@ export function HierarchyListView(props: ListViewClientProps) {
       ...(preferences ?? {}),
       documentLayout: nextLayout,
     }))
-    if (!initialJoinedDocuments) {
-      router.refresh()
-    }
+    router.refresh()
   }
 
   // Get search from URL params
@@ -458,6 +456,7 @@ export function HierarchyListView(props: ListViewClientProps) {
                   selectedValues={selectedTypes}
                 />
               </div>
+              <LayoutToggle layout={layout} onChange={handleLayoutChange} />
               {hasCreatePermission && collections.length > 0 && (
                 <CreateDocumentButton
                   buttonStyle="primary"
@@ -466,7 +465,6 @@ export function HierarchyListView(props: ListViewClientProps) {
                   onSave={handleSave}
                 />
               )}
-              <LayoutToggle layout={layout} onChange={handleLayoutChange} />
             </ListControlsBar>
 
             <HierarchyTable
