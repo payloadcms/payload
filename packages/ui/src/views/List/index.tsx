@@ -9,6 +9,7 @@ import type {
   ListViewServerPropsOnly,
   PaginatedDocs,
   PayloadComponent,
+  Where,
 } from 'payload'
 
 import { docAccessOperation } from 'payload'
@@ -105,33 +106,43 @@ export const renderListView = async (
   const { i18n, payload, user } = req
 
   const {
-    baseFilter: baseFilterConstraint,
+    baseFilter: initialBaseFilter,
+    canFallBackToDefaultSort,
     collectionPreferences,
     columnPreference,
+    defaultSort,
+    getBaseFilter,
     query,
     queryPreset,
     queryPresetPermissions,
   } = await getListViewQuery(args)
   const { slug: collectionSlug } = collectionConfig
 
-  let whereWithMergedSearch = mergeListSearchAndWhere({
-    collectionConfig,
-    search: typeof query?.search === 'string' ? query.search : undefined,
-    where: combineWhereConstraints([query?.where, baseFilterConstraint]),
-  })
+  let baseFilterConstraint: undefined | Where = initialBaseFilter
+  let whereWithMergedSearch: Where
 
-  if (trash === true) {
-    whereWithMergedSearch = {
-      and: [
-        whereWithMergedSearch,
-        {
-          deletedAt: {
-            exists: true,
+  const mergeWhere = () => {
+    whereWithMergedSearch = mergeListSearchAndWhere({
+      collectionConfig,
+      search: typeof query?.search === 'string' ? query.search : undefined,
+      where: combineWhereConstraints([query?.where, baseFilterConstraint]),
+    })
+
+    if (trash === true) {
+      whereWithMergedSearch = {
+        and: [
+          whereWithMergedSearch,
+          {
+            deletedAt: {
+              exists: true,
+            },
           },
-        },
-      ],
+        ],
+      }
     }
   }
+
+  mergeWhere()
 
   let Table: React.ReactNode | React.ReactNode[] = null
   let groupedData: ListViewGroup[] | undefined
@@ -275,7 +286,7 @@ export const renderListView = async (
   // Hierarchy data for client-side rendering
   let hierarchyData: HierarchyViewData | undefined
 
-  try {
+  const fetchListData = async () => {
     if (query.groupBy) {
       ;({ columnState, data, groupedData, Table } = await handleGroupBy({
         clientCollectionConfig,
@@ -355,6 +366,27 @@ export const renderListView = async (
         useAsTitle: collectionConfig.admin.useAsTitle,
         viewType,
       }))
+    }
+  }
+
+  try {
+    try {
+      await fetchListData()
+    } catch (err) {
+      // A sort saved in the user's preferences can outlive its field, e.g. after the field becomes virtual.
+      // Fall back to the default sort instead of showing an empty list.
+      if (err.name === 'QueryError' && canFallBackToDefaultSort) {
+        req.payload.logger.warn({
+          err,
+          msg: `Ignoring the saved sort "${collectionPreferences.sort}" for collection ${collectionSlug}, as it cannot be queried`,
+        })
+        query.sort = defaultSort
+        baseFilterConstraint = await getBaseFilter(defaultSort)
+        mergeWhere()
+        await fetchListData()
+      } else {
+        throw err
+      }
     }
   } catch (err) {
     if (err.name !== 'QueryError') {
