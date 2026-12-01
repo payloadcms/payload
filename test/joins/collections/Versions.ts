@@ -32,6 +32,11 @@ export const Versions: CollectionConfig = {
       hasMany: true,
       label: 'Categories With Versions (Has Many)',
     },
+    {
+      name: 'scores',
+      type: 'number',
+      hasMany: true,
+    },
   ],
   versions: {
     drafts: {

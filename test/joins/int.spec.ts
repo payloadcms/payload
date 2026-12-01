@@ -858,6 +858,11 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
   test.describe('Joins with versions', () => {
     test.afterEach(async ({ payload }) => {
       await payload.delete({ collection: 'versions', overrideAccess: true, where: {} })
+      await payload.delete({
+        collection: postsSlug,
+        overrideAccess: true,
+        where: { categoryVersion: { exists: true } },
+      })
       await payload.delete({ collection: 'categories-versions', overrideAccess: true, where: {} })
     })
 
@@ -989,6 +994,195 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
 
       expect(res.docs[0].relatedVersionsMany.docs[0].id).toBe(version.id)
     })
+
+    test('should sort joined drafts by the join sort field', async ({ payload }) => {
+      const category = await payload.create({
+        collection: 'categories-versions',
+        data: {},
+        overrideAccess: true,
+      })
+
+      // Created in this order so sorting by the `createdAt` fallback alone would put `b` first
+      const a = await payload.create({
+        collection: 'versions',
+        data: { categoryVersion: category.id, title: 'a' },
+        overrideAccess: true,
+      })
+      const b = await payload.create({
+        collection: 'versions',
+        data: { categoryVersion: category.id, title: 'b' },
+        overrideAccess: true,
+      })
+
+      const res = await payload.find({
+        collection: 'categories-versions',
+        depth: 0,
+        draft: true,
+        joins: { relatedVersions: { sort: 'title' } },
+        overrideAccess: true,
+        where: { id: { equals: category.id } },
+      })
+
+      expect(res.docs[0]?.relatedVersions?.docs).toStrictEqual([a.id, b.id])
+    })
+
+    // Postgres and SQLite put NULLs last when ascending, MongoDB puts missing values first
+    test.options(
+      'should sort joined documents without the sort field first',
+      { db: 'mongo' },
+      async ({ payload }) => {
+        const category = await payload.create({
+          collection: 'categories-versions',
+          data: {},
+          overrideAccess: true,
+        })
+
+        const untitled = await payload.create({
+          collection: 'versions',
+          data: { categoryVersion: category.id },
+          draft: true,
+          overrideAccess: true,
+        })
+        const titled = await payload.create({
+          collection: 'versions',
+          data: { categoryVersion: category.id, title: 'a' },
+          overrideAccess: true,
+        })
+
+        const res = await payload.find({
+          collection: 'categories-versions',
+          depth: 0,
+          joins: { relatedVersions: { sort: 'title' } },
+          overrideAccess: true,
+          where: { id: { equals: category.id } },
+        })
+
+        expect(res.docs[0]?.relatedVersions?.docs).toStrictEqual([untitled.id, titled.id])
+      },
+    )
+
+    // MongoDB sorts an array by its lowest element when ascending and its highest when descending
+    test.options(
+      'should sort joined drafts by the lowest or highest hasMany value',
+      { db: 'mongo' },
+      async ({ payload }) => {
+        const category = await payload.create({
+          collection: 'categories-versions',
+          data: {},
+          overrideAccess: true,
+        })
+
+        const ten = await payload.create({
+          collection: 'versions',
+          data: { categoryVersion: category.id, scores: [10], title: 'ten' },
+          overrideAccess: true,
+        })
+        const twoAndNine = await payload.create({
+          collection: 'versions',
+          data: { categoryVersion: category.id, scores: [2, 9], title: 'two and nine' },
+          overrideAccess: true,
+        })
+
+        const findSortedBy = (sort: string) =>
+          payload.find({
+            collection: 'categories-versions',
+            depth: 0,
+            draft: true,
+            joins: { relatedVersions: { sort } },
+            overrideAccess: true,
+            where: { id: { equals: category.id } },
+          })
+
+        const ascending = await findSortedBy('scores')
+        const descending = await findSortedBy('-scores')
+
+        expect(ascending.docs[0]?.relatedVersions?.docs).toStrictEqual([twoAndNine.id, ten.id])
+        expect(descending.docs[0]?.relatedVersions?.docs).toStrictEqual([ten.id, twoAndNine.id])
+      },
+    )
+
+    // MongoDB sorts null below numbers, so an array holding a null sorts first when ascending
+    test.options(
+      'should sort joined drafts with a null hasMany element first when ascending',
+      { db: 'mongo' },
+      async ({ payload }) => {
+        const category = await payload.create({
+          collection: 'categories-versions',
+          data: {},
+          overrideAccess: true,
+        })
+
+        const one = await payload.create({
+          collection: 'versions',
+          data: { categoryVersion: category.id, scores: [1], title: 'one' },
+          overrideAccess: true,
+        })
+        const nullAndTwo = await payload.create({
+          collection: 'versions',
+          // Drafts skip validation, so the null element is saved as is
+          data: {
+            categoryVersion: category.id,
+            scores: [null, 2] as number[],
+            title: 'null and two',
+          },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        const res = await payload.find({
+          collection: 'categories-versions',
+          depth: 0,
+          draft: true,
+          joins: { relatedVersions: { sort: 'scores' } },
+          overrideAccess: true,
+          where: { id: { equals: category.id } },
+        })
+
+        expect(res.docs[0]?.relatedVersions?.docs).toStrictEqual([nullAndTwo.id, one.id])
+      },
+    )
+
+    // Only the compatibility adapters (`useJoinAggregations: false`) populate this join with `draft: true`
+    test.options(
+      'should sort a polymorphic join across draft and published targets by the same field',
+      {
+        db: (adapter) =>
+          adapter === 'cosmosdb' || adapter === 'documentdb' || adapter === 'firestore',
+      },
+      async ({ payload }) => {
+        const category = await payload.create({
+          collection: 'categories-versions',
+          data: {},
+          overrideAccess: true,
+        })
+
+        // `versions` has drafts and `posts` doesn't, so with `draft: true` they sort by `version.title` and `title`
+        const version = await payload.create({
+          collection: 'versions',
+          data: { categoryVersion: category.id, title: 'a' },
+          overrideAccess: true,
+        })
+        const post = await payload.create({
+          collection: postsSlug,
+          data: { categoryVersion: category.id, title: 'b' },
+          overrideAccess: true,
+        })
+
+        const res = await payload.find({
+          collection: 'categories-versions',
+          depth: 0,
+          draft: true,
+          joins: { polymorphicVersions: { sort: 'title' } },
+          overrideAccess: true,
+          where: { id: { equals: category.id } },
+        })
+
+        expect(res.docs[0]?.polymorphicVersions?.docs).toStrictEqual([
+          { relationTo: 'versions', value: version.id },
+          { relationTo: postsSlug, value: post.id },
+        ])
+      },
+    )
   })
 
   test.describe('REST', () => {
