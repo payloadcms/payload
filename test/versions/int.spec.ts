@@ -34,6 +34,7 @@ import {
   draftCollectionSlug,
   draftGlobalSlug,
   draftUnlimitedGlobalSlug,
+  draftWithChangeHookCollectionSlug,
   draftWithUploadCloudStorageCollectionSlug,
   draftWithUploadCollectionSlug,
   errorOnUnpublishSlug,
@@ -1467,6 +1468,79 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         await cleanupDocuments({
           collectionSlugs: [draftCollectionSlug, autosaveCollectionSlug],
           payload,
+        })
+      })
+
+      test('should give afterChange hooks the published document when a draft is pending', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: draftWithChangeHookCollectionSlug,
+          data: { _status: 'published', description: 'description', title: 'Published title' },
+          overrideAccess: true,
+        })
+
+        const draftContext: Record<string, unknown> = {}
+
+        await payload.update({
+          id: doc.id,
+          collection: draftWithChangeHookCollectionSlug,
+          context: draftContext,
+          data: { title: 'Pending draft title' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        expect(draftContext.previousPublishedTitle).toBe('Published title')
+
+        const publishContext: Record<string, unknown> = {}
+
+        await payload.update({
+          id: doc.id,
+          collection: draftWithChangeHookCollectionSlug,
+          context: publishContext,
+          data: { _status: 'published', title: 'Newly published title' },
+          overrideAccess: true,
+        })
+
+        // `previousDoc` here is the pending draft; the published state before this publish is
+        // the first title.
+        expect(publishContext.previousPublishedTitle).toBe('Published title')
+
+        await payload.delete({
+          id: doc.id,
+          collection: draftWithChangeHookCollectionSlug,
+          overrideAccess: true,
+        })
+      })
+
+      test('should give afterChange hooks no published document when nothing was published', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: draftWithChangeHookCollectionSlug,
+          data: { description: 'description', title: 'Never published title' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        const context: Record<string, unknown> = {}
+
+        await payload.update({
+          id: doc.id,
+          collection: draftWithChangeHookCollectionSlug,
+          context,
+          data: { title: 'Still a draft' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        expect(context.previousPublishedTitle).toBeNull()
+
+        await payload.delete({
+          id: doc.id,
+          collection: draftWithChangeHookCollectionSlug,
+          overrideAccess: true,
         })
       })
 

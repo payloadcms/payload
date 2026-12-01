@@ -8,6 +8,14 @@ const DraftWithChangeHookPosts: CollectionConfig = {
     defaultColumns: ['title', 'description', 'createdAt', '_status'],
     useAsTitle: 'title',
   },
+  hooks: {
+    afterChange: [
+      ({ context, previousPublishedDoc }) => {
+        // Lets tests see the published state the hook was given.
+        context.previousPublishedTitle = previousPublishedDoc?.title ?? null
+      },
+    ],
+  },
   fields: [
     {
       name: 'title',

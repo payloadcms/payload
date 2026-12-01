@@ -48,6 +48,7 @@ import {
   validateAllLocalesPublicationFlags,
 } from '../../versions/allLocalesPublicationStatus.js'
 import { buildLocalizedPublishData } from '../../versions/buildSingleLocalePublishData.js'
+import { getPreviousPublishedDoc } from '../../versions/drafts/getPreviousPublishedDoc.js'
 import { getLatestGlobalVersion } from '../../versions/getLatestGlobalVersion.js'
 import { resolveLocalizedStatus } from '../../versions/resolveLocalizedStatus.js'
 import { saveVersion } from '../../versions/saveVersion.js'
@@ -253,6 +254,14 @@ export const updateOperation = async <
       overrideAccess: true,
       req,
       showHiddenFields: showHiddenFields!,
+    })
+
+    const previousPublishedDoc = await getPreviousPublishedDoc({
+      fallbackLocale: fallbackLocale!,
+      globalConfig,
+      locale: locale!,
+      previousDoc: originalDoc,
+      req,
     })
 
     // ///////////////////////////////////////////
@@ -635,6 +644,7 @@ export const updateOperation = async <
             operation: 'update',
             overrideAccess,
             previousDoc: originalDoc,
+            previousPublishedDoc,
             req,
           })) || result
       }
