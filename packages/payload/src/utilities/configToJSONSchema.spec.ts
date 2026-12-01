@@ -825,6 +825,152 @@ describe('configToJSONSchema', () => {
     expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow('interfaceName "Meta"')
   })
 
+  it('shares one definition for fields with the same interfaceName whose fields are in a different order', () => {
+    const metaGroup = (fields: { name: string; type: 'number' | 'text' }[]) => ({
+      name: 'meta',
+      type: 'group' as const,
+      interfaceName: 'SharedMeta',
+      fields,
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            metaGroup([
+              { name: 'title', type: 'text' },
+              { name: 'count', type: 'number' },
+            ]),
+          ],
+        },
+        {
+          slug: 'pages',
+          fields: [
+            metaGroup([
+              { name: 'count', type: 'number' },
+              { name: 'title', type: 'text' },
+            ]),
+          ],
+        },
+      ],
+    }
+
+    const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
+
+    expect(Object.keys((jsonSchema.$defs?.SharedMeta as JSONSchema4).properties!)).toEqual([
+      'title',
+      'count',
+    ])
+  })
+
+  it('throws when json fields with the same interfaceName have different const values', () => {
+    const jsonField = (description: string) => ({
+      name: 'settings',
+      type: 'json' as const,
+      interfaceName: 'SharedSettings',
+      jsonSchema: {
+        fileMatch: ['a://b'],
+        schema: { const: { description } },
+        uri: 'a://b',
+      },
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'posts', fields: [jsonField('first')] },
+        { slug: 'pages', fields: [jsonField('second')] },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "SharedSettings"',
+    )
+  })
+
+  it("throws when an interfaceName matches a collection's input interface name", () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'PostInput',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+      ],
+      typescript: { generateInputTypes: true },
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "PostInput"',
+    )
+  })
+
+  it("throws when an interfaceName matches a collection's definition key", () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'posts',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "posts"',
+    )
+  })
+
+  it('throws when an interfaceName matches a type written as raw TypeScript', () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'EditorNode',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+            {
+              name: 'content',
+              type: 'richText',
+              editor: () => ({
+                CellComponent: '',
+                FieldComponent: '',
+                jsonSchema: ({ typeStringDefinitions }) => {
+                  typeStringDefinitions.add('export interface EditorNode {\n  type: string\n}')
+                  return { type: 'object' }
+                },
+                validate: () => true,
+              }),
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "EditorNode"',
+    )
+  })
+
   it('reuses one definition when the same block is registered more than once', () => {
     // Reusing one block across fields registers an identical schema each time, so it dedupes.
     const heroBlock = {

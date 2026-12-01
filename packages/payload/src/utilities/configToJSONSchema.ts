@@ -1445,32 +1445,39 @@ function generateAuthOperationSchemas(collections: SanitizedCollectionConfig[]):
 const hashBlockSchema = (schema: JSONSchema4): string =>
   createHash('sha256').update(JSON.stringify(schema)).digest('hex').slice(0, 8).toUpperCase()
 
-// Descriptions only become comments in the generated types, so they don't make two shapes differ.
-// Keys inside `properties` are field names, so a field named `description` is kept.
-const withoutDescriptions = (schema: unknown): unknown => {
+// Arrays whose order doesn't change the generated type.
+const unorderedArrayKeys = new Set(['anyOf', 'enum', 'oneOf', 'required'])
+
+// What decides whether two schemas generate the same type. Descriptions only become comments, and
+// key order and the order of `unorderedArrayKeys` don't matter. Keys inside `properties` are field
+// names, so a field named `description` is kept, and `enum` and `const` values are data.
+const toShape = (schema: unknown, isProperties = false): unknown => {
   if (Array.isArray(schema)) {
-    return schema.map(withoutDescriptions)
+    return schema.map((item) => toShape(item))
   }
   if (!schema || typeof schema !== 'object') {
     return schema
   }
   const result: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(schema)) {
-    if (key === 'description') {
+  for (const key of Object.keys(schema).sort()) {
+    const value = (schema as Record<string, unknown>)[key]
+    if (isProperties) {
+      result[key] = toShape(value)
+    } else if (key === 'description') {
       continue
+    } else if (key === 'const' || key === 'enum') {
+      result[key] = Array.isArray(value) ? value.map((item) => JSON.stringify(item)).sort() : value
+    } else if (unorderedArrayKeys.has(key) && Array.isArray(value)) {
+      result[key] = value.map((item) => JSON.stringify(toShape(item))).sort()
+    } else {
+      result[key] = toShape(value, key === 'properties')
     }
-    result[key] =
-      key === 'properties' && value && typeof value === 'object'
-        ? Object.fromEntries(
-            Object.entries(value).map(([name, property]) => [name, withoutDescriptions(property)]),
-          )
-        : withoutDescriptions(value)
   }
   return result
 }
 
 const isSameShape = (a: JSONSchema4, b: JSONSchema4): boolean =>
-  JSON.stringify(withoutDescriptions(a)) === JSON.stringify(withoutDescriptions(b))
+  JSON.stringify(toShape(a)) === JSON.stringify(toShape(b))
 
 const interfaceNameCollisionError = (interfaceName: string): InvalidConfiguration =>
   new InvalidConfiguration(
@@ -1736,10 +1743,31 @@ export function configToJSONSchema(
 
   const explicitNames = explicitInterfaceNames.get(interfaceNameDefinitions)
   for (const { type, entity } of entities) {
-    const entityInterfaceName = entityDefinitions[entity.slug]?.title
-    if (entityInterfaceName && explicitNames?.has(entityInterfaceName)) {
+    for (const key of [entity.slug, `${entity.slug}_input`]) {
+      const entityInterfaceName = entityDefinitions[key]?.title
+      if (entityInterfaceName && explicitNames?.has(entityInterfaceName)) {
+        throw new InvalidConfiguration(
+          `interfaceName "${entityInterfaceName}" is also the interface name of the "${entity.slug}" ${type}, so one of them would be renamed. Give the field a different interfaceName. See https://payloadcms.com/docs/typescript/generating-types#naming-collisions`,
+        )
+      }
+    }
+  }
+
+  // Definitions merged next to the named interfaces would replace them, and types written as raw
+  // TypeScript would be declared twice.
+  const generatedNames = new Set([
+    'supportedTimezones',
+    ...Object.keys(entityDefinitions),
+    ...Object.keys(widgetSchemas.definitions),
+    ...Object.keys(authOperationDefinitions),
+    ...[...typeStringDefinitions].flatMap((source) =>
+      [...source.matchAll(/^export (?:interface|type) ([\w$]+)/gm)].map(([, name]) => name),
+    ),
+  ])
+  for (const name of explicitNames ?? []) {
+    if (generatedNames.has(name)) {
       throw new InvalidConfiguration(
-        `interfaceName "${entityInterfaceName}" is also the interface name of the "${entity.slug}" ${type}, so one of them would be renamed. Give the field a different interfaceName. See https://payloadcms.com/docs/typescript/generating-types#naming-collisions`,
+        `interfaceName "${name}" is also the name of a type or definition that Payload generates, so one of them would be replaced. Give the field a different interfaceName. See https://payloadcms.com/docs/typescript/generating-types#naming-collisions`,
       )
     }
   }
