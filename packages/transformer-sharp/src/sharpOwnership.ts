@@ -5,10 +5,16 @@ import type { SharpCollectionConfig } from './types.js'
 type SharpCollections = Partial<Record<string, SharpCollectionConfig>>
 
 /**
+ * The marker's value. Each `sharpTransformer` call makes its own, so the object identifies the
+ * instance, also when two instances got the same `collections` object.
+ */
+type SharpInstanceMarker = { readonly collections: SharpCollections }
+
+/**
  * Marks a `sharpTransformer` instance and holds its `collections`, so the instances can find each
  * other in `init`. `Symbol.for`, so two copies of the package still see each other.
  */
-export const sharpInstanceCollections = Symbol.for('payload.transformerSharp.collections')
+export const sharpInstanceMarker = Symbol.for('payload.transformerSharp.instance')
 
 export type SharpOwnership = {
   /** The first `sharpTransformer` in `upload.transformers`. It runs on collections no instance lists. */
@@ -28,11 +34,18 @@ export function markSharpInstance<T extends UploadTransformer>({
   collections: SharpCollections
   transformer: T
 }): T {
-  Object.defineProperty(transformer, sharpInstanceCollections, {
-    enumerable: true,
-    value: collections,
-  })
+  const marker: SharpInstanceMarker = { collections }
+
+  Object.defineProperty(transformer, sharpInstanceMarker, { enumerable: true, value: marker })
   return transformer
+}
+
+function getSharpInstanceMarker({
+  transformer,
+}: {
+  transformer: UploadTransformer
+}): SharpInstanceMarker | undefined {
+  return (transformer as { [sharpInstanceMarker]?: SharpInstanceMarker })[sharpInstanceMarker]
 }
 
 /** The `collections` of a `sharpTransformer` instance, or `undefined` for another transformer. */
@@ -41,15 +54,13 @@ export function getSharpInstanceCollections({
 }: {
   transformer: UploadTransformer
 }): SharpCollections | undefined {
-  return (transformer as { [sharpInstanceCollections]?: SharpCollections })[
-    sharpInstanceCollections
-  ]
+  return getSharpInstanceMarker({ transformer })?.collections
 }
 
 /**
  * Whether `candidate` is this Sharp instance or a copy of it. A plugin can replace each transformer
- * in `upload.transformers` with a copy. The copy keeps the marker, whose value is the instance's
- * own `collections` object, so the markers are compared and not the objects.
+ * in `upload.transformers` with a copy. The copy keeps the marker, which each instance makes for
+ * itself, so the markers are compared and not the objects.
  */
 export function isSameSharpInstance({
   candidate,
@@ -58,13 +69,13 @@ export function isSameSharpInstance({
   candidate: undefined | UploadTransformer
   transformer: UploadTransformer
 }): boolean {
-  const collections = getSharpInstanceCollections({ transformer })
+  const marker = getSharpInstanceMarker({ transformer })
 
-  if (!candidate || !collections) {
+  if (!candidate || !marker) {
     return false
   }
 
-  return getSharpInstanceCollections({ transformer: candidate }) === collections
+  return getSharpInstanceMarker({ transformer: candidate }) === marker
 }
 
 /** Where this instance stands among the `sharpTransformer` instances of the config. */
