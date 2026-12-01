@@ -1,12 +1,12 @@
 import type { Document, PayloadRequest } from '../../../types/index.js'
 import type { UploadRebuildOutcome } from '../../transformState/planUpload.js'
-import type { FileSizes, UploadEdits } from '../../types.js'
+import type { FileData, FileSizes, UploadEdits } from '../../types.js'
 import type { UploadSource } from '../source/selectUploadSource.js'
 import type { EarlierUploadPlan } from './planUploadStages.js'
 
 import { hasCropOrResizeEdit } from '../../hasCropOrResizeEdit.js'
 import { planUploadRebuild } from '../../transformState/planUpload.js'
-import { hasLegacyCropOrFocalPointEdit } from '../edits/legacyUploadEdits.js'
+import { hasLegacyCropOrFocalPointEdit, isFocalPointEdit } from '../edits/legacyUploadEdits.js'
 import { toFileUploadError } from '../utils/toFileUploadError.js'
 
 /**
@@ -17,6 +17,7 @@ import { toFileUploadError } from '../utils/toFileUploadError.js'
 export async function planSourceRebuild({
   canStoreOriginal,
   collectionSlug,
+  currentFileData,
   documentID,
   incomingFileData,
   isDuplicating,
@@ -31,6 +32,8 @@ export async function planSourceRebuild({
 }: {
   canStoreOriginal: boolean
   collectionSlug: string
+  /** The stored file fields on an update. */
+  currentFileData?: FileData
   documentID?: number | string
   /** The data that the operation saves the file fields onto. */
   incomingFileData: Document
@@ -71,6 +74,7 @@ export async function planSourceRebuild({
       uploadEdits,
     }),
     hasCropOrResizeEdit: hasCropOrResizeEdit(req.query?.uploadEdits as undefined | UploadEdits),
+    hasFocalPointEdit: isFocalPointEdit({ currentFileData, uploadEdits }),
     isDuplicating: Boolean(isDuplicating),
     isExternalSource: source.type === 'externalURL',
     pipelineDoc,

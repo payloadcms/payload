@@ -59,6 +59,7 @@ export async function planUploadRebuild({
   documentID,
   hasCropOrFocalPointEdit,
   hasCropOrResizeEdit,
+  hasFocalPointEdit,
   isDuplicating,
   isExternalSource,
   previousTransforms,
@@ -76,6 +77,11 @@ export async function planUploadRebuild({
   hasCropOrFocalPointEdit: boolean
   /** A crop or resize sent in the `uploadEdits` query. */
   hasCropOrResizeEdit: boolean
+  /**
+   * A focal point in the edits that differs from the stored one (`isFocalPointEdit`). A saved crop
+   * that the edits apply again is not one.
+   */
+  hasFocalPointEdit: boolean
   isDuplicating: boolean
   isExternalSource: boolean
   /** The stored `_transforms` on an update; `undefined` when there is nothing to compare. */
@@ -97,8 +103,8 @@ export async function planUploadRebuild({
   }
 
   const changedKeys = getChangedKeys({
-    hasCropOrFocalPointEdit,
     hasCropOrResizeEdit,
+    hasFocalPointEdit,
     next: planArgs.pipelineDoc._transforms,
     previous: previousTransforms,
   })
@@ -160,18 +166,17 @@ export async function planUploadRebuild({
 
 /**
  * The `_transforms` keys that changed. An edit sent through `uploadEdits`, `focalX` or `focalY`
- * predates `_transforms`, so it counts too, as the triggers that rebuilt the file before claims
- * existed: a crop or resize counts as a `crop` change, and another such edit as a `focalPoint`
- * change.
+ * predates `_transforms`, so it counts too: a crop or resize counts as a `crop` change, and a
+ * focal point that differs from the stored one as a `focalPoint` change.
  */
 function getChangedKeys({
-  hasCropOrFocalPointEdit,
   hasCropOrResizeEdit,
+  hasFocalPointEdit,
   next,
   previous,
 }: {
-  hasCropOrFocalPointEdit: boolean
   hasCropOrResizeEdit: boolean
+  hasFocalPointEdit: boolean
   next: Document['_transforms']
   /** `undefined` when there is nothing to compare. */
   previous: Document['_transforms'] | undefined
@@ -182,7 +187,9 @@ function getChangedKeys({
 
   if (hasCropOrResizeEdit) {
     changedKeys.add('crop')
-  } else if (hasCropOrFocalPointEdit) {
+  }
+
+  if (hasFocalPointEdit) {
     changedKeys.add('focalPoint')
   }
 

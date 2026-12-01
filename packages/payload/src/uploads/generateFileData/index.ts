@@ -169,6 +169,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
   const rebuild = await planSourceRebuild({
     canStoreOriginal: storage.canStoreOriginal,
     collectionSlug: collection.slug,
+    currentFileData,
     documentID,
     incomingFileData,
     isDuplicating,

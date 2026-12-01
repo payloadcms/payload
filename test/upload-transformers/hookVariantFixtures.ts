@@ -179,14 +179,17 @@ export const posterTransformer: UploadTransformer = {
 }
 
 /**
- * Makes `square` for videos on the versioned collection when the document sets `posterBehaviour:
- * 'focal-point'`. `square` declares that it uses only `focalPoint`, and the hook adds the saved
- * focal point to the end of the PNG, as a smart crop would use it.
+ * Makes `square` for videos and SVGs on the versioned collection when the document sets
+ * `posterBehaviour: 'focal-point'`. `square` declares that it uses only `focalPoint`, and the hook
+ * adds the saved focal point to the end of the PNG, as a smart crop would use it. Sharp does not
+ * claim SVGs, so for an SVG this transformer is also the main-file stage that claims `crop`.
  */
 export const squarePosterTransformer: UploadTransformer = {
   slug: 'square-poster',
-  mimeTypes: ['video/mp4'],
-  canTransform: ({ doc }) => doc.posterBehaviour === 'focal-point',
+  mimeTypes: ['image/svg+xml', 'video/mp4'],
+  canTransform: ({ doc, mimeType }) =>
+    doc.posterBehaviour === 'focal-point' &&
+    (mimeType === 'image/svg+xml' ? { canTransform: true, handledTransformKeys: ['crop'] } : true),
   init: (config) =>
     registerUploadVariants({
       collections: {
@@ -197,6 +200,7 @@ export const squarePosterTransformer: UploadTransformer = {
       config,
       transformerSlug: 'square-poster',
     }),
+  transformFile: () => Promise.resolve({ status: 'continue' }),
   transformVariant: async ({ doc }) => {
     const focalPoint: FocalPoint = doc._transforms?.focalPoint ?? { x: 50, y: 50 }
 

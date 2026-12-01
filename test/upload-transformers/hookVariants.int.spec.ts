@@ -652,6 +652,31 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     ).toBe(true)
   })
 
+  test('should keep a variant that uses only the focal point when a saved crop changes', async ({
+    payload,
+  }) => {
+    const created = await payload.create({
+      collection: versionedHookVariantMediaSlug,
+      data: { posterBehaviour: 'focal-point' },
+      file: await getFileByPath(svgPath),
+      overrideAccess: true,
+    })
+
+    expect(created.variants?.square?.filename).toEqual(expect.any(String))
+
+    // A video has no size to crop, so the crop is sent for an SVG.
+    const updated = await payload.update({
+      id: created.id,
+      collection: versionedHookVariantMediaSlug,
+      data: { _transforms: { crop: { height: 10, width: 10, x: 0, y: 0 } } },
+      overrideAccess: true,
+    })
+
+    expect(updated._transforms).toEqual({ crop: { height: 10, width: 10, x: 0, y: 0 } })
+    expect(recordedSquarePosterFocalPoints).toHaveLength(1)
+    expect(updated.variants?.square).toEqual(created.variants?.square)
+  })
+
   test('should keep a variant that declares no keys when a focal point changes', async ({
     payload,
   }) => {
