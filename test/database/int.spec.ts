@@ -4655,6 +4655,46 @@ describe('database', () => {
     expect(docs[0]?.createdAt).toBe(createdAt)
   })
 
+  it(
+    'should generate createdAt when a raw operator sets it to undefined',
+    { db: 'mongo' },
+    async () => {
+      const titles: string[] = []
+
+      try {
+        for (const operator of ['$set', '$setOnInsert'] as const) {
+          for (const returning of [false, true]) {
+            const title = `upsert-undefined-created-at-${randomUUID()}`
+            titles.push(title)
+
+            await payload.db.upsert({
+              collection: postsSlug,
+              data: { [operator]: { createdAt: undefined }, title },
+              req: {},
+              returning,
+              where: { title: { equals: title } },
+            })
+
+            const found = await payload.db.findOne<Post>({
+              collection: postsSlug,
+              req: {},
+              where: { title: { equals: title } },
+            })
+
+            expect(found?.createdAt).toBeTruthy()
+            expect(found?.createdAt).toBe(found?.updatedAt)
+          }
+        }
+      } finally {
+        await payload.delete({
+          collection: postsSlug,
+          overrideAccess: true,
+          where: { title: { in: titles } },
+        })
+      }
+    },
+  )
+
   it('should apply default values on upsert insert but not on update', async () => {
     // TODO: remove this as soon as It's fixed in the other database adapters
     if (payload.db.name !== 'mongoose') {
