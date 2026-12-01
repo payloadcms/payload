@@ -8,6 +8,7 @@ import { createCLIHelp } from './program/createHelp.js'
 import { loadCLICommands, validateCLICommandNames } from './program/loadCommands.js'
 import { normalizeHelpArguments } from './program/normalizeHelpArguments.js'
 import { registerCLICommand } from './program/registerCommand.js'
+import { registerCloudflareWorkersShim } from './runtime/cloudflareWorkers/index.js'
 import { createCLIRuntime } from './runtime/createRuntime.js'
 import { loadEnv } from './runtime/loadEnv.js'
 import { isJSONOutput, withCLIOutputMode, withErrorHandling } from './runtime/output.js'
@@ -19,6 +20,7 @@ export const bin = withErrorHandling(async (): Promise<void> => {
   // /////////////////////////////////////
   loadEnv()
   process.env.DISABLE_PAYLOAD_HMR = 'true'
+  registerCloudflareWorkersShim()
 
   const isJSON = isJSONOutput()
   const shouldExit = await withCLIOutputMode({
