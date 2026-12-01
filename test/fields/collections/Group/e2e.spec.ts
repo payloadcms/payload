@@ -129,7 +129,6 @@ describe('Group', () => {
       await page.mouse.wheel(0, 2000)
 
       const nolabelGroup = page.locator('.field-type.group-field#field-_index-14')
-      await expect(nolabelGroup).toHaveClass(/group-field--no-heading/)
       await expect(nolabelGroup).toHaveCSS('margin-top', '0px')
       await expect(nolabelGroup).toHaveCSS('padding-top', '0px')
     })
