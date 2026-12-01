@@ -1,8 +1,18 @@
-import type { HierarchyViewData, PayloadRequest, SanitizedCollectionConfig, Where } from 'payload'
+import type {
+  HierarchyViewData,
+  PayloadRequest,
+  SanitizedCollectionConfig,
+  ServerFunction,
+  Where,
+} from 'payload'
 
 import { executeAccess } from 'payload'
 import { HIERARCHY_CONTENTS_FIELD } from 'payload/internal'
-import { combineWhereConstraints, DEFAULT_HIERARCHY_LIST_LIMIT } from 'payload/shared'
+import {
+  canAccessAdmin,
+  combineWhereConstraints,
+  DEFAULT_HIERARCHY_LIST_LIMIT,
+} from 'payload/shared'
 
 import { getDocumentThumbnail } from '../../utilities/getDocumentThumbnail.js'
 import { getDocumentThumbnailPopulate } from '../../utilities/getDocumentThumbnailPopulate.js'
@@ -47,7 +57,6 @@ export async function getJoinedHierarchyDocuments({
     !join ||
     !allRelated.length ||
     collectionConfig.trash ||
-    collectionConfig.versions?.drafts ||
     !Array.isArray(join.field.collection) ||
     disablesJoinAggregations
   ) {
@@ -73,7 +82,6 @@ export async function getJoinedHierarchyDocuments({
       return (
         config &&
         !config.trash &&
-        !config.versions?.drafts &&
         !config.admin.formatDocURL &&
         membership.fieldName === fieldName &&
         membershipField?.type === 'relationship' &&
@@ -145,7 +153,7 @@ export async function getJoinedHierarchyDocuments({
     id: parentID,
     collection: collectionSlug,
     depth: 0,
-    draft: false,
+    draft: true,
     joins: {
       [joinName]: {
         count: true,
@@ -190,7 +198,7 @@ export async function getJoinedHierarchyDocuments({
       const { docs } = await payload.find({
         collection: slug,
         depth: thumbnailField ? 1 : 0,
-        draft: false,
+        draft: true,
         fallbackLocale: false,
         includeLockStatus: true,
         joins: false,
@@ -248,6 +256,28 @@ export async function getJoinedHierarchyDocuments({
   return { docs, hasNextPage: Boolean(joined.hasNextPage), page, totalDocs: joined.totalDocs }
 }
 
+export const getJoinedHierarchyDocumentsHandler: ServerFunction<
+  JoinedHierarchyDocumentsArgs,
+  Promise<JoinedDocuments | undefined>
+> = async ({ collectionSlug, page, parentID, req, search, typeFilter }) => {
+  await canAccessAdmin({ req })
+
+  if (
+    typeof collectionSlug !== 'string' ||
+    !Number.isSafeInteger(page) ||
+    page < 1 ||
+    page > 10_000 ||
+    (typeof parentID !== 'string' && !Number.isSafeInteger(parentID)) ||
+    (search !== undefined && (typeof search !== 'string' || search.length > 200)) ||
+    (typeFilter !== undefined &&
+      (!Array.isArray(typeFilter) || typeFilter.some((slug) => typeof slug !== 'string')))
+  ) {
+    return undefined
+  }
+
+  return getJoinedHierarchyDocuments({ collectionSlug, page, parentID, req, search, typeFilter })
+}
+
 function hasCompatibleMongoFields({
   configs,
   fieldName,
@@ -270,13 +300,17 @@ function hasCompatibleMongoFields({
         localized: Boolean(field.localized),
         relationTo: 'relationTo' in field ? field.relationTo : undefined,
       })
+      // Draft-enabled collections share Payload's scalar status select field.
+      const isDraftStatus =
+        field.name === '_status' && field.type === 'select' && Boolean(config.versions?.drafts)
 
       if (
         definitions.has(field.name) &&
         (definitions.get(field.name) !== definition ||
-          !['checkbox', 'date', 'number', 'relationship', 'text', 'textarea', 'upload'].includes(
-            field.type,
-          ))
+          (!isDraftStatus &&
+            !['checkbox', 'date', 'number', 'relationship', 'text', 'textarea', 'upload'].includes(
+              field.type,
+            )))
       ) {
         return false
       }

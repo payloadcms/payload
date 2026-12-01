@@ -5,7 +5,7 @@ import { DEFAULT_HIERARCHY_LIST_LIMIT } from 'payload/shared'
 import { expect } from 'vitest'
 
 // eslint-disable-next-line payload/no-relative-monorepo-imports -- Verify the Admin read without exposing its implementation.
-import { getJoinedHierarchyDocuments } from '../../packages/ui/src/views/List/getJoinedHierarchyDocuments.js'
+import { getJoinedHierarchyDocuments } from '../../packages/ui/src/views/Hierarchy/getJoinedHierarchyDocuments.js'
 import { test } from '../__helpers/int/vitest.js'
 import {
   joinedFolders as folders,
@@ -18,6 +18,70 @@ import {
 const databasesWithoutJoinAggregations = ['cosmosdb', 'documentdb', 'firestore']
 
 test.suite('Joined hierarchy documents', { config: './joined.config.ts' }, () => {
+  test.options(
+    'should read latest draft membership and titles alongside unversioned documents',
+    { db: (adapter) => !databasesWithoutJoinAggregations.includes(adapter) },
+    async ({ payload }) => {
+      const req = await createRequest(payload)
+      const previous = await payload.create({
+        collection: folders,
+        data: { name: 'Previous' },
+        overrideAccess: true,
+      })
+      const destination = await payload.create({
+        collection: folders,
+        data: { name: 'Destination' },
+        draft: true,
+        overrideAccess: true,
+      })
+      const page = await payload.create({
+        collection: pages,
+        data: {
+          '_h_joined-folders': previous.id,
+          _status: 'published',
+          scope: 'public',
+          title: 'Published title',
+          visible: true,
+        },
+        overrideAccess: true,
+      })
+      await payload.update({
+        id: page.id,
+        collection: pages,
+        data: { '_h_joined-folders': destination.id, title: 'Latest draft title' },
+        draft: true,
+        overrideAccess: true,
+      })
+      const unversioned = await payload.create({
+        collection: media,
+        data: {
+          '_h_joined-folders': destination.id,
+          scope: 'public',
+          title: 'Unversioned document',
+          visible: true,
+        },
+        overrideAccess: true,
+      })
+
+      const result = await getJoinedHierarchyDocuments({
+        collectionSlug: folders,
+        parentID: destination.id,
+        req,
+      })
+      expect(result?.totalDocs).toBe(2)
+      expect(result?.docs.map(({ id, title }) => ({ id, title }))).toEqual([
+        { id: unversioned.id, title: 'Unversioned document' },
+        { id: page.id, title: 'Latest draft title' },
+      ])
+      const oldFolder = await getJoinedHierarchyDocuments({
+        collectionSlug: folders,
+        parentID: previous.id,
+        req,
+      })
+      expect(oldFolder?.totalDocs).toBe(0)
+    },
+  )
+
   test.options(
     'should count and page visible mixed documents through folder and tag memberships',
     {

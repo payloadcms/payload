@@ -12,8 +12,10 @@ const name = () => ({ name: 'name', type: 'text', required: true }) as const
 const folders: CollectionConfig = {
   slug: joinedFolders,
   admin: { useAsTitle: 'name' },
+  labels: { plural: 'Joined Directories', singular: 'Joined Directory' },
   fields: [name()],
   folders: { collectionSpecific: true },
+  versions: { drafts: true },
 }
 const tags: CollectionConfig = {
   slug: joinedTags,
@@ -52,6 +54,6 @@ export const joinedCollections = [
   folders,
   tags,
   topics,
-  documents(joinedPages),
+  { ...documents(joinedPages), versions: { drafts: true } },
   documents(joinedMedia),
 ]
