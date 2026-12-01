@@ -42,19 +42,19 @@ export const getPreviousPublishedDoc = async ({
     return previousDoc
   }
 
-  if (isPublished({ locale: req.locale, status: previousDoc._status })) {
+  if (isPublished({ locale: req.locale ?? undefined, status: previousDoc._status })) {
     return previousDoc
   }
 
   const stored = collectionConfig
-    ? await req.payload.db.findOne<JsonObject>({
+    ? await req.payload.db.findOne<{ id: number | string } & JsonObject>({
         collection: collectionConfig.slug,
         req,
         where: { id: { equals: id } },
       })
     : await req.payload.db.findGlobal<JsonObject>({ slug: entityConfig.slug, req })
 
-  if (!stored || !isPublished({ locale: req.locale, status: stored._status })) {
+  if (!stored || !isPublished({ locale: req.locale ?? undefined, status: stored._status })) {
     return undefined
   }
 
