@@ -2248,6 +2248,7 @@ test.describe('Lexical inline block node type generation', () => {
               type: 'richText',
               editor: lexicalEditor({
                 features: [BlocksFeature({ blocks: [mediaBlock] })],
+                interfaceName: 'PostsContentNodes',
               }),
             },
           ],
