@@ -22,6 +22,7 @@ import {
   onImportProtectionViolation,
   serverOnlyClientSpecifiers,
 } from './importProtection.js'
+import { payloadNodeDevTasks } from './nodeDevTasks/index.js'
 import { payloadServerEnvironments } from './serverEnvironments.js'
 import { clientModuleResolution } from './workarounds/clientModuleResolution.js'
 import { payloadDevTransforms } from './workarounds/devTransforms.js'
@@ -206,6 +207,8 @@ export function withPayload(
       ]),
     ]
 
+    const nodeDevTasks = payloadNodeDevTasks({ payloadConfigPath })
+
     const base: UserConfig = {
       build: {
         cssMinify: 'esbuild',
@@ -241,7 +244,8 @@ export function withPayload(
         reactDomServerInRsc(),
         stubPrettierInClient(),
         payloadDevTransforms(),
-        payloadDevConfigReload({ payloadConfigPath }),
+        nodeDevTasks.plugin,
+        payloadDevConfigReload({ beforeReload: nodeDevTasks.rerun, payloadConfigPath }),
       ],
       resolve: {
         alias: [{ find: '@payload-config', replacement: path.resolve(payloadConfigPath) }],
