@@ -162,9 +162,12 @@ export type BranchingConfig = {
     }) => Promise<void> | void
   }
   /**
-   * Replaces the default best-effort pre-merge content validation policy, which skips
-   * unvalidated drafts and checks stored content as update data.
-   * Ordinary write validation, hooks, access control, and database constraints still apply.
+   * Replaces the default best-effort pre-merge content validation policy. The default runs
+   * native validation hooks with operation `validate` and ordinary-save draft/locale rules.
+   * Uniqueness checks inspect current main; they neither defer selected deletes nor simulate
+   * conflicts between selected candidates. Prepared hook transformations are discarded.
+   * Target-write access remains mandatory independently of this callback. Ordinary write
+   * validation, hooks and database constraints still apply during execution.
    */
   validate?: BranchMergeValidate
 }

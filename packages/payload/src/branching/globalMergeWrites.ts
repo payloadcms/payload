@@ -1,6 +1,8 @@
 import type { Payload, PayloadRequest } from '../types/index.js'
 
 import { afterRead } from '../fields/hooks/afterRead/index.js'
+import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
+import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import { isolateBranchState } from './resolveBranch.js'
 import { branchField, MAIN_BRANCH } from './types.js'
@@ -33,7 +35,7 @@ export const resolveGlobalMergeWrites = async ({
   const hasPublishedWrite = Boolean(branchGlobal && Object.keys(branchGlobal).length)
   const globalConfig = payload.globals.config.find(({ slug }) => slug === globalSlug)
 
-  if (!globalConfig?.versions) {
+  if (!globalConfig || !hasDraftsEnabled(globalConfig)) {
     return hasPublishedWrite ? [{ draft: false }] : []
   }
 
@@ -86,7 +88,7 @@ export const readBranchGlobalWrite = async ({
   payload,
   req,
 }: { draft: boolean; locale: string } & BaseArgs): Promise<null | Record<string, unknown>> => {
-  const branchReq = isolateBranchState({ req: req })
+  const branchReq = isolateObjectProperty(isolateBranchState({ req }), ['locale'])
 
   branchReq.branch = MAIN_BRANCH
   branchReq.locale = locale
