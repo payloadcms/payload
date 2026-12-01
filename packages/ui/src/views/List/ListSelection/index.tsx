@@ -1,7 +1,6 @@
 'use client'
 import type { ClientCollectionConfig, ViewTypes, Where } from 'payload'
 
-import { combineWhereConstraints } from 'payload/shared'
 import * as qs from 'qs-esm'
 import React, { Fragment, useCallback, useMemo } from 'react'
 
@@ -18,6 +17,7 @@ import { useRouter, useSearchParams } from '../../../providers/RouterAdapter/ind
 import { SelectAllStatus, useSelection } from '../../../providers/Selection/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { parseSearchParams } from '../../../utilities/parseSearchParams.js'
+import { getBulkActionWhere } from './getBulkActionWhere.js'
 
 export type ListSelectionProps = {
   collectionConfig?: ClientCollectionConfig
@@ -53,11 +53,17 @@ export const ListSelection: React.FC<ListSelectionProps> = ({
   const { clearRouteCache } = useRouteCache()
 
   const onActionSuccess = useCallback(() => toggleAll(), [toggleAll])
-  const bulkActionWhere = useMemo(() => {
-    const combinedWhere = combineWhereConstraints([baseFilter, query?.where, where])
-
-    return Object.keys(combinedWhere).length > 0 ? combinedWhere : undefined
-  }, [baseFilter, query?.where, where])
+  const selectingAll = selectAll === SelectAllStatus.AllAvailable
+  const bulkActionWhere = useMemo(
+    () =>
+      getBulkActionWhere({
+        baseFilter,
+        listFilter: query?.where,
+        selectAllAcrossPages: selectingAll,
+        where,
+      }),
+    [baseFilter, query?.where, selectingAll, where],
+  )
 
   if (count === 0) {
     return null
@@ -75,7 +81,6 @@ export const ListSelection: React.FC<ListSelectionProps> = ({
   const canShowDeleteButton =
     viewType === 'trash' ? hasDeletePermission : hasDeletePermission || hasTrashPermission
 
-  const selectingAll = selectAll === SelectAllStatus.AllAvailable
   const deleteIDs = selectingAll ? [] : selectedIDs
 
   return (
