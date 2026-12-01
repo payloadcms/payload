@@ -375,9 +375,10 @@ export type MCPBuiltinOAuthConfig = {
    * `requested_token_type` other than an access token, or a `scope` are refused before this
    * runs.
    *
-   * Return `null` to refuse the token. Anyone holding a token you accept can sign in as its user
-   * without being asked, so only accept tokens meant for this app, and check that the user may
-   * still use it.
+   * Return `null` to refuse the token. Payload doesn't check it, so anyone holding a token you
+   * accept can sign in as its user without being asked. Verify JWTs with your identity provider's
+   * keys, issuer, and audience, e.g. with `jwtVerify` from `jose`, and ask the service that issued
+   * other tokens. Only decoding a JWT isn't enough, since anyone can create one.
    */
   exchangeToken?: (args: {
     /** The MCP client that sent the token, as it registered. */

@@ -374,21 +374,35 @@ like `issueToken` does, or `null` to refuse the token. Refresh tokens it returns
 go to your `refreshToken`:
 
 ```ts
+import { createRemoteJWKSet, jwtVerify } from 'jose'
+
+// Your identity provider's keys, from your config, never from the token
+const keys = createRemoteJWKSet(new URL('https://idp.example.com/jwks.json'))
+
 mcpPlugin({
   oauth: {
     type: 'builtin',
     issueToken,
     refreshToken,
     exchangeToken: async ({ subjectToken }) => {
-      const user = await getUserForToken(subjectToken) // ask the service that issued it
+      // Checks the signature, issuer, audience, and expiry
+      const verified = await jwtVerify(subjectToken, keys, {
+        algorithms: ['RS256'],
+        audience: 'https://cms.example.com/api/mcp',
+        issuer: 'https://idp.example.com',
+      }).catch(() => null)
+      const user = verified && (await findUser(verified.payload.sub))
       return user ? await createTokens(user) : null
     },
   },
 })
 ```
 
-Anyone with a token you accept can sign in as its user without being asked, so
-only accept tokens meant for your app, and check that the user may still use it.
+Payload doesn't check the token, so anyone with a token you accept can sign in
+as its user without being asked. Verify it as above, or for tokens that aren't
+JWTs, ask the service that issued them. Only decoding a JWT isn't enough, since
+anyone can create one.
+
 Without `exchangeToken`, the token endpoint doesn't offer token exchange.
 
 #### Use another authorization server
