@@ -238,9 +238,21 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       const fields = mergeNodeFields({
         currentFields: {
           rows: [
-            { id: 'a', metadata: { obsolete: true, keep: 'A' }, restricted: 'Secret A' },
-            { id: 'b', metadata: { obsolete: true, keep: 'B' }, restricted: 'Secret B' },
-            { id: 'removed', metadata: { keep: 'Removed' }, restricted: 'Removed secret' },
+            {
+              id: 'a',
+              metadata: { obsolete: true, keep: 'A' },
+              restricted: 'Secret A',
+            },
+            {
+              id: 'b',
+              metadata: { obsolete: true, keep: 'B' },
+              restricted: 'Secret B',
+            },
+            {
+              id: 'removed',
+              metadata: { keep: 'Removed' },
+              restricted: 'Removed secret',
+            },
           ],
         },
         formState,
@@ -551,7 +563,9 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         value: relatedUser.id,
         version: 2,
       }
-      const richText = buildEditorState<SerializedLexicalNode>({ nodes: [node] })
+      const richText = buildEditorState<SerializedLexicalNode>({
+        nodes: [node],
+      })
 
       payload.collections[usersSlug].config.access.read = () => false
 
@@ -597,7 +611,11 @@ test.suite('Lexical', { config: './config.ts' }, () => {
     })
 
     for (const { type, fieldName, relationTo } of [
-      { type: 'relationship', fieldName: 'richText', relationTo: textFieldsSlug },
+      {
+        type: 'relationship',
+        fieldName: 'richText',
+        relationTo: textFieldsSlug,
+      },
       { type: 'upload', fieldName: 'richText', relationTo: uploads2Slug },
       { type: 'upload', fieldName: 'richText', relationTo: usersSlug },
       { type: 'upload', fieldName: 'richText3', relationTo: uploadsSlug },
@@ -622,7 +640,9 @@ test.suite('Lexical', { config: './config.ts' }, () => {
           value: targetID,
           version: 2,
         }
-        const richText = buildEditorState<SerializedLexicalNode>({ nodes: [node] })
+        const richText = buildEditorState<SerializedLexicalNode>({
+          nodes: [node],
+        })
         const response = await restClient.POST(`/${lexicalRelationshipFieldsSlug}`, {
           body: JSON.stringify({ [fieldName]: richText }),
         })
@@ -1070,7 +1090,10 @@ test.suite('Lexical', { config: './config.ts' }, () => {
   test.describe('Node version', () => {
     test('should not include version in the CLI and MCP input schema', async ({ payload }) => {
       const req = await createPayloadRequest({ payload })
-      const schema = getCollectionInputSchema({ collectionSlug: lexicalFieldsSlug, req })
+      const schema = getCollectionInputSchema({
+        collectionSlug: lexicalFieldsSlug,
+        req,
+      })
 
       expect(schema).not.toBeNull()
       expect(findSchemasWithVersion({ schema })).toEqual([])
@@ -1098,7 +1121,9 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         validateCollectionData({
           slug: lexicalFieldsSlug,
           data: {
-            lexicalWithBlocks: createParagraphRichText({ textNode: helloTextNode }),
+            lexicalWithBlocks: createParagraphRichText({
+              textNode: helloTextNode,
+            }),
             title: 'Rich text without version',
           },
           req,
@@ -1142,12 +1167,17 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         root.children.find((node) => node.type === 'block'),
       ) as SerializedBlockNode
 
-      blockNode.fields = { ...blockNode.fields, notAField: true } as typeof blockNode.fields
+      blockNode.fields = {
+        ...blockNode.fields,
+        notAField: true,
+      } as typeof blockNode.fields
 
       expect(() =>
         validateCollectionData({
           slug: lexicalFieldsSlug,
-          data: { lexicalWithBlocks: { root: { ...root, children: [blockNode] } } },
+          data: {
+            lexicalWithBlocks: { root: { ...root, children: [blockNode] } },
+          },
           partial: true,
           req,
         }),
@@ -1168,13 +1198,17 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         (field) => 'name' in field && field.name === 'lexicalWithBlocks',
       ) as { editor: LexicalRichTextAdapter }
       const headlessEditor = createHeadlessEditor({
-        nodes: getEnabledNodes({ editorConfig: lexicalWithBlocksField.editor.editorConfig }),
+        nodes: getEnabledNodes({
+          editorConfig: lexicalWithBlocksField.editor.editorConfig,
+        }),
       })
 
       headlessEditor.update(
         () => {
           headlessEditor.setEditorState(
-            headlessEditor.parseEditorState({ root: { ...root, children: [blockNode] } }),
+            headlessEditor.parseEditorState({
+              root: { ...root, children: [blockNode] },
+            }),
           )
         },
         { discrete: true },
@@ -1262,7 +1296,9 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       const lexicalDocEN = await payload.create({
         collection: 'lexical-localized-fields',
         data: {
-          lexicalBlocksLocalized: buildEditorState<DefaultNodeTypes>({ text: 'some text' }),
+          lexicalBlocksLocalized: buildEditorState<DefaultNodeTypes>({
+            text: 'some text',
+          }),
           lexicalBlocksSubLocalized: generateLexicalLocalizedRichText(
             'Shared text',
             'English text in block',
@@ -1502,7 +1538,10 @@ test.suite('Lexical', { config: './config.ts' }, () => {
             ...converterBaseArgs,
             node: {
               children: [],
-              fields: { newTab: false, url: 'javascript:alert(document.cookie)' },
+              fields: {
+                newTab: false,
+                url: 'javascript:alert(document.cookie)',
+              },
             } as any,
             nodesToHTML: variant.noop as any,
           })
@@ -1560,7 +1599,10 @@ test.suite('Lexical', { config: './config.ts' }, () => {
             ...converterBaseArgs,
             node: {
               children: [],
-              fields: { newTab: false, url: 'https://example.com/search?q=hello&lang=en' },
+              fields: {
+                newTab: false,
+                url: 'https://example.com/search?q=hello&lang=en',
+              },
             } as any,
             nodesToHTML: variant.noop as any,
           })
@@ -1704,7 +1746,11 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         test('validates listType against allowlist', async () => {
           const result = await variant.list.list!({
             ...converterBaseArgs,
-            node: { children: [], listType: 'evil"><script>', tag: 'ul' } as any,
+            node: {
+              children: [],
+              listType: 'evil"><script>',
+              tag: 'ul',
+            } as any,
             nodesToHTML: variant.noop as any,
           })
           expect(result).not.toContain('<script>')
@@ -1788,8 +1834,16 @@ test.suite('Lexical', { config: './config.ts' }, () => {
   }
 
   for (const variant of [
-    { converters: ListHTMLConverter, label: 'Sync', listTypes: ['number', 'check'] },
-    { converters: ListHTMLConverterAsync, label: 'Async', listTypes: ['number', 'check'] },
+    {
+      converters: ListHTMLConverter,
+      label: 'Sync',
+      listTypes: ['number', 'check'],
+    },
+    {
+      converters: ListHTMLConverterAsync,
+      label: 'Async',
+      listTypes: ['number', 'check'],
+    },
     {
       converters: ListItemDiffHTMLConverterAsync,
       label: 'Admin version diff',
@@ -1825,8 +1879,14 @@ test.suite('Lexical', { config: './config.ts' }, () => {
           const args = { nodes: [node], parent }
           const result = (
             variant.label === 'Sync'
-              ? convertLexicalNodesToHTML({ ...args, converters: variant.converters })
-              : await convertLexicalNodesToHTMLAsync({ ...args, converters: variant.converters })
+              ? convertLexicalNodesToHTML({
+                  ...args,
+                  converters: variant.converters,
+                })
+              : await convertLexicalNodesToHTMLAsync({
+                  ...args,
+                  converters: variant.converters,
+                })
           ).join('')
 
           expect(result).toContain('value="List item &quot; &amp; &lt; &gt;"')
@@ -1910,7 +1970,10 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         ...converterBaseArgs,
         node: {
           children: [],
-          fields: { newTab: false, url: 'https://x.com/"onmouseover="alert(1)' },
+          fields: {
+            newTab: false,
+            url: 'https://x.com/"onmouseover="alert(1)',
+          },
         } as any,
         nodesToHTML: noopNodesToHTMLAsync as any,
       })
@@ -1991,8 +2054,16 @@ test.describe('Lexical block interface generation', () => {
         {
           slug: 'collisionTest',
           fields: [
-            { name: 'rt1', type: 'richText', editor: heroEditor('title', 'text') },
-            { name: 'rt2', type: 'richText', editor: heroEditor('subtitle', 'number') },
+            {
+              name: 'rt1',
+              type: 'richText',
+              editor: heroEditor('title', 'text'),
+            },
+            {
+              name: 'rt2',
+              type: 'richText',
+              editor: heroEditor('subtitle', 'number'),
+            },
           ],
         },
       ],
@@ -2076,7 +2147,9 @@ test.describe('Lexical upload node type generation', () => {
               editor: lexicalEditor({
                 features: [
                   UploadFeature({
-                    collections: { media: { fields: [{ name: 'caption', type: 'text' }] } },
+                    collections: {
+                      media: { fields: [{ name: 'caption', type: 'text' }] },
+                    },
                   }),
                 ],
               }),
@@ -2118,7 +2191,12 @@ test.describe('Lexical inline block node type generation', () => {
               editor: lexicalEditor({
                 features: [
                   BlocksFeature({
-                    blocks: [{ slug: 'myBlock', fields: [{ name: 'title', type: 'text' }] }],
+                    blocks: [
+                      {
+                        slug: 'myBlock',
+                        fields: [{ name: 'title', type: 'text' }],
+                      },
+                    ],
                   }),
                 ],
               }),
@@ -2163,7 +2241,9 @@ test.describe('Lexical inline block node type generation', () => {
             {
               name: 'content',
               type: 'richText',
-              editor: lexicalEditor({ features: [BlocksFeature({ blocks: [mediaBlock] })] }),
+              editor: lexicalEditor({
+                features: [BlocksFeature({ blocks: [mediaBlock] })],
+              }),
             },
           ],
         },
@@ -2202,13 +2282,17 @@ test.describe('Lexical node union naming', () => {
         {
           name: 'content',
           type: 'richText',
-          editor: lexicalEditor({ features: [RelationshipFeature(), UploadFeature()] }),
+          editor: lexicalEditor({
+            features: [RelationshipFeature(), UploadFeature()],
+          }),
         },
       ],
     })
     const media = () => ({ slug: 'media', fields: [], upload: true })
 
-    const before = getNodeUnionDefinitions({ collections: [articles(), media()] })
+    const before = getNodeUnionDefinitions({
+      collections: [articles(), media()],
+    })
     const after = getNodeUnionDefinitions({
       collections: [
         articles(),
@@ -2262,7 +2346,9 @@ test.describe('Lexical node union naming', () => {
               editor: lexicalEditor({
                 features: [
                   UploadFeature({
-                    collections: { media: { fields: [{ name: 'caption', type: 'text' }] } },
+                    collections: {
+                      media: { fields: [{ name: 'caption', type: 'text' }] },
+                    },
                   }),
                 ],
               }),
@@ -2373,7 +2459,10 @@ test.describe('Lexical editor interfaceName', () => {
           {
             name: 'summary',
             type: 'richText',
-            editor: lexicalEditor({ features: [], interfaceName: 'SharedNodes' }),
+            editor: lexicalEditor({
+              features: [],
+              interfaceName: 'SharedNodes',
+            }),
           },
           {
             name: 'content',
@@ -2402,13 +2491,72 @@ test.describe('Lexical editor interfaceName', () => {
     ).toThrow('interfaceName "Page" is also the interface name of the "pages" collection')
   })
 
+  test('throws when the input name is also the interface of a collection', () => {
+    expect(() =>
+      configToJSONSchema(
+        sanitizeConfig({
+          collections: [
+            {
+              slug: 'articles',
+              fields: [
+                {
+                  name: 'content',
+                  type: 'richText',
+                  editor: lexicalEditor({
+                    features: [RelationshipFeature()],
+                    interfaceName: 'ArticleNodes',
+                  }),
+                },
+              ],
+            },
+            {
+              slug: 'drafts',
+              fields: [],
+              typescript: { interface: 'ArticleNodesInput' },
+            },
+          ],
+          typescript: { generateInputTypes: true },
+        } as unknown as Config),
+        'text',
+      ),
+    ).toThrow(
+      'interfaceName "ArticleNodesInput" is also the interface name of the "drafts" collection',
+    )
+  })
+
+  test('throws when the name is also the select interface of a group', () => {
+    expect(() =>
+      generateSchema({
+        fields: [
+          {
+            name: 'details',
+            type: 'group',
+            interfaceName: 'Details',
+            fields: [{ name: 'title', type: 'text' }],
+          },
+          {
+            name: 'content',
+            type: 'richText',
+            editor: lexicalEditor({
+              features: [],
+              interfaceName: 'Details_select',
+            }),
+          },
+        ],
+      }),
+    ).toThrow('interfaceName "Details_select"')
+  })
+
   test('keeps $ characters in the name', () => {
     const jsonSchema = generateSchema({
       fields: [
         {
           name: 'content',
           type: 'richText',
-          editor: lexicalEditor({ features: [], interfaceName: 'Article$$Nodes' }),
+          editor: lexicalEditor({
+            features: [],
+            interfaceName: 'Article$$Nodes',
+          }),
         },
       ],
     })
