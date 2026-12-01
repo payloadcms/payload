@@ -276,7 +276,7 @@ const html = convertLexicalToHTML({ data: post.richText })
 
 ### Naming the generated type
 
-Each editor's nodes get a generated type with a hash in its name, like `LexicalNodes_AC598A10`. Editors with the same nodes share it, but the name changes whenever the editor's nodes change. To give it a name that doesn't change, set `interfaceName` on the editor:
+Each editor's nodes get a generated type with a hash of the editor's configuration in its name, like `LexicalNodes_AC598A10`. Editors with the same configuration share it, but the name changes whenever the configuration changes, for example when you add a feature. To give it a name that doesn't change, set `interfaceName` on the editor:
 
 ```ts
 const simpleEditor = lexicalEditor({

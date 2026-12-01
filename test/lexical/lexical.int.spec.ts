@@ -2373,6 +2373,62 @@ test.describe('Lexical editor interfaceName', () => {
       }),
     ).toThrow('interfaceName "Page" is also the interface name of the "pages" collection')
   })
+
+  test('keeps $ characters in the name', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        {
+          name: 'content',
+          type: 'richText',
+          editor: lexicalEditor({ features: [], interfaceName: 'Article$$Nodes' }),
+        },
+      ],
+    })
+
+    expect(Object.keys(jsonSchema.$defs!)).toContain('Article$$Nodes')
+    expect(JSON.stringify(jsonSchema)).not.toMatch(/Article\$Nodes/)
+  })
+
+  test.each([
+    ['a collection definition', 'articles'],
+    ['a type written as raw TypeScript', 'SerializedTextNode'],
+  ])('throws when the name is also %s', (_, interfaceName) => {
+    expect(() =>
+      generateSchema({
+        fields: [
+          {
+            name: 'content',
+            type: 'richText',
+            editor: lexicalEditor({ features: [], interfaceName }),
+          },
+        ],
+      }),
+    ).toThrow(`interfaceName "${interfaceName}" is also the name of a type or definition`)
+  })
+
+  test('throws when the name is also the generated name of an unnamed editor', () => {
+    const unnamedEditor = {
+      name: 'related',
+      type: 'richText',
+      editor: lexicalEditor({ features: [RelationshipFeature()] }),
+    }
+    const hashedName = Object.keys(generateSchema({ fields: [unnamedEditor] }).$defs!).find(
+      (name) => name.startsWith('LexicalNodes_') && !name.endsWith('_Input'),
+    )!
+
+    expect(() =>
+      generateSchema({
+        fields: [
+          {
+            name: 'content',
+            type: 'richText',
+            editor: lexicalEditor({ features: [], interfaceName: hashedName }),
+          },
+          unnamedEditor,
+        ],
+      }),
+    ).toThrow(`interfaceName "${hashedName}"`)
+  })
 })
 
 async function findSeededLexicalDoc({ payload }: { payload: Payload }): Promise<LexicalField> {

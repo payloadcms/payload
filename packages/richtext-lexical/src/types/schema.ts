@@ -1,7 +1,7 @@
 import type { JSONSchema4 } from 'json-schema'
 
 import { createHash } from 'crypto'
-import { registerExplicitInterface } from 'payload'
+import { InvalidConfiguration, registerExplicitInterface } from 'payload'
 
 import type { JSONSchemaArgs } from '../features/typesServer.js'
 import type { SanitizedServerEditorConfig } from '../lexical/config/types.js'
@@ -103,8 +103,8 @@ export const getFieldToJSONSchema: (args: {
     const replacePlaceholders = (schemaString: string, unionName: string, siblingSuffix: string) =>
       JSON.parse(
         schemaString
-          .replaceAll(NODE_UNION_NAME_PLACEHOLDER, unionName)
-          .replaceAll(NODE_UNION_HASH_PLACEHOLDER, siblingSuffix),
+          .replaceAll(NODE_UNION_NAME_PLACEHOLDER, () => unionName)
+          .replaceAll(NODE_UNION_HASH_PLACEHOLDER, () => siblingSuffix),
       ) as JSONSchema4
 
     let nodeUnionName: string
@@ -143,16 +143,23 @@ export const getFieldToJSONSchema: (args: {
         variant === 'input' && interfaceNameDefinitions.has(`LexicalNodes_${hash}`)
       siblingSuffix = variant === 'input' && !sharesOutputUnion ? `${hash}_Input` : hash
       nodeUnionName = `LexicalNodes_${siblingSuffix}`
-      interfaceNameDefinitions.set(
-        nodeUnionName,
-        replacePlaceholders(nodeUnionJson, nodeUnionName, siblingSuffix),
-      )
+      const nodeUnionSchema = replacePlaceholders(nodeUnionJson, nodeUnionName, siblingSuffix)
+      const existingNodeUnion = interfaceNameDefinitions.get(nodeUnionName)
+      if (
+        existingNodeUnion &&
+        JSON.stringify(existingNodeUnion) !== JSON.stringify(nodeUnionSchema)
+      ) {
+        throw new InvalidConfiguration(
+          `interfaceName "${nodeUnionName}" is also the name generated for a lexical editor without an interfaceName. Give the editor a different interfaceName.`,
+        )
+      }
+      interfaceNameDefinitions.set(nodeUnionName, nodeUnionSchema)
     }
 
     // Resolve placeholders left in feature-registered definitions so Map keys
     // and `$ref` targets line up.
     for (const [oldKey, schema] of [...interfaceNameDefinitions.entries()]) {
-      const newKey = oldKey.replaceAll(NODE_UNION_HASH_PLACEHOLDER, siblingSuffix)
+      const newKey = oldKey.replaceAll(NODE_UNION_HASH_PLACEHOLDER, () => siblingSuffix)
       const resolvedSchema = replacePlaceholders(
         JSON.stringify(schema),
         nodeUnionName,
