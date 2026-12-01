@@ -8,6 +8,7 @@ import type { Field, TabAsField } from '../../config/types.js'
 import { promise } from './promise.js'
 
 type Args = {
+  allowLocalizedFallback?: boolean
   /**
    * Data of the nearest parent block. If no parent block exists, this will be the `undefined`
    */
@@ -70,6 +71,7 @@ type Args = {
  */
 export const traverseFields = async ({
   id,
+  allowLocalizedFallback,
   blockData,
   blockFields,
   collection,
@@ -103,6 +105,7 @@ export const traverseFields = async ({
     promises.push(
       promise({
         id,
+        allowLocalizedFallback,
         blockData,
         blockFields,
         collection,

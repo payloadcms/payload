@@ -27,6 +27,7 @@ function buildFieldLabel(parentLabel: string, label: string | undefined): string
 }
 
 type Args = {
+  allowLocalizedFallback?: boolean
   /**
    * Data of the nearest parent block. If no parent block exists, this will be the `undefined`
    */
@@ -76,6 +77,7 @@ type Args = {
 
 export const promise = async ({
   id,
+  allowLocalizedFallback,
   blockData,
   blockFields,
   collection,
@@ -139,8 +141,8 @@ export const promise = async ({
 
   if (fieldAffectsData(field)) {
     const shouldSkipValidationForLocalizedFallback =
-      !isValidationOperation &&
-      operation !== 'validate' &&
+      (allowLocalizedFallback || (!isValidationOperation && operation !== 'validate')) &&
+      (!allowLocalizedFallback || operationLocale !== 'all') &&
       fieldShouldBeLocalized({ field, parentIsLocalized }) &&
       operationLocale !== defaultLocale &&
       ['array', 'blocks'].includes(field.type) &&
@@ -418,6 +420,7 @@ export const promise = async ({
           promises.push(
             traverseFields({
               id,
+              allowLocalizedFallback,
               blockData,
               blockFields,
               collection,
@@ -517,6 +520,7 @@ export const promise = async ({
                 errors,
                 fieldLabelPath: blockLabelPath,
 
+                allowLocalizedFallback,
                 fields: block.fields,
                 global,
                 isValidationOperation,
@@ -549,6 +553,7 @@ export const promise = async ({
     case 'row': {
       await traverseFields({
         id,
+        allowLocalizedFallback,
         blockData,
         blockFields,
         collection,
@@ -626,6 +631,7 @@ export const promise = async ({
 
       await traverseFields({
         id,
+        allowLocalizedFallback,
         blockData,
         blockFields,
         collection,
@@ -760,6 +766,7 @@ export const promise = async ({
 
       await traverseFields({
         id,
+        allowLocalizedFallback,
         blockData,
         blockFields,
         collection,
@@ -800,6 +807,7 @@ export const promise = async ({
     case 'tabs': {
       await traverseFields({
         id,
+        allowLocalizedFallback,
         blockData,
         blockFields,
         collection,

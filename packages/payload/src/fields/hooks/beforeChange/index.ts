@@ -10,6 +10,7 @@ import { recordNewDoc } from '../../baseFields/authorship/index.js'
 import { traverseFields } from './traverseFields.js'
 
 export type Args<T extends JsonObject> = {
+  allowLocalizedFallback?: boolean
   collection: null | SanitizedCollectionConfig
   context: RequestContext
   data: T
@@ -42,6 +43,7 @@ export type Args<T extends JsonObject> = {
 
 export const beforeChange = async <T extends JsonObject>({
   id,
+  allowLocalizedFallback,
   collection,
   context,
   data: incomingData,
@@ -67,6 +69,7 @@ export const beforeChange = async <T extends JsonObject>({
 
   await traverseFields({
     id,
+    allowLocalizedFallback,
     collection,
     context,
     data,
