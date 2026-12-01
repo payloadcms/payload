@@ -44,7 +44,9 @@ export function payloadNodeDevTasks({ payloadConfigPath }: { payloadConfigPath: 
           // wrangler's `getPlatformProxy()` resolves the local state from the working
           // directory, the Cloudflare plugin from the Vite root
           cwd: root,
-          env: { ...process.env, NODE_ENV: 'development' },
+          // Push to the local D1 the dev server uses, even if `PAYLOAD_CLOUDFLARE_REMOTE` is set in
+          // the shell or a `.env` file, which the CLI's dotenv loading doesn't override
+          env: { ...process.env, NODE_ENV: 'development', PAYLOAD_CLOUDFLARE_REMOTE: 'false' },
           stdio: 'inherit',
         }),
         'exit',
