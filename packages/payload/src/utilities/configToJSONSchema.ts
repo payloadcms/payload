@@ -9,6 +9,7 @@ import type { SanitizedConfig } from '../config/types.js'
 import type { FieldAffectingData, FlattenedField, Option } from '../fields/config/types.js'
 import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 
+import { InvalidConfiguration } from '../errors/InvalidConfiguration.js'
 import { MissingEditorProp } from '../errors/MissingEditorProp.js'
 import { fieldAffectsData, fieldIsVirtual } from '../fields/config/types.js'
 import { generateJobsJSONSchemas } from '../queues/config/generateJobsJSONSchemas.js'
@@ -443,10 +444,11 @@ export function fieldsToJSONSchema({
         return name
       }
       const inputName = `${name}Input`
-      interfaceNameDefinitions.set(inputName, withTitle(inputName))
+      claimInterfaceName(interfaceNameDefinitions, inputName, withTitle(inputName), name)
       return inputName
     }
-    interfaceNameDefinitions.set(name, withTitle(name))
+    claimInterfaceName(interfaceNameDefinitions, name, withTitle(name), name)
+    markExplicitInterfaceName(interfaceNameDefinitions, name)
     return name
   }
 
@@ -1443,13 +1445,81 @@ function generateAuthOperationSchemas(collections: SanitizedCollectionConfig[]):
 const hashBlockSchema = (schema: JSONSchema4): string =>
   createHash('sha256').update(JSON.stringify(schema)).digest('hex').slice(0, 8).toUpperCase()
 
+// Descriptions only become comments in the generated types, so they don't make two shapes differ.
+// Keys inside `properties` are field names, so a field named `description` is kept.
+const withoutDescriptions = (schema: unknown): unknown => {
+  if (Array.isArray(schema)) {
+    return schema.map(withoutDescriptions)
+  }
+  if (!schema || typeof schema !== 'object') {
+    return schema
+  }
+  const result: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === 'description') {
+      continue
+    }
+    result[key] =
+      key === 'properties' && value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.entries(value).map(([name, property]) => [name, withoutDescriptions(property)]),
+          )
+        : withoutDescriptions(value)
+  }
+  return result
+}
+
+const isSameShape = (a: JSONSchema4, b: JSONSchema4): boolean =>
+  JSON.stringify(withoutDescriptions(a)) === JSON.stringify(withoutDescriptions(b))
+
+const interfaceNameCollisionError = (interfaceName: string): InvalidConfiguration =>
+  new InvalidConfiguration(
+    `interfaceName "${interfaceName}" is used for different shapes, so one of them would get the wrong type. Give each one a unique interfaceName. See https://payloadcms.com/docs/typescript/generating-types#naming-collisions`,
+  )
+
+// Names chosen with `interfaceName`, per definitions map, so a collection or global whose
+// interface has the same name can be reported.
+const explicitInterfaceNames = new WeakMap<Map<string, JSONSchema4>, Set<string>>()
+
+const markExplicitInterfaceName = (
+  interfaceNameDefinitions: Map<string, JSONSchema4>,
+  name: string,
+): void => {
+  let names = explicitInterfaceNames.get(interfaceNameDefinitions)
+  if (!names) {
+    names = new Set()
+    explicitInterfaceNames.set(interfaceNameDefinitions, names)
+  }
+  names.add(name)
+}
+
+/**
+ * Registers a named-interface definition. Registering the same shape again keeps the first one,
+ * and registering a different shape under a taken name throws.
+ */
+const claimInterfaceName = (
+  interfaceNameDefinitions: Map<string, JSONSchema4>,
+  name: string,
+  schema: JSONSchema4,
+  interfaceName: string,
+): void => {
+  const existing = interfaceNameDefinitions.get(name)
+  if (!existing) {
+    interfaceNameDefinitions.set(name, schema)
+    return
+  }
+  if (!isSameShape(existing, schema)) {
+    throw interfaceNameCollisionError(interfaceName)
+  }
+}
+
 /**
  * Registers a block's schema as a top-level definition and returns its name.
  *
  * The name is the block's `interfaceName`, or a PascalCase form of its slug. If a different block
- * already uses that name - whether it was auto-generated or an explicit `interfaceName` - this one
- * gets a content-hash suffix (`Hero_3F2A1B0C`) so the two don't overwrite each other. Registering
- * the same block shape again reuses its name.
+ * already uses a slug-derived name, this one gets a content-hash suffix (`Hero_3F2A1B0C`) so the
+ * two don't overwrite each other. An explicit `interfaceName` is used as is, so a different shape
+ * under it throws instead. Registering the same block shape again reuses its name.
  *
  * The `input` variant adds an `Input` suffix (`HeroInput`) - unless the read-shaped def is already
  * registered with byte-identical content (a block with nothing that differs between input and
@@ -1473,6 +1543,10 @@ export function registerBlockInterface(
   const baseName = variant === 'input' ? `${rawName}Input` : rawName
   const existing = interfaceNameDefinitions.get(baseName)
 
+  if (block.interfaceName && variant === 'output') {
+    markExplicitInterfaceName(interfaceNameDefinitions, baseName)
+  }
+
   // The name is free - claim it.
   if (!existing) {
     interfaceNameDefinitions.set(baseName, blockSchema)
@@ -1484,6 +1558,13 @@ export function registerBlockInterface(
   // The same block shape is already registered under this name, so reuse it.
   if (hashBlockSchema(existing) === hash) {
     return baseName
+  }
+
+  if (block.interfaceName) {
+    if (isSameShape(existing, blockSchema)) {
+      return baseName
+    }
+    throw interfaceNameCollisionError(block.interfaceName)
   }
 
   // A different block already owns the name. Disambiguate this one with its hash.
@@ -1650,6 +1731,16 @@ export function configToJSONSchema(
         $ref: `#/$defs/${registerBlockInterface(block, blockSchema, interfaceNameDefinitions)}`,
       }
       ;(blocksDefinition.required as string[]).push(block.slug)
+    }
+  }
+
+  const explicitNames = explicitInterfaceNames.get(interfaceNameDefinitions)
+  for (const { type, entity } of entities) {
+    const entityInterfaceName = entityDefinitions[entity.slug]?.title
+    if (entityInterfaceName && explicitNames?.has(entityInterfaceName)) {
+      throw new InvalidConfiguration(
+        `interfaceName "${entityInterfaceName}" is also the interface name of the "${entity.slug}" ${type}, so one of them would be renamed. Give the field a different interfaceName. See https://payloadcms.com/docs/typescript/generating-types#naming-collisions`,
+      )
     }
   }
 

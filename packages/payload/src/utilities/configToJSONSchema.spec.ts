@@ -710,8 +710,7 @@ describe('configToJSONSchema', () => {
     expect(schema?.$defs?.SharedBlock).toStrictEqual(expectedBlockSchema)
   })
 
-  it('content-hashes a colliding explicit interfaceName instead of overwriting it', () => {
-    // Two different blocks both set `interfaceName: 'Hero'` - each must keep its own definition.
+  it('throws when two different blocks set the same interfaceName', () => {
     const config: Config = {
       collections: [
         {
@@ -740,20 +739,90 @@ describe('configToJSONSchema', () => {
       ],
     } as unknown as Config
 
-    const sanitizedConfig = sanitizeConfig(config)
-    const { jsonSchema } = configToJSONSchema(sanitizedConfig, 'text')
-    const defs = jsonSchema.$defs!
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow('interfaceName "Hero"')
+  })
 
-    // Each differently-shaped block keeps its own interface (one clean, one hash-suffixed).
-    const heroNames = Object.keys(defs).filter((k) => /^Hero(_[0-9A-F]{8})?$/.test(k))
-    expect(heroNames).toHaveLength(2)
+  it('throws when two fields set the same interfaceName with different fields', () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'meta',
+              type: 'group',
+              interfaceName: 'SharedMeta',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+        {
+          slug: 'pages',
+          fields: [
+            {
+              name: 'meta',
+              type: 'group',
+              interfaceName: 'SharedMeta',
+              fields: [{ name: 'count', type: 'number' }],
+            },
+          ],
+        },
+      ],
+    }
 
-    // ...and they carry distinct field shapes (not a silent overwrite).
-    const shapeOf = (name: string): string =>
-      Object.keys((defs[name] as { properties: Record<string, unknown> }).properties)
-        .sort()
-        .join(',')
-    expect(shapeOf(heroNames[0]!)).not.toBe(shapeOf(heroNames[1]!))
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "SharedMeta"',
+    )
+  })
+
+  it('shares one definition for fields with the same interfaceName that only differ in descriptions', () => {
+    const metaGroup = (description?: string) => ({
+      name: 'meta',
+      type: 'group' as const,
+      interfaceName: 'SharedMeta',
+      fields: [{ name: 'title', type: 'text' as const, admin: { description } }],
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'posts', fields: [metaGroup('Shown in search results')] },
+        { slug: 'pages', fields: [metaGroup()] },
+      ],
+    }
+
+    const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
+
+    expect((jsonSchema.$defs?.SharedMeta as JSONSchema4).properties!.title!.description).toBe(
+      'Shown in search results',
+    )
+    for (const slug of ['posts', 'pages']) {
+      expect((jsonSchema.$defs?.[slug] as JSONSchema4).properties!.meta).toStrictEqual({
+        $ref: '#/$defs/SharedMeta',
+      })
+    }
+  })
+
+  it("throws when an interfaceName matches a collection's interface name", () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'meta', fields: [{ name: 'title', type: 'text' }] },
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'Meta',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow('interfaceName "Meta"')
   })
 
   it('reuses one definition when the same block is registered more than once', () => {
