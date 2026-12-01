@@ -45,6 +45,8 @@ export const updateOne: UpdateOne = async function updateOne(
   const $addToSet: Record<string, { $each: any[] } | any> = {}
   const $pull: Record<string, { $in: any[] } | any> = {}
 
+  const updatedAtWasProvided = typeof data.updatedAt !== 'undefined'
+
   transform({
     $addToSet,
     $inc,
@@ -70,19 +72,25 @@ export const updateOne: UpdateOne = async function updateOne(
   if (Object.keys($pull).length) {
     updateOps.$pull = $pull
   }
-  // Raw operators can write createdAt too (e.g. `$set: { createdAt }`), and MongoDB rejects
-  // an update that writes the same path twice
-  const writesCreatedAt =
-    typeof data.createdAt !== 'undefined' ||
-    Object.entries(data).some(
-      ([key, value]) =>
-        key.startsWith('$') && typeof value === 'object' && value !== null && 'createdAt' in value,
-    )
 
   // Mongoose timestamps are disabled below, so an upsert that inserts would get no createdAt.
   // $setOnInsert only applies on insert, so a matched document keeps its createdAt.
-  if (optionsArgs.upsert && collectionConfig.timestamps !== false && !writesCreatedAt) {
-    updateOps.$setOnInsert = { createdAt: new Date().toISOString() }
+  if (collectionConfig.timestamps !== false && optionsArgs.upsert) {
+    const dataHasCreatedAt =
+      typeof data.createdAt !== 'undefined' ||
+      Object.entries(data).some(
+        ([key, value]) =>
+          key.startsWith('$') &&
+          typeof value === 'object' &&
+          value !== null &&
+          'createdAt' in value,
+      )
+
+    if (!dataHasCreatedAt) {
+      updateOps.$setOnInsert = {
+        createdAt: updatedAtWasProvided ? new Date().toISOString() : data.updatedAt,
+      }
+    }
   }
   if (Object.keys(updateOps).length) {
     // Raw operators passed in data (e.g. `$inc`, `$unset`) must stay at the top level,
