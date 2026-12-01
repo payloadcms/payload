@@ -914,6 +914,69 @@ describe('configToJSONSchema', () => {
     )
   })
 
+  it('throws when json fields with the same interfaceName have const arrays in a different order', () => {
+    const jsonField = (value: string[]) => ({
+      name: 'settings',
+      type: 'json' as const,
+      interfaceName: 'SharedSettings',
+      jsonSchema: { fileMatch: ['a://b'], schema: { const: value }, uri: 'a://b' },
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'posts', fields: [jsonField(['a', 'b'])] },
+        { slug: 'pages', fields: [jsonField(['b', 'a'])] },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "SharedSettings"',
+    )
+  })
+
+  it('throws when an interfaceName matches the select interface of another one', () => {
+    const group = (interfaceName: string) => ({
+      name: interfaceName,
+      type: 'group' as const,
+      interfaceName,
+      fields: [{ name: 'title', type: 'text' as const }],
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [{ slug: 'posts', fields: [group('Meta_select'), group('Meta')] }],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "Meta_select"',
+    )
+  })
+
+  it("throws when an interfaceName matches a job task's interface name", () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'TaskSendEmail',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+      ],
+      jobs: {
+        tasks: [{ slug: 'sendEmail', handler: () => ({ output: {} }), inputSchema: [] }],
+      },
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "TaskSendEmail"',
+    )
+  })
+
   it("throws when an interfaceName matches a collection's input interface name", () => {
     // @ts-expect-error partial config
     const config: Config = {

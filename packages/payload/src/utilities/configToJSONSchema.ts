@@ -1185,6 +1185,7 @@ export function fieldsToSelectJSONSchema({
         if (field.interfaceName) {
           const definition = `${field.interfaceName}_select`
           interfaceNameDefinitions.set(definition, fieldSchema)
+          markSelectInterfaceName(interfaceNameDefinitions, definition)
 
           fieldSchema = {
             $ref: `#/$defs/${definition}`,
@@ -1224,6 +1225,7 @@ export function fieldsToSelectJSONSchema({
           if (block.interfaceName) {
             const definition = `${block.interfaceName}_select`
             interfaceNameDefinitions.set(definition, blockSchema)
+            markSelectInterfaceName(interfaceNameDefinitions, definition)
             blockSchema = {
               $ref: `#/$defs/${definition}`,
             }
@@ -1465,8 +1467,10 @@ const toShape = (schema: unknown, isProperties = false): unknown => {
       result[key] = toShape(value)
     } else if (key === 'description') {
       continue
-    } else if (key === 'const' || key === 'enum') {
-      result[key] = Array.isArray(value) ? value.map((item) => JSON.stringify(item)).sort() : value
+    } else if (key === 'const') {
+      result[key] = value
+    } else if (key === 'enum' && Array.isArray(value)) {
+      result[key] = value.map((item) => JSON.stringify(item)).sort()
     } else if (unorderedArrayKeys.has(key) && Array.isArray(value)) {
       result[key] = value.map((item) => JSON.stringify(toShape(item))).sort()
     } else {
@@ -1484,21 +1488,33 @@ const interfaceNameCollisionError = (interfaceName: string): InvalidConfiguratio
     `interfaceName "${interfaceName}" is used for different shapes, so one of them would get the wrong type. Give each one a unique interfaceName. See https://payloadcms.com/docs/typescript/generating-types#naming-collisions`,
   )
 
-// Names chosen with `interfaceName`, per definitions map, so a collection or global whose
-// interface has the same name can be reported.
+// Names chosen with `interfaceName`, and the `_select` names generated from them, per definitions
+// map, so a generated type with the same name as an explicit one can be reported.
 const explicitInterfaceNames = new WeakMap<Map<string, JSONSchema4>, Set<string>>()
+const selectInterfaceNames = new WeakMap<Map<string, JSONSchema4>, Set<string>>()
+
+const addInterfaceName = (
+  namesByDefinitions: WeakMap<Map<string, JSONSchema4>, Set<string>>,
+  interfaceNameDefinitions: Map<string, JSONSchema4>,
+  name: string,
+): void => {
+  let names = namesByDefinitions.get(interfaceNameDefinitions)
+  if (!names) {
+    names = new Set()
+    namesByDefinitions.set(interfaceNameDefinitions, names)
+  }
+  names.add(name)
+}
 
 const markExplicitInterfaceName = (
   interfaceNameDefinitions: Map<string, JSONSchema4>,
   name: string,
-): void => {
-  let names = explicitInterfaceNames.get(interfaceNameDefinitions)
-  if (!names) {
-    names = new Set()
-    explicitInterfaceNames.set(interfaceNameDefinitions, names)
-  }
-  names.add(name)
-}
+): void => addInterfaceName(explicitInterfaceNames, interfaceNameDefinitions, name)
+
+const markSelectInterfaceName = (
+  interfaceNameDefinitions: Map<string, JSONSchema4>,
+  name: string,
+): void => addInterfaceName(selectInterfaceNames, interfaceNameDefinitions, name)
 
 /**
  * Registers a named-interface definition. Registering the same shape again keeps the first one,
@@ -1765,6 +1781,8 @@ export function configToJSONSchema(
     ...Object.keys(entityDefinitions),
     ...Object.keys(widgetSchemas.definitions),
     ...Object.keys(authOperationDefinitions),
+    ...(jobsSchemas.definitions?.keys() ?? []),
+    ...(selectInterfaceNames.get(interfaceNameDefinitions) ?? []),
     ...[...typeStringDefinitions].flatMap((source) =>
       [...source.matchAll(/^export (?:interface|type) ([\w$]+)/gm)].map(([, name]) => name),
     ),
