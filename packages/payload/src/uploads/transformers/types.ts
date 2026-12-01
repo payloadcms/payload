@@ -98,7 +98,11 @@ export type TransformFileArgs<TOptions = unknown> = {
    * `originalDoc`: on an update, it already includes the incoming data.
    */
   originalDoc: Readonly<Document>
-  /** The retained original file, before any transformer changed it. */
+  /**
+   * The retained original file, before any transformer changed it. In a run on a variant that a
+   * `transformVariant` hook made, this is still the upload's original, not the variant: for the
+   * PNG poster of a video, it is the video.
+   */
   originalSource: FileSource
   req: PayloadRequest
   /** The current pipeline file: the upload, or the file that the previous stage returned. */
