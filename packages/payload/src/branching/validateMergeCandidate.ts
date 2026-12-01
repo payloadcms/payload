@@ -9,7 +9,11 @@ import { afterRead } from '../fields/hooks/afterRead/index.js'
 import { createPayloadRequest } from '../utilities/createPayloadRequest.js'
 import { deepCopyObjectSimple } from '../utilities/deepCopyObject.js'
 import { getTopLevelFieldNames } from '../utilities/getTopLevelFieldNames.js'
-import { hasDraftsEnabled, hasDraftValidationEnabled } from '../utilities/getVersionsConfig.js'
+import {
+  hasDraftsEnabled,
+  hasDraftValidationEnabled,
+  hasLocalizeStatusEnabled,
+} from '../utilities/getVersionsConfig.js'
 import { runValidationLifecycle } from '../utilities/runValidationLifecycle.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
 import { getLatestGlobalVersion } from '../versions/getLatestGlobalVersion.js'
@@ -18,8 +22,8 @@ import { branchField, MAIN_BRANCH } from './types.js'
 import { createBranchMergeValidationRequest } from './validation.js'
 
 /**
- * Validates one executable locale against current main. Prepared values are discarded; writes
- * rerun their own hooks. This deliberately does not simulate other changes selected for merge.
+ * Runs native validation for one locale using its prepared merge source.
+ * Prepared values are discarded; writes rerun their own hooks. Other selected changes are not simulated.
  */
 export const validateMergeCandidate = async ({
   candidate,
@@ -104,9 +108,18 @@ export const validateMergeCandidate = async ({
           req: validationReq,
           showHiddenFields: true,
         })
+  const localeStatus = candidate.data?._status
+  const defaultLocale = payload.config.localization
+    ? payload.config.localization.defaultLocale
+    : undefined
+  // A missing status in a secondary locale represents an untranslated draft.
+  const isUntranslatedLocale =
+    localeStatus == null && defaultLocale !== undefined && validationReq.locale !== defaultLocale
+  const isDraftLocale =
+    hasLocalizeStatusEnabled(entity) && (localeStatus === 'draft' || isUntranslatedLocale)
   const shouldSkipValidation = Boolean(
-    candidate.draft &&
-    candidate.data?._status !== 'published' &&
+    (candidate.draft || isDraftLocale) &&
+    localeStatus !== 'published' &&
     hasDraftsEnabled(entity) &&
     !hasDraftValidationEnabled(entity),
   )
@@ -155,6 +168,10 @@ export const validateMergeCandidate = async ({
               collection,
               data: { ...data, [branchField]: MAIN_BRANCH },
               dataWithLocales: { ...dataWithLocales, [branchField]: MAIN_BRANCH },
+              localesToValidate:
+                hasLocalizeStatusEnabled(collection) && validationReq.locale
+                  ? [validationReq.locale]
+                  : undefined,
               req: validationReq,
             })
         : undefined,

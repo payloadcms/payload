@@ -163,7 +163,9 @@ export type BranchingConfig = {
   }
   /**
    * Replaces the default best-effort pre-merge content validation policy. The default runs
-   * native validation hooks with operation `validate` and ordinary-save draft/locale rules.
+   * native validation hooks with operation `validate`. Localized publication status is checked
+   * per locale, including on branch creates; draft and untranslated locales follow the entity's
+   * draft-validation policy.
    * Uniqueness checks inspect current main; they neither defer selected deletes nor simulate
    * conflicts between selected candidates. Prepared hook transformations are discarded.
    * Target-write access remains mandatory independently of this callback. Ordinary write

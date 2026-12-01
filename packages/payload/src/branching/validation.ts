@@ -5,6 +5,7 @@ import type { MergeValidationSources } from './mergeValidationSources.js'
 
 import { fieldIsVirtual, tabHasName } from '../fields/config/types.js'
 import { cloneValidationRequest } from '../utilities/cloneValidationRequest.js'
+import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
 import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import {
   getGlobalMergeLocales,
@@ -27,6 +28,7 @@ export type BranchMergeValidationCandidate = {
   collectionSlug?: string
   data?: Record<string, unknown>
   docID?: number | string
+  /** Draft-save intent for the write; each locale can have its own publication status. */
   draft: boolean
   entityType: 'collection' | 'global'
   globalSlug?: string
@@ -112,6 +114,10 @@ export const prepareBranchMergeValidationCandidates = async ({
         continue
       }
 
+      const validationLocales =
+        write.operation === 'create' && localization && !hasLocalizeStatusEnabled(collectionConfig)
+          ? locales?.filter((locale) => locale === localization.defaultLocale)
+          : locales
       const baseCandidate = {
         changeID: resolved.change.id as number | string,
         collectionSlug: resolved.collectionSlug,
@@ -123,13 +129,12 @@ export const prepareBranchMergeValidationCandidates = async ({
 
       if (write.operation === 'create') {
         // Execution updates the stored branch row and exposes that row through afterRead.
-        candidateSources.set(
-          getMergeValidationSourceKey({
-            ...baseCandidate,
-            locale: locales?.length && localization ? localization.defaultLocale : undefined,
-          }),
-          { ...write.data, id: resolved.shadow?.id ?? resolved.docID },
-        )
+        for (const locale of validationLocales?.length ? validationLocales : [undefined]) {
+          candidateSources.set(getMergeValidationSourceKey({ ...baseCandidate, locale }), {
+            ...write.data,
+            id: resolved.shadow?.id ?? resolved.docID,
+          })
+        }
       }
 
       if (write.trashState === 'apply') {
@@ -137,7 +142,7 @@ export const prepareBranchMergeValidationCandidates = async ({
         continue
       }
 
-      if (write.operation === 'delete' || !locales?.length) {
+      if (write.operation === 'delete' || !validationLocales?.length) {
         candidates.push({
           ...baseCandidate,
           data:
@@ -152,13 +157,7 @@ export const prepareBranchMergeValidationCandidates = async ({
         continue
       }
 
-      for (const locale of locales) {
-        // Promotion runs the create lifecycle once, in the default locale. Other stored
-        // translations move with that row; they are not independent create operations.
-        if (write.operation === 'create' && localization && locale !== localization.defaultLocale) {
-          continue
-        }
-
+      for (const locale of validationLocales) {
         const data = await readLocalizedBranchWrite({
           branch: resolved.change.branch as string,
           collectionSlug: resolved.collectionSlug,
@@ -226,7 +225,7 @@ export const prepareBranchMergeValidationCandidates = async ({
   return attachMergeValidationSources({ candidates, sources: candidateSources })
 }
 
-/** Checks prepared content when the corresponding target write validates it. */
+/** Checks every locale's prepared content under its draft-validation policy. */
 export const defaultBranchMergeValidation: BranchMergeValidate = async ({ candidates, req }) => {
   const errors: BranchMergeValidationError[] = []
 
