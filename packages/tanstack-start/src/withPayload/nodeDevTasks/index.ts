@@ -96,8 +96,17 @@ export function payloadNodeDevTasks({ payloadConfigPath }: { payloadConfigPath: 
         void rerun()
 
         // Registered before the Cloudflare plugin's middleware, which runs the Worker
-        server.middlewares.use((_req, _res, next) => {
-          void current.then(() => next())
+        server.middlewares.use(async (_req, _res, next) => {
+          // A config change can queue another run while this request waits, so wait until none is left
+          for (let run = current; ; run = current) {
+            await run
+
+            if (run === current) {
+              break
+            }
+          }
+
+          next()
         })
       },
     },
