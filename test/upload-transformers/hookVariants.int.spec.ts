@@ -12,6 +12,7 @@ import {
   recordedImageStageOptions,
   recordedPosterOptions,
   recordedPosterSignals,
+  recordedSquarePosterFocalPoints,
   recordedSvgThumbnailReads,
   recordedVideoOnlyStageFileTypes,
   resetHookVariantRecords,
@@ -587,7 +588,7 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     expect(current.variants?.thumbnail).toMatchObject({ filename: null })
   })
 
-  test('should make the variant again when a focal point that the hook owner lists changes', async ({
+  test('should make a variant again when a focal point that it uses changes', async ({
     payload,
   }) => {
     const created = await payload.create({
@@ -597,7 +598,7 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
       overrideAccess: true,
     })
 
-    expect(readStoredText(created.variants?.thumbnail?.filename)).toContain(
+    expect(readStoredText(created.variants?.square?.filename)).toContain(
       toFocalPointMarker({ x: 50, y: 50 }),
     )
 
@@ -608,14 +609,50 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
       overrideAccess: true,
     })
 
-    expect(recordedPosterOptions).toHaveLength(2)
+    expect(recordedSquarePosterFocalPoints).toEqual([
+      { x: 50, y: 50 },
+      { x: 20, y: 30 },
+    ])
     expect(updated.original?.filename).toBe(created.original?.filename)
-    expect(readStoredText(updated.variants?.thumbnail?.filename)).toContain(
+    expect(readStoredText(updated.variants?.square?.filename)).toContain(
       toFocalPointMarker({ x: 20, y: 30 }),
     )
   })
 
-  test('should keep the variant when a focal point changes and the hook owner lists no keys', async ({
+  test('should keep the stored variant when only a key that it does not use changes', async ({
+    payload,
+    restClient,
+  }) => {
+    const created = await payload.create({
+      collection: versionedHookVariantMediaSlug,
+      data: { posterBehaviour: 'focal-point' },
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    const cropped = await restClient.PATCH(`/${versionedHookVariantMediaSlug}/${created.id}`, {
+      body: JSON.stringify({}),
+      query: { uploadEdits: { crop: { height: 50, unit: '%', width: 50, x: 0, y: 0 } } },
+    })
+
+    expect(cropped.status).toBe(200)
+
+    const current = await payload.findByID({
+      id: created.id,
+      collection: versionedHookVariantMediaSlug,
+      overrideAccess: true,
+    })
+
+    // The crop rebuilds the file, so `thumbnail`, which declares no keys, is made again.
+    expect(recordedPosterOptions).toHaveLength(2)
+    expect(recordedSquarePosterFocalPoints).toHaveLength(1)
+    expect(current.variants?.square).toEqual(created.variants?.square)
+    expect(
+      fs.existsSync(path.resolve(mediaDir, current.variants?.square?.filename as string)),
+    ).toBe(true)
+  })
+
+  test('should keep a variant that declares no keys when a focal point changes', async ({
     payload,
   }) => {
     const created = await payload.create({

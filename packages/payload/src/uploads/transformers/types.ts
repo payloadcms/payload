@@ -62,15 +62,9 @@ export type CanTransformResult<TOptions = unknown> =
   | {
       canTransform: true
       /**
-       * The saved `_transforms` keys this transformer uses, for example `['crop']`. A stage
-       * (`transformFile` or `handleRequest`) claims them: it applies them, and only one stage can
-       * claim a key.
-       *
-       * @experimental At upload, a transformer with `transformVariant` and no `transformFile` lists
-       * the keys its variants use. A change to one of them makes all of this transformer's
-       * variants again, also for `focalPoint` or a custom key, which do not change the main file.
-       * This is not a claim: another transformer can list or claim the same key, and a key that
-       * changes the file still needs a stage that applies it.
+       * The `_transforms` keys this stage applies, for example `['crop']`. A transformer with only
+       * `transformVariant` is not a stage, so its keys are ignored. To say which keys a variant is
+       * built from, set `usesTransformKeys` on the variant in `registerUploadVariants`.
        */
       handledTransformKeys?: string[]
       /**
@@ -126,9 +120,9 @@ export type TransformVariantArgs<TOptions = unknown> = {
   collectionSlug: string
   /**
    * Read-only. The crop and focal point are in `doc._transforms`. The later stages that run on the
-   * variant get the same read-only `doc`. A change to `focalPoint` or a custom key calls this hook
-   * again only when this transformer lists the key in the `handledTransformKeys` of its
-   * `canTransform` result.
+   * variant get the same read-only `doc`. A change to `focalPoint` or a custom key alone rebuilds
+   * the file only when a stage claims the key or a variant lists it in its `usesTransformKeys`. A
+   * variant that lists its keys is kept as stored when a rebuild changes none of them.
    */
   doc: Readonly<Document>
   /** The options from this transformer's `canTransform` result, or `undefined`. */

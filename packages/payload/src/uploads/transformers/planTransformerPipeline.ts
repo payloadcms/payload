@@ -95,11 +95,7 @@ export function getCandidateTransformers({
 
 type TransformerCapability = 'handleRequest' | 'transformFile'
 
-/**
- * The `handledTransformKeys` of a `canTransform` result, or `[]`. Fails with a contract error that
- * names the transformer when the value is not an array of non-empty strings.
- */
-export function getHandledTransformKeys({
+function getHandledTransformKeys({
   result,
   transformer,
 }: {

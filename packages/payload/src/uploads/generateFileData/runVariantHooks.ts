@@ -10,19 +10,21 @@ import { planVariantStages } from '../transformState/planUpload.js'
 
 /**
  * Makes one hook owner's stored variants. Core calls the owner's `transformVariant` once for each
- * variant it owns, then runs the later stages on each result. The later stages are planned from
- * the variant file's own MIME type, so an image stage runs on the image poster of a video. A
- * skipped variant has no file, so it is saved as null, as a Sharp size that is too small to make is.
+ * variant in `variantNames`, then runs the later stages on each result. The later stages are
+ * planned from the variant file's own MIME type, so an image stage runs on the image poster of a
+ * video. A skipped variant has no file, so it is saved as null, as a Sharp size that is too small
+ * to make is.
  */
 export async function runVariantHooks({
   collectionSlug,
   doc,
-  hookOwner: { options, owner, transformer: ownerTransformer },
+  hookOwner: { options, transformer: ownerTransformer },
   mainFile,
   originalFile,
   pipelineOriginalDoc,
   req,
   signal,
+  variantNames,
 }: {
   collectionSlug: string
   /** A read-only copy of the main file's result, shared by every variant. */
@@ -34,10 +36,12 @@ export async function runVariantHooks({
   pipelineOriginalDoc: Readonly<Document>
   req: PayloadRequest
   signal: AbortSignal
+  /** The owner's variants to make. The variants that the rebuild keeps as stored are left out. */
+  variantNames: string[]
 }): Promise<UploadTransformation[]> {
   const results: UploadTransformation[] = []
 
-  for (const variantName of owner.variantNames) {
+  for (const variantName of variantNames) {
     const fieldPath = `variants.${variantName}` as const
     const result = getValidVariantResult({
       result: await ownerTransformer.transformVariant({

@@ -13,6 +13,8 @@ import {
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
+type FocalPoint = { x: number; y: number }
+
 /** The MIME type of each file the image-only recording stage saw, in order. */
 export const recordedImageStageFileTypes: string[] = []
 
@@ -27,6 +29,9 @@ export const recordedPosterOptions: unknown[] = []
 
 /** The `signal` each `poster` hook call got, in order. */
 export const recordedPosterSignals: AbortSignal[] = []
+
+/** The focal point each `square-poster` hook call read from `doc._transforms`, in order. */
+export const recordedSquarePosterFocalPoints: FocalPoint[] = []
 
 /** What each `svg-thumbnail` hook call read from `source` and from `originalSource`, in order. */
 export const recordedSvgThumbnailReads: { originalSource: string; source: string }[] = []
@@ -49,6 +54,7 @@ export const resetHookVariantRecords = (): void => {
   recordedVideoOnlyStageFileTypes.length = 0
   recordedPosterOptions.length = 0
   recordedPosterSignals.length = 0
+  recordedSquarePosterFocalPoints.length = 0
   recordedSvgThumbnailReads.length = 0
   stageOwnerCanTransformCalls.count = 0
   noLocalStorageStoredFiles.clear()
@@ -58,8 +64,6 @@ const readFixturePng = async () =>
   new File([await fs.readFile(path.resolve(dirname, 'image.png'))], 'frame.png', {
     type: 'image/png',
   })
-
-type FocalPoint = { x: number; y: number }
 
 /** The text that `readFocalPointPng` adds to the end of the PNG for a focal point. */
 export const toFocalPointMarker = ({ x, y }: FocalPoint): string => `focal-point:${x},${y}`
@@ -112,24 +116,13 @@ const posterVariants = { variants: [{ name: 'thumbnail' }] }
  * Makes `thumbnail` for videos. `posterBehaviour` on the document picks the result, so one
  * fixture covers ineligible, complete, skip and throw, a PNG with no size, a PDF, an SVG with
  * and without an extension in its name, an SVG that starts with an XML declaration, and a result
- * with no file. With `focal-point`, the
- * transformer lists `focalPoint` as a key its variant uses, and adds the saved focal point to the
- * end of the PNG, as a smart crop would use it.
+ * with no file. `thumbnail` declares no `usesTransformKeys`.
  */
 export const posterTransformer: UploadTransformer = {
   slug: 'poster',
   mimeTypes: ['video/mp4'],
-  canTransform: ({ doc }) => {
-    if (doc.posterBehaviour === 'ineligible') {
-      return false
-    }
-
-    return {
-      canTransform: true,
-      ...(doc.posterBehaviour === 'focal-point' ? { handledTransformKeys: ['focalPoint'] } : {}),
-      options: { frame: 1 },
-    }
-  },
+  canTransform: ({ doc }) =>
+    doc.posterBehaviour === 'ineligible' ? false : { canTransform: true, options: { frame: 1 } },
   init: (config) =>
     registerUploadVariants({
       collections: {
@@ -174,17 +167,6 @@ export const posterTransformer: UploadTransformer = {
       return { file: await readFixtureSvg({ name: 'frame' }), status: 'complete' }
     }
 
-    if (doc.posterBehaviour === 'focal-point') {
-      const focalPoint: FocalPoint = doc._transforms?.focalPoint ?? { x: 50, y: 50 }
-
-      return {
-        file: await readFocalPointPng({ focalPoint }),
-        height: 1600,
-        status: 'complete',
-        width: 1600,
-      }
-    }
-
     if (doc.posterBehaviour === 'no-file') {
       // @ts-expect-error -- a hook written in JavaScript can break the contract, so core checks it.
       const resultWithNoFile: TransformVariantResult = { status: 'complete' }
@@ -193,6 +175,39 @@ export const posterTransformer: UploadTransformer = {
     }
 
     return { file: await readFixturePng(), height: 1600, status: 'complete', width: 1600 }
+  },
+}
+
+/**
+ * Makes `square` for videos on the versioned collection when the document sets `posterBehaviour:
+ * 'focal-point'`. `square` declares that it uses only `focalPoint`, and the hook adds the saved
+ * focal point to the end of the PNG, as a smart crop would use it.
+ */
+export const squarePosterTransformer: UploadTransformer = {
+  slug: 'square-poster',
+  mimeTypes: ['video/mp4'],
+  canTransform: ({ doc }) => doc.posterBehaviour === 'focal-point',
+  init: (config) =>
+    registerUploadVariants({
+      collections: {
+        [versionedHookVariantMediaSlug]: {
+          variants: [{ name: 'square', usesTransformKeys: ['focalPoint'] }],
+        },
+      },
+      config,
+      transformerSlug: 'square-poster',
+    }),
+  transformVariant: async ({ doc }) => {
+    const focalPoint: FocalPoint = doc._transforms?.focalPoint ?? { x: 50, y: 50 }
+
+    recordedSquarePosterFocalPoints.push(focalPoint)
+
+    return {
+      file: await readFocalPointPng({ focalPoint }),
+      height: 1600,
+      status: 'complete',
+      width: 1600,
+    }
   },
 }
 

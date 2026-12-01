@@ -25,6 +25,8 @@ export type UploadTransformerOutput = {
   bridgeTransformer?: UploadTransformer
   /** The owners whose `transformVariant` made this upload's variants. */
   hookOwnerSlugs: string[]
+  /** The hook variants whose stored entries stay. Their hooks did not run. */
+  keptVariantNames: string[]
   /** The incoming file, as the stages received it. */
   originalFile: File
   /** The sizes that the upload bridge built. */
@@ -38,7 +40,7 @@ export type UploadTransformerOutput = {
 /**
  * Runs the upload stages on the incoming file. With an upload bridge, the bridge drives the stages
  * once for the main file and once for each size. Otherwise the stages run once for the main file,
- * and each planned hook owner makes its variants.
+ * and each planned hook owner makes its variants, except the ones that the plan keeps as stored.
  *
  * The stages can change `pipelineDoc._transforms`. Only the main task's changes are kept: size
  * tasks share a read-only copy of the main task's result.
@@ -50,7 +52,15 @@ export async function runUploadTransformers({
   pipelineDoc,
   pipelineOriginalDoc,
   req,
-  stages: { bridgeTransformer, claimsOfStagesThatRun, hookOwners, pipeline, plan, stagesThatRun },
+  stages: {
+    bridgeTransformer,
+    claimsOfStagesThatRun,
+    hookOwners,
+    keptVariantNames: plannedKeptVariantNames,
+    pipeline,
+    plan,
+    stagesThatRun,
+  },
 }: {
   collectionSlug: string
   /** The pixel size of a crop that the request sent, for the upload bridge. */
@@ -65,6 +75,7 @@ export async function runUploadTransformers({
     | 'bridgeTransformer'
     | 'claimsOfStagesThatRun'
     | 'hookOwners'
+    | 'keptVariantNames'
     | 'pipeline'
     | 'plan'
     | 'stagesThatRun'
@@ -75,6 +86,7 @@ export async function runUploadTransformers({
   let bridgeDimensions: UploadTransformerOutput['bridgeDimensions']
   let sizeResults: UploadTransformation[] = []
   let hookOwnerSlugs: string[] = []
+  let keptVariantNames: string[] = []
 
   // Hook owners do not run on the bridge path until Sharp moves onto the hook.
   if (bridgeTransformer) {
@@ -148,11 +160,15 @@ export async function runUploadTransformers({
             pipelineOriginalDoc,
             req,
             signal,
+            variantNames: hookOwner.owner.variantNames.filter(
+              (variantName) => !plannedKeptVariantNames.includes(variantName),
+            ),
           })),
         )
       }
 
       hookOwnerSlugs = hookOwners.map(({ owner }) => owner.slug)
+      keptVariantNames = plannedKeptVariantNames
     }
   }
 
@@ -164,6 +180,7 @@ export async function runUploadTransformers({
     bridgeDimensions,
     bridgeTransformer,
     hookOwnerSlugs,
+    keptVariantNames,
     originalFile,
     sizeResults,
     transformedMainFile: mainFile !== originalFile ? mainFile : undefined,

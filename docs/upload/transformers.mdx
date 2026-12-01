@@ -526,7 +526,7 @@ How the hook runs:
 
 - The transformer takes part in an upload only when its `canTransform` passes. A transformer with no `canTransform` always passes. Payload calls `canTransform` when it plans the upload, and passes the `options` from the last call to every `transformVariant` call. Payload can plan an upload again, for example when a client upload that it downloads has a different MIME type, so `canTransform` can run more than once for one upload.
 - The hook runs even when no `transformFile` stage matches the file. A transformer can have only `transformVariant`. When `sharpTransformer` processes the upload, no `transformVariant` owner runs for it, whichever transformer owns the variants.
-- `source` is the main file after the pipeline. `originalSource` is the retained original. Read the saved crop and focal point from `doc._transforms`. A change to `focalPoint` or a custom key calls the hook again only when your transformer lists the key in `handledTransformKeys`. See [Using saved keys in variants](#using-saved-keys-in-variants).
+- `source` is the main file after the pipeline. `originalSource` is the retained original. Read the saved crop and focal point from `doc._transforms`. A change to `focalPoint` or a custom key alone calls the hook again only when a stage claims the key or the variant lists it in `usesTransformKeys`. See [Using saved keys in variants](#using-saved-keys-in-variants).
 - After the hook returns a file, Payload plans the `transformFile` stages for the returned file's type, and runs them on that file. A stage runs when its `mimeTypes` match that type and its `canTransform`, called with that type, passes. It gets the `options` from that call. For example, a stage for `image/*` runs on the JPEG poster of a video. The variant's owner and `sharpTransformer` do not run on the variant. Set `type` on the `File` you return. In these runs, `source` is the variant, but `originalSource` is still the upload's original, for example the MP4 for the JPEG poster of a video.
 - Build the variant from `originalSource`, so that each later stage is applied to it once, as for Sharp's sizes. The stages already ran on `source`. A variant built from `source` gets those stages again when its type matches them. For example, an `image/*` watermark stage is applied twice to a variant of an image upload, and a `*/*` stage is applied twice to every variant.
 - `doc` is read-only, and the later stages that run on the variant get the same read-only `doc`. A stage that changes `doc._transforms` in a variant run throws a `TypeError`, and the upload fails. Change `doc` only in the main-file run.
@@ -575,23 +575,34 @@ const posterTransformer: UploadTransformer = {
 
 ### Using saved keys in variants
 
-A change to `focalPoint` or to a custom key does not change the main file, so Payload keeps the stored variants, unless a stage claims the key or a transformer lists it. A transformer with `transformVariant` and no `transformFile` lists the keys its variants use in the `handledTransformKeys` of its `canTransform` result. When one of these keys changes, Payload makes all of this transformer's variants again.
+<Banner type="warning">
+  `usesTransformKeys` is experimental. It can change in a minor release.
+</Banner>
 
-This is not a claim, as for a [stage](#applying-saved-_transforms-keys). Two transformers can list the same key, and a stage can also claim it. A listed key does not count as applied: a built-in key that changes the file, such as `crop`, still needs a stage that claims it.
+By default, Payload makes a hook variant again each time it rebuilds the file, and a change to `focalPoint` or to a custom key does not rebuild the file unless a stage claims the key. To change this for a variant, list the saved `_transforms` keys that it is built from in `usesTransformKeys` when you register it:
 
-This example makes a square poster for a video, cropped around the saved focal point. When an editor moves the focal point, Payload calls the hook again:
+- A change to a listed key rebuilds the file, also for `focalPoint` or a custom key, which do not change the main file.
+- When an update with no new file rebuilds the file from its retained original, and none of the listed keys changed, Payload keeps the stored variant. It keeps the same file name and entry, and does not call the hook for it. For example, a variant that lists only `focalPoint` is kept when an editor changes or resets the crop. The main file and the other variants are still built again.
+- A crop or resize sent through the `uploadEdits` query counts as a `crop` change, and a new focal point sent through `uploadEdits`, `focalX` or `focalY` counts as a `focalPoint` change.
+- A variant with no stored file, such as one saved as `null`, is made again.
+
+List every key that the variant reads. Payload keeps the variant on the assumption that nothing else changes it, so do not list keys for a variant that also depends on other document fields or on the `options` from `canTransform`.
+
+This is not a claim, as for a [stage](#applying-saved-_transforms-keys). Two variants can list the same key, and a stage can also claim it. A listed key does not count as applied: a built-in key that changes the file, such as `crop`, still needs a stage that claims it. Payload checks at startup that `usesTransformKeys` is an array of non-empty strings.
+
+This example makes a square poster for a video, cropped around the saved focal point. When an editor moves the focal point, Payload calls the hook again. When an editor changes only the crop, Payload keeps the stored poster:
 
 ```ts
 const squarePosterTransformer: UploadTransformer = {
   slug: 'square-poster',
   mimeTypes: ['video/mp4'],
-  canTransform: () => ({
-    canTransform: true,
-    handledTransformKeys: ['focalPoint'],
-  }),
   init: (config) =>
     registerUploadVariants({
-      collections: { media: { variants: [{ name: 'squarePoster' }] } },
+      collections: {
+        media: {
+          variants: [{ name: 'thumbnail', usesTransformKeys: ['focalPoint'] }],
+        },
+      },
       config,
       transformerSlug: 'square-poster',
     }),

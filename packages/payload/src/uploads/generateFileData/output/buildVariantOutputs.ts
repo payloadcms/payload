@@ -16,8 +16,8 @@ import { probeImageSize } from '../../probeImageSize.js'
 import { generateImageSizeFilename } from '../utils/generateImageSizeFilename.js'
 
 /**
- * The saved entry and the file to store for each size that the upload bridge built. A size with
- * the same bytes as another planned size shares its file.
+ * The saved entry and the file to store for each size that the upload bridge or a hook owner
+ * built. A size with the same bytes as another planned size shares its file.
  */
 export async function buildVariantOutputs({
   collection,
@@ -29,6 +29,7 @@ export async function buildVariantOutputs({
   originalFilename,
   prefix,
   req,
+  reservedFilenames = [],
   shouldStageCloudFiles,
   sizeResults,
   storedPrefix,
@@ -46,6 +47,8 @@ export async function buildVariantOutputs({
   /** The prefix that names are checked against. */
   prefix?: string
   req: PayloadRequest
+  /** Names that a new size must not take, such as those of the stored variants that stay. */
+  reservedFilenames?: string[]
   shouldStageCloudFiles: boolean
   sizeResults: UploadTransformation[]
   /** The prefix saved on each size entry. */
@@ -61,7 +64,7 @@ export async function buildVariantOutputs({
   const sizeBuffers: Record<string, Buffer> = {}
   const variants: FileSizes = {}
   const { name: baseName, ext: baseExt } = parseFilename(filename)
-  const plannedNames = new Set([filename, originalFilename])
+  const plannedNames = new Set([filename, originalFilename, ...reservedFilenames])
   const plannedSizeBuffers = new Map<string, Buffer>()
 
   for (const result of sizeResults) {

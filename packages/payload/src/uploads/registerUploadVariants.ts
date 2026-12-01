@@ -1,6 +1,11 @@
 import type { Config } from '../config/types.js'
 import type { UploadTransformer } from './transformers/types.js'
-import type { ImageSize, SanitizedUploadConfig, VariantsOwner } from './types.js'
+import type {
+  ImageSize,
+  SanitizedUploadConfig,
+  UploadVariantRegistration,
+  VariantsOwner,
+} from './types.js'
 
 import { mimePatternsOverlap } from './mimePatternsOverlap.js'
 import { getUploadTransformerInternal } from './transformers/uploadTransformerBridge.js'
@@ -34,7 +39,7 @@ export function registerUploadVariants({
   config,
   transformerSlug,
 }: {
-  collections: Partial<Record<string, { variants?: ImageSize[] }>>
+  collections: Partial<Record<string, { variants?: UploadVariantRegistration[] }>>
   config: Config
   transformerSlug: string
 }): Config {
@@ -104,6 +109,15 @@ export function registerUploadVariants({
           `collections."${slug}".variants uses reserved name "${variant.name}", which collides with a built-in upload field. Choose a different name.`,
         )
       }
+
+      if (
+        variant.usesTransformKeys !== undefined &&
+        !isListOfNonEmptyStrings(variant.usesTransformKeys)
+      ) {
+        errors.push(
+          `collections."${slug}".variants."${variant.name}".usesTransformKeys must be an array of non-empty strings.`,
+        )
+      }
     }
   }
 
@@ -129,10 +143,16 @@ export function registerUploadVariants({
       ) as Partial<SanitizedUploadConfig>
 
       const existingNames = new Set((upload.variants ?? []).map(({ name }) => name))
+      const variantTransformKeys = Object.fromEntries(
+        variants.flatMap(({ name, usesTransformKeys }) =>
+          usesTransformKeys ? [[name, [...usesTransformKeys]]] : [],
+        ),
+      )
       const owner: VariantsOwner = {
         slug: transformerSlug,
         mimeTypes: transformer!.mimeTypes,
         variantNames: variants.map(({ name }) => name),
+        ...(Object.keys(variantTransformKeys).length > 0 ? { variantTransformKeys } : {}),
       }
 
       return {
@@ -238,6 +258,10 @@ function areSameAdminOptions({ a, b }: { a: unknown; b: unknown }): boolean {
   const keys = new Set([...Object.keys(aObject), ...Object.keys(bObject)])
 
   return [...keys].every((key) => areSameAdminOptions({ a: aObject[key], b: bObject[key] }))
+}
+
+function isListOfNonEmptyStrings(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string' && item.length > 0)
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

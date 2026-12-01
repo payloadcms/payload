@@ -53,6 +53,46 @@ describe('registerUploadVariants', () => {
     })
   })
 
+  it('should save the keys a variant uses with its owner, and not on the variants', () => {
+    const result = registerUploadVariants({
+      collections: {
+        media: {
+          variants: [{ name: 'square', usesTransformKeys: ['focalPoint'] }, { name: 'card' }],
+        },
+      },
+      config: makeConfig(),
+      transformerSlug: 'poster',
+    })
+
+    expect(result.collections?.[0]?.upload).toEqual({
+      staticDir: 'media',
+      variantOwners: [
+        {
+          slug: 'poster',
+          mimeTypes: ['video/mp4'],
+          variantNames: ['square', 'card'],
+          variantTransformKeys: { square: ['focalPoint'] },
+        },
+      ],
+      variants: [
+        { admin: undefined, generateImageName: undefined, name: 'square' },
+        { admin: undefined, generateImageName: undefined, name: 'card' },
+      ],
+    })
+  })
+
+  it('should throw when the keys a variant uses are not non-empty strings', () => {
+    expect(() =>
+      registerUploadVariants({
+        collections: { media: { variants: [{ name: 'square', usesTransformKeys: [''] }] } },
+        config: makeConfig(),
+        transformerSlug: 'poster',
+      }),
+    ).toThrow(
+      'collections."media".variants."square".usesTransformKeys must be an array of non-empty strings.',
+    )
+  })
+
   it('should preserve registered sizes and their owner when another transformer has no sizes', () => {
     const config = registerUploadVariants({
       collections: { media: { variants: [{ name: 'card' }] } },

@@ -181,6 +181,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
     req,
     source,
     storedMimeType,
+    storedVariants: currentFileData?.variants,
     uploadEdits,
   })
 
