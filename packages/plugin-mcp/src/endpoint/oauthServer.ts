@@ -426,9 +426,14 @@ const exchange = async ({ clientID, form, req }: GrantArgs): Promise<GrantResult
     return { error: OAuthErrorCode.InvalidRequest }
   }
 
-  // The tokens only work for this MCP endpoint
+  // The tokens only work for this MCP endpoint, whether the client names it as `resource` or
+  // `audience`
   const resource = getMCPResource({ req })
-  if (form.getAll('resource').some((requested) => requested !== resource)) {
+  if (
+    [...form.getAll('resource'), ...form.getAll('audience')].some(
+      (requested) => requested !== resource,
+    )
+  ) {
     return { error: OAuthErrorCode.InvalidTarget }
   }
 
