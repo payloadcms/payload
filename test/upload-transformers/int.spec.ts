@@ -67,6 +67,12 @@ const uploadFixture = async ({
     url: string
   }
 
+// D1 allows 100 bound parameters per query, and an update of a several-owners document binds every
+// column twice
+const severalOwnersUpdateOptions: Parameters<typeof test.options>[1] = {
+  db: (adapter) => adapter !== 'd1',
+}
+
 test.suite('Upload transformers', { config: './config.ts' }, () => {
   test.beforeEach(async ({ payload: payloadInstance, restClient: restClientInstance }) => {
     payload = payloadInstance
@@ -706,56 +712,64 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       }
     })
 
-    test("should restore a PDF version when Sharp's variants have no owner for PDFs", async () => {
-      const created = await uploadFixture({
-        collection: severalOwnersMediaSlug,
-        fixture: 'test-pdf.pdf',
-      })
+    test.options(
+      "should restore a PDF version when Sharp's variants have no owner for PDFs",
+      severalOwnersUpdateOptions,
+      async () => {
+        const created = await uploadFixture({
+          collection: severalOwnersMediaSlug,
+          fixture: 'test-pdf.pdf',
+        })
 
-      await payload.update({
-        id: created.id,
-        collection: severalOwnersMediaSlug,
-        data: {},
-        overrideAccess: true,
-      })
+        await payload.update({
+          id: created.id,
+          collection: severalOwnersMediaSlug,
+          data: {},
+          overrideAccess: true,
+        })
 
-      const { docs: versions } = await payload.findVersions({
-        collection: severalOwnersMediaSlug,
-        overrideAccess: true,
-        sort: 'createdAt',
-        where: { parent: { equals: created.id } },
-      })
+        const { docs: versions } = await payload.findVersions({
+          collection: severalOwnersMediaSlug,
+          overrideAccess: true,
+          sort: 'createdAt',
+          where: { parent: { equals: created.id } },
+        })
 
-      const restored = (await payload.restoreVersion({
-        id: versions[0]!.id,
-        collection: severalOwnersMediaSlug,
-        overrideAccess: true,
-      })) as unknown as SeveralOwnersDoc
+        const restored = (await payload.restoreVersion({
+          id: versions[0]!.id,
+          collection: severalOwnersMediaSlug,
+          overrideAccess: true,
+        })) as unknown as SeveralOwnersDoc
 
-      expect(restored.variants.preview).toMatchObject({
-        _stored: false,
-        filename: expect.stringMatching(/-preview\.pdf$/),
-      })
-      expect(restored.variants.thumbnail?.filename ?? null).toBeNull()
-    })
+        expect(restored.variants.preview).toMatchObject({
+          _stored: false,
+          filename: expect.stringMatching(/-preview\.pdf$/),
+        })
+        expect(restored.variants.thumbnail?.filename ?? null).toBeNull()
+      },
+    )
 
-    test('should clear the request-time marker of a variant that a new image saves as null', async () => {
-      const pdf = await uploadFixture({
-        collection: severalOwnersMediaSlug,
-        fixture: 'test-pdf.pdf',
-      })
+    test.options(
+      'should clear the request-time marker of a variant that a new image saves as null',
+      severalOwnersUpdateOptions,
+      async () => {
+        const pdf = await uploadFixture({
+          collection: severalOwnersMediaSlug,
+          fixture: 'test-pdf.pdf',
+        })
 
-      const image = (await payload.update({
-        id: pdf.id,
-        collection: severalOwnersMediaSlug,
-        data: {},
-        file: await getFileByPath(path.resolve(dirname, 'image.png')),
-        overrideAccess: true,
-      })) as unknown as SeveralOwnersDoc
+        const image = (await payload.update({
+          id: pdf.id,
+          collection: severalOwnersMediaSlug,
+          data: {},
+          file: await getFileByPath(path.resolve(dirname, 'image.png')),
+          overrideAccess: true,
+        })) as unknown as SeveralOwnersDoc
 
-      expect(image.variants.thumbnail).toMatchObject({ filename: 'image-100x100.png' })
-      expect(image.variants.preview).toMatchObject({ filename: null, url: null })
-      expect(image.variants.preview?._stored ?? null).toBeNull()
-    })
+        expect(image.variants.thumbnail).toMatchObject({ filename: 'image-100x100.png' })
+        expect(image.variants.preview).toMatchObject({ filename: null, url: null })
+        expect(image.variants.preview?._stored ?? null).toBeNull()
+      },
+    )
   })
 })
