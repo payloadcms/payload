@@ -57,6 +57,7 @@ export const Autosave: React.FC<Props> = ({ id, collection, global: globalDoc })
 
   const currentLocale = useLocale()
   const locale = currentLocale?.code
+  const branch = useBranchParam()
   const { t } = useTranslation()
   const { uploadEdits } = useUploadEdits()
 
@@ -107,6 +108,7 @@ export const Autosave: React.FC<Props> = ({ id, collection, global: globalDoc })
     const params = qs.stringify(
       {
         autosave: true,
+        branch,
         depth: 0,
         draft: true,
         'fallback-locale': 'null',

@@ -3,6 +3,7 @@ import type { PayloadRequest, Where } from '../../types/index.js'
 
 import { executeAccess } from '../../auth/executeAccess.js'
 import { cloneWhere } from '../../database/cloneWhere.js'
+import { assertBranchReadable } from '../../branching/assertBranchReadable.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { validateQueryPaths } from '../../database/queryValidation/validateQueryPaths.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
@@ -28,6 +29,10 @@ export const countGlobalVersionsOperation = async <TSlug extends GlobalSlug>(
   const where = cloneWhere(incomingWhere)
   const req = args.req!
   const { payload } = req
+
+  if (!overrideAccess) {
+    await assertBranchReadable({ globalSlug: global.slug, req })
+  }
 
   // /////////////////////////////////////
   // beforeOperation - Global

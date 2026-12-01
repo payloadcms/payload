@@ -15,6 +15,7 @@ export type GetDocPermissions = (
 export const useGetDocPermissions = ({
   id,
   api,
+  branch,
   collectionSlug,
   globalSlug,
   i18n,
@@ -25,6 +26,7 @@ export const useGetDocPermissions = ({
   setHasSavePermission,
 }: {
   api: string
+  branch: string | undefined
   collectionSlug: string
   globalSlug: string
   i18n: any
@@ -38,6 +40,7 @@ export const useGetDocPermissions = ({
   React.useCallback(
     async (data: Data, isCurrentRequest?: () => boolean) => {
       const params = {
+        branch,
         locale: locale || undefined,
       }
 
@@ -137,6 +140,7 @@ export const useGetDocPermissions = ({
       }
     },
     [
+      branch,
       locale,
       id,
       collectionSlug,

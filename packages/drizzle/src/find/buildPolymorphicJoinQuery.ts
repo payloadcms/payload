@@ -1,10 +1,10 @@
 import type { SQL } from 'drizzle-orm'
 import type { LibSQLDatabase } from 'drizzle-orm/libsql'
 import type { SQLiteSelect } from 'drizzle-orm/sqlite-core'
-import type { FlattenedJoinField, Where } from 'payload'
+import type { FlattenedJoinField, PayloadRequest, Where } from 'payload'
 
 import { and, asc, count, desc, eq, getTableName, sql } from 'drizzle-orm'
-import { buildVersionCollectionFields, getFieldByPath } from 'payload'
+import { buildVersionCollectionFields, getFieldByPath, combineQueries, getBranchPredicateSync, resolveBranchReadState } from 'payload'
 import { hasDraftsEnabled } from 'payload/shared'
 import toSnakeCase from 'to-snake-case'
 
@@ -14,6 +14,7 @@ import type { PolymorphicJoinWherePlan } from './createPolymorphicJoinWherePlan.
 
 import { getTableColumnFromPath } from '../queries/getTableColumnFromPath.js'
 import { resolveRelationshipPath } from '../queries/resolveRelationshipPath.js'
+import { buildBranchVisibility } from '../queries/buildBranchVisibility.js'
 import { jsonAggBuildObject } from '../utilities/json.js'
 import { buildPolymorphicJoinWhere } from './buildPolymorphicJoinWhere.js'
 import { createPolymorphicJoinWherePlan } from './createPolymorphicJoinWherePlan.js'
@@ -29,6 +30,7 @@ type BuildPolymorphicJoinQueryArgs = {
   pageSize?: number
   parentCollectionSlug?: string
   path: string
+  req?: Partial<PayloadRequest>
   shouldCount: boolean
   sort?: string | string[]
   versions?: boolean
@@ -67,6 +69,7 @@ export const buildPolymorphicJoinQuery = ({
   pageSize = limit,
   parentCollectionSlug,
   path,
+  req,
   shouldCount,
   sort,
   versions,
@@ -238,14 +241,6 @@ export const buildPolymorphicJoinQuery = ({
   const sortFieldPath = sortField.replace('-', '')
   const sortPath = sortFieldPath.split('.').join('_')
   const readsAllLocales = !locale || locale === 'all'
-  const wherePlan: PolymorphicJoinWherePlan = where
-    ? createPolymorphicJoinWherePlan({
-        adapter,
-        collections,
-        readDraftChildren: draftsEnabled || versions,
-        where,
-      })
-    : new Map()
   let unionQuery: null | SQLiteSelect = null
 
   for (const collectionTable of collectionTables) {
@@ -258,6 +253,12 @@ export const buildPolymorphicJoinQuery = ({
       shouldUseVersionTable,
       table,
     } = collectionTable
+    const branchReadState = resolveBranchReadState({ collectionSlug: collection, req })
+    const branchPredicate = branchReadState.useBranching ? null : getBranchPredicateSync({ collectionSlug: collection, req })
+    const collectionWhere = branchPredicate ? combineQueries(where ?? {}, branchPredicate) : where
+    const wherePlan: PolymorphicJoinWherePlan = collectionWhere
+      ? createPolymorphicJoinWherePlan({ adapter, collections, readDraftChildren: draftsEnabled || versions, where: collectionWhere })
+      : new Map()
 
     const sortFieldAtPath = getFieldByPath({
       fields: adapter.payload.collections[collection].config.flattenedFields,
@@ -271,7 +272,9 @@ export const buildPolymorphicJoinQuery = ({
     })
     const needsLocaleRows = hasLocalizedSort || hasLocalizedWhere
     const localesTable = adapter.tables[`${getTableName(table)}${adapter.localesSuffix}`]
-    const idColumn = shouldUseVersionTable ? table['parent'] : table['id']
+    const storedIDColumn = shouldUseVersionTable ? table['parent'] : table['id']
+    const branchIDColumn = table[shouldUseVersionTable ? '_branchParent' : '_branchDocID']
+    const idColumn = (branchReadState.useBranching || branchPredicate) && branchIDColumn ? sql`COALESCE(${branchIDColumn}, ${storedIDColumn})` : storedIDColumn
     const sortTable = hasLocalizedSort ? localesTable : table
     const versionSortColumnName = `version_${sortPath}`
     const sortColumnName = shouldUseVersionTable ? versionSortColumnName : sortPath
@@ -297,18 +300,30 @@ export const buildPolymorphicJoinQuery = ({
       relationTo: sql`${collection}`.as('relationTo'),
       sortValue: sql`${sortValue}`.as('sortValue'),
     }
-    const collectionWhere =
-      where && Object.keys(where).length > 0
+    const parsedCollectionWhere =
+      collectionWhere && Object.keys(collectionWhere).length > 0
         ? buildPolymorphicJoinWhere({
             adapter,
             collection,
             locale,
             shouldUseVersionTable,
             table,
-            where,
+            where: collectionWhere,
             wherePlan,
           })
         : undefined
+    const collectionWhereSQL = branchReadState.useBranching
+      ? and(
+          parsedCollectionWhere,
+          buildBranchVisibility({
+            adapter,
+            branch: branchReadState.branch,
+            collectionSlug: collection,
+            table,
+            canonicalIDExpression: sql`${idColumn}`,
+          }),
+        )
+      : parsedCollectionWhere
     // Multiple relationship rows can match one target; count and page the document once.
     const shouldDeduplicate =
       Boolean(relationshipTable || arrayJoins?.length) || shouldCollapseLocaleRows
@@ -336,11 +351,8 @@ export const buildPolymorphicJoinQuery = ({
       )
     }
 
-    // Older versions may contain the same relationship; exclude them before counting and paging.
-    if (collectionWhere || shouldUseVersionTable) {
-      collectionQuery = collectionQuery.where(
-        and(collectionWhere, shouldUseVersionTable ? eq(table['latest'], true) : undefined),
-      )
+    if (collectionWhereSQL || shouldUseVersionTable) {
+      collectionQuery = collectionQuery.where(and(collectionWhereSQL, shouldUseVersionTable ? eq(table['latest'], true) : undefined))
     }
 
     if (unionQuery === null) {

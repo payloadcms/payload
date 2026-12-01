@@ -10,6 +10,7 @@ import type { RelationshipFilterProps as Props, ValueWithRelation } from './type
 
 import { useDebounce } from '../../../../hooks/useDebounce.js'
 import { useEffectEvent } from '../../../../hooks/useEffectEvent.js'
+import { useBranchParam } from '../../../../providers/Branch/index.js'
 import { useConfig } from '../../../../providers/Config/index.js'
 import { useLocale } from '../../../../providers/Locale/index.js'
 import { useTranslation } from '../../../../providers/Translation/index.js'
@@ -51,6 +52,9 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
   const [hasLoadedFirstOptions, setHasLoadedFirstOptions] = useState(false)
   const { i18n, t } = useTranslation()
   const locale = useLocale()
+  const branch = useBranchParam()
+
+  const requestGeneration = React.useRef(0)
 
   const relationSlugs = hasMultipleRelations ? relationTo : [relationTo]
   const scrollAbortController = React.useRef<AbortController | null>(null)
@@ -91,6 +95,7 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
       abortController: AbortController
       relationSlug: string
     }) => {
+      const generation = requestGeneration.current
       const loadedRelationship = loadedRelationships.current.get(relationSlug)
 
       if (relationSlug && !loadedRelationship.hasLoadedAll) {
@@ -105,6 +110,7 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
         }
 
         const query = {
+          branch,
           depth: 0,
           limit: maxResultsPerRequest,
           locale: locale?.code,
@@ -145,10 +151,9 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
           if (response.ok) {
             const data: PaginatedDocs = await response.json()
 
-            if (abortController.signal.aborted) {
+            if (generation !== requestGeneration.current || abortController.signal.aborted) {
               return
             }
-
             if (data.docs.length > 0) {
               addOptions(data, relationSlug)
 
@@ -164,7 +169,7 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
                 })
               }
             }
-          } else {
+          } else if (generation === requestGeneration.current && !abortController.signal.aborted) {
             setErrorLoading(t('error:unspecific'))
           }
         } catch (e) {
@@ -174,7 +179,7 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
         }
       }
 
-      if (!abortController.signal.aborted) {
+      if (generation === requestGeneration.current && !abortController.signal.aborted) {
         setHasLoadedFirstOptions(true)
       }
     },
@@ -278,15 +283,12 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
 
   const addOptionByID = useCallback(
     async (id, relation) => {
+      const generation = requestGeneration.current
+
       if (!errorLoading && id !== 'null' && id && relation) {
+        const queryString = qs.stringify({ branch, depth: 0, locale: locale?.code }, { addQueryPrefix: true })
         const response = await fetch(
-          formatAdminURL({
-            apiRoute: api,
-            path: `/${relation}/${id}${qs.stringify(
-              { depth: 0, locale: locale?.code },
-              { addQueryPrefix: true },
-            )}`,
-          }),
+          formatAdminURL({ apiRoute: api, path: `/${relation}/${id}${queryString}` }),
           {
             credentials: 'include',
             headers: {
@@ -297,6 +299,10 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
 
         if (response.ok) {
           const data = await response.json()
+
+          if (generation !== requestGeneration.current) {
+            return
+          }
           addOptions({ docs: [data] }, relation)
         } else {
           // eslint-disable-next-line no-console
@@ -304,7 +310,7 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
         }
       }
     },
-    [i18n, addOptions, api, errorLoading, locale?.code, t],
+    [i18n, addOptions, api, branch, errorLoading, locale?.code, t],
   )
 
   const clearOptions = useEffectEvent(() => {
@@ -313,6 +319,9 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
 
   // Reset for changes to the query or language, rather than the i18n object's identity.
   useEffect(() => {
+    requestGeneration.current += 1
+    setErrorLoading('')
+
     const relations = Array.isArray(relationTo) ? relationTo : [relationTo]
 
     loadedRelationships.current = new Map(
@@ -343,6 +352,7 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
 
     return () => {
       scrollAbortController.current?.abort()
+      requestGeneration.current += 1
       abortControllers.forEach((controller) => {
         if (controller.signal) {
           try {
@@ -353,7 +363,7 @@ export const RelationshipFilter: React.FC<Props> = (props) => {
         }
       })
     }
-  }, [i18n.language, locale?.code, relationTo, debouncedSearch, filterOptions])
+  }, [branch, i18n.language, locale?.code, relationTo, debouncedSearch, filterOptions])
 
   /**
    * Load any other options that might exist in the value that were not loaded already

@@ -35,6 +35,7 @@ type Args = {
   selects: {
     [tableName: string]: Record<string, unknown>[]
   }
+  selectsToDelete: RowToInsert['selectsToDelete']
   texts: Record<string, unknown>[]
   textsToDelete: TextToDelete[]
   /**
@@ -59,6 +60,7 @@ export const transformBlocks = ({
   relationships,
   relationshipsToDelete,
   selects,
+  selectsToDelete,
   texts,
   textsToDelete,
   withinArrayOrBlockLocale,
@@ -142,6 +144,7 @@ export const transformBlocks = ({
       relationshipsToDelete,
       row: newRow.row,
       selects,
+      selectsToDelete,
       texts,
       textsToDelete,
       withinArrayOrBlockLocale,

@@ -1,7 +1,7 @@
 import type { PayloadRequest, SchedulePublishTaskInput, ServerFunction, TypeWithID } from 'payload'
 
 import { canAccessAdmin, Forbidden } from 'payload'
-import { hasScheduledPublishEnabled } from 'payload/shared'
+import { hasScheduledPublishEnabled, MAIN_BRANCH } from 'payload/shared'
 
 import type { UpcomingEvent } from '../elements/PublishButton/ScheduleDrawer/types.js'
 
@@ -68,6 +68,10 @@ export const schedulePublishHandler: ServerFunction<SchedulePublishHandlerArgs> 
   timezone,
 }) => {
   const { i18n, payload, user } = req
+
+  if (req.branch && req.branch !== MAIN_BRANCH) {
+    return { error: 'Scheduled publish is not available on a branch. Switch to main to schedule.' }
+  }
 
   await canAccessAdmin({ req })
 

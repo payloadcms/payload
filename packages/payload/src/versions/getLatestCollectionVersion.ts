@@ -3,6 +3,7 @@ import type { FindOneArgs } from '../database/types.js'
 import type { Payload, PayloadRequest, Where } from '../types/index.js'
 import type { TypeWithVersion } from './types.js'
 
+import { resolveBranchRowID } from '../branching/resolveBranchRowID.js'
 import { combineQueries } from '../database/combineQueries.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { appendVersionToQueryKey } from './drafts/appendVersionToQueryKey.js'
@@ -24,9 +25,8 @@ export const getLatestCollectionVersion = async <T extends TypeWithID = any>({
 }: Args): Promise<T | undefined> => {
   let latestVersion!: TypeWithVersion<T>
 
-  const whereQuery: Where = {
-    and: [{ parent: { equals: id } }, { latest: { equals: true } }],
-  }
+  const parentID = await resolveBranchRowID({ id, collectionSlug: config.slug, req })
+  const whereQuery: Where = { and: [{ parent: { equals: parentID } }, { latest: { equals: true } }] }
 
   if (hasDraftsEnabled(config)) {
     const { docs } = await payload.db.findVersions<T>({

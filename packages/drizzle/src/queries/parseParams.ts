@@ -4,6 +4,7 @@ import type {
   FlattenedField,
   HasManyRelationshipOperator,
   Operator,
+  PayloadRequest,
   Sort,
   Where,
 } from 'payload'
@@ -56,6 +57,7 @@ type Args = {
   joins: BuildQueryJoinAliases
   locale?: string
   parentIsLocalized: boolean
+  req?: Partial<PayloadRequest>
   selectFields: Record<string, GenericColumn>
   selectLocale?: boolean
   tableName: string
@@ -70,6 +72,7 @@ export function parseParams({
   joins,
   locale,
   parentIsLocalized,
+  req,
   selectFields,
   selectLocale,
   tableName,
@@ -98,6 +101,7 @@ export function parseParams({
             joins,
             locale,
             parentIsLocalized,
+            req,
             selectFields,
             selectLocale,
             tableName,
@@ -169,6 +173,7 @@ export function parseParams({
                           joins,
                           locale,
                           parentIsLocalized,
+                          req,
                           selectFields,
                           selectLocale,
                           tableName,
@@ -201,6 +206,7 @@ export function parseParams({
                   locale,
                   parentIsLocalized,
                   pathSegments: relationOrPath.replace(/__/g, '.').split('.'),
+                  req,
                   selectFields,
                   selectLocale,
                   tableName,

@@ -2,10 +2,11 @@
 
 import { formatAdminURL, HIERARCHY_CONTENTS_FIELD } from 'payload/shared'
 import * as qs from 'qs-esm'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { SearchResult } from './types.js'
 
+import { useBranchParam } from '../../../providers/Branch/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useLocale } from '../../../providers/Locale/index.js'
 
@@ -49,6 +50,23 @@ export const useHierarchySearch = ({
   } = useConfig()
   const currentLocale = useLocale()
   const locale = currentLocale?.code
+  const branch = useBranchParam()
+
+  const requestGeneration = useRef(0)
+
+  useEffect(() => {
+    requestGeneration.current += 1
+    setResults([])
+    setHasNextPage(false)
+    setTotalDocs(0)
+    setPage(1)
+    setCurrentQuery('')
+    setIsLoading(false)
+
+    return () => {
+      requestGeneration.current += 1
+    }
+  }, [branch, collectionSlug, locale])
 
   const fetchResults = useCallback(
     async ({
@@ -60,11 +78,14 @@ export const useHierarchySearch = ({
       pageToFetch: number
       query: string
     }) => {
+      const generation = ++requestGeneration.current
+
       setIsLoading(true)
 
       try {
         const queryString = qs.stringify(
           {
+            branch,
             computeHierarchyPaths: true,
             joins: { [HIERARCHY_CONTENTS_FIELD]: false },
             limit,
@@ -95,6 +116,10 @@ export const useHierarchySearch = ({
         }
 
         const data = await response.json()
+
+        if (generation !== requestGeneration.current) {
+          return
+        }
         const docs: SearchResult[] = (data.docs || []).map((doc: Record<string, unknown>) => ({
           ...doc,
           path: doc[titlePathField] || '',
@@ -106,16 +131,28 @@ export const useHierarchySearch = ({
         setPage(pageToFetch)
         setCurrentQuery(query)
       } catch {
-        if (!append) {
+        if (generation === requestGeneration.current && !append) {
           setResults([])
           setHasNextPage(false)
           setTotalDocs(0)
         }
       } finally {
-        setIsLoading(false)
+        if (generation === requestGeneration.current) {
+          setIsLoading(false)
+        }
       }
     },
-    [api, collectionSlug, limit, locale, parentFieldName, serverURL, titleField, titlePathField],
+    [
+      api,
+      branch,
+      collectionSlug,
+      limit,
+      locale,
+      parentFieldName,
+      serverURL,
+      titleField,
+      titlePathField,
+    ],
   )
 
   const search = useCallback(
@@ -134,6 +171,8 @@ export const useHierarchySearch = ({
   }, [isLoading, hasNextPage, currentQuery, page, fetchResults])
 
   const clearResults = useCallback(() => {
+    requestGeneration.current += 1
+    setIsLoading(false)
     setResults([])
     setHasNextPage(false)
     setTotalDocs(0)
