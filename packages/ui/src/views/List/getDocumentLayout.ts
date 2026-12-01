@@ -11,8 +11,10 @@ export function getDocumentLayout({
   collectionConfig: SanitizedCollectionConfig
   collectionPreferences?: CollectionPreferences
 }): NonNullable<CollectionPreferences['documentLayout']> {
-  if (collectionPreferences?.documentLayout) {
-    return collectionPreferences.documentLayout
+  const preference = collectionPreferences?.documentLayout
+
+  if (preference === 'grid' || preference === 'table') {
+    return preference
   }
 
   if (collectionConfig.admin.defaultDocumentLayout) {
