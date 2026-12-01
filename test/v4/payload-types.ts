@@ -146,13 +146,11 @@ export type DrawersContentNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<DrawersContentNodes>
-  | SerializedAutoLinkNode<DrawersContentNodes, DrawersContentNodesLinkFields>
-  | SerializedHeadingNode<DrawersContentNodes>
-  | SerializedHorizontalRuleNode
   | SerializedInlineBlockNode<InlineCta>
+  | SerializedAutoLinkNode<DrawersContentNodes, DrawersContentNodesLinkFields>
   | SerializedLinkNode<DrawersContentNodes, DrawersContentNodesLinkFields>
-  | SerializedListNode<DrawersContentNodes>
-  | SerializedListItemNode<DrawersContentNodes>
+  | SerializedHorizontalRuleNode
+  | SerializedUploadNode<'uploads'>
   | SerializedQuoteNode<DrawersContentNodes>
   | SerializedRelationshipNode<
       | 'users'
@@ -202,7 +200,9 @@ export type DrawersContentNodes =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedUploadNode<'uploads'>;
+  | SerializedListNode<DrawersContentNodes>
+  | SerializedListItemNode<DrawersContentNodes>
+  | SerializedHeadingNode<DrawersContentNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "TalksAbstractNodes".
@@ -212,14 +212,10 @@ export type TalksAbstractNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<TalksAbstractNodes>
-  | SerializedAutoLinkNode<TalksAbstractNodes, LexicalLinkFields>
   | SerializedBlockNode<Callout>
-  | SerializedHeadingNode<TalksAbstractNodes>
-  | SerializedHorizontalRuleNode
   | SerializedInlineBlockNode<Kbd>
-  | SerializedLinkNode<TalksAbstractNodes, LexicalLinkFields>
-  | SerializedListNode<TalksAbstractNodes>
-  | SerializedListItemNode<TalksAbstractNodes>
+  | SerializedUploadNode<'uploads', TalksAbstractNodesUploadsUploadFields>
+  | SerializedHorizontalRuleNode
   | SerializedQuoteNode<TalksAbstractNodes>
   | SerializedRelationshipNode<
       | 'users'
@@ -269,7 +265,11 @@ export type TalksAbstractNodes =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedUploadNode<'uploads', TalksAbstractNodesUploadsUploadFields>;
+  | SerializedAutoLinkNode<TalksAbstractNodes, LexicalLinkFields>
+  | SerializedLinkNode<TalksAbstractNodes, LexicalLinkFields>
+  | SerializedListNode<TalksAbstractNodes>
+  | SerializedListItemNode<TalksAbstractNodes>
+  | SerializedHeadingNode<TalksAbstractNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "BuildConfigWithDefaultsConfigNodes".
@@ -279,13 +279,14 @@ export type BuildConfigWithDefaultsConfigNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<BuildConfigWithDefaultsConfigNodes>
-  | SerializedAutoLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
   | SerializedBlockNode<MyBlock>
   | SerializedHeadingNode<BuildConfigWithDefaultsConfigNodes>
-  | SerializedLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
+  | SerializedUploadNode<'uploads'>
+  | SerializedQuoteNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedListNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedListItemNode<BuildConfigWithDefaultsConfigNodes>
-  | SerializedQuoteNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedAutoLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
+  | SerializedLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -333,8 +334,7 @@ export type BuildConfigWithDefaultsConfigNodes =
       | 'payload-preferences'
       | 'payload-migrations'
       | 'payload-query-presets'
-    >
-  | SerializedUploadNode<'uploads'>;
+    >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "RichTextContentNodes".
@@ -344,14 +344,10 @@ export type RichTextContentNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<RichTextContentNodes>
-  | SerializedAutoLinkNode<RichTextContentNodes, LexicalLinkFields>
   | SerializedBlockNode<Banner>
-  | SerializedHeadingNode<RichTextContentNodes>
-  | SerializedHorizontalRuleNode
   | SerializedInlineBlockNode<Highlight>
-  | SerializedLinkNode<RichTextContentNodes, LexicalLinkFields>
-  | SerializedListNode<RichTextContentNodes>
-  | SerializedListItemNode<RichTextContentNodes>
+  | SerializedUploadNode<'uploads', RichTextContentNodesUploadsUploadFields>
+  | SerializedHorizontalRuleNode
   | SerializedQuoteNode<RichTextContentNodes>
   | SerializedRelationshipNode<
       | 'users'
@@ -401,7 +397,11 @@ export type RichTextContentNodes =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedUploadNode<'uploads', RichTextContentNodesUploadsUploadFields>;
+  | SerializedAutoLinkNode<RichTextContentNodes, LexicalLinkFields>
+  | SerializedLinkNode<RichTextContentNodes, LexicalLinkFields>
+  | SerializedListNode<RichTextContentNodes>
+  | SerializedListItemNode<RichTextContentNodes>
+  | SerializedHeadingNode<RichTextContentNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "RichTextTableNodes".
@@ -411,12 +411,11 @@ export type RichTextTableNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<RichTextTableNodes>
-  | SerializedAutoLinkNode<RichTextTableNodes, LexicalLinkFields>
-  | SerializedHeadingNode<RichTextTableNodes>
+  | SerializedTableNode<RichTextTableNodes>
+  | SerializedTableCellNode<RichTextTableNodes>
+  | SerializedTableRowNode<RichTextTableNodes>
   | SerializedHorizontalRuleNode
-  | SerializedLinkNode<RichTextTableNodes, LexicalLinkFields>
-  | SerializedListNode<RichTextTableNodes>
-  | SerializedListItemNode<RichTextTableNodes>
+  | SerializedUploadNode<'uploads'>
   | SerializedQuoteNode<RichTextTableNodes>
   | SerializedRelationshipNode<
       | 'users'
@@ -466,10 +465,11 @@ export type RichTextTableNodes =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedTableNode<RichTextTableNodes>
-  | SerializedTableCellNode<RichTextTableNodes>
-  | SerializedTableRowNode<RichTextTableNodes>
-  | SerializedUploadNode<'uploads'>;
+  | SerializedAutoLinkNode<RichTextTableNodes, LexicalLinkFields>
+  | SerializedLinkNode<RichTextTableNodes, LexicalLinkFields>
+  | SerializedListNode<RichTextTableNodes>
+  | SerializedListItemNode<RichTextTableNodes>
+  | SerializedHeadingNode<RichTextTableNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "RichTextCodeNodes".
@@ -479,13 +479,9 @@ export type RichTextCodeNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<RichTextCodeNodes>
-  | SerializedAutoLinkNode<RichTextCodeNodes, LexicalLinkFields>
   | SerializedBlockNode<Code>
-  | SerializedHeadingNode<RichTextCodeNodes>
   | SerializedHorizontalRuleNode
-  | SerializedLinkNode<RichTextCodeNodes, LexicalLinkFields>
-  | SerializedListNode<RichTextCodeNodes>
-  | SerializedListItemNode<RichTextCodeNodes>
+  | SerializedUploadNode<'uploads'>
   | SerializedQuoteNode<RichTextCodeNodes>
   | SerializedRelationshipNode<
       | 'users'
@@ -535,7 +531,11 @@ export type RichTextCodeNodes =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedUploadNode<'uploads'>;
+  | SerializedAutoLinkNode<RichTextCodeNodes, LexicalLinkFields>
+  | SerializedLinkNode<RichTextCodeNodes, LexicalLinkFields>
+  | SerializedListNode<RichTextCodeNodes>
+  | SerializedListItemNode<RichTextCodeNodes>
+  | SerializedHeadingNode<RichTextCodeNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "DefaultEditorNodes".
@@ -545,12 +545,8 @@ export type DefaultEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<DefaultEditorNodes>
-  | SerializedAutoLinkNode<DefaultEditorNodes, LexicalLinkFields>
-  | SerializedHeadingNode<DefaultEditorNodes>
   | SerializedHorizontalRuleNode
-  | SerializedLinkNode<DefaultEditorNodes, LexicalLinkFields>
-  | SerializedListNode<DefaultEditorNodes>
-  | SerializedListItemNode<DefaultEditorNodes>
+  | SerializedUploadNode<'uploads'>
   | SerializedQuoteNode<DefaultEditorNodes>
   | SerializedRelationshipNode<
       | 'users'
@@ -600,7 +596,11 @@ export type DefaultEditorNodes =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedUploadNode<'uploads'>;
+  | SerializedAutoLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedListNode<DefaultEditorNodes>
+  | SerializedListItemNode<DefaultEditorNodes>
+  | SerializedHeadingNode<DefaultEditorNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LLMInstructionsEditorNodes".
@@ -610,9 +610,9 @@ export type LLMInstructionsEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LLMInstructionsEditorNodes>
-  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>
   | SerializedListNode<LLMInstructionsEditorNodes>
-  | SerializedListItemNode<LLMInstructionsEditorNodes>;
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -4770,6 +4770,42 @@ export interface SerializedLexicalElementBase<TChildren> {
   version: number;
 }
 
+export type LexicalTextMode = 'normal' | 'token' | 'segmented';
+
+export interface SerializedTextNode {
+  type: 'text';
+  detail: number;
+  format: number;
+  mode: LexicalTextMode;
+  style: string;
+  text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedTabNode {
+  type: 'tab';
+  detail: number;
+  format: number;
+  mode: LexicalTextMode;
+  style: string;
+  text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedLineBreakNode {
+  type: 'linebreak';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedParagraphNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
+  type: 'paragraph';
+  textFormat: number;
+  textStyle: string;
+}
+
 export type SerializedBlockNode<TFields extends { blockType: string }> = TFields extends unknown ? {
   type: 'block';
   format: LexicalElementFormat;
@@ -4860,42 +4896,6 @@ export interface SerializedHeadingNode<
 > extends SerializedLexicalElementBase<TChildren> {
   type: 'heading';
   tag: TTag;
-}
-
-export type LexicalTextMode = 'normal' | 'token' | 'segmented';
-
-export interface SerializedTextNode {
-  type: 'text';
-  detail: number;
-  format: number;
-  mode: LexicalTextMode;
-  style: string;
-  text: string;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedTabNode {
-  type: 'tab';
-  detail: number;
-  format: number;
-  mode: LexicalTextMode;
-  style: string;
-  text: string;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedLineBreakNode {
-  type: 'linebreak';
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedParagraphNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
-  type: 'paragraph';
-  textFormat: number;
-  textStyle: string;
 }
 
 /** Shape of a Lexical `richText` field. */

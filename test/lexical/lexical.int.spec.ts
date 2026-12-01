@@ -2265,13 +2265,20 @@ test.describe('Lexical inline block node type generation', () => {
 })
 
 test.describe('Lexical editor interfaceName', () => {
-  const generateSchema = ({ fields }: { fields: Record<string, unknown>[] }) => {
+  const generateSchema = ({
+    collections = [],
+    fields,
+  }: {
+    collections?: Record<string, unknown>[]
+    fields: Record<string, unknown>[]
+  }) => {
     // Only `collections` and `typescript` matter for schema generation, so skip the rest of the config.
     const config = {
       collections: [
         { slug: 'articles', fields },
         { slug: 'pages', fields: [] },
         { slug: 'media', fields: [], upload: true },
+        ...collections,
       ],
       typescript: { generateInputTypes: true },
     } as unknown as Config
@@ -2376,31 +2383,6 @@ test.describe('Lexical editor interfaceName', () => {
     ).toThrow('interfaceName "SharedNodes" is used for different shapes')
   })
 
-  test('shares the name between editors whose features are in a different order', () => {
-    const jsonSchema = generateSchema({
-      fields: [
-        {
-          name: 'summary',
-          type: 'richText',
-          editor: lexicalEditor({
-            features: [LinkFeature(), RelationshipFeature()],
-            interfaceName: 'LinkedNodes',
-          }),
-        },
-        {
-          name: 'notes',
-          type: 'richText',
-          editor: lexicalEditor({
-            features: [RelationshipFeature(), LinkFeature()],
-            interfaceName: 'LinkedNodes',
-          }),
-        },
-      ],
-    })
-
-    expect(Object.keys(jsonSchema.$defs!)).toContain('LinkedNodes')
-  })
-
   test('requires a name for editors with custom features', () => {
     expect(() =>
       lexicalEditor({ features: [] } as unknown as Parameters<typeof lexicalEditor>[0]),
@@ -2445,6 +2427,34 @@ test.describe('Lexical editor interfaceName', () => {
     })
 
     expect(Object.keys(jsonSchema.$defs!)).toContain('ArticleNodesMediaUploadFields')
+  })
+
+  test('throws when two collections would name their upload fields the same', () => {
+    expect(() =>
+      generateSchema({
+        collections: [
+          { slug: 'media-files', fields: [], upload: true },
+          { slug: 'mediaFiles', fields: [], upload: true },
+        ],
+        fields: [
+          {
+            name: 'content',
+            type: 'richText',
+            editor: lexicalEditor({
+              features: [
+                UploadFeature({
+                  collections: {
+                    'media-files': { fields: [{ name: 'caption', type: 'text' }] },
+                    mediaFiles: { fields: [{ name: 'alt', type: 'text' }] },
+                  },
+                }),
+              ],
+              interfaceName: 'ArticleNodes',
+            }),
+          },
+        ],
+      }),
+    ).toThrow('The "media-files" and "mediaFiles" collections')
   })
 
   test('throws when the name is also the interface of a collection', () => {
@@ -2550,30 +2560,6 @@ test.describe('Lexical editor interfaceName', () => {
         ],
       }),
     ).toThrow(`interfaceName "${interfaceName}" is also the name of a type or definition`)
-  })
-
-  test('throws when the name is also the generated name of an unnamed editor', () => {
-    const unnamedEditor = {
-      name: 'related',
-      type: 'richText',
-      editor: lexicalEditor({ features: [RelationshipFeature()] }),
-    }
-    const hashedName = Object.keys(generateSchema({ fields: [unnamedEditor] }).$defs!).find(
-      (name) => name.startsWith('LexicalNodes_') && !name.endsWith('_Input'),
-    )!
-
-    expect(() =>
-      generateSchema({
-        fields: [
-          {
-            name: 'content',
-            type: 'richText',
-            editor: lexicalEditor({ features: [], interfaceName: hashedName }),
-          },
-          unnamedEditor,
-        ],
-      }),
-    ).toThrow(`interfaceName "${hashedName}"`)
   })
 
   const namedEditorFields = (

@@ -69,9 +69,9 @@ export type LLMInstructionsEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LLMInstructionsEditorNodes>
-  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>
   | SerializedListNode<LLMInstructionsEditorNodes>
-  | SerializedListItemNode<LLMInstructionsEditorNodes>;
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -561,28 +561,6 @@ export interface SerializedLexicalElementBase<TChildren> {
   version: number;
 }
 
-export interface SerializedListNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
-  type: 'list';
-  checked?: boolean;
-  listType: 'number' | 'bullet' | 'check';
-  start: number;
-  tag: 'ul' | 'ol';
-}
-
-export interface SerializedListItemNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
-  type: 'listitem';
-  checked?: boolean;
-  value: number;
-}
-
-export interface SerializedHeadingNode<
-  TChildren,
-  TTag extends 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6',
-> extends SerializedLexicalElementBase<TChildren> {
-  type: 'heading';
-  tag: TTag;
-}
-
 export type LexicalTextMode = 'normal' | 'token' | 'segmented';
 
 export interface SerializedTextNode {
@@ -617,6 +595,28 @@ export interface SerializedParagraphNode<TChildren> extends SerializedLexicalEle
   type: 'paragraph';
   textFormat: number;
   textStyle: string;
+}
+
+export interface SerializedListNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
+  type: 'list';
+  checked?: boolean;
+  listType: 'number' | 'bullet' | 'check';
+  start: number;
+  tag: 'ul' | 'ol';
+}
+
+export interface SerializedListItemNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
+  type: 'listitem';
+  checked?: boolean;
+  value: number;
+}
+
+export interface SerializedHeadingNode<
+  TChildren,
+  TTag extends 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6',
+> extends SerializedLexicalElementBase<TChildren> {
+  type: 'heading';
+  tag: TTag;
 }
 
 /** Shape of a Lexical `richText` field. */

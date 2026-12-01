@@ -146,13 +146,10 @@ export type PostsBodyNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<PostsBodyNodes>
-  | SerializedAutoLinkNode<PostsBodyNodes, LexicalLinkFields>
   | SerializedBlockNode<Callout>
-  | SerializedHeadingNode<PostsBodyNodes>
   | SerializedHorizontalRuleNode
-  | SerializedLinkNode<PostsBodyNodes, LexicalLinkFields>
-  | SerializedListNode<PostsBodyNodes>
-  | SerializedListItemNode<PostsBodyNodes>
+  | SerializedUploadNode<'media'>
+  | SerializedUploadNode<'media-alt'>
   | SerializedQuoteNode<PostsBodyNodes>
   | SerializedRelationshipNode<
       | 'users'
@@ -163,8 +160,11 @@ export type PostsBodyNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedUploadNode<'media'>
-  | SerializedUploadNode<'media-alt'>;
+  | SerializedAutoLinkNode<PostsBodyNodes, LexicalLinkFields>
+  | SerializedLinkNode<PostsBodyNodes, LexicalLinkFields>
+  | SerializedListNode<PostsBodyNodes>
+  | SerializedListItemNode<PostsBodyNodes>
+  | SerializedHeadingNode<PostsBodyNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "PostsContentNodes".
@@ -174,13 +174,13 @@ export type PostsContentNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<PostsContentNodes>
-  | SerializedAutoLinkNode<PostsContentNodes, LexicalLinkFields>
   | SerializedBlockNode<Callout | NestedRichText | NoHandle>
-  | SerializedHeadingNode<PostsContentNodes>
+  | SerializedTableNode<PostsContentNodes>
+  | SerializedTableCellNode<PostsContentNodes>
+  | SerializedTableRowNode<PostsContentNodes>
   | SerializedHorizontalRuleNode
-  | SerializedLinkNode<PostsContentNodes, LexicalLinkFields>
-  | SerializedListNode<PostsContentNodes>
-  | SerializedListItemNode<PostsContentNodes>
+  | SerializedUploadNode<'media'>
+  | SerializedUploadNode<'media-alt'>
   | SerializedQuoteNode<PostsContentNodes>
   | SerializedRelationshipNode<
       | 'users'
@@ -191,11 +191,11 @@ export type PostsContentNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedTableNode<PostsContentNodes>
-  | SerializedTableCellNode<PostsContentNodes>
-  | SerializedTableRowNode<PostsContentNodes>
-  | SerializedUploadNode<'media'>
-  | SerializedUploadNode<'media-alt'>;
+  | SerializedAutoLinkNode<PostsContentNodes, LexicalLinkFields>
+  | SerializedLinkNode<PostsContentNodes, LexicalLinkFields>
+  | SerializedListNode<PostsContentNodes>
+  | SerializedListItemNode<PostsContentNodes>
+  | SerializedHeadingNode<PostsContentNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "PostsBody2Nodes".
@@ -205,12 +205,9 @@ export type PostsBody2Nodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<PostsBody2Nodes>
-  | SerializedAutoLinkNode<PostsBody2Nodes, LexicalLinkFields>
-  | SerializedHeadingNode<PostsBody2Nodes>
   | SerializedHorizontalRuleNode
-  | SerializedLinkNode<PostsBody2Nodes, LexicalLinkFields>
-  | SerializedListNode<PostsBody2Nodes>
-  | SerializedListItemNode<PostsBody2Nodes>
+  | SerializedUploadNode<'media'>
+  | SerializedUploadNode<'media-alt'>
   | SerializedQuoteNode<PostsBody2Nodes>
   | SerializedRelationshipNode<
       | 'users'
@@ -221,8 +218,11 @@ export type PostsBody2Nodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedUploadNode<'media'>
-  | SerializedUploadNode<'media-alt'>;
+  | SerializedAutoLinkNode<PostsBody2Nodes, LexicalLinkFields>
+  | SerializedLinkNode<PostsBody2Nodes, LexicalLinkFields>
+  | SerializedListNode<PostsBody2Nodes>
+  | SerializedListItemNode<PostsBody2Nodes>
+  | SerializedHeadingNode<PostsBody2Nodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LLMInstructionsEditorNodes".
@@ -232,9 +232,9 @@ export type LLMInstructionsEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LLMInstructionsEditorNodes>
-  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>
   | SerializedListNode<LLMInstructionsEditorNodes>
-  | SerializedListItemNode<LLMInstructionsEditorNodes>;
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -1247,6 +1247,42 @@ export interface SerializedLexicalElementBase<TChildren> {
   version: number;
 }
 
+export type LexicalTextMode = 'normal' | 'token' | 'segmented';
+
+export interface SerializedTextNode {
+  type: 'text';
+  detail: number;
+  format: number;
+  mode: LexicalTextMode;
+  style: string;
+  text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedTabNode {
+  type: 'tab';
+  detail: number;
+  format: number;
+  mode: LexicalTextMode;
+  style: string;
+  text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedLineBreakNode {
+  type: 'linebreak';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedParagraphNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
+  type: 'paragraph';
+  textFormat: number;
+  textStyle: string;
+}
+
 export type SerializedBlockNode<TFields extends { blockType: string }> = TFields extends unknown ? {
   type: 'block';
   format: LexicalElementFormat;
@@ -1337,42 +1373,6 @@ export interface SerializedHeadingNode<
 > extends SerializedLexicalElementBase<TChildren> {
   type: 'heading';
   tag: TTag;
-}
-
-export type LexicalTextMode = 'normal' | 'token' | 'segmented';
-
-export interface SerializedTextNode {
-  type: 'text';
-  detail: number;
-  format: number;
-  mode: LexicalTextMode;
-  style: string;
-  text: string;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedTabNode {
-  type: 'tab';
-  detail: number;
-  format: number;
-  mode: LexicalTextMode;
-  style: string;
-  text: string;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedLineBreakNode {
-  type: 'linebreak';
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedParagraphNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
-  type: 'paragraph';
-  textFormat: number;
-  textStyle: string;
 }
 
 /** Shape of a Lexical `richText` field. */

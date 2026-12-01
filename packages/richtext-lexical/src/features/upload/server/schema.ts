@@ -7,7 +7,7 @@ import type {
   UploadCollectionSlug,
 } from 'payload'
 
-import { fieldsToJSONSchema, flattenAllFields, toWords } from 'payload'
+import { fieldsToJSONSchema, flattenAllFields, InvalidConfiguration, toWords } from 'payload'
 
 import type { LexicalElementFormat } from '../../../types/nodeTypes.js'
 import type { JSONSchemaFn } from '../../typesServer.js'
@@ -106,6 +106,7 @@ export const createUploadNodeJSONSchema =
     // generated union correctly pairs each `relationTo` with its own fields type. A single
     // `SerializedUploadNode<'a' | 'b', AFields | BFields>` would lose that pairing.
     const perCollectionTsTypes: string[] = []
+    const slugsByFieldsTypeName = new Map<string, string>()
     const collectionVariants: JSONSchema4[] = enabledCollectionSlugs.map((slug) => {
       const idType: 'number' | 'string' = collectionIDFieldTypes[slug] ?? 'string'
       const extraFields = props?.collections?.[slug]?.fields ?? []
@@ -132,6 +133,13 @@ export const createUploadNodeJSONSchema =
       let fieldsTypeName: string | undefined
       if (flattenedExtra.length > 0) {
         fieldsTypeName = `${nodeUnionName}${toWords(slug, true)}UploadFields`
+        const otherSlug = slugsByFieldsTypeName.get(fieldsTypeName)
+        if (otherSlug) {
+          throw new InvalidConfiguration(
+            `The "${otherSlug}" and "${slug}" collections would both name their upload fields "${toWords(slug, true)}UploadFields" in the generated types. Rename one of the collections.`,
+          )
+        }
+        slugsByFieldsTypeName.set(fieldsTypeName, slug)
         interfaceNameDefinitions.set(fieldsTypeName, fieldsSchema)
         fieldsSchema = { $ref: `#/$defs/${fieldsTypeName}` }
       }

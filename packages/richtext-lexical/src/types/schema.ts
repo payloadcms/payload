@@ -1,6 +1,6 @@
 import type { JSONSchema4 } from 'json-schema'
 
-import { registerExplicitInterface } from 'payload'
+import { isSameShape, registerExplicitInterface } from 'payload'
 
 import type { JSONSchemaArgs } from '../features/typesServer.js'
 import type { SanitizedServerEditorConfig } from '../lexical/config/types.js'
@@ -27,13 +27,6 @@ import { elementNodeSchema } from './jsonSchemaHelpers.js'
  * placeholder.
  */
 let placeholderCount = 0
-
-/** The `type` of a node schema, or of the first variant when a node has one schema per collection. */
-const getNodeType = (schema: JSONSchema4): string => {
-  const nodeSchema = schema.oneOf?.[0] ?? schema
-  const type = nodeSchema.properties?.type as JSONSchema4 | undefined
-  return typeof type?.const === 'string' ? type.const : ''
-}
 
 export const getFieldToJSONSchema: (args: {
   editorConfig: SanitizedServerEditorConfig
@@ -73,20 +66,14 @@ export const getFieldToJSONSchema: (args: {
       variant,
     }
 
-    // Sorted, so editors with the same nodes generate the same type whatever their feature order.
-    const featureNodeSchemas = editorConfig.features.nodes
-      .filter((node) => node.jsonSchema)
-      .map((node) => node.jsonSchema!(nodeJsonSchemaArgs))
-      .map((schema) => ({ schema, sortKey: `${getNodeType(schema)}\0${JSON.stringify(schema)}` }))
-      .sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0))
-      .map(({ schema }) => schema)
-
     const nodeSchemas: JSONSchema4[] = [
       textNodeJSONSchema(nodeJsonSchemaArgs),
       tabNodeJSONSchema(nodeJsonSchemaArgs),
       lineBreakNodeJSONSchema(nodeJsonSchemaArgs),
       paragraphNodeJSONSchema(nodeJsonSchemaArgs),
-      ...featureNodeSchemas,
+      ...editorConfig.features.nodes
+        .filter((node) => node.jsonSchema)
+        .map((node) => node.jsonSchema!(nodeJsonSchemaArgs)),
     ]
     const rootSchemaWithPlaceholder = rootNodeJSONSchema(nodeJsonSchemaArgs)
 
@@ -106,13 +93,16 @@ export const getFieldToJSONSchema: (args: {
     // Input definitions that differ from the output ones get an `Input` suffix, e.g.
     // `ArticleNodesLinkFieldsInput`.
     const nameFor = (key: string, suffix: string) =>
-      `${key.replaceAll(placeholder, interfaceName)}${suffix}`
+      `${key.replaceAll(placeholder, () => interfaceName)}${suffix}`
 
     const resolveNames = (schemaString: string, suffix: string) =>
       JSON.parse(
         editorDefinitions
-          .reduce((result, [key]) => result.replaceAll(key, nameFor(key, suffix)), schemaString)
-          .replaceAll(placeholder, nameFor(placeholder, suffix)),
+          .reduce(
+            (result, [key]) => result.replaceAll(key, () => nameFor(key, suffix)),
+            schemaString,
+          )
+          .replaceAll(placeholder, () => nameFor(placeholder, suffix)),
       ) as JSONSchema4
 
     const resolveDefinitions = (suffix: string): [string, JSONSchema4][] => [
@@ -129,7 +119,7 @@ export const getFieldToJSONSchema: (args: {
       variant === 'input' &&
       resolveDefinitions('').every(([name, schema]) => {
         const existing = interfaceNameDefinitions.get(name)
-        return existing !== undefined && JSON.stringify(existing) === JSON.stringify(schema)
+        return existing !== undefined && isSameShape(existing, schema)
       })
     const suffix = variant === 'input' && !sharesOutputUnion ? 'Input' : ''
 

@@ -1401,7 +1401,7 @@ The deprecated `HTMLConverterFeature`, `lexicalHTML`, and the per-node `converte
 + import { lexicalHTMLField, convertLexicalToHTML } from '@payloadcms/richtext-lexical'
 
   editor: lexicalEditor({
-    interfaceName: 'ContentEditorNodes',
++   interfaceName: 'ContentEditorNodes',
     features: ({ defaultFeatures }) => [
       ...defaultFeatures,
 -     HTMLConverterFeature({}),
@@ -1478,7 +1478,7 @@ If your app imports Lexical types or adds custom features, check these changes f
 + import { TableFeature } from '@payloadcms/richtext-lexical'
 
   editor: lexicalEditor({
-    interfaceName: 'TableEditorNodes',
++   interfaceName: 'TableEditorNodes',
 -   features: ({ rootFeatures }) => [...rootFeatures, EXPERIMENTAL_TableFeature()],
 +   features: ({ rootFeatures }) => [...rootFeatures, TableFeature()],
   })

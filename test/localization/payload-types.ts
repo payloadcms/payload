@@ -69,12 +69,16 @@ export type RichTextLexicalNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<RichTextLexicalNodes>
-  | SerializedAutoLinkNode<RichTextLexicalNodes, LexicalLinkFields>
-  | SerializedHeadingNode<RichTextLexicalNodes>
   | SerializedHorizontalRuleNode
-  | SerializedLinkNode<RichTextLexicalNodes, LexicalLinkFields>
-  | SerializedListNode<RichTextLexicalNodes>
-  | SerializedListItemNode<RichTextLexicalNodes>
+  | {
+      type: 'upload';
+      /**
+       * @deprecated
+       * Lexical's internal serialization version for this node type.
+       */
+      version?: number;
+      [k: string]: unknown;
+    }
   | SerializedQuoteNode<RichTextLexicalNodes>
   | SerializedRelationshipNode<
       | 'richText'
@@ -113,15 +117,11 @@ export type RichTextLexicalNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | {
-      type: 'upload';
-      /**
-       * @deprecated
-       * Lexical's internal serialization version for this node type.
-       */
-      version?: number;
-      [k: string]: unknown;
-    };
+  | SerializedAutoLinkNode<RichTextLexicalNodes, LexicalLinkFields>
+  | SerializedLinkNode<RichTextLexicalNodes, LexicalLinkFields>
+  | SerializedListNode<RichTextLexicalNodes>
+  | SerializedListItemNode<RichTextLexicalNodes>
+  | SerializedHeadingNode<RichTextLexicalNodes>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LLMInstructionsEditorNodes".
@@ -131,9 +131,9 @@ export type LLMInstructionsEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LLMInstructionsEditorNodes>
-  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>
   | SerializedListNode<LLMInstructionsEditorNodes>
-  | SerializedListItemNode<LLMInstructionsEditorNodes>;
+  | SerializedListItemNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -3072,6 +3072,42 @@ export interface SerializedLexicalElementBase<TChildren> {
   version: number;
 }
 
+export type LexicalTextMode = 'normal' | 'token' | 'segmented';
+
+export interface SerializedTextNode {
+  type: 'text';
+  detail: number;
+  format: number;
+  mode: LexicalTextMode;
+  style: string;
+  text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedTabNode {
+  type: 'tab';
+  detail: number;
+  format: number;
+  mode: LexicalTextMode;
+  style: string;
+  text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedLineBreakNode {
+  type: 'linebreak';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedParagraphNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
+  type: 'paragraph';
+  textFormat: number;
+  textStyle: string;
+}
+
 export interface SerializedHorizontalRuleNode {
   type: 'horizontalrule';
   /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
@@ -3148,42 +3184,6 @@ export interface SerializedHeadingNode<
 > extends SerializedLexicalElementBase<TChildren> {
   type: 'heading';
   tag: TTag;
-}
-
-export type LexicalTextMode = 'normal' | 'token' | 'segmented';
-
-export interface SerializedTextNode {
-  type: 'text';
-  detail: number;
-  format: number;
-  mode: LexicalTextMode;
-  style: string;
-  text: string;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedTabNode {
-  type: 'tab';
-  detail: number;
-  format: number;
-  mode: LexicalTextMode;
-  style: string;
-  text: string;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedLineBreakNode {
-  type: 'linebreak';
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedParagraphNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
-  type: 'paragraph';
-  textFormat: number;
-  textStyle: string;
 }
 
 /** Shape of a Lexical `richText` field. */
