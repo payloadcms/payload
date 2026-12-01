@@ -45,9 +45,14 @@ const runCLI = async ({ isJSON }: { isJSON: boolean }): Promise<boolean> => {
   // Output help if no command was provided
   // /////////////////////////////////////
   if (process.argv.length === 2) {
-    writeToCLIStdout({ output: cli.helpInformation() })
-    // Exit like `payload --help` does, since loading the config may have started a
-    // local workerd for `cloudflare:workers` that would keep the process alive
+    // Wait for the write, then exit like `payload --help` does, since loading the config
+    // may have started a local workerd for `cloudflare:workers` that would keep the process alive
+    await new Promise<void>((resolve) =>
+      writeToCLIStdout({
+        output: cli.helpInformation(),
+        write: (output) => process.stdout.write(output, () => resolve()),
+      }),
+    )
     return true
   }
 
