@@ -221,7 +221,8 @@ export const updateOperation = async <
       req,
       where: query,
     })
-    const { global, globalExists, globalMatchesAccess, latestVersionExists } = globalVersionResult || {}
+    const { global, globalExists, globalMatchesAccess, latestVersionExists } =
+      globalVersionResult || {}
 
     if (
       hasWhereAccessResult(accessResults) &&
