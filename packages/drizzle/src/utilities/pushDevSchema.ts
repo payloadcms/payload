@@ -82,7 +82,14 @@ export const pushDevSchema = async (adapter: DrizzleAdapter) => {
     }
   }
 
-  await apply()
+  try {
+    await apply()
+  } catch (error) {
+    // Earlier statements may have committed, so the last successful schema is no longer reliable.
+    previousSchema.localeCodes = null
+    previousSchema.rawTables = null
+    throw error
+  }
   previousSchema.localeCodes =
     adapter.payload.config.localization && adapter.payload.config.localization.localeCodes
   previousSchema.rawTables = adapter.rawTables
