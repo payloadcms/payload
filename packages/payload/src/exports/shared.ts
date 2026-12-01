@@ -99,6 +99,7 @@ export {
   DEFAULT_HIERARCHY_LIST_LIMIT,
   DEFAULT_HIERARCHY_TREE_LIMIT,
   getHierarchyFieldName,
+  HIERARCHY_CONTENTS_FIELD,
 } from '../hierarchy/constants.js'
 
 export type { ClientHierarchyConfig, FolderBreadcrumb } from '../hierarchy/types.js'
