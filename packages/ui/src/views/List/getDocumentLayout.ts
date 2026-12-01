@@ -1,8 +1,8 @@
 import type { CollectionPreferences, SanitizedCollectionConfig } from 'payload'
 
 /**
- * Resolve the list layout for a collection. A saved preference wins.
- * Without one, upload collections show the grid and other collections show the table.
+ * Resolve the list layout for a collection. A saved preference wins, then `admin.defaultDocumentLayout`.
+ * Without either, upload collections show the grid and other collections show the table.
  */
 export function getDocumentLayout({
   collectionConfig,
@@ -13,6 +13,10 @@ export function getDocumentLayout({
 }): NonNullable<CollectionPreferences['documentLayout']> {
   if (collectionPreferences?.documentLayout) {
     return collectionPreferences.documentLayout
+  }
+
+  if (collectionConfig.admin.defaultDocumentLayout) {
+    return collectionConfig.admin.defaultDocumentLayout
   }
 
   return collectionConfig.upload ? 'grid' : 'table'

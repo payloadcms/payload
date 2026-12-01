@@ -22,6 +22,7 @@ import {
   placeholderCollectionSlug,
   postsCollectionSlug,
   uploadCollectionSlug,
+  uploadTwoCollectionSlug,
   virtualsSlug,
   with300DocumentsSlug,
 } from '../../slugs.js'
@@ -2459,6 +2460,12 @@ describe('List View', () => {
 
       await expect(page.getByRole('radio', { name: 'Grid' })).toBeChecked()
       await expect(page.locator('.table')).toBeHidden()
+    })
+
+    test('should use the collection defaultDocumentLayout instead of the upload default', async () => {
+      await page.goto(new AdminUrlUtil(serverURL, uploadTwoCollectionSlug).list)
+
+      await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
     })
 
     test('should default other collections to table layout', async () => {
