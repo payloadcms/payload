@@ -1556,6 +1556,44 @@ const claimInterfaceName = (
 }
 
 /**
+ * Registers a top-level definition under an explicit `interfaceName` and returns the name to
+ * `$ref`, with the same rules as a field's `interfaceName`: registering the same shape again reuses
+ * it, and a different shape throws. The `input` variant shares the output definition when they're
+ * identical, and is registered as `<interfaceName>Input` otherwise.
+ *
+ * `getSchema` receives the final name, for schemas that reference themselves.
+ */
+export function registerExplicitInterface({
+  getSchema,
+  interfaceName,
+  interfaceNameDefinitions,
+  variant,
+}: {
+  getSchema: (name: string) => JSONSchema4
+  interfaceName: string
+  interfaceNameDefinitions: Map<string, JSONSchema4>
+  variant: SchemaVariant
+}): string {
+  if (variant === 'input') {
+    const outputDef = interfaceNameDefinitions.get(interfaceName)
+    if (outputDef && JSON.stringify(outputDef) === JSON.stringify(getSchema(interfaceName))) {
+      return interfaceName
+    }
+    const inputName = `${interfaceName}Input`
+    claimInterfaceName(interfaceNameDefinitions, inputName, getSchema(inputName), interfaceName)
+    return inputName
+  }
+  claimInterfaceName(
+    interfaceNameDefinitions,
+    interfaceName,
+    getSchema(interfaceName),
+    interfaceName,
+  )
+  markExplicitInterfaceName(interfaceNameDefinitions, interfaceName)
+  return interfaceName
+}
+
+/**
  * Registers a block's schema as a top-level definition and returns its name.
  *
  * The name is the block's `interfaceName`, or a PascalCase form of its slug. If a different block

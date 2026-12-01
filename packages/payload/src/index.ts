@@ -2106,6 +2106,7 @@ export {
   fieldsToJSONSchema,
   type FieldsToJSONSchemaArgs,
   registerBlockInterface,
+  registerExplicitInterface,
   type SchemaVariant,
   withNullableJSONSchemaType,
 } from './utilities/configToJSONSchema.js'

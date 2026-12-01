@@ -274,6 +274,21 @@ import { convertLexicalToHTML } from '@payloadcms/richtext-lexical/html'
 const html = convertLexicalToHTML({ data: post.richText })
 ```
 
+### Naming the generated type
+
+Each editor's nodes get a generated type with a hash in its name, like `LexicalNodes_AC598A10`. Editors with the same nodes share it, but the name changes whenever the editor's nodes change. To give it a name that doesn't change, set `interfaceName` on the editor:
+
+```ts
+const simpleEditor = lexicalEditor({
+  features: ({ defaultFeatures }) => defaultFeatures,
+  interfaceName: 'SimpleEditorNodes',
+})
+```
+
+Every field that uses this editor is then typed as `LexicalRichText<SimpleEditorNodes>`, so you can import `SimpleEditorNodes` from your generated types, for example for a component that renders content from several collections.
+
+The same [naming rules](../typescript/generating-types#naming-collisions) as for fields apply. Editors can share an `interfaceName` if they generate the same type, and type generation throws if they don't. With [input types](../typescript/generating-types#input-and-output-types) enabled, an editor whose type for writing differs from its type for reading also gets a `SimpleEditorNodesInput` type.
+
 ### Building editor state
 
 Use the `buildEditorState` helper to construct editor state JSON from text and/or nodes. Pass your generated field type as the generic and the result is exactly that field's type - with the `nodes` you pass checked against that editor's allowed nodes:

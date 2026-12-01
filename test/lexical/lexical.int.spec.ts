@@ -2279,6 +2279,102 @@ test.describe('Lexical node union naming', () => {
   })
 })
 
+test.describe('Lexical editor interfaceName', () => {
+  const generateSchema = ({ fields }: { fields: Record<string, unknown>[] }) => {
+    // Only `collections` and `typescript` matter for schema generation, so skip the rest of the config.
+    const config = {
+      collections: [
+        { slug: 'articles', fields },
+        { slug: 'pages', fields: [] },
+      ],
+      typescript: { generateInputTypes: true },
+    } as unknown as Config
+    return configToJSONSchema(sanitizeConfig(config), 'text').jsonSchema
+  }
+
+  test('names the node union after the editor', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        {
+          name: 'content',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [RelationshipFeature()],
+            interfaceName: 'ArticleNodes',
+          }),
+        },
+      ],
+    })
+
+    const definitionNames = Object.keys(jsonSchema.$defs!)
+    expect(definitionNames).toContain('ArticleNodes')
+    expect(definitionNames).toContain('ArticleNodesInput')
+    expect(definitionNames.filter((name) => name.startsWith('LexicalNodes_'))).toEqual([])
+
+    const schemas = JSON.stringify(jsonSchema)
+    expect(schemas).toContain('LexicalRichText<ArticleNodes>')
+    expect(schemas).toContain('LexicalRichText<ArticleNodesInput>')
+  })
+
+  test('shares the name between editors that generate the same type', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        {
+          name: 'summary',
+          type: 'richText',
+          editor: lexicalEditor({ features: [], interfaceName: 'PlainNodes' }),
+        },
+        {
+          name: 'notes',
+          type: 'richText',
+          editor: lexicalEditor({ features: [], interfaceName: 'PlainNodes' }),
+        },
+      ],
+    })
+
+    const definitionNames = Object.keys(jsonSchema.$defs!)
+    expect(definitionNames).toContain('PlainNodes')
+    // Without relationship or upload nodes, reading and writing use the same type.
+    expect(definitionNames).not.toContain('PlainNodesInput')
+  })
+
+  test('throws when editors with the same name generate different types', () => {
+    expect(() =>
+      generateSchema({
+        fields: [
+          {
+            name: 'summary',
+            type: 'richText',
+            editor: lexicalEditor({ features: [], interfaceName: 'SharedNodes' }),
+          },
+          {
+            name: 'content',
+            type: 'richText',
+            editor: lexicalEditor({
+              features: [RelationshipFeature()],
+              interfaceName: 'SharedNodes',
+            }),
+          },
+        ],
+      }),
+    ).toThrow('interfaceName "SharedNodes" is used for different shapes')
+  })
+
+  test('throws when the name is also the interface of a collection', () => {
+    expect(() =>
+      generateSchema({
+        fields: [
+          {
+            name: 'content',
+            type: 'richText',
+            editor: lexicalEditor({ features: [], interfaceName: 'Page' }),
+          },
+        ],
+      }),
+    ).toThrow('interfaceName "Page" is also the interface name of the "pages" collection')
+  })
+})
+
 async function findSeededLexicalDoc({ payload }: { payload: Payload }): Promise<LexicalField> {
   const { docs } = await payload.find({
     collection: lexicalFieldsSlug,
