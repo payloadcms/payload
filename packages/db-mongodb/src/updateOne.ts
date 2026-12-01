@@ -79,11 +79,12 @@ export const updateOne: UpdateOne = async function updateOne(
     const dataHasCreatedAt =
       typeof data.createdAt !== 'undefined' ||
       Object.entries(data).some(
-        ([key, value]) =>
-          key.startsWith('$') &&
+        ([operator, value]) =>
+          operator.startsWith('$') &&
           typeof value === 'object' &&
           value !== null &&
-          'createdAt' in value,
+          'createdAt' in value &&
+          (value.createdAt !== undefined || (operator !== '$set' && operator !== '$setOnInsert')),
       )
 
     if (!dataHasCreatedAt) {
@@ -99,7 +100,8 @@ export const updateOne: UpdateOne = async function updateOne(
 
     for (const [key, value] of Object.entries(updateData)) {
       if (key.startsWith('$')) {
-        updateOps[key] = { ...updateOps[key], ...value }
+        updateOps[key] =
+          key === '$setOnInsert' ? { ...value, ...updateOps[key] } : { ...updateOps[key], ...value }
       } else {
         $set[key] = value
       }
