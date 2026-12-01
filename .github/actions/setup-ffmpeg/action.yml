@@ -1,0 +1,16 @@
+name: Setup ffmpeg
+description: Installs ffmpeg and ffprobe for the video transformer tests, only when the runner does not have them
+
+runs:
+  using: composite
+  steps:
+    - name: Install ffmpeg
+      shell: bash
+      run: |
+        if command -v ffmpeg > /dev/null && command -v ffprobe > /dev/null; then
+          echo "ffmpeg is already installed: $(ffmpeg -version | head -n 1)"
+          exit 0
+        fi
+        sudo apt-get update -qq -o Acquire::Retries=5
+        sudo apt-get install -y -qq --no-install-recommends -o Acquire::Retries=5 ffmpeg > /dev/null
+        ffmpeg -version | head -n 1

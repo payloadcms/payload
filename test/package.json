@@ -65,6 +65,7 @@
     "@payloadcms/storage-vercel-blob": "workspace:*",
     "@payloadcms/tanstack-start": "workspace:*",
     "@payloadcms/transformer-sharp": "workspace:*",
+    "@payloadcms/transformer-video": "workspace:*",
     "@payloadcms/translations": "workspace:*",
     "@payloadcms/ui": "workspace:*",
     "@sentry/nextjs": "^8.33.1",

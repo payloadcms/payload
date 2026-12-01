@@ -76,6 +76,9 @@
       "path": "../packages/transformer-sharp"
     },
     {
+      "path": "../packages/transformer-video"
+    },
+    {
       "path": "../packages/translations"
     },
     {

@@ -1605,6 +1605,12 @@ importers:
         specifier: workspace:*
         version: link:../payload
 
+  packages/transformer-video:
+    devDependencies:
+      payload:
+        specifier: workspace:*
+        version: link:../payload
+
   packages/translations:
     dependencies:
       date-fns:
@@ -2472,6 +2478,9 @@ importers:
       '@payloadcms/transformer-sharp':
         specifier: workspace:*
         version: link:../packages/transformer-sharp
+      '@payloadcms/transformer-video':
+        specifier: workspace:*
+        version: link:../packages/transformer-video
       '@payloadcms/translations':
         specifier: workspace:*
         version: link:../packages/translations

@@ -297,6 +297,10 @@ jobs:
         with:
           restore-build: true
 
+      # The video transformer tests need ffmpeg, and fail when it is missing.
+      - name: ffmpeg setup
+        uses: ./.github/actions/setup-ffmpeg
+
       - name: Unit Tests
         run: pnpm test:unit
         env:
@@ -377,6 +381,10 @@ jobs:
         uses: ./.github/actions/setup
         with:
           restore-build: true
+
+      # The video transformer tests need ffmpeg, and fail when it is missing.
+      - name: ffmpeg setup
+        uses: ./.github/actions/setup-ffmpeg
 
       - name: Configure Redis
         run: |
