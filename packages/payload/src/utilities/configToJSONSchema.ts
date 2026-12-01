@@ -445,6 +445,7 @@ export function fieldsToJSONSchema({
       }
       const inputName = `${name}Input`
       claimInterfaceName(interfaceNameDefinitions, inputName, withTitle(inputName), name)
+      markExplicitInterfaceName(interfaceNameDefinitions, inputName)
       return inputName
     }
     claimInterfaceName(interfaceNameDefinitions, name, withTitle(name), name)

@@ -951,6 +951,31 @@ describe('configToJSONSchema', () => {
     )
   })
 
+  it("throws when an interfaceName's input interface matches a collection's interface name", () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'Meta',
+              fields: [{ name: 'author', type: 'relationship', relationTo: 'posts' }],
+            },
+          ],
+        },
+        { slug: 'metas', fields: [], typescript: { interface: 'MetaInput' } },
+      ],
+      typescript: { generateInputTypes: true },
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "MetaInput"',
+    )
+  })
+
   it("throws when an interfaceName matches a job task's interface name", () => {
     // @ts-expect-error partial config
     const config: Config = {
