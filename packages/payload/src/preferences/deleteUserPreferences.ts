@@ -14,6 +14,11 @@ type Args = {
   req: PayloadRequest
 }
 export const deleteUserPreferences = async ({ collectionConfig, ids, payload, req }: Args) => {
+  // A delete that matched no documents has no preferences to remove.
+  if (ids.length === 0) {
+    return
+  }
+
   if (collectionConfig.auth) {
     await payload.db.deleteMany({
       collection: preferencesCollectionSlug,
