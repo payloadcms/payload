@@ -9,6 +9,17 @@ const SimpleDraftGlobal: GlobalConfig = {
   versions: {
     drafts: true,
   },
+  hooks: {
+    beforeValidate: [
+      ({ context, draft }) => recordDraftHook({ context, draft, stage: 'global.beforeValidate' }),
+    ],
+    beforeChange: [
+      ({ context, draft }) => recordDraftHook({ context, draft, stage: 'global.beforeChange' }),
+    ],
+    afterChange: [
+      ({ context, draft }) => recordDraftHook({ context, draft, stage: 'global.afterChange' }),
+    ],
+  },
   fields: [
     {
       name: 'title',

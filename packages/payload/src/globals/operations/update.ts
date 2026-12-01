@@ -315,6 +315,7 @@ export const updateOperation = async <
           (await hook({
             context: req.context,
             data,
+            draft: isSavingDraft,
             global: globalConfig,
             operation: 'update',
             originalDoc: publicationHookDoc,
@@ -334,6 +335,7 @@ export const updateOperation = async <
           (await hook({
             context: req.context,
             data,
+            draft: isSavingDraft,
             global: globalConfig,
             operation: 'update',
             originalDoc: publicationHookDoc,
@@ -634,6 +636,7 @@ export const updateOperation = async <
             context: req.context,
             data,
             doc: result,
+            draft: isSavingDraft,
             global: globalConfig,
             operation: 'update',
             overrideAccess,

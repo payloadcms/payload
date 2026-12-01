@@ -4082,6 +4082,9 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
       payload,
     }) => {
       const stages = [
+        'global.beforeValidate',
+        'global.beforeChange',
+        'global.afterChange',
         'global.field.beforeValidate',
         'global.field.beforeChange',
         'global.field.afterChange',
@@ -4142,7 +4145,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expectDraftHookCalls({
           calls: draftRestoreCalls,
           draft: true,
-          stages: ['global.field.afterChange'],
+          stages: ['global.afterChange', 'global.field.afterChange'],
         })
         expect(
           (await payload.findGlobal({ slug: simpleDraftGlobalSlug, overrideAccess: true })).title,
@@ -4158,11 +4161,32 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expectDraftHookCalls({
           calls: mainRestoreCalls,
           draft: false,
-          stages: ['global.field.afterChange'],
+          stages: ['global.afterChange', 'global.field.afterChange'],
         })
         expect(
           (await payload.findGlobal({ slug: simpleDraftGlobalSlug, overrideAccess: true })).title,
         ).toBe('historical hook value')
+
+        const validationCalls: DraftHookCall[] = []
+        const token = `global draft hook validation ${Date.now()}`
+        const unregister = registerValidationDraftHookCalls({ calls: validationCalls, token })
+        try {
+          const validation = await payload.validateGlobal({
+            slug: simpleDraftGlobalSlug,
+            context: { draftHookToken: token },
+            data: { title: 'validated hook value' },
+            draft: true,
+            overrideAccess: true,
+          })
+          expect(validation.valid).toBe(true)
+        } finally {
+          unregister()
+        }
+        expectDraftHookCalls({
+          calls: validationCalls,
+          draft: undefined,
+          stages: stages.filter((stage) => !stage.endsWith('afterChange')),
+        })
       } finally {
         await cleanupGlobal({ globalSlug: simpleDraftGlobalSlug, mongoTitle: null, payload })
       }

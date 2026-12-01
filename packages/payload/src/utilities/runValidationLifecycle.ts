@@ -119,6 +119,7 @@ export async function runValidationLifecycle(
             (await hook({
               context: req.context,
               data,
+              draft: undefined,
               global,
               operation: validationOperation,
               originalDoc,
@@ -132,6 +133,7 @@ export async function runValidationLifecycle(
             (await hook({
               context: req.context,
               data,
+              draft: undefined,
               global,
               operation: validationOperation,
               originalDoc,
