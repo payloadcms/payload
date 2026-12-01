@@ -419,6 +419,7 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
         payload.update({
           id: parentDoc.id,
           collection: 'pages',
+          context: { failChildResave: true },
           data: {
             title: 'Failing Parent Updated',
             _status: 'published',
