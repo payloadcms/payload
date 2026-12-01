@@ -28,6 +28,12 @@ export type ResolveJoinsArgs = {
   versions?: boolean
 }
 
+type ResolvedJoin = {
+  docs: unknown[]
+  hasNextPage: boolean
+  totalDocs?: number
+}
+
 /**
  * Resolves join relationships for a collection of documents.
  * This function fetches related documents based on join configurations and
@@ -108,6 +114,8 @@ export async function resolveJoins({
     const limit = joinQuery.limit ?? joinDef.field.defaultLimit ?? 10
     const page = joinQuery.page ?? 1
     const skip = (page - 1) * limit
+
+    const regularResultsByParent = new Map<string, ResolvedJoin>()
 
     // Process collections concurrently
     const collectionPromises = allCollections.map(async (joinCollectionSlug) => {
@@ -254,27 +262,91 @@ export async function resolveJoins({
 
       const projection = buildJoinProjection(dbFieldName, readLatestChildVersion, sort)
 
-      const [results, dbCount] = await Promise.all([
-        JoinModel.find(whereQuery, projection, {
-          sort,
-          ...(isPolymorphicJoin ? {} : { limit, skip }),
-        }).lean(),
-        isPolymorphicJoin ? Promise.resolve(0) : JoinModel.countDocuments(whereQuery),
-      ])
+      let resultFields = targetConfig.fields
+
+      if (readLatestChildVersion) {
+        resultFields = buildVersionCollectionFields(adapter.payload.config, targetConfig, false)
+      }
+
+      if (!isPolymorphicJoin) {
+        const parentQueryBatchSize = 4
+
+        for (let offset = 0; offset < parentIDs.length; offset += parentQueryBatchSize) {
+          const batch = parentIDs.slice(offset, offset + parentQueryBatchSize)
+
+          await Promise.all(
+            batch.map(async (parentID) => {
+              let membership: Record<string, unknown> = { [dbFieldName]: parentID }
+
+              if (isPolymorphic) {
+                membership = {
+                  [`${dbFieldName}.relationTo`]: collectionSlug,
+                  [`${dbFieldName}.value`]: parentID,
+                }
+              }
+
+              const parentWhere = { $and: [whereQuery, membership] }
+              const query = JoinModel.find(parentWhere, projection, { skip, sort })
+
+              if (limit > 0) {
+                query.limit(limit + 1)
+              }
+
+              let countPromise: Promise<number | undefined> = Promise.resolve(undefined)
+
+              if (joinQuery.count) {
+                countPromise = JoinModel.countDocuments(parentWhere).exec()
+              }
+
+              const [results, totalDocs] = await Promise.all([query.lean(), countPromise])
+              const value: ResolvedJoin = {
+                docs: [],
+                hasNextPage: limit > 0 && results.length > limit,
+              }
+              let pageResults = results
+
+              if (limit > 0) {
+                pageResults = results.slice(0, limit)
+              }
+
+              transform({
+                adapter,
+                data: pageResults,
+                fields: resultFields,
+                operation: 'read',
+              })
+
+              value.docs = pageResults.map((result) => {
+                if (readLatestChildVersion) {
+                  return result.parent
+                }
+                return result.id
+              })
+
+              if (joinQuery.count) {
+                value.totalDocs = totalDocs
+              }
+
+              regularResultsByParent.set(String(parentID), value)
+            }),
+          )
+        }
+
+        return null
+      }
+
+      const results = await JoinModel.find(whereQuery, projection, { sort }).lean()
 
       transform({
         adapter,
         data: results,
-        fields: readLatestChildVersion
-          ? buildVersionCollectionFields(adapter.payload.config, targetConfig, false)
-          : targetConfig.fields,
+        fields: resultFields,
         operation: 'read',
       })
 
       // Return results with collection info for grouping
       return {
         collectionSlug: joinCollectionSlug,
-        count: dbCount,
         dbFieldName,
         readLatestChildVersion,
         results,
@@ -301,16 +373,13 @@ export async function resolveJoins({
       }
     > = {}
 
-    let countFromDatabase = 0
     for (const collectionResult of collectionResults) {
       if (!collectionResult) {
         continue
       }
 
-      const { collectionSlug, count, dbFieldName, readLatestChildVersion, results, sort } =
+      const { collectionSlug, dbFieldName, readLatestChildVersion, results, sort } =
         collectionResult
-
-      countFromDatabase += count
 
       for (const result of results) {
         let document: Record<string, unknown> = result
@@ -330,6 +399,9 @@ export async function resolveJoins({
           continue
         }
 
+        // A child can point at the same parent from several array rows or blocks
+        const addedParentKeys = new Set<string>()
+
         for (let parentValue of parentValues) {
           if (!parentValue) {
             continue
@@ -344,7 +416,12 @@ export async function resolveJoins({
             value: result.id,
           }
 
-          const parentKey = parentValue as string
+          const parentKey = String(parentValue)
+          if (addedParentKeys.has(parentKey)) {
+            continue
+          }
+          addedParentKeys.add(parentKey)
+
           if (!grouped[parentKey]) {
             grouped[parentKey] = {
               docs: [],
@@ -363,23 +440,26 @@ export async function resolveJoins({
     }
 
     for (const results of Object.values(grouped)) {
-      results.docs.sort((a, b) => {
-        for (const [fieldName, sortOrder] of Object.entries(results.sort)) {
-          const sort = sortOrder === 'asc' ? 1 : -1
-          const aValue = getJoinSortValue({ ascending: sort === 1, doc: a, path: fieldName })
-          const bValue = getJoinSortValue({ ascending: sort === 1, doc: b, path: fieldName })
-          if (aValue === undefined || bValue === undefined) {
-            continue
+      // Keep MongoDB's order for regular joins; only combined polymorphic results need sorting.
+      if (isPolymorphicJoin) {
+        results.docs.sort((a, b) => {
+          for (const [fieldName, sortOrder] of Object.entries(results.sort)) {
+            const sort = sortOrder === 'asc' ? 1 : -1
+            const aValue = getJoinSortValue({ ascending: sort === 1, doc: a, path: fieldName })
+            const bValue = getJoinSortValue({ ascending: sort === 1, doc: b, path: fieldName })
+            if (aValue === undefined || bValue === undefined) {
+              continue
+            }
+            if (aValue < bValue) {
+              return -1 * sort
+            }
+            if (aValue > bValue) {
+              return 1 * sort
+            }
           }
-          if (aValue < bValue) {
-            return -1 * sort
-          }
-          if (aValue > bValue) {
-            return 1 * sort
-          }
-        }
-        return 0
-      })
+          return 0
+        })
+      }
       results.docs = results.docs.map(
         (doc) => (isPolymorphicJoin ? doc.__joinData : doc.id) as Record<string, unknown>,
       )
@@ -400,13 +480,12 @@ export async function resolveJoins({
     const localizedJoinPath = `${joinPath}${localeSuffix}`
 
     return {
-      countFromDatabase,
       grouped,
       isPolymorphicJoin,
       joinQuery,
       limit,
       localizedJoinPath,
-      page,
+      regularResultsByParent,
       skip,
     }
   })
@@ -421,12 +500,12 @@ export async function resolveJoins({
     }
 
     const {
-      countFromDatabase,
       grouped,
       isPolymorphicJoin,
       joinQuery,
       limit,
       localizedJoinPath,
+      regularResultsByParent,
       skip,
     } = joinResult
 
@@ -435,27 +514,32 @@ export async function resolveJoins({
       const id = (
         parentIsVersion ? (doc.parent ?? doc._id ?? doc.id) : (doc._id ?? doc.id)
       ) as string
-      const children = grouped[id]?.docs || []
-      const totalDocs = isPolymorphicJoin ? children.length : countFromDatabase
+      let value = regularResultsByParent.get(String(id))
 
-      // Calculate the slice for pagination
-      // When limit is 0, it means unlimited - return all results
-      const slice = isPolymorphicJoin
-        ? limit === 0
-          ? children
-          : children.slice(skip, skip + limit)
-        : // For non-polymorphic joins, we assume that page and limit were applied at the database level
-          children
+      if (isPolymorphicJoin) {
+        const children = grouped[String(id)]?.docs || []
+        let slice = children
 
-      // Create the join result object with pagination metadata
-      const value: Record<string, unknown> = {
-        docs: slice,
-        hasNextPage: limit === 0 ? false : totalDocs > skip + slice.length,
+        if (limit !== 0) {
+          slice = children.slice(skip, skip + limit)
+        }
+
+        value = {
+          docs: slice,
+          hasNextPage: limit !== 0 && children.length > skip + slice.length,
+        }
+
+        if (joinQuery.count) {
+          value.totalDocs = children.length
+        }
       }
 
-      // Include total count if requested
-      if (joinQuery.count) {
-        value.totalDocs = totalDocs
+      if (!value) {
+        value = { docs: [], hasNextPage: false }
+
+        if (joinQuery.count) {
+          value.totalDocs = 0
+        }
       }
 
       // Navigate to the correct nested location in the document and set the join data
