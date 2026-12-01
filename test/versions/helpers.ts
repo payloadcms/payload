@@ -146,15 +146,17 @@ export async function cleanupDocuments({
 export async function cleanupGlobal({
   payload,
   globalSlug,
+  mongoTitle = {},
 }: {
   globalSlug: GlobalSlug
+  mongoTitle?: null | Record<string, never>
   payload: Payload
 }) {
   if (isMongoose(payload)) {
     await payload.db.updateGlobal({
       slug: globalSlug,
       data: {
-        title: {},
+        title: mongoTitle,
         content: {},
       },
     })

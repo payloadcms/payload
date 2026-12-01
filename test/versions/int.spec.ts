@@ -4086,7 +4086,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         'global.field.beforeChange',
         'global.field.afterChange',
       ]
-      await cleanupGlobal({ globalSlug: simpleDraftGlobalSlug, payload })
+      await cleanupGlobal({ globalSlug: simpleDraftGlobalSlug, mongoTitle: null, payload })
 
       try {
         await payload.updateGlobal({
@@ -4164,7 +4164,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
           (await payload.findGlobal({ slug: simpleDraftGlobalSlug, overrideAccess: true })).title,
         ).toBe('historical hook value')
       } finally {
-        await cleanupGlobal({ globalSlug: simpleDraftGlobalSlug, payload })
+        await cleanupGlobal({ globalSlug: simpleDraftGlobalSlug, mongoTitle: null, payload })
       }
     })
 
