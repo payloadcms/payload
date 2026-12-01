@@ -1,10 +1,17 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb'
+
 import type { Payload } from 'payload'
 
 import { expect } from 'vitest'
 
+import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+
 import { migrateBranching } from '../../packages/db-mongodb/src/predefinedMigrations/migrateBranching.js'
+
 import { test } from '../__helpers/int/vitest.js'
+
+import { devUser } from '../credentials.js'
+
 import {
   branchChangesSlug,
   branchesSlug,
@@ -13,34 +20,35 @@ import {
   pagesSlug,
   uniqueSlug,
 } from './shared.js'
+
 import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
+
+let restClient: NextRESTClient
+
+let token: string
 
 test.suite(
   'Branching: mongo-migration',
   { config: './config.ts', resetBetweenTests: false },
   () => {
-    test.beforeAll(({ payloadInstance }) => {
+    test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
       payload = createTrustedPayload(payloadInstance)
+      restClient = restClientInstance
+
+      const login = await restClient
+        .POST('/users/login', {
+          body: JSON.stringify({ email: devUser.email, password: devUser.password }),
+        })
+        .then((res) => res.json())
+
+      token = login.token
     })
 
     test.options.describe('Existing MongoDB data migration', { db: 'mongo' }, () => {
-      test('should migrate legacy content and allow branch edits, publishing, and merge', async () => {
+      test('should backfill main data and replace a stale unrestricted unique index', async () => {
         const adapter = payload.db as MongooseAdapter
-        const branch = 'migration-existing-content'
-        const branchDoc = await payload.create({
-          collection: branchesSlug,
-          data: { name: branch },
-        })
-        const nested = await payload.create({
-          collection: nestedSlug,
-          data: {
-            title: 'legacy nested',
-            items: [{ label: 'legacy item' }],
-            layout: [{ blockType: 'hero', heading: 'legacy block' }],
-          },
-        })
         const page = await payload.create({
           collection: pagesSlug,
           data: { _status: 'published', title: 'legacy page' },
@@ -55,14 +63,6 @@ test.suite(
           data: { heroTitle: 'legacy global' },
         })
 
-        await adapter.collections[nestedSlug].updateOne(
-          { _id: nested.id },
-          { $unset: { _branch: 1 } },
-        )
-        await adapter.collections[uniqueSlug].updateOne(
-          { _id: unique.id },
-          { $unset: { _branch: 1 } },
-        )
         await adapter.collections[pagesSlug].updateOne({ _id: page.id }, { $unset: { _branch: 1 } })
         await adapter.versions[pagesSlug].updateMany(
           { parent: page.id },
@@ -83,7 +83,7 @@ test.suite(
 
         await expect(
           payload.create({
-            branch,
+            branch: 'cow',
             collection: uniqueSlug,
             data: { slug: 'legacy-unique' },
           }),
@@ -105,10 +105,8 @@ test.suite(
           .lean<Record<string, unknown>[]>()
 
         expect(migratedPage?._branch).toBe('main')
-        expect(migratedVersions.length).toBeGreaterThan(0)
         expect(migratedVersions.every((version) => version._branch === 'main')).toBe(true)
         expect(migratedGlobal?._branch).toBe('main')
-        expect(migratedGlobalVersions.length).toBeGreaterThan(0)
         expect(migratedGlobalVersions.every((version) => version._branch === 'main')).toBe(true)
 
         const indexes = await adapter.collections[uniqueSlug].collection.indexes()
@@ -116,20 +114,90 @@ test.suite(
         expect(indexes.some((index) => index.name === 'legacy_slug_unique')).toBe(false)
 
         const onBranch = await payload.create({
-          branch,
+          branch: 'cow',
           collection: uniqueSlug,
           data: { slug: 'legacy-unique' },
         })
 
         expect(onBranch.slug).toBe('legacy-unique')
 
+        await payload.delete({ id: onBranch.id, branch: false, collection: uniqueSlug })
+        await payload.delete({ id: unique.id, branch: false, collection: uniqueSlug })
+        await payload.delete({ id: page.id, branch: false, collection: pagesSlug })
+
+        const changes = await payload.find({
+          collection: branchChangesSlug,
+          pagination: false,
+          where: { collectionSlug: { equals: uniqueSlug } },
+        })
+
+        for (const change of changes.docs) {
+          await payload.delete({ id: change.id, collection: branchChangesSlug })
+        }
+      })
+
+      test('should read, edit, publish, and merge existing content after migration', async () => {
+        const adapter = payload.db as MongooseAdapter
+        const branch = 'migration-existing-content'
+        const branchDoc = await payload.create({
+          collection: branchesSlug,
+          data: { name: branch },
+        })
+        const nested = await payload.create({
+          collection: nestedSlug,
+          data: {
+            title: 'legacy nested',
+            items: [{ label: 'legacy item' }],
+            layout: [{ blockType: 'hero', heading: 'legacy block' }],
+          },
+        })
+        const page = await payload.create({
+          collection: pagesSlug,
+          data: { _status: 'published', title: 'legacy workflow page' },
+        })
+        await payload.updateGlobal({
+          slug: homepageGlobalSlug,
+          data: { heroTitle: 'legacy workflow global' },
+        })
+
+        await adapter.collections[nestedSlug].updateOne(
+          { _id: nested.id },
+          { $unset: { _branch: 1 } },
+        )
+        await adapter.collections[pagesSlug].updateOne({ _id: page.id }, { $unset: { _branch: 1 } })
+        await adapter.versions[pagesSlug].updateMany(
+          { parent: page.id },
+          { $unset: { _branch: 1 } },
+        )
+        await adapter.globals.updateOne(
+          { globalType: homepageGlobalSlug },
+          { $set: { _branch: null } },
+        )
+        await adapter.versions[homepageGlobalSlug].updateMany(
+          { 'version.heroTitle': 'legacy workflow global' },
+          { $set: { _branch: null } },
+        )
+
+        await migrateBranching({ payload })
+
+        const migratedVersions = await adapter.versions[pagesSlug]
+          .find({ parent: page.id })
+          .lean<Record<string, unknown>[]>()
+        const migratedGlobalVersions = await adapter.versions[homepageGlobalSlug]
+          .find({ 'version.heroTitle': 'legacy workflow global' })
+          .lean<Record<string, unknown>[]>()
+        expect(migratedVersions.length).toBeGreaterThan(0)
+        expect(migratedVersions.every((version) => version._branch === 'main')).toBe(true)
+        expect(migratedGlobalVersions.length).toBeGreaterThan(0)
+        expect(migratedGlobalVersions.every((version) => version._branch === 'main')).toBe(true)
+
         const inherited = await payload.findByID({ id: nested.id, branch, collection: nestedSlug })
         expect(inherited.items).toEqual(nested.items)
         expect(inherited.layout).toEqual(nested.layout)
         const inheritedPage = await payload.findByID({ id: page.id, branch, collection: pagesSlug })
-        expect(inheritedPage.title).toBe('legacy page')
+        expect(inheritedPage.title).toBe('legacy workflow page')
         const inheritedGlobal = await payload.findGlobal({ slug: homepageGlobalSlug, branch })
-        expect(inheritedGlobal.heroTitle).toBe('legacy global')
+        expect(inheritedGlobal.heroTitle).toBe('legacy workflow global')
 
         await payload.update({
           id: nested.id,
@@ -159,16 +227,18 @@ test.suite(
           data: { _status: 'published', heroTitle: 'edited migrated global' },
         })
         expect((await payload.findByID({ id: page.id, collection: pagesSlug })).title).toBe(
-          'legacy page',
+          'legacy workflow page',
         )
         expect((await payload.findGlobal({ slug: homepageGlobalSlug })).heroTitle).toBe(
-          'legacy global',
+          'legacy workflow global',
         )
         expect((await payload.findByID({ id: nested.id, collection: nestedSlug })).items).toEqual(
           nested.items,
         )
+        expect((await payload.findByID({ id: nested.id, collection: nestedSlug })).layout).toEqual(
+          nested.layout,
+        )
 
-        await payload.delete({ id: onBranch.id, branch, collection: uniqueSlug })
         await payload.branches.merge({ branch })
 
         const merged = await payload.findByID({ id: nested.id, collection: nestedSlug })
@@ -184,24 +254,10 @@ test.suite(
         expect((await payload.findGlobal({ slug: homepageGlobalSlug })).heroTitle).toBe(
           'edited migrated global',
         )
-        expect((await payload.findByID({ id: unique.id, collection: uniqueSlug })).slug).toBe(
-          'legacy-unique',
-        )
+
         await payload.delete({ id: nested.id, branch: false, collection: nestedSlug })
-        await payload.delete({ id: branchDoc.id, collection: branchesSlug })
-
-        await payload.delete({ id: unique.id, branch: false, collection: uniqueSlug })
         await payload.delete({ id: page.id, branch: false, collection: pagesSlug })
-
-        const changes = await payload.find({
-          collection: branchChangesSlug,
-          pagination: false,
-          where: { collectionSlug: { equals: uniqueSlug } },
-        })
-
-        for (const change of changes.docs) {
-          await payload.delete({ id: change.id, collection: branchChangesSlug })
-        }
+        await payload.delete({ id: branchDoc.id, collection: branchesSlug })
       })
 
       test('should report a conflict before replacing indexes', async () => {
