@@ -57,10 +57,19 @@ describe('Sort functionality', () => {
   })
 
   test('should fall back to the default sort when the saved sort cannot be queried', async () => {
-    const created = await page.request.post(`${serverURL}/api/${defaultSortSlug}`, {
-      data: { number: 1, text: 'Stale sort doc' },
-    })
-    await expect(created).toBeOK()
+    // Inserted in the reverse of the collection's default sort (`number`, then `-text`)
+    const docs = [
+      { number: 2, text: 'Stale sort A' },
+      { number: 1, text: 'Stale sort B' },
+      { number: 1, text: 'Stale sort C' },
+    ]
+    const createdIDs: string[] = []
+
+    for (const data of docs) {
+      const created = await page.request.post(`${serverURL}/api/${defaultSortSlug}`, { data })
+      await expect(created).toBeOK()
+      createdIDs.push((await created.json()).doc.id)
+    }
 
     // A sort saved while `virtualText` was still a stored field
     const preferenceURL = `${serverURL}/api/payload-preferences/collection-${defaultSortSlug}`
@@ -72,10 +81,17 @@ describe('Sort functionality', () => {
     try {
       await page.goto(new AdminUrlUtil(serverURL, defaultSortSlug).list)
 
-      await expect(page.locator('tbody tr').first()).toBeVisible()
-      await expect(page.locator('tbody')).toContainText('Stale sort doc')
+      await expect(page.locator('tbody tr').filter({ hasText: 'Stale sort' })).toHaveText([
+        /Stale sort C/,
+        /Stale sort B/,
+        /Stale sort A/,
+      ])
     } finally {
       await page.request.delete(preferenceURL)
+
+      for (const id of createdIDs) {
+        await page.request.delete(`${serverURL}/api/${defaultSortSlug}/${id}`)
+      }
     }
   })
 

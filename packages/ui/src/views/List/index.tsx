@@ -375,7 +375,19 @@ export const renderListView = async (
     } catch (err) {
       // A sort saved in the user's preferences can outlive its field, e.g. after the field becomes virtual.
       // Fall back to the default sort instead of showing an empty list.
-      if (err.name === 'QueryError' && canFallBackToDefaultSort) {
+      // The error must name the saved sort's own path, so that filter errors keep their handling.
+      const savedSortPaths = canFallBackToDefaultSort
+        ? String(collectionPreferences.sort)
+            .split(',')
+            .map((sort) => sort.trim().replace(/^-/, '').replace(/__/g, '.'))
+        : []
+
+      const isSavedSortError =
+        err.name === 'QueryError' &&
+        Array.isArray(err.data) &&
+        err.data.some(({ path }: { path?: string }) => savedSortPaths.includes(path))
+
+      if (isSavedSortError) {
         req.payload.logger.warn({
           err,
           msg: `Ignoring the saved sort "${collectionPreferences.sort}" for collection ${collectionSlug}, as it cannot be queried`,
