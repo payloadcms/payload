@@ -114,7 +114,7 @@ const RichTextFields: CollectionConfig = {
         },
       },
       editor: lexicalEditor({
-        interfaceName: 'RichTextNodes',
+        interfaceName: 'DefaultEditorNodes',
         features: ({ defaultFeatures }) => [...defaultFeatures, TreeViewFeature()],
       }),
     },

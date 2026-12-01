@@ -19,7 +19,7 @@ export const lexicalViewsProviderBlocks: Block[] = [
         name: 'richText',
         type: 'richText',
         editor: lexicalEditor({
-          interfaceName: 'BlocksRichTextNodes',
+          interfaceName: 'DefaultEditorNodes',
           features: ({ defaultFeatures }) => [...defaultFeatures],
           views: './collections/LexicalViewsProvider/views.js#lexicalProviderViews',
         }),
@@ -49,7 +49,7 @@ export const lexicalViewsProviderBlocks: Block[] = [
         name: 'content',
         type: 'richText',
         editor: lexicalEditor({
-          interfaceName: 'BlocksContentNodes',
+          interfaceName: 'DefaultEditorNodes',
           features: ({ defaultFeatures }) => [...defaultFeatures],
         }),
       },

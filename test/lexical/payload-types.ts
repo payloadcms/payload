@@ -146,9 +146,12 @@ export type DefaultEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<DefaultEditorNodes>
+  | SerializedAutoLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedHeadingNode<DefaultEditorNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedListNode<DefaultEditorNodes>
+  | SerializedListItemNode<DefaultEditorNodes>
   | SerializedQuoteNode<DefaultEditorNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -187,11 +190,8 @@ export type DefaultEditorNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<DefaultEditorNodes, LexicalLinkFields>
-  | SerializedLinkNode<DefaultEditorNodes, LexicalLinkFields>
-  | SerializedListNode<DefaultEditorNodes>
-  | SerializedListItemNode<DefaultEditorNodes>
-  | SerializedHeadingNode<DefaultEditorNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalBenchmarkRichTextNodes".
@@ -201,6 +201,7 @@ export type LexicalBenchmarkRichTextNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalBenchmarkRichTextNodes>
+  | SerializedAutoLinkNode<LexicalBenchmarkRichTextNodes, LexicalLinkFields>
   | SerializedBlockNode<
       | BenchBlock1
       | BenchBlock2
@@ -233,9 +234,11 @@ export type LexicalBenchmarkRichTextNodes =
       | BenchBlock29
       | BenchBlock30
     >
+  | SerializedHeadingNode<LexicalBenchmarkRichTextNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalBenchmarkRichTextNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalBenchmarkRichTextNodes>
+  | SerializedListItemNode<LexicalBenchmarkRichTextNodes>
   | SerializedQuoteNode<LexicalBenchmarkRichTextNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -274,11 +277,8 @@ export type LexicalBenchmarkRichTextNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalBenchmarkRichTextNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalBenchmarkRichTextNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalBenchmarkRichTextNodes>
-  | SerializedListItemNode<LexicalBenchmarkRichTextNodes>
-  | SerializedHeadingNode<LexicalBenchmarkRichTextNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalFullyFeaturedRichTextNodes".
@@ -288,14 +288,14 @@ export type LexicalFullyFeaturedRichTextNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalFullyFeaturedRichTextNodes>
+  | SerializedAutoLinkNode<LexicalFullyFeaturedRichTextNodes, LexicalLinkFields>
   | SerializedBlockNode<Code | PayloadCode | MyBlock | JsonBlock>
-  | SerializedInlineBlockNode<MyInlineBlock | InlineBlockWithSelect | InlineBlockWithRelationship>
-  | SerializedTableNode<LexicalFullyFeaturedRichTextNodes>
-  | SerializedTableCellNode<LexicalFullyFeaturedRichTextNodes>
-  | SerializedTableRowNode<LexicalFullyFeaturedRichTextNodes>
+  | SerializedHeadingNode<LexicalFullyFeaturedRichTextNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedInlineBlockNode<MyInlineBlock | InlineBlockWithSelect | InlineBlockWithRelationship>
+  | SerializedLinkNode<LexicalFullyFeaturedRichTextNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalFullyFeaturedRichTextNodes>
+  | SerializedListItemNode<LexicalFullyFeaturedRichTextNodes>
   | SerializedQuoteNode<LexicalFullyFeaturedRichTextNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -334,11 +334,11 @@ export type LexicalFullyFeaturedRichTextNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalFullyFeaturedRichTextNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalFullyFeaturedRichTextNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalFullyFeaturedRichTextNodes>
-  | SerializedListItemNode<LexicalFullyFeaturedRichTextNodes>
-  | SerializedHeadingNode<LexicalFullyFeaturedRichTextNodes>;
+  | SerializedTableNode<LexicalFullyFeaturedRichTextNodes>
+  | SerializedTableCellNode<LexicalFullyFeaturedRichTextNodes>
+  | SerializedTableRowNode<LexicalFullyFeaturedRichTextNodes>
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalAutosaveRichTextNodes".
@@ -349,11 +349,12 @@ export type LexicalAutosaveRichTextNodes =
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalAutosaveRichTextNodes>
   | SerializedAutoLinkNode<LexicalAutosaveRichTextNodes, LexicalAutosaveRichTextNodesLinkFields>
-  | SerializedLinkNode<LexicalAutosaveRichTextNodes, LexicalAutosaveRichTextNodesLinkFields>
   | SerializedBlockNode<TextBlock>
+  | SerializedHeadingNode<LexicalAutosaveRichTextNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalAutosaveRichTextNodes, LexicalAutosaveRichTextNodesLinkFields>
+  | SerializedListNode<LexicalAutosaveRichTextNodes>
+  | SerializedListItemNode<LexicalAutosaveRichTextNodes>
   | SerializedQuoteNode<LexicalAutosaveRichTextNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -392,9 +393,8 @@ export type LexicalAutosaveRichTextNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedListNode<LexicalAutosaveRichTextNodes>
-  | SerializedListItemNode<LexicalAutosaveRichTextNodes>
-  | SerializedHeadingNode<LexicalAutosaveRichTextNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalLinkFeatureRichTextNodes".
@@ -404,11 +404,12 @@ export type LexicalLinkFeatureRichTextNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalLinkFeatureRichTextNodes>
-  | SerializedUploadNode<'uploads', LexicalLinkFeatureRichTextNodesUploadsUploadFields>
-  | SerializedUploadNode<'uploads2'>
   | SerializedAutoLinkNode<LexicalLinkFeatureRichTextNodes, LexicalLinkFeatureRichTextNodesLinkFields>
-  | SerializedLinkNode<LexicalLinkFeatureRichTextNodes, LexicalLinkFeatureRichTextNodesLinkFields>
+  | SerializedHeadingNode<LexicalLinkFeatureRichTextNodes>
   | SerializedHorizontalRuleNode
+  | SerializedLinkNode<LexicalLinkFeatureRichTextNodes, LexicalLinkFeatureRichTextNodesLinkFields>
+  | SerializedListNode<LexicalLinkFeatureRichTextNodes>
+  | SerializedListItemNode<LexicalLinkFeatureRichTextNodes>
   | SerializedQuoteNode<LexicalLinkFeatureRichTextNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -447,9 +448,8 @@ export type LexicalLinkFeatureRichTextNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedListNode<LexicalLinkFeatureRichTextNodes>
-  | SerializedListItemNode<LexicalLinkFeatureRichTextNodes>
-  | SerializedHeadingNode<LexicalLinkFeatureRichTextNodes>;
+  | SerializedUploadNode<'uploads', LexicalLinkFeatureRichTextNodesUploadsUploadFields>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalListsFeatureOnlyOrderedListNodes".
@@ -470,10 +470,12 @@ export type LexicalHeadingFeatureRichTextNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalHeadingFeatureRichTextNodes>
+  | SerializedAutoLinkNode<LexicalHeadingFeatureRichTextNodes, LexicalLinkFields>
   | SerializedHeadingNode<LexicalHeadingFeatureRichTextNodes, 'h2' | 'h4'>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalHeadingFeatureRichTextNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalHeadingFeatureRichTextNodes>
+  | SerializedListItemNode<LexicalHeadingFeatureRichTextNodes>
   | SerializedQuoteNode<LexicalHeadingFeatureRichTextNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -512,23 +514,24 @@ export type LexicalHeadingFeatureRichTextNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalHeadingFeatureRichTextNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalHeadingFeatureRichTextNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalHeadingFeatureRichTextNodes>
-  | SerializedListItemNode<LexicalHeadingFeatureRichTextNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalJSXConverterRichTextNodes".
+ * via the `definition` "BuildConfigWithDefaultsConfigNodes".
  */
-export type LexicalJSXConverterRichTextNodes =
+export type BuildConfigWithDefaultsConfigNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalJSXConverterRichTextNodes>
-  | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalJSXConverterRichTextNodes>
+  | SerializedParagraphNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedAutoLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
+  | SerializedBlockNode<MyBlock_89EF3EA7>
+  | SerializedHeadingNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
+  | SerializedListNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedListItemNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedQuoteNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
       | 'lexical-fully-featured'
@@ -566,66 +569,8 @@ export type LexicalJSXConverterRichTextNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalJSXConverterRichTextNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalJSXConverterRichTextNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalJSXConverterRichTextNodes>
-  | SerializedListItemNode<LexicalJSXConverterRichTextNodes>
-  | SerializedHeadingNode<LexicalJSXConverterRichTextNodes>;
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "BuildConfigWithDefaultsConfigNodes".
- */
-export type BuildConfigWithDefaultsConfigNodes =
-  | SerializedTextNode
-  | SerializedTabNode
-  | SerializedLineBreakNode
-  | SerializedParagraphNode<BuildConfigWithDefaultsConfigNodes>
-  | SerializedBlockNode<MyBlock_89EF3EA7>
-  | SerializedHeadingNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<BuildConfigWithDefaultsConfigNodes>
-  | SerializedListNode<BuildConfigWithDefaultsConfigNodes>
-  | SerializedListItemNode<BuildConfigWithDefaultsConfigNodes>
-  | SerializedAutoLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
-  | SerializedLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
-  | SerializedRelationshipNode<
-      | 'lexical-benchmark'
-      | 'lexical-fully-featured'
-      | 'lexical-autosave'
-      | 'lexical-link-feature'
-      | 'lexical-link-feature-autosave'
-      | 'lexical-lists-features'
-      | 'lexical-heading-feature'
-      | 'lexical-jsx-converter'
-      | 'lexical-fields'
-      | 'lexical-views'
-      | 'lexical-views-frontend'
-      | 'lexical-views-provider'
-      | 'lexical-views-provider-default'
-      | 'lexical-views-provider-fallback'
-      | 'lexical-views-nested'
-      | 'lexical-localized-fields'
-      | 'lexicalObjectReferenceBug'
-      | 'LexicalInBlock'
-      | 'lexical-autosave-block'
-      | 'lexical-access-control'
-      | 'lexical-relationship-fields'
-      | 'collision'
-      | 'lexical-nested-blocks'
-      | 'lexical-copy-paste'
-      | 'rich-text-fields'
-      | 'text-fields'
-      | 'array-fields'
-      | 'OnDemandForm'
-      | 'OnDemandOutsideForm'
-      | 'lexical-custom-cell'
-      | 'payload-kv'
-      | 'users'
-      | 'payload-locked-documents'
-      | 'payload-preferences'
-      | 'payload-migrations'
-    >;
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "BlocksRichTextFieldNodes".
@@ -635,10 +580,13 @@ export type BlocksRichTextFieldNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<BlocksRichTextFieldNodes>
+  | SerializedAutoLinkNode<BlocksRichTextFieldNodes, LexicalLinkFields>
   | SerializedBlockNode<LexicalAndUploadBlock>
+  | SerializedHeadingNode<BlocksRichTextFieldNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<BlocksRichTextFieldNodes, LexicalLinkFields>
+  | SerializedListNode<BlocksRichTextFieldNodes>
+  | SerializedListItemNode<BlocksRichTextFieldNodes>
   | SerializedQuoteNode<BlocksRichTextFieldNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -677,11 +625,8 @@ export type BlocksRichTextFieldNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<BlocksRichTextFieldNodes, LexicalLinkFields>
-  | SerializedLinkNode<BlocksRichTextFieldNodes, LexicalLinkFields>
-  | SerializedListNode<BlocksRichTextFieldNodes>
-  | SerializedListItemNode<BlocksRichTextFieldNodes>
-  | SerializedHeadingNode<BlocksRichTextFieldNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "BlockColumns".
@@ -707,7 +652,6 @@ export type LexicalSimpleNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalSimpleNodes>
-  | SerializedHeadingNode<LexicalSimpleNodes, 'h2' | 'h4'>
   | SerializedBlockNode<
       | RichTextBlock
       | TextRequired
@@ -718,7 +662,8 @@ export type LexicalSimpleNodes =
       | SubBlockLexical
       | LexicalBlocksRadioButtonsBlock
       | ConditionalLayout
-    >;
+    >
+  | SerializedHeadingNode<LexicalSimpleNodes, 'h2' | 'h4'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalWithBlocksNodes".
@@ -728,9 +673,7 @@ export type LexicalWithBlocksNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalWithBlocksNodes>
-  | SerializedTableNode<LexicalWithBlocksNodes>
-  | SerializedTableCellNode<LexicalWithBlocksNodes>
-  | SerializedTableRowNode<LexicalWithBlocksNodes>
+  | SerializedAutoLinkNode<LexicalWithBlocksNodes, LexicalWithBlocksNodesLinkFields>
   | SerializedBlockNode<
       | ValidationBlock
       | FilterOptionsBlock
@@ -753,6 +696,8 @@ export type LexicalWithBlocksNodes =
       | BlockRSC
       | MyBlockWithBlockAndLabel
     >
+  | SerializedHeadingNode<LexicalWithBlocksNodes>
+  | SerializedHorizontalRuleNode
   | SerializedInlineBlockNode<
       | AvatarGroupBlock
       | MyInlineBlock_FAB42262
@@ -760,11 +705,9 @@ export type LexicalWithBlocksNodes =
       | MyInlineBlockWithBlock
       | MyInlineBlockWithBlockAndLabel
     >
-  | SerializedUploadNode<'uploads', LexicalWithBlocksNodesUploadsUploadFields>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedAutoLinkNode<LexicalWithBlocksNodes, LexicalWithBlocksNodesLinkFields>
   | SerializedLinkNode<LexicalWithBlocksNodes, LexicalWithBlocksNodesLinkFields>
-  | SerializedHorizontalRuleNode
+  | SerializedListNode<LexicalWithBlocksNodes>
+  | SerializedListItemNode<LexicalWithBlocksNodes>
   | SerializedQuoteNode<LexicalWithBlocksNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -803,23 +746,28 @@ export type LexicalWithBlocksNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedListNode<LexicalWithBlocksNodes>
-  | SerializedListItemNode<LexicalWithBlocksNodes>
-  | SerializedHeadingNode<LexicalWithBlocksNodes>;
+  | SerializedTableNode<LexicalWithBlocksNodes>
+  | SerializedTableCellNode<LexicalWithBlocksNodes>
+  | SerializedTableRowNode<LexicalWithBlocksNodes>
+  | SerializedUploadNode<'uploads', LexicalWithBlocksNodesUploadsUploadFields>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalViewsCustomDefaultViewNodes".
+ * via the `definition` "LexicalViewsNodes".
  */
-export type LexicalViewsCustomDefaultViewNodes =
+export type LexicalViewsNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalViewsCustomDefaultViewNodes>
+  | SerializedParagraphNode<LexicalViewsNodes>
+  | SerializedAutoLinkNode<LexicalViewsNodes, LexicalLinkFields>
   | SerializedBlockNode<ViewsTestBlock>
+  | SerializedHeadingNode<LexicalViewsNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalViewsCustomDefaultViewNodes>
+  | SerializedLinkNode<LexicalViewsNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalViewsNodes>
+  | SerializedListItemNode<LexicalViewsNodes>
+  | SerializedQuoteNode<LexicalViewsNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
       | 'lexical-fully-featured'
@@ -857,122 +805,8 @@ export type LexicalViewsCustomDefaultViewNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalViewsCustomDefaultViewNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalViewsCustomDefaultViewNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalViewsCustomDefaultViewNodes>
-  | SerializedListItemNode<LexicalViewsCustomDefaultViewNodes>
-  | SerializedHeadingNode<LexicalViewsCustomDefaultViewNodes>;
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalViewsVanillaViewNodes".
- */
-export type LexicalViewsVanillaViewNodes =
-  | SerializedTextNode
-  | SerializedTabNode
-  | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalViewsVanillaViewNodes>
-  | SerializedBlockNode<ViewsTestBlock>
-  | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalViewsVanillaViewNodes>
-  | SerializedRelationshipNode<
-      | 'lexical-benchmark'
-      | 'lexical-fully-featured'
-      | 'lexical-autosave'
-      | 'lexical-link-feature'
-      | 'lexical-link-feature-autosave'
-      | 'lexical-lists-features'
-      | 'lexical-heading-feature'
-      | 'lexical-jsx-converter'
-      | 'lexical-fields'
-      | 'lexical-views'
-      | 'lexical-views-frontend'
-      | 'lexical-views-provider'
-      | 'lexical-views-provider-default'
-      | 'lexical-views-provider-fallback'
-      | 'lexical-views-nested'
-      | 'lexical-localized-fields'
-      | 'lexicalObjectReferenceBug'
-      | 'LexicalInBlock'
-      | 'lexical-autosave-block'
-      | 'lexical-access-control'
-      | 'lexical-relationship-fields'
-      | 'collision'
-      | 'lexical-nested-blocks'
-      | 'lexical-copy-paste'
-      | 'rich-text-fields'
-      | 'text-fields'
-      | 'array-fields'
-      | 'OnDemandForm'
-      | 'OnDemandOutsideForm'
-      | 'lexical-custom-cell'
-      | 'payload-kv'
-      | 'users'
-      | 'payload-locked-documents'
-      | 'payload-preferences'
-      | 'payload-migrations'
-    >
-  | SerializedAutoLinkNode<LexicalViewsVanillaViewNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalViewsVanillaViewNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalViewsVanillaViewNodes>
-  | SerializedListItemNode<LexicalViewsVanillaViewNodes>
-  | SerializedHeadingNode<LexicalViewsVanillaViewNodes>;
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "BlocksContentNodes".
- */
-export type BlocksContentNodes =
-  | SerializedTextNode
-  | SerializedTabNode
-  | SerializedLineBreakNode
-  | SerializedParagraphNode<BlocksContentNodes>
-  | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<BlocksContentNodes>
-  | SerializedRelationshipNode<
-      | 'lexical-benchmark'
-      | 'lexical-fully-featured'
-      | 'lexical-autosave'
-      | 'lexical-link-feature'
-      | 'lexical-link-feature-autosave'
-      | 'lexical-lists-features'
-      | 'lexical-heading-feature'
-      | 'lexical-jsx-converter'
-      | 'lexical-fields'
-      | 'lexical-views'
-      | 'lexical-views-frontend'
-      | 'lexical-views-provider'
-      | 'lexical-views-provider-default'
-      | 'lexical-views-provider-fallback'
-      | 'lexical-views-nested'
-      | 'lexical-localized-fields'
-      | 'lexicalObjectReferenceBug'
-      | 'LexicalInBlock'
-      | 'lexical-autosave-block'
-      | 'lexical-access-control'
-      | 'lexical-relationship-fields'
-      | 'collision'
-      | 'lexical-nested-blocks'
-      | 'lexical-copy-paste'
-      | 'rich-text-fields'
-      | 'text-fields'
-      | 'array-fields'
-      | 'OnDemandForm'
-      | 'OnDemandOutsideForm'
-      | 'lexical-custom-cell'
-      | 'payload-kv'
-      | 'users'
-      | 'payload-locked-documents'
-      | 'payload-preferences'
-      | 'payload-migrations'
-    >
-  | SerializedAutoLinkNode<BlocksContentNodes, LexicalLinkFields>
-  | SerializedLinkNode<BlocksContentNodes, LexicalLinkFields>
-  | SerializedListNode<BlocksContentNodes>
-  | SerializedListItemNode<BlocksContentNodes>
-  | SerializedHeadingNode<BlocksContentNodes>;
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalViewsFrontendCustomFrontendViewsNodes".
@@ -982,10 +816,13 @@ export type LexicalViewsFrontendCustomFrontendViewsNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalViewsFrontendCustomFrontendViewsNodes>
+  | SerializedAutoLinkNode<LexicalViewsFrontendCustomFrontendViewsNodes, LexicalLinkFields>
   | SerializedBlockNode<BannerBlock>
+  | SerializedHeadingNode<LexicalViewsFrontendCustomFrontendViewsNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalViewsFrontendCustomFrontendViewsNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalViewsFrontendCustomFrontendViewsNodes>
+  | SerializedListItemNode<LexicalViewsFrontendCustomFrontendViewsNodes>
   | SerializedQuoteNode<LexicalViewsFrontendCustomFrontendViewsNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -1024,66 +861,8 @@ export type LexicalViewsFrontendCustomFrontendViewsNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalViewsFrontendCustomFrontendViewsNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalViewsFrontendCustomFrontendViewsNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalViewsFrontendCustomFrontendViewsNodes>
-  | SerializedListItemNode<LexicalViewsFrontendCustomFrontendViewsNodes>
-  | SerializedHeadingNode<LexicalViewsFrontendCustomFrontendViewsNodes>;
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "BlocksRichTextNodes".
- */
-export type BlocksRichTextNodes =
-  | SerializedTextNode
-  | SerializedTabNode
-  | SerializedLineBreakNode
-  | SerializedParagraphNode<BlocksRichTextNodes>
-  | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<BlocksRichTextNodes>
-  | SerializedRelationshipNode<
-      | 'lexical-benchmark'
-      | 'lexical-fully-featured'
-      | 'lexical-autosave'
-      | 'lexical-link-feature'
-      | 'lexical-link-feature-autosave'
-      | 'lexical-lists-features'
-      | 'lexical-heading-feature'
-      | 'lexical-jsx-converter'
-      | 'lexical-fields'
-      | 'lexical-views'
-      | 'lexical-views-frontend'
-      | 'lexical-views-provider'
-      | 'lexical-views-provider-default'
-      | 'lexical-views-provider-fallback'
-      | 'lexical-views-nested'
-      | 'lexical-localized-fields'
-      | 'lexicalObjectReferenceBug'
-      | 'LexicalInBlock'
-      | 'lexical-autosave-block'
-      | 'lexical-access-control'
-      | 'lexical-relationship-fields'
-      | 'collision'
-      | 'lexical-nested-blocks'
-      | 'lexical-copy-paste'
-      | 'rich-text-fields'
-      | 'text-fields'
-      | 'array-fields'
-      | 'OnDemandForm'
-      | 'OnDemandOutsideForm'
-      | 'lexical-custom-cell'
-      | 'payload-kv'
-      | 'users'
-      | 'payload-locked-documents'
-      | 'payload-preferences'
-      | 'payload-migrations'
-    >
-  | SerializedAutoLinkNode<BlocksRichTextNodes, LexicalLinkFields>
-  | SerializedLinkNode<BlocksRichTextNodes, LexicalLinkFields>
-  | SerializedListNode<BlocksRichTextNodes>
-  | SerializedListItemNode<BlocksRichTextNodes>
-  | SerializedHeadingNode<BlocksRichTextNodes>;
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalViewsProviderRichTextFieldNodes".
@@ -1093,10 +872,13 @@ export type LexicalViewsProviderRichTextFieldNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalViewsProviderRichTextFieldNodes>
+  | SerializedAutoLinkNode<LexicalViewsProviderRichTextFieldNodes, LexicalLinkFields>
   | SerializedBlockNode<ViewsProviderContentBlock | ProviderBannerBlock>
+  | SerializedHeadingNode<LexicalViewsProviderRichTextFieldNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalViewsProviderRichTextFieldNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalViewsProviderRichTextFieldNodes>
+  | SerializedListItemNode<LexicalViewsProviderRichTextFieldNodes>
   | SerializedQuoteNode<LexicalViewsProviderRichTextFieldNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -1135,66 +917,8 @@ export type LexicalViewsProviderRichTextFieldNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalViewsProviderRichTextFieldNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalViewsProviderRichTextFieldNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalViewsProviderRichTextFieldNodes>
-  | SerializedListItemNode<LexicalViewsProviderRichTextFieldNodes>
-  | SerializedHeadingNode<LexicalViewsProviderRichTextFieldNodes>;
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "BlocksNestedRichTextNodes".
- */
-export type BlocksNestedRichTextNodes =
-  | SerializedTextNode
-  | SerializedTabNode
-  | SerializedLineBreakNode
-  | SerializedParagraphNode<BlocksNestedRichTextNodes>
-  | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<BlocksNestedRichTextNodes>
-  | SerializedRelationshipNode<
-      | 'lexical-benchmark'
-      | 'lexical-fully-featured'
-      | 'lexical-autosave'
-      | 'lexical-link-feature'
-      | 'lexical-link-feature-autosave'
-      | 'lexical-lists-features'
-      | 'lexical-heading-feature'
-      | 'lexical-jsx-converter'
-      | 'lexical-fields'
-      | 'lexical-views'
-      | 'lexical-views-frontend'
-      | 'lexical-views-provider'
-      | 'lexical-views-provider-default'
-      | 'lexical-views-provider-fallback'
-      | 'lexical-views-nested'
-      | 'lexical-localized-fields'
-      | 'lexicalObjectReferenceBug'
-      | 'LexicalInBlock'
-      | 'lexical-autosave-block'
-      | 'lexical-access-control'
-      | 'lexical-relationship-fields'
-      | 'collision'
-      | 'lexical-nested-blocks'
-      | 'lexical-copy-paste'
-      | 'rich-text-fields'
-      | 'text-fields'
-      | 'array-fields'
-      | 'OnDemandForm'
-      | 'OnDemandOutsideForm'
-      | 'lexical-custom-cell'
-      | 'payload-kv'
-      | 'users'
-      | 'payload-locked-documents'
-      | 'payload-preferences'
-      | 'payload-migrations'
-    >
-  | SerializedAutoLinkNode<BlocksNestedRichTextNodes, LexicalLinkFields>
-  | SerializedLinkNode<BlocksNestedRichTextNodes, LexicalLinkFields>
-  | SerializedListNode<BlocksNestedRichTextNodes>
-  | SerializedListItemNode<BlocksNestedRichTextNodes>
-  | SerializedHeadingNode<BlocksNestedRichTextNodes>;
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalViewsNestedParentRichTextNodes".
@@ -1204,10 +928,13 @@ export type LexicalViewsNestedParentRichTextNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalViewsNestedParentRichTextNodes>
+  | SerializedAutoLinkNode<LexicalViewsNestedParentRichTextNodes, LexicalLinkFields>
   | SerializedBlockNode<NestedContentBlock>
+  | SerializedHeadingNode<LexicalViewsNestedParentRichTextNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalViewsNestedParentRichTextNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalViewsNestedParentRichTextNodes>
+  | SerializedListItemNode<LexicalViewsNestedParentRichTextNodes>
   | SerializedQuoteNode<LexicalViewsNestedParentRichTextNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -1246,11 +973,8 @@ export type LexicalViewsNestedParentRichTextNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalViewsNestedParentRichTextNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalViewsNestedParentRichTextNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalViewsNestedParentRichTextNodes>
-  | SerializedListItemNode<LexicalViewsNestedParentRichTextNodes>
-  | SerializedHeadingNode<LexicalViewsNestedParentRichTextNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalLocalizedLexicalBlocksSubLocalizedNodes".
@@ -1260,10 +984,13 @@ export type LexicalLocalizedLexicalBlocksSubLocalizedNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalLocalizedLexicalBlocksSubLocalizedNodes>
+  | SerializedAutoLinkNode<LexicalLocalizedLexicalBlocksSubLocalizedNodes, LexicalLinkFields>
   | SerializedBlockNode<BlockLexicalLocalized>
+  | SerializedHeadingNode<LexicalLocalizedLexicalBlocksSubLocalizedNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalLocalizedLexicalBlocksSubLocalizedNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalLocalizedLexicalBlocksSubLocalizedNodes>
+  | SerializedListItemNode<LexicalLocalizedLexicalBlocksSubLocalizedNodes>
   | SerializedQuoteNode<LexicalLocalizedLexicalBlocksSubLocalizedNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -1302,11 +1029,8 @@ export type LexicalLocalizedLexicalBlocksSubLocalizedNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalLocalizedLexicalBlocksSubLocalizedNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalLocalizedLexicalBlocksSubLocalizedNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalLocalizedLexicalBlocksSubLocalizedNodes>
-  | SerializedListItemNode<LexicalLocalizedLexicalBlocksSubLocalizedNodes>
-  | SerializedHeadingNode<LexicalLocalizedLexicalBlocksSubLocalizedNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalLocalizedLexicalBlocksLocalizedNodes".
@@ -1316,10 +1040,13 @@ export type LexicalLocalizedLexicalBlocksLocalizedNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalLocalizedLexicalBlocksLocalizedNodes>
+  | SerializedAutoLinkNode<LexicalLocalizedLexicalBlocksLocalizedNodes, LexicalLinkFields>
   | SerializedBlockNode<BlockLexicalLocalized2>
+  | SerializedHeadingNode<LexicalLocalizedLexicalBlocksLocalizedNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalLocalizedLexicalBlocksLocalizedNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalLocalizedLexicalBlocksLocalizedNodes>
+  | SerializedListItemNode<LexicalLocalizedLexicalBlocksLocalizedNodes>
   | SerializedQuoteNode<LexicalLocalizedLexicalBlocksLocalizedNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -1358,11 +1085,8 @@ export type LexicalLocalizedLexicalBlocksLocalizedNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalLocalizedLexicalBlocksLocalizedNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalLocalizedLexicalBlocksLocalizedNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalLocalizedLexicalBlocksLocalizedNodes>
-  | SerializedListItemNode<LexicalLocalizedLexicalBlocksLocalizedNodes>
-  | SerializedHeadingNode<LexicalLocalizedLexicalBlocksLocalizedNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalObjectReferenceBugLexicalNodes".
@@ -1414,10 +1138,11 @@ export type LexicalAccessControlRichTextNodes =
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalAccessControlRichTextNodes>
   | SerializedAutoLinkNode<LexicalAccessControlRichTextNodes, LexicalAccessControlRichTextNodesLinkFields>
-  | SerializedLinkNode<LexicalAccessControlRichTextNodes, LexicalAccessControlRichTextNodesLinkFields>
+  | SerializedHeadingNode<LexicalAccessControlRichTextNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalAccessControlRichTextNodes, LexicalAccessControlRichTextNodesLinkFields>
+  | SerializedListNode<LexicalAccessControlRichTextNodes>
+  | SerializedListItemNode<LexicalAccessControlRichTextNodes>
   | SerializedQuoteNode<LexicalAccessControlRichTextNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -1456,9 +1181,8 @@ export type LexicalAccessControlRichTextNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedListNode<LexicalAccessControlRichTextNodes>
-  | SerializedListItemNode<LexicalAccessControlRichTextNodes>
-  | SerializedHeadingNode<LexicalAccessControlRichTextNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalRelationshipsRichTextNodes".
@@ -1468,15 +1192,15 @@ export type LexicalRelationshipsRichTextNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalRelationshipsRichTextNodes>
-  | SerializedUploadNode<'uploads'>
-  | SerializedRelationshipNode<'array-fields'>
-  | SerializedHorizontalRuleNode
-  | SerializedQuoteNode<LexicalRelationshipsRichTextNodes>
   | SerializedAutoLinkNode<LexicalRelationshipsRichTextNodes, LexicalLinkFields>
+  | SerializedHeadingNode<LexicalRelationshipsRichTextNodes>
+  | SerializedHorizontalRuleNode
   | SerializedLinkNode<LexicalRelationshipsRichTextNodes, LexicalLinkFields>
   | SerializedListNode<LexicalRelationshipsRichTextNodes>
   | SerializedListItemNode<LexicalRelationshipsRichTextNodes>
-  | SerializedHeadingNode<LexicalRelationshipsRichTextNodes>;
+  | SerializedQuoteNode<LexicalRelationshipsRichTextNodes>
+  | SerializedRelationshipNode<'array-fields'>
+  | SerializedUploadNode<'uploads'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalRelationshipsRichText2Nodes".
@@ -1486,6 +1210,13 @@ export type LexicalRelationshipsRichText2Nodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalRelationshipsRichText2Nodes>
+  | SerializedAutoLinkNode<LexicalRelationshipsRichText2Nodes, LexicalLinkFields>
+  | SerializedHeadingNode<LexicalRelationshipsRichText2Nodes>
+  | SerializedHorizontalRuleNode
+  | SerializedLinkNode<LexicalRelationshipsRichText2Nodes, LexicalLinkFields>
+  | SerializedListNode<LexicalRelationshipsRichText2Nodes>
+  | SerializedListItemNode<LexicalRelationshipsRichText2Nodes>
+  | SerializedQuoteNode<LexicalRelationshipsRichText2Nodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
       | 'lexical-fully-featured'
@@ -1523,15 +1254,8 @@ export type LexicalRelationshipsRichText2Nodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalRelationshipsRichText2Nodes>
-  | SerializedAutoLinkNode<LexicalRelationshipsRichText2Nodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalRelationshipsRichText2Nodes, LexicalLinkFields>
-  | SerializedListNode<LexicalRelationshipsRichText2Nodes>
-  | SerializedListItemNode<LexicalRelationshipsRichText2Nodes>
-  | SerializedHeadingNode<LexicalRelationshipsRichText2Nodes>;
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalRelationshipsRichText3Nodes".
@@ -1541,8 +1265,12 @@ export type LexicalRelationshipsRichText3Nodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalRelationshipsRichText3Nodes>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedAutoLinkNode<LexicalRelationshipsRichText3Nodes, LexicalLinkFields>
+  | SerializedHeadingNode<LexicalRelationshipsRichText3Nodes>
   | SerializedHorizontalRuleNode
+  | SerializedLinkNode<LexicalRelationshipsRichText3Nodes, LexicalLinkFields>
+  | SerializedListNode<LexicalRelationshipsRichText3Nodes>
+  | SerializedListItemNode<LexicalRelationshipsRichText3Nodes>
   | SerializedQuoteNode<LexicalRelationshipsRichText3Nodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -1581,84 +1309,7 @@ export type LexicalRelationshipsRichText3Nodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalRelationshipsRichText3Nodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalRelationshipsRichText3Nodes, LexicalLinkFields>
-  | SerializedListNode<LexicalRelationshipsRichText3Nodes>
-  | SerializedListItemNode<LexicalRelationshipsRichText3Nodes>
-  | SerializedHeadingNode<LexicalRelationshipsRichText3Nodes>;
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalRelationshipsRichTextLocalizedNodes".
- */
-export type LexicalRelationshipsRichTextLocalizedNodes =
-  | SerializedTextNode
-  | SerializedTabNode
-  | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalRelationshipsRichTextLocalizedNodes>
-  | SerializedUploadNode<'uploads'>
-  | SerializedRelationshipNode<'array-fields'>
-  | SerializedHorizontalRuleNode
-  | SerializedQuoteNode<LexicalRelationshipsRichTextLocalizedNodes>
-  | SerializedAutoLinkNode<LexicalRelationshipsRichTextLocalizedNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalRelationshipsRichTextLocalizedNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalRelationshipsRichTextLocalizedNodes>
-  | SerializedListItemNode<LexicalRelationshipsRichTextLocalizedNodes>
-  | SerializedHeadingNode<LexicalRelationshipsRichTextLocalizedNodes>;
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalSlugFieldNameCollisionNodes".
- */
-export type LexicalSlugFieldNameCollisionNodes =
-  | SerializedTextNode
-  | SerializedTabNode
-  | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalSlugFieldNameCollisionNodes>
-  | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalSlugFieldNameCollisionNodes>
-  | SerializedRelationshipNode<
-      | 'lexical-benchmark'
-      | 'lexical-fully-featured'
-      | 'lexical-autosave'
-      | 'lexical-link-feature'
-      | 'lexical-link-feature-autosave'
-      | 'lexical-lists-features'
-      | 'lexical-heading-feature'
-      | 'lexical-jsx-converter'
-      | 'lexical-fields'
-      | 'lexical-views'
-      | 'lexical-views-frontend'
-      | 'lexical-views-provider'
-      | 'lexical-views-provider-default'
-      | 'lexical-views-provider-fallback'
-      | 'lexical-views-nested'
-      | 'lexical-localized-fields'
-      | 'lexicalObjectReferenceBug'
-      | 'LexicalInBlock'
-      | 'lexical-autosave-block'
-      | 'lexical-access-control'
-      | 'lexical-relationship-fields'
-      | 'collision'
-      | 'lexical-nested-blocks'
-      | 'lexical-copy-paste'
-      | 'rich-text-fields'
-      | 'text-fields'
-      | 'array-fields'
-      | 'OnDemandForm'
-      | 'OnDemandOutsideForm'
-      | 'lexical-custom-cell'
-      | 'payload-kv'
-      | 'users'
-      | 'payload-locked-documents'
-      | 'payload-preferences'
-      | 'payload-migrations'
-    >
-  | SerializedAutoLinkNode<LexicalSlugFieldNameCollisionNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalSlugFieldNameCollisionNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalSlugFieldNameCollisionNodes>
-  | SerializedListItemNode<LexicalSlugFieldNameCollisionNodes>
-  | SerializedHeadingNode<LexicalSlugFieldNameCollisionNodes>;
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNestedBlocksRichTextNodes".
@@ -1668,10 +1319,13 @@ export type LexicalNestedBlocksRichTextNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalNestedBlocksRichTextNodes>
+  | SerializedAutoLinkNode<LexicalNestedBlocksRichTextNodes, LexicalLinkFields>
   | SerializedBlockNode<BlockWithBlockRef>
+  | SerializedHeadingNode<LexicalNestedBlocksRichTextNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalNestedBlocksRichTextNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalNestedBlocksRichTextNodes>
+  | SerializedListItemNode<LexicalNestedBlocksRichTextNodes>
   | SerializedQuoteNode<LexicalNestedBlocksRichTextNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -1710,11 +1364,8 @@ export type LexicalNestedBlocksRichTextNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNestedBlocksRichTextNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNestedBlocksRichTextNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalNestedBlocksRichTextNodes>
-  | SerializedListItemNode<LexicalNestedBlocksRichTextNodes>
-  | SerializedHeadingNode<LexicalNestedBlocksRichTextNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalCopyPasteSourceBlockNodes".
@@ -1724,10 +1375,13 @@ export type LexicalCopyPasteSourceBlockNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalCopyPasteSourceBlockNodes>
+  | SerializedAutoLinkNode<LexicalCopyPasteSourceBlockNodes, LexicalLinkFields>
   | SerializedBlockNode<CopyPasteBlock>
+  | SerializedHeadingNode<LexicalCopyPasteSourceBlockNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalCopyPasteSourceBlockNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalCopyPasteSourceBlockNodes>
+  | SerializedListItemNode<LexicalCopyPasteSourceBlockNodes>
   | SerializedQuoteNode<LexicalCopyPasteSourceBlockNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -1766,11 +1420,8 @@ export type LexicalCopyPasteSourceBlockNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalCopyPasteSourceBlockNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalCopyPasteSourceBlockNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalCopyPasteSourceBlockNodes>
-  | SerializedListItemNode<LexicalCopyPasteSourceBlockNodes>
-  | SerializedHeadingNode<LexicalCopyPasteSourceBlockNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalCopyPasteSourceReferenceNodes".
@@ -1780,10 +1431,13 @@ export type LexicalCopyPasteSourceReferenceNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalCopyPasteSourceReferenceNodes>
+  | SerializedAutoLinkNode<LexicalCopyPasteSourceReferenceNodes, LexicalLinkFields>
   | SerializedBlockNode<NestedBlock_48F31145>
+  | SerializedHeadingNode<LexicalCopyPasteSourceReferenceNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalCopyPasteSourceReferenceNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalCopyPasteSourceReferenceNodes>
+  | SerializedListItemNode<LexicalCopyPasteSourceReferenceNodes>
   | SerializedQuoteNode<LexicalCopyPasteSourceReferenceNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -1822,11 +1476,8 @@ export type LexicalCopyPasteSourceReferenceNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalCopyPasteSourceReferenceNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalCopyPasteSourceReferenceNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalCopyPasteSourceReferenceNodes>
-  | SerializedListItemNode<LexicalCopyPasteSourceReferenceNodes>
-  | SerializedHeadingNode<LexicalCopyPasteSourceReferenceNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalCopyPasteTargetNodes".
@@ -1836,10 +1487,13 @@ export type LexicalCopyPasteTargetNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalCopyPasteTargetNodes>
+  | SerializedAutoLinkNode<LexicalCopyPasteTargetNodes, LexicalLinkFields>
   | SerializedBlockNode<AllowedBlock>
+  | SerializedHeadingNode<LexicalCopyPasteTargetNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<LexicalCopyPasteTargetNodes, LexicalLinkFields>
+  | SerializedListNode<LexicalCopyPasteTargetNodes>
+  | SerializedListItemNode<LexicalCopyPasteTargetNodes>
   | SerializedQuoteNode<LexicalCopyPasteTargetNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -1878,11 +1532,8 @@ export type LexicalCopyPasteTargetNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalCopyPasteTargetNodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalCopyPasteTargetNodes, LexicalLinkFields>
-  | SerializedListNode<LexicalCopyPasteTargetNodes>
-  | SerializedListItemNode<LexicalCopyPasteTargetNodes>
-  | SerializedHeadingNode<LexicalCopyPasteTargetNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "RichTextLexicalCustomFieldsNodes".
@@ -1892,12 +1543,13 @@ export type RichTextLexicalCustomFieldsNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<RichTextLexicalCustomFieldsNodes>
-  | SerializedBlockNode<TextRequired | UploadAndRichText | Select | RelationshipBlock>
-  | SerializedUploadNode<'uploads', RichTextLexicalCustomFieldsNodesUploadsUploadFields>
-  | SerializedUploadNode<'uploads2'>
   | SerializedAutoLinkNode<RichTextLexicalCustomFieldsNodes, RichTextLexicalCustomFieldsNodesLinkFields>
-  | SerializedLinkNode<RichTextLexicalCustomFieldsNodes, RichTextLexicalCustomFieldsNodesLinkFields>
+  | SerializedBlockNode<TextRequired | UploadAndRichText | Select | RelationshipBlock>
+  | SerializedHeadingNode<RichTextLexicalCustomFieldsNodes>
   | SerializedHorizontalRuleNode
+  | SerializedLinkNode<RichTextLexicalCustomFieldsNodes, RichTextLexicalCustomFieldsNodesLinkFields>
+  | SerializedListNode<RichTextLexicalCustomFieldsNodes>
+  | SerializedListItemNode<RichTextLexicalCustomFieldsNodes>
   | SerializedQuoteNode<RichTextLexicalCustomFieldsNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
@@ -1936,22 +1588,24 @@ export type RichTextLexicalCustomFieldsNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedListNode<RichTextLexicalCustomFieldsNodes>
-  | SerializedListItemNode<RichTextLexicalCustomFieldsNodes>
-  | SerializedHeadingNode<RichTextLexicalCustomFieldsNodes>;
+  | SerializedUploadNode<'uploads', RichTextLexicalCustomFieldsNodesUploadsUploadFields>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "RichTextNodes".
+ * via the `definition` "OnDemandOutsideFormHiddenAnchorNodes".
  */
-export type RichTextNodes =
+export type OnDemandOutsideFormHiddenAnchorNodes =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<RichTextNodes>
-  | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<RichTextNodes>
+  | SerializedParagraphNode<OnDemandOutsideFormHiddenAnchorNodes>
+  | SerializedAutoLinkNode<OnDemandOutsideFormHiddenAnchorNodes, OnDemandOutsideFormHiddenAnchorNodesLinkFields>
+  | SerializedBlockNode<MyBlock_89EF3EA7>
+  | SerializedHeadingNode<OnDemandOutsideFormHiddenAnchorNodes>
+  | SerializedLinkNode<OnDemandOutsideFormHiddenAnchorNodes, OnDemandOutsideFormHiddenAnchorNodesLinkFields>
+  | SerializedListNode<OnDemandOutsideFormHiddenAnchorNodes>
+  | SerializedListItemNode<OnDemandOutsideFormHiddenAnchorNodes>
+  | SerializedQuoteNode<OnDemandOutsideFormHiddenAnchorNodes>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
       | 'lexical-fully-featured'
@@ -1989,69 +1643,11 @@ export type RichTextNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<RichTextNodes, LexicalLinkFields>
-  | SerializedLinkNode<RichTextNodes, LexicalLinkFields>
-  | SerializedListNode<RichTextNodes>
-  | SerializedListItemNode<RichTextNodes>
-  | SerializedHeadingNode<RichTextNodes>;
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "OnDemandOutsideFormHiddenAnchorNodes".
- */
-export type OnDemandOutsideFormHiddenAnchorNodes =
-  | SerializedTextNode
-  | SerializedTabNode
-  | SerializedLineBreakNode
-  | SerializedParagraphNode<OnDemandOutsideFormHiddenAnchorNodes>
   | SerializedTableNode<OnDemandOutsideFormHiddenAnchorNodes>
   | SerializedTableCellNode<OnDemandOutsideFormHiddenAnchorNodes>
   | SerializedTableRowNode<OnDemandOutsideFormHiddenAnchorNodes>
-  | SerializedBlockNode<MyBlock_89EF3EA7>
-  | SerializedHeadingNode<OnDemandOutsideFormHiddenAnchorNodes>
   | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<OnDemandOutsideFormHiddenAnchorNodes>
-  | SerializedListNode<OnDemandOutsideFormHiddenAnchorNodes>
-  | SerializedListItemNode<OnDemandOutsideFormHiddenAnchorNodes>
-  | SerializedAutoLinkNode<OnDemandOutsideFormHiddenAnchorNodes, OnDemandOutsideFormHiddenAnchorNodesLinkFields>
-  | SerializedLinkNode<OnDemandOutsideFormHiddenAnchorNodes, OnDemandOutsideFormHiddenAnchorNodesLinkFields>
-  | SerializedRelationshipNode<
-      | 'lexical-benchmark'
-      | 'lexical-fully-featured'
-      | 'lexical-autosave'
-      | 'lexical-link-feature'
-      | 'lexical-link-feature-autosave'
-      | 'lexical-lists-features'
-      | 'lexical-heading-feature'
-      | 'lexical-jsx-converter'
-      | 'lexical-fields'
-      | 'lexical-views'
-      | 'lexical-views-frontend'
-      | 'lexical-views-provider'
-      | 'lexical-views-provider-default'
-      | 'lexical-views-provider-fallback'
-      | 'lexical-views-nested'
-      | 'lexical-localized-fields'
-      | 'lexicalObjectReferenceBug'
-      | 'LexicalInBlock'
-      | 'lexical-autosave-block'
-      | 'lexical-access-control'
-      | 'lexical-relationship-fields'
-      | 'collision'
-      | 'lexical-nested-blocks'
-      | 'lexical-copy-paste'
-      | 'rich-text-fields'
-      | 'text-fields'
-      | 'array-fields'
-      | 'OnDemandForm'
-      | 'OnDemandOutsideForm'
-      | 'lexical-custom-cell'
-      | 'payload-kv'
-      | 'users'
-      | 'payload-locked-documents'
-      | 'payload-preferences'
-      | 'payload-migrations'
-    >;
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LLMInstructionsEditorNodes".
@@ -2061,9 +1657,9 @@ export type LLMInstructionsEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>
   | SerializedListNode<LLMInstructionsEditorNodes>
-  | SerializedListItemNode<LLMInstructionsEditorNodes>
-  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
+  | SerializedListItemNode<LLMInstructionsEditorNodes>;
 
 export interface Config {
   auth: {
@@ -2399,7 +1995,7 @@ export interface LexicalHeadingFeature {
  */
 export interface LexicalJsxConverter {
   id: string;
-  richText?: LexicalRichText<LexicalJSXConverterRichTextNodes> | null;
+  richText?: LexicalRichText<DefaultEditorNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -2445,8 +2041,8 @@ export interface LexicalField {
  */
 export interface LexicalView {
   id: string;
-  customDefaultView?: LexicalRichText<LexicalViewsCustomDefaultViewNodes> | null;
-  vanillaView?: LexicalRichText<LexicalViewsVanillaViewNodes> | null;
+  customDefaultView?: LexicalRichText<LexicalViewsNodes> | null;
+  vanillaView?: LexicalRichText<LexicalViewsNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -2675,7 +2271,7 @@ export interface LexicalRelationshipField {
   richText?: LexicalRichText<LexicalRelationshipsRichTextNodes> | null;
   richText2?: LexicalRichText<LexicalRelationshipsRichText2Nodes> | null;
   richText3?: LexicalRichText<LexicalRelationshipsRichText3Nodes> | null;
-  richTextLocalized?: LexicalRichText<LexicalRelationshipsRichTextLocalizedNodes> | null;
+  richTextLocalized?: LexicalRichText<LexicalRelationshipsRichTextNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -2694,7 +2290,7 @@ export interface LexicalRelationshipField {
  */
 export interface Collision {
   id: string;
-  collision?: LexicalRichText<LexicalSlugFieldNameCollisionNodes> | null;
+  collision?: LexicalRichText<DefaultEditorNodes> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -2757,7 +2353,7 @@ export interface RichTextField {
   /**
    * This rich text field uses the lexical editor.
    */
-  lexical?: LexicalRichText<RichTextNodes> | null;
+  lexical?: LexicalRichText<DefaultEditorNodes> | null;
   /**
    * This select field is rendered here to ensure its options dropdown renders above the rich text toolbar.
    */
@@ -5189,7 +4785,7 @@ export interface BannerBlock {
   blockType: 'banner';
   type: 'normal' | 'important';
   title: string;
-  content?: LexicalRichText<BlocksContentNodes> | null;
+  content?: LexicalRichText<DefaultEditorNodes> | null;
   blockName?: string | null;
 }
 /**
@@ -5200,7 +4796,7 @@ export interface ViewsProviderContentBlock {
   id: string;
   blockType: 'content-block';
   title: string;
-  richText?: LexicalRichText<BlocksRichTextNodes> | null;
+  richText?: LexicalRichText<DefaultEditorNodes> | null;
   blockName?: string | null;
 }
 /**
@@ -5212,7 +4808,7 @@ export interface ProviderBannerBlock {
   blockType: 'banner';
   type: 'normal' | 'important';
   title: string;
-  content?: LexicalRichText<BlocksContentNodes> | null;
+  content?: LexicalRichText<DefaultEditorNodes> | null;
   blockName?: string | null;
 }
 /**
@@ -5223,7 +4819,7 @@ export interface NestedContentBlock {
   id: string;
   blockType: 'nested-content';
   label: string;
-  nestedRichText?: LexicalRichText<BlocksNestedRichTextNodes> | null;
+  nestedRichText?: LexicalRichText<DefaultEditorNodes> | null;
   blockName?: string | null;
 }
 /**
@@ -5426,42 +5022,6 @@ export interface SerializedLexicalElementBase<TChildren> {
   version: number;
 }
 
-export type LexicalTextMode = 'normal' | 'token' | 'segmented';
-
-export interface SerializedTextNode {
-  type: 'text';
-  detail: number;
-  format: number;
-  mode: LexicalTextMode;
-  style: string;
-  text: string;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedTabNode {
-  type: 'tab';
-  detail: number;
-  format: number;
-  mode: LexicalTextMode;
-  style: string;
-  text: string;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedLineBreakNode {
-  type: 'linebreak';
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedParagraphNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
-  type: 'paragraph';
-  textFormat: number;
-  textStyle: string;
-}
-
 export interface SerializedHorizontalRuleNode {
   type: 'horizontalrule';
   /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
@@ -5538,6 +5098,42 @@ export interface SerializedHeadingNode<
 > extends SerializedLexicalElementBase<TChildren> {
   type: 'heading';
   tag: TTag;
+}
+
+export type LexicalTextMode = 'normal' | 'token' | 'segmented';
+
+export interface SerializedTextNode {
+  type: 'text';
+  detail: number;
+  format: number;
+  mode: LexicalTextMode;
+  style: string;
+  text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedTabNode {
+  type: 'tab';
+  detail: number;
+  format: number;
+  mode: LexicalTextMode;
+  style: string;
+  text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedLineBreakNode {
+  type: 'linebreak';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedParagraphNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
+  type: 'paragraph';
+  textFormat: number;
+  textStyle: string;
 }
 
 /** Shape of a Lexical `richText` field. */

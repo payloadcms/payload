@@ -59,7 +59,7 @@ export const LexicalRelationshipsFields: CollectionConfig = {
       type: 'richText',
       localized: true,
       editor: lexicalEditor({
-        interfaceName: 'LexicalRelationshipsRichTextLocalizedNodes',
+        interfaceName: 'LexicalRelationshipsRichTextNodes',
         features: [
           ...defaultEditorFeatures,
           RelationshipFeature({

@@ -28,6 +28,13 @@ import { elementNodeSchema } from './jsonSchemaHelpers.js'
  */
 let placeholderCount = 0
 
+/** The `type` of a node schema, or of the first variant when a node has one schema per collection. */
+const getNodeType = (schema: JSONSchema4): string => {
+  const nodeSchema = schema.oneOf?.[0] ?? schema
+  const type = nodeSchema.properties?.type as JSONSchema4 | undefined
+  return typeof type?.const === 'string' ? type.const : ''
+}
+
 export const getFieldToJSONSchema: (args: {
   editorConfig: SanitizedServerEditorConfig
   interfaceName: string
@@ -66,14 +73,20 @@ export const getFieldToJSONSchema: (args: {
       variant,
     }
 
+    // Sorted, so editors with the same nodes generate the same type whatever their feature order.
+    const featureNodeSchemas = editorConfig.features.nodes
+      .filter((node) => node.jsonSchema)
+      .map((node) => node.jsonSchema!(nodeJsonSchemaArgs))
+      .map((schema) => ({ schema, sortKey: `${getNodeType(schema)}\0${JSON.stringify(schema)}` }))
+      .sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0))
+      .map(({ schema }) => schema)
+
     const nodeSchemas: JSONSchema4[] = [
       textNodeJSONSchema(nodeJsonSchemaArgs),
       tabNodeJSONSchema(nodeJsonSchemaArgs),
       lineBreakNodeJSONSchema(nodeJsonSchemaArgs),
       paragraphNodeJSONSchema(nodeJsonSchemaArgs),
-      ...editorConfig.features.nodes
-        .filter((node) => node.jsonSchema)
-        .map((node) => node.jsonSchema!(nodeJsonSchemaArgs)),
+      ...featureNodeSchemas,
     ]
     const rootSchemaWithPlaceholder = rootNodeJSONSchema(nodeJsonSchemaArgs)
 

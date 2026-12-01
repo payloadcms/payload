@@ -148,15 +148,13 @@ export type BuildConfigWithDefaultsConfigNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedAutoLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
   | SerializedBlockNode<MyBlock>
   | SerializedHeadingNode<BuildConfigWithDefaultsConfigNodes>
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<BuildConfigWithDefaultsConfigNodes>
+  | SerializedLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
   | SerializedListNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedListItemNode<BuildConfigWithDefaultsConfigNodes>
-  | SerializedAutoLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
-  | SerializedLinkNode<BuildConfigWithDefaultsConfigNodes, BuildConfigWithDefaultsConfigNodesLinkFields>
+  | SerializedQuoteNode<BuildConfigWithDefaultsConfigNodes>
   | SerializedRelationshipNode<
       | 'users'
       | 'select-versions-fields'
@@ -202,7 +200,9 @@ export type BuildConfigWithDefaultsConfigNodes =
       | 'payload-locked-documents'
       | 'payload-preferences'
       | 'payload-migrations'
-    >;
+    >
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "DefaultEditorNodes".
@@ -212,9 +212,12 @@ export type DefaultEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<DefaultEditorNodes>
+  | SerializedAutoLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedHeadingNode<DefaultEditorNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
+  | SerializedLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedListNode<DefaultEditorNodes>
+  | SerializedListItemNode<DefaultEditorNodes>
   | SerializedQuoteNode<DefaultEditorNodes>
   | SerializedRelationshipNode<
       | 'users'
@@ -262,11 +265,8 @@ export type DefaultEditorNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<DefaultEditorNodes, LexicalLinkFields>
-  | SerializedLinkNode<DefaultEditorNodes, LexicalLinkFields>
-  | SerializedListNode<DefaultEditorNodes>
-  | SerializedListItemNode<DefaultEditorNodes>
-  | SerializedHeadingNode<DefaultEditorNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads2'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LLMInstructionsEditorNodes".
@@ -276,9 +276,9 @@ export type LLMInstructionsEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>
   | SerializedListNode<LLMInstructionsEditorNodes>
-  | SerializedListItemNode<LLMInstructionsEditorNodes>
-  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
+  | SerializedListItemNode<LLMInstructionsEditorNodes>;
 
 export interface Config {
   auth: {
@@ -5134,42 +5134,6 @@ export interface SerializedLexicalElementBase<TChildren> {
   version: number;
 }
 
-export type LexicalTextMode = 'normal' | 'token' | 'segmented';
-
-export interface SerializedTextNode {
-  type: 'text';
-  detail: number;
-  format: number;
-  mode: LexicalTextMode;
-  style: string;
-  text: string;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedTabNode {
-  type: 'tab';
-  detail: number;
-  format: number;
-  mode: LexicalTextMode;
-  style: string;
-  text: string;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedLineBreakNode {
-  type: 'linebreak';
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedParagraphNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
-  type: 'paragraph';
-  textFormat: number;
-  textStyle: string;
-}
-
 export type SerializedBlockNode<TFields extends { blockType: string }> = TFields extends unknown ? {
   type: 'block';
   format: LexicalElementFormat;
@@ -5255,6 +5219,42 @@ export type SerializedRelationshipNode<TSlugs extends keyof Config['collections'
     value: Config['collections'][TSlug]['id'] | Config['collections'][TSlug];
   };
 }[TSlugs];
+
+export type LexicalTextMode = 'normal' | 'token' | 'segmented';
+
+export interface SerializedTextNode {
+  type: 'text';
+  detail: number;
+  format: number;
+  mode: LexicalTextMode;
+  style: string;
+  text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedTabNode {
+  type: 'tab';
+  detail: number;
+  format: number;
+  mode: LexicalTextMode;
+  style: string;
+  text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedLineBreakNode {
+  type: 'linebreak';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedParagraphNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
+  type: 'paragraph';
+  textFormat: number;
+  textStyle: string;
+}
 
 /** Shape of a Lexical `richText` field. */
 export interface LexicalRichText<TNode> {

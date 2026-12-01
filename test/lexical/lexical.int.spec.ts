@@ -2376,6 +2376,31 @@ test.describe('Lexical editor interfaceName', () => {
     ).toThrow('interfaceName "SharedNodes" is used for different shapes')
   })
 
+  test('shares the name between editors whose features are in a different order', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        {
+          name: 'summary',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [LinkFeature(), RelationshipFeature()],
+            interfaceName: 'LinkedNodes',
+          }),
+        },
+        {
+          name: 'notes',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [RelationshipFeature(), LinkFeature()],
+            interfaceName: 'LinkedNodes',
+          }),
+        },
+      ],
+    })
+
+    expect(Object.keys(jsonSchema.$defs!)).toContain('LinkedNodes')
+  })
+
   test('requires a name for editors with custom features', () => {
     expect(() =>
       lexicalEditor({ features: [] } as unknown as Parameters<typeof lexicalEditor>[0]),

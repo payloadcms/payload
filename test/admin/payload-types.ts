@@ -194,9 +194,12 @@ export type DefaultEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<DefaultEditorNodes>
+  | SerializedAutoLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedHeadingNode<DefaultEditorNodes>
   | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads-two'>
+  | SerializedLinkNode<DefaultEditorNodes, LexicalLinkFields>
+  | SerializedListNode<DefaultEditorNodes>
+  | SerializedListItemNode<DefaultEditorNodes>
   | SerializedQuoteNode<DefaultEditorNodes>
   | SerializedRelationshipNode<
       | 'posts'
@@ -237,11 +240,8 @@ export type DefaultEditorNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<DefaultEditorNodes, LexicalLinkFields>
-  | SerializedLinkNode<DefaultEditorNodes, LexicalLinkFields>
-  | SerializedListNode<DefaultEditorNodes>
-  | SerializedListItemNode<DefaultEditorNodes>
-  | SerializedHeadingNode<DefaultEditorNodes>;
+  | SerializedUploadNode<'uploads'>
+  | SerializedUploadNode<'uploads-two'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LLMInstructionsEditorNodes".
@@ -251,9 +251,9 @@ export type LLMInstructionsEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>
   | SerializedListNode<LLMInstructionsEditorNodes>
-  | SerializedListItemNode<LLMInstructionsEditorNodes>
-  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
+  | SerializedListItemNode<LLMInstructionsEditorNodes>;
 
 export interface Config {
   auth: {
@@ -2700,6 +2700,18 @@ export interface SerializedLexicalElementBase<TChildren> {
   version: number;
 }
 
+export type SerializedRelationshipNode<TSlugs extends keyof Config['collections']> = {
+  type: 'relationship';
+  format: LexicalElementFormat;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+} & {
+  [TSlug in TSlugs]: {
+    relationTo: TSlug;
+    value: Config['collections'][TSlug]['id'] | Config['collections'][TSlug];
+  };
+}[TSlugs];
+
 export type LexicalTextMode = 'normal' | 'token' | 'segmented';
 
 export interface SerializedTextNode {
@@ -2735,18 +2747,6 @@ export interface SerializedParagraphNode<TChildren> extends SerializedLexicalEle
   textFormat: number;
   textStyle: string;
 }
-
-export type SerializedRelationshipNode<TSlugs extends keyof Config['collections']> = {
-  type: 'relationship';
-  format: LexicalElementFormat;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-} & {
-  [TSlug in TSlugs]: {
-    relationTo: TSlug;
-    value: Config['collections'][TSlug]['id'] | Config['collections'][TSlug];
-  };
-}[TSlugs];
 
 /** Shape of a Lexical `richText` field. */
 export interface LexicalRichText<TNode> {

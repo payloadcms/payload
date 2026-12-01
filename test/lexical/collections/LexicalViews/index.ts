@@ -22,7 +22,7 @@ export const LexicalViews: CollectionConfig = {
       name: 'customDefaultView',
       type: 'richText',
       editor: lexicalEditor({
-        interfaceName: 'LexicalViewsCustomDefaultViewNodes',
+        interfaceName: 'LexicalViewsNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           BlocksFeature({
@@ -37,7 +37,7 @@ export const LexicalViews: CollectionConfig = {
       name: 'vanillaView',
       type: 'richText',
       editor: lexicalEditor({
-        interfaceName: 'LexicalViewsVanillaViewNodes',
+        interfaceName: 'LexicalViewsNodes',
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
           BlocksFeature({

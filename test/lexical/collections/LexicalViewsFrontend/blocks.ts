@@ -25,7 +25,7 @@ export const lexicalViewsFrontendBlocks: Block[] = [
         name: 'content',
         type: 'richText',
         editor: lexicalEditor({
-          interfaceName: 'BlocksContentNodes',
+          interfaceName: 'DefaultEditorNodes',
           features: ({ defaultFeatures }) => [...defaultFeatures],
           views: './collections/LexicalViewsFrontend/views.js#lexicalFrontendViews',
         }),

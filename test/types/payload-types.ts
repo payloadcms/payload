@@ -159,9 +159,12 @@ export type RootEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<RootEditorNodes>
-  | SerializedUploadNode<'media', RootEditorNodesMediaUploadFields>
-  | SerializedUploadNode<'gallery', RootEditorNodesGalleryUploadFields>
+  | SerializedAutoLinkNode<RootEditorNodes, LexicalLinkFields>
+  | SerializedHeadingNode<RootEditorNodes>
   | SerializedHorizontalRuleNode
+  | SerializedLinkNode<RootEditorNodes, LexicalLinkFields>
+  | SerializedListNode<RootEditorNodes>
+  | SerializedListItemNode<RootEditorNodes>
   | SerializedQuoteNode<RootEditorNodes>
   | SerializedRelationshipNode<
       | 'posts'
@@ -176,11 +179,8 @@ export type RootEditorNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<RootEditorNodes, LexicalLinkFields>
-  | SerializedLinkNode<RootEditorNodes, LexicalLinkFields>
-  | SerializedListNode<RootEditorNodes>
-  | SerializedListItemNode<RootEditorNodes>
-  | SerializedHeadingNode<RootEditorNodes>;
+  | SerializedUploadNode<'media', RootEditorNodesMediaUploadFields>
+  | SerializedUploadNode<'gallery', RootEditorNodesGalleryUploadFields>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "RootEditorNodesInput".
@@ -190,9 +190,12 @@ export type RootEditorNodesInput =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<RootEditorNodesInput>
-  | SerializedUploadNodeInput<'media', RootEditorNodesMediaUploadFieldsInput>
-  | SerializedUploadNodeInput<'gallery', RootEditorNodesGalleryUploadFieldsInput>
+  | SerializedAutoLinkNode<RootEditorNodesInput, LexicalLinkFields>
+  | SerializedHeadingNode<RootEditorNodesInput>
   | SerializedHorizontalRuleNode
+  | SerializedLinkNode<RootEditorNodesInput, LexicalLinkFields>
+  | SerializedListNode<RootEditorNodesInput>
+  | SerializedListItemNode<RootEditorNodesInput>
   | SerializedQuoteNode<RootEditorNodesInput>
   | SerializedRelationshipNodeInput<
       | 'posts'
@@ -207,11 +210,8 @@ export type RootEditorNodesInput =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<RootEditorNodesInput, LexicalLinkFields>
-  | SerializedLinkNode<RootEditorNodesInput, LexicalLinkFields>
-  | SerializedListNode<RootEditorNodesInput>
-  | SerializedListItemNode<RootEditorNodesInput>
-  | SerializedHeadingNode<RootEditorNodesInput>;
+  | SerializedUploadNodeInput<'media', RootEditorNodesMediaUploadFieldsInput>
+  | SerializedUploadNodeInput<'gallery', RootEditorNodesGalleryUploadFieldsInput>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "TypesRichTextNodes".
@@ -221,7 +221,14 @@ export type TypesRichTextNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<TypesRichTextNodes>
+  | SerializedAutoLinkNode<TypesRichTextNodes, LexicalLinkFields>
   | SerializedBlockNode<Cta>
+  | SerializedHeadingNode<TypesRichTextNodes>
+  | SerializedHorizontalRuleNode
+  | SerializedLinkNode<TypesRichTextNodes, LexicalLinkFields>
+  | SerializedListNode<TypesRichTextNodes>
+  | SerializedListItemNode<TypesRichTextNodes>
+  | SerializedQuoteNode<TypesRichTextNodes>
   | SerializedRelationshipNode<
       | 'posts'
       | 'pages'
@@ -235,15 +242,8 @@ export type TypesRichTextNodes =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedUploadNode<'gallery'>
-  | SerializedQuoteNode<TypesRichTextNodes>
-  | SerializedAutoLinkNode<TypesRichTextNodes, LexicalLinkFields>
-  | SerializedLinkNode<TypesRichTextNodes, LexicalLinkFields>
-  | SerializedListNode<TypesRichTextNodes>
-  | SerializedListItemNode<TypesRichTextNodes>
-  | SerializedHeadingNode<TypesRichTextNodes>;
+  | SerializedUploadNode<'gallery'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "TypesRichTextNodesInput".
@@ -253,7 +253,14 @@ export type TypesRichTextNodesInput =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<TypesRichTextNodesInput>
+  | SerializedAutoLinkNode<TypesRichTextNodesInput, LexicalLinkFields>
   | SerializedBlockNode<CtaInput>
+  | SerializedHeadingNode<TypesRichTextNodesInput>
+  | SerializedHorizontalRuleNode
+  | SerializedLinkNode<TypesRichTextNodesInput, LexicalLinkFields>
+  | SerializedListNode<TypesRichTextNodesInput>
+  | SerializedListItemNode<TypesRichTextNodesInput>
+  | SerializedQuoteNode<TypesRichTextNodesInput>
   | SerializedRelationshipNodeInput<
       | 'posts'
       | 'pages'
@@ -267,15 +274,8 @@ export type TypesRichTextNodesInput =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedHorizontalRuleNode
   | SerializedUploadNodeInput<'media'>
-  | SerializedUploadNodeInput<'gallery'>
-  | SerializedQuoteNode<TypesRichTextNodesInput>
-  | SerializedAutoLinkNode<TypesRichTextNodesInput, LexicalLinkFields>
-  | SerializedLinkNode<TypesRichTextNodesInput, LexicalLinkFields>
-  | SerializedListNode<TypesRichTextNodesInput>
-  | SerializedListItemNode<TypesRichTextNodesInput>
-  | SerializedHeadingNode<TypesRichTextNodesInput>;
+  | SerializedUploadNodeInput<'gallery'>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LLMInstructionsEditorNodes".
@@ -285,9 +285,9 @@ export type LLMInstructionsEditorNodes =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LLMInstructionsEditorNodes>
+  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>
   | SerializedListNode<LLMInstructionsEditorNodes>
-  | SerializedListItemNode<LLMInstructionsEditorNodes>
-  | SerializedHeadingNode<LLMInstructionsEditorNodes, 'h2' | 'h3' | 'h4'>;
+  | SerializedListItemNode<LLMInstructionsEditorNodes>;
 
 export interface Config {
   auth: {
@@ -2002,42 +2002,6 @@ export interface SerializedLexicalElementBase<TChildren> {
   version: number;
 }
 
-export type LexicalTextMode = 'normal' | 'token' | 'segmented';
-
-export interface SerializedTextNode {
-  type: 'text';
-  detail: number;
-  format: number;
-  mode: LexicalTextMode;
-  style: string;
-  text: string;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedTabNode {
-  type: 'tab';
-  detail: number;
-  format: number;
-  mode: LexicalTextMode;
-  style: string;
-  text: string;
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedLineBreakNode {
-  type: 'linebreak';
-  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-  version: number;
-}
-
-export interface SerializedParagraphNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
-  type: 'paragraph';
-  textFormat: number;
-  textStyle: string;
-}
-
 export type SerializedUploadNode<TSlugs extends keyof Config['collections'], TFields = { [k: string]: unknown }> = {
   type: 'upload';
   format: LexicalElementFormat;
@@ -2114,6 +2078,42 @@ export interface SerializedHeadingNode<
 > extends SerializedLexicalElementBase<TChildren> {
   type: 'heading';
   tag: TTag;
+}
+
+export type LexicalTextMode = 'normal' | 'token' | 'segmented';
+
+export interface SerializedTextNode {
+  type: 'text';
+  detail: number;
+  format: number;
+  mode: LexicalTextMode;
+  style: string;
+  text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedTabNode {
+  type: 'tab';
+  detail: number;
+  format: number;
+  mode: LexicalTextMode;
+  style: string;
+  text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedLineBreakNode {
+  type: 'linebreak';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export interface SerializedParagraphNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
+  type: 'paragraph';
+  textFormat: number;
+  textStyle: string;
 }
 
 /** Shape of a Lexical `richText` field. */

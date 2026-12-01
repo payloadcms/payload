@@ -103,7 +103,7 @@ export const Pages: CollectionConfig = {
               name: 'richTextLexicalLocalized',
               localized: true,
               editor: lexicalEditor({
-                interfaceName: 'PagesRichTextLexicalLocalizedNodes',
+                interfaceName: 'PagesRichTextLexicalNodes',
                 features: ({ defaultFeatures }) => [
                   ...defaultFeatures,
                   BlocksFeature({ blocks: ['mediaBlock'] }),

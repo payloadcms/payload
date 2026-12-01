@@ -120,7 +120,7 @@ const RichTextFields: CollectionConfig = {
         description: 'Rich text typography field used to validate description spacing.',
       },
       editor: lexicalEditor({
-        interfaceName: 'RichTextTypographyNodes',
+        interfaceName: 'DefaultEditorNodes',
         features: ({ defaultFeatures }) => [...defaultFeatures, FixedToolbarFeature()],
       }),
     },
@@ -131,7 +131,7 @@ const RichTextFields: CollectionConfig = {
         description: 'Rich text list field used to validate description spacing.',
       },
       editor: lexicalEditor({
-        interfaceName: 'RichTextListsNodes',
+        interfaceName: 'DefaultEditorNodes',
         features: ({ defaultFeatures }) => [...defaultFeatures, FixedToolbarFeature()],
       }),
     },

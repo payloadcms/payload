@@ -16,7 +16,7 @@ export const LexicalSlugFieldNameCollision: CollectionConfig = {
       name: lexicalSlugFieldNameCollisionSlug,
       type: 'richText',
       editor: lexicalEditor({
-        interfaceName: 'LexicalSlugFieldNameCollisionNodes',
+        interfaceName: 'DefaultEditorNodes',
         features: ({ defaultFeatures }) => [...defaultFeatures, FixedToolbarFeature()],
       }),
     },
