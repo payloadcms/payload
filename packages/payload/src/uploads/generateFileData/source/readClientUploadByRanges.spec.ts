@@ -52,7 +52,6 @@ const posterTransformer: UploadTransformer = {
 }
 
 const posterOwner: PlannedHookOwner = {
-  handledTransformKeys: [],
   options: undefined,
   owner: { slug: 'poster', mimeTypes: ['video/mp4'], variantNames: ['thumbnail'] },
   transformer: posterTransformer as PlannedHookOwner['transformer'],
