@@ -441,6 +441,7 @@ export interface JoinedFolder {
   id: string;
   '_h_joined-folders'?: (string | null) | JoinedFolder;
   name: string;
+  localizedTitle?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -451,6 +452,7 @@ export interface JoinedFolder {
   } | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
@@ -482,6 +484,9 @@ export interface JoinedPage {
   id: string;
   title: string;
   summary?: string | null;
+  rank?: number | null;
+  localizedTitle?: string | null;
+  privateTitle?: string | null;
   scope?: string | null;
   visible?: boolean | null;
   '_h_joined-folders'?: (string | null) | JoinedFolder;
@@ -497,6 +502,7 @@ export interface JoinedPage {
   } | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -546,6 +552,9 @@ export interface JoinedMedia {
   id: string;
   title: string;
   summary?: string | null;
+  rank?: number | null;
+  localizedTitle?: string | null;
+  privateTitle?: string | null;
   scope?: string | null;
   visible?: boolean | null;
   '_h_joined-folders'?: (string | null) | JoinedFolder;
@@ -891,10 +900,12 @@ export interface RegionsSelect<T extends boolean = true> {
 export interface JoinedFoldersSelect<T extends boolean = true> {
   '_h_joined-folders'?: T;
   name?: T;
+  localizedTitle?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
   _h_slugPath?: T;
   _h_titlePath?: T;
@@ -938,6 +949,9 @@ export interface JoinedTopicsSelect<T extends boolean = true> {
 export interface JoinedPagesSelect<T extends boolean = true> {
   title?: T;
   summary?: T;
+  rank?: T;
+  localizedTitle?: T;
+  privateTitle?: T;
   scope?: T;
   visible?: T;
   '_h_joined-folders'?: T;
@@ -947,6 +961,7 @@ export interface JoinedPagesSelect<T extends boolean = true> {
   updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -956,6 +971,9 @@ export interface JoinedPagesSelect<T extends boolean = true> {
 export interface JoinedMediaSelect<T extends boolean = true> {
   title?: T;
   summary?: T;
+  rank?: T;
+  localizedTitle?: T;
+  privateTitle?: T;
   scope?: T;
   visible?: T;
   '_h_joined-folders'?: T;

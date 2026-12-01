@@ -11,9 +11,10 @@ export const joinedMedia = 'joined-media'
 const name = () => ({ name: 'name', type: 'text', required: true }) as const
 const folders: CollectionConfig = {
   slug: joinedFolders,
+  trash: true,
   admin: { useAsTitle: 'name' },
   labels: { plural: 'Joined Directories', singular: 'Joined Directory' },
-  fields: [name()],
+  fields: [name(), { name: 'localizedTitle', type: 'text', localized: true }],
   folders: { collectionSpecific: true },
   versions: { drafts: true },
 }
@@ -33,6 +34,7 @@ const topics: CollectionConfig = {
 function documents(slug: string): CollectionConfig {
   return {
     slug,
+    trash: slug === joinedPages,
     access: { read: () => ({ visible: { equals: true } }) },
     admin: {
       baseFilter: () => ({ scope: { equals: 'public' } }),
@@ -41,6 +43,9 @@ function documents(slug: string): CollectionConfig {
     fields: [
       { name: 'title', type: 'text', required: true },
       { name: 'summary', type: 'textarea' },
+      { name: 'rank', type: 'number' },
+      { name: 'localizedTitle', type: 'text', localized: true },
+      { name: 'privateTitle', type: 'text', access: { read: () => false } },
       { name: 'scope', type: 'text' },
       { name: 'visible', type: 'checkbox' },
       createFolderField({ relationTo: folders.slug }),

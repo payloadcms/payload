@@ -17,6 +17,7 @@ import {
 import { getDocumentThumbnail } from '../../utilities/getDocumentThumbnail.js'
 import { getDocumentThumbnailPopulate } from '../../utilities/getDocumentThumbnailPopulate.js'
 import { getDocumentThumbnailSelect } from '../../utilities/getDocumentThumbnailSelect.js'
+import { resolveDocumentListItemURL } from '../List/resolveDocumentListItemURL.js'
 
 type JoinedDocuments = NonNullable<HierarchyViewData['joinedDocuments']>
 type JoinedDocument = JoinedDocuments['docs'][number]
@@ -56,7 +57,6 @@ export async function getJoinedHierarchyDocuments({
   if (
     !join ||
     !allRelated.length ||
-    collectionConfig.trash ||
     !Array.isArray(join.field.collection) ||
     disablesJoinAggregations
   ) {
@@ -71,30 +71,15 @@ export async function getJoinedHierarchyDocuments({
     return undefined
   }
 
-  if (
-    !allRelated.every(([slug, membership]) => {
-      const config = payload.collections[slug]?.config
-      const membershipField = config?.flattenedFields.find((field) => field.name === fieldName)
-      const titleField = config?.flattenedFields.find(
-        (field) => field.name === config.admin.useAsTitle,
-      )
+  const canJoinRelatedCollections = allRelated.every(([slug]) => {
+    const config = payload.collections[slug].config
+    const joinOnField = config.flattenedFields.find((field) => field.name === fieldName)
 
-      return (
-        config &&
-        !config.trash &&
-        !config.admin.formatDocURL &&
-        membership.fieldName === fieldName &&
-        membershipField?.type === 'relationship' &&
-        membershipField.relationTo === collectionSlug &&
-        Boolean(membershipField.hasMany) === membership.hasMany &&
-        !membershipField.localized &&
-        !membershipField.access?.read &&
-        titleField?.type === 'text' &&
-        !titleField.localized &&
-        !titleField.access?.read
-      )
-    })
-  ) {
+    const isJoinOnFieldUnlocalized = !joinOnField?.localized
+    return isJoinOnFieldUnlocalized
+  })
+
+  if (!canJoinRelatedCollections) {
     return undefined
   }
 
@@ -154,6 +139,7 @@ export async function getJoinedHierarchyDocuments({
     collection: collectionSlug,
     depth: 0,
     draft: true,
+    fallbackLocale: false,
     joins: {
       [joinName]: {
         count: true,
@@ -212,15 +198,17 @@ export async function getJoinedHierarchyDocuments({
             })
           : undefined,
         req,
-        select: getDocumentThumbnailSelect({
-          collectionConfig: config,
-          select: {
-            id: true,
-            ...(thumbnailField ? { [thumbnailField]: true } : {}),
-            [titleField]: true,
-            updatedAt: true,
-          },
-        }),
+        select: config.admin.formatDocURL
+          ? undefined
+          : getDocumentThumbnailSelect({
+              collectionConfig: config,
+              select: {
+                id: true,
+                ...(thumbnailField ? { [thumbnailField]: true } : {}),
+                [titleField]: true,
+                updatedAt: true,
+              },
+            }),
         user,
         where: combineWhereConstraints([
           { id: { in: ids } },
@@ -233,6 +221,13 @@ export async function getJoinedHierarchyDocuments({
         documents.set(JSON.stringify([slug, doc.id]), {
           id: doc.id,
           _collectionSlug: slug,
+          _documentURL: resolveDocumentListItemURL({
+            collectionSlug: slug,
+            doc,
+            formatDocURL: config.admin.formatDocURL,
+            req,
+            viewType: 'hierarchy',
+          }),
           _isLocked: doc._isLocked,
           _userEditing: doc._userEditing,
           mimeType: doc.mimeType,
@@ -300,6 +295,7 @@ function hasCompatibleMongoFields({
         localized: Boolean(field.localized),
         relationTo: 'relationTo' in field ? field.relationTo : undefined,
       })
+
       // Draft-enabled collections share Payload's scalar status select field.
       const isDraftStatus =
         field.name === '_status' && field.type === 'select' && Boolean(config.versions?.drafts)

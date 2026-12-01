@@ -38,6 +38,8 @@ export type HierarchyViewData = {
   joinedDocuments?: {
     docs: ({
       _collectionSlug: string
+      /** Server-resolved destination. Null disables document navigation. */
+      _documentURL?: null | string
       _isLocked?: boolean
       _userEditing?: { id: string }
       id: number | string
