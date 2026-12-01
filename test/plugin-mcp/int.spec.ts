@@ -4901,7 +4901,16 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
       expect(delegated.status).toBe(400)
       expect(await delegated.json()).toEqual({ error: 'invalid_request' })
 
-      const exchanged = await exchange('token-from-another-service').then((res) => res.json())
+      // The tokens only work for this MCP endpoint
+      const elsewhere = await exchange('token-from-another-service', {
+        resource: 'https://other.example.com/api/mcp',
+      })
+      expect(elsewhere.status).toBe(400)
+      expect(await elsewhere.json()).toEqual({ error: 'invalid_target' })
+
+      const exchanged = await exchange('token-from-another-service', {
+        resource: `${restClient.serverURL}/api/mcp`,
+      }).then((res) => res.json())
 
       expect(exchangeToken).toHaveBeenLastCalledWith(
         expect.objectContaining({

@@ -330,17 +330,8 @@ const token: PayloadHandler = async (req) => {
 
   const tokens = await grant.getTokens({ clientID, form, req })
 
-  if (!tokens) {
-    return Response.json(
-      {
-        // Token exchange has no grant to be invalid, so RFC 8693 refuses the request instead
-        error:
-          grantType === tokenExchangeGrantType
-            ? OAuthErrorCode.InvalidRequest
-            : OAuthErrorCode.InvalidGrant,
-      },
-      { status: 400 },
-    )
+  if ('error' in tokens) {
+    return Response.json(tokens, { status: 400 })
   }
 
   return Response.json(
@@ -371,11 +362,10 @@ type GrantArgs = {
   req: PayloadRequest
 }
 
-const redeemCode = async ({
-  clientID,
-  form,
-  req,
-}: GrantArgs): Promise<MCPOAuthTokens | null | undefined> => {
+/** The tokens a grant issued, or the OAuth error the token endpoint responds with. */
+type GrantResult = { error: OAuthErrorCode } | MCPOAuthTokens
+
+const redeemCode = async ({ clientID, form, req }: GrantArgs): Promise<GrantResult> => {
   const code = unseal<Code>({ type: 'code', req, value: form.get('code') })
 
   if (
@@ -391,23 +381,24 @@ const redeemCode = async ({
     // A code must only work once. Trading it also trades its refresh token, with no leeway, so
     // using the code again counts as a copied refresh token: it's refused, and the tokens revoked.
     const hooks = getTokenHooks(req)
-    if (hooks.refreshToken && code.tokens.refreshToken) {
-      return await hooks.refreshToken({
-        refreshToken: code.tokens.refreshToken,
-        req,
-        reuseInterval: 0,
-      })
-    }
+    const tokens =
+      hooks.refreshToken && code.tokens.refreshToken
+        ? await hooks.refreshToken({
+            refreshToken: code.tokens.refreshToken,
+            req,
+            reuseInterval: 0,
+          })
+        : code.tokens
 
-    return code.tokens
+    if (tokens) {
+      return tokens
+    }
   }
+
+  return { error: OAuthErrorCode.InvalidGrant }
 }
 
-const refresh = async ({
-  clientID,
-  form,
-  req,
-}: GrantArgs): Promise<MCPOAuthTokens | null | undefined> => {
+const refresh = async ({ clientID, form, req }: GrantArgs): Promise<GrantResult> => {
   const refreshToken = unseal<RefreshToken>({
     type: 'refresh',
     req,
@@ -415,38 +406,47 @@ const refresh = async ({
   })
 
   // Only the client a refresh token was issued to can use it
-  if (refreshToken?.clientID === clientID) {
-    return await getTokenHooks(req).refreshToken?.({
+  const tokens =
+    refreshToken?.clientID === clientID &&
+    (await getTokenHooks(req).refreshToken?.({
       refreshToken: refreshToken.refreshToken,
       req,
-    })
-  }
+    }))
+
+  return tokens || { error: OAuthErrorCode.InvalidGrant }
 }
 
-const exchange = async ({
-  clientID,
-  form,
-  req,
-}: GrantArgs): Promise<MCPOAuthTokens | null | undefined> => {
+const exchange = async ({ clientID, form, req }: GrantArgs): Promise<GrantResult> => {
   const client = unseal<Client>({ type: 'client', req, value: clientID })
 
-  // Only registered clients, so `exchangeToken` knows which one is asking. Delegation, where an
+  // Token exchange has no grant to be invalid, so RFC 8693 refuses the request instead. Only
+  // registered clients, so `exchangeToken` knows which one is asking. Delegation, where an
   // `actor_token` says who acts for the user, is refused, since nothing would validate that token.
-  if (client && !form.has('actor_token') && !form.has('actor_token_type')) {
-    return await getTokenHooks(req).exchangeToken?.({
-      client: { name: client.name },
-      req,
-      subjectToken: form.get('subject_token')!,
-      subjectTokenType: form.get('subject_token_type')!,
-    })
+  if (!client || form.has('actor_token') || form.has('actor_token_type')) {
+    return { error: OAuthErrorCode.InvalidRequest }
   }
+
+  // The tokens only work for this MCP endpoint
+  const resource = getMCPResource({ req })
+  if (form.getAll('resource').some((requested) => requested !== resource)) {
+    return { error: OAuthErrorCode.InvalidTarget }
+  }
+
+  const tokens = await getTokenHooks(req).exchangeToken?.({
+    client: { name: client.name },
+    req,
+    subjectToken: form.get('subject_token')!,
+    subjectTokenType: form.get('subject_token_type')!,
+  })
+
+  return tokens || { error: OAuthErrorCode.InvalidRequest }
 }
 
 /** The parameters each grant type needs at the token endpoint, and how it gets the tokens. */
 const grants: Record<
   GrantType,
   {
-    getTokens: (args: GrantArgs) => Promise<MCPOAuthTokens | null | undefined>
+    getTokens: (args: GrantArgs) => Promise<GrantResult>
     params: string[]
   }
 > = {
