@@ -1451,9 +1451,12 @@ const hashBlockSchema = (schema: JSONSchema4): string =>
 // Arrays whose order doesn't change the generated type.
 const unorderedArrayKeys = new Set(['anyOf', 'enum', 'oneOf', 'required'])
 
+// Objects whose keys are names, not schema keywords.
+const schemaMapKeys = new Set(['$defs', 'definitions', 'patternProperties', 'properties'])
+
 // What decides whether two schemas generate the same type. Descriptions only become comments, and
-// key order and the order of `unorderedArrayKeys` don't matter. Keys inside `properties` are field
-// names, so a field named `description` is kept, and `enum` and `const` values are data.
+// key order and the order of `unorderedArrayKeys` don't matter. Keys inside `schemaMapKeys` are
+// names, so one named `description` is kept, and `enum` and `const` values are data.
 const toShape = (schema: unknown, isProperties = false): unknown => {
   if (Array.isArray(schema)) {
     return schema.map((item) => toShape(item))
@@ -1475,7 +1478,7 @@ const toShape = (schema: unknown, isProperties = false): unknown => {
     } else if (unorderedArrayKeys.has(key) && Array.isArray(value)) {
       result[key] = value.map((item) => JSON.stringify(toShape(item))).sort()
     } else {
-      result[key] = toShape(value, key === 'properties')
+      result[key] = toShape(value, schemaMapKeys.has(key))
     }
   }
   return result
@@ -1567,7 +1570,7 @@ export function registerBlockInterface(
   const baseName = variant === 'input' ? `${rawName}Input` : rawName
   const existing = interfaceNameDefinitions.get(baseName)
 
-  if (block.interfaceName && variant === 'output') {
+  if (block.interfaceName) {
     markExplicitInterfaceName(interfaceNameDefinitions, baseName)
   }
 
@@ -1778,6 +1781,7 @@ export function configToJSONSchema(
   // Definitions merged next to the named interfaces would replace them, and types written as raw
   // TypeScript would be declared twice.
   const generatedNames = new Set([
+    'Config',
     'supportedTimezones',
     ...Object.keys(entityDefinitions),
     ...Object.keys(widgetSchemas.definitions),

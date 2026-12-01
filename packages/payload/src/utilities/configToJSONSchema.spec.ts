@@ -976,6 +976,92 @@ describe('configToJSONSchema', () => {
     )
   })
 
+  it('throws when json fields with the same interfaceName differ in a pattern property named description', () => {
+    const jsonField = (type: string) => ({
+      name: 'settings',
+      type: 'json' as const,
+      interfaceName: 'SharedSettings',
+      jsonSchema: {
+        fileMatch: ['a://b'],
+        schema: { type: 'object', patternProperties: { description: { type } } },
+        uri: 'a://b',
+      },
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'posts', fields: [jsonField('string')] },
+        { slug: 'pages', fields: [jsonField('number')] },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "SharedSettings"',
+    )
+  })
+
+  it("throws when a block's input interface matches a job task's interface name", () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'layout',
+              type: 'blocks',
+              blocks: [
+                {
+                  slug: 'hero',
+                  interfaceName: 'Hero',
+                  fields: [{ name: 'post', type: 'relationship', relationTo: 'posts' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      jobs: {
+        tasks: [
+          {
+            slug: 'sendEmail',
+            handler: () => ({ output: {} }),
+            inputSchema: [],
+            interfaceName: 'HeroInput',
+          },
+        ],
+      },
+      typescript: { generateInputTypes: true },
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "HeroInput"',
+    )
+  })
+
+  it('throws when an interfaceName matches the root Config interface', () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'settings',
+              type: 'group',
+              interfaceName: 'Config',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "Config"',
+    )
+  })
+
   it("throws when an interfaceName matches a job task's interface name", () => {
     // @ts-expect-error partial config
     const config: Config = {
