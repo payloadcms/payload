@@ -16,7 +16,7 @@ describe('sharpTransformer', () => {
     ])
   })
 
-  it('should claim crop and focalPoint at upload time', async () => {
+  it('should claim only the crop at upload time, because its sizes declare the focal point', async () => {
     // A saved crop gives Sharp work to do, and no other transformer makes variants.
     const args = {
       collectionSlug: 'media',
@@ -28,7 +28,7 @@ describe('sharpTransformer', () => {
 
     expect(await sharpTransformer().canTransform!(args as never)).toEqual({
       canTransform: true,
-      handledTransformKeys: ['crop', 'focalPoint'],
+      handledTransformKeys: ['crop'],
     })
   })
 

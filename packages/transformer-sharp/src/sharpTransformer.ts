@@ -74,8 +74,10 @@ export function sharpTransformer(options: SharpTransformerOptions = {}): UploadT
     slug: options.slug ?? 'sharp',
     canTransform: async (args) => {
       if (args.operation === 'upload') {
+        // The main file gets only the crop. The sizes use the focal point, and declare it when
+        // they are registered (see `initSharpCollections`).
         return (await canTransformUpload({ args, collections, ownership }))
-          ? { canTransform: true, handledTransformKeys: ['crop', 'focalPoint'] }
+          ? { canTransform: true, handledTransformKeys: ['crop'] }
           : false
       }
 
