@@ -51,6 +51,7 @@ import {
   validateAllLocalesPublicationFlags,
 } from '../../../versions/allLocalesPublicationStatus.js'
 import { buildLocalizedPublishData } from '../../../versions/buildSingleLocalePublishData.js'
+import { assertPublicationIntent } from '../../../versions/drafts/assertPublicationIntent.js'
 import { resolveLocalizedStatus } from '../../../versions/resolveLocalizedStatus.js'
 import { validateLocalWithLocaleKeyedData } from '../local/validate.js'
 
@@ -148,6 +149,15 @@ export const updateDocument = async <
   if (allLocalesPublicationStatus || isSavingDraft) {
     data._status = allLocalesPublicationStatus ?? 'draft'
   }
+
+  await assertPublicationIntent({
+    id,
+    collectionConfig,
+    data,
+    draft: draftArg,
+    latestStatus: docWithLocales._status,
+    req,
+  })
 
   // /////////////////////////////////////
   // Handle potentially locked documents

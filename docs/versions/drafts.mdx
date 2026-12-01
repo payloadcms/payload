@@ -123,8 +123,10 @@ To publish a document, you must explicitly set `_status: 'published'` in your da
 | Create    | `true` or `false`  | `'published'`        | Main collection updated with `_status: 'published'`            |
 | Update    | `true`             | omitted or `'draft'` | Only versions table updated, main collection unchanged         |
 | Update    | `true`             | `'published'`        | Main collection updated with `_status: 'published'` (override) |
-| Update    | `false` or omitted | omitted              | Main collection updated with `_status: 'draft'`                |
+| Update    | `false` or omitted | omitted              | Main collection updated with `_status: 'draft'` (see below)    |
 | Update    | `false` or omitted | `'published'`        | Main collection updated with `_status: 'published'`            |
+
+An update with `draft: false` (or omitted) and without `_status` starts from the latest version. If the document is published and has a newer draft that is not published yet, that update throws an error instead of writing the draft's content into the published document: pass `draft: true` to change the draft, or set `_status: 'published'` to publish the draft together with your change. The same applies to globals.
 
 **Required fields**
 

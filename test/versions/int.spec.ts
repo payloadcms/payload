@@ -34,6 +34,7 @@ import {
   draftCollectionSlug,
   draftGlobalSlug,
   draftUnlimitedGlobalSlug,
+  draftWithMaxGlobalSlug,
   draftWithUploadCloudStorageCollectionSlug,
   draftWithUploadCollectionSlug,
   errorOnUnpublishSlug,
@@ -1468,6 +1469,67 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
           collectionSlugs: [draftCollectionSlug, autosaveCollectionSlug],
           payload,
         })
+      })
+
+      test('should refuse an update without draft or status on a published document with a pending draft', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: draftCollectionSlug,
+          data: { _status: 'published', description: 'description', title: 'published title' },
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          data: { title: 'pending draft title' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        await expect(
+          payload.update({
+            id: doc.id,
+            collection: draftCollectionSlug,
+            data: { description: 'changed by code' },
+            overrideAccess: true,
+          }),
+        ).rejects.toThrow('has a draft that is not published yet')
+
+        const published = await payload.findByID({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          overrideAccess: true,
+        })
+        const latest = await payload.findByID({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+
+        expect(published).toMatchObject({ _status: 'published', title: 'published title' })
+        expect(latest).toMatchObject({ _status: 'draft', title: 'pending draft title' })
+      })
+
+      test('should keep updating a published document without a pending draft', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: draftCollectionSlug,
+          data: { _status: 'published', description: 'description', title: 'published title' },
+          overrideAccess: true,
+        })
+
+        const updated = await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          data: { description: 'changed by code' },
+          overrideAccess: true,
+        })
+
+        expect(updated).toMatchObject({ _status: 'published', description: 'changed by code' })
       })
 
       test('should allow a draft to be patched', async ({ payload }) => {
@@ -3885,6 +3947,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
       await payload.updateGlobal({
         slug: autoSaveGlobalSlug,
         data: {
+          _status: 'draft',
           title: 'Test Global',
         },
         overrideAccess: true,
@@ -3893,6 +3956,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
       await payload.updateGlobal({
         slug: autoSaveGlobalSlug,
         data: {
+          _status: 'draft',
           title: title2,
         },
         overrideAccess: true,
@@ -4223,6 +4287,44 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
       })
     })
 
+    test.describe('Update without draft', () => {
+      test.afterEach(async ({ payload }) => {
+        await payload.db.deleteVersions({ globalSlug: draftWithMaxGlobalSlug, where: {} })
+      })
+
+      test('should refuse an update without draft or status on a published global with a pending draft', async ({
+        payload,
+      }) => {
+        await payload.updateGlobal({
+          slug: draftWithMaxGlobalSlug,
+          data: { _status: 'published', title: 'published title' },
+          overrideAccess: true,
+        })
+
+        await payload.updateGlobal({
+          slug: draftWithMaxGlobalSlug,
+          data: { title: 'pending draft title' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        await expect(
+          payload.updateGlobal({
+            slug: draftWithMaxGlobalSlug,
+            data: { title: 'changed by code' },
+            overrideAccess: true,
+          }),
+        ).rejects.toThrow('has a draft that is not published yet')
+
+        const published = await payload.findGlobal({
+          slug: draftWithMaxGlobalSlug,
+          overrideAccess: true,
+        })
+
+        expect(published).toMatchObject({ _status: 'published', title: 'published title' })
+      })
+    })
+
     test.describe('Restore', () => {
       test.afterEach(async ({ payload }) => {
         await payload.db.deleteVersions({ globalSlug: simpleDraftGlobalSlug, where: {} })
@@ -4348,7 +4450,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
       test.afterEach(async ({ payload }) => {
         await payload.updateGlobal({
           slug: restoreAccessGlobalSlug,
-          data: { title: 'reset' },
+          data: { _status: 'published', title: 'reset' },
           overrideAccess: true,
         })
 
@@ -4359,7 +4461,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
 
         await payload.updateGlobal({
           slug: restoreAccessNoVersionsGlobalSlug,
-          data: { title: 'reset' },
+          data: { _status: 'published', title: 'reset' },
           overrideAccess: true,
         })
       })
@@ -4476,7 +4578,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
       test.afterEach(async ({ payload }) => {
         await payload.updateGlobal({
           slug: restoreAccessGlobalSlug,
-          data: { title: 'reset' },
+          data: { _status: 'published', title: 'reset' },
           overrideAccess: true,
         })
 
@@ -4615,7 +4717,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
 
         await payload.updateGlobal({
           slug: restoreAccessGlobalSlug,
-          data: { title: 'reset' },
+          data: { _status: 'published', title: 'reset' },
           overrideAccess: true,
         })
         await payload.db.deleteVersions({

@@ -48,6 +48,7 @@ import {
   validateAllLocalesPublicationFlags,
 } from '../../versions/allLocalesPublicationStatus.js'
 import { buildLocalizedPublishData } from '../../versions/buildSingleLocalePublishData.js'
+import { assertPublicationIntent } from '../../versions/drafts/assertPublicationIntent.js'
 import { getLatestGlobalVersion } from '../../versions/getLatestGlobalVersion.js'
 import { resolveLocalizedStatus } from '../../versions/resolveLocalizedStatus.js'
 import { saveVersion } from '../../versions/saveVersion.js'
@@ -230,6 +231,14 @@ export const updateOperation = async <
     ) {
       throw new Forbidden(req.t)
     }
+
+    await assertPublicationIntent({
+      data,
+      draft: draftArg,
+      globalConfig,
+      latestStatus: global?._status,
+      req,
+    })
 
     let globalJSON: JsonObject = {}
 
