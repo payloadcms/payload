@@ -402,6 +402,26 @@ describe('createClientUploadFileSource', () => {
     await expect(readStream(stream)).rejects.toMatchObject({ name: 'AbortError' })
   })
 
+  it('should cancel the storage response when a stream is cancelled before any bytes arrive', async () => {
+    const cancelBody = vi.fn()
+    const { fileSource } = createSource({
+      handler: async () =>
+        new Response(
+          // Storage sent the headers, but no bytes yet.
+          new ReadableStream<Uint8Array>(
+            { cancel: cancelBody, pull: () => new Promise(() => {}) },
+            { highWaterMark: 0 },
+          ),
+          { headers: { 'Content-Range': 'bytes 0-99/100' }, status: 206 },
+        ),
+    })
+
+    const stream = await fileSource.streamFile()
+    void stream.cancel()
+
+    await vi.waitFor(() => expect(cancelBody).toHaveBeenCalled())
+  })
+
   it('should read the object by the filename in the verified receipt', async () => {
     const { fileSource, handlerSpy } = createSource({
       context: { _payloadVerifiedProviderOriginal: { filename: 'stored.mp4' } },

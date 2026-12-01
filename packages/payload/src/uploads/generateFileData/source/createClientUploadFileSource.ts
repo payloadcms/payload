@@ -85,7 +85,20 @@ export function createClientUploadFileSource({
       assertRangeResponse({ range, response, sizeInBytes })
     }
 
-    return readRangeChunks({ range, rangeHandling, response, sizeInBytes })
+    // The reader is taken here, not in the generator, so a stream cancelled before its first
+    // pull still releases the storage response.
+    const reader = response.body!.getReader()
+
+    return {
+      cancelBody: () => reader.cancel().catch(() => {}),
+      chunks: readRangeChunks({
+        isPartial: response.status === 206,
+        range,
+        rangeHandling,
+        reader,
+        sizeInBytes,
+      }),
+    }
   }
 
   const fileSource: FileSource = {
@@ -101,7 +114,9 @@ export function createClientUploadFileSource({
 
       const chunks: Uint8Array[] = []
 
-      for await (const chunk of await getRangeChunks({ range, signal })) {
+      const { chunks: rangeChunks } = await getRangeChunks({ range, signal })
+
+      for await (const chunk of rangeChunks) {
         chunks.push(chunk)
       }
 
@@ -117,7 +132,7 @@ export function createClientUploadFileSource({
       const stream =
         range.endByte === range.startByte
           ? new ReadableStream<Uint8Array>({ start: (controller) => controller.close() })
-          : toReadableStream({ chunks: await getRangeChunks({ range, signal }) })
+          : toReadableStream(await getRangeChunks({ range, signal }))
 
       // Piping with a signal errors the stream and cancels the storage read when it aborts.
       return signal ? stream.pipeThrough(new TransformStream(), { signal }) : stream
@@ -200,19 +215,20 @@ function isWiderRangeFromStart({
  * with fewer bytes than asked fails.
  */
 async function* readRangeChunks({
+  isPartial,
   range: { endByte, startByte },
   rangeHandling,
-  response,
+  reader,
   sizeInBytes,
 }: {
+  /** True for a 206. */
+  isPartial: boolean
   range: ByteRange
   rangeHandling: { value: RangeHandling }
-  response: Response
+  reader: ReadableStreamDefaultReader<Uint8Array>
   sizeInBytes: number
 }): AsyncGenerator<Uint8Array> {
-  const reader = response.body!.getReader()
   const rangeLength = endByte - startByte
-  const isPartial = response.status === 206
   // A response for the whole file looks the same whether or not the handler honours the range.
   const isWholeFileRange = startByte === 0 && endByte === sizeInBytes
   const heldChunks: Uint8Array[] = []
@@ -298,12 +314,18 @@ async function* readRangeChunks({
 
 /** A stream that pulls each chunk from `chunks`, and stops the reads when it is cancelled. */
 function toReadableStream({
+  cancelBody,
   chunks,
 }: {
+  /** Cancels the storage response body. */
+  cancelBody: () => Promise<void>
   chunks: AsyncGenerator<Uint8Array>
 }): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
     cancel: async () => {
+      // `return()` does not run the generator before its first pull, and waits for a read in
+      // progress. Cancelling the body first releases it in both cases and ends that read.
+      await cancelBody()
       await chunks.return(undefined)
     },
     pull: async (controller) => {
