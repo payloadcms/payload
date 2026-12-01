@@ -5291,6 +5291,36 @@ describe('Fields', () => {
       }
     })
 
+    it('should apply every calendar-day operator on the same field', async () => {
+      const documents = await Promise.all(
+        ['2026-04-30T12:00:00.000Z', '2026-05-15T12:00:00.000Z', '2026-06-01T12:00:00.000Z'].map(
+          (date) =>
+            payload.create({
+              collection: dateFieldsSlug,
+              data: { ...dateDoc, default: date },
+            }),
+        ),
+      )
+
+      try {
+        const result = await payload.find({
+          collection: dateFieldsSlug,
+          where: {
+            and: [
+              { id: { in: documents.map(({ id }) => id) } },
+              { default: { greater_than_equal: '2026-05-01', less_than_equal: '2026-05-31' } },
+            ],
+          },
+        })
+
+        expect(result.docs.map(({ id }) => id)).toEqual([documents[1]!.id])
+      } finally {
+        await Promise.all(
+          documents.map(({ id }) => payload.delete({ collection: dateFieldsSlug, id })),
+        )
+      }
+    })
+
     it('should use the sole supported timezone for calendar-day boundaries', () => {
       const comparison = getDateOnlyComparison({
         config: payload.config,
