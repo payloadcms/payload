@@ -1797,6 +1797,9 @@ export interface RowField {
         id?: string | null;
       }[]
     | null;
+  showConditionalRow?: boolean | null;
+  conditionalRowText?: string | null;
+  afterConditionalRow?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -4186,6 +4189,9 @@ export interface RowFieldsSelect<T extends boolean = true> {
         rightArrayChild?: T;
         id?: T;
       };
+  showConditionalRow?: T;
+  conditionalRowText?: T;
+  afterConditionalRow?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

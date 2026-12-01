@@ -123,6 +123,16 @@ describe('Group', () => {
 
       await expect(nolabelGroupChildField).toBeVisible()
     })
+
+    test('should space a group without a heading like any other field', async () => {
+      await page.goto(url.create)
+      await page.mouse.wheel(0, 2000)
+
+      const nolabelGroup = page.locator('.field-type.group-field#field-_index-14')
+      await expect(nolabelGroup).toHaveClass(/group-field--no-heading/)
+      await expect(nolabelGroup).toHaveCSS('margin-top', '0px')
+      await expect(nolabelGroup).toHaveCSS('padding-top', '0px')
+    })
   })
 
   test('should render fields of groups below the fold in a document drawer', async () => {

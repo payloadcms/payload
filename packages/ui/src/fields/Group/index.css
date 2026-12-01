@@ -128,4 +128,13 @@
       }
     }
   }
+
+  /* After the context rules above, so a group without a heading has no divider in any of them. */
+  .group-field--no-heading {
+    padding-top: 0;
+
+    &::before {
+      display: none;
+    }
+  }
 }
