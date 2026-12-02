@@ -2368,6 +2368,67 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         }
       })
 
+      test('keeps only the needed versions at a timestamp cutoff', async ({ payload }) => {
+        const config = payload.collections[versionCollectionSlug].config
+        const previousVersions = config.versions!
+        config.versions = { ...previousVersions, maxPerDoc: 4 }
+        vi.useFakeTimers({ toFake: ['Date'] })
+
+        try {
+          const now = Date.now()
+          const doc = await payload.create({
+            collection: versionCollectionSlug,
+            data: { description: 'First', title: 'First' },
+            overrideAccess: true,
+          })
+
+          vi.setSystemTime(new Date(now + 1000))
+          for (const title of ['Second', 'Third']) {
+            await payload.update({
+              id: doc.id,
+              collection: versionCollectionSlug,
+              data: { description: title, title },
+              overrideAccess: true,
+            })
+          }
+
+          vi.setSystemTime(new Date(now + 2000))
+          await payload.update({
+            id: doc.id,
+            collection: versionCollectionSlug,
+            data: { description: 'Fourth', title: 'Fourth' },
+            overrideAccess: true,
+          })
+
+          config.versions = { ...previousVersions, maxPerDoc: 3 }
+          vi.setSystemTime(new Date(now + 3000))
+          await payload.update({
+            id: doc.id,
+            collection: versionCollectionSlug,
+            data: { description: 'Fifth', title: 'Fifth' },
+            overrideAccess: true,
+          })
+
+          const versions = await payload.findVersions({
+            collection: versionCollectionSlug,
+            overrideAccess: true,
+            pagination: false,
+            where: { parent: { equals: doc.id } },
+          })
+          const titles = versions.docs.map(({ version }) => version.title)
+
+          expect(titles).toHaveLength(3)
+          expect(titles).toContain('Fifth')
+          expect(titles).toContain('Fourth')
+          expect(titles).not.toContain('First')
+          expect(titles.filter((title) => title === 'Second' || title === 'Third')).toHaveLength(1)
+        } finally {
+          vi.useRealTimers()
+          config.versions = previousVersions
+          await cleanupDocuments({ collectionSlugs: [versionCollectionSlug], payload })
+        }
+      })
+
       test('keeps two global versions when four share a timestamp', async ({ payload }) => {
         const config = payload.globals.config.find(({ slug }) => slug === draftWithMaxGlobalSlug)!
         const previousVersions = config.versions!
