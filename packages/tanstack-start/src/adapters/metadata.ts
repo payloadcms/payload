@@ -1,5 +1,5 @@
 import type { AnyRouteMatch } from '@tanstack/react-router'
-import type { MetaConfig } from 'payload'
+import type { MetaConfig, MetadataIcon, MetadataIcons, MetadataRobots } from 'payload'
 
 import { getTitleString, getViewportContent } from '@payloadcms/ui/shared'
 
@@ -87,8 +87,7 @@ const robotsDirectives = [
   'max-snippet',
 ] as const
 
-type Robots = Exclude<NonNullable<MetaConfig['robots']>, string>
-type RobotsInfo = Omit<Robots, 'googleBot'>
+type RobotsInfo = Omit<MetadataRobots, 'googleBot'>
 
 const resolveRobots = (robots: null | RobotsInfo | string | undefined): string | undefined => {
   if (!robots || typeof robots === 'string') {
@@ -115,10 +114,10 @@ const resolveRobots = (robots: null | RobotsInfo | string | undefined): string |
   return directives.length ? directives.join(', ') : undefined
 }
 
-type Icon = Extract<NonNullable<MetaConfig['icons']>, unknown[]>[number]
-type IconMap = Exclude<NonNullable<MetaConfig['icons']>, Icon | Icon[]>
-
-const toIconLinks = (icons: Icon | Icon[] | undefined, rel: string): AdminPageHead['links'] =>
+const toIconLinks = (
+  icons: MetadataIcon | MetadataIcon[] | undefined,
+  rel: string,
+): AdminPageHead['links'] =>
   asList(icons).flatMap((icon) => {
     const href = urlOf(icon)
     if (!href) {
@@ -136,7 +135,7 @@ const toIconLinks = (icons: Icon | Icon[] | undefined, rel: string): AdminPageHe
     ]
   })
 
-const isIconMap = (icons: MetaConfig['icons']): icons is IconMap =>
+const isIconMap = (icons: MetaConfig['icons']): icons is MetadataIcons =>
   typeof icons === 'object' &&
   icons !== null &&
   !(icons instanceof URL) &&
@@ -230,7 +229,7 @@ export const toAdminPageHead = (
       'og:locale': og.locale,
       'og:site_name': og.siteName,
       'og:title': getTitleString(og.title),
-      'og:type': 'type' in og ? og.type : undefined,
+      'og:type': og.type,
       'og:url': ogURL ? toPageRelativeURL(ogURL) : undefined,
     })
   }
@@ -241,9 +240,7 @@ export const toAdminPageHead = (
     const image = twitter?.images ? asList(twitter.images)[0] : ogImage
     const imageURL = urlOf(image)
     addMeta(head, 'name', {
-      'twitter:card':
-        (twitter && 'card' in twitter ? twitter.card : undefined) ??
-        (imageURL ? 'summary_large_image' : 'summary'),
+      'twitter:card': twitter?.card ?? (imageURL ? 'summary_large_image' : 'summary'),
       'twitter:creator': twitter?.creator,
       'twitter:creator:id': twitter?.creatorId,
       'twitter:description': twitter?.description ?? og?.description,

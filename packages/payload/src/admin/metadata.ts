@@ -77,12 +77,12 @@ export type MetadataTemplateString =
       template: string
     }
 
-export type MetadataAuthor = {
+type MetadataAuthor = {
   name?: string
   url?: string | URL
 }
 
-export type MetadataReferrer =
+type MetadataReferrer =
   | 'no-referrer'
   | 'no-referrer-when-downgrade'
   | 'origin'
@@ -91,20 +91,14 @@ export type MetadataReferrer =
   | 'strict-origin'
   | 'strict-origin-when-cross-origin'
 
-export type MetadataColorScheme =
-  | 'dark'
-  | 'dark light'
-  | 'light'
-  | 'light dark'
-  | 'normal'
-  | 'only light'
+type MetadataColorScheme = 'dark' | 'dark light' | 'light' | 'light dark' | 'normal' | 'only light'
 
-export type MetadataThemeColor = {
+type MetadataThemeColor = {
   color: string
   media?: string
 }
 
-export type MetadataViewport = {
+type MetadataViewport = {
   height?: number | string
   initialScale?: number
   interactiveWidget?: 'overlays-content' | 'resizes-content' | 'resizes-visual'
@@ -135,7 +129,7 @@ export type MetadataRobots = {
   googleBot?: MetadataRobotsInfo | string
 } & MetadataRobotsInfo
 
-export type MetadataAlternateLinkDescriptor = {
+type MetadataAlternateLinkDescriptor = {
   title?: string
   url: string | URL
 }
@@ -152,7 +146,7 @@ export type MetadataAlternateURLs = {
   types?: Record<string, MetadataAlternateURL>
 }
 
-export type MetadataIconURL = string | URL
+type MetadataIconURL = string | URL
 
 export type MetadataIconDescriptor = {
   color?: string
@@ -180,7 +174,10 @@ export type MetadataIcons = {
   shortcut?: Array<MetadataIcon> | MetadataIcon
 }
 
-export type MetadataOGImageDescriptor = {
+/**
+ * An Open Graph or Twitter image.
+ */
+export type MetadataImageDescriptor = {
   alt?: string
   height?: number | string
   secureUrl?: string | URL
@@ -189,21 +186,11 @@ export type MetadataOGImageDescriptor = {
   width?: number | string
 }
 
-export type MetadataOGImage = MetadataOGImageDescriptor | string | URL
+export type MetadataImage = MetadataImageDescriptor | string | URL
 
-type MetadataOGAudioDescriptor = {
-  secureUrl?: string | URL
-  type?: string
-  url: string | URL
-}
+type MetadataOGAudioDescriptor = Omit<MetadataImageDescriptor, 'alt' | 'height' | 'width'>
 
-type MetadataOGVideoDescriptor = {
-  height?: number | string
-  secureUrl?: string | URL
-  type?: string
-  url: string | URL
-  width?: number | string
-}
+type MetadataOGVideoDescriptor = Omit<MetadataImageDescriptor, 'alt'>
 
 type MetadataOGTrack = {
   disc?: number
@@ -226,7 +213,7 @@ type MetadataOpenGraphBase = {
   determiner?: '' | 'a' | 'an' | 'auto' | 'the'
   emails?: Array<string> | string
   faxNumbers?: Array<string> | string
-  images?: Array<MetadataOGImage> | MetadataOGImage
+  images?: Array<MetadataImage> | MetadataImage
   locale?: string
   phoneNumbers?: Array<string> | string
   siteName?: string
@@ -311,24 +298,15 @@ export type MetadataOpenGraph =
   | ({
       type: 'video.other' | 'video.tv_show' | 'website'
     } & MetadataOpenGraphBase)
-  | MetadataOpenGraphBase
-
-export type MetadataTwitterImageDescriptor = {
-  alt?: string
-  height?: number | string
-  secureUrl?: string | URL
-  type?: string
-  url: string | URL
-  width?: number | string
-}
-
-export type MetadataTwitterImage = MetadataTwitterImageDescriptor | string | URL
+  | ({
+      type?: undefined
+    } & MetadataOpenGraphBase)
 
 type MetadataTwitterBase = {
   creator?: null | string
   creatorId?: null | string
   description?: null | string
-  images?: Array<MetadataTwitterImage> | MetadataTwitterImage
+  images?: Array<MetadataImage> | MetadataImage
   site?: null | string
   siteId?: null | string
   title?: MetadataTemplateString | string
@@ -370,9 +348,11 @@ export type MetadataTwitter =
   | ({
       card: 'summary' | 'summary_large_image'
     } & MetadataTwitterBase)
-  | MetadataTwitterBase
+  | ({
+      card?: undefined
+    } & MetadataTwitterBase)
 
-export type MetadataVerification = {
+type MetadataVerification = {
   google?: (number | string)[] | null | number | string
   me?: (number | string)[] | null | number | string
   other?: Record<string, (number | string)[] | number | string>
@@ -387,7 +367,7 @@ type MetadataAppleImage =
     }
   | string
 
-export type MetadataAppleWebApp = {
+type MetadataAppleWebApp = {
   capable?: boolean
   startupImage?: Array<MetadataAppleImage> | MetadataAppleImage
   statusBarStyle?: 'black' | 'black-translucent' | 'default'
@@ -418,7 +398,7 @@ type MetadataAppLinksWeb = {
   url: string | URL
 }
 
-export type MetadataAppLinks = {
+type MetadataAppLinks = {
   android?: Array<MetadataAppLinksAndroid> | MetadataAppLinksAndroid
   ios?: Array<MetadataAppLinksApple> | MetadataAppLinksApple
   ipad?: Array<MetadataAppLinksApple> | MetadataAppLinksApple
@@ -429,12 +409,12 @@ export type MetadataAppLinks = {
   windows_universal?: Array<MetadataAppLinksWindows> | MetadataAppLinksWindows
 }
 
-export type MetadataItunesApp = {
+type MetadataItunesApp = {
   appArgument?: string
   appId: string
 }
 
-export type MetadataFacebook =
+type MetadataFacebook =
   | {
       admins: Array<string> | string
       appId?: undefined
@@ -448,11 +428,11 @@ export type MetadataFacebook =
       appId: string
     }
 
-export type MetadataPinterest = {
+type MetadataPinterest = {
   richPin?: boolean | string
 }
 
-export type MetadataFormatDetection = {
+type MetadataFormatDetection = {
   address?: boolean
   date?: boolean
   email?: boolean
