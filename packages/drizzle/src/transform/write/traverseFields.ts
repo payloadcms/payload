@@ -140,13 +140,14 @@ export const traverseFields = ({
     fieldName = `${fieldPrefix || ''}${field.name}`
     fieldData = data[field.name]
 
+    // Undefined fields are omitted from partial updates. updatedAt is derived when it is absent.
+    if (fieldData === undefined && !(field.type === 'date' && fieldName === 'updatedAt')) {
+      return
+    }
+
     const isLocalized = fieldShouldBeLocalized({ field, parentIsLocalized })
 
     if (field.type === 'array') {
-      if (fieldData === undefined) {
-        return
-      }
-
       const arrayTableName = adapter.tableNameMap.get(`${parentTableName}_${columnName}`)
       const arrayPathPrefix = `${path || ''}${field.name}.`
 
@@ -720,10 +721,6 @@ export const traverseFields = ({
     }
 
     if (field.type === 'select' && field.hasMany) {
-      if (fieldData === undefined) {
-        return
-      }
-
       const selectTableName = adapter.tableNameMap.get(`${parentTableName}_${columnName}`)
       if (!selects[selectTableName]) {
         selects[selectTableName] = []
