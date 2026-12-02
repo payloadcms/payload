@@ -973,6 +973,112 @@ test.suite('localizeStatus migration', { config: './localizeStatus.config.ts' },
       })
     })
 
+    test.describe('Scenario 4: Preserve published main document status when newer draft exists', () => {
+      test('should not unpublish main document when latest version is a newer draft on SQLite', async ({
+        payload,
+      }) => {
+        const drizzle = payload.db.drizzle
+
+        await drizzle.run(drizzleSql.raw(`DELETE FROM _test_migration_articles_v`))
+        await drizzle.run(drizzleSql.raw(`DELETE FROM _test_migration_articles_v_locales`))
+        await drizzle.run(drizzleSql.raw(`DELETE FROM test_migration_articles`))
+        await drizzle.run(drizzleSql.raw(`DELETE FROM test_migration_articles_locales`))
+
+        const insertArticle = async (
+          mainStatus: 'draft' | 'published',
+          versions: Array<{
+            publishedLocale: null | string
+            seconds: number
+            status: 'draft' | 'published'
+          }>,
+        ) => {
+          const articleResult = (await drizzle.all(
+            drizzleSql.raw(
+              `INSERT INTO test_migration_articles (_status, created_at, updated_at) VALUES ('${mainStatus}', datetime('now'), datetime('now')) RETURNING id`,
+            ),
+          )) as any[]
+          const parentId = articleResult[0].id
+
+          for (const locale of ['en', 'es', 'de']) {
+            await drizzle.run(
+              drizzleSql.raw(
+                `INSERT INTO test_migration_articles_locales (_locale, _parent_id, title) VALUES ('${locale}', ${parentId}, 'Title ${locale}')`,
+              ),
+            )
+          }
+
+          for (const v of versions) {
+            const publishedLocaleValue =
+              v.publishedLocale === null ? 'NULL' : `'${v.publishedLocale}'`
+            const versionRes = (await drizzle.all(
+              drizzleSql.raw(
+                `INSERT INTO _test_migration_articles_v (parent_id, version__status, published_locale, created_at, updated_at) VALUES (${parentId}, '${v.status}', ${publishedLocaleValue}, datetime('now', '+${v.seconds} seconds'), datetime('now', '+${v.seconds} seconds')) RETURNING id`,
+              ),
+            )) as any[]
+            const versionId = versionRes[0]?.id
+
+            for (const locale of ['en', 'es', 'de']) {
+              await drizzle.run(
+                drizzleSql.raw(
+                  `INSERT INTO _test_migration_articles_v_locales (_locale, _parent_id) VALUES ('${locale}', ${versionId})`,
+                ),
+              )
+            }
+          }
+
+          return parentId
+        }
+
+        // 1. Published globally, then a newer draft saved (main doc stays 'published')
+        const publishedThenDraftId = await insertArticle('published', [
+          { publishedLocale: null, seconds: 0, status: 'published' },
+          { publishedLocale: null, seconds: 1, status: 'draft' },
+        ])
+
+        // 2. Published only 'en', then a newer draft saved (main doc stays 'published')
+        const publishedEnThenDraftId = await insertArticle('published', [
+          { publishedLocale: 'en', seconds: 0, status: 'published' },
+          { publishedLocale: null, seconds: 1, status: 'draft' },
+        ])
+
+        // 3. Unpublished draft document (main doc is 'draft')
+        const draftOnlyId = await insertArticle('draft', [
+          { publishedLocale: null, seconds: 0, status: 'draft' },
+        ])
+
+        await migrateSqliteLocalizeStatus({
+          collectionSlug: 'testMigrationArticles',
+          db: drizzle,
+          payload,
+        })
+
+        const getMainStatuses = async (id: number) => {
+          const rows = (await drizzle.all(
+            drizzleSql.raw(
+              `SELECT _locale, _status FROM test_migration_articles_locales WHERE _parent_id = ${id} ORDER BY _locale ASC`,
+            ),
+          )) as Array<{ _locale: string; _status: string }>
+          return Object.fromEntries(rows.map((r) => [r._locale, r._status]))
+        }
+
+        expect(await getMainStatuses(publishedThenDraftId)).toEqual({
+          de: 'published',
+          en: 'published',
+          es: 'published',
+        })
+        expect(await getMainStatuses(publishedEnThenDraftId)).toEqual({
+          de: 'draft',
+          en: 'published',
+          es: 'draft',
+        })
+        expect(await getMainStatuses(draftOnlyId)).toEqual({
+          de: 'draft',
+          en: 'draft',
+          es: 'draft',
+        })
+      })
+    })
+
     test.describe('Scenario 4: Skip collections without versions', () => {
       test('should skip migration for collections without versions enabled on SQLite', async ({
         payload,

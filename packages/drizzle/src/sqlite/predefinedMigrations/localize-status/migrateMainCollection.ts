@@ -24,17 +24,37 @@ export async function migrateMainCollectionStatus({
 
   payload.logger.info({ msg: `Migrating main collection locales for: ${mainLocalesTable}` })
 
-  const documents: any[] = await db.all(sql.raw(`SELECT DISTINCT id FROM "${mainTable}"`))
+  const documents: any[] = await db.all(sql.raw(`SELECT DISTINCT id, _status FROM "${mainTable}"`))
 
   for (const doc of documents) {
-    for (const locale of locales) {
-      const latestVersionRows: any[] = await db.all(
+    const latestVersionRows: any[] = await db.all(
+      sql.raw(
+        `SELECT l._locale, l.version__status as _status FROM "${versionsTable}" v JOIN "${versionsTable}_locales" l ON l._parent_id = v.id WHERE v.parent_id = ${doc.id} AND v.id = (SELECT id FROM "${versionsTable}" WHERE parent_id = ${doc.id} ORDER BY created_at DESC LIMIT 1)`,
+      ),
+    )
+
+    const latestHasPublished = latestVersionRows.some((row) => row._status === 'published')
+    let sourceRows = latestVersionRows
+
+    if (doc._status === 'published' && !latestHasPublished) {
+      const latestPublishedRows: any[] = await db.all(
         sql.raw(
-          `SELECT l.version__status as _status FROM "${versionsTable}" v JOIN "${versionsTable}_locales" l ON l._parent_id = v.id WHERE v.parent_id = ${doc.id} AND l._locale = '${locale}' ORDER BY v.created_at DESC LIMIT 1`,
+          `SELECT l._locale, l.version__status as _status FROM "${versionsTable}" v JOIN "${versionsTable}_locales" l ON l._parent_id = v.id WHERE v.parent_id = ${doc.id} AND v.id = (SELECT v2.id FROM "${versionsTable}" v2 JOIN "${versionsTable}_locales" l2 ON l2._parent_id = v2.id WHERE v2.parent_id = ${doc.id} AND l2.version__status = 'published' ORDER BY v2.created_at DESC LIMIT 1)`,
         ),
       )
 
-      const status = latestVersionRows[0]?._status || 'draft'
+      if (latestPublishedRows.length > 0) {
+        sourceRows = latestPublishedRows
+      }
+    }
+
+    const statusByLocale = new Map<string, string>(
+      sourceRows.map((row) => [row._locale as string, row._status as string]),
+    )
+    const fallbackStatus = doc._status === 'published' ? 'published' : 'draft'
+
+    for (const locale of locales) {
+      const status = statusByLocale.get(locale) || fallbackStatus
 
       await db.run(
         sql.raw(

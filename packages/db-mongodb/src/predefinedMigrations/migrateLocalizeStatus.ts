@@ -259,7 +259,31 @@ export async function localizeStatus(args: LocalizeStatusArgs): Promise<void> {
         if (latestVersions.length > 0 && latestVersions[0]?.version?._status) {
           // Use the status from the latest version
           statusObj = latestVersions[0].version._status
-        } else {
+        }
+
+        const latestHasPublished = Object.values(statusObj).includes('published')
+        if (doc._status === 'published' && !latestHasPublished) {
+          const latestPublishedVersions = await connection
+            .collection(versionsCollection)
+            .find(
+              {
+                $or: locales.map((locale) => ({ [`version._status.${locale}`]: 'published' })),
+                parent: doc._id,
+              },
+              { session },
+            )
+            .sort({ createdAt: -1 })
+            .limit(1)
+            .toArray()
+
+          if (latestPublishedVersions.length > 0 && latestPublishedVersions[0]?.version?._status) {
+            statusObj = latestPublishedVersions[0].version._status
+          } else {
+            for (const locale of locales) {
+              statusObj[locale] = 'published'
+            }
+          }
+        } else if (Object.keys(statusObj).length === 0) {
           // Fallback: set all locales to draft
           for (const locale of locales) {
             statusObj[locale] = 'draft'
@@ -304,7 +328,30 @@ export async function localizeStatus(args: LocalizeStatusArgs): Promise<void> {
 
       if (latestVersions.length > 0 && latestVersions[0]?.version?._status) {
         statusObj = latestVersions[0].version._status
-      } else {
+      }
+
+      const latestHasPublished = Object.values(statusObj).includes('published')
+      if (globalDoc._status === 'published' && !latestHasPublished) {
+        const latestPublishedVersions = await connection
+          .collection(versionsCollection)
+          .find(
+            {
+              $or: locales.map((locale) => ({ [`version._status.${locale}`]: 'published' })),
+            },
+            { session },
+          )
+          .sort({ createdAt: -1 })
+          .limit(1)
+          .toArray()
+
+        if (latestPublishedVersions.length > 0 && latestPublishedVersions[0]?.version?._status) {
+          statusObj = latestPublishedVersions[0].version._status
+        } else {
+          for (const locale of locales) {
+            statusObj[locale] = 'published'
+          }
+        }
+      } else if (Object.keys(statusObj).length === 0) {
         for (const locale of locales) {
           statusObj[locale] = 'draft'
         }
