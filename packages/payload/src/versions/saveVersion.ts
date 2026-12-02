@@ -106,7 +106,8 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
         globalSlug: undefined as string | undefined,
         parent: collection ? id : undefined,
         req,
-        returning,
+        // Retention needs the new version ID even when the caller does not need the result.
+        returning: true,
         select: getQueryDraftsSelect({ select }),
         updatedAt: now,
         versionData,
@@ -138,9 +139,16 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
   const max = getVersionsMax(collection || global!)
 
   if (createdNewVersion && max > 0) {
+    const createdVersionID = result?.id
+
+    if (typeof createdVersionID !== 'number' && typeof createdVersionID !== 'string') {
+      throw new Error('The newly created version has no ID')
+    }
+
     await enforceMaxVersions({
       id,
       collection,
+      createdVersionID,
       global,
       max,
       payload,

@@ -10,6 +10,7 @@ import {
 
 type Args = {
   collection?: SanitizedCollectionConfig
+  createdVersionID: number | string
   global?: SanitizedGlobalConfig
   id?: number | string
   max: number
@@ -20,6 +21,7 @@ type Args = {
 export const enforceMaxVersions = async ({
   id,
   collection,
+  createdVersionID,
   global: globalConfig,
   max,
   payload,
@@ -30,7 +32,7 @@ export const enforceMaxVersions = async ({
 
   try {
     const where: Where = {}
-    let oldestAllowedDoc
+    let versions: { id: number | string; updatedAt: string }[] = []
 
     if (collection) {
       where.parent = {
@@ -39,33 +41,50 @@ export const enforceMaxVersions = async ({
 
       const query = await payload.db.findVersions({
         collection: collection.slug,
-        limit: 1,
-        page: max + 1,
+        limit: max + 1,
         pagination: false,
         req,
-        sort: '-updatedAt',
+        sort: ['-updatedAt', '-id'],
         where,
       })
 
-      ;[oldestAllowedDoc] = query.docs
+      versions = query.docs
     } else if (globalConfig) {
       const query = await payload.db.findGlobalVersions({
         global: globalConfig.slug,
-        limit: 1,
-        page: max + 1,
+        limit: max + 1,
         pagination: false,
         req,
-        sort: '-updatedAt',
+        sort: ['-updatedAt', '-id'],
         where,
       })
 
-      ;[oldestAllowedDoc] = query.docs
+      versions = query.docs
     }
 
-    if (oldestAllowedDoc?.updatedAt) {
+    if (versions.length > max) {
+      const retainedIDs = [createdVersionID]
+
+      for (const version of versions) {
+        if (retainedIDs.length === max) {
+          break
+        }
+
+        if (version.id !== createdVersionID) {
+          retainedIDs.push(version.id)
+        }
+      }
+
+      const oldestVersionToDelete = versions.find((version) => !retainedIDs.includes(version.id))
+
+      if (!oldestVersionToDelete) {
+        return
+      }
+
       const deleteQuery: Where = {
+        id: { not_in: retainedIDs },
         updatedAt: {
-          less_than_equal: oldestAllowedDoc.updatedAt,
+          less_than_equal: oldestVersionToDelete.updatedAt,
         },
       }
 

@@ -34,6 +34,7 @@ import {
   draftCollectionSlug,
   draftGlobalSlug,
   draftUnlimitedGlobalSlug,
+  draftWithMaxGlobalSlug,
   draftWithUploadCloudStorageCollectionSlug,
   draftWithUploadCollectionSlug,
   errorOnUnpublishSlug,
@@ -2321,6 +2322,72 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
     })
 
     test.describe('Max Versions', () => {
+      test('keeps two collection versions when three share a timestamp', async ({ payload }) => {
+        vi.useFakeTimers({ toFake: ['Date'] })
+
+        try {
+          const doc = await payload.create({
+            collection: versionCollectionSlug,
+            data: { description: 'First', title: 'First' },
+            overrideAccess: true,
+          })
+
+          for (const title of ['Second', 'Third']) {
+            await payload.update({
+              id: doc.id,
+              collection: versionCollectionSlug,
+              data: { description: title, title },
+              overrideAccess: true,
+            })
+          }
+
+          const versions = await payload.findVersions({
+            collection: versionCollectionSlug,
+            overrideAccess: true,
+            pagination: false,
+            where: { parent: { equals: doc.id } },
+          })
+
+          expect(versions.docs).toHaveLength(2)
+          expect(versions.docs.map(({ version }) => version.title)).toContain('Third')
+        } finally {
+          vi.useRealTimers()
+          await cleanupDocuments({ collectionSlugs: [versionCollectionSlug], payload })
+        }
+      })
+
+      test('keeps two global versions when three share a timestamp', async ({ payload }) => {
+        const config = payload.globals.config.find(({ slug }) => slug === draftWithMaxGlobalSlug)!
+        const previousVersions = config.versions!
+        config.versions = { ...previousVersions, max: 2 }
+
+        try {
+          await payload.db.deleteVersions({ globalSlug: draftWithMaxGlobalSlug, where: {} })
+          vi.useFakeTimers({ toFake: ['Date'] })
+
+          for (const title of ['First', 'Second', 'Third']) {
+            await payload.updateGlobal({
+              slug: draftWithMaxGlobalSlug,
+              data: { title },
+              overrideAccess: true,
+            })
+          }
+
+          const versions = await payload.findGlobalVersions({
+            slug: draftWithMaxGlobalSlug,
+            overrideAccess: true,
+            pagination: false,
+          })
+
+          expect(versions.docs).toHaveLength(2)
+          expect(versions.docs.map(({ version }) => version.title)).toContain('Third')
+        } finally {
+          vi.useRealTimers()
+          config.versions = previousVersions
+          await payload.db.deleteVersions({ globalSlug: draftWithMaxGlobalSlug, where: {} })
+        }
+      })
+
       // create 2 documents with 3 versions each
       // expect 2 documents with 2 versions each
       test('retains correct versions', async ({ payload }) => {
