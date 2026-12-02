@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "my-app",
+  "name": "payload-tanstack-button-test",
   // TanStack Start's server entry. The Cloudflare Vite plugin builds it into a Worker.
   "main": "@tanstack/react-start/server-entry",
   // 2026-11-17 or later turns on the new module registry, which defines `import.meta.url` in the
@@ -21,7 +21,7 @@
     {
       "binding": "D1",
       "database_id": "DATABASE_ID",
-      "database_name": "my-app",
+      "database_name": "payload-tanstack-button-test",
       // Only applies when remote bindings are on, like `pnpm deploy:database`
       // (`PAYLOAD_CLOUDFLARE_REMOTE=true payload migrate`). `vite dev` and the CLI use a local D1.
       "remote": true,
@@ -30,16 +30,16 @@
   "r2_buckets": [
     {
       "binding": "R2",
-      "bucket_name": "my-app",
+      "bucket_name": "payload-tanstack-button-test",
     },
   ],
   // Here's how to configure an additional environment.
   // Deploy it with `CLOUDFLARE_ENV=staging pnpm run deploy`.
   // "env": {
   //   "staging": {
-  //     "name": "my-app-staging",
-  //     "d1_databases": [{ "binding": "D1", "database_id": "DATABASE_ID", "database_name": "my-app-staging", "remote": true }],
-  //     "r2_buckets": [{ "binding": "R2", "bucket_name": "my-app-staging" }],
+  //     "name": "payload-tanstack-button-test-staging",
+  //     "d1_databases": [{ "binding": "D1", "database_id": "DATABASE_ID", "database_name": "payload-tanstack-button-test-staging", "remote": true }],
+  //     "r2_buckets": [{ "binding": "R2", "bucket_name": "payload-tanstack-button-test-staging" }],
   //   },
   // },
 }

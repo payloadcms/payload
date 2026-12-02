@@ -39,7 +39,7 @@ pnpm payload migrate:create
 ## Deploying
 
 1. Log in with `pnpm wrangler login`
-2. Create the database and bucket (`pnpm wrangler d1 create my-app`, `pnpm wrangler r2 bucket create my-app`) and put the D1 `database_id` in `wrangler.jsonc`
+2. Create the database and bucket (`pnpm wrangler d1 create payload-tanstack-button-test`, `pnpm wrangler r2 bucket create payload-tanstack-button-test`) and put the D1 `database_id` in `wrangler.jsonc`
 3. Set the secret: `pnpm wrangler secret put PAYLOAD_SECRET`
 4. `pnpm run deploy`
 
@@ -47,7 +47,7 @@ pnpm payload migrate:create
 
 To deploy another environment, like the `staging` example in `wrangler.jsonc`:
 
-1. Uncomment the `env` block in `wrangler.jsonc`, create the environment's database and bucket (`pnpm wrangler d1 create my-app-staging`, `pnpm wrangler r2 bucket create my-app-staging`), and put its D1 `database_id` there
+1. Uncomment the `env` block in `wrangler.jsonc`, create the environment's database and bucket (`pnpm wrangler d1 create payload-tanstack-button-test-staging`, `pnpm wrangler r2 bucket create payload-tanstack-button-test-staging`), and put its D1 `database_id` there
 2. Set its secret: `pnpm wrangler secret put PAYLOAD_SECRET --env staging`
 3. `CLOUDFLARE_ENV=staging pnpm run deploy`
 
