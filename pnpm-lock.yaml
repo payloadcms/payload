@@ -212,8 +212,8 @@ importers:
         specifier: 6.0.1
         version: 6.0.1
       seroval:
-        specifier: 1.6.8
-        version: 1.6.8
+        specifier: 1.8.3
+        version: 1.8.3
       sharp:
         specifier: 0.35.5
         version: 0.35.5(@types/node@24.12.3)
@@ -14035,9 +14035,9 @@ packages:
     peerDependencies:
       seroval: ^1.8.0
 
-  seroval@1.6.8:
-    resolution: {integrity: sha512-HlSgSAkTk4EqHcje1ptJjfZi1YDv5KbhVJ/d3P7T/nAXua2VmDu+AKDX5VTdFfZf48nDkWB2TKYt0DrCSa+3wg==}
-    engines: {node: '>=10'}
+  seroval@1.8.3:
+    resolution: {integrity: sha512-9rx30nsFFRbzDx6Vdky87kv0S2/IGXhWwd8qH6V2O2/cdbtBNChE0qemRW+lFAN4uOPOgMbAw5cSsW/L6o9wIw==}
+    engines: {node: '>=20'}
 
   serve-static@2.2.1:
     resolution: {integrity: sha512-xRXBn0pPqQTVQiC8wyQrKs2MOlX24zQ0POGaj0kultvoOCstBQM5yvOhAVSUwOMjQtTvsPWoNCHfPGwaaQJhTw==}
@@ -21606,8 +21606,8 @@ snapshots:
     dependencies:
       '@tanstack/history': 1.162.5
       cookie-es: 3.1.1
-      seroval: 1.6.8
-      seroval-plugins: 1.8.0(seroval@1.6.8)
+      seroval: 1.8.3
+      seroval-plugins: 1.8.0(seroval@1.8.3)
 
   '@tanstack/router-generator@1.167.43(supports-color@10.2.2)':
     dependencies:
@@ -21690,7 +21690,7 @@ snapshots:
       '@tanstack/router-core': 1.171.37
       '@tanstack/start-fn-stubs': 1.162.0
       '@tanstack/start-storage-context': 1.167.39
-      seroval: 1.6.8
+      seroval: 1.8.3
 
   '@tanstack/start-fn-stubs@1.162.0': {}
 
@@ -21709,7 +21709,7 @@ snapshots:
       lightningcss: 1.33.0
       pathe: 2.0.3
       picomatch: 4.0.7
-      seroval: 1.6.8
+      seroval: 1.8.3
       source-map: 0.7.6
       srvx: 0.11.22
       tinyglobby: 0.2.17
@@ -21747,7 +21747,7 @@ snapshots:
       lightningcss: 1.33.0
       pathe: 2.0.3
       picomatch: 4.0.7
-      seroval: 1.6.8
+      seroval: 1.8.3
       source-map: 0.7.6
       srvx: 0.11.22
       tinyglobby: 0.2.17
@@ -21778,7 +21778,7 @@ snapshots:
       '@tanstack/start-storage-context': 1.167.39
       cookie-es: 3.1.1
       fetchdts: 0.1.7
-      seroval: 1.6.8
+      seroval: 1.8.3
 
   '@tanstack/start-storage-context@1.167.39':
     dependencies:
@@ -28331,11 +28331,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  seroval-plugins@1.8.0(seroval@1.6.8):
+  seroval-plugins@1.8.0(seroval@1.8.3):
     dependencies:
-      seroval: 1.6.8
+      seroval: 1.8.3
 
-  seroval@1.6.8: {}
+  seroval@1.8.3: {}
 
   serve-static@2.2.1(supports-color@10.2.2):
     dependencies:

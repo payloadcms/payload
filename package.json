@@ -214,7 +214,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "rimraf": "6.0.1",
-    "seroval": "1.6.8",
+    "seroval": "1.8.3",
     "sharp": "0.35.5",
     "shelljs": "0.8.5",
     "slash": "3.0.0",
