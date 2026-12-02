@@ -50,6 +50,14 @@ const DraftGlobal: GlobalConfig = {
   },
   fields: [
     {
+      name: '_status',
+      type: 'select',
+      access: {
+        update: ({ req }) => !req.context?.issue19670DenyStatusUpdate,
+      },
+      options: [],
+    },
+    {
       name: 'title',
       type: 'text',
       required: true,
@@ -58,6 +66,16 @@ const DraftGlobal: GlobalConfig = {
     {
       name: 'description',
       type: 'text',
+      hooks: {
+        beforeChange: [
+          ({ req, value }) => {
+            if (req.context?.issue19670TrimDescription && typeof value === 'string') {
+              return value.trim()
+            }
+            return value
+          },
+        ],
+      },
     },
   ],
 }

@@ -49,6 +49,12 @@ import {
   reconcileAllLocalesPublicationStatus,
   validateAllLocalesPublicationFlags,
 } from '../../versions/allLocalesPublicationStatus.js'
+import {
+  canPublishPendingDraft,
+  hasDraftStatus,
+  hasExplicitPublishRequest,
+  hasPublishedStatus,
+} from '../../versions/drafts/prepareDraftData.js'
 import { getLatestCollectionVersion } from '../../versions/getLatestCollectionVersion.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
@@ -253,31 +259,59 @@ export const updateByIDOperation = async <
     }
 
     let docWithLocales: (RequiredDataFromCollectionSlug<TSlug> & TypeWithID) | undefined
+    let allowExplicitPublish = true
 
-    const isExplicitPublish =
-      data?._status === 'published' ||
-      Boolean(publishAllLocales) ||
-      (typeof data?._status === 'object' &&
-        data?._status !== null &&
-        Object.values(data._status).some((s) => s === 'published'))
+    const isExplicitPublish = hasExplicitPublishRequest({
+      data: data as Record<string, unknown>,
+      publishAllLocales: Boolean(publishAllLocales),
+    })
 
-    const isNonDraftUpdate = !draftArg && !isExplicitPublish && hasDraftsEnabled(collectionConfig)
-
-    if (isNonDraftUpdate) {
+    if (!draftArg && hasDraftsEnabled(collectionConfig)) {
       const mainDoc = await payload.db.findOne<RequiredDataFromCollectionSlug<TSlug> & TypeWithID>({
         ...findOneArgs,
         req,
       })
 
-      const isMainDocPublished =
-        typeof mainDoc?._status === 'string'
-          ? mainDoc._status === 'published'
-          : typeof mainDoc?._status === 'object' && mainDoc?._status !== null
-            ? Object.values(mainDoc._status).some((s) => s === 'published')
-            : false
+      const isMainDocPublished = hasPublishedStatus(mainDoc?._status)
 
-      if (isMainDocPublished) {
-        docWithLocales = mainDoc!
+      if (!isExplicitPublish) {
+        if (isMainDocPublished) {
+          docWithLocales = mainDoc!
+        }
+      } else {
+        const latestDoc = await getLatestCollectionVersion<
+          RequiredDataFromCollectionSlug<TSlug> & TypeWithID
+        >({
+          id,
+          config: collectionConfig,
+          payload,
+          query: findOneArgs,
+          req,
+        })
+
+        if (isMainDocPublished && latestDoc && hasDraftStatus(latestDoc._status)) {
+          const canPublish = await canPublishPendingDraft({
+            id,
+            allLocalesPublicationStatus,
+            collection: collectionConfig,
+            data: data as Record<string, unknown>,
+            docWithLocales: latestDoc,
+            fallbackLocale: fallbackLocale!,
+            global: null,
+            locale: locale!,
+            overrideAccess: Boolean(overrideAccess),
+            req,
+            showHiddenFields,
+          })
+          if (!canPublish) {
+            allowExplicitPublish = false
+            docWithLocales = mainDoc!
+          } else {
+            docWithLocales = latestDoc
+          }
+        } else {
+          docWithLocales = latestDoc
+        }
       }
     }
 
@@ -355,6 +389,7 @@ export const updateByIDOperation = async <
 
     const updateArgs = {
       id,
+      allowExplicitPublish,
       autosave,
       collectionConfig,
       config,

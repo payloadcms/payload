@@ -51,55 +51,19 @@ import {
   validateAllLocalesPublicationFlags,
 } from '../../../versions/allLocalesPublicationStatus.js'
 import { buildLocalizedPublishData } from '../../../versions/buildSingleLocalePublishData.js'
+import {
+  hasExplicitPublishRequest,
+  omitDeniedFields,
+  prepareDraftData,
+  resolvePostAccessExplicitPublish,
+} from '../../../versions/drafts/prepareDraftData.js'
 import { resolveLocalizedStatus } from '../../../versions/resolveLocalizedStatus.js'
 import { validateLocalWithLocaleKeyedData } from '../local/validate.js'
 
-function omitDeniedValue(
-  value: unknown,
-  deniedPaths: Set<string>,
-  currentPath: string,
-): unknown {
-  if (Array.isArray(value)) {
-    const isRowArray = value.some(
-      (item) => item != null && typeof item === 'object' && !Array.isArray(item),
-    )
-    const rows = isRowArray
-      ? value.filter(
-          (item): item is Record<string, unknown> =>
-            item != null && typeof item === 'object' && !Array.isArray(item),
-        )
-      : value
-
-    return rows.map((item, index) =>
-      omitDeniedValue(item, deniedPaths, `${currentPath}.${index}`),
-    )
-  }
-  if (value && typeof value === 'object' && !(value instanceof Date) && !(value instanceof RegExp)) {
-    return omitDeniedFields(value as Record<string, unknown>, deniedPaths, currentPath)
-  }
-  return value
-}
-
-export function omitDeniedFields(
-  data: Record<string, unknown>,
-  deniedPaths: Set<string>,
-  parentPath = '',
-): Record<string, unknown> {
-  if (deniedPaths.size === 0) {
-    return data
-  }
-  const result: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(data)) {
-    const currentPath = parentPath ? `${parentPath}.${key}` : key
-    if (deniedPaths.has(currentPath)) {
-      continue
-    }
-    result[key] = omitDeniedValue(value, deniedPaths, currentPath)
-  }
-  return result
-}
+export { omitDeniedFields }
 
 export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
+  allowExplicitPublish?: boolean
   autosave: boolean
   collectionConfig: SanitizedCollectionConfig
   config: SanitizedConfig
@@ -140,6 +104,7 @@ export const updateDocument = async <
   TSelect extends SelectFromCollectionSlug<TSlug> = SelectType,
 >({
   id,
+  allowExplicitPublish = true,
   autosave,
   collectionConfig,
   config,
@@ -187,12 +152,10 @@ export const updateDocument = async <
     publishAllLocales,
     unpublishAllLocales,
   })
-  const isExplicitPublish =
-    data?._status === 'published' ||
-    Boolean(publishAllLocalesArg) ||
-    (typeof data?._status === 'object' &&
-      data?._status !== null &&
-      Object.values(data._status).some((s) => s === 'published'))
+  const requestedExplicitPublish = hasExplicitPublishRequest({
+    data: data as Record<string, unknown>,
+    publishAllLocales: Boolean(publishAllLocalesArg),
+  })
 
   const isSavingDraft =
     Boolean(draftArg && hasDraftsEnabled(collectionConfig)) &&
@@ -373,11 +336,13 @@ export const updateDocument = async <
   // /////////////////////////////////////
 
   let statusFieldValue: unknown
+  let processedDataSnapshot: JsonObject | undefined
 
   let result: JsonObject = await beforeChange({
     ...beforeChangeArgs,
     onDataProcessed: (processedData) => {
       statusFieldValue = processedData._status
+      processedDataSnapshot = deepCopyObjectSimple(processedData)
     },
   })
 
@@ -521,6 +486,9 @@ export const updateDocument = async <
       dataToUpdate.hash = hash
       delete dataToUpdate.password
       delete data.password
+      if (processedDataSnapshot) {
+        delete processedDataSnapshot.password
+      }
 
       if (collectionConfig.auth?.useSessions) {
         const currentSid =
@@ -573,12 +541,28 @@ export const updateDocument = async <
     // /////////////////////////////////////
 
     if (collectionConfig.versions) {
+      const isExplicitPublish = resolvePostAccessExplicitPublish({
+        allLocalesPublicationStatus,
+        allowExplicitPublish,
+        deniedPaths: deniedFieldPaths,
+        hasAllLocalesPublishArg: Boolean(publishAllLocalesArg),
+        localizeStatusEnabled: hasLocalizeStatusEnabled(collectionConfig),
+        requestedExplicitPublish,
+        shouldApplyAllLocalesStatusChange,
+        statusFieldAccess,
+        statusFieldValue,
+      })
+
       const draftData =
         incomingData && typeof incomingData === 'object'
-          ? (omitDeniedFields(
-              incomingData as Record<string, unknown>,
-              deniedFieldPaths,
-            ) as JsonObject)
+          ? prepareDraftData({
+              configBlocks: payload.blocks,
+              deniedPaths: deniedFieldPaths,
+              fields: collectionConfig.fields,
+              incomingData: incomingData as Record<string, unknown>,
+              locale,
+              processedData: processedDataSnapshot ?? data,
+            })
           : undefined
 
       resultWithLocales = await saveVersion({

@@ -1,5 +1,5 @@
 import type { SanitizedCollectionConfig } from '../collections/config/types.js'
-import type { Field, Tab } from '../fields/config/types.js'
+import type { Block, Field, Tab } from '../fields/config/types.js'
 import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 import type { CreateGlobalVersionArgs, CreateVersionArgs, Payload } from '../index.js'
 import type { JsonObject, PayloadRequest, SelectType } from '../types/index.js'
@@ -13,6 +13,15 @@ import {
 } from '../utilities/getVersionsConfig.js'
 import { sanitizeInternalFields } from '../utilities/sanitizeInternalFields.js'
 import { getQueryDraftsSelect } from './drafts/getQueryDraftsSelect.js'
+import {
+  findFieldByName,
+  hasDraftStatus,
+  hasPublishedStatus,
+  isArrayOrBlocksField,
+  isGroupOrNamedTabField,
+  isPlainObject,
+  resolveRowFields,
+} from './drafts/prepareDraftData.js'
 import { enforceMaxVersions } from './enforceMaxVersions.js'
 import { getLatestCollectionVersion } from './getLatestCollectionVersion.js'
 import { getLatestGlobalVersion } from './getLatestGlobalVersion.js'
@@ -20,60 +29,82 @@ import { updateLatestVersion } from './updateLatestVersion.js'
 
 const SYSTEM_FIELDS = new Set(['_id', '_status', 'createdAt', 'id', 'updatedAt'])
 
-function isPlainObject(obj: unknown): obj is Record<string, unknown> {
-  return typeof obj === 'object' && obj !== null && !Array.isArray(obj)
-}
+function mergeArrayRows({
+  configBlocks,
+  depth,
+  existingArray,
+  fieldConfig,
+  incomingArray,
+  locale,
+  localeCodes,
+  parentIsLocalized,
+}: {
+  configBlocks?: Record<string, Block>
+  depth: number
+  existingArray: unknown
+  fieldConfig: Field | Tab
+  incomingArray: unknown[]
+  locale?: string
+  localeCodes?: string[]
+  parentIsLocalized: boolean
+}): unknown[] {
+  const existing = Array.isArray(existingArray) ? existingArray : []
 
-function findFieldByName(
-  fields: (Field | Tab)[] | undefined,
-  name: string,
-): Field | Tab | undefined {
-  if (!fields) {
-    return undefined
-  }
-  for (const field of fields) {
-    if ('name' in field && field.name === name) {
-      return field
+  return incomingArray.map((incomingItem) => {
+    if (!isPlainObject(incomingItem)) {
+      return incomingItem
     }
-    if ('type' in field) {
-      if (field.type === 'row' || field.type === 'collapsible') {
-        const found = findFieldByName(field.fields, name)
-        if (found) {
-          return found
-        }
-      }
-      if (field.type === 'tabs') {
-        for (const tab of field.tabs) {
-          if ('name' in tab && tab.name) {
-            if (tab.name === name) {
-              return tab
-            }
-          } else {
-            const found = findFieldByName(tab.fields, name)
-            if (found) {
-              return found
-            }
-          }
-        }
-      }
-    }
-  }
-  return undefined
+
+    const existingItem =
+      'id' in incomingItem && incomingItem.id
+        ? existing.find(
+            (item) => isPlainObject(item) && 'id' in item && item.id === incomingItem.id,
+          )
+        : undefined
+    const rowFields = resolveRowFields({
+      blockType:
+        incomingItem.blockType ??
+        (isPlainObject(existingItem) ? existingItem.blockType : undefined),
+      configBlocks,
+      fieldConfig,
+    })
+
+    const targetRow: Record<string, unknown> = isPlainObject(existingItem)
+      ? deepCopyObjectSimple(existingItem)
+      : {}
+
+    mergeDraftData({
+      configBlocks,
+      depth: depth + 1,
+      fields: rowFields,
+      incoming: incomingItem,
+      locale,
+      localeCodes,
+      parentIsLocalized,
+      target: targetRow,
+    })
+
+    return targetRow
+  })
 }
 
 export function mergeDraftData({
+  configBlocks,
   depth = 0,
   fields,
   incoming,
   locale,
   localeCodes,
+  parentIsLocalized = false,
   target,
 }: {
+  configBlocks?: Record<string, Block>
   depth?: number
   fields?: (Field | Tab)[]
   incoming: Record<string, unknown>
   locale?: string
   localeCodes?: string[]
+  parentIsLocalized?: boolean
   target: Record<string, unknown>
 }): void {
   for (const [key, value] of Object.entries(incoming)) {
@@ -85,123 +116,116 @@ export function mergeDraftData({
     }
 
     const fieldConfig = findFieldByName(fields, key)
-    const isLocalized = fieldConfig
-      ? Boolean('localized' in fieldConfig && fieldConfig.localized)
-      : !fields && Boolean(
-          localeCodes &&
-            isPlainObject(target[key]) &&
-            Object.keys(target[key] as object).length > 0 &&
-            Object.keys(target[key] as object).every((k) => localeCodes.includes(k)),
-        )
-
-    const isGroup = Boolean(
-      fieldConfig &&
-        'fields' in fieldConfig &&
-        ('type' in fieldConfig ? fieldConfig.type === 'group' : true),
+    const isLocalized = Boolean(
+      fieldConfig && 'localized' in fieldConfig && fieldConfig.localized && !parentIsLocalized,
     )
+    const nextParentIsLocalized = parentIsLocalized || isLocalized
+    const isGroup = isGroupOrNamedTabField(fieldConfig)
     const nestedFields =
       fieldConfig && 'fields' in fieldConfig && Array.isArray(fieldConfig.fields)
         ? fieldConfig.fields
         : undefined
+    const isArrayOrBlocks = isArrayOrBlocksField(fieldConfig)
 
     if (isLocalized) {
       if (locale && locale !== 'all') {
         if (!isPlainObject(target[key])) {
           target[key] = {}
         }
-        const existingLocaleVal = (target[key] as Record<string, unknown>)[locale]
-        if (isGroup && isPlainObject(existingLocaleVal) && isPlainObject(value)) {
+        const targetByLocale = target[key] as Record<string, unknown>
+        const existingLocaleVal = targetByLocale[locale]
+        if (isGroup && isPlainObject(value)) {
+          const nextLocaleTarget = isPlainObject(existingLocaleVal) ? existingLocaleVal : {}
+          targetByLocale[locale] = nextLocaleTarget
           mergeDraftData({
+            configBlocks,
             depth: depth + 1,
             fields: nestedFields,
-            incoming: value as Record<string, unknown>,
+            incoming: value,
             locale,
             localeCodes,
-            target: existingLocaleVal as Record<string, unknown>,
+            parentIsLocalized: nextParentIsLocalized,
+            target: nextLocaleTarget,
+          })
+        } else if (isArrayOrBlocks && fieldConfig && Array.isArray(value)) {
+          targetByLocale[locale] = mergeArrayRows({
+            configBlocks,
+            depth,
+            existingArray: existingLocaleVal,
+            fieldConfig,
+            incomingArray: value,
+            locale,
+            localeCodes,
+            parentIsLocalized: nextParentIsLocalized,
           })
         } else {
-          ;(target[key] as Record<string, unknown>)[locale] = value
+          targetByLocale[locale] = value
+        }
+      } else if (isPlainObject(value)) {
+        if (!isPlainObject(target[key])) {
+          target[key] = {}
+        }
+        const targetByLocale = target[key] as Record<string, unknown>
+        for (const [loc, locVal] of Object.entries(value)) {
+          if (loc === '__proto__') {
+            continue
+          }
+          const targetLocaleVal = targetByLocale[loc]
+          if (isGroup && isPlainObject(locVal)) {
+            const nextLocaleTarget = isPlainObject(targetLocaleVal) ? targetLocaleVal : {}
+            targetByLocale[loc] = nextLocaleTarget
+            mergeDraftData({
+              configBlocks,
+              depth: depth + 1,
+              fields: nestedFields,
+              incoming: locVal,
+              locale: loc,
+              localeCodes,
+              parentIsLocalized: nextParentIsLocalized,
+              target: nextLocaleTarget,
+            })
+          } else if (isArrayOrBlocks && fieldConfig && Array.isArray(locVal)) {
+            targetByLocale[loc] = mergeArrayRows({
+              configBlocks,
+              depth,
+              existingArray: targetLocaleVal,
+              fieldConfig,
+              incomingArray: locVal,
+              locale: loc,
+              localeCodes,
+              parentIsLocalized: nextParentIsLocalized,
+            })
+          } else {
+            targetByLocale[loc] = locVal
+          }
         }
       } else {
-        if (isPlainObject(value)) {
-          if (!isPlainObject(target[key])) {
-            target[key] = {}
-          }
-          for (const [loc, locVal] of Object.entries(value)) {
-            if (loc === '__proto__') {
-              continue
-            }
-            const targetLocaleVal = (target[key] as Record<string, unknown>)[loc]
-            if (isGroup && isPlainObject(targetLocaleVal) && isPlainObject(locVal)) {
-              mergeDraftData({
-                depth: depth + 1,
-                fields: nestedFields,
-                incoming: locVal as Record<string, unknown>,
-                locale: loc,
-                localeCodes,
-                target: targetLocaleVal as Record<string, unknown>,
-              })
-            } else {
-              ;(target[key] as Record<string, unknown>)[loc] = locVal
-            }
-          }
-        } else {
-          target[key] = value
-        }
+        target[key] = value
       }
-    } else if (
-      (isGroup || (!fieldConfig && depth > 0)) &&
-      isPlainObject(value)
-    ) {
+    } else if (isGroup && isPlainObject(value)) {
       if (!isPlainObject(target[key])) {
         target[key] = {}
       }
       mergeDraftData({
+        configBlocks,
         depth: depth + 1,
         fields: nestedFields,
         incoming: value,
         locale,
         localeCodes,
+        parentIsLocalized: nextParentIsLocalized,
         target: target[key] as Record<string, unknown>,
       })
-    } else if (Array.isArray(value) && Array.isArray(target[key])) {
-      const existingArray = target[key] as unknown[]
-      target[key] = value.map((incomingItem) => {
-        if (isPlainObject(incomingItem) && 'id' in incomingItem && incomingItem.id) {
-          const existingItem = existingArray.find(
-            (item) => isPlainObject(item) && 'id' in item && item.id === incomingItem.id,
-          )
-          if (isPlainObject(existingItem)) {
-            const mergedItem = deepCopyObjectSimple(existingItem)
-            let rowFields = nestedFields
-            if (
-              fieldConfig &&
-              'type' in fieldConfig &&
-              fieldConfig.type === 'blocks' &&
-              'blocks' in fieldConfig &&
-              Array.isArray(fieldConfig.blocks)
-            ) {
-              const matchedBlock = fieldConfig.blocks.find(
-                (b) =>
-                  (typeof b === 'string' ? b : b.slug) ===
-                  (incomingItem as Record<string, unknown>).blockType,
-              )
-              if (matchedBlock && typeof matchedBlock === 'object' && 'fields' in matchedBlock) {
-                rowFields = matchedBlock.fields
-              }
-            }
-            mergeDraftData({
-              depth: depth + 1,
-              fields: rowFields,
-              incoming: incomingItem,
-              locale,
-              localeCodes,
-              target: mergedItem,
-            })
-            return mergedItem
-          }
-        }
-        return incomingItem
+    } else if (isArrayOrBlocks && fieldConfig && Array.isArray(value)) {
+      target[key] = mergeArrayRows({
+        configBlocks,
+        depth,
+        existingArray: target[key],
+        fieldConfig,
+        incomingArray: value,
+        locale,
+        localeCodes,
+        parentIsLocalized: nextParentIsLocalized,
       })
     } else {
       target[key] = value
@@ -285,7 +309,11 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
   }
 
   const isNonDraftWithDrafts =
-    operation === 'update' && !draft && !publish && Boolean(entity && hasDraftsEnabled(entity))
+    operation === 'update' &&
+    !draft &&
+    !publish &&
+    Boolean(entity && hasDraftsEnabled(entity)) &&
+    hasPublishedStatus(versionData._status)
 
   try {
     if (unpublish || (autosave && !isNonDraftWithDrafts)) {
@@ -303,13 +331,7 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
               }
               if (isNonDraftWithDrafts) {
                 const status = (v as { version?: { _status?: unknown } })?.version?._status
-                const isDraft =
-                  typeof status === 'string'
-                    ? status === 'draft'
-                    : typeof status === 'object' && status !== null
-                      ? Object.values(status).some((s) => s === 'draft')
-                      : false
-                if (isDraft) {
+                if (hasDraftStatus(status)) {
                   return false
                 }
               }
@@ -324,7 +346,7 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
       createdNewVersion = true
 
       let latest = true
-      let pendingDraftDoc: JsonObject | undefined
+      let hasPendingDraftBeforeCreate = false
 
       if (isNonDraftWithDrafts) {
         const unlocalizedReq = req ? ({ ...req, locale: undefined } as PayloadRequest) : undefined
@@ -336,17 +358,9 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
             query: { collection: collection.slug, locale: 'all', where: { id: { equals: id } } },
             req: unlocalizedReq,
           })
-          const latestStatus = latestDoc?._status
-          const hasPendingDraft =
-            typeof latestStatus === 'string'
-              ? latestStatus === 'draft'
-              : typeof latestStatus === 'object' && latestStatus !== null
-                ? Object.values(latestStatus).some((s) => s === 'draft')
-                : false
-
-          if (hasPendingDraft) {
+          if (hasDraftStatus(latestDoc?._status)) {
             latest = false
-            pendingDraftDoc = latestDoc
+            hasPendingDraftBeforeCreate = true
           }
         } else if (global) {
           const { global: latestDoc } = await getLatestGlobalVersion({
@@ -357,17 +371,9 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
             req: unlocalizedReq,
             where: {},
           })
-          const latestStatus = latestDoc?._status
-          const hasPendingDraft =
-            typeof latestStatus === 'string'
-              ? latestStatus === 'draft'
-              : typeof latestStatus === 'object' && latestStatus !== null
-                ? Object.values(latestStatus).some((s) => s === 'draft')
-                : false
-
-          if (hasPendingDraft) {
+          if (hasDraftStatus(latestDoc?._status)) {
             latest = false
-            pendingDraftDoc = latestDoc
+            hasPendingDraftBeforeCreate = true
           }
         }
       }
@@ -396,7 +402,10 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
         result = await payload.db.createGlobalVersion(createVersionArgs as CreateGlobalVersionArgs)
       }
 
-      if (pendingDraftDoc) {
+      if (hasPendingDraftBeforeCreate) {
+        // Re-read the active latest version so a concurrent publish between reads prevents
+        // resurrecting a stale draft as latest.
+        let currentPendingDraft: JsonObject | undefined
         const unlocalizedReq = req ? ({ ...req, locale: undefined } as PayloadRequest) : undefined
         if (collection && id !== undefined) {
           const currentLatest = await getLatestCollectionVersion({
@@ -406,17 +415,8 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
             query: { collection: collection.slug, locale: 'all', where: { id: { equals: id } } },
             req: unlocalizedReq,
           })
-          if (currentLatest) {
-            const currentStatus = currentLatest._status
-            const isDraft =
-              typeof currentStatus === 'string'
-                ? currentStatus === 'draft'
-                : typeof currentStatus === 'object' && currentStatus !== null
-                  ? Object.values(currentStatus).some((s) => s === 'draft')
-                  : false
-            if (isDraft) {
-              pendingDraftDoc = currentLatest
-            }
+          if (currentLatest && hasDraftStatus(currentLatest._status)) {
+            currentPendingDraft = currentLatest
           }
         } else if (global) {
           const { global: currentLatest } = await getLatestGlobalVersion({
@@ -427,60 +427,56 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
             req: unlocalizedReq,
             where: {},
           })
-          if (currentLatest && Object.keys(currentLatest).length > 0) {
-            const currentStatus = currentLatest._status
-            const isDraft =
-              typeof currentStatus === 'string'
-                ? currentStatus === 'draft'
-                : typeof currentStatus === 'object' && currentStatus !== null
-                  ? Object.values(currentStatus).some((s) => s === 'draft')
-                  : false
-            if (isDraft) {
-              pendingDraftDoc = currentLatest as JsonObject
-            }
+          if (
+            currentLatest &&
+            Object.keys(currentLatest).length > 0 &&
+            hasDraftStatus(currentLatest._status)
+          ) {
+            currentPendingDraft = currentLatest as JsonObject
           }
         }
 
-        const updatedPendingDraftData: JsonObject = deepCopyObjectSimple(
-          pendingDraftDoc as JsonObject,
-        )
+        if (currentPendingDraft) {
+          const updatedPendingDraftData: JsonObject = deepCopyObjectSimple(currentPendingDraft)
 
-        if (draftData && typeof draftData === 'object') {
-          const localeCodes = payload.config.localization
-            ? payload.config.localization.localeCodes
-            : undefined
+          if (draftData && typeof draftData === 'object') {
+            const localeCodes = payload.config.localization
+              ? payload.config.localization.localeCodes
+              : undefined
 
-          mergeDraftData({
-            fields: entity?.fields,
-            incoming: draftData,
-            locale: req?.locale || undefined,
-            localeCodes,
-            target: updatedPendingDraftData,
-          })
-        }
+            mergeDraftData({
+              configBlocks: payload.blocks,
+              fields: entity?.fields,
+              incoming: draftData,
+              locale: req?.locale || undefined,
+              localeCodes,
+              target: updatedPendingDraftData,
+            })
+          }
 
-        if (updatedPendingDraftData._id) {
-          delete updatedPendingDraftData._id
-        }
+          if (updatedPendingDraftData._id) {
+            delete updatedPendingDraftData._id
+          }
 
-        const draftCreateArgs = {
-          autosave: false,
-          collectionSlug: collection?.slug,
-          createdAt: now,
-          globalSlug: global?.slug,
-          latest: true,
-          parent: collection ? id : undefined,
-          req,
-          returning: false,
-          select: undefined,
-          updatedAt: now,
-          versionData: updatedPendingDraftData,
-        }
+          const draftCreateArgs = {
+            autosave: false,
+            collectionSlug: collection?.slug,
+            createdAt: now,
+            globalSlug: global?.slug,
+            latest: true,
+            parent: collection ? id : undefined,
+            req,
+            returning: false,
+            select: undefined,
+            updatedAt: now,
+            versionData: updatedPendingDraftData,
+          }
 
-        if (collection) {
-          await payload.db.createVersion(draftCreateArgs as CreateVersionArgs)
-        } else if (global) {
-          await payload.db.createGlobalVersion(draftCreateArgs as CreateGlobalVersionArgs)
+          if (collection) {
+            await payload.db.createVersion(draftCreateArgs as CreateVersionArgs)
+          } else if (global) {
+            await payload.db.createGlobalVersion(draftCreateArgs as CreateGlobalVersionArgs)
+          }
         }
       }
     }

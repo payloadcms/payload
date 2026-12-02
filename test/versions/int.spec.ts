@@ -17,7 +17,7 @@ import {
   saveVersion,
   ValidationError,
 } from 'payload'
-import { omitDeniedFields } from '../../packages/payload/src/collections/operations/utilities/update.js'
+import { omitDeniedFields, prepareDraftData } from 'payload/internal'
 import { wait } from 'payload/shared'
 import * as qs from 'qs-esm'
 import { fileURLToPath } from 'url'
@@ -2300,44 +2300,96 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
       test('issue #19670 / enforceMaxVersions: should preserve latest draft during unscoped pruning (id === undefined)', async ({
         payload,
       }) => {
-        // Create document with maxPerDoc: 1
+        // Use a collection with maxPerDoc: 0 so setup accumulates multiple non-latest rows
         const published = await payload.create({
-          collection: draftWithMaxCollectionSlug,
+          collection: draftCollectionSlug,
           data: {
             _status: 'published',
-            description: 'unscoped test published',
+            description: 'unscoped test published v1',
             title: 'unscoped test',
           },
           overrideAccess: true,
         })
 
-        // Save a draft version
-        await payload.update({
-          id: published.id,
-          collection: draftWithMaxCollectionSlug,
-          data: {
-            description: 'unscoped test draft latest',
-          },
-          draft: true,
-          overrideAccess: true,
-        })
+        try {
+          await wait(5)
+          // Save an older pending draft marked latest: true
+          await payload.update({
+            id: published.id,
+            collection: draftCollectionSlug,
+            data: {
+              description: 'unscoped test draft latest',
+            },
+            draft: true,
+            overrideAccess: true,
+          })
 
-        // Execute enforceMaxVersions without id (unscoped pruning)
-        await enforceMaxVersions({
-          collection: payload.collections[draftWithMaxCollectionSlug].config,
-          max: 1,
-          payload,
-        })
+          // Add newer non-latest published updates (on other fields) so unscoped pruning exceeds max: 1
+          await wait(5)
+          await payload.update({
+            id: published.id,
+            collection: draftCollectionSlug,
+            data: {
+              radio: 'test',
+            },
+            overrideAccess: true,
+          })
+          await wait(5)
+          await payload.update({
+            id: published.id,
+            collection: draftCollectionSlug,
+            data: {
+              title: 'unscoped test published v3',
+            },
+            overrideAccess: true,
+          })
 
-        // Verify that the pending draft still exists and is latest
-        const draftAfter = await payload.findByID({
-          id: published.id,
-          collection: draftWithMaxCollectionSlug,
-          draft: true,
-          overrideAccess: true,
-        })
-        expect(draftAfter._status).toBe('draft')
-        expect(draftAfter.description).toBe('unscoped test draft latest')
+          const versionsBefore = await payload.findVersions({
+            collection: draftCollectionSlug,
+            overrideAccess: true,
+            where: { parent: { equals: published.id } },
+          })
+          expect(versionsBefore.docs).toHaveLength(6)
+
+          // Execute enforceMaxVersions without id (unscoped pruning)
+          await enforceMaxVersions({
+            collection: payload.collections[draftCollectionSlug].config,
+            max: 1,
+            payload,
+          })
+
+          // Unscoped pruning must delete excess non-latest rows while preserving latest draft
+          const versionsAfter = await payload.findVersions({
+            collection: draftCollectionSlug,
+            overrideAccess: true,
+            where: { parent: { equals: published.id } },
+          })
+          expect(versionsAfter.docs).toHaveLength(2)
+
+          const draftAfter = await payload.findByID({
+            id: published.id,
+            collection: draftCollectionSlug,
+            draft: true,
+            overrideAccess: true,
+          })
+          expect(draftAfter._status).toBe('draft')
+          expect(draftAfter.description).toBe('unscoped test draft latest')
+
+          const publishedAfter = await payload.findByID({
+            id: published.id,
+            collection: draftCollectionSlug,
+            draft: false,
+            overrideAccess: true,
+          })
+          expect(publishedAfter.title).toBe('unscoped test published v3')
+          expect(publishedAfter.description).toBe('unscoped test published v1')
+        } finally {
+          await payload.delete({
+            id: published.id,
+            collection: draftCollectionSlug,
+            overrideAccess: true,
+          })
+        }
       })
 
       test('issue #19670 / enforceMaxVersions: should prune versions per parent independently when id is undefined', async ({
@@ -2511,7 +2563,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(target.title).toBe('updated')
       })
 
-      test('issue #19670 / Finding 2 extended: transparent layout containers (row, collapsible, tabs) should resolve field schema and keep non-localized JSON {} non-localized', () => {
+      test('issue #19670 / Finding 2 extended: transparent layout containers (row, collapsible, tabs, unnamed group) should resolve field schema for localized and non-localized fields', () => {
         const fields = [
           {
             type: 'row',
@@ -2519,6 +2571,11 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
               {
                 name: 'rowJson',
                 type: 'json',
+              },
+              {
+                name: 'rowLocalized',
+                type: 'text',
+                localized: true,
               },
             ],
           },
@@ -2529,6 +2586,11 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
               {
                 name: 'collapsibleJson',
                 type: 'json',
+              },
+              {
+                name: 'collapsibleLocalized',
+                type: 'text',
+                localized: true,
               },
             ],
           },
@@ -2542,7 +2604,22 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
                     name: 'tabJson',
                     type: 'json',
                   },
+                  {
+                    name: 'tabLocalized',
+                    type: 'text',
+                    localized: true,
+                  },
                 ],
+              },
+            ],
+          },
+          {
+            type: 'group',
+            fields: [
+              {
+                name: 'unnamedGroupLocalized',
+                type: 'text',
+                localized: true,
               },
             ],
           },
@@ -2550,16 +2627,24 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
 
         const target: Record<string, unknown> = {
           collapsibleJson: {},
+          collapsibleLocalized: { en: 'old-col-en', es: 'keep-col-es' },
           rowJson: {},
+          rowLocalized: { en: 'old-row-en', es: 'keep-row-es' },
           tabJson: {},
+          tabLocalized: { en: 'old-tab-en', es: 'keep-tab-es' },
+          unnamedGroupLocalized: { en: 'old-group-en', es: 'keep-group-es' },
         }
 
         mergeDraftData({
           fields,
           incoming: {
             collapsibleJson: {},
+            collapsibleLocalized: 'new-col-en',
             rowJson: {},
+            rowLocalized: 'new-row-en',
             tabJson: {},
+            tabLocalized: 'new-tab-en',
+            unnamedGroupLocalized: 'new-group-en',
           },
           locale: 'en',
           localeCodes: ['en', 'es', 'de'],
@@ -2570,6 +2655,35 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(target.rowJson).toEqual({})
         expect(target.collapsibleJson).toEqual({})
         expect(target.tabJson).toEqual({})
+
+        // Localized fields inside transparent containers must update 'en' while preserving 'es'
+        expect(target.rowLocalized).toEqual({ en: 'new-row-en', es: 'keep-row-es' })
+        expect(target.collapsibleLocalized).toEqual({ en: 'new-col-en', es: 'keep-col-es' })
+        expect(target.tabLocalized).toEqual({ en: 'new-tab-en', es: 'keep-tab-es' })
+        expect(target.unnamedGroupLocalized).toEqual({ en: 'new-group-en', es: 'keep-group-es' })
+      })
+
+      test('issue #19670 / Finding 2: schema-less mergeDraftData must not infer localization from target locale-code keys', () => {
+        const target: Record<string, unknown> = {
+          jsonObj: {
+            de: 'existing-de',
+            en: 'existing-en',
+          },
+        }
+
+        mergeDraftData({
+          incoming: {
+            jsonObj: {
+              en: 'replaced-en',
+            },
+          },
+          locale: 'en',
+          localeCodes: ['en', 'es', 'de'],
+          target,
+        })
+
+        // Without schema, non-localized JSON replacement must overwrite instead of wrapping/merging by localeCodes
+        expect(target.jsonObj).toEqual({ en: 'replaced-en' })
       })
 
       test('issue #19670 / Finding 3: should partially merge localized group properties without wiping sibling properties in pending draft', () => {
@@ -2776,6 +2890,17 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
       })
 
       test('issue #19670 / Finding 4: should preserve denied fields in matching array rows while applying permitted updates', () => {
+        const fields = [
+          {
+            name: 'items',
+            type: 'array',
+            fields: [
+              { name: 'secret', type: 'text' },
+              { name: 'title', type: 'text' },
+            ],
+          },
+        ] as any
+
         const target: Record<string, unknown> = {
           items: [
             { id: 'item-1', secret: 'retained-secret-1', title: 'old-title-1' },
@@ -2784,6 +2909,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         }
 
         mergeDraftData({
+          fields,
           incoming: {
             items: [
               // Submitted row has permitted title update, but secret was denied and omitted
@@ -2814,9 +2940,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
           ],
           nestedArrays: [
             {
-              subItems: [
-                { id: 's1', secret: 'hide-sub', text: 'sub-0' },
-              ],
+              subItems: [{ id: 's1', secret: 'hide-sub', text: 'sub-0' }],
             },
           ],
           title: 'main document',
@@ -2841,9 +2965,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
           ],
           nestedArrays: [
             {
-              subItems: [
-                { id: 's1', text: 'sub-0' },
-              ],
+              subItems: [{ id: 's1', text: 'sub-0' }],
             },
           ],
           title: 'main document',
@@ -2869,17 +2991,11 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
 
       test('issue #19670 / Security Audit: omitDeniedFields aligns indexes when invalid rows precede restricted rows', () => {
         const data = {
-          items: [
-            null,
-            { id: '1', secret: 'forbidden-1', title: 'item-1' },
-          ],
+          items: [null, { id: '1', secret: 'forbidden-1', title: 'item-1' }],
           nested: [
             undefined,
             {
-              subItems: [
-                'invalid-primitive',
-                { id: 's1', secret: 'forbidden-sub', text: 'sub-1' },
-              ],
+              subItems: ['invalid-primitive', { id: 's1', secret: 'forbidden-sub', text: 'sub-1' }],
             },
           ],
         }
@@ -2889,15 +3005,51 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
 
         const filtered = omitDeniedFields(data as any, deniedPaths)
 
-        expect(filtered.items).toEqual([
-          { id: '1', title: 'item-1' },
-        ])
-        expect((filtered.nested as any)[0].subItems).toEqual([
-          { id: 's1', text: 'sub-1' },
-        ])
+        expect(filtered.items).toEqual([{ id: '1', title: 'item-1' }])
+        expect((filtered.nested as any)[0].subItems).toEqual([{ id: 's1', text: 'sub-1' }])
       })
 
       test('issue #19670 / Security Audit: mergeDraftData recursively preserves nested groups and nested arrays in matching rows', () => {
+        const fields = [
+          {
+            name: 'items',
+            type: 'array',
+            fields: [
+              { name: 'title', type: 'text' },
+              { name: 'secretRow', type: 'text' },
+              {
+                name: 'group',
+                type: 'group',
+                fields: [
+                  { name: 'secretInGroup', type: 'text' },
+                  { name: 'publicInGroup', type: 'text' },
+                ],
+              },
+              {
+                name: 'subItems',
+                type: 'array',
+                fields: [
+                  { name: 'secretSub', type: 'text' },
+                  { name: 'text', type: 'text' },
+                ],
+              },
+            ],
+          },
+          {
+            name: 'blocks',
+            type: 'blocks',
+            blocks: [
+              {
+                slug: 'customBlock',
+                fields: [
+                  { name: 'heading', type: 'text' },
+                  { name: 'secretBlock', type: 'text' },
+                ],
+              },
+            ],
+          },
+        ] as any
+
         const target: Record<string, unknown> = {
           items: [
             {
@@ -2908,9 +3060,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
                 secretInGroup: 'keep-group-secret',
                 publicInGroup: 'old-group-val',
               },
-              subItems: [
-                { id: 'sub-1', secretSub: 'keep-sub-secret', text: 'old-sub' },
-              ],
+              subItems: [{ id: 'sub-1', secretSub: 'keep-sub-secret', text: 'old-sub' }],
             },
             {
               id: 'row-2',
@@ -2941,9 +3091,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
               group: {
                 publicInGroup: 'new-group-val',
               },
-              subItems: [
-                { id: 'sub-1', text: 'new-sub' },
-              ],
+              subItems: [{ id: 'sub-1', text: 'new-sub' }],
               title: 'new-title',
             },
             {
@@ -2954,6 +3102,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         }
 
         mergeDraftData({
+          fields,
           incoming,
           target,
         })
@@ -2968,9 +3117,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
             secretInGroup: 'keep-group-secret',
           },
           secretRow: 'keep-row-secret',
-          subItems: [
-            { id: 'sub-1', secretSub: 'keep-sub-secret', text: 'new-sub' },
-          ],
+          subItems: [{ id: 'sub-1', secretSub: 'keep-sub-secret', text: 'new-sub' }],
           title: 'new-title',
         })
         // Unmatched newly added row-3
@@ -2988,6 +3135,254 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
           heading: 'new-heading',
           secretBlock: 'keep-block-secret',
         })
+      })
+
+      test('issue #19670 / Audit: omitDeniedFields preserves mixed JSON arrays even when another field is denied', () => {
+        const fields = [
+          { name: 'jsonList', type: 'json' },
+          { name: 'secret', type: 'text' },
+          {
+            name: 'items',
+            type: 'array',
+            fields: [
+              { name: 'title', type: 'text' },
+              { name: 'secretRow', type: 'text' },
+            ],
+          },
+        ] as any
+
+        const data = {
+          items: [null, { id: '1', secretRow: 'deny', title: 'ok' }],
+          jsonList: [1, { label: 'new' }, null, 'tail'],
+          secret: 'blocked',
+        }
+
+        const filtered = omitDeniedFields(
+          data as any,
+          new Set(['items.0.secretRow', 'secret']),
+          '',
+          {
+            fields,
+          },
+        )
+
+        expect(filtered).toEqual({
+          items: [{ id: '1', title: 'ok' }],
+          jsonList: [1, { label: 'new' }, null, 'tail'],
+        })
+      })
+
+      test('issue #19670 / Audit: prepareDraftData uses processed hook values for submitted fields without copying unsubmitted published fallbacks', () => {
+        const fields = [
+          { name: 'title', type: 'text' },
+          { name: 'unsubmitted', type: 'text' },
+          { name: 'secret', type: 'text' },
+          { name: 'jsonList', type: 'json' },
+          {
+            name: 'meta',
+            type: 'group',
+            fields: [
+              { name: 'trimmed', type: 'text' },
+              { name: 'untouched', type: 'text' },
+            ],
+          },
+        ] as any
+
+        const draftPatch = prepareDraftData({
+          deniedPaths: new Set(['secret']),
+          fields,
+          incomingData: {
+            jsonList: [1, { label: 'kept' }, null],
+            meta: { trimmed: '  hello  ' },
+            secret: 'attempt',
+            title: '  raw  ',
+          },
+          locale: 'en',
+          processedData: {
+            jsonList: [1, { label: 'kept' }, null],
+            meta: { trimmed: 'hello', untouched: 'published-meta-value' },
+            secret: 'published-secret',
+            title: 'trimmed',
+            unsubmitted: 'published-unsubmitted',
+          },
+        })
+
+        expect(draftPatch).toEqual({
+          jsonList: [1, { label: 'kept' }, null],
+          meta: { trimmed: 'hello' },
+          title: 'trimmed',
+        })
+      })
+
+      test('issue #19670 / Audit: mergeDraftData replaces JSON object arrays without ID merging (with or without schema)', () => {
+        const jsonFields = [{ name: 'jsonArr', type: 'json' }] as any
+
+        const targetWithSchema: Record<string, unknown> = {
+          jsonArr: [{ id: 'a', obsolete: true }],
+        }
+        mergeDraftData({
+          fields: jsonFields,
+          incoming: { jsonArr: [{ id: 'a' }] },
+          target: targetWithSchema,
+        })
+        expect(targetWithSchema.jsonArr).toEqual([{ id: 'a' }])
+
+        const targetWithoutSchema: Record<string, unknown> = {
+          jsonArr: [{ id: 'a', obsolete: true }],
+        }
+        mergeDraftData({
+          incoming: { jsonArr: [{ id: 'a' }] },
+          target: targetWithoutSchema,
+        })
+        expect(targetWithoutSchema.jsonArr).toEqual([{ id: 'a' }])
+      })
+
+      test('issue #19670 / Audit: mergeDraftData preserves omitted fields in matching localized array and block rows', () => {
+        const fields = [
+          {
+            name: 'localizedItems',
+            type: 'array',
+            localized: true,
+            fields: [
+              { name: 'restricted', type: 'text' },
+              { name: 'title', type: 'text' },
+            ],
+          },
+          {
+            name: 'localizedBlocks',
+            type: 'blocks',
+            localized: true,
+            blocks: [
+              {
+                slug: 'hero',
+                fields: [
+                  { name: 'heading', type: 'text' },
+                  { name: 'restrictedBlock', type: 'text' },
+                ],
+              },
+            ],
+          },
+        ] as any
+
+        const targetSingle: Record<string, unknown> = {
+          localizedBlocks: {
+            en: [{ id: 'b1', blockType: 'hero', heading: 'old-en', restrictedBlock: 'keep-en' }],
+            es: [{ id: 'b2', blockType: 'hero', heading: 'keep-es', restrictedBlock: 'keep-es' }],
+          },
+          localizedItems: {
+            en: [
+              { id: 'r1', restricted: 'keep-r1', title: 'old-r1' },
+              { id: 'r2', restricted: 'removed', title: 'old-r2' },
+            ],
+            es: [{ id: 'r-es', restricted: 'es-secret', title: 'es-title' }],
+          },
+        }
+
+        mergeDraftData({
+          fields,
+          incoming: {
+            localizedBlocks: [{ id: 'b1', blockType: 'hero', heading: 'new-en' }],
+            localizedItems: [
+              { id: 'r1', title: 'new-r1' },
+              { id: 'r3', title: 'added-r3' },
+            ],
+          },
+          locale: 'en',
+          localeCodes: ['en', 'es'],
+          target: targetSingle,
+        })
+
+        expect(targetSingle.localizedItems).toEqual({
+          en: [
+            { id: 'r1', restricted: 'keep-r1', title: 'new-r1' },
+            { id: 'r3', title: 'added-r3' },
+          ],
+          es: [{ id: 'r-es', restricted: 'es-secret', title: 'es-title' }],
+        })
+        expect(targetSingle.localizedBlocks).toEqual({
+          en: [{ id: 'b1', blockType: 'hero', heading: 'new-en', restrictedBlock: 'keep-en' }],
+          es: [{ id: 'b2', blockType: 'hero', heading: 'keep-es', restrictedBlock: 'keep-es' }],
+        })
+
+        const targetAll: Record<string, unknown> = {
+          localizedItems: {
+            en: [{ id: 'r1', restricted: 'keep-all-en', title: 'old-all-en' }],
+            es: [{ id: 'r-es', restricted: 'keep-all-es', title: 'es-title' }],
+          },
+        }
+
+        mergeDraftData({
+          fields,
+          incoming: {
+            localizedItems: {
+              en: [{ id: 'r1', title: 'updated-all-en' }],
+            },
+          },
+          locale: 'all',
+          localeCodes: ['en', 'es'],
+          target: targetAll,
+        })
+
+        expect(targetAll.localizedItems).toEqual({
+          en: [{ id: 'r1', restricted: 'keep-all-en', title: 'updated-all-en' }],
+          es: [{ id: 'r-es', restricted: 'keep-all-es', title: 'es-title' }],
+        })
+      })
+
+      test('issue #19670 / Audit: mergeDraftData wraps localized values in unmatched new rows and absent nested arrays', () => {
+        const fields = [
+          {
+            name: 'items',
+            type: 'array',
+            fields: [
+              { name: 'caption', type: 'text', localized: true },
+              {
+                name: 'subItems',
+                type: 'array',
+                fields: [{ name: 'label', type: 'text', localized: true }],
+              },
+            ],
+          },
+          {
+            name: 'absentNestedContainer',
+            type: 'array',
+            fields: [{ name: 'title', type: 'text', localized: true }],
+          },
+        ] as any
+
+        const target: Record<string, unknown> = {
+          items: [{ id: 'existing-1', caption: { en: 'old', es: 'old-es' } }],
+        }
+
+        mergeDraftData({
+          fields,
+          incoming: {
+            absentNestedContainer: [{ id: 'abs-1', title: 'Wrapped Fresh' }],
+            items: [
+              { id: 'existing-1', caption: 'updated-en' },
+              {
+                id: 'new-2',
+                caption: 'New Row EN',
+                subItems: [{ id: 'sub-1', label: 'Sub Label EN' }],
+              },
+            ],
+          },
+          locale: 'en',
+          localeCodes: ['en', 'es'],
+          target,
+        })
+
+        expect(target.items).toEqual([
+          { id: 'existing-1', caption: { en: 'updated-en', es: 'old-es' } },
+          {
+            id: 'new-2',
+            caption: { en: 'New Row EN' },
+            subItems: [{ id: 'sub-1', label: { en: 'Sub Label EN' } }],
+          },
+        ])
+        expect(target.absentNestedContainer).toEqual([
+          { id: 'abs-1', title: { en: 'Wrapped Fresh' } },
+        ])
       })
 
       test('issue #19670 / Finding 4: should not write unauthorized fields to pending draft during non-draft update', async ({
@@ -3330,6 +3725,245 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         const latestVersions = versions.docs.filter((v) => v.latest === true)
         expect(latestVersions).toHaveLength(1)
         expect(latestVersions[0]?.version.title.en).toBe('updated en 4')
+      })
+
+      test('issue #19670 / Audit: non-draft collection update preserves mixed JSON array when restricted field is denied and propagates hook-trimmed text without overwriting unsubmitted draft fields', async ({
+        payload,
+      }) => {
+        const published = await payload.create({
+          collection: diffCollectionSlug,
+          data: {
+            _status: 'published',
+            json: [1, { label: 'initial' }, null],
+            namedTab1: {
+              textInNamedTab1: 'tab initial',
+              textInNamedTab1UpdateFalse: 'secret published',
+            },
+            text: 'initial text',
+            textArea: 'published area',
+          },
+          overrideAccess: true,
+        })
+
+        try {
+          await payload.update({
+            id: published.id,
+            collection: diffCollectionSlug,
+            data: {
+              namedTab1: {
+                textInNamedTab1UpdateFalse: 'secret draft kept',
+              },
+              textArea: 'pending draft area kept',
+            },
+            draft: true,
+            overrideAccess: true,
+          })
+
+          await payload.update({
+            id: published.id,
+            collection: diffCollectionSlug,
+            context: { issue19670TrimText: true },
+            data: {
+              json: [1, { label: 'new' }, null],
+              namedTab1: {
+                textInNamedTab1UpdateFalse: 'unauthorized overwrite',
+              },
+              text: '  trimmed via beforeChange  ',
+            },
+            overrideAccess: false,
+            user,
+          })
+
+          const publishedAfter = await payload.findByID({
+            id: published.id,
+            collection: diffCollectionSlug,
+            draft: false,
+            overrideAccess: true,
+          })
+          expect(publishedAfter.json).toEqual([1, { label: 'new' }, null])
+          expect(publishedAfter.text).toBe('trimmed via beforeChange')
+          expect(publishedAfter.textArea).toBe('published area')
+          expect(publishedAfter.namedTab1?.textInNamedTab1UpdateFalse).toBe('secret published')
+
+          const draftAfter = await payload.findByID({
+            id: published.id,
+            collection: diffCollectionSlug,
+            draft: true,
+            overrideAccess: true,
+          })
+          expect(draftAfter._status).toBe('draft')
+          expect(draftAfter.json).toEqual([1, { label: 'new' }, null])
+          expect(draftAfter.text).toBe('trimmed via beforeChange')
+          expect(draftAfter.textArea).toBe('pending draft area kept')
+          expect(draftAfter.namedTab1?.textInNamedTab1UpdateFalse).toBe('secret draft kept')
+        } finally {
+          await payload.delete({
+            id: published.id,
+            collection: diffCollectionSlug,
+            overrideAccess: true,
+          })
+        }
+      })
+
+      test('issue #19670 / Audit: global non-draft update with denied _status does not publish pending draft and propagates hook-processed description', async ({
+        payload,
+      }) => {
+        await payload.updateGlobal({
+          slug: draftGlobalSlug,
+          data: {
+            description: 'published desc initial',
+            title: {
+              de: 'pub de',
+              en: 'pub en',
+              es: 'pub es',
+            },
+          },
+          locale: 'all',
+          overrideAccess: true,
+        })
+
+        await payload.updateGlobal({
+          slug: draftGlobalSlug,
+          data: {
+            title: {
+              de: 'draft de kept',
+              en: 'draft en kept',
+              es: 'draft es kept',
+            },
+          },
+          draft: true,
+          locale: 'all',
+          overrideAccess: true,
+        })
+
+        await payload.updateGlobal({
+          slug: draftGlobalSlug,
+          context: {
+            issue19670DenyStatusUpdate: true,
+            issue19670TrimDescription: true,
+          },
+          data: {
+            _status: 'published',
+            description: '  trimmed desc from hook  ',
+          },
+          overrideAccess: false,
+          user,
+        })
+
+        const publishedAfter = await payload.findGlobal({
+          slug: draftGlobalSlug,
+          draft: false,
+          locale: 'all',
+          overrideAccess: true,
+        })
+        expect(publishedAfter._status).toEqual({
+          de: 'published',
+          en: 'published',
+          es: 'published',
+        })
+        expect(publishedAfter.description).toBe('trimmed desc from hook')
+        expect(publishedAfter.title.en).toBe('pub en')
+
+        const draftAfter = await payload.findGlobal({
+          slug: draftGlobalSlug,
+          draft: true,
+          locale: 'all',
+          overrideAccess: true,
+        })
+        expect(draftAfter._status).toEqual({
+          de: 'draft',
+          en: 'draft',
+          es: 'draft',
+        })
+        expect(draftAfter.description).toBe('trimmed desc from hook')
+        expect(draftAfter.title.en).toBe('draft en kept')
+      })
+
+      test('issue #19670 / Audit: saveVersion must not reuse stale pending draft when post-create reread sees latest version is published', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: draftCollectionSlug,
+          data: {
+            _status: 'published',
+            description: 'conc pub desc',
+            title: 'conc pub title',
+          },
+          overrideAccess: true,
+        })
+
+        const origFindVersions = payload.db.findVersions.bind(payload.db)
+        const createVersionSpy = vi.spyOn(payload.db, 'createVersion')
+        let findVersionsCall = 0
+        const findVersionsSpy = vi
+          .spyOn(payload.db, 'findVersions')
+          .mockImplementation(async (args) => {
+            findVersionsCall++
+            if (findVersionsCall === 1) {
+              return {
+                docs: [
+                  {
+                    id: 'stale-draft-id',
+                    parent: doc.id,
+                    version: {
+                      _status: 'draft',
+                      description: 'stale pending draft',
+                      title: 'conc pub title',
+                    },
+                  },
+                ],
+              } as any
+            }
+            if (findVersionsCall === 2) {
+              return {
+                docs: [
+                  {
+                    id: 'concurrently-published-id',
+                    parent: doc.id,
+                    version: {
+                      _status: 'published',
+                      description: 'concurrently published desc',
+                      title: 'conc pub title',
+                    },
+                  },
+                ],
+              } as any
+            }
+            return origFindVersions(args)
+          })
+
+        try {
+          await saveVersion({
+            id: doc.id,
+            collection: payload.collections[draftCollectionSlug].config,
+            docWithLocales: {
+              _status: 'published',
+              description: 'main update',
+              title: 'conc pub title',
+            },
+            draft: false,
+            draftData: { description: 'main update' },
+            operation: 'update',
+            payload,
+            publish: false,
+          })
+
+          // Only the single non-latest published version write should run; stale draft must not be re-created as latest
+          expect(createVersionSpy).toHaveBeenCalledTimes(1)
+          expect(createVersionSpy.mock.calls[0]?.[0]?.versionData?._status).toEqual({
+            de: 'published',
+            en: 'published',
+            es: 'published',
+          })
+        } finally {
+          findVersionsSpy.mockRestore()
+          createVersionSpy.mockRestore()
+          await payload.delete({
+            id: doc.id,
+            collection: draftCollectionSlug,
+            overrideAccess: true,
+          })
+        }
       })
 
       test('should have correct updatedAt timestamps when saving drafts', async ({ payload }) => {
