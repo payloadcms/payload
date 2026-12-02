@@ -137,6 +137,35 @@ import {
 } from './globals/operations/local/validate.js'
 export type * from './admin/adapters/index.js'
 export type { FieldState } from './admin/forms/Form.js'
+export type {
+  MetadataAlternateLinkDescriptor,
+  MetadataAlternateURLs,
+  MetadataAppleWebApp,
+  MetadataAppLinks,
+  MetadataAuthor,
+  MetadataColorScheme,
+  MetadataFacebook,
+  MetadataFormatDetection,
+  MetadataIcon,
+  MetadataIconDescriptor,
+  MetadataIcons,
+  MetadataIconURL,
+  MetadataItunesApp,
+  MetadataOGImage,
+  MetadataOGImageDescriptor,
+  MetadataOpenGraph,
+  MetadataPinterest,
+  MetadataReferrer,
+  MetadataRobots,
+  MetadataTemplateString,
+  MetadataThemeColor,
+  MetadataTwitter,
+  MetadataTwitterImage,
+  MetadataTwitterImageDescriptor,
+  MetadataVerification,
+  MetadataViewport,
+  PayloadMetadata,
+} from './admin/metadata.js'
 export type * from './admin/types.js'
 export { EntityType } from './admin/views/dashboard.js'
 import type { SupportedLanguages } from '@payloadcms/translations'

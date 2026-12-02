@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import type { SanitizedConfig } from 'payload'
+import type { PayloadMetadata, SanitizedConfig } from 'payload'
 
 import { generatePageMetadata as generateMetadata } from '@payloadcms/ui/views/Root/generatePageMetadata'
 
@@ -16,6 +16,12 @@ type Args = {
   }>
 }
 
+/**
+ * Payload defines its own `PayloadMetadata` so core doesn't depend on `next`. It mirrors Next's
+ * `Metadata`, and this is where the two meet: if they drift apart, this fails to type check.
+ */
+const toNextMetadata = (metadata: PayloadMetadata): Metadata => metadata
+
 export const generatePageMetadata = async ({
   config: configPromise,
   params: paramsPromise,
@@ -26,5 +32,5 @@ export const generatePageMetadata = async ({
 
   const metadata = await generateMetadata({ adminViews, config, i18n, params })
 
-  return metadata
+  return toNextMetadata(metadata)
 }

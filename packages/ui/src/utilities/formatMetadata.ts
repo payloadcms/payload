@@ -1,17 +1,8 @@
-import type { MetaConfig } from 'payload'
+import type { MetaConfig, MetadataIconDescriptor } from 'payload'
 
 import * as qs from 'qs-esm'
 
 import { payloadFaviconDark, payloadFaviconLight, staticOGImage } from '../assets/index.js'
-
-// Replicates the Icon type structure from next/dist/lib/metadata/types/metadata-types
-type Icon = {
-  media?: string
-  rel?: string
-  sizes?: string
-  type?: string
-  url: string
-}
 
 const appendTitleSuffix = (
   title: MetaConfig['title'],
@@ -84,7 +75,7 @@ export const formatMetadata = async (
         sizes: '32x32',
         url: typeof faviconLight === 'object' ? faviconLight.src : faviconLight,
       },
-    ] satisfies Array<Icon>)
+    ] satisfies Array<MetadataIconDescriptor>)
 
   const metaTitle: MetaConfig['title'] = appendTitleSuffix(incomingMetadata.title, titleSuffix)
 
