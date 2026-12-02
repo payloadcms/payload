@@ -229,6 +229,7 @@ export const updateOperation = async <
         throw new Forbidden(req.t)
       }
 
+      // Require main-global access when overwriting it or creating a draft without a prior version.
       if (globalExists && !hasGlobalAccess && (!isSavingDraft || !latestVersionExists)) {
         throw new Forbidden(req.t)
       }
