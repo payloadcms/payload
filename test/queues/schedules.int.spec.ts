@@ -441,8 +441,11 @@ describe('Queues - scheduling, without automatic scheduling handling', () => {
       afterScheduleArgs = args
       return Promise.resolve()
     }
-    await withoutAutoRun(() => payload.jobs.handleSchedules({ queue: 'autorunSecond' }))
-    scheduleHooks.afterSchedule = taskAfterSchedule
+    try {
+      await withoutAutoRun(() => payload.jobs.handleSchedules({ queue: 'autorunSecond' }))
+    } finally {
+      scheduleHooks.afterSchedule = taskAfterSchedule
+    }
 
     await afterScheduleArgs!.defaultAfterSchedule({
       ...afterScheduleArgs!,
