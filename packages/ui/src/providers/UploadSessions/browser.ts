@@ -42,35 +42,26 @@ export const getUploadProgressMessage = ({
 }
 
 /**
- * An auto-updating progress toast the user can hide (WCAG 2.2.2). Once closed it stays hidden
- * while the upload carries on; completion and errors still show their own toasts.
+ * An auto-updating progress toast. Sonner can't close a loading toast, so it shows no close button
+ * until the upload's result replaces it under the same `id`.
  *
  * Sonner merges an update into the toast with the same id, so the actions and description of a
  * recovery offer it replaces are cleared explicitly.
  */
 export const createProgressToast = <ID extends number | string>({ id }: { id: ID }) => {
-  let isHidden = false
   // Progress can be reported many times a second; the toast only redraws when its text changes.
   let shownMessage: string | undefined
 
   return {
-    /**
-     * The id for the toast that ends the upload: this toast, or a new one once the user closed it.
-     * Sonner leaves an update to a dismissed toast on screen without a working close button.
-     */
-    getResultID: (): ID | string => (isHidden ? `${id}-result` : id),
+    id,
     show: (message: string) => {
-      if (!isHidden && message !== shownMessage) {
+      if (message !== shownMessage) {
         shownMessage = message
         toast.loading(message, {
           id,
           action: undefined,
           cancel: undefined,
-          closeButton: true,
           description: undefined,
-          onDismiss: () => {
-            isHidden = true
-          },
         })
       }
     },

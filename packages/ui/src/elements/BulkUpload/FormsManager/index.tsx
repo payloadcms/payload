@@ -651,7 +651,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
       const successCount = Math.max(0, currentForms.length - remainingForms.length)
       const errorCount = currentForms.length - successCount
       const label = getTranslation(collectionConfig?.labels?.plural, i18n)
-      const resultToastID = batchToast.getResultID()
+      const resultToastID = batchToast.id
 
       if (errorCount === 0) {
         toast.success(t('upload:bulkUploadSucceeded', { count: successCount, label }), {

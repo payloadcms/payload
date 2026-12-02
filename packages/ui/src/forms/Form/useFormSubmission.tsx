@@ -324,7 +324,7 @@ export const useFormSubmission = ({
 
         hasShownUploadResult = true
 
-        return { id: uploadToast.getResultID() }
+        return { id: uploadToast.id }
       }
 
       const promise = new Promise((resolve, reject) => {
@@ -1109,7 +1109,7 @@ const dismissLoadingUploadToast = ({
 }: {
   uploadToast?: ReturnType<typeof createProgressToast<string>>
 }) => {
-  const id = uploadToast?.getResultID()
+  const id = uploadToast?.id
 
   if (
     id !== undefined &&

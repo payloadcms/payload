@@ -251,7 +251,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       toastID?: string
     }) => {
       if (!session.hasIntent) {
-        showReadyToFinish({ session, toastID: progress?.getResultID() ?? toastID })
+        showReadyToFinish({ session, toastID: progress?.id ?? toastID })
         return
       }
 
@@ -263,10 +263,10 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         showSaved({
           id: doc.id,
           collectionSlug: session.collectionSlug,
-          toastID: progress?.getResultID() ?? toastID,
+          toastID: progress?.id ?? toastID,
         })
       } catch (err) {
-        const resultID = progress?.getResultID() ?? toastID
+        const resultID = progress?.id ?? toastID
 
         toast.error(getErrorMessage({ err }), {
           id: trackToast({ id: resultID ?? `upload-session-ready-${session.id}` }),

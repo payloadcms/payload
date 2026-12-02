@@ -670,6 +670,85 @@ test.describe('Admin accessibility', () => {
       }
     })
 
+    test('should only offer to close a save notification once it can be closed', async ({
+      page: workflowPage,
+    }) => {
+      let releaseSave = () => {}
+      const saveHeld = new Promise<void>((resolve) => {
+        releaseSave = resolve
+      })
+
+      await withWorkflowPost({
+        action: async ({ id, title }) => {
+          // Hold the save so its "Submitting..." toast stays in Sonner's loading state.
+          await workflowPage.route(
+            (url) => url.pathname === `/api/posts/${id}`,
+            async (route) => {
+              if (route.request().method() !== 'GET') {
+                await saveHeld
+              }
+
+              await route.continue()
+            },
+          )
+
+          try {
+            const input = workflowPage
+              .getByRole('textbox', { name: /^Title\b/ })
+              .and(workflowPage.locator('#field-title'))
+            const save = workflowPage.getByRole('button', { name: 'Save Draft', exact: true })
+
+            await tabToWorkflowControl({ control: input, page: workflowPage })
+            await workflowPage.keyboard.press('ControlOrMeta+A')
+            await workflowPage.keyboard.type(`${title} edited`)
+            await tabToWorkflowControl({
+              control: save,
+              direction: 'Shift+Tab',
+              page: workflowPage,
+            })
+            await workflowPage.keyboard.press('Enter')
+
+            const submitting = workflowPage
+              .locator('[data-sonner-toast]')
+              .filter({ hasText: 'Submitting...' })
+
+            await expect(submitting).toBeVisible()
+            // Sonner ignores the close button of a loading toast, so none may be exposed.
+            await expect(
+              submitting.getByRole('button', { name: 'Close toast', exact: true }),
+            ).toHaveCount(0)
+
+            releaseSave()
+
+            const saved = workflowPage
+              .locator('[data-sonner-toast]')
+              .filter({ hasText: /successfully|saved/i })
+            const close = saved.getByRole('button', { name: 'Close toast', exact: true })
+
+            await expect(saved).toBeVisible()
+            await close.focus()
+            await expect(close).toBeFocused()
+            await close.press('Enter')
+            await expect(saved).toBeHidden()
+            await expectPersistedWorkflowPost({
+              id,
+              draft: true,
+              page: workflowPage,
+              serverURL,
+              title: `${title} edited`,
+            })
+          } finally {
+            releaseSave()
+            await workflowPage.unrouteAll({ behavior: 'wait' })
+          }
+        },
+        initialStatus: 'draft',
+        page: workflowPage,
+        postsURL,
+        serverURL,
+      })
+    })
+
     test('should identify invalid fields after a keyboard save without discarding valid input', async ({
       page: workflowPage,
     }) => {
