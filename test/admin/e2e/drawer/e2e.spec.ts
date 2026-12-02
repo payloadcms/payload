@@ -49,4 +49,38 @@ test.describe('Drawer', () => {
 
     await page.setViewportSize({ width: 1280, height: 720 })
   })
+
+  test('should constrain side drawer height to viewport and scroll inside .drawer__content-children', async () => {
+    await page.setViewportSize({ width: 1280, height: 360 })
+    await page.goto(postsUrl.create)
+
+    await page.locator('#field-relationship .relationship-add-new__add-button').click()
+
+    const drawerContent = page.locator('.drawer__content:visible')
+    await expect(drawerContent).toBeVisible()
+
+    const scrollContainer = drawerContent.locator('.drawer__content-children')
+    await expect(scrollContainer).toBeVisible()
+
+    await expect
+      .poll(async () => {
+        const metrics = await drawerContent.evaluate((el) => {
+          const children = el.querySelector('.drawer__content-children') as HTMLElement | null
+          return {
+            contentHeight: el.getBoundingClientRect().height,
+            viewportHeight: window.innerHeight,
+            scrollHeight: children?.scrollHeight ?? 0,
+            clientHeight: children?.clientHeight ?? 0,
+          }
+        })
+
+        return (
+          metrics.contentHeight <= metrics.viewportHeight &&
+          metrics.scrollHeight > metrics.clientHeight
+        )
+      })
+      .toBe(true)
+
+    await page.setViewportSize({ width: 1280, height: 720 })
+  })
 })
