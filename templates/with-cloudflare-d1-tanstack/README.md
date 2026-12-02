@@ -1,5 +1,7 @@
 # Payload TanStack Start Cloudflare Template
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/payloadcms/payload/tree/test/cf-deploy-button/templates/with-cloudflare-d1-tanstack)
+
 Payload on [TanStack Start](https://tanstack.com/start), running on Cloudflare Workers with a [D1](https://developers.cloudflare.com/d1/) database and an [R2](https://developers.cloudflare.com/r2/) bucket for media.
 
 It uses the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/), so `pnpm dev` runs your server inside `workerd`, the same runtime as production, with local D1 and R2. See [Worker limits](#worker-limits) before deploying.
