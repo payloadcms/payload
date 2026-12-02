@@ -6,6 +6,7 @@ import {
   createLocalReq,
   initTransaction,
   type Payload,
+  type TaskConfig,
 } from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
@@ -18,6 +19,10 @@ import { isMongoose } from '../__helpers/shared/isMongoose.js'
 import { devUser } from '../credentials.js'
 import { clearAndSeedEverything } from './seed.js'
 import { timeFreeze, timeTravel, waitUntilAutorunIsDone, withoutAutoRun } from './utilities.js'
+
+type AfterScheduleArgs = Parameters<
+  NonNullable<NonNullable<NonNullable<TaskConfig['schedule']>[number]['hooks']>['afterSchedule']>
+>[0]
 
 let payload: Payload
 let restClient: NextRESTClient
@@ -401,6 +406,54 @@ describe('Queues - scheduling, without automatic scheduling handling', () => {
         expectedLastScheduledRun,
       )
     }
+  })
+
+  it('should keep a stamp from earlier in the tick when the stats read has not seen it yet', async () => {
+    const olderRun = '2026-01-01T00:00:00.000Z'
+    const newerRun = '2026-01-01T00:00:05.000Z'
+
+    await payload.updateGlobal({
+      slug: 'payload-jobs-stats',
+      data: {
+        stats: {
+          scheduledRuns: {
+            queues: { default: { tasks: { EverySecondMax2: { lastScheduledRun: olderRun } } } },
+          },
+        },
+      },
+    })
+
+    // The tick already wrote `newerRun`, but the read (e.g. from a lagging replica) still returns `olderRun`
+    const tickJobStats = {
+      stats: {
+        scheduledRuns: {
+          queues: { default: { tasks: { EverySecondMax2: { lastScheduledRun: newerRun } } } },
+        },
+      },
+    }
+    const everySecondTask = payload.config.jobs.tasks!.find((task) => task.slug === 'EverySecond')!
+    const scheduleHooks = everySecondTask.schedule![0]!.hooks!
+    const taskAfterSchedule = scheduleHooks.afterSchedule!
+    let afterScheduleArgs: AfterScheduleArgs | undefined
+
+    // Capture the arguments (including Payload's defaultAfterSchedule) the scheduler passes
+    scheduleHooks.afterSchedule = (args) => {
+      afterScheduleArgs = args
+      return Promise.resolve()
+    }
+    await withoutAutoRun(() => payload.jobs.handleSchedules({ queue: 'autorunSecond' }))
+    scheduleHooks.afterSchedule = taskAfterSchedule
+
+    await afterScheduleArgs!.defaultAfterSchedule({
+      ...afterScheduleArgs!,
+      jobStats: tickJobStats as AfterScheduleArgs['jobStats'],
+    })
+
+    const jobStats = await payload.findGlobal({ slug: 'payload-jobs-stats' })
+    const queues = jobStats.stats?.scheduledRuns?.queues
+
+    expect(queues?.default?.tasks?.EverySecondMax2?.lastScheduledRun).toBe(newerRun)
+    expect(queues?.autorunSecond?.tasks?.EverySecond?.lastScheduledRun).toBeDefined()
   })
 
   // MongoDB aborts a transaction on a write conflict instead of waiting on a row lock
