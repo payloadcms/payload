@@ -24,6 +24,11 @@ describe('isValidID', () => {
       expect(isValidID(relationship.value, 'ObjectID')).toBe(true)
     })
 
+    // bson-objectid accepted any 12-character string, but the MongoDB driver can't cast one
+    it('should reject 12-character strings', () => {
+      expect(isValidID('abcdefghijkl', 'ObjectID')).toBe(false)
+    })
+
     it('should reject anything else', () => {
       expect(isValidID('not-an-id', 'ObjectID')).toBe(false)
       expect(isValidID({ toHexString: () => 'not-an-id' }, 'ObjectID')).toBe(false)
