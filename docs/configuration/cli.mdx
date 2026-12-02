@@ -349,6 +349,8 @@ The same option is named `overrideAccess` in JSON input:
 pnpm payload findDocuments --input '{"slug":"posts","overrideAccess":false}'
 ```
 
+Data commands respect [document locks](../admin/locked-documents), so they don't change a document someone has open in the Admin Panel. Pass `--override-lock` (`overrideLock: true` in JSON input) to take over a lock.
+
 `createDocuments` accepts a JSON array, keeping each document's data and optional upload file together:
 
 ```sh
