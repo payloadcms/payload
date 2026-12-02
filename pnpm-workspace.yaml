@@ -71,3 +71,4 @@ minimumReleaseAgeExclude:
   - '@next/swc-win32-x64-msvc@16.4.6 || 16.5.0'
   - eslint-config-next@16.4.6 || 16.5.0
   - next@16.4.6 || 16.5.0
+  - seroval@1.8.4
