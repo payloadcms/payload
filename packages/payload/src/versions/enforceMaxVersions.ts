@@ -38,40 +38,53 @@ export const enforceMaxVersions = async ({
       where.parent = { equals: id }
     }
 
-    const queryArgs = {
-      limit: max,
-      pagination: false,
-      req,
-      select: { id: true, updatedAt: true },
-      sort: ['-updatedAt', '-id'],
-      where,
-    } satisfies Omit<FindVersionsArgs, 'collection'>
-    let versions: { id: number | string; updatedAt: string }[] = []
+    const findVersions = async ({ limit, page = 1 }: { limit: number; page?: number }) => {
+      const queryArgs = {
+        limit,
+        page,
+        pagination: false,
+        req,
+        select: { id: true, updatedAt: true },
+        sort: ['-updatedAt', '-id'],
+        where,
+      } satisfies Omit<FindVersionsArgs, 'collection'>
 
-    if (collection) {
-      versions = (
-        await payload.db.findVersions({
-          ...queryArgs,
-          collection: collection.slug,
-        })
-      ).docs
-    } else if (globalConfig) {
-      versions = (
-        await payload.db.findGlobalVersions({
-          ...queryArgs,
-          global: globalConfig.slug,
-        })
-      ).docs
-    }
-
-    if (versions.length === max) {
-      const oldestVersionToDelete = versions[max - 1]
-
-      if (!oldestVersionToDelete) {
-        return
+      if (collection) {
+        return (
+          await payload.db.findVersions({
+            ...queryArgs,
+            collection: collection.slug,
+          })
+        ).docs
       }
 
-      const retainedIDs = [createdVersionID, ...versions.slice(0, -1).map(({ id }) => id)]
+      if (globalConfig) {
+        return (
+          await payload.db.findGlobalVersions({
+            ...queryArgs,
+            global: globalConfig.slug,
+          })
+        ).docs
+      }
+
+      return []
+    }
+
+    const [oldestVersionToDelete] = await findVersions({ limit: 1, page: max })
+
+    if (oldestVersionToDelete) {
+      const retainedIDs = [createdVersionID]
+
+      if (max > 1) {
+        const [lastRetainedVersion] = await findVersions({ limit: 1, page: max - 1 })
+
+        if (lastRetainedVersion?.updatedAt === oldestVersionToDelete.updatedAt) {
+          // A tie at the cutoff needs exact IDs to preserve the last retained version.
+          const retainedVersions = await findVersions({ limit: max - 1 })
+          retainedIDs.push(...retainedVersions.map(({ id }) => id))
+        }
+      }
+
       const deleteQuery: Where = {
         id: { not_in: retainedIDs },
         updatedAt: {
