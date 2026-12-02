@@ -668,7 +668,9 @@ export function fieldsToJSONSchema({
               fieldSchema = reference
             } else {
               fieldSchema = jsonFieldSchema
-                ? isRequired
+                ? isRequired ||
+                  variant !== 'input' ||
+                  schemaIncludesNull({ schema: jsonFieldSchema })
                   ? jsonFieldSchema
                   : { anyOf: [jsonFieldSchema, { type: 'null' }] }
                 : {
@@ -845,7 +847,7 @@ export function fieldsToJSONSchema({
                 }),
               }
               fieldSchema = richTextSchema
-              shouldWrapRichTextSchema = !isRequired
+              shouldWrapRichTextSchema = !isRequired && variant === 'input'
             } else {
               // Maintain backwards compatibility with existing rich text editors
               fieldSchema = {
@@ -963,7 +965,7 @@ export function fieldsToJSONSchema({
           }
         }
 
-        if (shouldWrapRichTextSchema) {
+        if (shouldWrapRichTextSchema && !schemaIncludesNull({ schema: fieldSchema! })) {
           fieldSchema = { anyOf: [fieldSchema!, { type: 'null' }] }
         }
 
@@ -1742,3 +1744,9 @@ export function configToJSONSchema(
 
   return { jsonSchema, typeStringDefinitions }
 }
+
+/** Avoid duplicate null unions in editor-provided and custom JSON schemas. */
+const schemaIncludesNull = ({ schema }: { schema: JSONSchema4 }): boolean =>
+  schema.type === 'null' ||
+  (Array.isArray(schema.type) && schema.type.includes('null')) ||
+  (schema.anyOf ?? schema.oneOf ?? []).some((schema) => schemaIncludesNull({ schema }))
