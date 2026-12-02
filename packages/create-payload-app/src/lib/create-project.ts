@@ -208,7 +208,8 @@ export async function createProject(
     } else {
       spinner.message('Configuring Payload...')
       await configurePayloadConfig({
-        dbType: dbDetails?.type,
+        // A template that pins its database, like the Cloudflare D1 ones, is already configured for it
+        dbType: dbDetails?.type === args.template.dbType ? undefined : dbDetails?.type,
         projectDirOrConfigPath: { projectDir },
       })
     }
