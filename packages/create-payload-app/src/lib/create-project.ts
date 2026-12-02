@@ -1,4 +1,5 @@
 import * as p from '@clack/prompts'
+import slugify from '@sindresorhus/slugify'
 import chalk from 'chalk'
 import execa from 'execa'
 import fse from 'fs-extra'
@@ -200,6 +201,7 @@ export async function createProject(
   spinner.stop(`Using Payload version ${payloadVersion}`)
 
   await updatePackageJSON({ latestVersion: payloadVersion, projectDir, projectName })
+  await updateWranglerConfig({ projectDir })
 
   if ('template' in args) {
     if (args.template.type === 'plugin') {
@@ -281,6 +283,28 @@ export async function updatePackageJSON(args: {
     await fse.writeJson(packageJsonPath, packageObj, { spaces: 2 })
   } catch (err: unknown) {
     warning(`Unable to update name in package.json. ${err instanceof Error ? err.message : ''}`)
+  }
+}
+
+/**
+ * Names the Worker, D1 database and R2 bucket in a Cloudflare template's `wrangler.jsonc`, and the
+ * README commands that create them, after the project, so apps created from the same template
+ * don't share them in one Cloudflare account.
+ */
+async function updateWranglerConfig({ projectDir }: { projectDir: string }): Promise<void> {
+  const name = slugify(path.basename(projectDir))
+
+  if (!name || !(await fse.pathExists(path.resolve(projectDir, 'wrangler.jsonc')))) {
+    return
+  }
+
+  for (const fileName of ['wrangler.jsonc', 'README.md']) {
+    const filePath = path.resolve(projectDir, fileName)
+
+    if (await fse.pathExists(filePath)) {
+      const content = await fse.readFile(filePath, 'utf-8')
+      await fse.writeFile(filePath, content.replaceAll(/\bmy-app\b/g, name))
+    }
   }
 }
 

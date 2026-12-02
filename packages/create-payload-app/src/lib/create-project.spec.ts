@@ -192,7 +192,7 @@ describe('createProject', () => {
       })
 
       it.each(['with-cloudflare-d1', 'with-cloudflare-d1-tanstack'])(
-        'keeps the database config of %s',
+        'keeps the database config of %s and names its Cloudflare resources after the project',
         async (templateName) => {
           const template = templates.find((t) => t.name === templateName)
 
@@ -212,6 +212,14 @@ describe('createProject', () => {
           expect(fse.readFileSync(path.resolve(projectDir, configPath), 'utf-8')).toBe(
             fse.readFileSync(path.resolve(templatesDir, templateName, configPath), 'utf-8'),
           )
+
+          const wranglerConfig = fse.readFileSync(
+            path.resolve(projectDir, 'wrangler.jsonc'),
+            'utf-8',
+          )
+
+          expect(wranglerConfig).not.toContain('my-app')
+          expect(wranglerConfig).toContain(`"name": "${path.basename(projectDir)}"`)
         },
         90_000,
       )
