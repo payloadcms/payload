@@ -868,6 +868,28 @@ describe('Field Validations', () => {
         expect(result).toContain('address.zip')
       })
 
+      it('should ignore transform-array jsonSchema values without calling fetch or mutating the array', async () => {
+        const fetchMock = vitest.fn(async () => {
+          throw new TypeError('Failed to parse URL from undefined')
+        })
+        vitest.stubGlobal('fetch', fetchMock)
+
+        try {
+          const transformArray = [() => ({ type: 'array', items: { type: 'string' } })]
+          const result = await json(['a', 'b'] as any, {
+            ...jsonOptions,
+            jsonSchema:
+              transformArray as unknown as Parameters<JSONFieldValidation>[1]['jsonSchema'],
+          })
+
+          expect(result).toBe(true)
+          expect(fetchMock).not.toHaveBeenCalled()
+          expect('schema' in transformArray).toBe(false)
+        } finally {
+          vitest.unstubAllGlobals()
+        }
+      })
+
       it('should return a comma-joined message when multiple properties are invalid', async () => {
         const multiSchema = {
           schema: {
