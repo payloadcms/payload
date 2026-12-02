@@ -101,7 +101,7 @@ export {
   useBulkUploadModalSlug,
 } from '../../elements/BulkUpload/index.js'
 export { DrawerContentContainer } from '../../elements/DrawerContentContainer/index.js'
-export type { BulkUploadProps } from '../../elements/BulkUpload/index.js'
+export type { BulkUploadProgress, BulkUploadProps } from '../../elements/BulkUpload/index.js'
 export { APIKeyInput } from '../../elements/APIKeyInput/index.js'
 export type { APIKeyInputProps } from '../../elements/APIKeyInput/index.js'
 export { Banner } from '../../elements/Banner/index.js'
@@ -152,6 +152,8 @@ export { useDrawerSlug } from '../../elements/Drawer/useDrawerSlug.js'
 export { EditMany } from '../../elements/EditMany/index.js'
 export { ErrorPill } from '../../elements/ErrorPill/index.js'
 export { Modal, useModal } from '../../elements/Modal/index.js'
+export { ModalContainer, ModalProvider } from '../../providers/Modal/index.js'
+export type { ModalProviderProps } from '../../providers/Modal/index.js'
 export { FullscreenModal } from '../../elements/FullscreenModal/index.js'
 export { GenerateConfirmation } from '../../elements/GenerateConfirmation/index.js'
 export { Gutter } from '../../elements/Gutter/index.js'
@@ -470,7 +472,11 @@ export {
 export { DocumentInfoProvider, useDocumentInfo } from '../../providers/DocumentInfo/index.js'
 export { useDocumentTitle } from '../../providers/DocumentTitle/index.js'
 export type { DocumentTitleContext } from '../../providers/DocumentTitle/index.js'
-export type { DocumentInfoContext, DocumentInfoProps } from '../../providers/DocumentInfo/index.js'
+export type {
+  DocumentInfoContext,
+  DocumentInfoProps,
+  SaveUploadProgress,
+} from '../../providers/DocumentInfo/index.js'
 export { useUploadControls } from '../../providers/UploadControls/index.js'
 export { EditDepthProvider, useEditDepth } from '../../providers/EditDepth/index.js'
 export {
@@ -518,6 +524,8 @@ export { UploadHandlersProvider, useUploadHandlers } from '../../providers/Uploa
 export type { UploadHandlersContext } from '../../providers/UploadHandlers/index.js'
 export {
   defaultTheme,
+  getHighContrastModeFromSystem,
+  getThemeFromSystem,
   type RootThemeContext,
   type Theme,
   type ThemeContext,
@@ -528,6 +536,8 @@ export {
 export { EmbedProvider, useEmbed } from '../../providers/Embed/index.js'
 export type { EmbedContext } from '../../providers/Embed/index.js'
 export { TranslationProvider, useTranslation } from '../../providers/Translation/index.js'
+export type { TranslationProviderProps } from '../../providers/Translation/index.js'
+export { AdminTranslationProvider } from '../../providers/AdminTranslation/index.js'
 export { useWindowInfo, WindowInfoProvider } from '../../providers/WindowInfo/index.js'
 export { useControllableState } from '../../hooks/useControllableState.js'
 
@@ -546,6 +556,8 @@ export { HierarchyListView } from '../../views/HierarchyList/index.js'
 export { AccountClient } from '../../views/Account/index.client.js'
 export { ResetPreferences as AccountResetPreferences } from '../../views/Account/ResetPreferences/index.js'
 export { LanguageSelector as AccountLanguageSelector } from '../../views/Account/Settings/LanguageSelector.js'
+export { ToggleHelpTooltips as AccountToggleHelpTooltips } from '../../views/Account/ToggleHelpTooltips/index.js'
+export { AccessibilityProvider, useAccessibility } from '../../providers/Accessibility/index.js'
 export { ToggleHighContrast as AccountToggleHighContrast } from '../../views/Account/ToggleHighContrast/index.js'
 export { ToggleTheme as AccountToggleTheme } from '../../views/Account/ToggleTheme/index.js'
 export { APIViewClient } from '../../views/API/index.client.js'
@@ -585,6 +597,8 @@ export { parseSearchParams } from '../../utilities/parseSearchParams.js'
 export { FieldDiffLabel } from '../../elements/FieldDiffLabel/index.js'
 export { FieldDiffContainer } from '../../elements/FieldDiffContainer/index.js'
 export { formatTimeToNow } from '../../utilities/formatDocTitle/formatDateTitle.js'
+export { uploadRequest } from '../../utilities/uploadRequest.js'
+export type { UploadRequestArgs } from '../../utilities/uploadRequest.js'
 export type {
   RenderFieldServerFnArgs,
   RenderFieldServerFnReturnType,

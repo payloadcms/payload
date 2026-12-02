@@ -1,6 +1,6 @@
 {
   "name": "payload",
-  "version": "4.0.0-beta.10",
+  "version": "4.0.0-beta.12",
   "description": "Node, React, Headless CMS and Application Framework built on Next.js",
   "keywords": [
     "admin panel",
@@ -205,7 +205,6 @@
     "console-table-printer": "2.15.0",
     "croner": "10.0.1",
     "dataloader": "2.2.3",
-    "deepmerge": "4.3.1",
     "dotenv": "16.4.5",
     "dotenv-expand": "11.0.6",
     "file-type": "22.0.1",

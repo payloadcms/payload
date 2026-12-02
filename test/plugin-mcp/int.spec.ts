@@ -1068,6 +1068,26 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         expect(diceRoll.inputSchema.properties.sides).toBeDefined()
         expect(diceRoll.inputSchema.properties.sides.minimum).toBe(2)
         expect(diceRoll.inputSchema.properties.sides.maximum).toBe(1000)
+        expect(diceRoll.outputSchema).toBeUndefined()
+        const scoredRoll = toolsByName['scoredRoll']
+        expect(scoredRoll).toBeDefined()
+        expect(scoredRoll.outputSchema.type).toBe('object')
+        expect(scoredRoll.outputSchema.properties.result).toBeDefined()
+        expect(scoredRoll.outputSchema.properties.sides).toBeDefined()
+        expect(scoredRoll.outputSchema.required).toEqual(
+          expect.arrayContaining(['result', 'sides']),
+        )
+        // The advertised schema is the side the server validates, where `z.object` allows extra keys
+        expect(scoredRoll.outputSchema.additionalProperties).toBeUndefined()
+        // Built-in tools only declare output schemas when their result has a fixed shape
+        expect(toolsByName['findDocuments'].outputSchema).toBeUndefined()
+        expect(toolsByName['getCollectionSchema'].outputSchema.required).toEqual(
+          expect.arrayContaining(['schema', 'slug', 'upload']),
+        )
+        expect(toolsByName['getGlobalSchema'].outputSchema.required).toEqual(
+          expect.arrayContaining(['schema', 'slug']),
+        )
+        expect(toolsByName['getUploadInstructions'].outputSchema.required).toEqual(['instructions'])
       })
       it('should return config info', async ({ mcp, getApiKey }) => {
         const apiKey = await getApiKey()
@@ -1357,6 +1377,40 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         expect(roll?.result).toBeDefined()
         // @ts-expect-error - doc.user is a string | User
         expect(roll?.user?.id).toBe(userId)
+      })
+      it('should return structuredContent changed by overrides and hooks', async ({
+        mcp,
+        getApiKey,
+      }) => {
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+        // The SDK client validates structuredContent only for tools it has listed
+        await client.listTools()
+        const callResponse = await client.callTool({
+          arguments: {
+            sides: 6,
+          },
+          name: 'scoredRoll',
+        })
+        expect(callResponse.isError).not.toBe(true)
+        expect(getToolText(callResponse)).toBe('hook replaced the text')
+        // The SDK client validates against the advertised schema, which must allow the extra key
+        expect(callResponse.structuredContent).toEqual({ result: 1, rolledBy: 'hook', sides: 1 })
+      })
+      it('should fail output validation when overrides drop structuredContent', async ({
+        mcp,
+        getApiKey,
+      }) => {
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+        const callResponse = await client.callTool({
+          arguments: {
+            sides: 3,
+          },
+          name: 'scoredRoll',
+        })
+        expect(callResponse.isError).toBe(true)
+        expect(getToolText(callResponse)).toContain('Output validation error')
       })
     })
     test.describe('Collections', () => {
@@ -2497,6 +2551,109 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         expect(responseText).not.toContain('Updated but should be omitted')
         expect(responseText).not.toContain('"content":')
       })
+      it('should not update a post locked by another user unless overrideLock is true', async ({
+        getApiKey,
+        limitedUserId,
+        mcp,
+        payload,
+      }) => {
+        const post = await payload.create({
+          collection: 'posts',
+          data: { title: 'Locked Post for Updating' },
+          overrideAccess: true,
+        })
+        onTestFinished(() =>
+          payload.delete({ id: post.id, collection: 'posts', overrideAccess: true }),
+        )
+        // Another user has the post open in the Admin Panel
+        await payload.create({
+          collection: 'payload-locked-documents',
+          data: {
+            document: { relationTo: 'posts', value: post.id },
+            user: { relationTo: 'users', value: limitedUserId },
+          },
+          overrideAccess: true,
+        })
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+
+        const lockedResponse = await client.callTool({
+          arguments: { slug: 'posts', id: post.id, data: { title: 'Updated Through Lock' } },
+          name: 'updateDocument',
+        })
+        expect(lockedResponse.isError).toBe(true)
+        expect(getToolText(lockedResponse)).toContain('currently locked')
+        const unchangedPost = await payload.findByID({
+          id: post.id,
+          collection: 'posts',
+          overrideAccess: true,
+        })
+        expect(unchangedPost.title).toBe('Locked Post for Updating')
+
+        const overrideResponse = await client.callTool({
+          arguments: {
+            slug: 'posts',
+            id: post.id,
+            data: { title: 'Updated Through Lock' },
+            overrideLock: true,
+          },
+          name: 'updateDocument',
+        })
+        expect(overrideResponse.isError).not.toBe(true)
+        const updatedPost = await payload.findByID({
+          id: post.id,
+          collection: 'posts',
+          overrideAccess: true,
+        })
+        expect(updatedPost.title).toBe('Updated Through Lock')
+      })
+      it('should not delete a post locked by another user unless overrideLock is true', async ({
+        getApiKey,
+        limitedUserId,
+        mcp,
+        payload,
+      }) => {
+        const post = await payload.create({
+          collection: 'posts',
+          data: { title: 'Locked Post for Deleting' },
+          overrideAccess: true,
+        })
+        // Another user has the post open in the Admin Panel
+        await payload.create({
+          collection: 'payload-locked-documents',
+          data: {
+            document: { relationTo: 'posts', value: post.id },
+            user: { relationTo: 'users', value: limitedUserId },
+          },
+          overrideAccess: true,
+        })
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+
+        const lockedResponse = await client.callTool({
+          arguments: { slug: 'posts', id: post.id },
+          name: 'deleteDocuments',
+        })
+        expect(getToolText(lockedResponse)).toContain('currently locked')
+        const { totalDocs: remainingPosts } = await payload.count({
+          collection: 'posts',
+          overrideAccess: true,
+          where: { id: { equals: post.id } },
+        })
+        expect(remainingPosts).toBe(1)
+
+        const overrideResponse = await client.callTool({
+          arguments: { slug: 'posts', id: post.id, overrideLock: true },
+          name: 'deleteDocuments',
+        })
+        expect(getToolText(overrideResponse)).toContain('Document deleted successfully')
+        const { totalDocs: postsAfterDelete } = await payload.count({
+          collection: 'posts',
+          overrideAccess: true,
+          where: { id: { equals: post.id } },
+        })
+        expect(postsAfterDelete).toBe(0)
+      })
       it('should call deleteDocuments', async ({ mcp, getApiKey, payload }) => {
         const post = await payload.create({
           collection: 'posts',
@@ -2560,6 +2717,56 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
           )
         } finally {
           deleteSpy.mockRestore()
+        }
+      })
+      it('should set isError when a bulk deleteDocuments result has errors', async ({
+        mcp,
+        getApiKey,
+        payload,
+      }) => {
+        const post = await payload.create({
+          collection: 'posts',
+          data: { content: 'Bulk delete partial', title: 'Bulk Delete Partial' },
+          overrideAccess: true,
+        })
+        const client = await mcp.connect(await getApiKey())
+        // One document deleted, one refused (as a beforeDelete hook or an access rule would refuse it)
+        const deleteSpy = vi.spyOn(payload, 'delete').mockResolvedValueOnce({
+          docs: [{ id: post.id }],
+          errors: [{ id: 'refused-id', message: 'Refused by a beforeDelete hook' }],
+        } as never)
+        try {
+          const callResponse = await client.callTool({
+            arguments: { slug: 'posts', where: { title: { equals: 'Bulk Delete Partial' } } },
+            name: 'deleteDocuments',
+          })
+          expect(callResponse.content[0].text).toContain('Errors: 1')
+          expect(callResponse.isError).toBe(true)
+        } finally {
+          deleteSpy.mockRestore()
+          await payload.delete({ id: post.id, collection: 'posts', overrideAccess: true })
+        }
+      })
+      it('should set isError when deleteDocuments throws', async ({ mcp, getApiKey, payload }) => {
+        const post = await payload.create({
+          collection: 'posts',
+          data: { content: 'Delete throws', title: 'Delete Throws' },
+          overrideAccess: true,
+        })
+        const client = await mcp.connect(await getApiKey())
+        const deleteSpy = vi
+          .spyOn(payload, 'delete')
+          .mockRejectedValueOnce(new Error('Refused by a beforeDelete hook'))
+        try {
+          const callResponse = await client.callTool({
+            arguments: { slug: 'posts', id: post.id },
+            name: 'deleteDocuments',
+          })
+          expect(callResponse.content[0].text).toContain('Error deleting document')
+          expect(callResponse.isError).toBe(true)
+        } finally {
+          deleteSpy.mockRestore()
+          await payload.delete({ id: post.id, collection: 'posts', overrideAccess: true })
         }
       })
       it('should call updateDocument with object where clause', async ({
@@ -3119,6 +3326,57 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
           'Global "site-settings" updated successfully',
         )
       })
+      it('should not update a global locked by another user unless overrideLock is true', async ({
+        getApiKey,
+        limitedUserId,
+        mcp,
+        payload,
+      }) => {
+        const { siteName } = await payload.findGlobal({
+          slug: 'site-settings',
+          overrideAccess: true,
+        })
+        onTestFinished(() =>
+          payload.updateGlobal({ slug: 'site-settings', data: { siteName }, overrideAccess: true }),
+        )
+        // Another user has the global open in the Admin Panel
+        const lock = await payload.create({
+          collection: 'payload-locked-documents',
+          data: {
+            globalSlug: 'site-settings',
+            user: { relationTo: 'users', value: limitedUserId },
+          },
+          overrideAccess: true,
+        })
+        onTestFinished(() =>
+          payload.delete({
+            collection: 'payload-locked-documents',
+            overrideAccess: true,
+            where: { id: { equals: lock.id } },
+          }),
+        )
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+
+        const lockedResponse = await client.callTool({
+          arguments: { slug: 'site-settings', data: { siteName: 'Updated through lock' } },
+          name: 'updateGlobal',
+        })
+        expect(lockedResponse.isError).toBe(true)
+        expect(getToolText(lockedResponse)).toContain('currently locked')
+
+        const overrideResponse = await client.callTool({
+          arguments: {
+            slug: 'site-settings',
+            data: { siteName: 'Updated through lock' },
+            overrideLock: true,
+          },
+          name: 'updateGlobal',
+        })
+        expect(overrideResponse.isError).not.toBe(true)
+        const settings = await payload.findGlobal({ slug: 'site-settings', overrideAccess: true })
+        expect(settings.siteName).toBe('Updated through lock')
+      })
       it('should update site-settings global with select', async ({ mcp, getApiKey }) => {
         const apiKey = await getApiKey()
         const client = await mcp.connect(apiKey)
@@ -3408,6 +3666,37 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         const deniedUpdateSchema = getToolDoc<JsonSchemaType>(deniedUpdateResponse)
         expect(deniedUpdateSchema.properties?.title).toBeDefined()
         expect(deniedUpdateSchema.required).toContain('title')
+      })
+      it('getCollectionSchema: should list writable fields when update access returns a query', async ({
+        getApiKey,
+        mcp,
+        payload,
+      }) => {
+        const pagesConfig = payload.collections.pages.config
+        const originalUpdateAccess = pagesConfig.access.update
+        // Row-level access, such as a multi-tenant rule: update is allowed on some documents only.
+        pagesConfig.access.update = () => ({ title: { exists: true } })
+        onTestFinished(() => {
+          pagesConfig.access.update = originalUpdateAccess
+        })
+        const apiKey = await getApiKey({
+          collections: {
+            pages: {
+              create: false,
+            },
+          },
+        })
+        const client = await mcp.connect(apiKey)
+        const response = await client.callTool({
+          arguments: {
+            slug: 'pages',
+          },
+          name: 'getCollectionSchema',
+        })
+        expect(response.isError).not.toBe(true)
+        const schema = getToolDoc<JsonSchemaType>(response)
+        expect(schema.properties?.title).toBeDefined()
+        expect(schema).toHaveProperty('properties.layout.items.oneOf.0.properties.heading')
       })
       it('getCollectionSchema: should reject when Payload access denies all write operations', async ({
         mcp,
@@ -4597,7 +4886,7 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
 
     test('should sign MCP clients in through the admin login', async ({ payload, restClient }) => {
       enableOAuth(payload, { type: 'builtin' })
-      let authorizationURL: URL | undefined
+      let authorizationURL: undefined | URL
       let clientInformation: Awaited<ReturnType<OAuthClientProvider['clientInformation']>>
       let codeVerifier = ''
       let tokens: Awaited<ReturnType<OAuthClientProvider['tokens']>>
