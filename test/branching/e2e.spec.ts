@@ -1085,7 +1085,7 @@ test.describe('Branching', () => {
       await expect(modal.getByRole('heading', { name: 'Merge blocked', exact: true })).toBeVisible()
       await expect(errors).toContainText('Please correct invalid fields.')
       await expect(errors.getByRole('listitem')).toHaveText(
-        `Unique Doc / #${doc.id} / slug: Value must be unique`,
+        `Unique Doc / #${doc.id} / en / data.slug: Value must be unique`,
       )
       await expect(page.getByText('No changes on this branch yet.', { exact: true })).toHaveCount(0)
       await expect(modal.getByRole('progressbar')).toHaveCount(0)
