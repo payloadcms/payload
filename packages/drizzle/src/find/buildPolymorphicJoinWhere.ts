@@ -307,19 +307,18 @@ const resolveWherePath = ({
     }
   }
 
-  const collectionFieldForBranch = pathPlan.fieldsByCollection.get(collection)
+  const targetField = pathPlan.fieldsByCollection.get(collection)
 
   // A `mixedSelect` path is a has-many select in some target collections and a single select column
   // in others. Each branch is resolved with its own storage handler: has-many branches use the JSON
   // value-table subquery, single-select branches fall through to the scalar handler below.
-  const useHasManySelectBranch =
+  if (
     pathPlan.type === 'hasManySelect' ||
-    (pathPlan.type === 'mixedSelect' && collectionFieldForBranch?.type === 'hasManySelect')
-
-  if (useHasManySelectBranch) {
+    (pathPlan.type === 'mixedSelect' && targetField?.type === 'hasManySelect')
+  ) {
     const fieldContext =
-      collectionFieldForBranch?.type === 'hasManySelect'
-        ? collectionFieldForBranch.field
+      targetField?.type === 'hasManySelect'
+        ? targetField.field
         : [...pathPlan.fieldsByCollection.values()].find((field) => field.type === 'hasManySelect')
             ?.field
 
@@ -341,8 +340,7 @@ const resolveWherePath = ({
     }
   }
 
-  const collectionField = pathPlan.fieldsByCollection.get(collection)
-  const fieldContext = collectionField?.type === 'scalar' ? collectionField : undefined
+  const fieldContext = targetField?.type === 'scalar' ? targetField : undefined
   const queryValueContext =
     fieldContext ??
     [...pathPlan.fieldsByCollection.values()].find(

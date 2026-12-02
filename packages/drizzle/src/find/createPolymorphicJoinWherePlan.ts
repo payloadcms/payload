@@ -81,8 +81,7 @@ export const createPolymorphicJoinWherePlan = ({
     const fieldsByCollection = new Map<string, CollectionWhereField>()
     let isFieldPresent = schemaPath === 'id' || schemaPath === 'relationTo'
     let hasManySelect = false
-    let hasScalarSelect = false
-    let hasScalarNonOption = false
+    let hasFieldWithoutOptions = false
     let hasUnsupportedFieldShape = false
     const scalarQueryValueSignatures = new Set<string>()
     const optionSignatures = new Set<string>()
@@ -161,10 +160,9 @@ export const createPolymorphicJoinWherePlan = ({
       }
 
       if (isOptionField(fieldAtPath.field)) {
-        hasScalarSelect = true
         optionSignatures.add(getOptionSignature(fieldAtPath.field))
       } else {
-        hasScalarNonOption = true
+        hasFieldWithoutOptions = true
       }
 
       fieldsByCollection.set(collection, {
@@ -188,8 +186,8 @@ export const createPolymorphicJoinWherePlan = ({
     const isMixedSelect =
       !isBaseInvalid &&
       hasManySelect &&
-      hasScalarSelect &&
-      !hasScalarNonOption &&
+      scalarQueryValueSignatures.size > 0 &&
+      !hasFieldWithoutOptions &&
       optionSignatures.size === 1
 
     const isInvalid =
