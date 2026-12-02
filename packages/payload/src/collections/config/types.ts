@@ -48,6 +48,7 @@ import type {
   TypedCollectionSelect,
   TypedLocale,
 } from '../../index.js'
+import type { CollectionPreferences } from '../../preferences/types.js'
 import type {
   PayloadRequest,
   SelectIncludeType,
@@ -463,6 +464,11 @@ export type CollectionAdminOptions = {
    * Default columns to show in list view
    */
   defaultColumns?: string[]
+  /**
+   * Layout to show in the list view when the user has not picked one.
+   * Defaults to `'grid'` for upload collections and `'table'` for other collections.
+   */
+  defaultDocumentLayout?: CollectionPreferences['documentLayout']
   /**
    * Custom description for collection. This will also be used as JSDoc for the generated types
    */
