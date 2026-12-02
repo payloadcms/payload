@@ -100,6 +100,7 @@ export const ToastContainer: React.FC<{
           error: 'toast-error',
           icon: 'toast-icon',
           info: 'toast-info',
+          loading: 'toast-loading',
           success: 'toast-success',
           title: 'toast-title',
           toast: 'payload-toast-item',

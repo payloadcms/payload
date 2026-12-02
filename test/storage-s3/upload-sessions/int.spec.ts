@@ -381,7 +381,7 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
         resumeUploadSession({
           apiRoute: '/api',
           file,
-          onProgress: ({ loaded }) => progress.push(loaded),
+          onProgress: ({ loadedBytes }) => progress.push(loadedBytes),
           serverURL: '',
           session: interrupted,
         }),
