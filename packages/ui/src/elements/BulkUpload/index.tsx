@@ -7,7 +7,7 @@ import { validateMimeType } from 'payload/shared'
 import React, { useEffect } from 'react'
 import { toast } from 'sonner'
 
-import type { UploadProgress } from '../../providers/DocumentInfo/types.js'
+import type { SaveUploadProgress } from '../../providers/DocumentInfo/types.js'
 
 import { useEffectEvent } from '../../hooks/useEffectEvent.js'
 import { useConfig } from '../../providers/Config/index.js'
@@ -160,7 +160,7 @@ export type BulkUploadProgress = {
     formID: string
     /** One-based position in this batch. */
     index: number
-  } & UploadProgress
+  } & SaveUploadProgress
   total: number
 }
 
