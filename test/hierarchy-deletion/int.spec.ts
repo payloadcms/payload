@@ -332,6 +332,30 @@ test.suite('Hierarchy child reparenting', { config: './config.ts' }, () => {
     expect(promoted.parent).toBeNull()
   })
 
+  test('should promote a draft child with an empty required field', async ({ payload }) => {
+    const parent = await payload.create({
+      collection: pagesSlug,
+      data: { _status: 'published', title: 'Parent' },
+    })
+    const child = await payload.create({
+      collection: pagesSlug,
+      data: { parent: parent.id, title: '' },
+      draft: true,
+    })
+
+    await payload.delete({ id: parent.id, collection: pagesSlug })
+
+    const promoted = await payload.findByID({
+      id: child.id,
+      collection: pagesSlug,
+      depth: 0,
+      draft: true,
+    })
+    expect(promoted.parent).toBeNull()
+    expect(promoted.title).toBe('')
+    expect(promoted._status).toBe('draft')
+  })
+
   test('should roll back earlier child reparent changes when a later hook rejects', async ({
     payload,
   }) => {
@@ -357,7 +381,7 @@ test.suite('Hierarchy child reparenting', { config: './config.ts' }, () => {
       }),
     ).rejects.toThrow(/second child/)
 
-    expect(trace.ids).toHaveLength(2)
+    expect(new Set(trace.ids)).toEqual(new Set([first.id, second.id]))
     expect((await payload.findByID({ id: parent.id, collection: pagesSlug })).id).toBe(parent.id)
     for (const id of [first.id, second.id]) {
       expect((await payload.findByID({ id, collection: pagesSlug, depth: 0 })).parent).toBe(
@@ -395,7 +419,7 @@ test.suite('Hierarchy child reparenting', { config: './config.ts' }, () => {
       payload.db.bulkOperationsSingleTransaction = originalBulkOperationsSingleTransaction
     }
 
-    expect(trace.ids).toHaveLength(2)
+    expect(new Set(trace.ids)).toEqual(new Set([first.id, second.id]))
     expect((await payload.findByID({ id: parent.id, collection: pagesSlug })).id).toBe(parent.id)
     for (const id of [first.id, second.id]) {
       expect((await payload.findByID({ id, collection: pagesSlug, depth: 0 })).parent).toBe(
@@ -525,6 +549,7 @@ test.suite('Hierarchy child reparenting', { config: './config.ts' }, () => {
         collection: articlesSlug,
         where: { id: { in: [parent.id, child.id] } },
         data: { deletedAt: new Date().toISOString() },
+        sort: 'id',
       })
       expect(result.errors).toEqual([])
     } finally {
@@ -533,6 +558,10 @@ test.suite('Hierarchy child reparenting', { config: './config.ts' }, () => {
 
     expect(
       (await payload.findByID({ collection: articlesSlug, id: grandchild.id, depth: 0 })).ancestor,
+    ).toBe(root.id)
+    expect(
+      (await payload.findByID({ collection: articlesSlug, id: child.id, depth: 0, trash: true }))
+        .ancestor,
     ).toBe(root.id)
   })
   test('should reject localized publication status without changing existing content', async ({
