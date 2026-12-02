@@ -12,7 +12,7 @@ import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersi
 
 type HierarchyDocument = JsonObject & TypeWithID
 
-export async function moveHierarchyChildrenUpOneLevel({
+export async function reparentHierarchyChildren({
   id: removedDocumentID,
   collection,
   parentFieldName,
@@ -117,13 +117,13 @@ export async function moveHierarchyChildrenUpOneLevel({
 
     const storedSnapshot = deepCopyObjectSimple(storedChild)
     const latestSnapshot = deepCopyObjectSimple(latestChild)
-    const shouldMoveStoredChildUp =
+    const shouldReparentStoredChild =
       storedSnapshot[parentFieldName] != null &&
       String(storedSnapshot[parentFieldName]) === String(removedDocumentID)
     const hasPendingDraft = latestSnapshot._status === 'draft'
 
-    if (shouldMoveStoredChildUp) {
-      await saveChildSnapshotWithParent({
+    if (shouldReparentStoredChild) {
+      await reparentChildSnapshot({
         collection,
         doc: storedSnapshot,
         draft: false,
@@ -134,17 +134,17 @@ export async function moveHierarchyChildrenUpOneLevel({
     }
 
     if (hasPendingDraft) {
-      const shouldMoveDraftChildUp =
+      const shouldReparentDraftChild =
         latestSnapshot[parentFieldName] != null &&
         String(latestSnapshot[parentFieldName]) === String(removedDocumentID)
 
-      if (shouldMoveStoredChildUp || shouldMoveDraftChildUp) {
-        await saveChildSnapshotWithParent({
+      if (shouldReparentStoredChild || shouldReparentDraftChild) {
+        await reparentChildSnapshot({
           collection,
           doc: latestSnapshot,
           draft: true,
           parentFieldName,
-          parentID: shouldMoveDraftChildUp
+          parentID: shouldReparentDraftChild
             ? (latestParent?.[parentFieldName] ?? null)
             : (latestSnapshot[parentFieldName] ?? null),
           req: allLocalesReq,
@@ -156,7 +156,7 @@ export async function moveHierarchyChildrenUpOneLevel({
   return new Set(childIDs.values())
 }
 
-async function saveChildSnapshotWithParent({
+async function reparentChildSnapshot({
   collection,
   doc,
   draft,

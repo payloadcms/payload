@@ -13,9 +13,9 @@ import {
   tagsSlug,
 } from './shared.js'
 
-test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }, () => {
+test.suite('Reparenting hierarchy children on deletion', { config: './config.ts' }, () => {
   for (const { collection, parentField } of hierarchyTestCases) {
-    test(`should move only direct children up for ${collection}`, async ({
+    test(`should reparent only direct children for ${collection}`, async ({
       payload,
     }) => {
       const root = await payload.create({ collection, data: { title: 'Root' } })
@@ -102,7 +102,7 @@ test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }
     })
   }
 
-  test('should move children to root when deleting a root document', async ({ payload }) => {
+  test('should reparent children to root when deleting a root document', async ({ payload }) => {
     const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
     const child = await payload.create({
       collection: pagesSlug,
@@ -119,7 +119,7 @@ test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }
     ).toBeNull()
   })
 
-  test('should move the child up once on trash and leave it in place through restore and permanent deletion', async ({
+  test('should reparent the child once on trash and leave it in place through restore and permanent deletion', async ({
     payload,
   }) => {
     const root = await payload.create({ collection: articlesSlug, data: { title: 'Root' } })
@@ -183,7 +183,7 @@ test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }
   })
 
   for (const contextKey of ['denyPageUpdates', 'denyParentUpdates']) {
-    test(`should move a child up despite ${contextKey}`, async ({ payload }) => {
+    test(`should reparent a child despite ${contextKey}`, async ({ payload }) => {
       const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
       const child = await payload.create({
         collection: pagesSlug,
@@ -203,7 +203,7 @@ test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }
     })
   }
 
-  test('should retain parent delete access before moving children up', async ({ payload }) => {
+  test('should retain parent delete access before reparenting children', async ({ payload }) => {
     const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
     const child = await payload.create({
       collection: pagesSlug,
@@ -307,7 +307,7 @@ test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }
     })
   }
 
-  test('should retain published status when moving a child up without a pending draft', async ({
+  test('should retain published status when reparenting a child without a pending draft', async ({
     payload,
   }) => {
     const parent = await payload.create({
@@ -321,18 +321,18 @@ test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }
 
     await payload.delete({ id: parent.id, collection: pagesSlug })
 
-    const movedChild = await payload.findByID({
+    const reparentedChild = await payload.findByID({
       id: child.id,
       collection: pagesSlug,
       depth: 0,
       draft: true,
     })
 
-    expect(movedChild._status).toBe('published')
-    expect(movedChild.parent).toBeNull()
+    expect(reparentedChild._status).toBe('published')
+    expect(reparentedChild.parent).toBeNull()
   })
 
-  test('should move an incomplete draft child up when its parent is deleted', async ({ payload }) => {
+  test('should reparent an incomplete draft child when its parent is deleted', async ({ payload }) => {
     const parent = await payload.create({
       collection: pagesSlug,
       data: { _status: 'published', title: 'Parent' },
@@ -345,18 +345,18 @@ test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }
 
     await payload.delete({ id: parent.id, collection: pagesSlug })
 
-    const movedChild = await payload.findByID({
+    const reparentedChild = await payload.findByID({
       id: child.id,
       collection: pagesSlug,
       depth: 0,
       draft: true,
     })
-    expect(movedChild.parent).toBeNull()
-    expect(movedChild.title).toBe('')
-    expect(movedChild._status).toBe('draft')
+    expect(reparentedChild.parent).toBeNull()
+    expect(reparentedChild.title).toBe('')
+    expect(reparentedChild._status).toBe('draft')
   })
 
-  test('should roll back earlier child moves when a later hook rejects', async ({
+  test('should roll back earlier child reparenting when a later hook rejects', async ({
     payload,
   }) => {
     const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
@@ -375,7 +375,7 @@ test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }
         id: parent.id,
         collection: pagesSlug,
         context: {
-          childMoveTrace: trace,
+          childReparentTrace: trace,
         },
         overrideAccess: false,
       }),
@@ -411,7 +411,7 @@ test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }
       await expect(
         payload.delete({
           collection: pagesSlug,
-          context: { childMoveTrace: trace },
+          context: { childReparentTrace: trace },
           where: { id: { equals: parent.id } },
         }),
       ).rejects.toThrow(/second child/)
@@ -482,7 +482,7 @@ test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }
     ).toBe(orderedRoots[0].id)
   })
 
-  test('should move a surviving grandchild past both ancestors selected for bulk deletion', async ({
+  test('should reparent a surviving grandchild past both ancestors selected for bulk deletion', async ({
     payload,
   }) => {
     const root = await payload.create({ collection: pagesSlug, data: { title: 'Surviving root' } })
@@ -522,7 +522,7 @@ test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }
     }
   })
 
-  test('should move surviving children past overlapping bulk trash selections', async ({
+  test('should reparent surviving children past overlapping bulk trash selections', async ({
     payload,
   }) => {
     const root = await payload.create({
@@ -707,7 +707,7 @@ test.suite('Moving hierarchy children up on deletion', { config: './config.ts' }
     }
   })
 
-  test('should retain pending draft content when moving a child up at the version limit', async ({
+  test('should retain pending draft content when reparenting a child at the version limit', async ({
     payload,
   }) => {
     const collectionConfig = payload.collections[pagesSlug].config
