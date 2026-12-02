@@ -159,7 +159,7 @@
     "@clack/prompts": "1.2.0",
     "@guidepup/guidepup": "0.36.4",
     "@guidepup/playwright": "0.20.0",
-    "@libsql/client": "0.14.0",
+    "@libsql/client": "0.18.0",
     "@next/bundle-analyzer": "16.4.6",
     "@payloadcms/db-postgres": "workspace:*",
     "@payloadcms/live-preview-react": "workspace:*",
