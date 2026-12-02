@@ -75,6 +75,7 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   shouldManageLocalFiles: boolean
   showHiddenFields: boolean
   unpublishAllLocales?: boolean
+  validateOnlySubmittedFields?: boolean
 } & Pick<Required<SharedLocalAPIOptions>, 'overrideAccess'>
 
 /**
@@ -115,6 +116,7 @@ export const updateDocument = async <
   shouldManageLocalFiles,
   showHiddenFields,
   unpublishAllLocales: unpublishAllLocalesArg,
+  validateOnlySubmittedFields,
 }: SharedUpdateDocumentArgs<TSlug>): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
   const nextFileData =
     collectionConfig.upload && shouldManageLocalFiles && !collectionConfig.upload.fileOperations
@@ -176,6 +178,7 @@ export const updateDocument = async <
   })
   const isRestoringDraftFromTrash = Boolean(originalDoc?.deletedAt) && data?._status !== 'published'
   const shouldLimitValidationToSubmittedFields =
+    validateOnlySubmittedFields ||
     (collectionConfig.trash && (Boolean(data?.deletedAt) || isRestoringDraftFromTrash)) ||
     unpublishAllLocales
   const submittedTopLevelFieldNames = shouldLimitValidationToSubmittedFields

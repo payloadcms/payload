@@ -17,7 +17,7 @@ import { combineQueries } from '../../database/combineQueries.js'
 import { validateQueryPaths } from '../../database/queryValidation/validateQueryPaths.js'
 import { validateSortQuery } from '../../database/queryValidation/validateSortQuery.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
-import { APIError } from '../../errors/index.js'
+import { APIError, NotFound } from '../../errors/index.js'
 import { type CollectionSlug, type FindOptions } from '../../index.js'
 import { copyTempFileForDocument } from '../../uploads/copyTempFileForDocument.js'
 import { createSharedClientUploadDownload } from '../../uploads/createSharedClientUploadDownload.js'
@@ -57,6 +57,7 @@ import {
 import { buildVersionCollectionFields } from '../../versions/buildCollectionFields.js'
 import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
 import { getQueryDraftsSort } from '../../versions/drafts/getQueryDraftsSort.js'
+import { getLatestCollectionVersion } from '../../versions/getLatestCollectionVersion.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
 import { copyDataWithFreshRowIDs } from './utilities/copyDataWithFreshRowIDs.js'
@@ -341,8 +342,9 @@ export const updateOperation = async <
     const sharedClientUploadDownload = createSharedClientUploadDownload()
 
     const processDocument = async (incomingDoc: (typeof docs)[number]) => {
-      let docWithLocales = incomingDoc
-      const { id } = docWithLocales
+      let currentDoc = incomingDoc
+      let docWithLocales = currentDoc
+      const { id } = currentDoc
       let documentTempFilePath: string | undefined
       let documentReq = req
 
@@ -351,6 +353,29 @@ export const updateOperation = async <
         let docShouldCommit = false
         if (req.payload.db.bulkOperationsSingleTransaction) {
           docShouldCommit = await initTransaction(req)
+        }
+
+        // Earlier selected ancestors can reparent this document before its turn to be trashed.
+        if (collectionConfig.hierarchy && isTrashAttempt) {
+          const latestDoc = await getLatestCollectionVersion<DataFromCollectionSlug<TSlug>>({
+            id,
+            config: collectionConfig,
+            payload,
+            query: {
+              collection: collectionConfig.slug,
+              locale: locale!,
+              req,
+              where: { id: { equals: id } },
+            },
+            req,
+          })
+
+          if (!latestDoc) {
+            throw new NotFound(req.t)
+          }
+
+          currentDoc = latestDoc
+          docWithLocales = latestDoc
         }
 
         const documentFile = req.file ? { ...req.file } : undefined
@@ -447,7 +472,7 @@ export const updateOperation = async <
           ? await runCloudFileUpdate({
               id,
               collection: collectionConfig,
-              current: incomingDoc,
+              current: currentDoc,
               data: updateArgs.data,
               files: generatedFileData.files,
               req: documentReq,

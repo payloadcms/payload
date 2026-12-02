@@ -205,6 +205,7 @@ async function saveChildSnapshotWithParent({
     select: undefined!,
     shouldManageLocalFiles: false,
     showHiddenFields: true,
+    validateOnlySubmittedFields: true,
   })
 
   for (const version of previousLatestVersions.docs) {

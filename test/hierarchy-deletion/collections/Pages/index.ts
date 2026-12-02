@@ -70,9 +70,11 @@ export const Pages: CollectionConfig = {
           | undefined
 
         if (originalDoc && trace?.targetIDs.includes(originalDoc.id)) {
-          trace.ids.push(originalDoc.id)
-          if (trace.ids.length === 2) {
-            throw new Error('Promotion hook rejected the second child')
+          if (!trace.ids.includes(originalDoc.id)) {
+            trace.ids.push(originalDoc.id)
+            if (trace.ids.length === 2) {
+              throw new Error('Promotion hook rejected the second child')
+            }
           }
         }
         return data
