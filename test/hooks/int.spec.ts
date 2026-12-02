@@ -540,7 +540,9 @@ test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
       expect(result.afterLoginHook).toStrictEqual(true)
     })
 
-    test('should call afterLogin and pass the main save mode on password reset', async ({ payload }) => {
+    test('should call afterLogin and pass the main save mode on password reset', async ({
+      payload,
+    }) => {
       const draftCalls: (boolean | undefined)[] = []
       const resetUser = await payload.create({
         collection: hooksUsersSlug,

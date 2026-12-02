@@ -4089,7 +4089,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         'global.field.beforeChange',
         'global.field.afterChange',
       ]
-      await cleanupGlobal({ globalSlug: simpleDraftGlobalSlug, mongoTitle: null, payload })
+      await cleanupGlobal({ deleteRecord: true, globalSlug: simpleDraftGlobalSlug, payload })
 
       try {
         await payload.updateGlobal({
@@ -4188,8 +4188,10 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
           stages: stages.filter((stage) => !stage.endsWith('afterChange')),
         })
       } finally {
-        await cleanupGlobal({ globalSlug: simpleDraftGlobalSlug, mongoTitle: null, payload })
+        await cleanupGlobal({ deleteRecord: true, globalSlug: simpleDraftGlobalSlug, payload })
       }
+      const liveGlobalAfterCleanup = await payload.db.findGlobal({ slug: simpleDraftGlobalSlug })
+      expect(Object.keys(liveGlobalAfterCleanup ?? {})).toHaveLength(0)
     })
 
     let globalVersionID: number | string
