@@ -790,6 +790,10 @@ export type AfterErrorHook = (
   args: AfterErrorHookArgs,
 ) => AfterErrorResult | Promise<AfterErrorResult>
 
+export type AfterInitHook = (args: { payload: Payload }) => Promise<void> | void
+
+export type AfterHotReloadHook = (args: { payload: Payload }) => Promise<void> | void
+
 export type WidgetWidth = 'full' | 'large' | 'medium' | 'small' | 'x-large' | 'x-small'
 
 export type Widget = {
@@ -1302,6 +1306,10 @@ export type Config = {
    */
   hooks?: {
     afterError?: AfterErrorHook[]
+    /** Runs in development after the config changed and Payload reloaded it. */
+    afterHotReload?: AfterHotReloadHook[]
+    /** Runs after Payload initializes, right after `onInit`. */
+    afterInit?: AfterInitHook[]
   }
   /** i18n config settings */
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
