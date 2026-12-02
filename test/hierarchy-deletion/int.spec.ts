@@ -15,9 +15,7 @@ import {
 
 test.suite('Reparenting hierarchy children on deletion', { config: './config.ts' }, () => {
   for (const { collection, parentField } of hierarchyTestCases) {
-    test(`should reparent only direct children for ${collection}`, async ({
-      payload,
-    }) => {
+    test(`should reparent only direct children for ${collection}`, async ({ payload }) => {
       const root = await payload.create({ collection, data: { title: 'Root' } })
       const parent = await payload.create({
         collection,
@@ -332,7 +330,9 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
     expect(reparentedChild.parent).toBeNull()
   })
 
-  test('should reparent an incomplete draft child when its parent is deleted', async ({ payload }) => {
+  test('should reparent an incomplete draft child when its parent is deleted', async ({
+    payload,
+  }) => {
     const parent = await payload.create({
       collection: pagesSlug,
       data: { _status: 'published', title: 'Parent' },
@@ -708,9 +708,7 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
   })
 
   for (const contextKey of ['denyCollectionParentTarget', 'denyFieldParentTarget']) {
-    test(`should move published pointers up despite ${contextKey}`, async ({
-      payload,
-    }) => {
+    test(`should move published pointers up despite ${contextKey}`, async ({ payload }) => {
       const grandparent = await payload.create({
         collection: pagesSlug,
         data: { _status: 'published', title: 'Protected destination' },
