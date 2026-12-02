@@ -42,62 +42,40 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
   }
 
   for (const collection of [foldersSlug, tagsSlug]) {
-    test(`should preserve assigned content when deleting a hierarchy item in ${collection}`, async ({
-      payload,
-    }) => {
-      const parent = await payload.create({ collection, data: { title: 'Parent' } })
-      const content = await payload.create({
-        collection: contentSlug,
-        data: {
-          title: 'Assigned content',
-          ...(collection === foldersSlug
-            ? { [folderFieldName]: parent.id }
-            : { [tagFieldName]: [parent.id] }),
-        },
+    for (const operation of ['delete', 'trash'] as const) {
+      const action = operation === 'delete' ? 'deleting' : 'trashing'
+      test(`should preserve assigned content when ${action} a hierarchy item in ${collection}`, async ({
+        payload,
+      }) => {
+        const parent = await payload.create({ collection, data: { title: 'Parent' } })
+        const fieldName = collection === foldersSlug ? folderFieldName : tagFieldName
+        const assignment = collection === foldersSlug ? parent.id : [parent.id]
+        const content = await payload.create({
+          collection: contentSlug,
+          data: { [fieldName]: assignment, title: 'Assigned content' },
+        })
+
+        if (operation === 'delete') {
+          await payload.delete({ id: parent.id, collection })
+        } else {
+          await payload.update({
+            id: parent.id,
+            collection,
+            data: { deletedAt: new Date().toISOString() },
+          })
+        }
+
+        const retainedContent = await payload.findByID({
+          id: content.id,
+          collection: contentSlug,
+          depth: 0,
+        })
+        expect(retainedContent.title).toBe('Assigned content')
+        expect(retainedContent[fieldName]).toEqual(
+          operation === 'trash' ? assignment : collection === foldersSlug ? null : [],
+        )
       })
-
-      await payload.delete({ id: parent.id, collection })
-
-      const retainedContent = await payload.findByID({
-        id: content.id,
-        collection: contentSlug,
-        depth: 0,
-      })
-
-      expect(retainedContent.title).toBe('Assigned content')
-      expect(retainedContent[collection === foldersSlug ? folderFieldName : tagFieldName]).toEqual(
-        collection === foldersSlug ? null : [],
-      )
-    })
-  }
-
-  for (const collection of [foldersSlug, tagsSlug]) {
-    test(`should retain assignments when trashing a hierarchy item in ${collection}`, async ({
-      payload,
-    }) => {
-      const parent = await payload.create({ collection, data: { title: 'Parent' } })
-      const fieldName = collection === foldersSlug ? folderFieldName : tagFieldName
-      const assignment = collection === foldersSlug ? parent.id : [parent.id]
-      const content = await payload.create({
-        collection: contentSlug,
-        data: { [fieldName]: assignment, title: 'Assigned content' },
-      })
-
-      await payload.update({
-        id: parent.id,
-        collection,
-        data: { deletedAt: new Date().toISOString() },
-      })
-
-      const retainedContent = await payload.findByID({
-        id: content.id,
-        collection: contentSlug,
-        depth: 0,
-      })
-
-      expect(retainedContent.title).toBe('Assigned content')
-      expect(retainedContent[fieldName]).toEqual(assignment)
-    })
+    }
   }
 
   test('should reparent children to root when deleting a root document', async ({ payload }) => {
@@ -305,56 +283,36 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
     })
   }
 
-  test('should retain published status when reparenting a child without a pending draft', async ({
-    payload,
-  }) => {
-    const parent = await payload.create({
-      collection: pagesSlug,
-      data: { _status: 'published', title: 'Parent' },
-    })
-    const child = await payload.create({
-      collection: pagesSlug,
-      data: { _status: 'published', parent: parent.id, title: 'Published child' },
-    })
+  for (const { title, status, draft, description } of [
+    { title: 'Published child', status: 'published', draft: false, description: 'published child' },
+    { title: '', status: 'draft', draft: true, description: 'incomplete draft child' },
+  ] as const) {
+    test(`should reparent a ${description} without changing its status or title`, async ({
+      payload,
+    }) => {
+      const parent = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', title: 'Parent' },
+      })
+      const child = await payload.create({
+        collection: pagesSlug,
+        data: { _status: status, parent: parent.id, title },
+        draft,
+      })
 
-    await payload.delete({ id: parent.id, collection: pagesSlug })
+      await payload.delete({ id: parent.id, collection: pagesSlug })
 
-    const reparentedChild = await payload.findByID({
-      id: child.id,
-      collection: pagesSlug,
-      depth: 0,
-      draft: true,
+      const reparentedChild = await payload.findByID({
+        id: child.id,
+        collection: pagesSlug,
+        depth: 0,
+        draft: true,
+      })
+      expect(reparentedChild.parent).toBeNull()
+      expect(reparentedChild.title).toBe(title)
+      expect(reparentedChild._status).toBe(status)
     })
-
-    expect(reparentedChild._status).toBe('published')
-    expect(reparentedChild.parent).toBeNull()
-  })
-
-  test('should reparent an incomplete draft child when its parent is deleted', async ({
-    payload,
-  }) => {
-    const parent = await payload.create({
-      collection: pagesSlug,
-      data: { _status: 'published', title: 'Parent' },
-    })
-    const child = await payload.create({
-      collection: pagesSlug,
-      data: { parent: parent.id, title: '' },
-      draft: true,
-    })
-
-    await payload.delete({ id: parent.id, collection: pagesSlug })
-
-    const reparentedChild = await payload.findByID({
-      id: child.id,
-      collection: pagesSlug,
-      depth: 0,
-      draft: true,
-    })
-    expect(reparentedChild.parent).toBeNull()
-    expect(reparentedChild.title).toBe('')
-    expect(reparentedChild._status).toBe('draft')
-  })
+  }
 
   test('should roll back earlier child reparenting when a later hook rejects', async ({
     payload,
@@ -589,37 +547,23 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
       draft: true,
       data: { title: 'Draft English' },
     })
-    const storedBefore = await payload.findByID({
-      collection: localizedPagesSlug,
-      id: child.id,
-      locale: 'all',
-      depth: 0,
-    })
-    const draftBefore = await payload.findByID({
-      collection: localizedPagesSlug,
-      id: child.id,
-      locale: 'all',
-      depth: 0,
-      draft: true,
-    })
+    const findChild = ({ draft }: { draft: boolean }) =>
+      payload.findByID({
+        collection: localizedPagesSlug,
+        id: child.id,
+        locale: 'all',
+        depth: 0,
+        draft,
+      })
+    const storedBefore = await findChild({ draft: false })
+    const draftBefore = await findChild({ draft: true })
 
     await expect(payload.delete({ collection: localizedPagesSlug, id: parent.id })).rejects.toThrow(
       'localized draft status',
     )
 
-    const stored = await payload.findByID({
-      collection: localizedPagesSlug,
-      id: child.id,
-      locale: 'all',
-      depth: 0,
-    })
-    const draft = await payload.findByID({
-      collection: localizedPagesSlug,
-      id: child.id,
-      locale: 'all',
-      depth: 0,
-      draft: true,
-    })
+    const stored = await findChild({ draft: false })
+    const draft = await findChild({ draft: true })
     expect(stored).toMatchObject({
       parent: parent.id,
       title: storedBefore.title,
