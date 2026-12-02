@@ -10,7 +10,6 @@ import {
 
 type Args = {
   collection?: SanitizedCollectionConfig
-  createdVersionID: number | string
   global?: SanitizedGlobalConfig
   id?: number | string
   max: number
@@ -21,7 +20,6 @@ type Args = {
 export const enforceMaxVersions = async ({
   id,
   collection,
-  createdVersionID,
   global: globalConfig,
   max,
   payload,
@@ -66,8 +64,6 @@ export const enforceMaxVersions = async ({
 
     if (oldestAllowedDoc?.updatedAt) {
       const deleteQuery: Where = {
-        // Versions can share a timestamp, so the cutoff must never delete the one just saved.
-        id: { not_equals: createdVersionID },
         updatedAt: {
           less_than_equal: oldestAllowedDoc.updatedAt,
         },
