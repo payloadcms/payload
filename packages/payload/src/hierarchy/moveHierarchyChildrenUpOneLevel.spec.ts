@@ -4,11 +4,11 @@ import type { PayloadRequest } from '../types/index.js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { updateDocument } from '../collections/operations/utilities/update.js'
-import { promoteHierarchyChildren } from './promoteHierarchyChildren.js'
+import { moveHierarchyChildrenUpOneLevel } from './moveHierarchyChildrenUpOneLevel.js'
 
 vi.mock('../collections/operations/utilities/update.js', () => ({ updateDocument: vi.fn() }))
 
-describe('hierarchy structural promotion', () => {
+describe('moving hierarchy children up one level', () => {
   it('should retain native request headers while isolating the structural locale', async () => {
     const find = vi.fn(async ({ req }: { req: PayloadRequest }) => {
       expect(req.headers.get('x-test')).toBe('preserved')
@@ -24,7 +24,7 @@ describe('hierarchy structural promotion', () => {
       },
     ) as unknown as PayloadRequest
 
-    await promoteHierarchyChildren({
+    await moveHierarchyChildrenUpOneLevel({
       id: 0,
       collection: { slug: 'pages', versions: false } as SanitizedCollectionConfig,
       parentFieldName: 'parent',
@@ -43,7 +43,7 @@ describe('hierarchy structural promotion', () => {
     } as unknown as PayloadRequest
 
     await expect(
-      promoteHierarchyChildren({
+      moveHierarchyChildrenUpOneLevel({
         id: 0,
         collection: {
           slug: 'pages',
@@ -64,7 +64,7 @@ describe('hierarchy structural promotion', () => {
       payload: { db: { find, queryDrafts: find } },
     } as unknown as PayloadRequest
 
-    const ids = await promoteHierarchyChildren({
+    const ids = await moveHierarchyChildrenUpOneLevel({
       id: 0,
       collection: {
         slug: 'pages',
@@ -125,7 +125,7 @@ describe('hierarchy structural promotion', () => {
       return {} as never
     })
 
-    await promoteHierarchyChildren({
+    await moveHierarchyChildrenUpOneLevel({
       id: 'parent',
       collection: { slug: 'pages', versions: { drafts: true } } as SanitizedCollectionConfig,
       parentFieldName: 'parent',

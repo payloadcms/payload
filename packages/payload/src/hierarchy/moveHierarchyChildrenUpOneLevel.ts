@@ -12,7 +12,7 @@ import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersi
 
 type HierarchyDocument = JsonObject & TypeWithID
 
-export async function promoteHierarchyChildren({
+export async function moveHierarchyChildrenUpOneLevel({
   id: removedDocumentID,
   collection,
   parentFieldName,
@@ -117,12 +117,12 @@ export async function promoteHierarchyChildren({
 
     const storedSnapshot = deepCopyObjectSimple(storedChild)
     const latestSnapshot = deepCopyObjectSimple(latestChild)
-    const storedChildNeedsReparenting =
+    const shouldMoveStoredChildUp =
       storedSnapshot[parentFieldName] != null &&
       String(storedSnapshot[parentFieldName]) === String(removedDocumentID)
     const hasPendingDraft = latestSnapshot._status === 'draft'
 
-    if (storedChildNeedsReparenting) {
+    if (shouldMoveStoredChildUp) {
       await saveChildSnapshotWithParent({
         collection,
         doc: storedSnapshot,
@@ -134,17 +134,17 @@ export async function promoteHierarchyChildren({
     }
 
     if (hasPendingDraft) {
-      const draftChildNeedsReparenting =
+      const shouldMoveDraftChildUp =
         latestSnapshot[parentFieldName] != null &&
         String(latestSnapshot[parentFieldName]) === String(removedDocumentID)
 
-      if (storedChildNeedsReparenting || draftChildNeedsReparenting) {
+      if (shouldMoveStoredChildUp || shouldMoveDraftChildUp) {
         await saveChildSnapshotWithParent({
           collection,
           doc: latestSnapshot,
           draft: true,
           parentFieldName,
-          parentID: draftChildNeedsReparenting
+          parentID: shouldMoveDraftChildUp
             ? (latestParent?.[parentFieldName] ?? null)
             : (latestSnapshot[parentFieldName] ?? null),
           req: allLocalesReq,
