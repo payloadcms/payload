@@ -1,5 +1,12 @@
 import path from 'path'
-import { _internal_jobSystemGlobals, _internal_resetJobSystemGlobals, type Payload } from 'payload'
+import {
+  _internal_jobSystemGlobals,
+  _internal_resetJobSystemGlobals,
+  commitTransaction,
+  createLocalReq,
+  initTransaction,
+  type Payload,
+} from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -7,6 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
+import { isMongoose } from '../__helpers/shared/isMongoose.js'
 import { devUser } from '../credentials.js'
 import { clearAndSeedEverything } from './seed.js'
 import { timeFreeze, timeTravel, waitUntilAutorunIsDone, withoutAutoRun } from './utilities.js'
@@ -394,6 +402,33 @@ describe('Queues - scheduling, without automatic scheduling handling', () => {
       )
     }
   })
+
+  // MongoDB aborts a transaction on a write conflict instead of waiting on a row lock
+  it.skipIf(isMongoose())(
+    'should not hang when handleSchedules runs in a transaction while another call writes stats',
+    async () => {
+      for (let round = 0; round < 5; round++) {
+        const req = await createLocalReq({}, payload)
+
+        await initTransaction(req)
+
+        await withoutAutoRun(() =>
+          Promise.all([
+            payload.jobs
+              .handleSchedules({ allQueues: true, req })
+              .then(() => commitTransaction(req)),
+            payload.jobs.handleSchedules({ queue: 'default' }),
+            payload.jobs.handleSchedules({ queue: 'autorunSecond' }),
+          ]),
+        )
+      }
+
+      const jobStats = await payload.findGlobal({ slug: 'payload-jobs-stats' })
+
+      expect(jobStats.stats?.scheduledRuns?.queues?.default?.tasks?.EverySecondMax2).toBeDefined()
+    },
+    30000,
+  )
 
   it('should not auto-schedule through automatic crons if scheduler set to manual', async () => {
     // Autorun runs every second - so should definitely be done if we wait 2 seconds

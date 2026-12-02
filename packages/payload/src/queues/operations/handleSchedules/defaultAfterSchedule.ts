@@ -17,12 +17,18 @@ const pendingStatsWrites = new WeakMap<object, Promise<void>>()
  * Records when a schedule was last considered, in the `payload-jobs-stats` global.
  *
  * Queues tick independently (for example one `autoRun` entry per queue), so several ticks can
- * finish at the same moment. The global is re-read right before writing, and writes are
- * serialized, so each tick changes only its own queue's task or workflow and never puts back
+ * finish at the same moment. The global is re-read right before writing, and writes outside a
+ * transaction are serialized, so each tick changes only its own queue's task or workflow and never puts back
  * another queue's older `lastScheduledRun`. Writing the `jobStats` snapshot the tick read at its
  * start would do exactly that, and the other queue's schedule would then run again.
  */
 export const defaultAfterSchedule: AfterScheduleFn = async ({ queueable, req }) => {
+  // A write in the caller's transaction holds the row lock until the caller commits. Waiting on
+  // another call's write from inside it could deadlock with that write, so it isn't chained.
+  if (req.transactionID) {
+    return writeLastScheduledRun({ queueable, req })
+  }
+
   const previousWrite = pendingStatsWrites.get(req.payload) ?? Promise.resolve()
 
   const write = previousWrite.then(() => writeLastScheduledRun({ queueable, req }))
