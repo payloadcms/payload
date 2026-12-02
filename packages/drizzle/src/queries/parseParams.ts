@@ -296,7 +296,8 @@ export function parseParams({
                       })
                       .join(',')})`
                   } else {
-                    formattedValue = `'${operatorKeys[operator].wildcard}${escapeSQLValue(val)}${operatorKeys[operator].wildcard}'`
+                    const escapedValue = `${escapeSQLValue(val)}`
+                    formattedValue = `'${operatorKeys[operator].wildcard}${operator === 'contains' ? escapedValue.replaceAll('_', '!_') : escapedValue}${operatorKeys[operator].wildcard}'`
                   }
                   if (operator === 'exists') {
                     formattedValue = ''
@@ -308,7 +309,7 @@ export function parseParams({
                     jsonQuerySelector = `COALESCE(${table[columnName].name}${jsonQuery}, '')`
                   }
 
-                  const rawSQLQuery = `${jsonQuerySelector} ${operatorKeys[operator].operator} ${formattedValue}`
+                  const rawSQLQuery = `${jsonQuerySelector} ${operatorKeys[operator].operator} ${formattedValue}${operator === 'contains' ? " ESCAPE '!'" : ''}`
 
                   constraints.push(sql.raw(rawSQLQuery))
 

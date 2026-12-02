@@ -3513,6 +3513,131 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
       expect(result.children.totalDocs).toBe(2)
     })
 
+    test('should match literal substrings in polymorphic JSON contains filters', async ({
+      payload,
+    }) => {
+      const { allowedChild, parent, restrictedChild } =
+        await createConstrainedJoinDocuments(payload)
+
+      await payload.update({
+        id: allowedChild.id,
+        collection: accessJoinArticlesSlug,
+        data: { settings: { approved: true, title: 'JSON._json_only' } },
+        overrideAccess: true,
+      })
+      await payload.update({
+        id: restrictedChild.id,
+        collection: accessJoinNotesSlug,
+        data: { settings: { approved: false, title: 'JSONXonly' } },
+        overrideAccess: true,
+      })
+
+      for (const searchText of ['json.', 'json_']) {
+        const result = await payload.findByID({
+          id: parent.id,
+          collection: accessJoinParentsSlug,
+          depth: 1,
+          joins: {
+            children: {
+              count: true,
+              where: { 'settings.title': { contains: searchText } },
+            },
+          },
+          overrideAccess: true,
+        })
+        const resultKeys = result.children.docs.map(
+          ({ relationTo, value }) => `${relationTo}:${value.id}`,
+        )
+
+        expect(resultKeys).toEqual([`${accessJoinArticlesSlug}:${allowedChild.id}`])
+        expect(result.children.totalDocs).toBe(1)
+      }
+    })
+
+    test('should treat underscores literally in ordinary JSON contains filters', async ({
+      payload,
+    }) => {
+      const literalMatch = await payload.create({
+        collection: accessJoinArticlesSlug,
+        data: { settings: { title: 'JSON_only' } },
+        overrideAccess: true,
+      })
+      await payload.create({
+        collection: accessJoinArticlesSlug,
+        data: { settings: { title: 'JSONXonly' } },
+        overrideAccess: true,
+      })
+
+      const { docs } = await payload.find({
+        collection: accessJoinArticlesSlug,
+        where: { 'settings.title': { contains: 'json_' } },
+        overrideAccess: true,
+      })
+
+      expect(docs.map(({ id }) => id)).toEqual([literalMatch.id])
+    })
+
+    test('should match exists false when the JSON column is null', async ({ payload }) => {
+      const { allowedChild, parent } = await createConstrainedJoinDocuments(payload)
+
+      await payload.update({
+        id: allowedChild.id,
+        collection: accessJoinArticlesSlug,
+        data: { settings: null },
+        overrideAccess: true,
+      })
+
+      const result = await payload.findByID({
+        id: parent.id,
+        collection: accessJoinParentsSlug,
+        depth: 1,
+        joins: {
+          children: {
+            count: true,
+            where: { 'settings.approved': { exists: false } },
+          },
+        },
+        overrideAccess: true,
+      })
+      const resultKeys = result.children.docs.map(
+        ({ relationTo, value }) => `${relationTo}:${value.id}`,
+      )
+
+      expect(resultKeys).toContain(`${accessJoinArticlesSlug}:${allowedChild.id}`)
+    })
+
+    test('should filter an indexed JSON array sub-path in polymorphic joins', async ({
+      payload,
+    }) => {
+      const { allowedChild, parent } = await createConstrainedJoinDocuments(payload)
+
+      await payload.update({
+        id: allowedChild.id,
+        collection: accessJoinArticlesSlug,
+        data: { settings: { items: [{ approved: false }, { approved: true }] } },
+        overrideAccess: true,
+      })
+
+      const result = await payload.findByID({
+        id: parent.id,
+        collection: accessJoinParentsSlug,
+        depth: 1,
+        joins: {
+          children: {
+            count: true,
+            where: { 'settings.items.1.approved': { equals: true } },
+          },
+        },
+        overrideAccess: true,
+      })
+      const resultKeys = result.children.docs.map(
+        ({ relationTo, value }) => `${relationTo}:${value.id}`,
+      )
+
+      expect(resultKeys).toEqual([`${accessJoinArticlesSlug}:${allowedChild.id}`])
+      expect(result.children.totalDocs).toBe(1)
+    })
+
     test('should apply an exists constraint on a JSON sub-path', async ({ payload }) => {
       const { parent, partialTagChild } = await createConstrainedJoinDocuments(payload)
 

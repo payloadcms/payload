@@ -6,7 +6,7 @@ import { SAFE_STRING_REGEX } from '../../utilities/escapeSQLValue.js'
 import { parseJSONPathSegment } from '../../utilities/parseJSONPathSegment.js'
 
 const operatorMap: Record<string, string> = {
-  contains: '~',
+  contains: 'like_regex',
   equals: '==',
   in: 'in',
   like: 'like_regex',
@@ -41,14 +41,18 @@ const sanitizeValue = (value: unknown, operator?: string): string => {
 
 export const createJSONQuery = ({ column, operator, pathSegments, value }: CreateJSONQueryArgs) => {
   const columnName = typeof column === 'object' ? column.name : column
-  const jsonPaths = pathSegments
-    .slice(1)
-    .map((key) => {
-      return `${parseJSONPathSegment(key).value}[*]`
-    })
-    .join('.')
+  const segments = pathSegments.slice(1).map(parseJSONPathSegment)
+  const jsonPath = segments
+    .map((segment, index) => {
+      if (segment.type === 'arrayIndex') {
+        return `[${segment.value}]`
+      }
 
-  const fullPath = pathSegments.length === 1 ? '$[*]' : `$.${jsonPaths}`
+      return `.${segment.value}${segments[index + 1]?.type === 'arrayIndex' ? '' : '[*]'}`
+    })
+    .join('')
+
+  const fullPath = pathSegments.length === 1 ? '$[*]' : `$${jsonPath}`
 
   let sql = ''
 
@@ -59,13 +63,15 @@ export const createJSONQuery = ({ column, operator, pathSegments, value }: Creat
     })
     sql = `${sql})`
   } else if (operator === 'exists') {
-    sql = `${value === false ? 'NOT ' : ''}jsonb_path_exists(${columnName}, '${fullPath}')`
+    const pathExists = `jsonb_path_exists(${columnName}, '${fullPath}')`
+    sql = value === false ? `(${columnName} IS NULL OR NOT ${pathExists})` : pathExists
   } else if (['not_like'].includes(operator)) {
     const mappedOperator = operatorMap[operator]
 
     sql = `NOT jsonb_path_exists(${columnName}, '${fullPath} ? (@ ${mappedOperator.substring(1)} ${sanitizeValue(value, operator)})')`
   } else {
-    sql = `jsonb_path_exists(${columnName}, '${fullPath} ? (@ ${operatorMap[operator]} ${sanitizeValue(value, operator)})')`
+    const flags = operator === 'contains' ? ' flag "iq"' : ''
+    sql = `jsonb_path_exists(${columnName}, '${fullPath} ? (@ ${operatorMap[operator]} ${sanitizeValue(value, operator)}${flags})')`
   }
 
   return sql

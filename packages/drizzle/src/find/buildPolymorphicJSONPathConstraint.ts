@@ -113,11 +113,12 @@ export const buildPolymorphicJSONPathConstraint = ({
   } else if (operator === 'equals' && typeof queryValue !== 'string') {
     formattedValue = String(queryValue)
   } else {
-    formattedValue = `'${wildcard}${escapeSQLValue(queryValue)}${wildcard}'`
+    const escapedValue = `${escapeSQLValue(queryValue)}`
+    formattedValue = `'${wildcard}${operator === 'contains' ? escapedValue.replaceAll('_', '!_') : escapedValue}${wildcard}'`
   }
 
   return sql.raw(
-    `"${jsonColumnName}"${getJSONTraversal({ adapter, path, pathSegments })} ${sqliteOperator} ${formattedValue}`,
+    `"${jsonColumnName}"${getJSONTraversal({ adapter, path, pathSegments })} ${sqliteOperator} ${formattedValue}${operator === 'contains' ? " ESCAPE '!'" : ''}`,
   )
 }
 
