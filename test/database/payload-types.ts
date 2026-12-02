@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_79C13C71".
+ * via the `definition` "LexicalNodes_8FF504BA".
  */
-export type LexicalNodes_79C13C71 =
+export type LexicalNodes_8FF504BA =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_79C13C71>
+  | SerializedParagraphNode<LexicalNodes_8FF504BA>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_79C13C71>
+  | SerializedHeadingNode<LexicalNodes_8FF504BA>
   | {
       type: 'upload';
       /**
@@ -80,12 +80,14 @@ export type LexicalNodes_79C13C71 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_79C13C71>
-  | SerializedListNode<LexicalNodes_79C13C71>
-  | SerializedListItemNode<LexicalNodes_79C13C71>
-  | SerializedAutoLinkNode<LexicalNodes_79C13C71, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_79C13C71, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_8FF504BA>
+  | SerializedListNode<LexicalNodes_8FF504BA>
+  | SerializedListItemNode<LexicalNodes_8FF504BA>
+  | SerializedAutoLinkNode<LexicalNodes_8FF504BA, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_8FF504BA, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
+      | 'row-id-storage'
+      | 'versioned-row-id-storage'
       | 'write-input'
       | 'noTimeStamps'
       | 'categories'
@@ -141,6 +143,8 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    'row-id-storage': RowIdStorage;
+    'versioned-row-id-storage': VersionedRowIdStorage;
     'write-input': WriteInput;
     noTimeStamps: NoTimeStamp;
     categories: Category;
@@ -184,6 +188,8 @@ export interface Config {
     };
   };
   collectionsSelect: {
+    'row-id-storage': RowIdStorageSelect<false> | RowIdStorageSelect<true>;
+    'versioned-row-id-storage': VersionedRowIdStorageSelect<false> | VersionedRowIdStorageSelect<true>;
     'write-input': WriteInputSelect<false> | WriteInputSelect<true>;
     noTimeStamps: NoTimeStampsSelect<false> | NoTimeStampsSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
@@ -226,6 +232,8 @@ export interface Config {
   };
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'es' | 'uk') | ('en' | 'es' | 'uk')[];
   globals: {
+    'row-id-storage-global': RowIdStorageGlobal;
+    'versioned-row-id-global': VersionedRowIdGlobal;
     header: Header;
     global: Global;
     'global-2': Global2;
@@ -233,6 +241,8 @@ export interface Config {
     'virtual-relation-global': VirtualRelationGlobal;
   };
   globalsSelect: {
+    'row-id-storage-global': RowIdStorageGlobalSelect<false> | RowIdStorageGlobalSelect<true>;
+    'versioned-row-id-global': VersionedRowIdGlobalSelect<false> | VersionedRowIdGlobalSelect<true>;
     header: HeaderSelect<false> | HeaderSelect<true>;
     global: GlobalSelect<false> | GlobalSelect<true>;
     'global-2': Global2Select<false> | Global2Select<true>;
@@ -272,12 +282,23 @@ export interface UserAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "write-input".
+ * via the `definition` "row-id-storage".
  */
-export interface WriteInput {
+export interface RowIdStorage {
   id: string;
-  title?: string | null;
+  items?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   layout?: Content[] | null;
+  numericItems?:
+    | {
+        id?: number | null;
+        label?: string | null;
+      }[]
+    | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -294,17 +315,7 @@ export interface WriteInput {
  * via the `definition` "Content".
  */
 export interface Content {
-  items?:
-    | {
-        settings?: {
-          label?: string | null;
-        };
-        translations?: {
-          label?: string | null;
-        };
-        id?: string | null;
-      }[]
-    | null;
+  label?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'content';
@@ -349,6 +360,77 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "versioned-row-id-storage".
+ */
+export interface VersionedRowIdStorage {
+  id: string;
+  items?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  layout?: Content[] | null;
+  numericItems?:
+    | {
+        id?: number | null;
+        label?: string | null;
+      }[]
+    | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "write-input".
+ */
+export interface WriteInput {
+  id: string;
+  title?: string | null;
+  layout?: Content_BA5BDDA1[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Multiple blocks resolve to the `Content` interface with different fields, so a content hash is appended to keep the generated types stable and unambiguous. Set a unique `interfaceName` on the block to choose the name yourself. See https://payloadcms.com/docs/typescript/generating-types#block-interface-name-collisions
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "Content_BA5BDDA1".
+ */
+export interface Content_BA5BDDA1 {
+  items?:
+    | {
+        settings?: {
+          label?: string | null;
+        };
+        translations?: {
+          label?: string | null;
+        };
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'content';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -697,7 +779,7 @@ export interface DefaultValue {
 export interface RelationA {
   id: string;
   title?: string | null;
-  richText?: LexicalRichText<LexicalNodes_79C13C71> | null;
+  richText?: LexicalRichText<LexicalNodes_8FF504BA> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -717,7 +799,7 @@ export interface RelationB {
   id: string;
   title?: string | null;
   relationship?: (string | null) | RelationA;
-  richText?: LexicalRichText<LexicalNodes_79C13C71> | null;
+  richText?: LexicalRichText<LexicalNodes_8FF504BA> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -785,6 +867,10 @@ export interface CustomSchema {
   text?: string | null;
   localizedText?: string | null;
   relationship?: (string | RelationA)[] | null;
+  localizedRelationship?: (string | RelationA)[] | null;
+  localizedTexts?: string[] | null;
+  localizedNumbers?: number[] | null;
+  localizedSelect?: ('a' | 'b' | 'c')[] | null;
   select?: ('a' | 'b' | 'c')[] | null;
   radio?: ('a' | 'b' | 'c') | null;
   array?:
@@ -1268,6 +1354,14 @@ export interface PayloadLockedDocument {
   id: string;
   document?:
     | ({
+        relationTo: 'row-id-storage';
+        value: string | RowIdStorage;
+      } | null)
+    | ({
+        relationTo: 'versioned-row-id-storage';
+        value: string | VersionedRowIdStorage;
+      } | null)
+    | ({
         relationTo: 'write-input';
         value: string | WriteInput;
       } | null)
@@ -1454,6 +1548,72 @@ export interface PayloadLlmInstruction {
   } | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "row-id-storage_select".
+ */
+export interface RowIdStorageSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  layout?:
+    | T
+    | {
+        content?:
+          | T
+          | {
+              label?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  numericItems?:
+    | T
+    | {
+        id?: T;
+        label?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "versioned-row-id-storage_select".
+ */
+export interface VersionedRowIdStorageSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  layout?:
+    | T
+    | {
+        content?:
+          | T
+          | {
+              label?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  numericItems?:
+    | T
+    | {
+        id?: T;
+        label?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1821,6 +1981,10 @@ export interface CustomSchemaSelect<T extends boolean = true> {
   text?: T;
   localizedText?: T;
   relationship?: T;
+  localizedRelationship?: T;
+  localizedTexts?: T;
+  localizedNumbers?: T;
+  localizedSelect?: T;
   select?: T;
   radio?: T;
   array?:
@@ -2243,6 +2407,66 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "row-id-storage-global".
+ */
+export interface RowIdStorageGlobal {
+  id: string;
+  items?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  layout?: Content[] | null;
+  numericItems?:
+    | {
+        id?: number | null;
+        label?: string | null;
+      }[]
+    | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "versioned-row-id-global".
+ */
+export interface VersionedRowIdGlobal {
+  id: string;
+  items?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  layout?: Content[] | null;
+  numericItems?:
+    | {
+        id?: number | null;
+        label?: string | null;
+      }[]
+    | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "header".
  */
 export interface Header {
@@ -2357,6 +2581,74 @@ export interface VirtualRelationGlobal {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "row-id-storage-global_select".
+ */
+export interface RowIdStorageGlobalSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  layout?:
+    | T
+    | {
+        content?:
+          | T
+          | {
+              label?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  numericItems?:
+    | T
+    | {
+        id?: T;
+        label?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "versioned-row-id-global_select".
+ */
+export interface VersionedRowIdGlobalSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  layout?:
+    | T
+    | {
+        content?:
+          | T
+          | {
+              label?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  numericItems?:
+    | T
+    | {
+        id?: T;
+        label?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "header_select".
  */
 export interface HeaderSelect<T extends boolean = true> {
@@ -2467,6 +2759,8 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection:
+      | 'row-id-storage'
+      | 'versioned-row-id-storage'
       | 'write-input'
       | 'noTimeStamps'
       | 'categories'
@@ -2521,6 +2815,8 @@ export interface ActivityWidget {
   data?: {
     excludedCollections?:
       | (
+          | 'row-id-storage'
+          | 'versioned-row-id-storage'
           | 'write-input'
           | 'noTimeStamps'
           | 'categories'

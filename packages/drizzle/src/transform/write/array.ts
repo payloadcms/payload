@@ -1,5 +1,6 @@
 import type { FlattenedArrayField } from 'payload'
 
+import { APIError } from 'payload'
 import { fieldShouldBeLocalized } from 'payload/shared'
 
 import type { DrizzleAdapter } from '../../types.js'
@@ -36,6 +37,7 @@ type Args = {
   selects: {
     [tableName: string]: Record<string, unknown>[]
   }
+  selectsToDelete: RowToInsert['selectsToDelete']
   texts: Record<string, unknown>[]
   textsToDelete: TextToDelete[]
   /**
@@ -62,6 +64,7 @@ export const transformArray = ({
   relationships,
   relationshipsToDelete,
   selects,
+  selectsToDelete,
   texts,
   textsToDelete,
   withinArrayOrBlockLocale,
@@ -87,6 +90,9 @@ export const transformArray = ({
       // So move the ID to a uuid field for storage
       // and allow the database to generate a serial id automatically
       if (hasUUID) {
+        if (arrayRow.id === null || arrayRow.id === undefined) {
+          throw new APIError('Array and block rows require a public ID.', 400)
+        }
         newRow.row._uuid = arrayRow.id
         delete arrayRow.id
       }
@@ -129,6 +135,7 @@ export const transformArray = ({
         relationshipsToDelete,
         row: newRow.row,
         selects,
+        selectsToDelete,
         texts,
         textsToDelete,
         withinArrayOrBlockLocale,

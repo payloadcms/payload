@@ -1,6 +1,6 @@
 import type { Client } from '@libsql/client'
 import type { SQL } from 'drizzle-orm'
-import type { Field, FlattenedJoinField, Where } from 'payload'
+import type { Field, FlattenedJoinField, PayloadRequest, Where } from 'payload'
 
 import { createClient } from '@libsql/client'
 import { getTableName, like, notLike } from 'drizzle-orm'
@@ -8,7 +8,7 @@ import { drizzle } from 'drizzle-orm/libsql'
 import { drizzle as pgDrizzle } from 'drizzle-orm/node-postgres'
 import { alias, integer as pgInteger, pgSchema, serial } from 'drizzle-orm/pg-core'
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { flattenAllFields } from 'payload'
+import { branchChangesCollectionSlug, flattenAllFields, resolveBranch } from 'payload'
 import toSnakeCase from 'to-snake-case'
 import { afterAll, describe, expect, it } from 'vitest'
 
@@ -23,6 +23,8 @@ const parentsTable = sqliteTable('join_parents', {
 })
 
 const articlesTable = sqliteTable('join_articles', {
+  _branch: text('_branch'),
+  _branchDocID: integer('_branch_doc_id'),
   id: integer('id').primaryKey(),
   createdAt: text('created_at'),
   details_rank: integer('details_rank'),
@@ -40,6 +42,8 @@ const articleVersionsTable = sqliteTable('join_article_versions', {
 })
 
 const notesTable = sqliteTable('join_notes', {
+  _branch: text('_branch'),
+  _branchDocID: integer('_branch_doc_id'),
   id: integer('id').primaryKey(),
   parent: integer('parent_id'),
   title: text('title'),
@@ -53,9 +57,25 @@ const tableWithoutParent = sqliteTable('join_without_parent', {
   id: integer('id').primaryKey(),
 })
 
+const branchChangesTable = sqliteTable('payload_branch_changes', {
+  baseVersionID: text('base_version_i_d'),
+  baseVersionUpdatedAt: text('base_version_updated_at'),
+  branch: text('branch'),
+  collectionSlug: text('collection_slug'),
+  documentID: text('document_i_d'),
+  operation: text('operation'),
+})
+
 const client: Client = createClient({ url: 'file::memory:' })
 const db = drizzle(client, {
-  schema: { articlesTable, notesTable, parentsTable, tableWithoutID, tableWithoutParent },
+  schema: {
+    articlesTable,
+    branchChangesTable,
+    notesTable,
+    parentsTable,
+    tableWithoutID,
+    tableWithoutParent,
+  },
 })
 
 type CollectionFixture = {
@@ -73,6 +93,9 @@ const createAdapter = (fixtures: Record<string, CollectionFixture>): DrizzleAdap
   const tables: Record<string, GenericTable> = {
     [getTableName(parentsTable)]: parentsTable,
   }
+  const branchChangesTableName = getTableName(branchChangesTable)
+  tableNameMap.set(toSnakeCase(branchChangesCollectionSlug), branchChangesTableName)
+  tables[branchChangesTableName] = branchChangesTable
 
   for (const [slug, fixture] of Object.entries(fixtures)) {
     const tableName = getTableName(fixture.table)
@@ -152,6 +175,7 @@ const buildQuery = ({
   limit = 0,
   page,
   path = '',
+  req,
   shouldCount = false,
   sort,
   where,
@@ -162,6 +186,7 @@ const buildQuery = ({
   limit?: number
   page?: number
   path?: string
+  req?: Partial<PayloadRequest>
   shouldCount?: boolean
   sort?: string | string[]
   where?: Where
@@ -174,6 +199,7 @@ const buildQuery = ({
     limit,
     page,
     path,
+    req,
     shouldCount,
     sort,
     where,
@@ -339,6 +365,54 @@ describe('buildPolymorphicJoinQuery', () => {
     expect(query.params.filter((value) => value === 'available')).toHaveLength(2)
     expect(query.params).toContain('articles')
     expect(query.params).toContain('notes')
+  })
+
+  it('scopes every target to the active branch and returns canonical IDs', () => {
+    const branchFields: Field[] = [
+      { name: '_branch', type: 'text' },
+      { name: '_branchDocID', relationTo: 'articles', type: 'relationship' },
+    ]
+    const branchAdapter = createAdapter({
+      articles: {
+        fields: [
+          ...branchFields,
+          { name: 'parent', relationTo: 'join-parents', type: 'relationship' },
+        ],
+        table: articlesTable,
+      },
+      notes: {
+        fields: [
+          ...branchFields.map((field) =>
+            field.name === '_branchDocID' ? ({ ...field, relationTo: 'notes' } as Field) : field,
+          ),
+          { name: 'parent', relationTo: 'join-parents', type: 'relationship' },
+        ],
+        table: notesTable,
+      },
+    })
+    const req = {
+      branch: 'campaign',
+      context: {},
+      payload: {
+        config: {
+          branching: {
+            branchableCollections: new Set(['articles', 'notes']),
+            enabled: true,
+          },
+        },
+      },
+    } as unknown as PayloadRequest
+
+    resolveBranch({ req: req })
+
+    const query = renderQuery(buildQuery({ adapter: branchAdapter, req }))
+
+    expect(query.sql.match(/"_branch" = \?/g)).toHaveLength(4)
+    expect(query.sql).not.toContain('_branch_op')
+    expect(
+      query.sql.match(/COALESCE\((?:"[^"]+"\.)?"_branch_doc_id", (?:"[^"]+"\.)?"id"\) as "id"/g),
+    ).toHaveLength(2)
+    expect(query.params.filter((value) => value === 'campaign')).toHaveLength(6)
   })
 
   it('adds a correlated count only when requested', () => {

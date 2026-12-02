@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import type { RichTextAdapter } from '../../../admin/RichText.js'
 import type { SanitizedCollectionConfig, TypeWithID } from '../../../collections/config/types.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
@@ -10,12 +12,14 @@ import type {
 } from '../../../types/index.js'
 import type { Block, Field, TabAsField } from '../../config/types.js'
 
+import { Forbidden } from '../../../errors/Forbidden.js'
 import { MissingEditorProp, ValidationError } from '../../../errors/index.js'
 import { fieldAffectsData, tabHasName, valueIsValueWithRelation } from '../../config/types.js'
 import { getFieldPaths } from '../../getFieldPaths.js'
 import { getExistingRowDoc } from '../beforeChange/getExistingRowDoc.js'
 import { getFallbackValue } from './getFallbackValue.js'
 import { stripNullRows } from './stripNullRows.js'
+import { throwOnFieldAccessDeniedContextKey } from './throwOnAccessDenied.js'
 import { traverseFields } from './traverseFields.js'
 
 type Args<T> = {
@@ -49,6 +53,7 @@ type Args<T> = {
    */
   siblingDoc: JsonObject
   siblingFields?: (Field | TabAsField)[]
+  skipAccessControl?: boolean
 }
 
 // This function is responsible for the following actions, in order:
@@ -80,6 +85,7 @@ export const promise = async <T>({
   siblingData,
   siblingDoc,
   siblingFields,
+  skipAccessControl,
 }: Args<T>): Promise<void> => {
   const { indexPath, path, schemaPath } = getFieldPaths({
     field,
@@ -97,6 +103,8 @@ export const promise = async <T>({
     path === '_status' && docForHooks ? (docForHooks as JsonObject) : siblingDoc
 
   if (fieldAffectsData(field)) {
+    const hasSubmittedValue = Object.prototype.hasOwnProperty.call(siblingData, field.name!)
+
     if (field.name === 'id') {
       if (field.type === 'number' && typeof siblingData[field.name] === 'string') {
         const value = siblingData[field.name] as string
@@ -332,7 +340,7 @@ export const promise = async <T>({
     let accessResult = true
 
     // Execute access control
-    if (field.access && field.access[operation]) {
+    if (!skipAccessControl && field.access && field.access[operation]) {
       accessResult = overrideAccess
         ? true
         : await field.access[operation](
@@ -358,6 +366,19 @@ export const promise = async <T>({
           )
 
       if (!accessResult) {
+        const isChangedValue = !isDeepStrictEqual(
+          siblingData[field.name!],
+          policySiblingDoc[field.name!],
+        )
+
+        if (
+          req.context?.[throwOnFieldAccessDeniedContextKey] === true &&
+          hasSubmittedValue &&
+          (operation === 'create' || isChangedValue)
+        ) {
+          throw new Forbidden(req.t)
+        }
+
         delete siblingData[field.name!]
       }
     }
@@ -411,6 +432,7 @@ export const promise = async <T>({
               req,
               siblingData: row,
               siblingDoc: getExistingRowDoc(row, siblingDoc[field.name]),
+              skipAccessControl,
             }),
           )
         })
@@ -487,6 +509,7 @@ export const promise = async <T>({
                 req,
                 siblingData: row,
                 siblingDoc: rowSiblingDoc,
+                skipAccessControl,
               }),
             )
           }
@@ -519,6 +542,7 @@ export const promise = async <T>({
         req,
         siblingData,
         siblingDoc,
+        skipAccessControl,
       })
 
       break
@@ -562,6 +586,7 @@ export const promise = async <T>({
         req,
         siblingData: groupSiblingData,
         siblingDoc: groupSiblingDoc,
+        skipAccessControl,
       })
 
       break
@@ -649,6 +674,7 @@ export const promise = async <T>({
         req,
         siblingData: tabSiblingData,
         siblingDoc: tabSiblingDoc,
+        skipAccessControl,
       })
 
       break
@@ -674,6 +700,7 @@ export const promise = async <T>({
         req,
         siblingData,
         siblingDoc,
+        skipAccessControl,
       })
 
       break

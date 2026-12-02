@@ -132,6 +132,7 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
             depth: 0,
             joins: { [HIERARCHY_CONTENTS_FIELD]: false },
             overrideAccess: false,
+            req,
             user,
           })
 
@@ -178,6 +179,7 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
       ...(initialSelectedFilters.length > 0 && { filterByCollections: initialSelectedFilters }),
       ...(treeLimit !== undefined && { limit: treeLimit }),
       payload,
+      req,
       selectedNodeId,
       selectedNodeParentId,
       user: req.user,

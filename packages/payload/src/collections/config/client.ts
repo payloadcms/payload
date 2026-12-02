@@ -39,6 +39,7 @@ export type ServerOnlyUploadProperties = keyof Pick<
   SanitizedCollectionConfig['upload'],
   | 'admin'
   | 'adminThumbnail'
+  | 'deleteFiles'
   | 'externalFileHeaderFilter'
   | 'fileOperations'
   | 'handlers'
@@ -104,6 +105,7 @@ const serverOnlyCollectionProperties: Partial<ServerOnlyCollectionProperties>[] 
 const serverOnlyUploadProperties: Partial<ServerOnlyUploadProperties>[] = [
   'admin',
   'adminThumbnail',
+  'deleteFiles',
   'externalFileHeaderFilter',
   'fileOperations',
   'handlers',

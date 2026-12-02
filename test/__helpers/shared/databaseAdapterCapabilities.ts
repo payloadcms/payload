@@ -19,3 +19,5 @@ export const databaseAdapterSupportsGeospatialQueries = ({
 }: {
   adapter: string
 }): boolean => !adaptersWithoutGeospatialQueries.has(adapter)
+export const isPostgresDatabaseAdapter = ({ adapter }: { adapter: string }): boolean =>
+  adapter === 'supabase' || adapter.startsWith('postgres') || adapter.startsWith('vercel-postgres')

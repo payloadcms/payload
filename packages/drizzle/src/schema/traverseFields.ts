@@ -47,6 +47,7 @@ type Args = {
   fields: FlattenedField[]
   forceLocalized?: boolean
   indexes: Record<string, RawIndex>
+  isBranchable: boolean
   localesColumns: Record<string, RawColumn>
   localesIndexes: Record<string, RawIndex>
   newTableName: string
@@ -88,6 +89,7 @@ export const traverseFields = ({
   fields,
   forceLocalized,
   indexes,
+  isBranchable,
   localesColumns,
   localesIndexes,
   newTableName,
@@ -273,7 +275,8 @@ export const traverseFields = ({
           disableNotNull: disableNotNullFromHere,
           disableRelsTableUnique: true,
           disableUnique,
-          fields: disableUnique ? idToUUID(field.flattenedFields) : field.flattenedFields,
+          fields: idToUUID(field.flattenedFields),
+          isBranchable,
           parentIsLocalized: parentIsLocalized || field.localized,
           rootRelationships: relationships,
           rootRelationsToBuild,
@@ -533,7 +536,8 @@ export const traverseFields = ({
               disableNotNull: disableNotNullFromHere,
               disableRelsTableUnique: true,
               disableUnique,
-              fields: disableUnique ? idToUUID(block.flattenedFields) : block.flattenedFields,
+              fields: idToUUID(block.flattenedFields),
+              isBranchable,
               parentIsLocalized: parentIsLocalized || field.localized,
               rootRelationships: relationships,
               rootRelationsToBuild,
@@ -705,6 +709,7 @@ export const traverseFields = ({
           fields: field.flattenedFields,
           forceLocalized: isFieldLocalized || Boolean(forceLocalized),
           indexes,
+          isBranchable,
           localesColumns,
           localesIndexes,
           newTableName: `${parentTableName}_${columnName}`,

@@ -18,6 +18,7 @@ import type {
 
 import { useEffectEvent } from '../../../hooks/useEffectEvent.js'
 import { useAuth } from '../../../providers/Auth/index.js'
+import { useBranchParam } from '../../../providers/Branch/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { Spinner } from '../../Spinner/index.js'
@@ -63,6 +64,8 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
     : hierarchyCollectionSlug
   const canCreate = Boolean(permissions?.collections?.[hierarchyCollectionSlug]?.create)
 
+  const branch = useBranchParam()
+
   const [columns, setColumns] = useState<ColumnState[]>([])
   const [expandedPath, setExpandedPath] = useState<(number | string)[]>([])
   const containerRef = useRef<HTMLDivElement>(null)
@@ -91,6 +94,7 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
 
       const queryString = qs.stringify(
         {
+          branch,
           joins: { [HIERARCHY_CONTENTS_FIELD]: false },
           limit: treeLimit,
           page,
@@ -138,6 +142,7 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
       }
     },
     [
+      branch,
       api,
       baseFilter,
       hierarchyConfig,

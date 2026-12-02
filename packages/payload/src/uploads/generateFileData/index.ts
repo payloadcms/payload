@@ -7,6 +7,7 @@ import type { ExternalUploadSource } from '../sanitizeUploadData.js'
 import type { FileData, FileToSave } from '../types.js'
 
 import { MissingFile } from '../../errors/index.js'
+import { UploadFilenameError } from '../../errors/UploadFilenameError.js'
 import { deepCopyObject } from '../../utilities/deepCopyObject.js'
 import { deepFreeze } from '../../utilities/deepFreeze.js'
 import { fetchFullClientUpload as downloadFullClientUpload } from '../getFileFromUploadInstructions.js'
@@ -349,6 +350,9 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
       transformed,
     })
   } catch (err) {
+    if (err instanceof UploadFilenameError) {
+      throw err
+    }
     throw toFileUploadError({ err, req })
   }
 
