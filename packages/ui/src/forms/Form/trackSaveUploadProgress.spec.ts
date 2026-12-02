@@ -1,47 +1,40 @@
 import type { TFunction } from '@payloadcms/translations'
 
-import { toast } from 'sonner'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { SaveUploadProgress } from '../../providers/DocumentInfo/types.js'
 
-import { createProgressToast } from '../../providers/UploadSessions/browser.js'
 import { abandonSaveUploadProgress, trackSaveUploadProgress } from './trackSaveUploadProgress.js'
 
 const t = ((key: string, vars?: Record<string, unknown>) =>
   `${key} ${JSON.stringify(vars ?? {})}`) as unknown as TFunction
 
-const toastID = 'save-upload-progress-test'
-
-const getToastTitle = () => toast.getToasts().find(({ id }) => id === toastID)?.title
+const createToast = () => ({ id: 'save-upload-progress-test', show: vi.fn() })
 
 describe('trackSaveUploadProgress', () => {
-  afterEach(() => {
-    toast.dismiss(toastID)
-  })
-
   it('should start uploading with nothing sent and keep the toast until bytes are reported', () => {
     const onChange = vi.fn()
+    const progressToast = createToast()
 
-    toast.loading('Submitting…', { id: toastID })
     trackSaveUploadProgress({
       fileName: 'video.mp4',
       onChange,
-      progressToast: createProgressToast({ id: toastID }),
+      progressToast,
       t,
       totalBytes: 100,
     })
 
     expect(onChange).toHaveBeenCalledWith({ loadedBytes: 0, status: 'uploading', totalBytes: 100 })
-    expect(getToastTitle()).toBe('Submitting…')
+    expect(progressToast.show).not.toHaveBeenCalled()
   })
 
   it('should update state and toast only when the whole percent changes', () => {
     const onChange = vi.fn()
+    const progressToast = createToast()
     const upload = trackSaveUploadProgress({
       fileName: 'video.mp4',
       onChange,
-      progressToast: createProgressToast({ id: toastID }),
+      progressToast,
       t,
       totalBytes: 1000,
     })
@@ -52,22 +45,29 @@ describe('trackSaveUploadProgress', () => {
     upload.report({ loadedBytes: 200, totalBytes: 1000 })
 
     expect(onChange.mock.calls.map(([progress]) => progress.loadedBytes)).toEqual([100, 200])
-    expect(getToastTitle()).toBe(
-      'upload:uploadingFileProgress {"filename":"video.mp4","percent":20}',
-    )
+    expect(progressToast.show).toHaveBeenCalledTimes(2)
+    // Screen readers get the file name, not each percent.
+    expect(progressToast.show).toHaveBeenLastCalledWith({
+      announcement: 'upload:uploadingFile {"filename":"video.mp4"}',
+      message: 'upload:uploadingFileProgress {"filename":"video.mp4","percent":20}',
+    })
   })
 
   it('should show processing once every byte is sent', () => {
+    const progressToast = createToast()
     const upload = trackSaveUploadProgress({
       fileName: 'video.mp4',
-      progressToast: createProgressToast({ id: toastID }),
+      progressToast,
       t,
       totalBytes: 10,
     })
 
     upload.report({ loadedBytes: 10, totalBytes: 10 })
 
-    expect(getToastTitle()).toBe('upload:processingAndSavingFile {"filename":"video.mp4"}')
+    expect(progressToast.show).toHaveBeenLastCalledWith({
+      announcement: undefined,
+      message: 'upload:processingAndSavingFile {"filename":"video.mp4"}',
+    })
   })
 
   it('should settle once, keeping the bytes sent when the save fails', () => {

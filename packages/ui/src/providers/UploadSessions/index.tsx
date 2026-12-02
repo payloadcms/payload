@@ -255,7 +255,9 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         return
       }
 
-      progress?.show(t('upload:processingAndSavingFile', { filename: session.file.filename }))
+      progress?.show({
+        message: t('upload:processingAndSavingFile', { filename: session.file.filename }),
+      })
 
       try {
         const { doc } = await completeUploadSession({ id: session.id, ...requestArgs })
@@ -349,12 +351,14 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         resumeUploadSession({
           file,
           onProgress: (transfer) =>
-            progress.show(
-              t('upload:uploadingFileProgress', {
+            progress.show({
+              // Screen readers get the file name once, not every percent.
+              announcement: t('upload:uploadingFile', { filename: file.name }),
+              message: t('upload:uploadingFileProgress', {
                 filename: file.name,
                 percent: getUploadPercent({ progress: transfer }),
               }),
-            ),
+            }),
           retries: collectionConfig.upload.transfer?.retries,
           session: createdSession,
           signal: controller.signal,
@@ -387,7 +391,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         },
         () => {},
       )
-      progress.show(t('upload:uploadingFile', { filename: file.name }))
+      progress.show({ message: t('upload:uploadingFile', { filename: file.name }) })
 
       uploadedFile.then(
         async () => {

@@ -500,7 +500,9 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
               total,
             })
 
-          batchToast.show(`${position} · ${getUploadProgressMessage({ fileName, t })}`)
+          batchToast.show({
+            message: `${position} · ${getUploadProgressMessage({ fileName, t }).message}`,
+          })
 
           // A form without a file gets a tracker too, so `finally` reports its outcome like any other.
           fileUpload = trackSaveUploadProgress({

@@ -56,7 +56,12 @@ export const trackSaveUploadProgress = ({
       lastPercent = percent
       lastProgress = progress
       emit({ ...progress, status: 'uploading' })
-      progressToast?.show(formatMessage(getUploadProgressMessage({ fileName, progress, t })))
+      const { announcement, message } = getUploadProgressMessage({ fileName, progress, t })
+
+      progressToast?.show({
+        announcement: announcement === undefined ? undefined : formatMessage(announcement),
+        message: formatMessage(message),
+      })
     },
     /** Ends the upload state. A failed save keeps the bytes sent so far. */
     settle: ({ isSuccessful }: { isSuccessful: boolean }) => {

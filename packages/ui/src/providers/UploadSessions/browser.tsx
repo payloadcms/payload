@@ -11,12 +11,22 @@ export const getUploadPercent = ({ progress }: { progress: UploadTransferProgres
     : 100
 
 /**
+ * A progress toast's text, and the text screen readers get instead. Leaving the percentage out of
+ * `announcement` keeps a screen reader from announcing every percent of every file.
+ */
+export type UploadProgressMessage = {
+  /** Read by screen readers instead of `message`. Defaults to `message`. */
+  announcement?: string
+  message: string
+}
+
+/**
  * The text of the upload progress toast. Draft presentation until the upload progress design is
  * final: replace this and `createProgressToast` to change how progress looks.
  *
  * Without progress, e.g. from a client upload handler that does not report it, only the file name
  * shows. Once every byte is sent the server is still processing and saving, so that is shown
- * instead of 100%.
+ * instead of 100%. Screen readers get the file name without the percentage.
  */
 export const getUploadProgressMessage = ({
   fileName,
@@ -26,44 +36,61 @@ export const getUploadProgressMessage = ({
   fileName: string
   progress?: UploadTransferProgress
   t: TFunction
-}): string => {
+}): UploadProgressMessage => {
   if (!progress) {
-    return t('upload:uploadingFile', { filename: fileName })
+    return { message: t('upload:uploadingFile', { filename: fileName }) }
   }
 
   if (progress.loadedBytes >= progress.totalBytes) {
-    return t('upload:processingAndSavingFile', { filename: fileName })
+    return { message: t('upload:processingAndSavingFile', { filename: fileName }) }
   }
 
-  return t('upload:uploadingFileProgress', {
-    filename: fileName,
-    percent: getUploadPercent({ progress }),
-  })
+  return {
+    announcement: t('upload:uploadingFile', { filename: fileName }),
+    message: t('upload:uploadingFileProgress', {
+      filename: fileName,
+      percent: getUploadPercent({ progress }),
+    }),
+  }
 }
 
 /**
  * An auto-updating progress toast. Sonner can't close a loading toast, so it shows no close button
  * until the upload's result replaces it under the same `id`.
  *
+ * The visible text is hidden from screen readers, which read `announcement` instead. Both are
+ * always rendered, so a screen reader announces only a change to `announcement`, not one to the
+ * visible text alone.
+ *
  * Sonner merges an update into the toast with the same id, so the actions and description of a
  * recovery offer it replaces are cleared explicitly.
  */
 export const createProgressToast = <ID extends number | string>({ id }: { id: ID }) => {
   // Progress can be reported many times a second; the toast only redraws when its text changes.
-  let shownMessage: string | undefined
+  let shown: Required<UploadProgressMessage> | undefined
 
   return {
     id,
-    show: (message: string) => {
-      if (message !== shownMessage) {
-        shownMessage = message
-        toast.loading(message, {
+    show: ({ announcement, message }: UploadProgressMessage) => {
+      const next = { announcement: announcement ?? message, message }
+
+      if (next.message === shown?.message && next.announcement === shown.announcement) {
+        return
+      }
+
+      shown = next
+      toast.loading(
+        <>
+          <span aria-hidden="true">{next.message}</span>
+          <span className="sr-only">{next.announcement}</span>
+        </>,
+        {
           id,
           action: undefined,
           cancel: undefined,
           description: undefined,
-        })
-      }
+        },
+      )
     },
   }
 }
