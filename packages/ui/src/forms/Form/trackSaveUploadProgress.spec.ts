@@ -3,7 +3,7 @@ import type { TFunction } from '@payloadcms/translations'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { UploadProgress } from '../../providers/DocumentInfo/types.js'
+import type { SaveUploadProgress } from '../../providers/DocumentInfo/types.js'
 
 import { createProgressToast } from '../../providers/UploadSessions/browser.js'
 import { abandonSaveUploadProgress, trackSaveUploadProgress } from './trackSaveUploadProgress.js'
@@ -71,7 +71,7 @@ describe('trackSaveUploadProgress', () => {
   })
 
   it('should settle once, keeping the bytes sent when the save fails', () => {
-    const states: UploadProgress[] = []
+    const states: SaveUploadProgress[] = []
     const upload = trackSaveUploadProgress({
       fileName: 'video.mp4',
       onChange: (progress) => states.push(progress),
@@ -130,14 +130,14 @@ describe('trackSaveUploadProgress', () => {
 describe('abandonSaveUploadProgress', () => {
   /** Holds `uploadProgress` like `useState`, so updates can depend on the current value. */
   const createProgressState = () => {
-    let current: undefined | UploadProgress
+    let current: undefined | SaveUploadProgress
 
     return {
       get: () => current,
       set: (
         update:
-          | ((value: undefined | UploadProgress) => undefined | UploadProgress)
-          | UploadProgress,
+          | ((value: undefined | SaveUploadProgress) => undefined | SaveUploadProgress)
+          | SaveUploadProgress,
       ) => {
         current = typeof update === 'function' ? update(current) : update
       },

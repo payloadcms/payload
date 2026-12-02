@@ -18,7 +18,7 @@ import React from 'react'
 import { toast } from 'sonner'
 import { v4 as uuidv4 } from 'uuid'
 
-import type { UploadProgress } from '../../../providers/DocumentInfo/types.js'
+import type { SaveUploadProgress } from '../../../providers/DocumentInfo/types.js'
 import type { State } from './reducer.js'
 
 import { fieldReducer } from '../../../forms/Form/fieldReducer.js'
@@ -493,7 +493,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
           const fileValue = form.formState?.file?.value
           const fileName = fileValue instanceof File ? fileValue.name : ''
           const position = t('upload:bulkUploadPosition', { current: i + 1, total })
-          const showCurrent = (progress: UploadProgress) =>
+          const showCurrent = (progress: SaveUploadProgress) =>
             setUploadProgress({
               completed,
               current: { ...progress, fileName, formID: form.formID, index: i + 1 },

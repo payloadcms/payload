@@ -348,11 +348,11 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       const uploadedFile = session.then((createdSession) =>
         resumeUploadSession({
           file,
-          onProgress: ({ loaded, total }) =>
+          onProgress: (transfer) =>
             progress.show(
               t('upload:uploadingFileProgress', {
                 filename: file.name,
-                percent: getUploadPercent({ progress: { loadedBytes: loaded, totalBytes: total } }),
+                percent: getUploadPercent({ progress: transfer }),
               }),
             ),
           retries: collectionConfig.upload.transfer?.retries,

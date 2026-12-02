@@ -65,9 +65,7 @@ export const UploadHandlersProvider = ({ children }) => {
           collectionSlug,
           docPrefix,
           file,
-          onProgress: onProgress
-            ? ({ loaded, total }) => onProgress({ loadedBytes: loaded, totalBytes: total })
-            : undefined,
+          onProgress,
           onSession: (session) => sessionIDsByFile.current.set(file, session.id),
           retries: collectionConfig.upload.transfer?.retries,
           reusableSessionID: sessionIDsByFile.current.get(file),

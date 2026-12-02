@@ -21,7 +21,7 @@ import type { GetDocPermissions } from './useGetDocPermissions.js'
  * `uploading` and all bytes are sent.
  * @experimental
  */
-export type UploadProgress = {
+export type SaveUploadProgress = {
   status: 'failed' | 'success' | 'uploading'
 } & UploadTransferProgress
 
@@ -99,7 +99,7 @@ export type DocumentInfoContext = {
   setMostRecentVersionIsAutosaved: React.Dispatch<React.SetStateAction<boolean>>
   setUnpublishedVersionCount: React.Dispatch<React.SetStateAction<number>>
   /** @internal Set by Payload while a save uploads a file. */
-  setUploadProgress?: React.Dispatch<React.SetStateAction<undefined | UploadProgress>>
+  setUploadProgress?: React.Dispatch<React.SetStateAction<SaveUploadProgress | undefined>>
   setUploadStatus?: (status: 'failed' | 'idle' | 'uploading') => void
   unlockDocument: (docID: number | string, slug: string) => Promise<void>
   unpublishedVersionCount: number
@@ -108,7 +108,7 @@ export type DocumentInfoContext = {
    * Progress of the file upload in the current save. Undefined until a save uploads a file.
    * @experimental
    */
-  uploadProgress?: UploadProgress
+  uploadProgress?: SaveUploadProgress
   /** `uploading` while a save uploads a file. */
   uploadStatus?: 'failed' | 'idle' | 'uploading'
   versionCount: number

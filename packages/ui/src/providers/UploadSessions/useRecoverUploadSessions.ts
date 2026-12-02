@@ -100,11 +100,11 @@ export const useRecoverUploadSessions = ({
 
         resumeUploadSession({
           file,
-          onProgress: ({ loaded, total }) =>
+          onProgress: (transfer) =>
             progress.show(
               t('upload:uploadingFileProgress', {
                 filename: file.name,
-                percent: getUploadPercent({ progress: { loadedBytes: loaded, totalBytes: total } }),
+                percent: getUploadPercent({ progress: transfer }),
               }),
             ),
           retries: getEntityConfig({ collectionSlug: session.collectionSlug })?.upload?.transfer

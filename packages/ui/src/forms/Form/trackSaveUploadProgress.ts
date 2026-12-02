@@ -2,7 +2,7 @@
 import type { TFunction } from '@payloadcms/translations'
 import type { UploadTransferProgress } from 'payload'
 
-import type { UploadProgress } from '../../providers/DocumentInfo/types.js'
+import type { SaveUploadProgress } from '../../providers/DocumentInfo/types.js'
 import type { createProgressToast } from '../../providers/UploadSessions/browser.js'
 
 import {
@@ -27,7 +27,7 @@ export const trackSaveUploadProgress = ({
   fileName: string
   /** Adds context to the toast text, e.g. the file's position in a bulk upload. */
   formatMessage?: (message: string) => string
-  onChange?: (progress: UploadProgress) => void
+  onChange?: (progress: SaveUploadProgress) => void
   /** The toast that shows progress. Without it, only `onChange` is called. */
   progressToast?: ReturnType<typeof createProgressToast>
   t: TFunction
@@ -36,8 +36,8 @@ export const trackSaveUploadProgress = ({
   let lastProgress: UploadTransferProgress = { loadedBytes: 0, totalBytes }
   let lastPercent: number | undefined
   let isSettled = false
-  let lastReported: undefined | UploadProgress
-  const emit = (progress: UploadProgress) => {
+  let lastReported: SaveUploadProgress | undefined
+  const emit = (progress: SaveUploadProgress) => {
     lastReported = progress
     onChange?.(progress)
   }
@@ -78,7 +78,7 @@ export const trackSaveUploadProgress = ({
      * @returns The last reported state if the save was still running, so the caller can clear it
      * unless a newer save has reported since.
      */
-    stop: (): undefined | UploadProgress => {
+    stop: (): SaveUploadProgress | undefined => {
       if (isSettled) {
         return undefined
       }
@@ -100,7 +100,7 @@ export const abandonSaveUploadProgress = ({
   upload,
 }: {
   setUploadProgress?: (
-    update: (current: undefined | UploadProgress) => undefined | UploadProgress,
+    update: (current: SaveUploadProgress | undefined) => SaveUploadProgress | undefined,
   ) => void
   upload?: ReturnType<typeof trackSaveUploadProgress>
 }): void => {
