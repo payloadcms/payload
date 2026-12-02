@@ -2,12 +2,18 @@ import fs from 'fs'
 import fse from 'fs-extra'
 import globby from 'globby'
 import * as os from 'node:os'
+import { fileURLToPath } from 'node:url'
 import path from 'path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vitest } from 'vitest'
 import type { CliArgs, DbType, ProjectExample, ProjectTemplate } from '../types.js'
 
 import { createProject, updatePackageJSONDependencies } from './create-project.js'
 import { getValidTemplates } from './templates.js'
+
+const templatesDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../../templates',
+)
 
 describe('createProject', () => {
   let projectDir: string
@@ -184,6 +190,31 @@ describe('createProject', () => {
           expect(content).toContain('postgresAdapter')
         }
       })
+
+      it.each(['with-cloudflare-d1', 'with-cloudflare-d1-tanstack'])(
+        'keeps the database config of %s',
+        async (templateName) => {
+          const template = templates.find((t) => t.name === templateName)
+
+          expect(template?.dbType).toBe('d1-sqlite')
+
+          await createProject({
+            cliArgs: { ...args, '--db': undefined, '--local-template': templateName } as CliArgs,
+            dbDetails: { type: 'd1-sqlite' },
+            packageManager,
+            projectDir,
+            projectName: 'cloudflare-project',
+            template: template as ProjectTemplate,
+          })
+
+          const configPath = path.join('src', 'payload.config.ts')
+
+          expect(fse.readFileSync(path.resolve(projectDir, configPath), 'utf-8')).toBe(
+            fse.readFileSync(path.resolve(templatesDir, templateName, configPath), 'utf-8'),
+          )
+        },
+        90_000,
+      )
     })
 
     describe('updates package.json', () => {
