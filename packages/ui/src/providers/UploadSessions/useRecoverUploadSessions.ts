@@ -13,7 +13,7 @@ import {
 } from '../../utilities/uploadWithSession.js'
 import { useConfig } from '../Config/index.js'
 import { useTranslation } from '../Translation/index.js'
-import { createProgressToast, pickFile } from './browser.js'
+import { createProgressToast, getUploadPercent, pickFile } from './browser.js'
 import { findSessionsHeldByOtherTabs } from './otherTabs.js'
 
 /**
@@ -96,11 +96,11 @@ export const useRecoverUploadSessions = ({
 
         resumeUploadSession({
           file,
-          onProgress: ({ loaded, total }) =>
+          onProgress: (transfer) =>
             progress.show(
               t('upload:uploadingFileProgress', {
                 filename: file.name,
-                percent: Math.floor((loaded / total) * 100),
+                percent: getUploadPercent({ progress: transfer }),
               }),
             ),
           retries: getEntityConfig({ collectionSlug: session.collectionSlug })?.upload?.transfer
