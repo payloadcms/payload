@@ -34,7 +34,10 @@ export function cloneValidationRequest({
   const payloadRequest: Partial<PayloadRequest> = request
   const fetchRequest: Request | undefined =
     typeof Request !== 'undefined' && request instanceof Request ? request : undefined
-  const canCloneFetchRequest = fetchRequest && !fetchRequest.bodyUsed
+  // Parsed requests already carry validation data. Reading lazy Fetch body state after
+  // a streaming response starts can attempt to reconstruct a consumed request body.
+  const canCloneFetchRequest =
+    fetchRequest && payloadRequest.data === undefined && !fetchRequest.bodyUsed
   let clonedRequest: Record<string, unknown>
 
   if (canCloneFetchRequest) {
