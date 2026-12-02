@@ -99,6 +99,8 @@ The following arguments are provided to the `afterError` Hook:
 
 The `afterInit` Hook runs once Payload has initialized, right after [`onInit`](../configuration/overview). Unlike `onInit`, it is an array, so plugins can add their own hooks without wrapping the existing ones.
 
+Like `onInit`, it is skipped when Payload is initialized with `disableOnInit: true`. The migration and `generate:db-schema` commands do this, so `afterInit` does not run for them.
+
 ```ts
 import { buildConfig } from 'payload'
 
