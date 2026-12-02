@@ -650,20 +650,37 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
 
       const successCount = Math.max(0, currentForms.length - remainingForms.length)
       const errorCount = currentForms.length - successCount
-      const label = getTranslation(collectionConfig?.labels?.plural, i18n)
+      const getLabel = ({ count }: { count: number }) =>
+        getTranslation(
+          count === 1 ? collectionConfig?.labels?.singular : collectionConfig?.labels?.plural,
+          i18n,
+        )
       const resultToastID = batchToast.id
 
       if (errorCount === 0) {
-        toast.success(t('upload:bulkUploadSucceeded', { count: successCount, label }), {
-          id: resultToastID,
-        })
+        toast.success(
+          t('upload:bulkUploadSucceeded', {
+            count: successCount,
+            label: getLabel({ count: successCount }),
+          }),
+          { id: resultToastID },
+        )
       } else if (successCount === 0) {
-        toast.error(t('upload:bulkUploadFailed', { count: errorCount, label }), {
-          id: resultToastID,
-        })
+        toast.error(
+          t('upload:bulkUploadFailed', {
+            count: errorCount,
+            label: getLabel({ count: errorCount }),
+          }),
+          { id: resultToastID },
+        )
       } else {
+        // The label counts `total`, which is at least 2 when some files failed and some did not.
         toast.warning(
-          t('upload:bulkUploadPartiallySucceeded', { count: successCount, label, total }),
+          t('upload:bulkUploadPartiallySucceeded', {
+            count: successCount,
+            label: getLabel({ count: total }),
+            total,
+          }),
           { id: resultToastID },
         )
       }

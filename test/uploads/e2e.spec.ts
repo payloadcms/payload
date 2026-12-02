@@ -2094,8 +2094,9 @@ describe('Uploads', () => {
 
       await saveButton.click()
 
+      // One file takes the singular label.
       await expect(
-        page.locator('.payload-toast-container .toast-success:has-text("Uploaded 1 ")'),
+        page.locator('.payload-toast-container .toast-success:has-text("Uploaded 1 Uploads 2.")'),
       ).toBeVisible()
       await closeAllToasts(page)
 
