@@ -522,7 +522,7 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
         .ancestor,
     ).toBe(root.id)
   })
-  test('should reject localized publication status without changing existing content', async ({
+  test('should reject localized parent deletion without changing content but allow leaf deletion', async ({
     payload,
   }) => {
     const parent = await payload.create({
@@ -577,6 +577,9 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
     expect((await payload.findByID({ collection: localizedPagesSlug, id: parent.id })).id).toBe(
       parent.id,
     )
+
+    await payload.delete({ collection: localizedPagesSlug, id: child.id })
+    await expect(findChild({ draft: false })).rejects.toThrow()
   })
 
   test('should retain one latest draft version when structural writes share a timestamp', async ({
