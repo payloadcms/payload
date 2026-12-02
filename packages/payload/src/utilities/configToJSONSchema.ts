@@ -471,6 +471,7 @@ export function fieldsToJSONSchema({
         }
 
         let fieldSchema: JSONSchema4
+        let shouldWrapRichTextSchema = false
 
         switch (field.type) {
           case 'array': {
@@ -657,17 +658,26 @@ export function fieldsToJSONSchema({
           }
 
           case 'json': {
-            fieldSchema = field.jsonSchema?.schema || {
-              ...baseFieldSchema,
-              type: ['object', 'array', 'string', 'number', 'boolean', 'null'],
-            }
+            const jsonFieldSchema = field.jsonSchema?.schema
 
-            if (field.interfaceName && field.jsonSchema?.schema) {
-              fieldSchema = {
-                $ref: `#/$defs/${registerNamedInterface(field.interfaceName, fieldSchema)}`,
+            if (jsonFieldSchema && field.interfaceName) {
+              const reference = {
+                $ref: `#/$defs/${registerNamedInterface(field.interfaceName, jsonFieldSchema)}`,
               }
-            }
 
+              fieldSchema = reference
+            } else {
+              fieldSchema = jsonFieldSchema
+                ? isRequired ||
+                  variant !== 'input' ||
+                  schemaIncludesNull({ schema: jsonFieldSchema })
+                  ? jsonFieldSchema
+                  : { anyOf: [jsonFieldSchema, { type: 'null' }] }
+                : {
+                    ...baseFieldSchema,
+                    type: ['object', 'array', 'string', 'number', 'boolean', 'null'],
+                  }
+            }
             break
           }
 
@@ -823,7 +833,7 @@ export function fieldsToJSONSchema({
               throw new Error('Attempted to access unsanitized rich text editor.')
             }
             if (field.editor.jsonSchema) {
-              fieldSchema = {
+              const richTextSchema = {
                 ...baseFieldSchema,
                 ...field.editor.jsonSchema({
                   collectionIDFieldTypes,
@@ -836,6 +846,8 @@ export function fieldsToJSONSchema({
                   variant,
                 }),
               }
+              fieldSchema = richTextSchema
+              shouldWrapRichTextSchema = !isRequired && variant === 'input'
             } else {
               // Maintain backwards compatibility with existing rich text editors
               fieldSchema = {
@@ -951,6 +963,10 @@ export function fieldsToJSONSchema({
           for (const schema of field.jsonSchema) {
             fieldSchema = schema({ jsonSchema: fieldSchema!, variant })
           }
+        }
+
+        if (shouldWrapRichTextSchema && !schemaIncludesNull({ schema: fieldSchema! })) {
+          fieldSchema = { anyOf: [fieldSchema!, { type: 'null' }] }
         }
 
         if (fieldSchema! && fieldAffectsData(field)) {
@@ -1728,3 +1744,9 @@ export function configToJSONSchema(
 
   return { jsonSchema, typeStringDefinitions }
 }
+
+/** Avoid duplicate null unions in editor-provided and custom JSON schemas. */
+const schemaIncludesNull = ({ schema }: { schema: JSONSchema4 }): boolean =>
+  schema.type === 'null' ||
+  (Array.isArray(schema.type) && schema.type.includes('null')) ||
+  (schema.anyOf ?? schema.oneOf ?? []).some((schema) => schemaIncludesNull({ schema }))
