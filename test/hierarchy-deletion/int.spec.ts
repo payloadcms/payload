@@ -706,6 +706,54 @@ test.suite('Hierarchy child reparenting', { config: './config.ts' }, () => {
       vi.useRealTimers()
     }
   })
+
+  test('should retain pending draft content when promotion reaches the version limit', async ({
+    payload,
+  }) => {
+    const collectionConfig = payload.collections[pagesSlug].config
+    const previousVersions = collectionConfig.versions!
+    collectionConfig.versions = { ...previousVersions, maxPerDoc: 1 }
+
+    try {
+      const parent = await payload.create({
+        collection: pagesSlug,
+        data: { title: 'Parent', _status: 'published' },
+      })
+      const child = await payload.create({
+        collection: pagesSlug,
+        data: { title: 'Published title', parent: parent.id, _status: 'published' },
+      })
+      await payload.update({
+        collection: pagesSlug,
+        id: child.id,
+        draft: true,
+        data: { title: 'Pending draft title' },
+      })
+
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(Date.now() + 1000))
+
+      await payload.delete({ collection: pagesSlug, id: parent.id })
+
+      const draft = await payload.findByID({ collection: pagesSlug, id: child.id, draft: true })
+      const versions = await payload.findVersions({
+        collection: pagesSlug,
+        pagination: false,
+        where: { parent: { equals: child.id } },
+      })
+
+      expect(draft).toMatchObject({ parent: null, title: 'Pending draft title' })
+      expect(versions.docs).toHaveLength(1)
+      expect(versions.docs[0].version).toMatchObject({
+        parent: null,
+        title: 'Pending draft title',
+        _status: 'draft',
+      })
+    } finally {
+      vi.useRealTimers()
+      collectionConfig.versions = previousVersions
+    }
+  })
   for (const contextKey of ['denyCollectionParentTarget', 'denyFieldParentTarget']) {
     test(`should reparent published pointers internally despite ${contextKey}`, async ({
       payload,
