@@ -1,262 +1,76 @@
+import type { AnyRouteMatch } from '@tanstack/react-router'
 import type { MetaConfig } from 'payload'
 
-import { getViewportContent } from '@payloadcms/ui/shared'
+import { getTitleString, getViewportContent } from '@payloadcms/ui/shared'
 
-type MetaEntry =
-  | { charSet: string }
-  | { content: string; name: string }
-  | { content: string; property: string }
-  | { title: string }
-
-type LinkEntry = {
-  href: string
-  hrefLang?: string
-  media?: string
-  rel: string
-  sizes?: string
-  title?: string
-  type?: string
-}
-
-type AdminPageIcon = {
-  media?: string
-  rel?: string
-  sizes?: string
-  type?: string
-  url: string
-}
-
-type AdminPageOGImage = {
-  alt?: string
-  height?: number | string
-  url: string
-  width?: number | string
-}
-
-type AdminPageAlternate = {
-  hrefLang?: string
-  media?: string
-  title?: string
-  type?: string
-  url: string
-}
+type RouterLink = NonNullable<NonNullable<AnyRouteMatch['links']>[number]>
+type RouterMeta = NonNullable<NonNullable<AnyRouteMatch['meta']>[number]>
 
 /**
- * Resolved admin-page metadata produced by the admin-page server function.
+ * The TanStack Router `head()` tags for an admin page.
  *
- * The server function resolves the framework-agnostic `MetaConfig` (via the
- * shared `generatePageMetadata` in `@payloadcms/ui`) down to plain serializable
- * values, so the route loader can ship it across the wire and feed it to
- * `getAdminMeta` in `head()`.
+ * The admin-page loader builds them on the server from the resolved `MetaConfig`, so only plain
+ * tag attributes cross the wire. The `MetaConfig` itself can't, since its `metadataBase` is a
+ * `URL`. The tags pick just the attributes set here, because the full element types include
+ * event handlers, which TanStack Start rejects as unserializable loader data.
  */
-export type AdminPageMetadata = {
-  alternates?: AdminPageAlternate[]
-  applicationName?: string
-  canonical?: string
-  description?: string
-  googleBot?: string
-  icons?: AdminPageIcon[]
-  keywords?: string
-  manifest?: string
-  openGraph?: {
-    description?: string
-    images?: AdminPageOGImage[]
-    locale?: string
-    siteName?: string
-    title?: string
-    type?: string
-    url?: string
-  }
-  other?: { content: string; name: string }[]
-  robots?: string
-  title?: string
-  twitter?: {
-    card?: string
-    creator?: string
-    creatorId?: string
-    description?: string
-    images?: { alt?: string; url: string }[]
-    site?: string
-    siteId?: string
-    title?: string
-  }
-  viewport?: string
+export type AdminPageHead = {
+  links: Pick<RouterLink, 'href' | 'hrefLang' | 'media' | 'rel' | 'sizes' | 'title' | 'type'>[]
+  meta: Pick<RouterMeta, 'charSet' | 'content' | 'name' | 'property' | 'title'>[]
 }
 
 /**
- * Builds TanStack Router `head()` `meta` + `links` entries for an admin page
- * from the resolved `AdminPageMetadata`, mirroring the tags Next.js renders
- * natively from the same `MetaConfig`.
+ * Returns the loader's admin-page head tags, or the defaults while there are none.
  *
  * ```ts
  * export const Route = createFileRoute('/admin/$')({
- *   head: ({ loaderData }) => getAdminMeta(loaderData?.metadata),
+ *   head: ({ loaderData }) => getAdminMeta(loaderData?.head),
  * })
  * ```
  */
-export function getAdminMeta(metadata?: AdminPageMetadata): {
-  links: LinkEntry[]
-  meta: MetaEntry[]
-} {
-  const meta: MetaEntry[] = [
-    { charSet: 'utf-8' },
-    { name: 'viewport', content: metadata?.viewport ?? getViewportContent() },
-  ]
-  const links: LinkEntry[] = []
+export const getAdminMeta = (head?: AdminPageHead): AdminPageHead =>
+  head ?? { links: [], meta: getDefaultMeta(getViewportContent()) }
 
-  if (!metadata) {
-    return { links, meta }
-  }
+const getDefaultMeta = (viewport: string): AdminPageHead['meta'] => [
+  { charSet: 'utf-8' },
+  { name: 'viewport', content: viewport },
+]
 
-  if (metadata.title) {
-    meta.push({ title: metadata.title })
-  }
-  if (metadata.description) {
-    meta.push({ name: 'description', content: metadata.description })
-  }
-  if (metadata.applicationName) {
-    meta.push({ name: 'application-name', content: metadata.applicationName })
-  }
-  if (metadata.keywords) {
-    meta.push({ name: 'keywords', content: metadata.keywords })
-  }
-  if (metadata.robots) {
-    meta.push({ name: 'robots', content: metadata.robots })
-  }
-  if (metadata.googleBot) {
-    meta.push({ name: 'googlebot', content: metadata.googleBot })
-  }
-  if (metadata.canonical) {
-    links.push({ href: metadata.canonical, rel: 'canonical' })
-  }
-  for (const alternate of metadata.alternates ?? []) {
-    links.push({
-      href: alternate.url,
-      rel: 'alternate',
-      ...(alternate.hrefLang ? { hrefLang: alternate.hrefLang } : {}),
-      ...(alternate.media ? { media: alternate.media } : {}),
-      ...(alternate.title ? { title: alternate.title } : {}),
-      ...(alternate.type ? { type: alternate.type } : {}),
-    })
-  }
-  if (metadata.manifest) {
-    links.push({ href: metadata.manifest, rel: 'manifest' })
-  }
+type Content = null | number | string | undefined
 
-  const og = metadata.openGraph
-  if (og) {
-    if (og.title) {
-      meta.push({ content: og.title, property: 'og:title' })
+/** Adds a `name` or `property` meta tag for each non-empty value, in order. */
+const addMeta = (
+  head: AdminPageHead,
+  attribute: 'name' | 'property',
+  tags: Record<string, Content>,
+) => {
+  for (const [key, value] of Object.entries(tags)) {
+    if (value === undefined || value === null || value === '') {
+      continue
     }
-    if (og.description) {
-      meta.push({ content: og.description, property: 'og:description' })
-    }
-    if (og.url) {
-      meta.push({ content: og.url, property: 'og:url' })
-    }
-    if (og.siteName) {
-      meta.push({ content: og.siteName, property: 'og:site_name' })
-    }
-    if (og.locale) {
-      meta.push({ content: og.locale, property: 'og:locale' })
-    }
-    if (og.type) {
-      meta.push({ content: og.type, property: 'og:type' })
-    }
-
-    // TanStack Router keeps one tag per `name` or `property`, the last one, so render only the
-    // first (primary) image. The same applies to Twitter images and repeated `other` values below.
-    const image = og.images?.[0]
-    if (image) {
-      meta.push({ content: image.url, property: 'og:image' })
-      if (image.width) {
-        meta.push({ content: String(image.width), property: 'og:image:width' })
-      }
-      if (image.height) {
-        meta.push({ content: String(image.height), property: 'og:image:height' })
-      }
-      if (image.alt) {
-        meta.push({ content: image.alt, property: 'og:image:alt' })
-      }
-    }
+    const content = String(value)
+    head.meta.push(attribute === 'name' ? { name: key, content } : { content, property: key })
   }
-
-  const twitter = metadata.twitter
-  if (twitter) {
-    if (twitter.card) {
-      meta.push({ name: 'twitter:card', content: twitter.card })
-    }
-    if (twitter.site) {
-      meta.push({ name: 'twitter:site', content: twitter.site })
-    }
-    if (twitter.siteId) {
-      meta.push({ name: 'twitter:site:id', content: twitter.siteId })
-    }
-    if (twitter.creator) {
-      meta.push({ name: 'twitter:creator', content: twitter.creator })
-    }
-    if (twitter.creatorId) {
-      meta.push({ name: 'twitter:creator:id', content: twitter.creatorId })
-    }
-    if (twitter.title) {
-      meta.push({ name: 'twitter:title', content: twitter.title })
-    }
-    if (twitter.description) {
-      meta.push({ name: 'twitter:description', content: twitter.description })
-    }
-    const image = twitter.images?.[0]
-    if (image) {
-      meta.push({ name: 'twitter:image', content: image.url })
-      if (image.alt) {
-        meta.push({ name: 'twitter:image:alt', content: image.alt })
-      }
-    }
-  }
-
-  const otherNames = new Set<string>()
-  for (const { name, content } of metadata.other ?? []) {
-    if (!otherNames.has(name)) {
-      otherNames.add(name)
-      meta.push({ name, content })
-    }
-  }
-
-  for (const icon of metadata.icons ?? []) {
-    links.push({
-      href: icon.url,
-      rel: icon.rel ?? 'icon',
-      ...(icon.media ? { media: icon.media } : {}),
-      ...(icon.sizes ? { sizes: icon.sizes } : {}),
-      ...(icon.type ? { type: icon.type } : {}),
-    })
-  }
-
-  return { links, meta }
 }
 
-const isDefined = <T>(value: T | undefined): value is T => value !== undefined
-
-const asRecord = (value: unknown): Record<string, unknown> | undefined =>
-  value && typeof value === 'object' && !(value instanceof URL)
-    ? (value as Record<string, unknown>)
-    : undefined
-
-const asString = (value: unknown): string | undefined => {
-  if (typeof value === 'string') {
-    return value
-  }
-  if (typeof value === 'number' || value instanceof URL) {
-    return String(value)
-  }
-  return undefined
-}
-
-const asList = (value: unknown): unknown[] =>
+const asList = <T>(value: null | T | T[] | undefined): T[] =>
   Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]
 
+type URLValue = { url: string | URL } | string | URL
+
 /** A metadata URL field may be a string, a `URL`, or a descriptor with a `url`. */
-const asURL = (value: unknown): string | undefined =>
-  asString(value) ?? asString(asRecord(value)?.url)
+const urlOf = (value: null | undefined | URLValue): string | undefined => {
+  if (value === undefined || value === null) {
+    return undefined
+  }
+  return typeof value === 'string' || value instanceof URL ? String(value) : String(value.url)
+}
+
+/** The descriptor object of a URL field, if it is one. */
+const descriptorOf = <T extends { url: string | URL }>(
+  value: null | string | T | undefined | URL,
+): T | undefined =>
+  value && typeof value === 'object' && !(value instanceof URL) ? value : undefined
 
 // Matches the directives Next.js serializes from an object-form `robots` value.
 const robotsDirectives = [
@@ -273,26 +87,24 @@ const robotsDirectives = [
   'max-snippet',
 ] as const
 
-const resolveRobots = (robots: unknown): string | undefined => {
-  if (typeof robots === 'string') {
-    return robots
-  }
+type Robots = Exclude<NonNullable<MetaConfig['robots']>, string>
+type RobotsInfo = Omit<Robots, 'googleBot'>
 
-  const options = asRecord(robots)
-  if (!options) {
-    return undefined
+const resolveRobots = (robots: null | RobotsInfo | string | undefined): string | undefined => {
+  if (!robots || typeof robots === 'string') {
+    return robots || undefined
   }
 
   const directives: string[] = []
 
-  if (typeof options.index === 'boolean') {
-    directives.push(options.index ? 'index' : 'noindex')
+  if (typeof robots.index === 'boolean') {
+    directives.push(robots.index ? 'index' : 'noindex')
   }
-  if (typeof options.follow === 'boolean') {
-    directives.push(options.follow ? 'follow' : 'nofollow')
+  if (typeof robots.follow === 'boolean') {
+    directives.push(robots.follow ? 'follow' : 'nofollow')
   }
   for (const directive of robotsDirectives) {
-    const value = options[directive]
+    const value = robots[directive]
     if (value === true) {
       directives.push(directive)
     } else if (typeof value === 'string' || typeof value === 'number') {
@@ -303,60 +115,68 @@ const resolveRobots = (robots: unknown): string | undefined => {
   return directives.length ? directives.join(', ') : undefined
 }
 
-const toIcon = (icon: unknown, rel: string): AdminPageIcon | undefined => {
-  const url = asURL(icon)
-  if (!url) {
-    return undefined
-  }
+type Icon = Extract<NonNullable<MetaConfig['icons']>, unknown[]>[number]
+type IconMap = Exclude<NonNullable<MetaConfig['icons']>, Icon | Icon[]>
 
-  const descriptor = asRecord(icon)
+const toIconLinks = (icons: Icon | Icon[] | undefined, rel: string): AdminPageHead['links'] =>
+  asList(icons).flatMap((icon) => {
+    const href = urlOf(icon)
+    if (!href) {
+      return []
+    }
+    const descriptor = descriptorOf(icon)
+    return [
+      {
+        href,
+        rel: descriptor?.rel ?? rel,
+        ...(descriptor?.media ? { media: descriptor.media } : {}),
+        ...(descriptor?.sizes ? { sizes: descriptor.sizes } : {}),
+        ...(descriptor?.type ? { type: descriptor.type } : {}),
+      },
+    ]
+  })
 
-  return {
-    type: asString(descriptor?.type),
-    media: asString(descriptor?.media),
-    rel: asString(descriptor?.rel) ?? rel,
-    sizes: asString(descriptor?.sizes),
-    url,
-  }
-}
-
-const toIcons = (icons: unknown, rel: string): AdminPageIcon[] =>
-  asList(icons)
-    .map((icon) => toIcon(icon, rel))
-    .filter(isDefined)
+const isIconMap = (icons: MetaConfig['icons']): icons is IconMap =>
+  typeof icons === 'object' &&
+  icons !== null &&
+  !(icons instanceof URL) &&
+  !Array.isArray(icons) &&
+  !('url' in icons)
 
 /** `icons` is a URL, a descriptor, a list of either, or an object keyed by icon kind. */
-const resolveIcons = (icons: unknown): AdminPageIcon[] => {
-  const byKind = asRecord(icons)
-
-  if (!byKind || Array.isArray(icons) || 'url' in byKind) {
-    return toIcons(icons, 'icon')
+const resolveIcons = (icons: MetaConfig['icons']): AdminPageHead['links'] => {
+  if (!isIconMap(icons)) {
+    return toIconLinks(icons ?? undefined, 'icon')
   }
-
   return [
-    ...toIcons(byKind.shortcut, 'shortcut icon'),
-    ...toIcons(byKind.icon, 'icon'),
-    ...toIcons(byKind.apple, 'apple-touch-icon'),
-    ...toIcons(byKind.other, 'icon'),
+    ...toIconLinks(icons.shortcut, 'shortcut icon'),
+    ...toIconLinks(icons.icon, 'icon'),
+    ...toIconLinks(icons.apple, 'apple-touch-icon'),
+    ...toIconLinks(icons.other, 'icon'),
   ]
 }
 
 /**
- * Flattens the framework-agnostic `MetaConfig` (Next.js `Metadata` shape) into
- * the plain, serializable `AdminPageMetadata` the route loader ships to the
- * client. The full `MetaConfig` carries a `URL` `metadataBase`, functions and
- * other non-serializable values that seroval cannot cross the wire, so only the
- * fields `getAdminMeta` renders are extracted.
+ * Builds the TanStack Router `head()` tags for an admin page from its resolved `MetaConfig`,
+ * mirroring the tags Next.js renders natively from the same config.
+ *
+ * TanStack Router keeps one tag per `name` or `property`, the last one, so only the first
+ * (primary) Open Graph and Twitter image and the first value of each repeated `other` entry are
+ * rendered.
  */
-export const toAdminPageMetadata = (
+export const toAdminPageHead = (
   meta: MetaConfig,
   {
     pathname,
+    viewport = getViewportContent(),
   }: {
-    /** The page's path, which `./` canonical and alternate URLs are relative to. */
+    /** The page's path, which `./` canonical, alternate and `og:url` URLs are relative to. */
     pathname?: string
+    viewport?: string
   } = {},
-): AdminPageMetadata => {
+): AdminPageHead => {
+  const head: AdminPageHead = { links: [], meta: getDefaultMeta(viewport) }
+
   // Next.js resolves relative URL fields against `metadataBase`. Crawlers ignore relative
   // `og:image` and canonical URLs, so do the same here.
   const metadataBase = meta.metadataBase ? String(meta.metadataBase) : undefined
@@ -379,128 +199,106 @@ export const toAdminPageMetadata = (
     return toAbsoluteURL(`${resolvedPathname}${resolved.search}${resolved.hash}`)
   }
 
-  const og = asRecord(meta.openGraph)
-  const images: AdminPageOGImage[] = asList(og?.images)
-    .map((image) => {
-      const url = asURL(image)
-      if (!url) {
-        return undefined
-      }
-      const descriptor = asRecord(image)
-      return {
-        alt: asString(descriptor?.alt),
-        height: asDimension(descriptor?.height),
-        url: toAbsoluteURL(url),
-        width: asDimension(descriptor?.width),
-      }
-    })
-    .filter(isDefined)
+  const title = getTitleString(meta.title)
+  if (title) {
+    head.meta.push({ title })
+  }
 
-  const ogTitle = resolveTitle(og?.title)
-  const ogDescription = asString(og?.description)
-  const ogURL = asURL(og?.url)
+  addMeta(head, 'name', {
+    'application-name': meta.applicationName,
+    description: meta.description,
+    googlebot:
+      meta.robots && typeof meta.robots === 'object'
+        ? resolveRobots(meta.robots.googleBot)
+        : undefined,
+    keywords: Array.isArray(meta.keywords) ? meta.keywords.join(', ') : meta.keywords,
+    robots: resolveRobots(meta.robots),
+  })
+
+  const og = meta.openGraph
+  const ogImage = asList(og?.images)[0]
+  const ogImageURL = urlOf(ogImage)
+  const ogImageDescriptor = descriptorOf(ogImage)
+  const ogURL = urlOf(og?.url)
+  if (og) {
+    addMeta(head, 'property', {
+      'og:description': og.description,
+      'og:image': ogImageURL ? toAbsoluteURL(ogImageURL) : undefined,
+      'og:image:alt': ogImageDescriptor?.alt,
+      'og:image:height': ogImageDescriptor?.height,
+      'og:image:width': ogImageDescriptor?.width,
+      'og:locale': og.locale,
+      'og:site_name': og.siteName,
+      'og:title': getTitleString(og.title),
+      'og:type': 'type' in og ? og.type : undefined,
+      'og:url': ogURL ? toPageRelativeURL(ogURL) : undefined,
+    })
+  }
 
   // Like Next.js, Twitter tags inherit the title, description and images from Open Graph.
-  const twitter = asRecord(meta.twitter)
-  const twitterImages = twitter?.images
-    ? asList(twitter.images)
-        .map((image) => {
-          const url = asURL(image)
-          return url ? { alt: asString(asRecord(image)?.alt), url: toAbsoluteURL(url) } : undefined
-        })
-        .filter(isDefined)
-    : images.map(({ alt, url }) => ({ alt, url }))
-
-  const alternates = asRecord(meta.alternates)
-  const alternateLinks: AdminPageAlternate[] = [
-    ...Object.entries(asRecord(alternates?.languages) ?? {}).flatMap(([hrefLang, value]) =>
-      asList(value).map((alternate) => ({ alternate, hrefLang })),
-    ),
-    ...Object.entries(asRecord(alternates?.media) ?? {}).flatMap(([media, value]) =>
-      asList(value).map((alternate) => ({ alternate, media })),
-    ),
-    ...Object.entries(asRecord(alternates?.types) ?? {}).flatMap(([type, value]) =>
-      asList(value).map((alternate) => ({ type, alternate })),
-    ),
-  ]
-    .map(({ alternate, ...attributes }) => {
-      const url = asURL(alternate)
-      return url
-        ? {
-            ...attributes,
-            title: asString(asRecord(alternate)?.title),
-            url: toPageRelativeURL(url),
-          }
-        : undefined
+  const twitter = meta.twitter
+  if (og || twitter) {
+    const image = twitter?.images ? asList(twitter.images)[0] : ogImage
+    const imageURL = urlOf(image)
+    addMeta(head, 'name', {
+      'twitter:card':
+        (twitter && 'card' in twitter ? twitter.card : undefined) ??
+        (imageURL ? 'summary_large_image' : 'summary'),
+      'twitter:creator': twitter?.creator,
+      'twitter:creator:id': twitter?.creatorId,
+      'twitter:description': twitter?.description ?? og?.description,
+      'twitter:image': imageURL ? toAbsoluteURL(imageURL) : undefined,
+      'twitter:image:alt': descriptorOf(image)?.alt,
+      'twitter:site': twitter?.site,
+      'twitter:site:id': twitter?.siteId,
+      'twitter:title': getTitleString(twitter?.title) ?? getTitleString(og?.title),
     })
-    .filter(isDefined)
-
-  const canonical = asURL(alternates?.canonical)
-  const manifest = asURL(meta.manifest)
-  const keywords = meta.keywords
-  const icons = resolveIcons(meta.icons)
-
-  const other = Object.entries(asRecord(meta.other) ?? {}).flatMap(([name, value]) =>
-    asList(value)
-      .map(asString)
-      .filter(isDefined)
-      .map((content) => ({ name, content })),
-  )
-
-  return {
-    alternates: alternateLinks.length ? alternateLinks : undefined,
-    applicationName: asString(meta.applicationName),
-    canonical: canonical ? toPageRelativeURL(canonical) : undefined,
-    description: typeof meta.description === 'string' ? meta.description : undefined,
-    googleBot: resolveRobots(asRecord(meta.robots)?.googleBot),
-    icons: icons.length ? icons : undefined,
-    keywords:
-      typeof keywords === 'string'
-        ? keywords
-        : Array.isArray(keywords)
-          ? keywords.join(', ')
-          : undefined,
-    manifest: manifest ? toAbsoluteURL(manifest) : undefined,
-    openGraph: og
-      ? {
-          type: asString(og.type),
-          description: ogDescription,
-          images: images.length ? images : undefined,
-          locale: asString(og.locale),
-          siteName: asString(og.siteName),
-          title: ogTitle,
-          url: ogURL ? toPageRelativeURL(ogURL) : undefined,
-        }
-      : undefined,
-    other: other.length ? other : undefined,
-    robots: resolveRobots(meta.robots),
-    title: resolveTitle(meta.title),
-    twitter:
-      og || twitter
-        ? {
-            card:
-              asString(twitter?.card) ?? (twitterImages.length ? 'summary_large_image' : 'summary'),
-            creator: asString(twitter?.creator),
-            creatorId: asString(twitter?.creatorId),
-            description: asString(twitter?.description) ?? ogDescription,
-            images: twitterImages.length ? twitterImages : undefined,
-            site: asString(twitter?.site),
-            siteId: asString(twitter?.siteId),
-            title: resolveTitle(twitter?.title) ?? ogTitle,
-          }
-        : undefined,
   }
-}
 
-/** A title is a string or a Next.js template object (`{ absolute }` or `{ default, template }`). */
-const resolveTitle = (title: unknown): string | undefined => {
-  if (typeof title === 'string') {
-    return title
+  for (const [name, value] of Object.entries(meta.other ?? {})) {
+    addMeta(head, 'name', { [name]: asList(value)[0] })
   }
-  const template = asRecord(title)
-  return asString(template?.absolute) ?? asString(template?.default)
-}
 
-/** Next.js metadata allows image dimensions as numbers or strings. */
-const asDimension = (value: unknown): number | string | undefined =>
-  typeof value === 'number' || typeof value === 'string' ? value : undefined
+  const canonical = urlOf(meta.alternates?.canonical)
+  if (canonical) {
+    head.links.push({ href: toPageRelativeURL(canonical), rel: 'canonical' })
+  }
+
+  const alternates = [
+    ...Object.entries(meta.alternates?.languages ?? {}).map(([hrefLang, value]) => ({
+      attributes: { hrefLang },
+      value,
+    })),
+    ...Object.entries(meta.alternates?.media ?? {}).map(([media, value]) => ({
+      attributes: { media },
+      value,
+    })),
+    ...Object.entries(meta.alternates?.types ?? {}).map(([type, value]) => ({
+      attributes: { type },
+      value,
+    })),
+  ]
+  for (const { attributes, value } of alternates) {
+    for (const alternate of Array.isArray(value) ? value : [value]) {
+      const href = urlOf(alternate)
+      if (href) {
+        const alternateTitle = descriptorOf(alternate)?.title
+        head.links.push({
+          ...attributes,
+          href: toPageRelativeURL(href),
+          rel: 'alternate',
+          ...(alternateTitle ? { title: alternateTitle } : {}),
+        })
+      }
+    }
+  }
+
+  const manifest = urlOf(meta.manifest)
+  if (manifest) {
+    head.links.push({ href: toAbsoluteURL(manifest), rel: 'manifest' })
+  }
+
+  head.links.push(...resolveIcons(meta.icons))
+
+  return head
+}

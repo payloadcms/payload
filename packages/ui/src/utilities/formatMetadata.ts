@@ -3,6 +3,7 @@ import type { MetaConfig, MetadataIconDescriptor } from 'payload'
 import * as qs from 'qs-esm'
 
 import { payloadFaviconDark, payloadFaviconLight, staticOGImage } from '../assets/index.js'
+import { getTitleString } from './getTitleString.js'
 
 const appendTitleSuffix = (
   title: MetaConfig['title'],
@@ -27,19 +28,6 @@ const appendTitleSuffix = (
   }
 
   return { absolute: `${title.absolute} ${suffix}` }
-}
-
-const getTitleString = (title: MetaConfig['title']): string | undefined => {
-  if (!title) {
-    return undefined
-  }
-  if (typeof title === 'string') {
-    return title
-  }
-  if ('absolute' in title) {
-    return title.absolute
-  }
-  return title.default
 }
 
 const defaultOpenGraph: MetaConfig['openGraph'] = {
