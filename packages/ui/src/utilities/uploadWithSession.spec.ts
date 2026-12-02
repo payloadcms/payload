@@ -242,6 +242,37 @@ describe('uploadWithSession', () => {
     expect(progress).not.toContain(10)
   })
 
+  it('should not report progress after a segment failed', async () => {
+    const progressAfterFailure: number[] = []
+    let hasFailed = false
+
+    stubSessionAPI({ completedAfterUpload: [], segmentNumbers: [1, 2] })
+    // Segment 1 fails at once; segment 2 is still sending afterwards.
+    stubSegmentUploads({
+      attempts: [{ status: 500 }, { progress: [30, 60, 90], status: 200 }],
+    })
+
+    const upload = resumeUploadSession({
+      ...requestArgs,
+      file: largeFile,
+      onProgress: ({ loadedBytes }) => {
+        if (hasFailed) {
+          progressAfterFailure.push(loadedBytes)
+        }
+      },
+      retries: 0,
+      session: largeSession,
+    }).catch((err: unknown) => {
+      hasFailed = true
+      return err
+    })
+
+    await vi.runAllTimersAsync()
+
+    expect(await upload).toBeInstanceOf(Error)
+    expect(progressAfterFailure).toEqual([])
+  })
+
   it('should retry a cancel while another request holds the session', async () => {
     const fetch = vi
       .fn()

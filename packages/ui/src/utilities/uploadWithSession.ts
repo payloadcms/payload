@@ -284,7 +284,13 @@ export const resumeUploadSession = async ({
   let stalledWindows = 0
   // A retried segment starts its bytes again, so the reported total keeps its highest value.
   let reportedBytes: number | undefined
+  // Segments still sending when another fails keep reporting bytes after the upload has failed.
+  let hasFailed = false
   const reportProgress = ({ loaded }: { loaded: number }) => {
+    if (hasFailed) {
+      return
+    }
+
     const nextBytes = Math.min(file.size, Math.max(reportedBytes ?? 0, loaded))
 
     if (reportedBytes === undefined || nextBytes > reportedBytes) {
@@ -355,7 +361,12 @@ export const resumeUploadSession = async ({
       }
     }
 
-    await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, sendNext))
+    await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, sendNext)).catch(
+      (err: unknown) => {
+        hasFailed = true
+        throw err
+      },
+    )
 
     // A window where nothing was accepted (e.g. a CORS or permission problem) must not loop forever.
     stalledWindows = windowBytes ? 0 : stalledWindows + 1
