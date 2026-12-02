@@ -3,7 +3,9 @@
   "name": "my-app",
   // TanStack Start's server entry. The Cloudflare Vite plugin builds it into a Worker.
   "main": "@tanstack/react-start/server-entry",
-  "compatibility_date": "2026-11-01",
+  // 2026-11-17 or later turns on the new module registry, which defines `import.meta.url` in the
+  // deployed Worker. Payload and the config use it. On an older date, add the `new_module_registry` flag.
+  "compatibility_date": "2026-11-17",
   "compatibility_flags": [
     // Enable Node.js APIs
     // see https://developers.cloudflare.com/workers/configuration/compatibility-flags/#nodejs-compatibility-flag
@@ -14,8 +16,6 @@
     // React's development build calls `console.createTask`, which workerd's native
     // `node:console` throws on. This keeps `vite dev` working.
     "disable_nodejs_console_module",
-    // Defines `import.meta.url` in the deployed Worker, which Payload and the config use
-    "new_module_registry",
   ],
   "d1_databases": [
     {

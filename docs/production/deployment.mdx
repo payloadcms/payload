@@ -437,8 +437,9 @@ export default withPayload(
 Your `wrangler.jsonc` needs these compatibility flags:
 
 - `nodejs_compat`, for the Node.js APIs Payload uses
-- `new_module_registry`, which defines `import.meta.url` in the deployed Worker
 - `disable_nodejs_console_module`, because React's development build calls `console.createTask`, which `workerd`'s native `node:console` throws on
+
+Use a `compatibility_date` of `2026-11-17` or later, which turns on the new module registry. It defines `import.meta.url` in the deployed Worker, which Payload and the usual `dirname` lines in your config read when they load. On an older date, add the `new_module_registry` flag.
 
 Read bindings in your Payload config from `cloudflare:workers`:
 
