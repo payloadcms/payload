@@ -768,6 +768,50 @@ describe('configToJSONSchema', () => {
     ).toMatch(/^MediaBlock_[0-9A-F]{8}$/)
   })
 
+  it('throws when separate blocks with the same slug set the same interfaceName', () => {
+    const heroBlock = (fieldName: string) => ({
+      slug: 'hero',
+      interfaceName: 'Hero',
+      fields: [{ name: fieldName, type: 'text' as const }],
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [{ name: 'layout', type: 'blocks', blocks: [heroBlock('title')] }],
+        },
+        {
+          slug: 'pages',
+          fields: [{ name: 'layout', type: 'blocks', blocks: [heroBlock('heading')] }],
+        },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow('interfaceName "Hero"')
+  })
+
+  it('shares the input interface of fields with the same interfaceName that only differ in descriptions', () => {
+    const metaGroup = (description?: string) => ({
+      name: 'meta',
+      type: 'group' as const,
+      interfaceName: 'SharedMeta',
+      fields: [{ name: 'title', type: 'text' as const, admin: { description } }],
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'posts', fields: [metaGroup('Shown in search results')] },
+        { slug: 'pages', fields: [metaGroup()] },
+      ],
+      typescript: { generateInputTypes: true },
+    }
+
+    const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
+
+    expect(Object.keys(jsonSchema.$defs!)).not.toContain('SharedMetaInput')
+  })
+
   it('throws when two fields set the same interfaceName with different fields', () => {
     // @ts-expect-error partial config
     const config: Config = {

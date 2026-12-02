@@ -440,7 +440,7 @@ export function fieldsToJSONSchema({
 
     if (variant === 'input') {
       const outputDef = interfaceNameDefinitions.get(name)
-      if (outputDef && JSON.stringify(outputDef) === JSON.stringify(withTitle(name))) {
+      if (outputDef && isSameShape(outputDef, withTitle(name))) {
         return name
       }
       const inputName = `${name}Input`
@@ -1487,6 +1487,21 @@ const toShape = (schema: unknown, isProperties = false): unknown => {
 const isSameShape = (a: JSONSchema4, b: JSONSchema4): boolean =>
   JSON.stringify(toShape(a)) === JSON.stringify(toShape(b))
 
+const blockMetadataKeys = new Set(['blockName', 'id'])
+
+const withoutBlockMetadata = (schema: JSONSchema4): JSONSchema4 => ({
+  ...schema,
+  properties: {
+    ...Object.fromEntries(
+      Object.entries(schema.properties ?? {}).filter(([key]) => !blockMetadataKeys.has(key)),
+    ),
+    blockType: { const: (schema.properties?.blockType as JSONSchema4 | undefined)?.const },
+  },
+  required: Array.isArray(schema.required)
+    ? schema.required.filter((key) => !blockMetadataKeys.has(key))
+    : schema.required,
+})
+
 const interfaceNameCollisionError = (interfaceName: string): InvalidConfiguration =>
   new InvalidConfiguration(
     `interfaceName "${interfaceName}" is used for different shapes, so one of them would get the wrong type. Give each one a unique interfaceName. See https://payloadcms.com/docs/typescript/generating-types#naming-collisions`,
@@ -1591,10 +1606,9 @@ export function registerBlockInterface(
     if (isSameShape(existing, blockSchema)) {
       return baseName
     }
-    // The same block can generate a different shape somewhere else, e.g. in a rich text editor, so
-    // only a different block claiming the name is a collision.
-    const existingSlug = (existing.properties?.blockType as JSONSchema4 | undefined)?.const
-    if (existingSlug !== block.slug) {
+    // The same block can generate a different `id`, `blockName` and `blockType` type somewhere
+    // else, e.g. in a rich text editor, so only a block with different fields is a collision.
+    if (!isSameShape(withoutBlockMetadata(existing), withoutBlockMetadata(blockSchema))) {
       throw interfaceNameCollisionError(block.interfaceName)
     }
   }
