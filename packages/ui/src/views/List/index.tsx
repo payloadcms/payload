@@ -12,7 +12,7 @@ import type {
   Where,
 } from 'payload'
 
-import { docAccessOperation, validateQueryPaths } from 'payload'
+import { cloneWhere, docAccessOperation, validateQueryPaths } from 'payload'
 import {
   appendDateTimezoneSelectFields,
   combineWhereConstraints,
@@ -386,7 +386,7 @@ export const renderListView = async (
             overrideAccess: false,
             req,
             // Validation rewrites the query in place, so it gets a copy
-            where: structuredClone(whereWithMergedSearch),
+            where: cloneWhere(whereWithMergedSearch),
           })
           isSavedSortError = true
         } catch (filterErr) {
