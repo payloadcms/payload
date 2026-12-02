@@ -39,27 +39,29 @@ export const enforceMaxVersions = async ({
         equals: id,
       }
 
-      const query = await payload.db.findVersions({
-        collection: collection.slug,
-        limit: max + 1,
-        pagination: false,
-        req,
-        sort: ['-updatedAt', '-id'],
-        where,
-      })
-
-      versions = query.docs
+      versions = (
+        await payload.db.findVersions({
+          collection: collection.slug,
+          limit: max + 1,
+          pagination: false,
+          req,
+          select: { id: true, updatedAt: true },
+          sort: ['-updatedAt', '-id'],
+          where,
+        })
+      ).docs
     } else if (globalConfig) {
-      const query = await payload.db.findGlobalVersions({
-        global: globalConfig.slug,
-        limit: max + 1,
-        pagination: false,
-        req,
-        sort: ['-updatedAt', '-id'],
-        where,
-      })
-
-      versions = query.docs
+      versions = (
+        await payload.db.findGlobalVersions({
+          global: globalConfig.slug,
+          limit: max + 1,
+          pagination: false,
+          req,
+          select: { id: true, updatedAt: true },
+          sort: ['-updatedAt', '-id'],
+          where,
+        })
+      ).docs
     }
 
     if (versions.length > max) {
