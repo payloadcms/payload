@@ -18,10 +18,13 @@ export const getUploadPercent = ({ progress }: { progress: UploadTransferProgres
  */
 export const createProgressToast = ({ id }: { id: string }) => {
   let isHidden = false
+  // Progress can be reported many times a second; the toast only redraws when its text changes.
+  let shownMessage: string | undefined
 
   return {
     show: (message: string) => {
-      if (!isHidden) {
+      if (!isHidden && message !== shownMessage) {
+        shownMessage = message
         toast.loading(message, {
           id,
           action: undefined,

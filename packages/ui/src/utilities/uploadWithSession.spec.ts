@@ -201,7 +201,7 @@ describe('uploadWithSession', () => {
     const upload = resumeUploadSession({
       ...requestArgs,
       file: largeFile,
-      onProgress: ({ loaded }) => progress.push(loaded),
+      onProgress: ({ loadedBytes }) => progress.push(loadedBytes),
       session: largeSession,
     })
 
@@ -229,7 +229,7 @@ describe('uploadWithSession', () => {
     const upload = resumeUploadSession({
       ...requestArgs,
       file: largeFile,
-      onProgress: ({ loaded }) => progress.push(loaded),
+      onProgress: ({ loadedBytes }) => progress.push(loadedBytes),
       retries: 1,
       session: { ...largeSession, transfer: { ...largeSession.transfer, concurrency: 1 } },
     })
