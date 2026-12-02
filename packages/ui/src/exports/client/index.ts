@@ -475,7 +475,7 @@ export type { DocumentTitleContext } from '../../providers/DocumentTitle/index.j
 export type {
   DocumentInfoContext,
   DocumentInfoProps,
-  UploadProgress,
+  SaveUploadProgress,
 } from '../../providers/DocumentInfo/index.js'
 export { useUploadControls } from '../../providers/UploadControls/index.js'
 export { EditDepthProvider, useEditDepth } from '../../providers/EditDepth/index.js'

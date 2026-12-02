@@ -16,7 +16,7 @@ import * as qs from 'qs-esm'
 import React from 'react'
 import { toast } from 'sonner'
 
-import type { UploadProgress } from '../../../providers/DocumentInfo/types.js'
+import type { SaveUploadProgress } from '../../../providers/DocumentInfo/types.js'
 import type { State } from './reducer.js'
 
 import { fieldReducer } from '../../../forms/Form/fieldReducer.js'
@@ -482,7 +482,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
           const form = currentForms[i]
           const fileValue = form.formState?.file?.value
           const fileName = fileValue instanceof File ? fileValue.name : ''
-          const showCurrent = (progress: UploadProgress) =>
+          const showCurrent = (progress: SaveUploadProgress) =>
             setUploadProgress({
               completed,
               current: { ...progress, fileName, formID: form.formID, index: i + 1 },

@@ -1,6 +1,7 @@
 import type {
   ClientCollectionConfig,
   ClientUploadSession,
+  OnUploadProgress,
   UploadInstructions,
   UploadSegmentRequest,
   UploadSessionSaveOptions,
@@ -53,11 +54,6 @@ export type UploadSessionIntentData = {
   draft?: boolean
   /** Locale and upload edits of the save, which a normal save sends in its query string. */
   options?: UploadSessionSaveOptions
-}
-
-export type UploadSessionProgress = {
-  loaded: number
-  total: number
 }
 
 type SessionRequestArgs = {
@@ -119,7 +115,7 @@ export const uploadWithSession = async ({
   collectionSlug: string
   docPrefix?: string
   file: File
-  onProgress?: (progress: UploadSessionProgress) => void
+  onProgress?: OnUploadProgress
   /** Called with the session the upload uses, before any bytes are sent. */
   onSession?: (session: ClientUploadSession) => void
   retries?: number
@@ -269,7 +265,7 @@ export const resumeUploadSession = async ({
   signal,
 }: {
   file: File
-  onProgress?: (progress: UploadSessionProgress) => void
+  onProgress?: OnUploadProgress
   retries?: number
   session: ClientUploadSession
   signal?: AbortSignal
@@ -293,7 +289,7 @@ export const resumeUploadSession = async ({
 
     if (reportedBytes === undefined || nextBytes > reportedBytes) {
       reportedBytes = nextBytes
-      onProgress?.({ loaded: nextBytes, total: file.size })
+      onProgress?.({ loadedBytes: nextBytes, totalBytes: file.size })
     }
   }
 

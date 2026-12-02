@@ -1,7 +1,7 @@
 'use client'
 import type { UploadTransferProgress } from 'payload'
 
-import type { UploadProgress } from '../../providers/DocumentInfo/types.js'
+import type { SaveUploadProgress } from '../../providers/DocumentInfo/types.js'
 
 import { getUploadPercent } from '../../providers/UploadSessions/browser.js'
 
@@ -10,14 +10,14 @@ export const trackSaveUploadProgress = ({
   onChange,
   totalBytes,
 }: {
-  onChange?: (progress: UploadProgress) => void
+  onChange?: (progress: SaveUploadProgress) => void
   totalBytes: number
 }) => {
   let lastProgress: UploadTransferProgress = { loadedBytes: 0, totalBytes }
   let lastPercent: number | undefined
   let isSettled = false
-  let lastReported: undefined | UploadProgress
-  const emit = (progress: UploadProgress) => {
+  let lastReported: SaveUploadProgress | undefined
+  const emit = (progress: SaveUploadProgress) => {
     lastReported = progress
     onChange?.(progress)
   }
@@ -57,7 +57,7 @@ export const trackSaveUploadProgress = ({
      * @returns The last reported state if the save was still running, so the caller can clear it
      * unless a newer save has reported since.
      */
-    stop: (): undefined | UploadProgress => {
+    stop: (): SaveUploadProgress | undefined => {
       if (isSettled) {
         return undefined
       }
@@ -79,7 +79,7 @@ export const abandonSaveUploadProgress = ({
   upload,
 }: {
   setUploadProgress?: (
-    update: (current: undefined | UploadProgress) => undefined | UploadProgress,
+    update: (current: SaveUploadProgress | undefined) => SaveUploadProgress | undefined,
   ) => void
   upload?: ReturnType<typeof trackSaveUploadProgress>
 }): void => {
