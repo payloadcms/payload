@@ -4,11 +4,11 @@ import type { PayloadRequest } from '../types/index.js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { updateDocument } from '../collections/operations/utilities/update.js'
-import { moveHierarchyChildrenUpOneLevel } from './moveHierarchyChildrenUpOneLevel.js'
+import { reparentHierarchyChildren } from './reparentHierarchyChildren.js'
 
 vi.mock('../collections/operations/utilities/update.js', () => ({ updateDocument: vi.fn() }))
 
-describe('moving hierarchy children up one level', () => {
+describe('reparenting hierarchy children', () => {
   it('should retain native request headers while isolating the structural locale', async () => {
     const find = vi.fn(async ({ req }: { req: PayloadRequest }) => {
       expect(req.headers.get('x-test')).toBe('preserved')
@@ -24,7 +24,7 @@ describe('moving hierarchy children up one level', () => {
       },
     ) as unknown as PayloadRequest
 
-    await moveHierarchyChildrenUpOneLevel({
+    await reparentHierarchyChildren({
       id: 0,
       collection: { slug: 'pages', versions: false } as SanitizedCollectionConfig,
       parentFieldName: 'parent',
@@ -43,7 +43,7 @@ describe('moving hierarchy children up one level', () => {
     } as unknown as PayloadRequest
 
     await expect(
-      moveHierarchyChildrenUpOneLevel({
+      reparentHierarchyChildren({
         id: 0,
         collection: {
           slug: 'pages',
@@ -64,7 +64,7 @@ describe('moving hierarchy children up one level', () => {
       payload: { db: { find, queryDrafts: find } },
     } as unknown as PayloadRequest
 
-    const ids = await moveHierarchyChildrenUpOneLevel({
+    const ids = await reparentHierarchyChildren({
       id: 0,
       collection: {
         slug: 'pages',
@@ -125,7 +125,7 @@ describe('moving hierarchy children up one level', () => {
       return {} as never
     })
 
-    await moveHierarchyChildrenUpOneLevel({
+    await reparentHierarchyChildren({
       id: 'parent',
       collection: { slug: 'pages', versions: { drafts: true } } as SanitizedCollectionConfig,
       parentFieldName: 'parent',

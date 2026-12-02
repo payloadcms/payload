@@ -15,7 +15,7 @@ import type {
   PayloadRequest,
 } from '../../index.js'
 
-import { moveHierarchyChildrenUpOneLevel } from '../moveHierarchyChildrenUpOneLevel.js'
+import { reparentHierarchyChildren } from '../reparentHierarchyChildren.js'
 
 type Args = {
   /**
@@ -28,7 +28,7 @@ export const hierarchyCollectionBeforeChange =
   ({ parentFieldName }: Args): CollectionBeforeChangeHook =>
   async ({ collection, data, operation, originalDoc, req }) => {
     if (collection.trash && operation === 'update' && data.deletedAt && !originalDoc?.deletedAt) {
-      await moveHierarchyChildrenUpOneLevel({
+      await reparentHierarchyChildren({
         id: originalDoc.id,
         collection,
         parentFieldName,

@@ -1,11 +1,11 @@
 import type { CollectionBeforeDeleteHook } from '../../index.js'
 
-import { moveHierarchyChildrenUpOneLevel } from '../moveHierarchyChildrenUpOneLevel.js'
+import { reparentHierarchyChildren } from '../reparentHierarchyChildren.js'
 
 type Args = { parentFieldName: string }
 
 export const hierarchyCollectionBeforeDelete =
   ({ parentFieldName }: Args): CollectionBeforeDeleteHook =>
   async ({ id, collection, req }) => {
-    await moveHierarchyChildrenUpOneLevel({ id, collection, parentFieldName, req })
+    await reparentHierarchyChildren({ id, collection, parentFieldName, req })
   }

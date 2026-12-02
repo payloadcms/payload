@@ -355,7 +355,7 @@ export const updateOperation = async <
           docShouldCommit = await initTransaction(req)
         }
 
-        // Earlier selected ancestors can move this document up before its turn to be trashed.
+        // Earlier selected ancestors can reparent this document before its turn to be trashed.
         if (collectionConfig.hierarchy && isTrashAttempt) {
           const latestDoc = await getLatestCollectionVersion<DataFromCollectionSlug<TSlug>>({
             id,

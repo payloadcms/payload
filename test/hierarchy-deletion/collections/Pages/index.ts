@@ -60,12 +60,12 @@ export const Pages: CollectionConfig = {
     beforeChange: [
       ({ data, originalDoc, req }) => {
         if (
-          req.context.failChildMoveID !== undefined &&
-          req.context.failChildMoveID === originalDoc?.id
+          req.context.failChildReparentID !== undefined &&
+          req.context.failChildReparentID === originalDoc?.id
         ) {
-          throw new Error('Hook rejected moving the child up')
+          throw new Error('Hook rejected reparenting the child')
         }
-        const trace = req.context.childMoveTrace as
+        const trace = req.context.childReparentTrace as
           | { ids: (number | string)[]; targetIDs: (number | string)[] }
           | undefined
 
@@ -73,7 +73,7 @@ export const Pages: CollectionConfig = {
           if (!trace.ids.includes(originalDoc.id)) {
             trace.ids.push(originalDoc.id)
             if (trace.ids.length === 2) {
-              throw new Error('Hook rejected moving the second child up')
+              throw new Error('Hook rejected reparenting the second child')
             }
           }
         }
