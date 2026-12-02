@@ -32,9 +32,14 @@ export const enforceMaxVersions = async ({
   const slug = collection ? collection.slug : globalConfig?.slug
 
   try {
-    const where: Where = collection ? { parent: { equals: id } } : {}
+    const where: Where = { id: { not_equals: createdVersionID } }
+
+    if (collection) {
+      where.parent = { equals: id }
+    }
+
     const queryArgs = {
-      limit: max + 1,
+      limit: max,
       pagination: false,
       req,
       select: { id: true, updatedAt: true },
@@ -59,25 +64,14 @@ export const enforceMaxVersions = async ({
       ).docs
     }
 
-    if (versions.length > max) {
-      const retainedIDs = [createdVersionID]
-
-      for (const version of versions) {
-        if (retainedIDs.length === max) {
-          break
-        }
-
-        if (version.id !== createdVersionID) {
-          retainedIDs.push(version.id)
-        }
-      }
-
-      const oldestVersionToDelete = versions.find((version) => !retainedIDs.includes(version.id))
+    if (versions.length === max) {
+      const oldestVersionToDelete = versions[max - 1]
 
       if (!oldestVersionToDelete) {
         return
       }
 
+      const retainedIDs = [createdVersionID, ...versions.slice(0, -1).map(({ id }) => id)]
       const deleteQuery: Where = {
         id: { not_in: retainedIDs },
         updatedAt: {
