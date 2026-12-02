@@ -331,12 +331,12 @@ const resolveWherePath = ({
   const targetField = pathPlan.fieldsByCollection.get(collection)
 
   if (pathPlan.type === 'jsonPath') {
-    if (collectionFieldForBranch) {
-      if (collectionFieldForBranch.type !== 'jsonPath') {
+    if (targetField) {
+      if (targetField.type !== 'jsonPath') {
         return { type: 'invalid', pathPlan }
       }
 
-      const { jsonColumnPath, jsonPathSegments } = collectionFieldForBranch
+      const { jsonColumnPath, jsonPathSegments } = targetField
       const jsonColumn = table[
         shouldUseVersionTable ? `version_${jsonColumnPath}` : jsonColumnPath
       ] as Column | undefined
