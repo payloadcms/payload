@@ -20,9 +20,38 @@ The codemod is idempotent and safe to run on a partially-migrated project.
 
 ## Database migrations
 
-Payload 4 adds new tables and columns. On SQL adapters (Postgres, SQLite and D1), generate one migration after upgrading with `payload migrate:create`, check it, and run it with `payload migrate`. In development, the schema is pushed automatically. MongoDB needs no migration for new fields.
+Payload 4 adds new tables and columns, but existing SQL databases can also require data conversions that a normal schema migration cannot perform. On SQL adapters (Postgres, Vercel Postgres, SQLite and D1), follow this order **before generating or applying an ordinary v4 schema migration**:
 
-Changes that need more than that, like renamed columns, say so in their own section below.
+1. **Establish the v3 baseline while still using v3 packages and configuration.** Ensure the latest migration snapshot matches the existing database. If your project has only used development schema push and has no snapshots, generate and review a baseline with v3, verify that it describes the existing schema, and record it as already applied. Do not replay its initial `CREATE TABLE` statements over an existing database. See [migration workflows](/docs/database/migrations).
+2. **Back up the database and rehearse the upgrade on a copy.** Set `push: false` on the database adapter before starting v4. Stop application traffic, background jobs, and other writes for the upgrade, and keep them stopped until all migrations and verification finish. Development schema push cannot perform the required data conversions safely.
+3. **Upgrade packages and update incompatible configuration** using the relevant sections below. Keep schema push disabled for every migration and verification command.
+4. **Generate the predefined [array/block row-ID migration](#sql-array-and-block-tables-now-store-two-ids) first** if your database has legacy relational array or block tables:
+
+   ```sh
+   pnpm payload migrate:create --file @payloadcms/db-postgres/row-ids
+   ```
+
+   Replace `@payloadcms/db-postgres` with your adapter package: `@payloadcms/db-vercel-postgres`, `@payloadcms/db-sqlite`, or `@payloadcms/db-d1-sqlite`. This migration preserves public row IDs and remaps nested parent references. Keep its generated intermediate snapshot with the migration.
+
+5. **Generate any other required predefined data migrations**, such as [upload `sizes` to `variants`](#upload-image-data-now-uses-variants), following their prerequisites. Keep their snapshots too. Only then generate an ordinary migration for the remaining v4 schema changes:
+
+   ```sh
+   pnpm payload migrate:create v4_schema
+   ```
+
+   The ordinary migration must be generated against the snapshots from the predefined conversions, not directly against the v3 baseline. Generating a migration file alone does not change data, but applying an ordinary diff generated in the wrong order can fail or lose data. If you already generated that diff, discard and regenerate the unapplied migration and its snapshot in the correct order.
+
+6. **Review and apply the migrations in the same order**: row-ID conversion, other required predefined conversions, then the remaining schema migration. Check generated SQL for unintended drops or renames before running:
+
+   ```sh
+   pnpm payload migrate
+   ```
+
+   Verify the upgraded APIs and existing data, including arrays, blocks, nested ownership, and versions, before restoring traffic.
+
+The row-ID conversion alone does **not** make the database compatible with every v4 default. For example, default [authorship tracking](#authorship-is-now-enabled-by-default) adds `createdBy` and `updatedBy` relationships that require additional SQL schema changes. Migration CLI commands can operate during the intermediate schema state; ordinary content API reads may fail until all required migrations finish. You do not need a v4 baseline to run the conversions: the baseline must describe v3 and be established before upgrading.
+
+Development schema push still applies ordinary schema changes automatically, but must remain disabled for existing SQL databases that require these data conversions. MongoDB needs no migration for new fields; data conversions such as upload `sizes` to `variants` still require their predefined migration.
 
 ## Breaking Changes
 
@@ -375,6 +404,23 @@ The spawned CLI discovers the Payload config from `cwd` or `PAYLOAD_CONFIG_PATH`
 ### Generator helpers now return result objects
 
 `generateTypes` now returns `{ types, outputFile, written }` instead of returning the generated source directly when using `returnString: true`. `generateImportMap` now returns `{ outputFile, written }`, and `payload.db.generateSchema()` returns `{ outputFile }`. Code that ignores these return values does not need to change.
+
+### SQL array and block tables now store two IDs
+
+SQL array and block tables now separate the public row ID from the database primary key:
+
+| Column  | v3                            | v4                                                       |
+| ------- | ----------------------------- | -------------------------------------------------------- |
+| `id`    | Public row ID and primary key | Generated primary key, following the adapter's `idType`  |
+| `_uuid` | Absent                        | Existing public row ID, with its original value and type |
+
+Payload still returns the same `row.id`. The migration moves existing IDs into `_uuid` and updates dependent foreign keys to reference the new primary keys. If you query SQL directly, use `_uuid` for public row IDs and `id` for database joins.
+
+Existing SQL projects with legacy relational array/block tables must migrate, even without branching or versions enabled. Follow the ordered [database migration workflow](#database-migrations) above: establish the matching snapshot on v3, disable schema push, and generate this predefined conversion **before** other predefined conversions and the ordinary v4 schema migration. Apply migrations in that same order and finish all required schema changes before serving the upgraded application.
+
+Keep the generated snapshot with the migration. This conversion is forward-only; restoring a pre-upgrade backup or writing a custom migration is required to undo it.
+
+MongoDB, collection document IDs, blocks stored as JSON, and version tables already using both columns are unaffected.
 
 ### Default query depth has been reduced
 
@@ -2294,7 +2340,7 @@ The group field that holds each generated image size on an upload document is no
 
 GraphQL queries select `variants { thumbnail { url } }` instead of `sizes { thumbnail { url } }`, and regenerated types expose `variants?: { ... }` (and `variants?: T | { ... }` on the `*Select` types) in place of `sizes`. Update any frontend code that reads `media.sizes`, including values you pass to helpers such as `getBestFitFromSizes({ sizes: doc.variants })`.
 
-Existing documents must be migrated. Create the predefined migration for your database adapter and run it:
+Existing documents must be migrated. For SQL adapters, follow the ordered [database migration workflow](#database-migrations): generate the row-ID conversion first when required, then this predefined migration, and finally the ordinary v4 schema migration. Review and apply them in that order before serving the upgraded application.
 
 <Banner type="warning">
   Payload 4 uses `variants` as the top-level field for generated upload
