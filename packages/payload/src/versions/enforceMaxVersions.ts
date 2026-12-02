@@ -1,5 +1,6 @@
 import type { SanitizedCollectionConfig } from '../collections/config/types.js'
 import type { DeleteVersionsArgs } from '../database/types.js'
+import type { FindVersionsArgs } from '../database/types.js'
 import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 import type { Payload, PayloadRequest, Where } from '../types/index.js'
 
@@ -31,35 +32,29 @@ export const enforceMaxVersions = async ({
   const slug = collection ? collection.slug : globalConfig?.slug
 
   try {
-    const where: Where = {}
+    const where: Where = collection ? { parent: { equals: id } } : {}
+    const queryArgs = {
+      limit: max + 1,
+      pagination: false,
+      req,
+      select: { id: true, updatedAt: true },
+      sort: ['-updatedAt', '-id'],
+      where,
+    } satisfies Omit<FindVersionsArgs, 'collection'>
     let versions: { id: number | string; updatedAt: string }[] = []
 
     if (collection) {
-      where.parent = {
-        equals: id,
-      }
-
       versions = (
         await payload.db.findVersions({
+          ...queryArgs,
           collection: collection.slug,
-          limit: max + 1,
-          pagination: false,
-          req,
-          select: { id: true, updatedAt: true },
-          sort: ['-updatedAt', '-id'],
-          where,
         })
       ).docs
     } else if (globalConfig) {
       versions = (
         await payload.db.findGlobalVersions({
+          ...queryArgs,
           global: globalConfig.slug,
-          limit: max + 1,
-          pagination: false,
-          req,
-          select: { id: true, updatedAt: true },
-          sort: ['-updatedAt', '-id'],
-          where,
         })
       ).docs
     }
