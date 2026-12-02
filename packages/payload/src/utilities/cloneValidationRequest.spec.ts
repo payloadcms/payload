@@ -5,6 +5,37 @@ import { describe, expect, it } from 'vitest'
 import { cloneValidationRequest } from './cloneValidationRequest.js'
 
 describe('cloneValidationRequest', () => {
+  it('should preserve a readable Fetch request without consuming the original body', async () => {
+    const req = new Request('https://example.com/api/posts', { method: 'POST', body: 'readable' })
+    const clonedReq = cloneValidationRequest({ request: req })
+
+    expect(await clonedReq.text!()).toBe('readable')
+    expect(req.bodyUsed).toBe(false)
+  })
+
+  it('should clone parsed request data without accessing lazy Fetch body state', async () => {
+    const req = Object.assign(
+      new Request('https://example.com/api/posts', {
+        body: JSON.stringify({ title: 'Parsed' }),
+        method: 'POST',
+      }),
+      { context: { nested: { value: 'original' } }, data: { title: 'Parsed' } },
+    )
+
+    await req.text()
+    Object.defineProperty(req, 'bodyUsed', {
+      get() {
+        throw new TypeError('Response body object should not be disturbed or locked')
+      },
+    })
+
+    const clonedReq = cloneValidationRequest({ request: req })
+
+    expect(clonedReq).toMatchObject({ data: { title: 'Parsed' }, method: 'POST', url: req.url })
+    expect(clonedReq.data).not.toBe(req.data)
+    expect(clonedReq.context).not.toBe(req.context)
+  })
+
   it('should isolate file metadata without copying file buffers', () => {
     const fileBuffer = Buffer.from('validation upload')
     const req = {

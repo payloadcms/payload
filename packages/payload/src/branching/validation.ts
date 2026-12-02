@@ -20,7 +20,7 @@ import { branchMergeValidationContextKey } from './mergeWriteGuard.js'
 import { readLocalizedBranchWrite } from './readLocalizedBranchWrite.js'
 import { isolateBranchState } from './resolveBranch.js'
 import { stripBranchMergeData, stripBranchMergeGlobalData } from './stripBranchMergeData.js'
-import { MAIN_BRANCH } from './types.js'
+import { branchDocIDField, branchField, branchParentField, MAIN_BRANCH } from './types.js'
 import { validateMergeCandidate } from './validateMergeCandidate.js'
 
 export type BranchMergeValidationCandidate = {
@@ -237,7 +237,13 @@ export const defaultBranchMergeValidation: BranchMergeValidate = async ({ candid
 
     const result = await validateMergeCandidate({ candidate, req })
 
-    for (const fieldError of result.errors) {
+    // A branch-scoped unique index also reports its internal discriminator. Keep the
+    // actionable content errors, retaining the original errors if none remain.
+    const contentErrors = result.errors.filter(
+      ({ path }) => path !== branchField && path !== branchDocIDField && path !== branchParentField,
+    )
+
+    for (const fieldError of contentErrors.length ? contentErrors : result.errors) {
       errors.push({
         changeID: candidate.changeID,
         collectionSlug: candidate.collectionSlug,

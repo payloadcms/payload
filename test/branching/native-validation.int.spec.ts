@@ -245,6 +245,7 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
     })
 
     expect(conflict.errors).toContainEqual(expect.objectContaining({ path: 'data.uniqueKey' }))
+    expect(conflict.errors.some(({ path }) => path === 'data._branch')).toBe(false)
     expect(self.valid).toBe(true)
     expect(branchOnly.valid).toBe(true)
   })
