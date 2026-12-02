@@ -221,26 +221,17 @@ export const updateOperation = async <
       req,
       where: query,
     })
-    const { global, globalExists, globalMatchesAccess, latestVersionExists } =
-      globalVersionResult || {}
+    const { global, globalExists, hasGlobalAccess, hasLatestVersionAccess, latestVersionExists } =
+      globalVersionResult
 
-    if (
-      hasWhereAccessResult(accessResults) &&
-      (globalExists || latestVersionExists) &&
-      (!global || Object.keys(global).length === 0)
-    ) {
-      throw new Forbidden(req.t)
-    }
+    if (hasWhereAccessResult(accessResults)) {
+      if (latestVersionExists && !hasLatestVersionAccess) {
+        throw new Forbidden(req.t)
+      }
 
-    if (
-      !isSavingDraft &&
-      hasDraftsEnabled(globalConfig) &&
-      globalExists &&
-      hasWhereAccessResult(accessResults) &&
-      !globalMatchesAccess
-    ) {
-      // Draft access does not authorize overwriting an inaccessible main document.
-      throw new Forbidden(req.t)
+      if (globalExists && !hasGlobalAccess && (!isSavingDraft || !latestVersionExists)) {
+        throw new Forbidden(req.t)
+      }
     }
 
     let globalJSON: JsonObject = {}

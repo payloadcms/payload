@@ -26,7 +26,8 @@ export const getLatestGlobalVersion = async ({
 }: Args): Promise<{
   global: Document
   globalExists: boolean
-  globalMatchesAccess: boolean
+  hasGlobalAccess: boolean
+  hasLatestVersionAccess: boolean
   latestVersionExists: boolean
 }> => {
   let latestVersion: TypeWithVersion<Document> | undefined
@@ -60,14 +61,15 @@ export const getLatestGlobalVersion = async ({
       })
     : global
   const globalExists = Boolean(existingGlobal && Object.keys(existingGlobal).length > 0)
-  const globalMatchesAccess = Boolean(global && Object.keys(global).length > 0)
+  const hasGlobalAccess = Boolean(global && Object.keys(global).length > 0)
   const latestVersionExists = Boolean(latestVersion)
 
   if (!latestVersion) {
     return {
       global,
       globalExists,
-      globalMatchesAccess,
+      hasGlobalAccess,
+      hasLatestVersionAccess: false,
       latestVersionExists,
     }
   }
@@ -91,7 +93,8 @@ export const getLatestGlobalVersion = async ({
       return {
         global: {},
         globalExists,
-        globalMatchesAccess,
+        hasGlobalAccess,
+        hasLatestVersionAccess: false,
         latestVersionExists,
       }
     }
@@ -108,7 +111,8 @@ export const getLatestGlobalVersion = async ({
   return {
     global: latestVersion.version,
     globalExists,
-    globalMatchesAccess,
+    hasGlobalAccess,
+    hasLatestVersionAccess: true,
     latestVersionExists,
   }
 }
