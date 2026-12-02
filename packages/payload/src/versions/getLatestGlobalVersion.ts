@@ -32,8 +32,6 @@ export const getLatestGlobalVersion = async ({
 }> => {
   let latestVersion: TypeWithVersion<Document> | undefined
 
-  const whereQuery: Where = { latest: { equals: true } }
-
   if (hasDraftsEnabled(config)) {
     latestVersion = (
       await payload.db.findGlobalVersions({
@@ -42,7 +40,7 @@ export const getLatestGlobalVersion = async ({
         locale: locale || req?.locale || undefined,
         pagination: false,
         req,
-        where: whereQuery,
+        where: { latest: { equals: true } },
       })
     ).docs[0]
   }
@@ -53,6 +51,9 @@ export const getLatestGlobalVersion = async ({
     req,
     where,
   })
+
+  const hasGlobalAccess = Boolean(global && Object.keys(global).length > 0)
+
   const existingGlobal = hasWhereAccessResult(where)
     ? await payload.db.findGlobal({
         slug,
@@ -61,20 +62,9 @@ export const getLatestGlobalVersion = async ({
       })
     : global
   const globalExists = Boolean(existingGlobal && Object.keys(existingGlobal).length > 0)
-  const hasGlobalAccess = Boolean(global && Object.keys(global).length > 0)
   const latestVersionExists = Boolean(latestVersion)
 
-  if (!latestVersion) {
-    return {
-      global,
-      globalExists,
-      hasGlobalAccess,
-      hasLatestVersionAccess: false,
-      latestVersionExists,
-    }
-  }
-
-  if (hasWhereAccessResult(where)) {
+  if (latestVersion && hasWhereAccessResult(where)) {
     latestVersion = (
       await payload.db.findGlobalVersions({
         global: slug,
@@ -88,31 +78,25 @@ export const getLatestGlobalVersion = async ({
         }),
       })
     ).docs[0]
+  }
 
-    if (!latestVersion) {
-      return {
-        global: {},
-        globalExists,
-        hasGlobalAccess,
-        hasLatestVersionAccess: false,
-        latestVersionExists,
-      }
+  const hasLatestVersionAccess = Boolean(latestVersion)
+
+  if (latestVersion) {
+    if (!latestVersion.version.createdAt) {
+      latestVersion.version.createdAt = latestVersion.createdAt
+    }
+
+    if (!latestVersion.version.updatedAt) {
+      latestVersion.version.updatedAt = latestVersion.updatedAt
     }
   }
 
-  if (!latestVersion.version.createdAt) {
-    latestVersion.version.createdAt = latestVersion.createdAt
-  }
-
-  if (!latestVersion.version.updatedAt) {
-    latestVersion.version.updatedAt = latestVersion.updatedAt
-  }
-
   return {
-    global: latestVersion.version,
+    global: latestVersionExists ? (latestVersion?.version ?? {}) : global,
     globalExists,
     hasGlobalAccess,
-    hasLatestVersionAccess: true,
+    hasLatestVersionAccess,
     latestVersionExists,
   }
 }
