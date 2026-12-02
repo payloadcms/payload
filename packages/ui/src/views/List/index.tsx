@@ -1,8 +1,6 @@
 import type {
   AdminViewServerProps,
   Column,
-  CurrentHierarchyItem,
-  HierarchyViewData,
   ListQuery,
   ListViewClientProps,
   ListViewGroup,
@@ -11,11 +9,9 @@ import type {
   PayloadComponent,
 } from 'payload'
 
-import { docAccessOperation } from 'payload'
 import {
   appendDateTimezoneSelectFields,
   combineWhereConstraints,
-  isNumber,
   mergeListSearchAndWhere,
 } from 'payload/shared'
 import React, { Fragment } from 'react'
@@ -26,7 +22,6 @@ import {
   DefaultListView,
   HierarchyListView,
   HydrateAuthProvider,
-  HydrateHierarchyProvider,
   HydratePreferences,
   ListQueryProvider,
 } from '../../exports/client/index.js'
@@ -35,12 +30,13 @@ import { getColumns } from '../../utilities/getColumns.js'
 import { getDocumentThumbnailPopulate } from '../../utilities/getDocumentThumbnailPopulate.js'
 import { getDocumentThumbnailSelect } from '../../utilities/getDocumentThumbnailSelect.js'
 import { renderFilters, renderTable } from '../../utilities/renderTable.js'
+import { getHierarchyListParent } from '../Hierarchy/getHierarchyListParent.js'
+import { getHierarchyListData, HydrateHierarchyList } from '../Hierarchy/renderHierarchyListView.js'
 import { enrichDocsWithVersionStatus } from './enrichDocsWithVersionStatus.js'
 import { getDocumentLayout } from './getDocumentLayout.js'
 import { getListViewProps } from './getListViewProps.js'
 import { getListViewQuery } from './getListViewQuery.js'
 import { handleGroupBy } from './handleGroupBy.js'
-import { handleHierarchy } from './handleHierarchy.js'
 import { resolveAllFilterOptions } from './resolveAllFilterOptions.js'
 import { resolveDocumentListItemURL } from './resolveDocumentListItemURL.js'
 import { transformColumnsToSelect } from './transformColumnsToSelect.js'
@@ -96,7 +92,6 @@ export const renderListView = async (
     drawerSlug,
     enableRowSelections,
     initPageResult,
-    searchParams,
     trash,
     viewType,
   } = args
@@ -217,63 +212,13 @@ export const renderListView = async (
     select._status = true
   }
 
-  // Check for hierarchy parent param
-  const isHierarchyCollection = Boolean(collectionConfig.hierarchy)
-  const hierarchyParentFieldName =
-    typeof collectionConfig.hierarchy === 'object'
-      ? (collectionConfig.hierarchy.parentFieldName ?? 'parent')
-      : 'parent'
+  const {
+    currentHierarchyItem,
+    hierarchyParentFieldName,
+    hierarchyParentId,
+    isHierarchyCollection,
+  } = await getHierarchyListParent(args)
   const isHierarchyView = viewType === 'hierarchy'
-  let hierarchyParentId: null | number | string = null
-
-  if (isHierarchyCollection) {
-    const parentParam = searchParams?.[hierarchyParentFieldName]
-    if (parentParam === 'null' || parentParam === undefined) {
-      hierarchyParentId = null
-    } else if (typeof parentParam === 'string') {
-      hierarchyParentId =
-        payload.db.defaultIDType === 'number' && isNumber(parentParam)
-          ? Number(parentParam)
-          : parentParam
-    }
-  }
-
-  let currentHierarchyItem: CurrentHierarchyItem | undefined
-
-  if (isHierarchyCollection && hierarchyParentId !== null) {
-    try {
-      const currentHierarchyDoc = await payload.findByID({
-        id: hierarchyParentId,
-        collection: collectionSlug,
-        depth: 0,
-        disableErrors: true,
-        overrideAccess: false,
-        req,
-        user,
-      })
-
-      if (currentHierarchyDoc) {
-        const { update: hasUpdatePermission } = await docAccessOperation({
-          id: currentHierarchyDoc.id,
-          collection: { config: collectionConfig },
-          data: currentHierarchyDoc,
-          req,
-        })
-        const titleFieldName = collectionConfig.admin?.useAsTitle || 'id'
-
-        currentHierarchyItem = {
-          id: currentHierarchyDoc.id,
-          hasUpdatePermission: Boolean(hasUpdatePermission),
-          title: String(currentHierarchyDoc[titleFieldName] || currentHierarchyDoc.id),
-        }
-      }
-    } catch (err) {
-      payload.logger.warn({ err, msg: `Could not resolve hierarchy item: ${hierarchyParentId}` })
-    }
-  }
-
-  // Hierarchy data for client-side rendering
-  let hierarchyData: HierarchyViewData | undefined
 
   try {
     if (query.groupBy) {
@@ -367,40 +312,18 @@ export const renderListView = async (
     }
   }
 
-  // Resolve hierarchy data for the hierarchy list view.
-  let HierarchyIcon: React.ReactNode | undefined
+  const { hierarchyData, HierarchyIcon } =
+    isHierarchyCollection && isHierarchyView
+      ? await getHierarchyListData({
+          args,
+          baseFilter: baseFilterConstraint,
+          parentID: hierarchyParentId,
+          search: query.search,
+        })
+      : {}
 
-  if (isHierarchyCollection && isHierarchyView) {
-    // Extract typeFilter from searchParams (comma-separated list of collection slugs)
-    const typeFilterParam = searchParams?.typeFilter
-    const typeFilter =
-      typeof typeFilterParam === 'string' && typeFilterParam.length > 0
-        ? typeFilterParam.split(',')
-        : undefined
-
-    hierarchyData = await handleHierarchy({
-      baseFilter: baseFilterConstraint,
-      collectionConfig,
-      collectionSlug,
-      parentId: hierarchyParentId,
-      permissions,
-      req,
-      search: typeof query?.search === 'string' ? query.search : undefined,
-      typeFilter,
-      user,
-    })
-
+  if (hierarchyData) {
     data = hierarchyData.childrenData
-
-    // Resolve hierarchy icon from collection config
-    const hierarchyConfig =
-      typeof collectionConfig.hierarchy === 'object' ? collectionConfig.hierarchy : undefined
-
-    HierarchyIcon = RenderServerComponent({
-      Component: hierarchyConfig?.admin?.components?.Icon,
-      importMap: payload.importMap,
-      key: `hierarchy-icon-${collectionSlug}`,
-    })
   }
 
   const renderedFilters = renderFilters(collectionConfig.fields, req.payload.importMap)
@@ -471,34 +394,14 @@ export const renderListView = async (
         <HydrateAuthProvider permissions={permissions} />
         <HydratePreferences collectionSlug={collectionSlug} preferences={collectionPreferences} />
         {isHierarchyView ? (
-          <Fragment>
-            <HydrateHierarchyProvider
-              allowedCollections={hierarchyData?.allowedCollections}
-              baseFilter={baseFilterConstraint}
-              collectionSlug={collectionSlug}
-              expandedNodes={hierarchyData?.breadcrumbs?.slice(0, -1).map((b) => b.id)}
-              parent={hierarchyData?.parent}
-              parentFieldName={
-                typeof collectionConfig.hierarchy === 'object'
-                  ? collectionConfig.hierarchy?.parentFieldName
-                  : undefined
-              }
-              tableData={data}
-              treeLimit={
-                typeof collectionConfig.hierarchy === 'object'
-                  ? collectionConfig.hierarchy?.admin?.treeLimit
-                  : undefined
-              }
-              typeFieldName={
-                typeof collectionConfig.hierarchy === 'object' &&
-                collectionConfig.hierarchy?.collectionSpecific &&
-                typeof collectionConfig.hierarchy.collectionSpecific === 'object'
-                  ? collectionConfig.hierarchy.collectionSpecific.fieldName
-                  : undefined
-              }
-            />
+          <HydrateHierarchyList
+            baseFilter={baseFilterConstraint}
+            collectionConfig={collectionConfig}
+            data={data}
+            hierarchyData={hierarchyData}
+          >
             {RenderedListViewComponent}
-          </Fragment>
+          </HydrateHierarchyList>
         ) : (
           <ListQueryProvider
             baseFilter={baseFilterConstraint}
