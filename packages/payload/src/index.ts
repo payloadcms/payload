@@ -1132,6 +1132,9 @@ export class BasePayload {
         if (typeof this.config.onInit === 'function') {
           await this.config.onInit(this)
         }
+        for (const hook of this.config.hooks.afterInit ?? []) {
+          await hook({ payload: this })
+        }
       }
     } catch (error) {
       this.logger.error({ err: error }, 'Error running onInit function')
@@ -1242,6 +1245,10 @@ export const reload = async (
   ;(global as any)._payload_doNotCacheClientConfig = true // This will help refreshing the client config cache more reliably. If you remove this, please test HMR + client config refreshing (do new fields appear in the document?)
   ;(global as any)._payload_doNotCacheSchemaMap = true
   ;(global as any)._payload_doNotCacheClientSchemaMap = true
+
+  for (const hook of config.hooks.afterHotReload ?? []) {
+    await hook({ payload })
+  }
 }
 
 type CachedPayload = {
