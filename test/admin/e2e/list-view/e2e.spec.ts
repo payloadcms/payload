@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 import { mapAsync } from 'payload'
@@ -1517,15 +1517,19 @@ describe('List View', () => {
 
         const indicatorPosition = await target.evaluate((element) => {
           const indicator = getComputedStyle(element, '::before')
+          const targetRect = element.getBoundingClientRect()
+          const top = Number.parseFloat(indicator.top)
+          const height = Number.parseFloat(indicator.height)
 
           return {
-            blockEnd: indicator.insetBlockEnd,
-            blockStart: indicator.insetBlockStart,
+            indicatorCenter: targetRect.top + top + height / 2,
+            targetBottom: targetRect.bottom,
           }
         })
 
-        expect(indicatorPosition.blockStart).toBe('auto')
-        expect(indicatorPosition.blockEnd).not.toBe('auto')
+        expect(
+          Math.abs(indicatorPosition.indicatorCenter - indicatorPosition.targetBottom),
+        ).toBeLessThanOrEqual(1)
 
         const boxesWhileDragging = await Promise.all(
           Array.from({ length: itemCount }, async (_, index) =>
@@ -1543,6 +1547,64 @@ describe('List View', () => {
       }
 
       await expect(columnItems.nth(2)).toHaveText(sourceLabel)
+    })
+
+    test('should show valid feedback when dragging a column across sections', async () => {
+      const { columnContainer } = await openListColumns(page, {})
+      const sections = columnContainer.locator('.column-selector__section')
+      const shownItems = sections.nth(0).locator('.column-selector__item')
+      const hiddenItems = sections.nth(1).locator('.column-selector__item')
+      expect(await shownItems.count()).toBeGreaterThan(0)
+      expect(await hiddenItems.count()).toBeGreaterThan(0)
+      const source = shownItems.last()
+      const sourceLabel = await source.innerText()
+
+      const dragAcrossSections = async (sourceItem: Locator, targetItem: Locator) => {
+        await targetItem.scrollIntoViewIfNeeded()
+
+        const sourceHandleBox = await sourceItem
+          .locator('.column-selector__drag-handle')
+          .boundingBox()
+        const targetBox = await targetItem.boundingBox()
+
+        expect(sourceHandleBox).not.toBeNull()
+        expect(targetBox).not.toBeNull()
+
+        await page.mouse.move(
+          sourceHandleBox!.x + sourceHandleBox!.width / 2,
+          sourceHandleBox!.y + sourceHandleBox!.height / 2,
+        )
+        await page.mouse.down()
+
+        try {
+          await page.mouse.move(
+            targetBox!.x + targetBox!.width / 2,
+            targetBox!.y + targetBox!.height / 2,
+            { steps: 12 },
+          )
+
+          await expect(targetItem).toHaveClass(/column-selector__item--over-cross-section/)
+          await expect(targetItem).not.toHaveClass(/column-selector__item--over-bottom/)
+          await expect(targetItem).toHaveCSS('outline-style', 'solid')
+          expect((await targetItem.getAttribute('class'))?.split(/\s+/)).not.toContain(
+            'column-selector__item--over',
+          )
+        } finally {
+          await page.mouse.up()
+        }
+      }
+
+      await dragAcrossSections(source, hiddenItems.first())
+      await expect(
+        getColumnSelectorItem({ container: columnContainer, label: sourceLabel }),
+      ).toHaveClass(/column-selector__item--inactive/)
+
+      const reverseSource = hiddenItems.first()
+      const reverseSourceLabel = await reverseSource.innerText()
+      await dragAcrossSections(reverseSource, shownItems.last())
+      await expect(
+        getColumnSelectorItem({ container: columnContainer, label: reverseSourceLabel }),
+      ).not.toHaveClass(/column-selector__item--inactive/)
     })
 
     test('should render list drawer columns in proper order', async () => {

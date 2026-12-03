@@ -232,6 +232,12 @@
     }
   }
 
+  .column-selector__item--over-cross-section {
+    background-color: var(--color-bg-secondary);
+    outline: var(--stroke-width-small) solid var(--color-border);
+    outline-offset: calc(-1 * var(--stroke-width-small));
+  }
+
   .column-selector__drop-indicator {
     height: var(--stroke-width-medium);
     background: var(--color-icon);

@@ -104,6 +104,15 @@ const ColumnItem: React.FC<ColumnItemProps> = ({ id, active, labelText, onToggle
     isActiveShown === isItemShown
 
   const isOverItem = isOver && isSorting && !isDragging && isSameSection
+  const isOverCrossSection =
+    isOver &&
+    isSorting &&
+    !isDragging &&
+    activeIndex !== undefined &&
+    activeIndex >= 0 &&
+    index !== undefined &&
+    index >= 0 &&
+    !isSameSection
   const isOverBelow =
     isOverItem && activeIndex !== undefined && index !== undefined && activeIndex < index
 
@@ -114,6 +123,7 @@ const ColumnItem: React.FC<ColumnItemProps> = ({ id, active, labelText, onToggle
         !active && `${baseClass}__item--inactive`,
         isDragging && `${baseClass}__item--dragging`,
         isOverItem && `${baseClass}__item--over`,
+        isOverCrossSection && `${baseClass}__item--over-cross-section`,
         isOverBelow && `${baseClass}__item--over-bottom`,
       ]
         .filter(Boolean)
