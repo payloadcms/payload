@@ -216,6 +216,36 @@ describe('Tabs', () => {
     })
   })
 
+  test('should switch tabs with useTabsField', async () => {
+    await navigateToDoc(page, url)
+
+    await page.locator('#open-named-tab').click()
+
+    await expect(
+      page.locator('.tabs-field__tabs button', { hasText: 'Tab with Name' }).first(),
+    ).toHaveClass(/--active/)
+  })
+
+  test('should keep the saved tab when a requested tab is hidden', async () => {
+    await navigateToDoc(page, url)
+    const savedTab = page.getByRole('button', { exact: true, name: 'Tab with Group' })
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes('/payload-preferences/collection-') &&
+          res.request().method() === 'POST',
+      ),
+      savedTab.click(),
+    ])
+
+    await page.getByRole('button', { name: 'Open conditional tab' }).click()
+    await expect(page.getByRole('button', { exact: true, name: 'Tab with Array' })).toHaveClass(
+      /--active/,
+    )
+    await page.reload()
+    await expect(savedTab).toHaveClass(/--active/)
+  })
+
   describe('stored tab preferences', () => {
     const rowTabSelector = '.tabs-field__tab-button:has-text("Tab with Row")'
     const blocksTabSelector = '.tabs-field__tab-button:has-text("Tab with Blocks")'

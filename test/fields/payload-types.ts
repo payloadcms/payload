@@ -572,6 +572,22 @@ export interface BlockField {
         blockType: 'relationships';
       }[]
     | null;
+  blocksWithCustomValidation?:
+    | {
+        text?: string | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'customContent';
+      }[]
+    | null;
+  inlineCollisionBlocks?:
+    | {
+        inlineText?: string | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'ConfigBlockTest';
+      }[]
+    | null;
   blockWithLabels?:
     | {
         text?: string | null;
@@ -2559,6 +2575,28 @@ export interface BlockFieldsSelect<T extends boolean = true> {
           | T
           | {
               relationship?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  blocksWithCustomValidation?:
+    | T
+    | {
+        customContent?:
+          | T
+          | {
+              text?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  inlineCollisionBlocks?:
+    | T
+    | {
+        ConfigBlockTest?:
+          | T
+          | {
+              inlineText?: T;
               id?: T;
               blockName?: T;
             };
