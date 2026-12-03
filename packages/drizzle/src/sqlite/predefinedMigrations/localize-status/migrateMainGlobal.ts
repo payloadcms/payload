@@ -47,9 +47,7 @@ export async function migrateMainGlobalStatus({
       ),
     )
 
-    if (latestPublishedRows.length > 0) {
-      sourceRows = latestPublishedRows
-    }
+    sourceRows = latestPublishedRows
   }
 
   const statusByLocale = new Map<string, string>(

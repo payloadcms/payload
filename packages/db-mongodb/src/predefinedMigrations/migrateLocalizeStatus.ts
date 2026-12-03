@@ -137,6 +137,13 @@ export async function localizeStatus(args: LocalizeStatusArgs): Promise<void> {
     })
     locales = filteredLocaleObjects.map((locale) => locale.code)
   }
+
+  if (locales.length === 0) {
+    throw new Error(
+      'Cannot run localize-status migration: no available locales returned by localization config.',
+    )
+  }
+
   payload.logger.info({ msg: `Locales: ${locales.join(', ')}` })
 
   // Check if version._status exists and is NOT already localized
