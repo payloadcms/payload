@@ -49,7 +49,6 @@ test.suite('Dev config reload', { db: (adapter) => adapter === 'mongodb' }, () =
         readyPath: '/api/config-marker',
         suite: suiteName,
         timeout: DEV_SERVER_START_TIMEOUT - 30000,
-        warmupPaths: ['/admin'],
       })
     }, DEV_SERVER_START_TIMEOUT)
 
@@ -62,7 +61,7 @@ test.suite('Dev config reload', { db: (adapter) => adapter === 'mongodb' }, () =
     }, DEV_SERVER_START_TIMEOUT)
 
     test(
-      'should serve the updated config after the config changes',
+      'should serve the updated config before an admin request',
       async () => {
         const nextConfigMarker = `updated-${Date.now()}`
 
@@ -74,6 +73,30 @@ test.suite('Dev config reload', { db: (adapter) => adapter === 'mongodb' }, () =
             timeout: CONFIG_RELOAD_TIMEOUT,
           })
           .toBe(nextConfigMarker)
+      },
+      CONFIG_RELOAD_TIMEOUT * 2,
+    )
+
+    test(
+      'should run afterHotReload hooks before serving the reloaded config',
+      async () => {
+        const nextConfigMarker = `after-hot-reload-${Date.now()}`
+
+        writeConfigMarker(nextConfigMarker)
+
+        await expect
+          .poll(() => fetchConfigMarker({ serverURL: devServer.serverURL }), {
+            interval: 500,
+            timeout: CONFIG_RELOAD_TIMEOUT,
+          })
+          .toBe(nextConfigMarker)
+
+        const response = await fetch(`${devServer.serverURL}/api/config-marker`)
+        const { afterHotReloadConfigMarker } = (await response.json()) as {
+          afterHotReloadConfigMarker: string
+        }
+
+        expect(afterHotReloadConfigMarker).toBe(nextConfigMarker)
       },
       CONFIG_RELOAD_TIMEOUT * 2,
     )

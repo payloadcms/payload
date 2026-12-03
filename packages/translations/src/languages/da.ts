@@ -283,6 +283,7 @@ export const daTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Du er ved at flytte {{count}} {{label}} til skraldespanden',
     accepts: 'Accepterer',
     access: 'Adgang',
+    accessibilitySettings: 'Indstillinger for tilgængelighed',
     addBelow: 'Tilføj under',
     addFilter: 'Tilføj filter',
     adminTheme: 'Admin tema',
@@ -293,6 +294,7 @@ export const daTranslations: DefaultTranslationsObject = {
     and: 'Og',
     anotherUser: 'En anden bruger',
     anotherUserTakenOver: 'En anden bruger har overtaget denne ressource.',
+    apiResponse: 'API-svar',
     applyChanges: 'Tilføj ændringer',
     ascending: 'Stigende',
     auto: 'Automatisk',
@@ -364,6 +366,13 @@ export const daTranslations: DefaultTranslationsObject = {
     documentOutOfDate:
       'Dette dokument er for nylig blevet opdateret af en anden bruger. Din visning er forældet.',
     documents: 'Dokumenter',
+    dragCancelled: 'Træk af {{label}} er annulleret.',
+    dragDropped: '{{label}} er sluppet. Position {{position}} af {{count}}.',
+    dragInstructions:
+      'Tryk på Space eller Enter for at tage en række op. Brug piletasterne til at flytte den. Med VoiceOver skal du slå Quick Nav fra og bruge Command + piletasterne. Tryk på Space eller Enter for at slippe, eller Escape for at annullere.',
+    dragMoved: '{{label}}: {{direction}}. Position {{position}} af {{count}}.',
+    dragPickedUp: '{{label}} er taget op. Position {{position}} af {{count}}.',
+    dragToMove: 'Træk for at flytte',
     dragToReorder: 'Træk for at ændre rækkefølgen',
     duplicate: 'Duplikér',
     duplicateWithoutSaving: 'Dupliker uden at gemme ændringer',
@@ -478,6 +487,7 @@ export const daTranslations: DefaultTranslationsObject = {
     reindexingAll: 'Genindekserer alle {{collections}}.',
     reloadDocument: 'Genindlæs dokument',
     remove: 'Fjern',
+    removeFilter: 'Fjern filter',
     rename: 'Omdøb',
     replaceRow: 'Erstat række',
     requiredFields: 'Felter markeret med * er obligatoriske.',
@@ -513,6 +523,7 @@ export const daTranslations: DefaultTranslationsObject = {
     selectValue: 'Vælg en værdi',
     settings: 'Indstillinger',
     showAllLabel: 'Vis alle {{label}}',
+    showHelpTooltips: 'Vis vejledningstips',
     shownInTable: 'Vises i tabel',
     showSidebar: 'Vis sidepanel',
     skipToContent: 'Spring til indhold',
@@ -571,6 +582,7 @@ export const daTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
+    folderLocation: 'Mappeplacering',
     goTo: 'Gå til "{{name}}"',
     itemsMovedTo: '{{title}} flyttet til {{destination}}',
     itemsMovedToRoot: '{{title}} flyttet til rod',
@@ -631,6 +643,12 @@ export const daTranslations: DefaultTranslationsObject = {
     addFile: 'Tilføj fil',
     addFiles: 'Tilføj Filer',
     bulkUpload: 'Masseupload',
+    bulkUploadFailed: 'Kunne ikke uploade {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Uploadede {{count}} af {{total}} {{label}}. Ret resten, og gem igen.',
+    bulkUploadPosition: '{{current}} af {{total}}',
+    bulkUploadSucceeded: 'Uploadede {{count}} {{label}}.',
+    cancelUpload: 'Annuller upload',
     copyLinkToFile: 'Kopier link til fil',
     copyURL: 'Kopier URL',
     crop: 'Beskær',
@@ -652,6 +670,7 @@ export const daTranslations: DefaultTranslationsObject = {
     fileSize: 'Filstørrelse',
     filesToUpload: 'Filer til upload',
     fileToUpload: 'Fil til upload',
+    finishSaving: 'Afslut gemning',
     focalPoint: 'Fokuspunkt',
     focalPointDescription:
       'Træk fokuspunktet direkte på forhåndsvisningen eller juster værdierne nedenfor.',
@@ -664,14 +683,30 @@ export const daTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Indsæt fra udklipsholder',
     pasteURL: 'Indsæt URL',
     previewSizes: 'Forhåndsvisningsstørrelser',
+    processingAndSavingFile: 'Behandler og gemmer {{filename}}…',
     renameFile: 'Omdøb fil',
     replaceFile: 'Erstat fil',
+    resumingFile: 'Genoptager {{filename}}',
+    savingInBackground: 'Uploaden afsluttes i baggrunden, og dokumentet gemmes derefter.',
     selectCollectionToBrowse: 'Vælg en samling for at browse',
     selectFile: 'Vælg en fil',
     setCropArea: 'Indstil beskæringsområde',
     setFocalPoint: 'Indstil fokuspunkt',
     sizes: 'Størrelse',
     sizesFor: 'Størrelse for {{label}}',
+    uploadFileMismatch: 'Den valgte fil matcher ikke den afbrudte upload.',
+    uploadingFile: 'Uploader {{filename}}',
+    uploadingFileProgress: 'Uploader {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'En upload er stadig i gang. Hvis du forlader siden nu, afbrydes den.',
+    uploadInterrupted: 'Upload af {{filename}} blev afbrudt.',
+    uploadInterruptedWillSave:
+      'Upload af {{filename}} blev afbrudt. Dokumentet gemmes, når den er færdig.',
+    uploadReadyToFinishSaving:
+      '{{filename}} er uploadet. Åbn formularen for at afslutte gemningen.',
+    uploadSavedInBackground: 'Uploaden er færdig, og dokumentet blev gemt.',
+    uploadStorageRejectedSegments:
+      'Lageret accepterede ingen dele af uploaden. Tjek bucketens CORS-politik.',
     width: 'Bredde',
   },
   validation: {
@@ -707,6 +742,10 @@ export const daTranslations: DefaultTranslationsObject = {
       'Du er ved at offentliggøre alt {{label}} i denne sektion. Er du sikker?',
     aboutToRestore:
       'Du er ved at gendanne dette {{label}} dokument til den tilstand, det var i den {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Gendan indholdet fra {{versionDate}} som en kladde. Det udgivne indhold forbliver uændret, indtil du udgiver fra editoren.',
+    aboutToRestoreAsDraftAllLocales:
+      'Gendan indholdet fra {{versionDate}} som en kladde for alle sprog. Det udgivne indhold forbliver uændret, indtil du udgiver fra editoren.',
     aboutToRestoreGlobal:
       'Du er ved at gendanne den globale {{label}} til den tilstand, den var i den {{versionDate}}.',
     aboutToRevertToPublished:
