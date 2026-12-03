@@ -33,6 +33,7 @@ import { afterRead } from '../../../fields/hooks/afterRead/index.js'
 import { beforeChange } from '../../../fields/hooks/beforeChange/index.js'
 import { beforeValidate } from '../../../fields/hooks/beforeValidate/index.js'
 import { deepCopyObjectSimple, saveVersion } from '../../../index.js'
+import { synchronizeReferences } from '../../../references/synchronize.js'
 import { deleteAssociatedFiles } from '../../../uploads/deleteAssociatedFiles.js'
 import { runLocalFileUpdate } from '../../../uploads/fileVersioning/archive.js'
 import { uploadFiles } from '../../../uploads/uploadFiles.js'
@@ -528,6 +529,13 @@ export const updateDocument = async <
         unpublish: shouldUnpublishAllLocales,
       })
     }
+
+    await synchronizeReferences({
+      req,
+      sourceID: id,
+      sourceSlug: collectionConfig.slug,
+      sourceType: 'collection',
+    })
 
     // /////////////////////////////////////
     // afterRead - Fields

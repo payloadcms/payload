@@ -333,6 +333,7 @@ export const itTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       "Questo rimuoverà gli indici esistenti e rifarà l'indice dei documenti in tutte le collezioni.",
     confirmRestoration: 'Conferma il ripristino',
+    continueAnyway: 'Continua comunque',
     copied: 'Copiato',
     copy: 'Copia',
     copyField: 'Copia campo',
@@ -467,6 +468,7 @@ export const itTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Non visualizzato nella tabella',
     noUpcomingEventsScheduled: 'Nessun evento in programma.',
     noValue: 'Nessun valore',
+    noVisibleReferences: "Nessun utilizzo è visibile all'utente.",
     of: 'di',
     only: 'Solo',
     open: 'Apri',
@@ -490,6 +492,14 @@ export const itTranslations: DefaultTranslationsObject = {
     presets: 'Preimpostazioni',
     previous: 'Precedente',
     previousPage: 'Pagina precedente della tabella',
+    referenceIndexIncomplete:
+      'Alcuni utilizzi potrebbero non essere visibili fino al completamento dell’indicizzazione dei riferimenti.',
+    referenceLocations_one: '{{count}} posizione',
+    referenceLocations_other: '{{count}} posizioni',
+    references: 'Riferimenti',
+    referenceSafeSubset: 'Continua con i documenti che non richiedono conferma',
+    referenceWarning:
+      'Questa azione può influire sui contenuti che utilizzano questo documento. Verificare dove viene utilizzato prima di continuare.',
     reindex: 'Reindicizza',
     reindexingAll: "Rifacendo l'indice di tutte le {{collections}}.",
     reloadDocument: 'Ricarica documento',
@@ -585,6 +595,7 @@ export const itTranslations: DefaultTranslationsObject = {
     value: 'Valore',
     viewing: 'Visualizzazione',
     viewReadOnly: 'Visualizza solo lettura',
+    viewUses: 'Visualizza utilizzi',
     welcome: 'Benvenuto',
     where: 'Dove',
     yes: 'Sì',

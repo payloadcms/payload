@@ -329,6 +329,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Սա կհեռացնի գոյություն ունեցող ինդեքսները և կվերաինդեքսավորի փաստաթղթերը բոլոր հավաքածուներում։',
     confirmRestoration: 'Հաստատեք վերականգնումը',
+    continueAnyway: 'Միևնույն է շարունակել',
     copied: 'Պատճենված',
     copy: 'Պատճենել',
     copyField: 'Պատճենել դաշտը',
@@ -464,6 +465,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Չի ցուցադրվում աղյուսակում',
     noUpcomingEventsScheduled: 'Իրադարձություններ նախատեսված չեն։',
     noValue: 'Արժեք չկա',
+    noVisibleReferences: 'Ձեզ հասանելի օգտագործման տեղեր չկան։',
     of: 'ի',
     only: 'Միայն',
     open: 'Բացել',
@@ -486,6 +488,14 @@ export const hyTranslations: DefaultTranslationsObject = {
     presets: 'Կանխադրվածներ',
     previous: 'Նախորդ',
     previousPage: 'Աղյուսակի նախորդ էջը',
+    referenceIndexIncomplete:
+      'Մինչև հղումների ինդեքսավորման ավարտը օգտագործման որոշ տեղեր կարող են չերևալ։',
+    referenceLocations_one: '{{count}} տեղ',
+    referenceLocations_other: '{{count}} տեղ',
+    references: 'Հղումներ',
+    referenceSafeSubset: 'Շարունակել հաստատում չպահանջող փաստաթղթերով',
+    referenceWarning:
+      'Այս գործողությունը կարող է ազդել այս փաստաթուղթն օգտագործող բովանդակության վրա։ Շարունակելուց առաջ ստուգեք օգտագործման տեղերը։',
     reindex: 'Վերաինդեքսավորել',
     reindexingAll: 'Վերաինդեքսավորվում են բոլոր {{collections}}-ները։',
     reloadDocument: 'Թարմացնել փաստաթուղթը',
@@ -582,6 +592,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     value: 'Արժեք',
     viewing: 'Դիտում',
     viewReadOnly: '«Միայն կարդալու» ռեժիմ',
+    viewUses: 'Դիտել օգտագործման տեղերը',
     welcome: 'Բարի գալուստ',
     where: 'Որտեղ',
     yes: 'Այո',

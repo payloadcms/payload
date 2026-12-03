@@ -1,0 +1,15 @@
+@layer payload-default {
+  .reference-warning__link {
+    text-decoration: underline;
+    text-underline-position: under;
+  }
+
+  .reference-warning__targets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacer-1);
+    list-style: none;
+    margin: var(--spacer-0);
+    padding: var(--spacer-0);
+  }
+}

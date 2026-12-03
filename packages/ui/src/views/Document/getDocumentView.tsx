@@ -12,7 +12,7 @@ import type React from 'react'
 import type { ViewToRender } from './index.js'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports/client bundle for proper client boundary in prod builds
-import { DefaultEditView } from '../../exports/client/index.js'
+import { DefaultEditView, ReferencesView } from '../../exports/client/index.js'
 import { APIView as DefaultAPIView } from '../API/index.js'
 import { UnauthorizedViewWithGutter } from '../Unauthorized/index.js'
 import { VersionView as DefaultVersionView } from '../Version/index.js'
@@ -124,6 +124,10 @@ export const getDocumentView = ({
           View = getCustomDocumentViewByKey(views, 'default') || DefaultEditView
           break
         }
+        if (segment4 === 'references' && collectionConfig.references) {
+          View = getCustomDocumentViewByKey(views, 'references') || ReferencesView
+          break
+        }
         switch (segment4) {
           // --> /collections/:collectionSlug/:id/api
           case 'api': {
@@ -182,6 +186,10 @@ export const getDocumentView = ({
       case 5: {
         // --> /collections/:slug/trash/:id/api
         if (segment3 === 'trash') {
+          if (segment5 === 'references' && collectionConfig.references) {
+            View = getCustomDocumentViewByKey(views, 'references') || ReferencesView
+            break
+          }
           switch (segment5) {
             case 'api': {
               View = getCustomDocumentViewByKey(views, 'api') || DefaultAPIView

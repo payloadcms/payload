@@ -45,6 +45,9 @@ import type { InitOptions, SanitizedConfig } from './config/types.js'
 import type { BaseDatabaseAdapter, PaginatedDistinctDocs, PaginatedDocs } from './database/types.js'
 import type { InitializedEmailAdapter } from './email/types.js'
 import type { DataFromGlobalSlug, Globals, SelectFromGlobalSlug } from './globals/config/types.js'
+import type { FindReferenceOccurrencesOptions, FindReferencesOptions } from './references/read.js'
+import type { ReindexReferencesOptions } from './references/reindex.js'
+import type { ReplaceReferencesOptions } from './references/replace.js'
 import type {
   ApplyDisableErrors,
   DraftTransformCollectionWithSelect,
@@ -57,6 +60,13 @@ import type { ValidationResult } from './types/validation.js'
 import type { TraverseFieldsCallback } from './utilities/traverseFields.js'
 
 import { countLocal, type CountOptions } from './collections/operations/local/count.js'
+import { findReferenceOccurrences, findReferences } from './references/read.js'
+import { reindexReferences } from './references/reindex.js'
+import { replaceReferences } from './references/replace.js'
+
+export type * from './admin/adapters/index.js'
+export type { FieldState } from './admin/forms/Form.js'
+export type * from './admin/types.js'
 import {
   createLocal,
   type Options as CreateOptions,
@@ -135,10 +145,14 @@ import {
   validateGlobalLocal,
   type ValidateGlobalOptions,
 } from './globals/operations/local/validate.js'
-export type * from './admin/adapters/index.js'
-export type { FieldState } from './admin/forms/Form.js'
-export type * from './admin/types.js'
 export { EntityType } from './admin/views/dashboard.js'
+/**
+ * Export of all base fields that could potentially be
+ * useful as users wish to extend built-in fields with custom logic
+ */
+export { accountLockFields as baseAccountLockFields } from './auth/baseFields/accountLock.js'
+export { createAPIKeyFields } from './auth/baseFields/apiKey.js'
+export { baseAuthFields } from './auth/baseFields/auth.js'
 import type { SupportedLanguages } from '@payloadcms/translations'
 
 import { Cron } from 'croner'
@@ -173,26 +187,22 @@ import { defaultNextJsDevReloadStrategy } from './utilities/nextJsDevReloadStrat
 import { serverInit as serverInitTelemetry } from './utilities/telemetry/events/serverInit.js'
 import { traverseFields } from './utilities/traverseFields.js'
 
-/**
- * Export of all base fields that could potentially be
- * useful as users wish to extend built-in fields with custom logic
- */
-export { accountLockFields as baseAccountLockFields } from './auth/baseFields/accountLock.js'
-export { createAPIKeyFields } from './auth/baseFields/apiKey.js'
-export { baseAuthFields } from './auth/baseFields/auth.js'
 export { emailFieldConfig as baseEmailField } from './auth/baseFields/email.js'
 export { sessionsFieldConfig as baseSessionsField } from './auth/baseFields/sessions.js'
 export { usernameFieldConfig as baseUsernameField } from './auth/baseFields/username.js'
 export { verificationFields as baseVerificationFields } from './auth/baseFields/verification.js'
-
 export { createAuthToken } from './auth/createAuthToken.js'
 export { defaultUserCollection } from './auth/defaultUser.js'
 export { executeAccess } from './auth/executeAccess.js'
+
 export { executeAuthStrategies } from './auth/executeAuthStrategies.js'
 export { extractAccessFromPermission } from './auth/extractAccessFromPermission.js'
 export { getAccessResults } from './auth/getAccessResults.js'
 export { getFieldsToSign } from './auth/getFieldsToSign.js'
 export { getLoginOptions } from './auth/getLoginOptions.js'
+export * from './auth/index.js'
+export { jwtSign } from './auth/jwt.js'
+export { JWT_AUTH_VERSION } from './auth/jwtAuth.js'
 
 /**
  * Shape constraint for PayloadTypes.
@@ -679,6 +689,11 @@ export class BasePayload {
     return findGlobalVersionsLocal<TSlug>(this, options)
   }
 
+  findReferenceOccurrences = (options: FindReferenceOccurrencesOptions) =>
+    findReferenceOccurrences(this, options)
+
+  findReferences = (options: FindReferencesOptions) => findReferences(this, options)
+
   /**
    * @description Find version by ID
    * @param options
@@ -742,12 +757,17 @@ export class BasePayload {
 
   reencrypt = reencrypt
 
+  reindexReferences = (options: ReindexReferencesOptions = {}) =>
+    reindexReferences({ ...options, payload: this })
+
   /** Rename an upload's current managed files without changing their bytes. */
   renameFile = async <TSlug extends CollectionSlug>(
     options: RenameFileOptions<TSlug>,
   ): Promise<DataFromCollectionSlug<TSlug>> => {
     return renameFileLocal<TSlug>(this, options)
   }
+
+  replaceReferences = (options: ReplaceReferencesOptions) => replaceReferences(this, options)
 
   resetPassword = async <TSlug extends CollectionSlug>(
     options: ResetPasswordOptions<TSlug>,
@@ -1045,6 +1065,14 @@ export class BasePayload {
     }
 
     this.db = this.config.db.init({ payload: this })
+    if (
+      this.config.collections.some(({ references }) => references) &&
+      !this.db.writeReferenceRows
+    ) {
+      throw new Error(
+        'Reference tracking requires a database adapter that implements writeReferenceRows. Update your adapter or disable references on the target collections.',
+      )
+    }
     this.db.payload = this
 
     this.kv = this.config.kv.init({ payload: this })
@@ -1463,9 +1491,6 @@ interface RequestContext {
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface DatabaseAdapter extends BaseDatabaseAdapter {}
 export type { Payload, RequestContext }
-export * from './auth/index.js'
-export { jwtSign } from './auth/jwt.js'
-export { JWT_AUTH_VERSION } from './auth/jwtAuth.js'
 export type { JWTAuthVersion } from './auth/jwtAuth.js'
 export { accessOperation } from './auth/operations/access.js'
 export { forgotPasswordOperation } from './auth/operations/forgotPassword.js'
@@ -1507,10 +1532,10 @@ export type {
 } from './auth/types.js'
 export { generateImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
 export type { ImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
-
 export { genImportMapIterateFields } from './cli/commands/generateImportMap/iterateFields.js'
 export { registerCLIExitCodeHandler } from './cli/runtime/exitCodeHandlers.js'
 export type { CLIExitCodeHandler } from './cli/runtime/exitCodeHandlers.js'
+
 export {
   type ClientCollectionConfig,
   createClientCollectionConfig,
@@ -1519,7 +1544,6 @@ export {
   type ServerOnlyCollectionProperties,
   type ServerOnlyUploadProperties,
 } from './collections/config/client.js'
-
 export type {
   AfterChangeHook as CollectionAfterChangeHook,
   AfterDeleteHook as CollectionAfterDeleteHook,
@@ -1558,17 +1582,18 @@ export type {
   TypeWithID,
   TypeWithTimestamps,
 } from './collections/config/types.js'
-
 export type { CompoundIndex, FoldersConfig, TagsConfig } from './collections/config/types.js'
-
 export type { SanitizedCompoundIndex } from './collections/config/types.js'
 
 export { createDataloaderCacheKey, getDataLoader } from './collections/dataloader.js'
+
 export { countOperation } from './collections/operations/count.js'
 
 export { createOperation } from './collections/operations/create.js'
+
 export { deleteOperation } from './collections/operations/delete.js'
 export { deleteByIDOperation } from './collections/operations/deleteByID.js'
+
 export { docAccessOperation } from './collections/operations/docAccess.js'
 export { duplicateOperation } from './collections/operations/duplicate.js'
 export { findOperation } from './collections/operations/find.js'
@@ -1616,7 +1641,6 @@ export {
   type UnauthenticatedClientConfig,
 } from './config/client.js'
 export { addDefaultsToConfig } from './config/defaults.js'
-
 export { definePlugin } from './config/definePlugin.js'
 export { type OrderableEndpointBody } from './config/orderable/index.js'
 export { sanitizeConfig } from './config/sanitize.js'
@@ -1624,6 +1648,7 @@ export { sanitizeConfig } from './config/sanitize.js'
 export type * from './config/types.js'
 export { combineQueries } from './database/combineQueries.js'
 export { createDatabaseAdapter } from './database/createDatabaseAdapter.js'
+
 export { defaultBeginTransaction } from './database/defaultBeginTransaction.js'
 export { flattenWhereToOperators } from './database/flattenWhereToOperators.js'
 export { getLocalizedPaths } from './database/getLocalizedPaths.js'
@@ -1719,7 +1744,6 @@ export type {
   UpsertArgs,
 } from './database/types.js'
 export type { DynamicMigrationTemplate } from './database/types.js'
-
 export type { EmailAdapter as PayloadEmailAdapter, SendEmailOptions } from './email/types.js'
 export {
   APIError,
@@ -1750,25 +1774,14 @@ export {
   ValidationError,
   ValidationErrorName,
 } from './errors/index.js'
-
 export type { ValidationFieldError } from './errors/index.js'
+
 export type { Authorship, SanitizedAuthorship } from './fields/baseFields/authorship/index.js'
 export { createCreatedByField, createUpdatedByField } from './fields/baseFields/authorship/index.js'
+
 export { baseBlockFields } from './fields/baseFields/baseBlockFields.js'
 export { baseIDField } from './fields/baseFields/baseIDField.js'
-
 export { getSlugFallbackValue } from './fields/baseFields/slug/getSlugFallbackValue.js'
-
-export interface FieldCustom extends Record<string, any> {}
-
-export interface CollectionCustom extends Record<string, any> {}
-
-export interface CollectionAdminCustom extends Record<string, any> {}
-
-export interface GlobalCustom extends Record<string, any> {}
-
-export interface GlobalAdminCustom extends Record<string, any> {}
-
 export type { SlugFieldClientProps } from './fields/baseFields/slug/types.js'
 export {
   createClientBlocks,
@@ -1905,15 +1918,25 @@ export type {
 } from './fields/config/types.js'
 
 export { getDefaultValue } from './fields/getDefaultValue.js'
-export { traverseFields as afterChangeTraverseFields } from './fields/hooks/afterChange/traverseFields.js'
 
+export interface FieldCustom extends Record<string, any> {}
+
+export interface CollectionCustom extends Record<string, any> {}
+
+export interface CollectionAdminCustom extends Record<string, any> {}
+
+export interface GlobalCustom extends Record<string, any> {}
+
+export interface GlobalAdminCustom extends Record<string, any> {}
+
+export { traverseFields as afterChangeTraverseFields } from './fields/hooks/afterChange/traverseFields.js'
 export { promise as afterReadPromise } from './fields/hooks/afterRead/promise.js'
+
 export { traverseFields as afterReadTraverseFields } from './fields/hooks/afterRead/traverseFields.js'
 export { traverseFields as beforeChangeTraverseFields } from './fields/hooks/beforeChange/traverseFields.js'
+
 export { traverseFields as beforeValidateTraverseFields } from './fields/hooks/beforeValidate/traverseFields.js'
-
 export { sortableFieldTypes } from './fields/sortableFieldTypes.js'
-
 export { validateBlocksFilterOptions, validations } from './fields/validations.js'
 export type {
   ArrayFieldValidation,
@@ -1954,6 +1977,7 @@ export {
   type ServerOnlyGlobalAdminProperties,
   type ServerOnlyGlobalProperties,
 } from './globals/config/client.js'
+
 export type {
   AfterChangeHook as GlobalAfterChangeHook,
   AfterReadHook as GlobalAfterReadHook,
@@ -1968,6 +1992,7 @@ export type {
   SanitizedGlobalConfig,
 } from './globals/config/types.js'
 export { docAccessOperation as docAccessOperationGlobal } from './globals/operations/docAccess.js'
+
 export { findOneOperation } from './globals/operations/findOne.js'
 export { findVersionByIDOperation as findVersionByIDOperationGlobal } from './globals/operations/findVersionByID.js'
 export { findVersionsOperation as findVersionsOperationGlobal } from './globals/operations/findVersions.js'
@@ -2012,10 +2037,10 @@ export type {
 } from './hierarchy/types.js'
 export type { Ancestor } from './hierarchy/utils/getAncestors.js'
 export { getAncestors } from './hierarchy/utils/getAncestors.js'
-
 export * from './kv/adapters/DatabaseKVAdapter.js'
 export * from './kv/adapters/InMemoryKVAdapter.js'
 export * from './kv/index.js'
+
 export type {
   CollapsedPreferences,
   CollectionPreferences,
@@ -2037,7 +2062,6 @@ export type {
 } from './preferences/types.js'
 export type { QueryPreset } from './query-presets/types.js'
 export { jobAfterRead } from './queues/config/collection.js'
-
 export type { JobsConfig, RunJobAccess, RunJobAccessArgs } from './queues/config/types/index.js'
 export type {
   RunInlineTaskFunction,
@@ -2071,6 +2095,15 @@ export {
   _internal_resetJobSystemGlobals,
   getCurrentDate,
 } from './queues/utilities/getCurrentDate.js'
+export type {
+  FindReferenceOccurrencesOptions,
+  FindReferencesOptions,
+  ReferenceSourceAddress,
+  ReferenceTarget,
+} from './references/read.js'
+export type { ReindexReferencesOptions } from './references/reindex.js'
+
+export type { ReplaceReferencesOptions } from './references/replace.js'
 export { getLocalI18n } from './translations/getLocalI18n.js'
 export * from './types/index.js'
 export type { ValidationResult } from './types/validation.js'

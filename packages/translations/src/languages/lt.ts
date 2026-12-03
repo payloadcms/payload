@@ -332,6 +332,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Tai pašalins esamas indeksus ir perindeksuos dokumentus visose kolekcijose.',
     confirmRestoration: 'Patvirtinkite atkūrimą',
+    continueAnyway: 'Vis tiek tęsti',
     copied: 'Nukopijuota',
     copy: 'Kopijuoti',
     copyField: 'Kopijuoti lauką',
@@ -467,6 +468,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Nerodoma lentelėje',
     noUpcomingEventsScheduled: 'Nėra suplanuotų būsimų renginių.',
     noValue: 'Nėra vertės',
+    noVisibleReferences: 'Jums matomų naudojimo vietų nėra.',
     of: 'apie',
     only: 'Tik',
     open: 'Atidaryti',
@@ -489,6 +491,14 @@ export const ltTranslations: DefaultTranslationsObject = {
     presets: 'Išankstiniai nustatymai',
     previous: 'Ankstesnis',
     previousPage: 'Ankstesnis lentelės puslapis',
+    referenceIndexIncomplete:
+      'Kol nebaigtas nuorodų indeksavimas, gali trūkti kai kurių naudojimo vietų.',
+    referenceLocations_one: '{{count}} vieta',
+    referenceLocations_other: 'Vietų skaičius: {{count}}',
+    references: 'Nuorodos',
+    referenceSafeSubset: 'Tęsti su dokumentais, kurių nereikia patvirtinti',
+    referenceWarning:
+      'Šis veiksmas gali paveikti turinį, kuriame naudojamas šis dokumentas. Prieš tęsdami peržiūrėkite naudojimo vietas.',
     reindex: 'Perindeksuoti',
     reindexingAll: 'Perindeksuojamos visos {{collections}}.',
     reloadDocument: 'Perkrauti dokumentą',
@@ -582,6 +592,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     value: 'Vertė',
     viewing: 'Peržiūrėti',
     viewReadOnly: 'Peržiūrėti tik skaitymui',
+    viewUses: 'Peržiūrėti naudojimo vietas',
     welcome: 'Sveiki',
     where: 'Kur',
     yes: 'Taip',

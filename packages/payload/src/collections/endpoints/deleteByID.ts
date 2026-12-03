@@ -9,11 +9,12 @@ import { deleteByIDOperation } from '../operations/deleteByID.js'
 export const deleteByIDHandler: PayloadHandler = async (req) => {
   const { id, collection } = getRequestCollectionWithID(req)
 
-  const { depth, overrideLock, populate, select, trash } = parseParams(req.query)
+  const { confirmReferences, depth, overrideLock, populate, select, trash } = parseParams(req.query)
 
   const doc = await deleteByIDOperation({
     id,
     collection,
+    confirmReferences,
     depth,
     overrideLock: overrideLock ?? false,
     populate,

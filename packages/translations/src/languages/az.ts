@@ -331,6 +331,7 @@ export const azTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Bu, mövcud indeksləri siləcək və bütün kolleksiyalardakı sənədləri yenidən indeksləyəcək.',
     confirmRestoration: 'Bərpa etməni təsdiqləyin',
+    continueAnyway: 'Yenə də davam et',
     copied: 'Kopyalandı',
     copy: 'Kopyala',
     copyField: 'Sahəni kopyala',
@@ -466,6 +467,7 @@ export const azTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Cədvəldə göstərilmir',
     noUpcomingEventsScheduled: 'Heç bir gələcək tədbir cədvələ alınmayıb.',
     noValue: 'Dəyər yoxdur',
+    noVisibleReferences: 'Sizə görünən istifadə yeri yoxdur.',
     of: 'dən',
     only: 'Yalnız',
     open: 'Aç',
@@ -488,6 +490,14 @@ export const azTranslations: DefaultTranslationsObject = {
     presets: 'Ön ayarlar',
     previous: 'Əvvəlki',
     previousPage: 'Cədvəlin əvvəlki səhifəsi',
+    referenceIndexIncomplete:
+      'İstinadların indekslənməsi tamamlanana qədər bəzi istifadə yerləri görünməyə bilər.',
+    referenceLocations_one: '{{count}} yer',
+    referenceLocations_other: '{{count}} yer',
+    references: 'İstinadlar',
+    referenceSafeSubset: 'Təsdiq tələb etməyən sənədlərlə davam et',
+    referenceWarning:
+      'Bu əməliyyat bu sənəddən istifadə edən məzmuna təsir edə bilər. Davam etməzdən əvvəl istifadə yerlərini yoxlayın.',
     reindex: 'Yenidən indekslə',
     reindexingAll: 'Bütün {{collections}} yenidən indekslənir.',
     reloadDocument: 'Sənədə yenidən yükləyin',
@@ -583,6 +593,7 @@ export const azTranslations: DefaultTranslationsObject = {
     value: 'Dəyər',
     viewing: 'Baxış',
     viewReadOnly: 'Yalnız oxu rejimində bax',
+    viewUses: 'İstifadə yerlərinə bax',
     welcome: 'Xoş gəldiniz',
     where: 'Harada',
     yes: 'Bəli',
