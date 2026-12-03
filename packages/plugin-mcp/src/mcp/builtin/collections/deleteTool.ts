@@ -23,7 +23,7 @@ export const deleteDocumentsTool = defineCollectionTool({
   const payload = req.payload
   const logger = getLogger({ payload })
 
-  const { id, depth, fallbackLocale, locale, where } = input
+  const { id, depth, fallbackLocale, locale, overrideLock, trash, where } = input
 
   logger.info(
     `Deleting document from collection: ${slug}${id ? ` with ID: ${id}` : ' with where clause'}${locale ? `, locale: ${locale}` : ''}`,
@@ -36,7 +36,9 @@ export const deleteDocumentsTool = defineCollectionTool({
         collection: slug,
         depth,
         overrideAccess: authorizedMCP.overrideAccess,
+        overrideLock,
         req,
+        trash,
         ...(locale && { locale }),
         ...(fallbackLocale !== undefined && { fallbackLocale }),
       })
@@ -62,7 +64,9 @@ export const deleteDocumentsTool = defineCollectionTool({
       collection: slug,
       depth,
       overrideAccess: authorizedMCP.overrideAccess,
+      overrideLock,
       req,
+      trash,
       where,
       ...(locale && { locale }),
       ...(fallbackLocale !== undefined && { fallbackLocale }),
@@ -81,6 +85,7 @@ export const deleteDocumentsTool = defineCollectionTool({
     return {
       content: [{ type: 'text', text: responseText }],
       doc: { docs, errors } as unknown as Record<string, unknown>,
+      ...(errors.length > 0 && { isError: true }),
     }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
@@ -92,6 +97,7 @@ export const deleteDocumentsTool = defineCollectionTool({
           text: `Error deleting document from collection "${slug}": ${errorMessage}`,
         },
       ],
+      isError: true,
     }
   }
 })

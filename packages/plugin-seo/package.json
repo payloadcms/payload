@@ -1,6 +1,6 @@
 {
   "name": "@payloadcms/plugin-seo",
-  "version": "4.0.0-beta.3",
+  "version": "4.0.0-beta.12",
   "description": "SEO plugin for Payload",
   "keywords": [
     "cms",
@@ -97,14 +97,14 @@
   },
   "devDependencies": {
     "@payloadcms/next": "workspace:*",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "payload": "workspace:*"
   },
   "peerDependencies": {
     "payload": "workspace:*",
-    "react": "^19.0.1 || ^19.1.2 || ^19.2.1",
-    "react-dom": "^19.0.1 || ^19.1.2 || ^19.2.1"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "homepage:": "https://payloadcms.com"
 }

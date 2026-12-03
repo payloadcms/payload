@@ -19,6 +19,7 @@ import {
   deleteVersions,
   destroy,
   find,
+  findDistinct,
   findGlobal,
   findGlobalVersions,
   findOne,
@@ -38,18 +39,18 @@ import {
   updateMany,
   updateOne,
   updateVersion,
+  upsert,
 } from '@payloadcms/drizzle'
 import {
   columnToCodeConverter,
   convertPathToJSONTraversal,
   countDistinct,
   createJSONQuery,
+  createRequireDrizzleKit,
   defaultDrizzleSnapshot,
   deleteWhere,
-  dropDatabase,
   init,
   insert,
-  requireDrizzleKit,
 } from '@payloadcms/drizzle/sqlite'
 import { like, notLike } from 'drizzle-orm'
 import { createDatabaseAdapter, defaultBeginTransaction, findMigrationDir } from 'payload'
@@ -58,9 +59,15 @@ import { fileURLToPath } from 'url'
 import type { Args, SQLiteD1Adapter } from './types.js'
 
 import { connect } from './connect.js'
+import { dropDatabase } from './dropDatabase.js'
 import { execute } from './execute.js'
+import { inJSONArray, notInJSONArray } from './operators.js'
 
 const filename = fileURLToPath(import.meta.url)
+
+const requireDrizzleKit = createRequireDrizzleKit({
+  from: import.meta.url,
+})
 
 export function sqliteD1Adapter(args: Args): DatabaseAdapterObj<SQLiteD1Adapter> {
   const sqliteIDType = args.idType || 'number'
@@ -81,7 +88,9 @@ export function sqliteD1Adapter(args: Args): DatabaseAdapterObj<SQLiteD1Adapter>
     const operators = {
       ...operatorMap,
       contains: like,
+      in: inJSONArray,
       like,
+      not_in: notInJSONArray,
       not_like: notLike,
     } as unknown as Operators
 
@@ -177,6 +186,7 @@ export function sqliteD1Adapter(args: Args): DatabaseAdapterObj<SQLiteD1Adapter>
       destroy,
       dropDatabase,
       find,
+      findDistinct,
       findGlobal,
       findGlobalVersions,
       findOne,
@@ -202,7 +212,7 @@ export function sqliteD1Adapter(args: Args): DatabaseAdapterObj<SQLiteD1Adapter>
       updateGlobalVersion,
       updateOne,
       updateVersion,
-      upsert: updateOne,
+      upsert,
     })
 
     adapter.blocksToJsonMigrator = createBlocksToJsonMigrator({

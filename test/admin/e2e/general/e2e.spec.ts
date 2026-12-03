@@ -32,6 +32,7 @@ import {
   customViewTitle,
   protectedCustomNestedViewPath,
   publicCustomViewPath,
+  searchParamsViewPath,
   slugPluralLabel,
 } from '../../shared.js'
 import {
@@ -263,7 +264,8 @@ describe('General', () => {
         )
       })
 
-      test('should render og:image with dynamic URL', async () => {
+      // Only the Next.js adapter registers the `/og` endpoint that serves dynamic images.
+      test('should render og:image with dynamic URL', { framework: 'next' }, async () => {
         await page.goto(postsUrl.admin)
         const encodedOGDescription = encodeURIComponent('This is a custom OG description')
         const encodedOGTitle = encodeURIComponent('This is a custom OG title')
@@ -274,7 +276,43 @@ describe('General', () => {
         )
       })
 
-      test('should render twitter:image with dynamic URL', async () => {
+      test(
+        'should fall back to the static og:image without an og endpoint',
+        { framework: 'tanstack-start' },
+        async () => {
+          await page.goto(postsUrl.admin)
+          const staticOGImage = /^https?:\/\/[^/]+\/.*static-og-image.*\.png/
+
+          await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+            'content',
+            staticOGImage,
+          )
+          await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute(
+            'content',
+            staticOGImage,
+          )
+        },
+      )
+
+      test('should serve the og:image', async () => {
+        await page.goto(postsUrl.admin)
+        const ogImage = page.locator('meta[property="og:image"]')
+        await expect(ogImage).toHaveAttribute('content', /.+/)
+
+        // The URL's origin comes from `metadataBase`, which may not match the test server's port.
+        const { pathname, search } = new URL(
+          (await ogImage.getAttribute('content')) ?? '',
+          serverURL,
+        )
+        const response = await page.request.get(
+          new URL(`${pathname}${search}`, serverURL).toString(),
+        )
+
+        expect(response.status()).toBe(200)
+        expect(response.headers()['content-type']).toMatch(/^image\//)
+      })
+
+      test('should render twitter:image with dynamic URL', { framework: 'next' }, async () => {
         await page.goto(postsUrl.admin)
 
         const encodedOGDescription = encodeURIComponent('This is a custom OG description')
@@ -413,7 +451,7 @@ describe('General', () => {
     describe('user menu', () => {
       const openThemeSubMenu = async () => {
         await openNav(page)
-        await page.locator('button[aria-label="Account"]').click()
+        await page.getByRole('button', { name: /^Account(?::|$)/ }).click()
         await page.getByRole('menuitem', { name: 'Theme' }).hover()
       }
 
@@ -425,7 +463,7 @@ describe('General', () => {
       test('should keep the open submenu parent highlighted while hovering a child item', async () => {
         await page.goto(postsUrl.admin)
         await openNav(page)
-        await page.locator('button[aria-label="Account"]').click()
+        await page.getByRole('button', { name: /^Account(?::|$)/ }).click()
 
         const language = page.getByRole('menuitem', { name: 'Language' })
 
@@ -507,7 +545,7 @@ describe('General', () => {
 
         // Logout lives inside the user menu popup
         await openNav(page)
-        await page.locator('button[aria-label="Account"]').click()
+        await page.getByRole('button', { name: /^Account(?::|$)/ }).click()
 
         // The custom Logout component (admin.components.logout.Button) renders an
         // anchor ending in `#custom`, replacing the default logout button.
@@ -1124,6 +1162,47 @@ describe('General', () => {
   })
 
   describe('custom root views', () => {
+    const readViewSearchParams = async (): Promise<unknown> =>
+      JSON.parse((await page.locator('#search-params-view-output').textContent()) ?? '{}')
+
+    const goToSearchParamsView = async ({ query }: { query: string }) => {
+      await page.goto(
+        formatAdminURL({ adminRoute, path: `${searchParamsViewPath}${query}`, serverURL }),
+      )
+    }
+
+    test('should pass a repeated query key to a custom view as an array', async () => {
+      await goToSearchParamsView({ query: '?operation=update&operation=delete' })
+
+      await expect
+        .poll(readViewSearchParams, { timeout: POLL_TOPASS_TIMEOUT })
+        .toEqual({ operation: ['update', 'delete'] })
+    })
+
+    test('should pass indexed query keys to a custom view as written', async () => {
+      await goToSearchParamsView({ query: '?operation[0]=update&operation[1]=delete' })
+
+      await expect
+        .poll(readViewSearchParams, { timeout: POLL_TOPASS_TIMEOUT })
+        .toEqual({ 'operation[0]': 'update', 'operation[1]': 'delete' })
+    })
+
+    test('should pass a single query value to a custom view as a string', async () => {
+      await goToSearchParamsView({ query: '?operation=delete' })
+
+      await expect
+        .poll(readViewSearchParams, { timeout: POLL_TOPASS_TIMEOUT })
+        .toEqual({ operation: 'delete' })
+    })
+
+    test('should pass bracketed query keys to a custom view as flat keys', async () => {
+      await goToSearchParamsView({ query: '?filter[op]=update&filter[user]=x' })
+
+      await expect
+        .poll(readViewSearchParams, { timeout: POLL_TOPASS_TIMEOUT })
+        .toEqual({ 'filter[op]': 'update', 'filter[user]': 'x' })
+    })
+
     test('should render custom view', { framework: 'rsc' }, async () => {
       await page.goto(formatAdminURL({ adminRoute, path: customViewPath, serverURL }))
       await expect(page.locator('h1#custom-view-title')).toContainText(customViewTitle)

@@ -20,6 +20,10 @@ import {
 } from './collections/LocaleValidation/index.js'
 import { LocalizedDateFields } from './collections/LocalizedDateFields/index.js'
 import { LocalizedDrafts } from './collections/LocalizedDrafts/index.js'
+import {
+  LocalizedQueryReferences,
+  LocalizedQueryTargets,
+} from './collections/LocalizedQueryAccess/index.js'
 import { LocalizedWithinLocalized } from './collections/LocalizedWithinLocalized/index.js'
 import { NestedArray } from './collections/NestedArray/index.js'
 import { NestedFields } from './collections/NestedFields/index.js'
@@ -39,6 +43,7 @@ import {
   localizedDateFieldsSlug,
   localizedPostsSlug,
   localizedSortSlug,
+  localizedStatusSharedGlobalSlug,
   portugueseLocale,
   publicationAccessGlobalSlug,
   publicationAccessSlug,
@@ -101,6 +106,8 @@ export default buildConfigWithDefaults({
       NestedArray,
       NestedFields,
       LocalizedDrafts,
+      LocalizedQueryTargets,
+      LocalizedQueryReferences,
       LocalizedDateFields,
       AllFieldsLocalized,
       LocaleValidation,
@@ -485,6 +492,7 @@ export default buildConfigWithDefaults({
         access: openAccess,
         fields: [
           ...localizedPublicationFields,
+          { name: 'sharedText', type: 'text' },
           {
             name: '_status',
             access: {
@@ -592,6 +600,51 @@ export default buildConfigWithDefaults({
       },
     ],
     globals: [
+      {
+        slug: localizedStatusSharedGlobalSlug,
+        fields: [
+          {
+            name: 'localizedText',
+            type: 'text',
+            localized: true,
+          },
+          {
+            name: 'sharedText',
+            type: 'text',
+          },
+          {
+            name: 'hiddenSharedText',
+            type: 'text',
+            hidden: true,
+          },
+          {
+            name: 'sharedRows',
+            type: 'array',
+            fields: [
+              { name: 'localizedText', type: 'text', localized: true },
+              { name: 'sharedText', type: 'text' },
+            ],
+          },
+          {
+            name: 'sharedBlocks',
+            type: 'blocks',
+            blocks: [
+              {
+                slug: 'sharedTextBlock',
+                fields: [
+                  { name: 'localizedText', type: 'text', localized: true },
+                  { name: 'sharedText', type: 'text' },
+                ],
+              },
+            ],
+          },
+        ],
+        versions: {
+          drafts: {
+            localizeStatus: true,
+          },
+        },
+      },
       {
         slug: localeValidationGlobalSlug,
         fields: getLocaleValidationFields(),
@@ -705,6 +758,7 @@ export default buildConfigWithDefaults({
         },
         fields: [
           ...localizedPublicationFields,
+          { name: 'sharedText', type: 'text' },
           {
             name: '_status',
             access: {
