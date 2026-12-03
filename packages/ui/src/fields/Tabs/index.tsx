@@ -97,7 +97,7 @@ const TabsFieldComponent: React.FC<TabsFieldClientProps> = (props) => {
   const selectTab = useCallback(
     (index: number) => {
       setActiveTab(index)
-      setDocFieldPreferences(path, { tabIndex: index })
+      setDocFieldPreferences?.(path, { tabIndex: index })
     },
     [path, setActiveTab, setDocFieldPreferences],
   )
