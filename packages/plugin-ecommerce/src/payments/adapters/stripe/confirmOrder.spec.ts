@@ -176,6 +176,9 @@ describe('confirmOrder', () => {
 
     await expect(runConfirmation({ harness })).rejects.toThrow('exactly one transaction')
 
+    expect(harness.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({ disableErrors: true, unique: true }),
+    )
     expect(mockPaymentIntentsRetrieve).not.toHaveBeenCalled()
     expect(harness.finalizeOrder).not.toHaveBeenCalled()
   })

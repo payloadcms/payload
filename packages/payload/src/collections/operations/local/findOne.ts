@@ -16,6 +16,9 @@ export type Options<TSlug extends CollectionSlug, TSelect extends SelectType> = 
    * instead of returning the first one. Useful for lookups that should only ever match
    * one document, such as a slug or an external ID.
    *
+   * Only documents this query can see count as duplicates, so documents hidden by access
+   * control, `draft`, `locale` or `trash` are not checked.
+   *
    * Combine with `disableErrors: true` to return `null` instead of throwing.
    * @default false
    */
