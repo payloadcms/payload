@@ -335,6 +335,10 @@ describe('buildPolymorphicJoinWhere', () => {
       where: { title: { equals: 'available' } },
       wherePlan: scalarPlan({ columnPath: 'title' }),
     })
+    if (typeof condition === 'boolean') {
+      throw new Error('Este test esperaba una condición SQL')
+    }
+
     const query = db.select({ id: articlesTable.id }).from(articlesTable).where(condition).toSQL()
 
     expect(transformOperands).toHaveBeenCalledWith(
@@ -574,3 +578,4 @@ describe('buildPolymorphicJoinWhere', () => {
     ).toThrow(operator)
   })
 })
+
