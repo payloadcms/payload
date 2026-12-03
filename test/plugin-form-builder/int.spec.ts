@@ -3,7 +3,7 @@ import type { PayloadRequest } from 'payload'
 import path from 'path'
 import { ValidationError } from 'payload'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import type { Form } from './payload-types.js'
 
@@ -480,6 +480,114 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
             `<p>This person used <a href="${url}">${url}</a> to sign in</p>`,
           )
           expect(serializedEmail).not.toContain('unknown node')
+        })
+
+        test('should link internal links to their frontend URL', async () => {
+          const internalLink = (doc: Record<string, unknown>) => ({
+            root: {
+              type: 'root',
+              children: [
+                {
+                  type: 'link',
+                  children: [{ type: 'text', text: 'Read more', version: 1 }],
+                  fields: { doc, linkType: 'internal', newTab: false },
+                  version: 2,
+                },
+              ],
+            },
+          })
+
+          expect(
+            await serializeLexical(
+              internalLink({ frontendPath: '/posts/hello', relationTo: 'posts', value: { id: 1 } }),
+              [],
+              'https://example.com',
+            ),
+          ).toBe('<a href="https://example.com/posts/hello">Read more</a>')
+          expect(
+            await serializeLexical(internalLink({ relationTo: 'posts', value: { id: 1 } }), []),
+          ).toBe('<a href="">Read more</a>')
+        })
+
+        test('should link internal links in sent emails when defaultDepth is 0', async ({
+          payload,
+        }) => {
+          const page = await payload.create({
+            collection: 'pages',
+            data: { slug: 'email-link-target', title: 'Email link target' },
+            overrideAccess: true,
+          })
+          const emailForm = await payload.create({
+            collection: formsSlug,
+            data: {
+              confirmationType: 'message',
+              confirmationMessage: form.confirmationMessage,
+              emails: [
+                {
+                  emailFrom: 'dev@payloadcms.com',
+                  emailTo: 'dev@payloadcms.com',
+                  message: {
+                    root: {
+                      type: 'root',
+                      children: [
+                        {
+                          type: 'link',
+                          children: [{ type: 'text', text: 'Read more', version: 1 }],
+                          fields: {
+                            doc: { relationTo: 'pages', value: page.id },
+                            linkType: 'internal',
+                            newTab: false,
+                          },
+                          version: 2,
+                        },
+                      ],
+                      direction: null,
+                      format: '',
+                      indent: 0,
+                      version: 1,
+                    },
+                  },
+                  subject: 'New submission',
+                },
+              ],
+              fields: [{ name: 'name', blockType: 'text' }],
+              title: 'Email link form',
+            },
+            overrideAccess: true,
+          })
+
+          const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined)
+          const { defaultDepth } = payload.config
+          payload.config.defaultDepth = 0
+
+          try {
+            await payload.create({
+              collection: formSubmissionsSlug,
+              data: {
+                form: emailForm.id,
+                submissionData: [{ field: 'name', value: 'Test Submission' }],
+              },
+              overrideAccess: true,
+            })
+
+            expect(sendEmail).toHaveBeenCalledWith(
+              expect.objectContaining({
+                html: expect.stringContaining(
+                  `<a href="${payload.config.serverURL}/email-link-target">Read more</a>`,
+                ),
+              }),
+            )
+          } finally {
+            payload.config.defaultDepth = defaultDepth
+            sendEmail.mockRestore()
+            await payload.delete({
+              collection: formSubmissionsSlug,
+              overrideAccess: true,
+              where: { form: { equals: emailForm.id } },
+            })
+            await payload.delete({ id: emailForm.id, collection: formsSlug, overrideAccess: true })
+            await payload.delete({ id: page.id, collection: 'pages', overrideAccess: true })
+          }
         })
       })
     })
