@@ -2605,6 +2605,112 @@ test.describe('Lexical editor interfaceName', () => {
       }),
     ).toThrow(`interfaceName "${hashedName}"`)
   })
+
+  const namedEditorFields = (
+    features: () => Parameters<typeof lexicalEditor>[0]['features'],
+    names: string[],
+  ) =>
+    names.map((interfaceName) => ({
+      name: `${interfaceName.toLowerCase()}Content`,
+      type: 'richText',
+      editor: lexicalEditor({ features, interfaceName }),
+    }))
+
+  test('makes a second name for the same editor an alias of the first', () => {
+    const jsonSchema = generateSchema({
+      fields: namedEditorFields(() => [RelationshipFeature()], ['PostNodes', 'PageNodes']),
+    })
+
+    const definitions = jsonSchema.$defs!
+    expect(definitions.PostNodes).toHaveProperty('oneOf')
+    expect(definitions.PageNodes).toEqual({ $ref: '#/$defs/PostNodes', tsType: 'PostNodes' })
+    expect(definitions.PageNodesInput).toEqual({
+      $ref: '#/$defs/PostNodesInput',
+      tsType: 'PostNodesInput',
+    })
+    expect(JSON.stringify(jsonSchema)).toContain('LexicalRichText<PageNodes>')
+  })
+
+  test('aliases the shared input name when input and output are the same', () => {
+    const jsonSchema = generateSchema({
+      fields: namedEditorFields(() => [], ['PostNodes', 'PageNodes']),
+    })
+
+    const definitions = jsonSchema.$defs!
+    expect(definitions.PageNodes).toEqual({ $ref: '#/$defs/PostNodes', tsType: 'PostNodes' })
+    expect(definitions).not.toHaveProperty('PageNodesInput')
+  })
+
+  test('keeps separate types for named editors that generate different types', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        ...namedEditorFields(() => [], ['PostNodes']),
+        ...namedEditorFields(() => [HeadingFeature()], ['PageNodes']),
+      ],
+    })
+
+    expect(jsonSchema.$defs!.PageNodes).toHaveProperty('oneOf')
+  })
+
+  test('keeps separate types for named editors with different custom link fields', () => {
+    const linkFeature = (fieldName: string) => () => [
+      LinkFeature({
+        fields: ({ defaultFields }) => [...defaultFields, { name: fieldName, type: 'text' }],
+      }),
+    ]
+    const jsonSchema = generateSchema({
+      fields: [
+        ...namedEditorFields(linkFeature('rel'), ['PostNodes']),
+        ...namedEditorFields(linkFeature('target'), ['PageNodes']),
+      ],
+    })
+
+    expect(jsonSchema.$defs!.PageNodes).toHaveProperty('oneOf')
+  })
+
+  test('generates the alias as a TypeScript type alias', async () => {
+    const sanitizedConfig = sanitizeConfig({
+      collections: [
+        {
+          slug: 'articles',
+          fields: namedEditorFields(() => [], ['PostNodes', 'PageNodes']),
+        },
+      ],
+    } as unknown as Config)
+    ;(sanitizedConfig as unknown as { db: { defaultIDType: string } }).db = {
+      defaultIDType: 'text',
+    }
+
+    const { types } = await generateTypes(sanitizedConfig, { log: false, returnString: true })
+
+    expect(types).toContain('export type PageNodes = PostNodes')
+    expect(types.match(/export type PostNodes =/g)).toHaveLength(1)
+  })
+
+  test('includes the content of an aliased editor once in the CLI and MCP input schema', () => {
+    const config = sanitizeConfig({
+      collections: [
+        {
+          slug: 'articles',
+          fields: namedEditorFields(() => [HeadingFeature()], ['PostNodes', 'PageNodes']),
+        },
+      ],
+    } as unknown as Config)
+    const req = {
+      payload: {
+        collections: { articles: { config: config.collections[0] } },
+        config,
+        db: { defaultIDType: 'text' },
+      },
+    } as unknown as Parameters<typeof getCollectionInputSchema>[0]['req']
+
+    const schema = getCollectionInputSchema({ collectionSlug: 'articles', req })!
+
+    const headingDefinitions = Object.values(schema.$defs!).filter((definition) =>
+      JSON.stringify(definition).includes('"heading"'),
+    )
+    expect(headingDefinitions).toHaveLength(1)
+  })
 })
 
 async function findSeededLexicalDoc({ payload }: { payload: Payload }): Promise<LexicalField> {

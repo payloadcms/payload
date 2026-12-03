@@ -1484,7 +1484,8 @@ const toShape = (schema: unknown, isProperties = false): unknown => {
   return result
 }
 
-const isSameShape = (a: JSONSchema4, b: JSONSchema4): boolean =>
+/** Whether two schemas generate the same type. */
+export const isSameShape = (a: JSONSchema4, b: JSONSchema4): boolean =>
   JSON.stringify(toShape(a)) === JSON.stringify(toShape(b))
 
 const blockMetadataKeys = new Set(['blockName', 'id'])

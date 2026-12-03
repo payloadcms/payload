@@ -1,7 +1,7 @@
 import type { JSONSchema4 } from 'json-schema'
 
 import { createHash } from 'crypto'
-import { InvalidConfiguration, registerExplicitInterface } from 'payload'
+import { InvalidConfiguration, isSameShape, registerExplicitInterface } from 'payload'
 
 import type { JSONSchemaArgs } from '../features/typesServer.js'
 import type { SanitizedServerEditorConfig } from '../lexical/config/types.js'
@@ -28,6 +28,16 @@ import { elementNodeSchema } from './jsonSchemaHelpers.js'
  */
 const NODE_UNION_HASH_PLACEHOLDER = '__LEXICAL_NODE_UNION_HASH__'
 const NODE_UNION_NAME_PLACEHOLDER = `LexicalNodes_${NODE_UNION_HASH_PLACEHOLDER}`
+
+/**
+ * Node unions registered under an `interfaceName`, per definitions map. An editor that generates
+ * the same types under another name becomes a `$ref` to the first one, so the content is emitted
+ * once (in TypeScript, `type PageNodes = PostNodes`).
+ */
+const namedNodeUnions = new WeakMap<
+  Map<string, JSONSchema4>,
+  { interfaceName: string; name: string; variant: string }[]
+>()
 
 export const getFieldToJSONSchema: (args: {
   editorConfig: SanitizedServerEditorConfig
@@ -110,24 +120,66 @@ export const getFieldToJSONSchema: (args: {
     let nodeUnionName: string
     let siblingSuffix: string
 
-    if (interfaceName) {
-      nodeUnionName = registerExplicitInterface({
-        getSchema: (name) => replacePlaceholders(nodeUnionJson, name, name),
-        interfaceName,
-        interfaceNameDefinitions,
-        variant,
-      })
-      siblingSuffix = nodeUnionName
-    } else {
-      // Features can register per-editor definitions during node-schema build (e.g. a link node's
-      // custom `LexicalLinkFields_<hash>`), keyed by the not-yet-resolved hash placeholder. The node
-      // union only `$ref`s them, so their content isn't in `nodeUnionJson` - two editors with the same
-      // nodes but different feature config (e.g. different custom link fields) would otherwise hash
-      // identically and overwrite each other's definition. To avoid that, include that content into the hash too.
-      const pendingDefinitions = [...interfaceNameDefinitions.entries()]
-        .filter(([key]) => key.includes(NODE_UNION_HASH_PLACEHOLDER))
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    // Features can register per-editor definitions during node-schema build (e.g. a link node's
+    // custom `LexicalLinkFields_<hash>`), keyed by the not-yet-resolved hash placeholder. The node
+    // union only `$ref`s them, so their content isn't in `nodeUnionJson` - two editors with the same
+    // nodes but different feature config (e.g. different custom link fields) would otherwise hash
+    // identically and overwrite each other's definition. To avoid that, include that content into the hash too.
+    const pendingDefinitions = [...interfaceNameDefinitions.entries()]
+      .filter(([key]) => key.includes(NODE_UNION_HASH_PLACEHOLDER))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
 
+    if (interfaceName) {
+      let namedUnions = namedNodeUnions.get(interfaceNameDefinitions)
+      if (!namedUnions) {
+        namedUnions = []
+        namedNodeUnions.set(interfaceNameDefinitions, namedUnions)
+      }
+      const generatesSameTypes = (name: string): boolean =>
+        isSameShape(
+          interfaceNameDefinitions.get(name)!,
+          replacePlaceholders(nodeUnionJson, name, name),
+        ) &&
+        pendingDefinitions.every(([key, schema]) => {
+          const existing = interfaceNameDefinitions.get(
+            key.replaceAll(NODE_UNION_HASH_PLACEHOLDER, () => name),
+          )
+          return (
+            existing !== undefined &&
+            isSameShape(existing, replacePlaceholders(JSON.stringify(schema), name, name))
+          )
+        })
+      const aliasTarget = namedUnions.find(
+        (union) =>
+          union.variant === variant &&
+          union.interfaceName !== interfaceName &&
+          generatesSameTypes(union.name),
+      )?.name
+
+      if (aliasTarget) {
+        nodeUnionName = registerExplicitInterface({
+          // Without `tsType`, the TypeScript generator merges the alias into its target and
+          // never emits it, so the alias name would be undefined.
+          getSchema: () => ({ $ref: `#/$defs/${aliasTarget}`, tsType: aliasTarget }),
+          interfaceName,
+          interfaceNameDefinitions,
+          variant,
+        })
+        siblingSuffix = aliasTarget
+        for (const [key] of pendingDefinitions) {
+          interfaceNameDefinitions.delete(key)
+        }
+      } else {
+        nodeUnionName = registerExplicitInterface({
+          getSchema: (name) => replacePlaceholders(nodeUnionJson, name, name),
+          interfaceName,
+          interfaceNameDefinitions,
+          variant,
+        })
+        siblingSuffix = nodeUnionName
+        namedUnions.push({ name: nodeUnionName, interfaceName, variant })
+      }
+    } else {
       const hashInput = JSON.stringify(
         pendingDefinitions.length
           ? { definitions: pendingDefinitions, oneOf: nodeHashInputs }

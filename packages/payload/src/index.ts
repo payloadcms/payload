@@ -2105,6 +2105,7 @@ export {
   entityToStandaloneJSONSchema,
   fieldsToJSONSchema,
   type FieldsToJSONSchemaArgs,
+  isSameShape,
   registerBlockInterface,
   registerExplicitInterface,
   type SchemaVariant,

@@ -287,7 +287,7 @@ const simpleEditor = lexicalEditor({
 
 Every field that uses this editor is then typed as `LexicalRichText<SimpleEditorNodes>`, so you can import `SimpleEditorNodes` from your generated types, for example for a component that renders content from several collections.
 
-The same [naming rules](../typescript/generating-types#naming-collisions) as for fields apply. Editors can share an `interfaceName` if they generate the same type, and type generation throws if they don't. With [input types](../typescript/generating-types#input-and-output-types) enabled, an editor whose type for writing differs from its type for reading also gets a `SimpleEditorNodesInput` type.
+The same [naming rules](../typescript/generating-types#naming-collisions) as for fields apply. Editors can share an `interfaceName` if they generate the same type, and type generation throws if they don't. Editors that generate the same type under different names keep both names, but the second one is generated as an alias of the first (`type PageNodes = PostNodes`), so the type is only written once. With [input types](../typescript/generating-types#input-and-output-types) enabled, an editor whose type for writing differs from its type for reading also gets a `SimpleEditorNodesInput` type.
 
 ### Building editor state
 
