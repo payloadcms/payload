@@ -92,13 +92,18 @@ export const mergeServerFormState = ({
        * Instead, omit them from the destructured object by excluding specific keys
        * This will also ensure we don't set `undefined` into the result unnecessarily
        */
-      const { activeTab, initialValue, value, ...rest } = incomingField
+      const { initialValue, value, ...rest } = incomingField
       sanitizedIncomingField = rest
     }
 
     newState[path] = {
       ...currentState[path],
       ...sanitizedIncomingField,
+    }
+
+    // A tab switch can happen while an autosave or validation request is in flight.
+    if (currentState[path]?.activeTab !== undefined) {
+      newState[path].activeTab = currentState[path].activeTab
     }
 
     if (acceptValues === true && incomingField.passesCondition === false) {

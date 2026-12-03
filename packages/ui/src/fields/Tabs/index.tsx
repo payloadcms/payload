@@ -106,10 +106,10 @@ const TabsFieldComponent: React.FC<TabsFieldClientProps> = (props) => {
     if (activeTabInfo?.passesCondition === false) {
       const nextTab = tabStates.find(({ passesCondition }) => passesCondition)
       if (nextTab) {
-        selectTab(nextTab.index)
+        setActiveTab(nextTab.index)
       }
     }
-  }, [activeTabInfo, tabStates, selectTab])
+  }, [activeTabInfo, tabStates, setActiveTab])
 
   return (
     <div

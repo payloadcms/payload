@@ -274,14 +274,18 @@ test.suite('Form State', { config: './config.ts', resetBetweenTests: false }, ()
     expect(state['_index-7-0-0']?.activeTab).toBe('namedTab')
   })
 
-  test('should keep the client tabs `activeTab` when merging server form state', () => {
-    const state = mergeServerFormState({
-      currentState: { '_index-0': { activeTab: 'second', disableFormData: true } },
-      incomingState: { '_index-0': { activeTab: 'first', disableFormData: true } },
-    })
+  test.for([false, true])(
+    'should keep the client activeTab with acceptValues=%s',
+    (acceptValues) => {
+      const state = mergeServerFormState({
+        acceptValues,
+        currentState: { '_index-0': { activeTab: 'second', disableFormData: true } },
+        incomingState: { '_index-0': { activeTab: 'first', disableFormData: true } },
+      })
 
-    expect(state['_index-0']?.activeTab).toBe('second')
-  })
+      expect(state['_index-0']?.activeTab).toBe('second')
+    },
+  )
 
   test('should not render custom components when `lastRenderedPath` exists', async ({
     payload,
