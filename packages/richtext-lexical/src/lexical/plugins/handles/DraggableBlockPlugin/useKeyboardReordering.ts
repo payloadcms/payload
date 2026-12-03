@@ -8,8 +8,12 @@ import {
   COMMAND_PRIORITY_HIGH,
   KEY_ARROW_DOWN_COMMAND,
   KEY_ARROW_UP_COMMAND,
+  KEY_DOWN_COMMAND,
 } from 'lexical'
 import { useEffect } from 'react'
+
+import { registerRootDescription } from '../../../utils/registerRootDescription.js'
+import { $moveBlock } from './moveBlock.js'
 
 /** Move the current top-level line, including decorator nodes, without a pointer. */
 export function useKeyboardReordering({
@@ -19,6 +23,11 @@ export function useKeyboardReordering({
   editor: LexicalEditor
   instructionsID: string
 }) {
+  useEffect(
+    () => registerRootDescription({ descriptionID: instructionsID, editor }),
+    [editor, instructionsID],
+  )
+
   useEffect(() => {
     const $moveLine = ({ direction, event }: { direction: -1 | 1; event: KeyboardEvent }) => {
       if (
@@ -43,19 +52,18 @@ export function useKeyboardReordering({
         return false
       }
       event.preventDefault()
-      const sibling = direction === -1 ? node.getPreviousSibling() : node.getNextSibling()
-
-      if (sibling) {
-        if (direction === -1) {
-          sibling.insertBefore(node)
-        } else {
-          sibling.insertAfter(node)
-        }
-      }
+      $moveBlock({ direction, node })
       return true
     }
 
     return mergeRegister(
+      editor.registerCommand(
+        KEY_DOWN_COMMAND,
+        (event) =>
+          event.target instanceof HTMLElement &&
+          Boolean(event.target.closest('.draggable-block-menu')),
+        COMMAND_PRIORITY_HIGH,
+      ),
       editor.registerCommand(
         KEY_ARROW_UP_COMMAND,
         (event) => $moveLine({ direction: -1, event }),
@@ -68,28 +76,4 @@ export function useKeyboardReordering({
       ),
     )
   }, [editor])
-
-  useEffect(() => {
-    let restore: (() => void) | undefined
-    const unregister = editor.registerRootListener((root) => {
-      restore?.()
-      if (!root) {
-        return
-      }
-      const description = root.getAttribute('aria-describedby')
-      root.setAttribute('aria-describedby', [description, instructionsID].filter(Boolean).join(' '))
-      restore = () => {
-        if (description === null) {
-          root.removeAttribute('aria-describedby')
-        } else {
-          root.setAttribute('aria-describedby', description)
-        }
-      }
-    })
-
-    return () => {
-      unregister()
-      restore?.()
-    }
-  }, [editor, instructionsID])
 }
