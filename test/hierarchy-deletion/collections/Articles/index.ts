@@ -17,4 +17,5 @@ export const Articles: CollectionConfig = {
   ],
   hierarchy: { parentFieldName: 'ancestor' },
   trash: true,
+  versions: true,
 }

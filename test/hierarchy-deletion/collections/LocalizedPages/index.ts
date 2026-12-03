@@ -8,5 +8,6 @@ export const LocalizedPages: CollectionConfig = {
   admin: { useAsTitle: 'title' },
   fields: [{ name: 'title', type: 'text', localized: true }],
   hierarchy: { parentFieldName: 'parent' },
+  trash: true,
   versions: { drafts: true },
 }

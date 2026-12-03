@@ -220,6 +220,12 @@ export interface DeletionArticle {
 export interface DeletionPage {
   id: string;
   title: string;
+  sections?:
+    | {
+        text?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   parent?: (string | null) | DeletionPage;
   createdBy?: {
     relationTo: 'users';
@@ -317,6 +323,7 @@ export interface DeletionLocalizedPage {
   } | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
@@ -488,6 +495,12 @@ export interface DeletionArticlesSelect<T extends boolean = true> {
  */
 export interface DeletionPagesSelect<T extends boolean = true> {
   title?: T;
+  sections?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
   parent?: T;
   createdBy?: T;
   updatedBy?: T;
@@ -551,6 +564,7 @@ export interface DeletionLocalizedPagesSelect<T extends boolean = true> {
   updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
   _h_slugPath?: T;
   _h_titlePath?: T;

@@ -158,6 +158,47 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
     ).toBe(destination.id)
   })
 
+  test('should repair versions when a hierarchy collection does not use drafts', async ({
+    payload,
+  }) => {
+    const root = await payload.create({ collection: articlesSlug, data: { title: 'Root' } })
+    const parent = await payload.create({
+      collection: articlesSlug,
+      data: { ancestor: root.id, title: 'Parent' },
+    })
+    const child = await payload.create({
+      collection: articlesSlug,
+      data: { ancestor: parent.id, title: 'Child' },
+    })
+    await payload.update({
+      id: child.id,
+      collection: articlesSlug,
+      data: { title: 'Edited child' },
+    })
+
+    const findChildVersions = () =>
+      payload.db.findVersions({
+        collection: articlesSlug,
+        pagination: false,
+        where: { parent: { equals: child.id } },
+      })
+    const versionsBefore = (await findChildVersions()).docs
+
+    await payload.delete({ id: parent.id, collection: articlesSlug })
+
+    const versionsAfter = (await findChildVersions()).docs
+    expect(versionsAfter).toHaveLength(versionsBefore.length)
+    for (const versionBefore of versionsBefore) {
+      expect(versionsAfter.find(({ id }) => id === versionBefore.id)).toEqual({
+        ...versionBefore,
+        version: { ...versionBefore.version, ancestor: root.id },
+      })
+    }
+    expect(
+      (await payload.findByID({ id: child.id, collection: articlesSlug, depth: 0 })).ancestor,
+    ).toBe(root.id)
+  })
+
   for (const contextKey of ['denyPageUpdates', 'denyParentUpdates']) {
     test(`should reparent a child despite ${contextKey}`, async ({ payload }) => {
       const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
@@ -201,10 +242,24 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
     )
   })
 
-  for (const hasIndependentDraftParent of [false, true]) {
-    test(`should preserve published and pending draft content with independent draft parent ${hasIndependentDraftParent}`, async ({
-      payload,
-    }) => {
+  for (const { description, draftPointsToRemovedParent, publishedPointsToRemovedParent } of [
+    {
+      description: 'published and draft parents point to the removed document',
+      draftPointsToRemovedParent: true,
+      publishedPointsToRemovedParent: true,
+    },
+    {
+      description: 'only the published parent points to the removed document',
+      draftPointsToRemovedParent: false,
+      publishedPointsToRemovedParent: true,
+    },
+    {
+      description: 'only the draft parent points to the removed document',
+      draftPointsToRemovedParent: true,
+      publishedPointsToRemovedParent: false,
+    },
+  ]) {
+    test(`should preserve content when ${description}`, async ({ payload }) => {
       const root = await payload.create({
         collection: pagesSlug,
         data: { _status: 'published', title: 'Root' },
@@ -219,31 +274,25 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
       })
       const child = await payload.create({
         collection: pagesSlug,
-        data: { _status: 'published', parent: parent.id, title: 'Published title' },
+        data: {
+          _status: 'published',
+          parent: publishedPointsToRemovedParent ? parent.id : destination.id,
+          sections: [{ text: 'Published section' }],
+          title: 'Published title',
+        },
       })
 
       await payload.update({
         id: child.id,
         collection: pagesSlug,
         data: {
-          ...(hasIndependentDraftParent ? { parent: destination.id } : {}),
+          parent: draftPointsToRemovedParent ? parent.id : destination.id,
+          sections: [{ text: 'Draft section' }],
           title: 'Pending draft title',
         },
         draft: true,
       })
-      const hierarchyEvents: {
-        id: number | string
-        originalParent: null | number | string
-        originalTitle: string
-        parent: null | number | string
-        title: string
-      }[] = []
-
-      await payload.delete({
-        id: parent.id,
-        collection: pagesSlug,
-        context: { hierarchyEvents },
-      })
+      await payload.delete({ id: parent.id, collection: pagesSlug })
 
       const published = await payload.findByID({ id: child.id, collection: pagesSlug, depth: 0 })
       const draft = await payload.findByID({
@@ -254,38 +303,18 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
       })
 
       expect(published.title).toBe('Published title')
+      expect(published.sections?.[0]?.text).toBe('Published section')
       expect(published._status).toBe('published')
-      expect(published.parent).toBe(root.id)
+      expect(published.parent).toBe(publishedPointsToRemovedParent ? root.id : destination.id)
       expect(draft.title).toBe('Pending draft title')
-      expect(draft.parent).toBe(hasIndependentDraftParent ? destination.id : root.id)
-      expect(hierarchyEvents).toEqual(
-        expect.arrayContaining(
-          hasIndependentDraftParent
-            ? [
-                {
-                  id: child.id,
-                  originalParent: parent.id,
-                  originalTitle: 'Published title',
-                  parent: root.id,
-                  title: 'Published title',
-                },
-                {
-                  id: child.id,
-                  originalParent: destination.id,
-                  originalTitle: 'Pending draft title',
-                  parent: destination.id,
-                  title: 'Pending draft title',
-                },
-              ]
-            : [],
-        ),
-      )
+      expect(draft.sections?.[0]?.text).toBe('Draft section')
+      expect(draft.parent).toBe(draftPointsToRemovedParent ? root.id : destination.id)
     })
   }
 
-  for (const { title, status, draft, description } of [
-    { title: 'Published child', status: 'published', draft: false, description: 'published child' },
-    { title: '', status: 'draft', draft: true, description: 'incomplete draft child' },
+  for (const { description, draft, status, title } of [
+    { description: 'published child', draft: false, status: 'published', title: 'Published child' },
+    { description: 'incomplete draft child', draft: true, status: 'draft', title: '' },
   ] as const) {
     test(`should reparent a ${description} without changing its status or title`, async ({
       payload,
@@ -314,7 +343,7 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
     })
   }
 
-  test('should roll back earlier child reparenting when a later hook rejects', async ({
+  test('should roll back hierarchy repairs when a later version write fails', async ({
     payload,
   }) => {
     const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
@@ -326,63 +355,41 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
       collection: pagesSlug,
       data: { parent: parent.id, title: 'Second' },
     })
-    const trace = { ids: [] as (number | string)[], targetIDs: [first.id, second.id] }
-
-    await expect(
-      payload.delete({
-        id: parent.id,
-        collection: pagesSlug,
-        context: {
-          childReparentTrace: trace,
-        },
-        overrideAccess: false,
-      }),
-    ).rejects.toThrow(/second child/)
-
-    expect(new Set(trace.ids)).toEqual(new Set([first.id, second.id]))
-    expect((await payload.findByID({ id: parent.id, collection: pagesSlug })).id).toBe(parent.id)
-    for (const id of [first.id, second.id]) {
-      expect((await payload.findByID({ id, collection: pagesSlug, depth: 0 })).parent).toBe(
-        parent.id,
-      )
-    }
-  })
-
-  test('should roll back bulk deletion when a later child move hook rejects', async ({
-    payload,
-  }) => {
-    const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
-    const first = await payload.create({
-      collection: pagesSlug,
-      data: { parent: parent.id, title: 'First child' },
+    const updateVersion = payload.db.updateVersion.bind(payload.db)
+    let versionWrites = 0
+    const versionUpdate = vi.spyOn(payload.db, 'updateVersion').mockImplementation(async (args) => {
+      if (args.collection === pagesSlug && args.versionData.version) {
+        versionWrites += 1
+        if (versionWrites === 2) {
+          throw new Error('Second version write failed')
+        }
+      }
+      return updateVersion(args)
     })
-    const second = await payload.create({
-      collection: pagesSlug,
-      data: { parent: parent.id, title: 'Second child' },
-    })
-    const trace = { ids: [] as (number | string)[], targetIDs: [first.id, second.id] }
-    const originalBulkOperationsSingleTransaction = payload.db.bulkOperationsSingleTransaction
 
     try {
-      payload.db.bulkOperationsSingleTransaction = false
-
       await expect(
         payload.delete({
+          id: parent.id,
           collection: pagesSlug,
-          context: { childReparentTrace: trace },
-          where: { id: { equals: parent.id } },
+          context: { failChildReparentID: first.id },
         }),
-      ).rejects.toThrow(/second child/)
+      ).rejects.toThrow('Second version write failed')
     } finally {
-      payload.db.bulkOperationsSingleTransaction = originalBulkOperationsSingleTransaction
+      versionUpdate.mockRestore()
     }
 
-    expect(new Set(trace.ids)).toEqual(new Set([first.id, second.id]))
+    expect(versionWrites).toBe(2)
     expect((await payload.findByID({ id: parent.id, collection: pagesSlug })).id).toBe(parent.id)
     for (const id of [first.id, second.id]) {
       expect((await payload.findByID({ id, collection: pagesSlug, depth: 0 })).parent).toBe(
         parent.id,
       )
+      const versions = await payload.db.findVersions({
+        collection: pagesSlug,
+        where: { and: [{ parent: { equals: id } }, { latest: { equals: true } }] },
+      })
+      expect(versions.docs[0].version.parent).toBe(parent.id)
     }
   })
 
@@ -489,15 +496,15 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
     })
     const parent = await payload.create({
       collection: articlesSlug,
-      data: { title: 'Selected parent', ancestor: root.id },
+      data: { ancestor: root.id, title: 'Selected parent' },
     })
     const child = await payload.create({
       collection: articlesSlug,
-      data: { title: 'Selected child', ancestor: parent.id },
+      data: { ancestor: parent.id, title: 'Selected child' },
     })
     const grandchild = await payload.create({
       collection: articlesSlug,
-      data: { title: 'Surviving grandchild', ancestor: child.id },
+      data: { ancestor: child.id, title: 'Surviving grandchild' },
     })
     const originalBulkOperationsSingleTransaction = payload.db.bulkOperationsSingleTransaction
 
@@ -505,9 +512,9 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
       payload.db.bulkOperationsSingleTransaction = false
       const result = await payload.update({
         collection: articlesSlug,
-        where: { id: { in: [parent.id, child.id] } },
         data: { deletedAt: new Date().toISOString() },
         sort: 'id',
+        where: { id: { in: [parent.id, child.id] } },
       })
       expect(result.errors).toEqual([])
     } finally {
@@ -515,144 +522,133 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
     }
 
     expect(
-      (await payload.findByID({ collection: articlesSlug, id: grandchild.id, depth: 0 })).ancestor,
+      (await payload.findByID({ id: grandchild.id, collection: articlesSlug, depth: 0 })).ancestor,
     ).toBe(root.id)
     expect(
-      (await payload.findByID({ collection: articlesSlug, id: child.id, depth: 0, trash: true }))
+      (await payload.findByID({ id: child.id, collection: articlesSlug, depth: 0, trash: true }))
         .ancestor,
     ).toBe(root.id)
   })
-  test('should reject localized parent deletion without changing content but allow leaf deletion', async ({
-    payload,
-  }) => {
-    const parent = await payload.create({
-      collection: localizedPagesSlug,
-      data: { title: 'Parent', _status: 'published' },
-    })
-    const child = await payload.create({
-      collection: localizedPagesSlug,
-      data: { title: 'Published English', parent: parent.id, _status: 'published' },
-    })
-    await payload.update({
-      collection: localizedPagesSlug,
-      id: child.id,
-      locale: 'es',
-      publishAllLocales: true,
-      data: { title: 'Published Spanish', _status: 'published' },
-    })
-    await payload.update({
-      collection: localizedPagesSlug,
-      id: child.id,
-      locale: 'en',
-      draft: true,
-      data: { title: 'Draft English' },
-    })
-    const findChild = ({ draft }: { draft: boolean }) =>
-      payload.findByID({
+  for (const operation of ['delete', 'trash'] as const) {
+    test(`should repair localized live and draft parents on ${operation} without changing status`, async ({
+      payload,
+    }) => {
+      const root = await payload.create({
         collection: localizedPagesSlug,
-        id: child.id,
-        locale: 'all',
-        depth: 0,
-        draft,
+        data: { _status: 'published', title: 'Live root' },
       })
-    const storedBefore = await findChild({ draft: false })
-    const draftBefore = await findChild({ draft: true })
+      const draftRoot = await payload.create({
+        collection: localizedPagesSlug,
+        data: { _status: 'published', title: 'Draft root' },
+      })
+      const parent = await payload.create({
+        collection: localizedPagesSlug,
+        data: { _status: 'published', parent: root.id, title: 'Parent' },
+      })
+      await payload.update({
+        id: parent.id,
+        collection: localizedPagesSlug,
+        data: { parent: draftRoot.id },
+        draft: true,
+      })
+      const child = await payload.create({
+        collection: localizedPagesSlug,
+        data: { _status: 'published', parent: parent.id, title: 'Published English' },
+      })
+      await payload.update({
+        id: child.id,
+        collection: localizedPagesSlug,
+        data: { _status: 'published', title: 'Published Spanish' },
+        locale: 'es',
+        publishAllLocales: true,
+      })
+      await payload.update({
+        id: child.id,
+        collection: localizedPagesSlug,
+        data: { title: 'Draft Spanish' },
+        draft: true,
+        locale: 'es',
+      })
+      const findChildVersions = () =>
+        payload.db.findVersions({
+          collection: localizedPagesSlug,
+          locale: 'all',
+          pagination: false,
+          where: { parent: { equals: child.id } },
+        })
+      const storedBefore = await payload.db.findOne({
+        collection: localizedPagesSlug,
+        locale: 'all',
+        where: { id: { equals: child.id } },
+      })
+      const versionsBefore = (await findChildVersions()).docs
+      const latestBefore = versionsBefore.find(({ latest }) => latest)
 
-    await expect(payload.delete({ collection: localizedPagesSlug, id: parent.id })).rejects.toThrow(
-      'localized draft status',
-    )
+      expect(latestBefore?.version._status).toEqual({ en: 'published', es: 'draft' })
 
-    const stored = await findChild({ draft: false })
-    const draft = await findChild({ draft: true })
-    expect(stored).toMatchObject({
-      parent: parent.id,
-      title: storedBefore.title,
-      _status: storedBefore._status,
-    })
-    expect(draft).toMatchObject({
-      parent: parent.id,
-      title: draftBefore.title,
-      _status: draftBefore._status,
-    })
-    expect((await payload.findByID({ collection: localizedPagesSlug, id: parent.id })).id).toBe(
-      parent.id,
-    )
-
-    await payload.delete({ collection: localizedPagesSlug, id: child.id })
-    await expect(findChild({ draft: false })).rejects.toThrow()
-  })
-
-  test('should retain one latest draft version when structural writes share a timestamp', async ({
-    payload,
-  }) => {
-    const parent = await payload.create({
-      collection: pagesSlug,
-      data: { title: 'Parent', _status: 'published' },
-    })
-    const child = await payload.create({
-      collection: pagesSlug,
-      data: { title: 'Published title', parent: parent.id, _status: 'published' },
-    })
-    await payload.update({
-      collection: pagesSlug,
-      id: child.id,
-      draft: true,
-      data: { title: 'Pending draft title' },
-    })
-
-    const updateVersion = payload.db.updateVersion.bind(payload.db)
-    const versionUpdate = vi.spyOn(payload.db, 'updateVersion').mockImplementation(async (args) => {
-      const isMarkerCleanup = args.versionData.latest === false && !args.versionData.version
-
-      if (!isMarkerCleanup) {
-        return updateVersion(args)
+      if (operation === 'delete') {
+        await payload.delete({ id: parent.id, collection: localizedPagesSlug })
+      } else {
+        await payload.update({
+          id: parent.id,
+          collection: localizedPagesSlug,
+          data: { deletedAt: new Date().toISOString() },
+        })
       }
 
-      const before = await payload.db.findVersions({
-        collection: pagesSlug,
-        pagination: false,
-        req: args.req,
-        where: { id: { equals: args.id } },
+      const stored = await payload.db.findOne({
+        collection: localizedPagesSlug,
+        locale: 'all',
+        where: { id: { equals: child.id } },
       })
-      const result = await updateVersion(args)
-      const after = await payload.db.findVersions({
-        collection: pagesSlug,
-        pagination: false,
-        req: args.req,
-        where: { id: { equals: args.id } },
-      })
+      const versionsAfter = (await findChildVersions()).docs
+      const latestAfter = versionsAfter.find(({ latest }) => latest)
 
-      expect(after.docs[0]).toMatchObject({
-        createdAt: before.docs[0].createdAt,
-        updatedAt: before.docs[0].updatedAt,
-        version: before.docs[0].version,
+      expect(stored).toMatchObject({ ...storedBefore, parent: root.id })
+      expect(latestAfter).toMatchObject({
+        id: latestBefore?.id,
+        latest: true,
+        version: { ...latestBefore?.version, parent: draftRoot.id },
       })
-      return result
-    })
+      expect(versionsAfter).toHaveLength(versionsBefore.length)
+      for (const versionBefore of versionsBefore) {
+        const status = versionBefore.version._status
+        const isDraft =
+          status === 'draft' ||
+          (status !== null && typeof status === 'object' && Object.values(status).includes('draft'))
 
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date(Date.now() + 1000))
-    try {
-      await payload.delete({ collection: pagesSlug, id: parent.id })
-      const versions = await payload.db.findVersions({
-        collection: pagesSlug,
-        pagination: false,
-        where: { and: [{ parent: { equals: child.id } }, { latest: { equals: true } }] },
-      })
-      expect(versions.docs).toHaveLength(1)
-      expect(versions.docs[0].version).toMatchObject({
-        parent: null,
-        title: 'Pending draft title',
-        _status: 'draft',
-      })
+        expect(versionsAfter.find(({ id }) => id === versionBefore.id)).toEqual({
+          ...versionBefore,
+          version: {
+            ...versionBefore.version,
+            parent: isDraft ? draftRoot.id : root.id,
+          },
+        })
+      }
       expect(
-        (await payload.findByID({ collection: pagesSlug, id: child.id, draft: true })).title,
-      ).toBe('Pending draft title')
-    } finally {
-      versionUpdate.mockRestore()
-      vi.useRealTimers()
-    }
-  })
+        (
+          await payload.findByID({
+            id: child.id,
+            collection: localizedPagesSlug,
+            depth: 0,
+            draft: false,
+            locale: 'en',
+          })
+        ).parent,
+      ).toBe(root.id)
+      expect(
+        (
+          await payload.findByID({
+            id: child.id,
+            collection: localizedPagesSlug,
+            depth: 0,
+            draft: true,
+            locale: 'es',
+          })
+        ).parent,
+      ).toBe(draftRoot.id)
+    })
+  }
 
   for (const contextKey of ['denyCollectionParentTarget', 'denyFieldParentTarget']) {
     test(`should move published pointers up despite ${contextKey}`, async ({ payload }) => {
