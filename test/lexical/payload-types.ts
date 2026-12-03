@@ -1205,57 +1205,7 @@ export type LexicalRelationshipsRichTextNodes =
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalRelationshipsRichText2Nodes".
  */
-export type LexicalRelationshipsRichText2Nodes =
-  | SerializedTextNode
-  | SerializedTabNode
-  | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalRelationshipsRichText2Nodes>
-  | SerializedRelationshipNode<
-      | 'lexical-benchmark'
-      | 'lexical-fully-featured'
-      | 'lexical-autosave'
-      | 'lexical-link-feature'
-      | 'lexical-link-feature-autosave'
-      | 'lexical-lists-features'
-      | 'lexical-heading-feature'
-      | 'lexical-jsx-converter'
-      | 'lexical-fields'
-      | 'lexical-views'
-      | 'lexical-views-frontend'
-      | 'lexical-views-provider'
-      | 'lexical-views-provider-default'
-      | 'lexical-views-provider-fallback'
-      | 'lexical-views-nested'
-      | 'lexical-localized-fields'
-      | 'lexicalObjectReferenceBug'
-      | 'LexicalInBlock'
-      | 'lexical-autosave-block'
-      | 'lexical-access-control'
-      | 'lexical-relationship-fields'
-      | 'collision'
-      | 'lexical-nested-blocks'
-      | 'lexical-copy-paste'
-      | 'rich-text-fields'
-      | 'text-fields'
-      | 'array-fields'
-      | 'OnDemandForm'
-      | 'OnDemandOutsideForm'
-      | 'lexical-custom-cell'
-      | 'payload-kv'
-      | 'users'
-      | 'payload-locked-documents'
-      | 'payload-preferences'
-      | 'payload-migrations'
-    >
-  | SerializedHorizontalRuleNode
-  | SerializedUploadNode<'uploads'>
-  | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalRelationshipsRichText2Nodes>
-  | SerializedAutoLinkNode<LexicalRelationshipsRichText2Nodes, LexicalLinkFields>
-  | SerializedLinkNode<LexicalRelationshipsRichText2Nodes, LexicalLinkFields>
-  | SerializedListNode<LexicalRelationshipsRichText2Nodes>
-  | SerializedListItemNode<LexicalRelationshipsRichText2Nodes>
-  | SerializedHeadingNode<LexicalRelationshipsRichText2Nodes>;
+export type LexicalRelationshipsRichText2Nodes = DefaultEditorNodes;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalRelationshipsRichText3Nodes".
