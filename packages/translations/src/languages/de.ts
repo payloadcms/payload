@@ -295,6 +295,7 @@ export const deTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Du bist dabei, {{count}} {{label}} in den Papierkorb zu verschieben.',
     accepts: 'Akzeptiert',
     access: 'Zugriff',
+    accessibilitySettings: 'Einstellungen zur Barrierefreiheit',
     addBelow: 'Unterhalb hinzufügen',
     addFilter: 'Filter hinzufügen',
     adminTheme: 'Admin-Erscheinungsbild',
@@ -535,6 +536,7 @@ export const deTranslations: DefaultTranslationsObject = {
     selectValue: 'Wert auswählen',
     settings: 'Einstellungen',
     showAllLabel: 'Alle {{label}} anzeigen',
+    showHelpTooltips: 'Anleitungstipps anzeigen',
     shownInTable: 'In Tabelle angezeigt',
     showSidebar: 'Seitenleiste anzeigen',
     skipToContent: 'Zum Inhalt springen',
@@ -657,6 +659,12 @@ export const deTranslations: DefaultTranslationsObject = {
     addFile: 'Datei hinzufügen',
     addFiles: 'Dateien hinzufügen',
     bulkUpload: 'Mehrere Dateien hochladen',
+    bulkUploadFailed: '{{count}} {{label}} konnten nicht hochgeladen werden.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} von {{total}} {{label}} hochgeladen. Korrigiere die übrigen und speichere erneut.',
+    bulkUploadPosition: '{{current}} von {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} hochgeladen.',
+    cancelUpload: 'Upload abbrechen',
     copyLinkToFile: 'Link zum Datei kopieren',
     copyURL: 'URL kopieren',
     crop: 'Zuschneiden',
@@ -678,6 +686,7 @@ export const deTranslations: DefaultTranslationsObject = {
     fileSize: 'Dateigröße',
     filesToUpload: 'Dateien zum Hochladen',
     fileToUpload: 'Datei zum Hochladen',
+    finishSaving: 'Speichern abschließen',
     focalPoint: 'Fokuspunkt',
     focalPointDescription:
       'Setze den Fokuspunkt direkt auf der Vorschau oder passe die Werte unten an.',
@@ -690,14 +699,31 @@ export const deTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Aus der Zwischenablage einfügen',
     pasteURL: 'URL einfügen',
     previewSizes: 'Bildgrößen anzeigen',
+    processingAndSavingFile: '{{filename}} wird verarbeitet und gespeichert…',
     renameFile: 'Datei umbenennen',
     replaceFile: 'Datei ersetzen',
+    resumingFile: '{{filename}} wird fortgesetzt',
+    savingInBackground:
+      'Der Upload wird im Hintergrund abgeschlossen und das Dokument dann gespeichert.',
     selectCollectionToBrowse: 'Eine Sammlung zum Durchsuchen auswählen',
     selectFile: 'Datei auswählen',
     setCropArea: 'Zuschneide-Bereich festlegen',
     setFocalPoint: 'Fokuspunkt setzen',
     sizes: 'Bildgrößen',
     sizesFor: 'Bildgrößen für {{label}}',
+    uploadFileMismatch: 'Die ausgewählte Datei stimmt nicht mit dem unterbrochenen Upload überein.',
+    uploadingFile: '{{filename}} wird hochgeladen',
+    uploadingFileProgress: '{{filename}} wird hochgeladen: {{percent}} %',
+    uploadInProgressLeaveWarning:
+      'Ein Upload läuft noch. Wenn du die Seite jetzt verlässt, wird er unterbrochen.',
+    uploadInterrupted: 'Der Upload von {{filename}} wurde unterbrochen.',
+    uploadInterruptedWillSave:
+      'Der Upload von {{filename}} wurde unterbrochen. Das Dokument wird gespeichert, sobald er abgeschlossen ist.',
+    uploadReadyToFinishSaving:
+      '{{filename}} wurde hochgeladen. Öffne das Formular, um das Speichern abzuschließen.',
+    uploadSavedInBackground: 'Der Upload ist abgeschlossen und das Dokument wurde gespeichert.',
+    uploadStorageRejectedSegments:
+      'Der Speicher hat keine Upload-Teile angenommen. Überprüfe die CORS-Richtlinie des Buckets.',
     width: 'Breite',
   },
   validation: {

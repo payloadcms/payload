@@ -93,11 +93,14 @@ export const ToastContainer: React.FC<{
       theme="dark"
       toastOptions={{
         classNames: {
+          actionButton: 'payload-toast-action-button',
+          cancelButton: 'payload-toast-cancel-button',
           closeButton: 'payload-toast-close-button',
           content: 'toast-content',
           error: 'toast-error',
           icon: 'toast-icon',
           info: 'toast-info',
+          loading: 'toast-loading',
           success: 'toast-success',
           title: 'toast-title',
           toast: 'payload-toast-item',

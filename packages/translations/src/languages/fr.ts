@@ -295,6 +295,7 @@ export const frTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Vous êtes sur le point de déplacer {{count}} {{label}} à la corbeille',
     accepts: 'Accepte',
     access: 'Accès',
+    accessibilitySettings: 'Paramètres d’accessibilité',
     addBelow: 'Ajoutez ci-dessous',
     addFilter: 'Ajouter un filtre',
     adminTheme: 'Thème d’administration',
@@ -535,6 +536,7 @@ export const frTranslations: DefaultTranslationsObject = {
     selectValue: 'Sélectionnez une valeur',
     settings: 'Paramètres',
     showAllLabel: 'Afficher tous les {{label}}',
+    showHelpTooltips: 'Afficher les conseils d’utilisation',
     shownInTable: 'Affiché dans un tableau',
     showSidebar: 'Afficher la barre latérale',
     skipToContent: 'Aller au contenu',
@@ -656,6 +658,12 @@ export const frTranslations: DefaultTranslationsObject = {
     addFile: 'Ajouter un fichier',
     addFiles: 'Ajouter des fichiers',
     bulkUpload: 'Téléchargement en masse',
+    bulkUploadFailed: 'Échec du téléversement de {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} {{label}} sur {{total}} téléversés. Corrigez les autres et enregistrez à nouveau.',
+    bulkUploadPosition: '{{current}} sur {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} téléversés.',
+    cancelUpload: 'Annuler le téléversement',
     copyLinkToFile: 'Copier le lien vers le fichier',
     copyURL: 'Copier l’URL',
     crop: 'Recadrer',
@@ -677,6 +685,7 @@ export const frTranslations: DefaultTranslationsObject = {
     fileSize: 'Taille du fichier',
     filesToUpload: 'Fichiers à télécharger',
     fileToUpload: 'Fichier à télécharger',
+    finishSaving: "Terminer l'enregistrement",
     focalPoint: 'Point focal',
     focalPointDescription:
       'Faites glisser le point focal directement sur l’aperçu ou ajustez les valeurs ci-dessous.',
@@ -689,14 +698,31 @@ export const frTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Coller depuis le presse-papiers',
     pasteURL: "Coller l'URL",
     previewSizes: 'Tailles d’aperçu',
+    processingAndSavingFile: 'Traitement et enregistrement de {{filename}}…',
     renameFile: 'Renommer le fichier',
     replaceFile: 'Remplacer le fichier',
+    resumingFile: 'Reprise de {{filename}}',
+    savingInBackground:
+      'Le téléversement se terminera en arrière-plan et le document sera alors enregistré.',
     selectCollectionToBrowse: 'Sélectionnez une collection à parcourir',
     selectFile: 'Sélectionnez un fichier',
     setCropArea: 'Définir la zone de recadrage',
     setFocalPoint: 'Définir le point focal',
     sizes: 'Tailles',
     sizesFor: 'Tailles pour {{label}}',
+    uploadFileMismatch: 'Le fichier sélectionné ne correspond pas au téléversement interrompu.',
+    uploadingFile: 'Téléversement de {{filename}}',
+    uploadingFileProgress: 'Téléversement de {{filename}} : {{percent}} %',
+    uploadInProgressLeaveWarning:
+      "Un téléversement est toujours en cours. Quitter maintenant l'interrompra.",
+    uploadInterrupted: 'Le téléversement de {{filename}} a été interrompu.',
+    uploadInterruptedWillSave:
+      'Le téléversement de {{filename}} a été interrompu. Le document sera enregistré une fois terminé.',
+    uploadReadyToFinishSaving:
+      "{{filename}} a été téléversé. Ouvrez le formulaire pour terminer l'enregistrement.",
+    uploadSavedInBackground: 'Le téléversement est terminé et le document a été enregistré.',
+    uploadStorageRejectedSegments:
+      "Le stockage n'a accepté aucun segment du téléversement. Vérifiez la politique CORS du bucket.",
     width: 'Largeur',
   },
   validation: {

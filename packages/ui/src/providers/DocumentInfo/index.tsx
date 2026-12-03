@@ -5,7 +5,7 @@ import { formatAdminURL } from 'payload/shared'
 import * as qs from 'qs-esm'
 import React, { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import type { DocumentInfoContext, DocumentInfoProps } from './types.js'
+import type { DocumentInfoContext, DocumentInfoProps, SaveUploadProgress } from './types.js'
 
 import { useControllableState } from '../../hooks/useControllableState.js'
 import { useAuth } from '../../providers/Auth/index.js'
@@ -106,12 +106,14 @@ const DocumentInfo: React.FC<
     currentEditorFromProps,
   )
   const [lastUpdateTime, setLastUpdateTime] = useControllableState<number>(lastUpdateTimeFromProps)
+  const [isStale, setIsStale] = useState(false)
 
   const [data, setData] = useControllableState(initialData)
 
   const [uploadStatus, setUploadStatus] = useControllableState<'failed' | 'idle' | 'uploading'>(
     'idle',
   )
+  const [uploadProgress, setUploadProgress] = useState<SaveUploadProgress | undefined>(undefined)
 
   const documentLockState = useRef<{
     hasShownLockedModal: boolean
@@ -285,7 +287,9 @@ const DocumentInfo: React.FC<
   })
 
   const getDocPreferences = useCallback(() => {
-    return getPreference<DocumentPreferences>(preferencesKey)
+    return preferencesKey
+      ? getPreference<DocumentPreferences>(preferencesKey)
+      : Promise.resolve({ fields: {} })
   }, [getPreference, preferencesKey])
 
   const setDocFieldPreferences = useCallback<DocumentInfoContext['setDocFieldPreferences']>(
@@ -382,6 +386,7 @@ const DocumentInfo: React.FC<
     initialData,
     initialState,
     isInitializing,
+    isStale,
     lastUpdateTime,
     mostRecentVersionIsAutosaved,
     preferencesKey,
@@ -391,14 +396,17 @@ const DocumentInfo: React.FC<
     setDocumentIsLocked,
     setHasPublishedDoc,
     setHasScheduledPublish,
+    setIsStale,
     setLastUpdateTime,
     setMostRecentVersionIsAutosaved,
     setUnpublishedVersionCount,
+    setUploadProgress,
     setUploadStatus: updateUploadStatus,
     unlockDocument,
     unpublishedVersionCount,
     updateDocumentEditor,
-    uploadStatus,
+    uploadProgress,
+    uploadStatus: uploadProgress?.status === 'uploading' ? 'uploading' : uploadStatus,
     versionCount,
   }
 
