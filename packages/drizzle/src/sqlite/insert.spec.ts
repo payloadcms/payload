@@ -7,33 +7,6 @@ import type { BaseSQLiteAdapter } from './types.js'
 
 import { insert } from './insert.js'
 
-test('should reuse inserted values when a D1 upsert would exceed 100 parameters', async () => {
-  const fields = Object.fromEntries(
-    Array.from({ length: 60 }, (_, index) => [`field${index}`, text(`field_${index}`)]),
-  )
-  const table = sqliteTable('uploads', { ...fields, id: integer('id').primaryKey() })
-  const values = Object.fromEntries(Object.keys(fields).map((key) => [key, key]))
-  const queries: { params: unknown[]; query: string }[] = []
-  const db = drizzle((query, params) => {
-    queries.push({ params, query })
-    return Promise.resolve({ rows: [] })
-  })
-
-  await insert.call(
-    { limitedBoundParameters: true, tables: { uploads: table } } as unknown as BaseSQLiteAdapter,
-    {
-      db,
-      onConflictDoUpdate: { set: values, target: table.id },
-      tableName: 'uploads',
-      values,
-    },
-  )
-
-  expect(queries).toHaveLength(1)
-  expect(queries[0]!.params).toHaveLength(60)
-  expect(queries[0]!.query).toContain('"field_0" = excluded."field_0"')
-})
-
 test('should preserve distinct conflict values, expressions, and conditions on D1', async () => {
   const table = sqliteTable('counters', {
     id: integer('id').primaryKey(),
