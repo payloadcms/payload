@@ -288,6 +288,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Вы собираетесь переместить {{count}} {{label}} в корзину',
     accepts: 'Принимает',
     access: 'Доступ',
+    accessibilitySettings: 'Настройки доступности',
     addBelow: 'Добавить ниже',
     addFilter: 'Добавить фильтр',
     adminTheme: 'Тема Панели',
@@ -526,6 +527,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     selectValue: 'Выбрать значение',
     settings: 'Настройки',
     showAllLabel: 'Показать все {{label}}',
+    showHelpTooltips: 'Показывать советы по использованию',
     shownInTable: 'Показано в таблице',
     showSidebar: 'Показать боковую панель',
     skipToContent: 'Перейти к содержимому',
@@ -647,6 +649,12 @@ export const ruTranslations: DefaultTranslationsObject = {
     addFile: 'Добавить файл',
     addFiles: 'Добавить файлы',
     bulkUpload: 'Массовая загрузка',
+    bulkUploadFailed: 'Не удалось загрузить {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Загружено {{count}} из {{total}} {{label}}. Исправьте остальные и сохраните снова.',
+    bulkUploadPosition: '{{current}} из {{total}}',
+    bulkUploadSucceeded: 'Загружено {{count}} {{label}}.',
+    cancelUpload: 'Отменить загрузку',
     copyLinkToFile: 'Скопировать ссылку на файл',
     copyURL: 'Скопировать URL',
     crop: 'Обрезать',
@@ -668,6 +676,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     fileSize: 'Размер файла',
     filesToUpload: 'Файлы для загрузки',
     fileToUpload: 'Файл для загрузки',
+    finishSaving: 'Завершить сохранение',
     focalPoint: 'Центральная точка',
     focalPointDescription:
       'Перетащите фокусное расстояние прямо на предварительный просмотр или отрегулируйте значения ниже.',
@@ -680,14 +689,28 @@ export const ruTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Вставить из буфера обмена',
     pasteURL: 'Вставить URL',
     previewSizes: 'Предварительный просмотр размеров',
+    processingAndSavingFile: 'Обработка и сохранение {{filename}}…',
     renameFile: 'Переименовать файл',
     replaceFile: 'Заменить файл',
+    resumingFile: 'Возобновление {{filename}}',
+    savingInBackground: 'Загрузка завершится в фоновом режиме, и тогда документ будет сохранён.',
     selectCollectionToBrowse: 'Выберите Коллекцию для просмотра',
     selectFile: 'Выберите файл',
     setCropArea: 'Установите область обрезки',
     setFocalPoint: 'Установить фокусное расстояние',
     sizes: 'Размеры',
     sizesFor: 'Размеры для {{label}}',
+    uploadFileMismatch: 'Выбранный файл не соответствует прерванной загрузке.',
+    uploadingFile: 'Загрузка {{filename}}',
+    uploadingFileProgress: 'Загрузка {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning: 'Загрузка ещё выполняется. Если уйти сейчас, она будет прервана.',
+    uploadInterrupted: 'Загрузка {{filename}} была прервана.',
+    uploadInterruptedWillSave:
+      'Загрузка {{filename}} была прервана. Документ будет сохранён после её завершения.',
+    uploadReadyToFinishSaving: '{{filename}} загружен. Откройте форму, чтобы завершить сохранение.',
+    uploadSavedInBackground: 'Загрузка завершена, документ сохранён.',
+    uploadStorageRejectedSegments:
+      'Хранилище не приняло ни одной части загрузки. Проверьте политику CORS бакета.',
     width: 'Ширина',
   },
   validation: {
@@ -722,6 +745,10 @@ export const ruTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'Вы собираетесь опубликовать все {{label}} в выборе. Вы уверены?',
     aboutToRestore:
       'Вы собираетесь восстановить этот документ {{label}} в состояние, в котором он находился {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Восстановите содержимое от {{versionDate}} как черновик. Опубликованное содержимое останется неизменным, пока вы не опубликуете его из редактора.',
+    aboutToRestoreAsDraftAllLocales:
+      'Восстановите содержимое от {{versionDate}} как черновик для всех языковых версий. Опубликованное содержимое останется неизменным, пока вы не опубликуете его из редактора.',
     aboutToRestoreGlobal:
       'Вы собираетесь восстановить глобальную запись {{label}} в состояние, в котором она находилась {{versionDate}}.',
     aboutToRevertToPublished:

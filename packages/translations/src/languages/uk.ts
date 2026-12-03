@@ -283,6 +283,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Ви збираєтеся перемістити {{count}} {{label}} до смітника',
     accepts: 'Приймає',
     access: 'Доступ',
+    accessibilitySettings: 'Налаштування доступності',
     addBelow: 'Додати нижче',
     addFilter: 'Додати фільтр',
     adminTheme: 'Тема адмін панелі',
@@ -518,6 +519,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     selectValue: 'Обрати значення',
     settings: 'Налаштування',
     showAllLabel: 'Показати всі {{label}}',
+    showHelpTooltips: 'Показувати поради щодо використання',
     shownInTable: 'Показано у таблиці',
     showSidebar: 'Показати бічну панель',
     skipToContent: 'Перейти до вмісту',
@@ -637,6 +639,12 @@ export const ukTranslations: DefaultTranslationsObject = {
     addFile: 'Додати файл',
     addFiles: 'Додати файли',
     bulkUpload: 'Масове завантаження',
+    bulkUploadFailed: 'Не вдалося завантажити {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Завантажено {{count}} з {{total}} {{label}}. Виправте решту й збережіть знову.',
+    bulkUploadPosition: '{{current}} з {{total}}',
+    bulkUploadSucceeded: 'Завантажено {{count}} {{label}}.',
+    cancelUpload: 'Скасувати завантаження',
     copyLinkToFile: 'Скопіювати посилання на файл',
     copyURL: 'Скопіювати URL',
     crop: 'Обрізати',
@@ -658,6 +666,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     fileSize: 'Розмір файлу',
     filesToUpload: 'Файли для завантаження',
     fileToUpload: 'Файл для завантаження',
+    finishSaving: 'Завершити збереження',
     focalPoint: 'Точка фокусу',
     focalPointDescription:
       'Перетягніть точку фокусу безпосередньо на попередньому перегляді або налаштуйте значення нижче.',
@@ -670,14 +679,30 @@ export const ukTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Вставити з буфера обміну',
     pasteURL: 'Вставити URL',
     previewSizes: 'Попередній перегляд розмірів',
+    processingAndSavingFile: 'Обробка та збереження {{filename}}…',
     renameFile: 'Перейменувати файл',
     replaceFile: 'Замінити файл',
+    resumingFile: 'Відновлення {{filename}}',
+    savingInBackground:
+      'Завантаження завершиться у фоновому режимі, і тоді документ буде збережено.',
     selectCollectionToBrowse: 'Оберіть колекцію для перегляду',
     selectFile: 'Оберіть файл',
     setCropArea: 'Встановити область обрізки',
     setFocalPoint: 'Встановити точку фокусу',
     sizes: 'Розміри',
     sizesFor: 'Розміри для {{label}}',
+    uploadFileMismatch: 'Вибраний файл не відповідає перерваному завантаженню.',
+    uploadingFile: 'Завантаження {{filename}}',
+    uploadingFileProgress: 'Завантаження {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning: 'Завантаження ще триває. Якщо піти зараз, його буде перервано.',
+    uploadInterrupted: 'Завантаження {{filename}} було перервано.',
+    uploadInterruptedWillSave:
+      'Завантаження {{filename}} було перервано. Документ буде збережено після його завершення.',
+    uploadReadyToFinishSaving:
+      '{{filename}} завантажено. Відкрийте форму, щоб завершити збереження.',
+    uploadSavedInBackground: 'Завантаження завершено, документ збережено.',
+    uploadStorageRejectedSegments:
+      'Сховище не прийняло жодної частини завантаження. Перевірте політику CORS бакета.',
     width: 'Ширина',
   },
   validation: {
@@ -712,6 +737,10 @@ export const ukTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'Ви бажаєте опублікувати всі {{label}} у вибірці. Ви впевнені?',
     aboutToRestore:
       'Ви бажаєте відновити цей документ {{label}} до стану, в якому він знаходився {{versionDate}}. Ви впевнені?',
+    aboutToRestoreAsDraft:
+      'Відновіть вміст від {{versionDate}} як чернетку. Опублікований вміст залишатиметься незмінним, доки ви не опублікуєте його з редактора.',
+    aboutToRestoreAsDraftAllLocales:
+      'Відновіть вміст від {{versionDate}} як чернетку для всіх мовних версій. Опублікований вміст залишатиметься незмінним, доки ви не опублікуєте його з редактора.',
     aboutToRestoreGlobal:
       'Ви бажаєте відновити глобальний запис {{label}} до стану, в якому він знаходився {{versionDate}}. Ви впевнені?',
     aboutToRevertToPublished:

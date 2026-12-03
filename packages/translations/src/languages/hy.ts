@@ -284,6 +284,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Դուք պատրաստ եք տեղափոխել {{count}} {{label}} աղբամանը',
     accepts: 'Ընդունում է',
     access: 'Մուտք',
+    accessibilitySettings: 'Մատչելիության կարգավորումներ',
     addBelow: 'Ավելացնել ներքևում',
     addFilter: 'Ավելացնել ֆիլտր',
     adminTheme: 'Կառավարման թեմա',
@@ -525,6 +526,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     selectValue: 'Ընտրեք արժեք',
     settings: 'Կարգավորումներ',
     showAllLabel: 'Ցուցադրել բոլոր {{label}}-ները',
+    showHelpTooltips: 'Ցուցադրել ուղղորդող խորհուրդները',
     shownInTable: 'Արտացոլված է աղյուսակում',
     showSidebar: 'Ցուցադրել կողային վահանակը',
     skipToContent: 'Անցնել բովանդակությանը',
@@ -646,6 +648,12 @@ export const hyTranslations: DefaultTranslationsObject = {
     addFile: 'Ավելացնել ֆայլ',
     addFiles: 'Ավելացնել ֆայլեր',
     bulkUpload: 'Զանգվածային վերբեռնում',
+    bulkUploadFailed: 'Չհաջողվեց վերբեռնել {{count}} {{label}}։',
+    bulkUploadPartiallySucceeded:
+      'Վերբեռնվել է {{count}}՝ {{total}} {{label}}-ից։ Ուղղեք մնացածը և նորից պահպանեք։',
+    bulkUploadPosition: '{{current}}՝ {{total}}-ից',
+    bulkUploadSucceeded: 'Վերբեռնվել է {{count}} {{label}}։',
+    cancelUpload: 'Չեղարկել վերբեռնումը',
     copyLinkToFile: 'Պատճենել հղումը ֆայլին',
     copyURL: 'Պատճենել URL-ը',
     crop: 'Կտրել',
@@ -667,6 +675,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     fileSize: 'Ֆայլի չափ',
     filesToUpload: 'Վերբեռնման ֆայլեր',
     fileToUpload: 'Վերբեռնման ֆայլ',
+    finishSaving: 'Ավարտել պահպանումը',
     focalPoint: 'Կիզակետ',
     focalPointDescription:
       'Քաշեք կիզակետը անմիջապես նախադիտման վրա կամ կարգավորեք ստորև նշված արժեքները։',
@@ -679,14 +688,30 @@ export const hyTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Տեղադրել սեղմատախտակից',
     pasteURL: 'Տեղադրել URL',
     previewSizes: 'Նախադիտման չափեր',
+    processingAndSavingFile: '{{filename}}-ի մշակում և պահպանում…',
     renameFile: 'Վերանվանել ֆայլը',
     replaceFile: 'Փոխարինել ֆայլը',
+    resumingFile: '{{filename}}-ի վերսկսում',
+    savingInBackground:
+      'Վերբեռնումը կավարտվի ֆոնային ռեժիմում, և փաստաթուղթը կպահպանվի այդ ժամանակ։',
     selectCollectionToBrowse: 'Ընտրեք հավաքածու՝ դիտելու համար',
     selectFile: 'Ընտրեք ֆայլ',
     setCropArea: 'Սահմանել կտրվող տարածքի չափը',
     setFocalPoint: 'Սահմանել կիզակետ',
     sizes: 'Չափեր',
     sizesFor: 'Չափեր {{label}}-ի համար',
+    uploadFileMismatch: 'Ընտրված ֆայլը չի համապատասխանում ընդհատված վերբեռնմանը։',
+    uploadingFile: '{{filename}}-ի վերբեռնում',
+    uploadingFileProgress: '{{filename}}-ի վերբեռնում՝ {{percent}}%',
+    uploadInProgressLeaveWarning: 'Վերբեռնումը դեռ ընթացքում է։ Եթե հիմա հեռանաք, այն կընդհատվի։',
+    uploadInterrupted: '{{filename}}-ի վերբեռնումն ընդհատվեց։',
+    uploadInterruptedWillSave:
+      '{{filename}}-ի վերբեռնումն ընդհատվեց։ Փաստաթուղթը կպահպանվի, երբ այն ավարտվի։',
+    uploadReadyToFinishSaving:
+      '{{filename}}-ի վերբեռնումն ավարտվեց։ Բացեք ձևը՝ պահպանումն ավարտելու համար։',
+    uploadSavedInBackground: 'Վերբեռնումն ավարտվեց, և փաստաթուղթը պահպանվեց։',
+    uploadStorageRejectedSegments:
+      'Պահոցը չընդունեց վերբեռնման ոչ մի հատված։ Ստուգեք bucket-ի CORS քաղաքականությունը։',
     width: 'Լայնություն',
   },
   validation: {
@@ -725,6 +750,10 @@ export const hyTranslations: DefaultTranslationsObject = {
       'Դուք պատրաստվում եք հրապարակել ընտրության մեջ գտնվող բոլոր {{label}}-ները։ Համոզվա՞ծ եք։',
     aboutToRestore:
       'Դուք պատրաստվում եք վերականգնել այս {{label}}-ի փաստաթուղթը {{versionDate}}-ի ժամանակ եղած վիճակին։',
+    aboutToRestoreAsDraft:
+      'Վերականգնեք {{versionDate}} ամսաթվի բովանդակությունը որպես սևագիր։ Հրապարակված բովանդակությունը կմնա անփոփոխ, մինչև այն հրապարակեք խմբագրիչից։',
+    aboutToRestoreAsDraftAllLocales:
+      'Վերականգնեք {{versionDate}} ամսաթվի բովանդակությունը որպես սևագիր բոլոր լեզուներով։ Հրապարակված բովանդակությունը կմնա անփոփոխ, մինչև այն հրապարակեք խմբագրիչից։',
     aboutToRestoreGlobal:
       'Դուք պատրաստվում եք վերականգնել համընդհանուր {{label}}-ը {{versionDate}}-ի ժամանակ եղած վիճակին։',
     aboutToRevertToPublished:

@@ -83,9 +83,20 @@ test.suite('create-payload-app', {}, () => {
       stdio: 'inherit',
     })
     loadLocalPackageSpecs({ packedDir })
+
+    // Next.js canaries are always less than a day old, so pnpm's `minimumReleaseAge` makes
+    // `create-next-app@canary` fall back to an older prerelease, whose matching `next` version
+    // may not be published. The test projects live in temp dirs, outside this workspace's
+    // `minimumReleaseAgeExclude`, so exclude these packages through the env of every pnpm
+    // process the tests spawn. Set after packing, so it doesn't affect commands run in this repo.
+    vi.stubEnv(
+      'pnpm_config_minimum_release_age_exclude',
+      JSON.stringify(['create-next-app', 'next', 'eslint-config-next', '@next/*']),
+    )
   })
 
   test.afterAll(() => {
+    vi.unstubAllEnvs()
     fs.rmSync(packedDir, { force: true, recursive: true })
   })
 

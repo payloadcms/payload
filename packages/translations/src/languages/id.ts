@@ -286,6 +286,7 @@ export const idTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Anda akan memindahkan {{count}} {{label}} ke tempat sampah',
     accepts: 'Menerima',
     access: 'Akses',
+    accessibilitySettings: 'Pengaturan aksesibilitas',
     addBelow: 'Tambah di Bawah',
     addFilter: 'Tambah Filter',
     adminTheme: 'Tema Admin',
@@ -525,6 +526,7 @@ export const idTranslations: DefaultTranslationsObject = {
     selectValue: 'Pilih nilai',
     settings: 'Pengaturan',
     showAllLabel: 'Tampilkan semua {{label}}',
+    showHelpTooltips: 'Tampilkan tips panduan',
     shownInTable: 'Ditampilkan dalam tabel',
     showSidebar: 'Tampilkan bilah samping',
     skipToContent: 'Lewati ke konten',
@@ -646,6 +648,12 @@ export const idTranslations: DefaultTranslationsObject = {
     addFile: 'Tambah file',
     addFiles: 'Tambah file',
     bulkUpload: 'Unggah Massal',
+    bulkUploadFailed: 'Gagal mengunggah {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Berhasil mengunggah {{count}} dari {{total}} {{label}}. Perbaiki sisanya lalu simpan lagi.',
+    bulkUploadPosition: '{{current}} dari {{total}}',
+    bulkUploadSucceeded: 'Berhasil mengunggah {{count}} {{label}}.',
+    cancelUpload: 'Batalkan unggahan',
     copyLinkToFile: 'Salin tautan ke file',
     copyURL: 'Salin URL',
     crop: 'Pangkas',
@@ -667,6 +675,7 @@ export const idTranslations: DefaultTranslationsObject = {
     fileSize: 'Ukuran File',
     filesToUpload: 'File untuk Diunggah',
     fileToUpload: 'File untuk Diunggah',
+    finishSaving: 'Selesaikan penyimpanan',
     focalPoint: 'Titik Fokus',
     focalPointDescription:
       'Seret titik fokus langsung pada pratinjau atau sesuaikan nilai di bawah ini.',
@@ -679,14 +688,31 @@ export const idTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Tempel dari papan klip',
     pasteURL: 'Tempel URL',
     previewSizes: 'Ukuran Pratinjau',
+    processingAndSavingFile: 'Memproses dan menyimpan {{filename}}…',
     renameFile: 'Ganti nama file',
     replaceFile: 'Ganti berkas',
+    resumingFile: 'Melanjutkan {{filename}}',
+    savingInBackground:
+      'Unggahan akan selesai di latar belakang dan dokumen akan disimpan setelahnya.',
     selectCollectionToBrowse: 'Pilih Koleksi untuk Dijelajahi',
     selectFile: 'Pilih file',
     setCropArea: 'Atur area pangkas',
     setFocalPoint: 'Atur titik fokus',
     sizes: 'Ukuran',
     sizesFor: 'Ukuran untuk {{label}}',
+    uploadFileMismatch: 'File yang dipilih tidak cocok dengan unggahan yang terputus.',
+    uploadingFile: 'Mengunggah {{filename}}',
+    uploadingFileProgress: 'Mengunggah {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'Unggahan masih berlangsung. Keluar sekarang akan menghentikannya.',
+    uploadInterrupted: 'Unggahan {{filename}} terputus.',
+    uploadInterruptedWillSave:
+      'Unggahan {{filename}} terputus. Dokumen akan disimpan setelah unggahan selesai.',
+    uploadReadyToFinishSaving:
+      '{{filename}} selesai diunggah. Buka formulir untuk menyelesaikan penyimpanan.',
+    uploadSavedInBackground: 'Unggahan selesai dan dokumen telah disimpan.',
+    uploadStorageRejectedSegments:
+      'Penyimpanan tidak menerima bagian unggahan apa pun. Periksa kebijakan CORS bucket.',
     width: 'Lebar',
   },
   validation: {
@@ -721,6 +747,10 @@ export const idTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection:
       'Anda akan mempublikasikan semua {{label}} dalam pilihan. Apakah Anda yakin?',
     aboutToRestore: 'Anda akan memulihkan dokumen {{label}} ini ke keadaan pada {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Pulihkan konten dari {{versionDate}} sebagai draf. Konten yang dipublikasikan akan tetap tidak berubah sampai Anda memublikasikannya dari editor.',
+    aboutToRestoreAsDraftAllLocales:
+      'Pulihkan konten dari {{versionDate}} sebagai draf di semua lokal. Konten yang dipublikasikan akan tetap tidak berubah sampai Anda memublikasikannya dari editor.',
     aboutToRestoreGlobal: 'Anda akan memulihkan global {{label}} ke keadaan pada {{versionDate}}.',
     aboutToRevertToPublished:
       'Anda akan mengembalikan perubahan dokumen ini ke keadaan yang dipublikasikan. Apakah Anda yakin?',

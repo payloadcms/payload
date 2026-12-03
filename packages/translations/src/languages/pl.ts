@@ -284,6 +284,7 @@ export const plTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Zamierzasz przenieść {{count}} {{label}} do kosza.',
     accepts: 'Akceptuje',
     access: 'Dostęp',
+    accessibilitySettings: 'Ustawienia dostępności',
     addBelow: 'Dodaj poniżej',
     addFilter: 'Dodaj filtr',
     adminTheme: 'Motyw administratora',
@@ -522,6 +523,7 @@ export const plTranslations: DefaultTranslationsObject = {
     selectValue: 'Wybierz wartość',
     settings: 'Ustawienia',
     showAllLabel: 'Pokaż wszystkie {{label}}',
+    showHelpTooltips: 'Pokaż wskazówki dotyczące obsługi',
     shownInTable: 'Wyświetlane w tabeli',
     showSidebar: 'Pokaż pasek boczny',
     skipToContent: 'Przejdź do treści',
@@ -641,6 +643,12 @@ export const plTranslations: DefaultTranslationsObject = {
     addFile: 'Dodaj plik',
     addFiles: 'Dodaj pliki',
     bulkUpload: 'Załaduj masowo',
+    bulkUploadFailed: 'Nie udało się przesłać {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Przesłano {{count}} z {{total}} {{label}}. Popraw pozostałe i zapisz ponownie.',
+    bulkUploadPosition: '{{current}} z {{total}}',
+    bulkUploadSucceeded: 'Przesłano {{count}} {{label}}.',
+    cancelUpload: 'Anuluj przesyłanie',
     copyLinkToFile: 'Kopiuj link do pliku',
     copyURL: 'Kopiuj URL',
     crop: 'Przytnij',
@@ -662,6 +670,7 @@ export const plTranslations: DefaultTranslationsObject = {
     fileSize: 'Rozmiar pliku',
     filesToUpload: 'Pliki do przesłania',
     fileToUpload: 'Plik do przesłania',
+    finishSaving: 'Dokończ zapisywanie',
     focalPoint: 'Punkt centralny',
     focalPointDescription:
       'Przeciągnij punkt centralny bezpośrednio na podglądzie lub dostosuj wartości poniżej.',
@@ -674,14 +683,29 @@ export const plTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Wklej ze schowka',
     pasteURL: 'Wklej URL',
     previewSizes: 'Rozmiary podglądu',
+    processingAndSavingFile: 'Przetwarzanie i zapisywanie {{filename}}…',
     renameFile: 'Zmień nazwę pliku',
     replaceFile: 'Zastąp plik',
+    resumingFile: 'Wznawianie {{filename}}',
+    savingInBackground: 'Przesyłanie zakończy się w tle, a dokument zostanie wtedy zapisany.',
     selectCollectionToBrowse: 'Wybierz kolekcję aby przejrzeć',
     selectFile: 'Wybierz plik',
     setCropArea: 'Ustaw obszar kadrowania',
     setFocalPoint: 'Ustawić punkt ogniskowy',
     sizes: 'Rozmiary',
     sizesFor: 'Rozmiary dla {{label}}',
+    uploadFileMismatch: 'Wybrany plik nie pasuje do przerwanego przesyłania.',
+    uploadingFile: 'Przesyłanie {{filename}}',
+    uploadingFileProgress: 'Przesyłanie {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning: 'Przesyłanie nadal trwa. Opuszczenie strony teraz je przerwie.',
+    uploadInterrupted: 'Przesyłanie pliku {{filename}} zostało przerwane.',
+    uploadInterruptedWillSave:
+      'Przesyłanie pliku {{filename}} zostało przerwane. Dokument zostanie zapisany po jego zakończeniu.',
+    uploadReadyToFinishSaving:
+      'Plik {{filename}} został przesłany. Otwórz formularz, aby dokończyć zapisywanie.',
+    uploadSavedInBackground: 'Przesyłanie zakończone, a dokument został zapisany.',
+    uploadStorageRejectedSegments:
+      'Magazyn nie przyjął żadnej części przesyłania. Sprawdź zasady CORS bucketu.',
     width: 'Szerokość',
   },
   validation: {
@@ -717,6 +741,10 @@ export const plTranslations: DefaultTranslationsObject = {
       'Za chwilę opublikujesz wszystkie {{label}} w zaznaczeniu. Jesteś pewny?',
     aboutToRestore:
       'Zamierzasz przywrócić dokument {{label}} do stanu, w jakim znajdował się w dniu {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Przywróć treść z {{versionDate}} jako szkic. Opublikowana treść pozostanie bez zmian do momentu opublikowania jej z edytora.',
+    aboutToRestoreAsDraftAllLocales:
+      'Przywróć treść z {{versionDate}} jako szkic we wszystkich wersjach językowych. Opublikowana treść pozostanie bez zmian do momentu opublikowania jej z edytora.',
     aboutToRestoreGlobal:
       'Zamierzasz przywrócić globalny rekord {{label}} do stanu, w którym znajdował się w dniu {{versionDate}}.',
     aboutToRevertToPublished:

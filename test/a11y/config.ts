@@ -29,11 +29,7 @@ const FolderCollection = {
       required: true,
     },
   ],
-  folders: {
-    joinField: {
-      name: 'documentsAndFolders',
-    },
-  },
+  folders: true,
 } satisfies CollectionConfig
 
 const MediaAltCollection = {
@@ -110,6 +106,12 @@ export default buildConfigWithDefaults({
     globals: [
       // ...add more globals here
       MenuGlobal,
+      {
+        ...MenuGlobal,
+        slug: 'workflow-menu',
+        admin: { hidden: ({ user }) => !user?.email?.startsWith('workflow-') },
+        versions: false,
+      },
     ],
     indexSortableFields: true,
     localization: {

@@ -288,6 +288,7 @@ export const caTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Estàs a punt de moure {{count}} {{label}} a la paperera',
     accepts: 'Accepta',
     access: 'Accés',
+    accessibilitySettings: 'Configuració d’accessibilitat',
     addBelow: 'Afegeix a sota',
     addFilter: 'Afegeix filtre',
     adminTheme: "Tema d'administració",
@@ -527,6 +528,7 @@ export const caTranslations: DefaultTranslationsObject = {
     selectValue: 'Selecciona un valor',
     settings: 'Configuració',
     showAllLabel: 'Mostra totes {{label}}',
+    showHelpTooltips: 'Mostra els consells d’orientació',
     shownInTable: 'Mostrat en taula',
     showSidebar: 'Mostra la barra lateral',
     skipToContent: 'Salta al contingut',
@@ -646,6 +648,12 @@ export const caTranslations: DefaultTranslationsObject = {
     addFile: 'Afegir fitxer',
     addFiles: 'Afegir fitxers',
     bulkUpload: 'Carregar arxius massius',
+    bulkUploadFailed: "No s'han pogut carregar {{count}} {{label}}.",
+    bulkUploadPartiallySucceeded:
+      "S'han carregat {{count}} de {{total}} {{label}}. Corregiu la resta i torneu a desar.",
+    bulkUploadPosition: '{{current}} de {{total}}',
+    bulkUploadSucceeded: "S'han carregat {{count}} {{label}}.",
+    cancelUpload: 'Cancel·la la càrrega',
     copyLinkToFile: "Copia l'enllaç al fitxer",
     copyURL: 'Copia l’URL',
     crop: 'Retallar',
@@ -667,6 +675,7 @@ export const caTranslations: DefaultTranslationsObject = {
     fileSize: 'Mida del fitxer',
     filesToUpload: 'Fitxers a carregar',
     fileToUpload: 'Fitxer a carregar',
+    finishSaving: 'Acaba de desar',
     focalPoint: 'Punt focal',
     focalPointDescription:
       'Arrossega el punt focal directament sobre la vista prèvia o ajusta els valors a continuació.',
@@ -679,14 +688,29 @@ export const caTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Enganxa des del porta-retalls',
     pasteURL: "Enganxa l'URL",
     previewSizes: 'Mides de la vista prèvia',
+    processingAndSavingFile: 'Processant i desant {{filename}}…',
     renameFile: 'Canviar el nom del fitxer',
     replaceFile: 'Reemplaça fitxer',
+    resumingFile: 'Reprenent {{filename}}',
+    savingInBackground: 'La càrrega acabarà en segon pla i llavors es desarà el document.',
     selectCollectionToBrowse: 'Selecciona una col·lecció per explorar',
     selectFile: 'Selecciona un fitxer',
     setCropArea: "Estableix l'àrea de retall",
     setFocalPoint: 'Estableix el punt focal',
     sizes: 'Mides',
     sizesFor: 'Mides per a {{label}}',
+    uploadFileMismatch: 'El fitxer seleccionat no coincideix amb la càrrega interrompuda.',
+    uploadingFile: 'Carregant {{filename}}',
+    uploadingFileProgress: 'Carregant {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning: "Encara hi ha una càrrega en curs. Si surts ara, s'interromprà.",
+    uploadInterrupted: "S'ha interromput la càrrega de {{filename}}.",
+    uploadInterruptedWillSave:
+      "S'ha interromput la càrrega de {{filename}}. El document es desarà quan acabi.",
+    uploadReadyToFinishSaving:
+      "{{filename}} s'ha acabat de carregar. Obre el formulari per acabar de desar.",
+    uploadSavedInBackground: "La càrrega ha acabat i s'ha desat el document.",
+    uploadStorageRejectedSegments:
+      "L'emmagatzematge no ha acceptat cap segment de la càrrega. Comprova la política CORS del bucket.",
     width: 'Amplada',
   },
   validation: {
@@ -724,6 +748,10 @@ export const caTranslations: DefaultTranslationsObject = {
       'Estàs a punt de publicar tots els {{label}} de la selecció. Estàs segur?',
     aboutToRestore:
       "Estàs a punt de restaurar aquest document {{label}} a l'estat en què es trobava el {{versionDate}}.",
+    aboutToRestoreAsDraft:
+      'Restaureu el contingut de {{versionDate}} com a esborrany. El contingut publicat no canviarà fins que publiqueu des de l’editor.',
+    aboutToRestoreAsDraftAllLocales:
+      'Restaureu el contingut de {{versionDate}} com a esborrany en totes les configuracions regionals. El contingut publicat no canviarà fins que publiqueu des de l’editor.',
     aboutToRestoreGlobal:
       "Estàs a punt de restaurar el {{label}} global a l'estat en què es trobava el {{versionDate}}.",
     aboutToRevertToPublished:
