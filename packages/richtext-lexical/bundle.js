@@ -82,7 +82,6 @@ async function build() {
       '@lexical',
       '@lexical/*',
       '@faceless-ui/*',
-      'bson-objectid',
       'payload',
       'payload/*',
       'react',
@@ -96,8 +95,8 @@ async function build() {
     minify: true,
     metafile: true,
     treeShaking: true,
-    // 20.18.1 is the lowest version of node supported by Payload
-    target: 'node20.18.1',
+    // 22.23.5 is the lowest version of node supported by Payload
+    target: 'node22.23.5',
     tsconfig: path.resolve(dirname, './tsconfig.json'),
     plugins: [
       removeCSSImports,

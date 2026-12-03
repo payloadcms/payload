@@ -16,12 +16,14 @@ import type {
 } from '../config/types.js'
 
 import { executeAccess } from '../../auth/executeAccess.js'
+import { cloneWhere } from '../../database/cloneWhere.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { validateQueryPaths } from '../../database/queryValidation/validateQueryPaths.js'
 import { validateSortQuery } from '../../database/queryValidation/validateSortQuery.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError } from '../../errors/index.js'
 import { type CollectionSlug, type FindOptions } from '../../index.js'
+import { takeJobClaim } from '../../queues/utilities/jobClaim.js'
 import { generateFileData } from '../../uploads/generateFileData.js'
 import {
   getLocalizedUploadProperties,
@@ -44,7 +46,6 @@ import {
   reconcileAllLocalesPublicationStatus,
   validateAllLocalesPublicationFlags,
 } from '../../versions/allLocalesPublicationStatus.js'
-import { buildVersionCollectionFields } from '../../versions/buildCollectionFields.js'
 import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
 import { getQueryDraftsSort } from '../../versions/drafts/getQueryDraftsSort.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
@@ -88,6 +89,10 @@ export const updateOperation = async <
   incomingArgs: Arguments<TSlug>,
 ): Promise<BulkOperationResult<TSlug, TSelect>> => {
   let args = incomingArgs
+  const claimedJobIDs =
+    incomingArgs.collection.config.slug === 'payload-jobs'
+      ? takeJobClaim(incomingArgs.data)
+      : undefined
 
   if (args.collection.config.disableBulkEdit && !args.overrideAccess) {
     throw new APIError(`Collection ${args.collection.config.slug} has disabled bulk edit`, 403)
@@ -170,8 +175,10 @@ export const updateOperation = async <
       sort: incomingSort,
       trash = false,
       unpublishAllLocales: unpublishAllLocalesArg,
-      where,
+      where: incomingWhere,
     } = args
+
+    const where = cloneWhere(incomingWhere)
 
     if (!where) {
       throw new APIError("Missing 'where' query of documents to update.", httpStatus.BAD_REQUEST)
@@ -220,18 +227,16 @@ export const updateOperation = async <
       )
     }
 
-    await validateQueryPaths({
-      collectionConfig,
-      overrideAccess: overrideAccess!,
-      req,
-      where,
-    })
-
     // /////////////////////////////////////
     // Retrieve documents
     // /////////////////////////////////////
 
     let fullWhere = combineQueries(where, accessResult!)
+
+    // Operation hooks may narrow a claim, but cannot include jobs owned by other runners.
+    if (claimedJobIDs) {
+      fullWhere = combineQueries(fullWhere, { id: { in: [...claimedJobIDs] } })
+    }
 
     const isTrashAttempt =
       collectionConfig.trash &&
@@ -259,6 +264,13 @@ export const updateOperation = async <
 
     sanitizeWhereQuery({ fields: collectionConfig.flattenedFields, payload, where: fullWhere })
 
+    await validateQueryPaths({
+      collectionConfig,
+      overrideAccess: overrideAccess!,
+      req,
+      where,
+    })
+
     const sort = sanitizeSortQuery({
       fields: collection.config.flattenedFields,
       sort: incomingSort || collectionConfig.defaultSort,
@@ -275,14 +287,6 @@ export const updateOperation = async <
 
     if (hasDraftsEnabled(collectionConfig) && (shouldSaveDraft || isTrashAttempt)) {
       const versionsWhere = appendVersionToQueryKey(fullWhere)
-
-      await validateQueryPaths({
-        collectionConfig: collection.config,
-        overrideAccess: overrideAccess!,
-        req,
-        versionFields: buildVersionCollectionFields(payload.config, collection.config, true),
-        where: appendVersionToQueryKey(where),
-      })
 
       const query = await payload.db.queryDrafts<DataFromCollectionSlug<TSlug>>({
         collection: collectionConfig.slug,
@@ -326,6 +330,13 @@ export const updateOperation = async <
 
     const processDocument = async (docWithLocales: (typeof docs)[number]) => {
       const { id } = docWithLocales
+
+      // The claim is already persisted. Only this operation's document hooks should
+      // observe the pending -> processing transition; normal reads retain the real state.
+      if (claimedJobIDs?.has(id)) {
+        const pendingDoc = { ...docWithLocales, processing: false }
+        docWithLocales = pendingDoc
+      }
       let documentTempFilePath: string | undefined
 
       try {
@@ -373,10 +384,11 @@ export const updateOperation = async <
             throwOnMissingFile: false,
           }))
 
+        // Internal claims need full job state, regardless of a hook's response projection.
         const select = sanitizeSelect({
           fields: collectionConfig.flattenedFields,
           forceSelect: collectionConfig.forceSelect,
-          select: incomingSelect,
+          select: claimedJobIDs?.has(id) ? undefined : incomingSelect,
         })
 
         // ///////////////////////////////////////////////
@@ -398,6 +410,7 @@ export const updateOperation = async <
           draftArg,
           fallbackLocale: fallbackLocale!,
           filesToUpload: generatedFileData.files,
+          jobClaim: claimedJobIDs?.has(id),
           locale: locale!,
           overrideAccess: overrideAccess!,
           overrideLock: overrideLock!,

@@ -64,6 +64,7 @@ import {
   autosaveWithDraftButtonGlobal,
   autosaveWithDraftButtonSlug,
   autosaveWithDraftValidateSlug,
+  autosaveWithVirtualSlug,
   customIDSlug,
   diffCollectionSlug,
   disablePublishGlobalSlug,
@@ -80,6 +81,7 @@ import {
   localizedCollectionSlug,
   localizedGlobalSlug,
   postCollectionSlug,
+  restoreAccessCollectionSlug,
   simpleDraftGlobalSlug,
   textCollectionSlug,
   versionCollectionSlug,
@@ -110,6 +112,7 @@ describe('Versions', () => {
   let autosaveURL: AdminUrlUtil
   let autosaveWithDraftButtonURL: AdminUrlUtil
   let autosaveWithDraftValidateURL: AdminUrlUtil
+  let autosaveWithVirtualURL: AdminUrlUtil
   let draftWithValidateURL: AdminUrlUtil
   let draftWithChangeHookURL: AdminUrlUtil
   let disablePublishURL: AdminUrlUtil
@@ -158,6 +161,7 @@ describe('Versions', () => {
       autosaveURL = new AdminUrlUtil(serverURL, autosaveCollectionSlug)
       autosaveWithDraftButtonURL = new AdminUrlUtil(serverURL, autosaveWithDraftButtonSlug)
       autosaveWithDraftValidateURL = new AdminUrlUtil(serverURL, autosaveWithDraftValidateSlug)
+      autosaveWithVirtualURL = new AdminUrlUtil(serverURL, autosaveWithVirtualSlug)
       disablePublishURL = new AdminUrlUtil(serverURL, disablePublishSlug)
       customIDURL = new AdminUrlUtil(serverURL, customIDSlug)
       postURL = new AdminUrlUtil(serverURL, postCollectionSlug)
@@ -289,6 +293,94 @@ describe('Versions', () => {
 
       await page.goto(`${page.url()}/versions`)
       await expect(page.locator('.app-header .collection-versions-button')).toHaveCount(1)
+    })
+
+    test('should restore a draft without changing the published document', async () => {
+      const doc = await payload.create({
+        collection: restoreAccessCollectionSlug,
+        data: { _status: 'draft', title: 'Historical' },
+        draft: true,
+        overrideAccess: true,
+      })
+      const { docs } = await payload.findVersions({
+        collection: restoreAccessCollectionSlug,
+        limit: 1,
+        overrideAccess: true,
+        sort: '-updatedAt',
+        where: { parent: { equals: doc.id } },
+      })
+
+      await payload.update({
+        id: doc.id,
+        collection: restoreAccessCollectionSlug,
+        data: { _status: 'published', title: 'Current' },
+        overrideAccess: true,
+      })
+
+      const restoreURL = new AdminUrlUtil(serverURL, restoreAccessCollectionSlug)
+      const editorURL = restoreURL.edit(doc.id)
+      const apiURL = formatAdminURL({
+        apiRoute: '/api',
+        path: `/${restoreAccessCollectionSlug}/${doc.id}`,
+        serverURL,
+      })
+
+      await page.goto(restoreURL.version(doc.id, docs[0]!.id))
+      await page.getByRole('button', { name: 'Restore as draft', exact: true }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
+      await page.waitForURL(editorURL)
+      await expect(page.locator('#field-title')).toHaveValue('Historical')
+
+      const draftResponse = await page.request.get(apiURL, { params: { draft: true } })
+
+      await expect(draftResponse).toBeOK()
+      expect(await draftResponse.json()).toMatchObject({ _status: 'draft', title: 'Historical' })
+
+      const liveResponse = await page.request.get(apiURL, { params: { draft: false } })
+
+      await expect(liveResponse).toBeOK()
+      expect(await liveResponse.json()).toMatchObject({ _status: 'published', title: 'Current' })
+    })
+
+    test('should restore a version as published after a cancelled restore as draft', async () => {
+      const doc = await payload.create({
+        collection: restoreAccessCollectionSlug,
+        data: { _status: 'published', title: 'Historical' },
+        overrideAccess: true,
+      })
+      const { docs } = await payload.findVersions({
+        collection: restoreAccessCollectionSlug,
+        limit: 1,
+        overrideAccess: true,
+        sort: '-updatedAt',
+        where: { parent: { equals: doc.id } },
+      })
+
+      await payload.update({
+        id: doc.id,
+        collection: restoreAccessCollectionSlug,
+        data: { _status: 'published', title: 'Current' },
+        overrideAccess: true,
+      })
+
+      const restoreURL = new AdminUrlUtil(serverURL, restoreAccessCollectionSlug)
+      const apiURL = formatAdminURL({
+        apiRoute: '/api',
+        path: `/${restoreAccessCollectionSlug}/${doc.id}`,
+        serverURL,
+      })
+
+      await page.goto(restoreURL.version(doc.id, docs[0]!.id))
+      await page.locator('.restore-version .popup__trigger-wrap button').click()
+      await page.getByRole('button', { name: 'Restore as draft', exact: true }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
+      await page.getByRole('button', { name: 'Restore this version', exact: true }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
+      await page.waitForURL(restoreURL.edit(doc.id))
+
+      await expect
+        .poll(async () => (await page.request.get(apiURL, { params: { draft: false } })).json())
+        .toMatchObject({ _status: 'published', title: 'Historical' })
     })
 
     test('should restore version with correct data', async () => {
@@ -540,6 +632,116 @@ describe('Versions', () => {
       await expect(page.locator('#custom-field-label')).toHaveText(
         `Value in DocumentInfoContext: ${postID}`,
       )
+    })
+
+    describe('virtual field autosave', () => {
+      const createdDocIDs: string[] = []
+
+      test.afterEach(async () => {
+        for (const id of createdDocIDs) {
+          await payload.delete({ collection: autosaveWithVirtualSlug, id })
+        }
+
+        createdDocIDs.length = 0
+      })
+
+      test('should not re-autosave when virtual fields change in the response', async () => {
+        const { id: docID } = await payload.create({
+          collection: autosaveWithVirtualSlug,
+          data: {
+            array: [{ title: 'array title' }],
+            title: 'title',
+          },
+        })
+
+        createdDocIDs.push(docID)
+
+        await page.goto(autosaveWithVirtualURL.edit(docID))
+
+        await expect(page.locator('#field-titleDerived')).toHaveValue('derived:title')
+
+        const autosaveRequestURL = formatAdminURL({
+          apiRoute: '/api',
+          path: `/${autosaveWithVirtualSlug}/${docID}?autosave=true&depth=0&draft=true&fallback-locale=null&locale=en`,
+          serverURL,
+        })
+
+        // A second edit exercises the modification flag left behind by the first autosave.
+        await assertNetworkRequests(
+          page,
+          autosaveRequestURL,
+          async () => {
+            await page.locator('#field-title').fill('first change')
+          },
+          {
+            allowedNumberOfRequests: 1,
+          },
+        )
+
+        await expect(page.locator('#field-titleDerived')).toHaveValue('derived:first change')
+
+        await assertNetworkRequests(
+          page,
+          autosaveRequestURL,
+          async () => {
+            await page.locator('#field-title').fill('second change')
+          },
+          {
+            allowedNumberOfRequests: 1,
+          },
+        )
+
+        await expect(page.locator('#field-titleDerived')).toHaveValue('derived:second change')
+      })
+
+      test('should not re-autosave when nested virtual fields change in the response', async () => {
+        const { id: docID } = await payload.create({
+          collection: autosaveWithVirtualSlug,
+          data: {
+            array: [{ title: 'array title' }],
+            title: 'title',
+          },
+        })
+
+        createdDocIDs.push(docID)
+
+        await page.goto(autosaveWithVirtualURL.edit(docID))
+
+        const nestedTitle = page.locator('#field-array__0__title')
+        await expect(nestedTitle).toHaveValue('array title')
+
+        const autosaveRequestURL = formatAdminURL({
+          apiRoute: '/api',
+          path: `/${autosaveWithVirtualSlug}/${docID}?autosave=true&depth=0&draft=true&fallback-locale=null&locale=en`,
+          serverURL,
+        })
+
+        await assertNetworkRequests(
+          page,
+          autosaveRequestURL,
+          async () => {
+            await nestedTitle.fill('first change')
+          },
+          {
+            allowedNumberOfRequests: 1,
+          },
+        )
+
+        await assertNetworkRequests(
+          page,
+          autosaveRequestURL,
+          async () => {
+            await nestedTitle.fill('second change')
+          },
+          {
+            allowedNumberOfRequests: 1,
+          },
+        )
+
+        await expect(page.locator('#field-array__0__titleDerived')).toHaveValue(
+          'derived:second change',
+        )
+      })
     })
 
     test('collection - should show "save as draft" button when showSaveDraftButton is true', async () => {
@@ -1359,6 +1561,42 @@ describe('Versions', () => {
       await expect(page.locator('#field-title')).toHaveValue('global title')
     })
 
+    test('should show changed status and published actions after autosaving and reloading a global', async () => {
+      await payload.updateGlobal({
+        slug: autoSaveGlobalSlug,
+        data: { _status: 'published', title: 'published global' },
+      })
+
+      const url = new AdminUrlUtil(serverURL, autoSaveGlobalSlug)
+
+      await page.goto(url.global(autoSaveGlobalSlug))
+      await waitForFormReady(page)
+      await expect(page.locator('.doc-controls__status .status__value')).toHaveText('Published')
+
+      const autosaved = page.waitForResponse((response) => {
+        const responseURL = new URL(response.url())
+
+        return (
+          response.request().method() === 'POST' &&
+          responseURL.pathname.endsWith(`/globals/${autoSaveGlobalSlug}`) &&
+          responseURL.searchParams.get('autosave') === 'true' &&
+          response.ok()
+        )
+      })
+
+      await page.locator('#field-title').fill('autosaved draft')
+      await autosaved
+      await page.reload()
+
+      await expect(page.locator('#field-title')).toHaveValue('autosaved draft')
+      await expect(page.locator('.doc-controls__status .status__value')).toHaveText('Changed')
+      await expect(
+        page.getByRole('button', { name: 'Revert to published', exact: true }),
+      ).toBeVisible()
+      await openDocControls(page)
+      await expect(page.getByRole('button', { name: 'Unpublish', exact: true })).toBeVisible()
+    })
+
     test('globals — should hide publish button when access control prevents update', async () => {
       const url = new AdminUrlUtil(serverURL, disablePublishGlobalSlug)
       await page.goto(url.global(disablePublishGlobalSlug))
@@ -1500,6 +1738,219 @@ describe('Versions', () => {
     beforeAll(() => {
       url = new AdminUrlUtil(serverURL, draftCollectionSlug)
       autosaveURL = new AdminUrlUtil(serverURL, autosaveCollectionSlug)
+    })
+
+    describe('scheduling time bounds in the selected timezone', () => {
+      test.use({ timezoneId: 'UTC' })
+
+      const createdIDs: Config['collections'][typeof draftCollectionSlug]['id'][] = []
+
+      test.afterEach(async () => {
+        for (const id of createdIDs) {
+          await payload.delete({ id, collection: draftCollectionSlug })
+        }
+        createdIDs.length = 0
+      })
+
+      test('should reopen the calendar at the selected scheduling month', async ({
+        page: clockPage,
+      }) => {
+        const post = await payload.create({
+          collection: draftCollectionSlug,
+          data: { description: 'selected scheduling month', title: 'selected scheduling month' },
+        })
+
+        createdIDs.push(post.id)
+        await clockPage.goto(
+          formatAdminURL({
+            adminRoute,
+            path: `/collections/${draftCollectionSlug}/${post.id}`,
+            serverURL,
+          }),
+        )
+        await waitForFormReady(clockPage)
+        // Keep TZDate's native prototype by loading it before installing the clock.
+        await clockPage.clock.setSystemTime(new Date('2030-01-15T12:02:00Z'))
+        await clockPage.locator('#action-save-popup').click()
+        await clockPage.locator('#schedule-publish').click()
+        await clockPage.locator('.timezone-picker .rs__control').click()
+        await clockPage.locator('.timezone-picker .rs__option').filter({ hasText: 'Paris' }).click()
+
+        const input = clockPage.locator('.date-time-picker input')
+        const calendar = clockPage.locator('.react-datepicker-popper')
+
+        await input.fill('Feb 20, 2030 2:00 PM')
+        await clockPage.keyboard.press('Enter')
+        await clockPage
+          .getByRole('heading', {
+            name: 'Schedule publish for selected scheduling month',
+            exact: true,
+          })
+          .click()
+        await expect(calendar).toBeHidden()
+        await input.click()
+        await expect(calendar.locator('.react-datepicker__month-select')).toHaveValue('1')
+        await expect(calendar.locator('.react-datepicker__year-select')).toHaveValue('2030')
+        await expect(
+          calendar.locator('.react-datepicker__day--020.react-datepicker__day--selected'),
+        ).toBeVisible()
+      })
+
+      for (const { day, futureTime, now, pastTime, timezone } of [
+        {
+          day: 15,
+          futureTime: '07:05',
+          now: '2030-01-15T12:02:00Z',
+          pastTime: '07:00',
+          timezone: 'Eastern Time',
+        },
+        {
+          day: 15,
+          futureTime: '13:05',
+          now: '2030-01-15T12:02:00Z',
+          pastTime: '13:00',
+          timezone: 'Paris',
+        },
+        {
+          day: 15,
+          futureTime: '19:05',
+          now: '2030-01-16T00:02:00Z',
+          pastTime: '19:00',
+          timezone: 'Eastern Time',
+        },
+        {
+          day: 16,
+          futureTime: '05:05',
+          now: '2030-01-15T20:02:00Z',
+          pastTime: '05:00',
+          timezone: 'Tokyo',
+        },
+      ]) {
+        test(`should use ${timezone} at ${now} for empty and selected-date time bounds`, async ({
+          page: clockPage,
+        }) => {
+          const post = await payload.create({
+            collection: draftCollectionSlug,
+            data: { description: 'timezone time bounds', title: 'timezone time bounds' },
+          })
+
+          createdIDs.push(post.id)
+          await clockPage.goto(
+            formatAdminURL({
+              adminRoute,
+              path: `/collections/${draftCollectionSlug}/${post.id}`,
+              serverURL,
+            }),
+          )
+          await waitForFormReady(clockPage)
+          // Load the date library before replacing Date so TZDate keeps its native prototype.
+          await clockPage.clock.setSystemTime(new Date(now))
+          await clockPage.locator('#action-save-popup').click()
+          await clockPage.locator('#schedule-publish').click()
+          await clockPage.locator('.timezone-picker .rs__control').click()
+          await clockPage
+            .locator('.timezone-picker .rs__option')
+            .filter({ hasText: timezone })
+            .click()
+
+          const input = clockPage.locator('.date-time-picker input')
+          const pastSlot = clockPage
+            .locator('.react-datepicker__time-list-item')
+            .filter({ hasText: new RegExp(`^${pastTime}$`) })
+          const futureSlot = clockPage
+            .locator('.react-datepicker__time-list-item')
+            .filter({ hasText: new RegExp(`^${futureTime}$`) })
+
+          await input.click()
+          await expect(input).toHaveValue('')
+          const selectedDay = clockPage.locator(
+            `.react-datepicker__day--${String(day).padStart(3, '0')}:not(.react-datepicker__day--outside-month)`,
+          )
+          const previousDay = clockPage.locator(
+            `.react-datepicker__day--${String(day - 1).padStart(3, '0')}:not(.react-datepicker__day--outside-month)`,
+          )
+
+          await expect(selectedDay).toHaveClass(/react-datepicker__day--keyboard-selected/)
+          await expect(previousDay).toHaveClass(/react-datepicker__day--disabled/)
+          await expect(pastSlot).toHaveClass(/react-datepicker__time-list-item--disabled/)
+          await expect(futureSlot).not.toHaveClass(/react-datepicker__time-list-item--disabled/)
+          await selectedDay.click()
+          await expect(input).not.toHaveValue('')
+          await input.click()
+          await expect(pastSlot).toHaveClass(/react-datepicker__time-list-item--disabled/)
+          await expect(futureSlot).not.toHaveClass(/react-datepicker__time-list-item--disabled/)
+          await clockPage
+            .locator(
+              `.react-datepicker__day--${String(day + 1).padStart(3, '0')}:not(.react-datepicker__day--outside-month)`,
+            )
+            .click()
+          await input.click()
+          await expect(
+            clockPage.locator('.react-datepicker__time-list-item').filter({ hasText: /^08:00$/ }),
+          ).not.toHaveClass(/react-datepicker__time-list-item--disabled/)
+        })
+      }
+    })
+
+    test('should keep a duplicate scheduled event as an error without clearing the date', async () => {
+      await page.goto(url.create)
+      await page.locator('#field-title').fill('duplicate scheduled event')
+      await page.locator('#field-description').fill('duplicate scheduled event description')
+      await saveDocAndAssert(page)
+      await page.locator('#action-save-popup').click()
+      await page.locator('#schedule-publish').click()
+
+      const input = page.locator('.date-time-picker input')
+      const rows = page.locator('.schedule-publish__upcoming tbody tr')
+      const saveButton = page.locator('#scheduled-publish-save')
+
+      await input.fill('Feb 21, 2050 12:00 AM')
+      await page.keyboard.press('Enter')
+      await saveButton.click()
+      await expect(rows).toHaveCount(1)
+      await expect(input).toHaveValue('')
+      await input.fill('Feb 21, 2050 12:00 AM')
+      await page.keyboard.press('Enter')
+      const selectedDate = await input.inputValue()
+
+      await saveButton.click()
+      await expect(
+        page.getByText(
+          'This event is already scheduled for this time. Choose a different time or delete the existing event.',
+          { exact: true },
+        ),
+      ).toBeVisible()
+      await expect(input).toHaveValue(selectedDate)
+      await expect(saveButton).toBeEnabled()
+      await expect(rows).toHaveCount(1)
+
+      await page.locator('.cell-delete .btn').click()
+      await expect(rows).toHaveCount(0)
+    })
+
+    test('should disable past times before selecting a scheduling date', async ({ browser }) => {
+      const clockContext = await browser.newContext({ timezoneId: londonTimezone })
+      const clockPage = await clockContext.newPage()
+      const now = new Date()
+      now.setHours(12, 2, 0, 0)
+      await clockPage.clock.setSystemTime(now)
+
+      try {
+        await clockPage.goto(url.create)
+        await clockPage.locator('#field-title').fill('past scheduling time')
+        await clockPage.locator('#field-description').fill('past scheduling time description')
+        await saveDocAndAssert(clockPage)
+        await clockPage.locator('#action-save-popup').click()
+        await clockPage.locator('#schedule-publish').click()
+        await clockPage.locator('.date-time-picker input').click()
+
+        const firstTime = clockPage.locator('.react-datepicker__time-list-item').first()
+
+        await expect(firstTime).toHaveClass(/react-datepicker__time-list-item--disabled/)
+        await expect(clockPage.locator('.date-time-picker input')).toHaveValue('')
+      } finally {
+        await clockContext.close()
+      }
     })
 
     test('should schedule publish', async () => {
@@ -2634,6 +3085,27 @@ describe('Versions', () => {
       await expect(
         zeroDepthRelationship.locator('.html-diff__diff-new .relationship-diff__info'),
       ).toHaveText('dev@payloadcms.com')
+    })
+
+    test('should respect read access for relationship labels', async () => {
+      await navigateToDiffVersionView()
+
+      const {
+        docs: [otherUserDoc],
+      } = await payload.find({
+        collection: 'text',
+        depth: 0,
+        where: { text: { equals: 'Document 3' } },
+      })
+
+      const constrainedRelationship = page.locator('[data-field-path="constrainedRelationship"]')
+
+      await expect(
+        constrainedRelationship.locator('.html-diff__diff-old .relationship-diff__info'),
+      ).toHaveText(`Untitled - ID: ${otherUserDoc?.id}`)
+      await expect(
+        constrainedRelationship.locator('.html-diff__diff-new .relationship-diff__info'),
+      ).toHaveText('Document 2')
     })
 
     test('correctly renders diff for richtext fields', async () => {

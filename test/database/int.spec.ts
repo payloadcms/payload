@@ -30,7 +30,7 @@ import {
 } from 'payload'
 import { assert } from 'ts-essentials'
 import { fileURLToPath } from 'url'
-import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 import type { Global2, Post } from './payload-types.js'
@@ -47,9 +47,12 @@ import {
   defaultValuesSlug,
   errorOnUnnamedFieldsSlug,
   fieldsPersistanceSlug,
+  global2Slug,
   postsSlug,
   relationASlug,
   relationBSlug,
+  simpleSlug,
+  writeInputSlug,
 } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -91,6 +94,223 @@ describe('database', () => {
   afterAll(async () => {
     await payload.destroy()
   })
+
+  describe('update data', () => {
+    const createdIDs: (number | string)[] = []
+    let previousGlobalText: null | string
+
+    beforeEach(async () => {
+      const global = await payload.findGlobal({ slug: global2Slug, overrideAccess: true })
+
+      previousGlobalText = global.text ?? null
+    })
+
+    afterEach(async () => {
+      vi.restoreAllMocks()
+      for (const id of createdIDs) {
+        await payload.delete({ collection: simpleSlug, id, overrideAccess: true })
+      }
+      createdIDs.length = 0
+      await payload.updateGlobal({
+        slug: global2Slug,
+        data: { text: previousGlobalText },
+        overrideAccess: true,
+      })
+    })
+
+    it('should remove unsupported collection update keys before persistence', async () => {
+      const doc = await payload.create({ collection: simpleSlug, data: { text: 'original' } })
+      createdIDs.push(doc.id)
+      const updateSpy = vi.spyOn(payload.db, 'updateOne')
+
+      const updated = await payload.update({
+        collection: simpleSlug,
+        id: doc.id,
+        data: { text: 'changed', $extra: { value: 1 }, $other: true } as never,
+        overrideAccess: false,
+        user,
+      })
+
+      expect(updated.text).toBe('changed')
+      expect(updateSpy).toHaveBeenCalledTimes(1)
+      expect(updateSpy.mock.calls[0]![0].data).not.toHaveProperty('$extra')
+      expect(updateSpy.mock.calls[0]![0].data).not.toHaveProperty('$other')
+    })
+
+    it('should remove unsupported bulk update keys before persistence', async () => {
+      const doc = await payload.create({ collection: simpleSlug, data: { text: 'original' } })
+      createdIDs.push(doc.id)
+      const updateSpy = vi.spyOn(payload.db, 'updateOne')
+
+      const result = await payload.update({
+        collection: simpleSlug,
+        where: { id: { equals: doc.id } },
+        data: { text: 'changed', $extra: { value: 1 } } as never,
+        overrideAccess: false,
+        user,
+      })
+
+      expect(result.errors).toHaveLength(0)
+      expect(result.docs[0]?.text).toBe('changed')
+      expect(updateSpy).toHaveBeenCalledTimes(1)
+      expect(updateSpy.mock.calls[0]![0].data).not.toHaveProperty('$extra')
+    })
+
+    it('should remove unsupported global update keys before persistence', async () => {
+      const updateSpy = vi.spyOn(payload.db, 'updateGlobal')
+
+      const updated = await payload.updateGlobal({
+        slug: global2Slug,
+        data: { text: 'changed', $extra: { value: 1 } } as never,
+        overrideAccess: false,
+        user,
+      })
+
+      expect(updated.text).toBe('changed')
+      expect(updateSpy).toHaveBeenCalledTimes(1)
+      expect(updateSpy.mock.calls[0]![0].data).not.toHaveProperty('$extra')
+    })
+
+    it('should preserve ordinary extra update input', async () => {
+      const doc = await payload.create({ collection: simpleSlug, data: { text: 'original' } })
+      createdIDs.push(doc.id)
+      const updateSpy = vi.spyOn(payload.db, 'updateOne')
+
+      await payload.update({
+        collection: simpleSlug,
+        id: doc.id,
+        data: { text: 'changed', extra: true } as never,
+        overrideAccess: false,
+        user,
+      })
+
+      expect(updateSpy.mock.calls[0]![0].data).toHaveProperty('extra', true)
+    })
+
+    describe('MongoDB', { db: 'mongo' }, () => {
+      it('should preserve raw operators in direct collection adapter updates', async () => {
+        const doc = await payload.create({ collection: simpleSlug, data: { text: 'original' } })
+        createdIDs.push(doc.id)
+
+        for (const returning of [false, true]) {
+          await payload.db.updateOne({
+            collection: simpleSlug,
+            id: doc.id,
+            data: { $inc: { number: 1 }, $unset: { text: 1 } },
+            returning,
+          })
+        }
+
+        const updated = await payload.findByID({ collection: simpleSlug, id: doc.id })
+
+        expect(updated.number).toBe(2)
+        expect(updated.text).toBeUndefined()
+      })
+
+      it('should preserve raw operators in direct global adapter updates', async () => {
+        await payload.updateGlobal({ slug: global2Slug, data: { text: 'original' } })
+
+        for (const { returning, text } of [
+          { returning: false, text: 'without returned document' },
+          { returning: true, text: 'with returned document' },
+        ]) {
+          await payload.db.updateGlobal({
+            slug: global2Slug,
+            data: { $set: { text } },
+            returning,
+          })
+
+          const updated = await payload.findGlobal({ slug: global2Slug })
+
+          expect(updated.text).toBe(text)
+        }
+      })
+    })
+  })
+
+  it(
+    'should preserve nested input and logical row IDs when saving a version',
+    { db: 'all' },
+    async () => {
+      const parent = await payload.db.create({
+        collection: writeInputSlug,
+        data: { title: 'Parent document' },
+      })
+
+      const versionData = {
+        title: 'Version document',
+        layout: [
+          {
+            id: '000000000000000000000001',
+            blockType: 'content',
+            items: [
+              {
+                id: '000000000000000000000002',
+                settings: { label: 'Shared label' },
+                translations: { en: { label: 'English' }, es: { label: 'Spanish' } },
+              },
+            ],
+          },
+        ],
+      }
+
+      const original = structuredClone(versionData)
+
+      const timestamp = new Date().toISOString()
+
+      try {
+        const version = await payload.db.createVersion({
+          autosave: false,
+          collectionSlug: writeInputSlug,
+          createdAt: timestamp,
+          parent: parent.id,
+          updatedAt: timestamp,
+          versionData,
+        })
+
+        expect(versionData).toEqual(original)
+
+        const stored = await payload.db.findVersions({
+          collection: writeInputSlug,
+          limit: 1,
+          where: { id: { equals: version.id } },
+        })
+
+        expect(stored.docs).toHaveLength(1)
+        expect(stored.docs[0]?.version).toMatchObject(original)
+      } finally {
+        await payload.db.deleteVersions({
+          collection: writeInputSlug,
+          where: { parent: { equals: parent.id } },
+        })
+        await payload.db.deleteMany({
+          collection: writeInputSlug,
+          where: { id: { equals: parent.id } },
+        })
+      }
+    },
+  )
+
+  describe(
+    'connection pool',
+    { db: (adapter) => adapter.startsWith('postgres') || adapter === 'supabase' },
+    () => {
+      it('should not leave a client checked out after connecting', async () => {
+        const { pool } = payload.db as unknown as PostgresAdapter
+
+        // Awaiting a query guarantees the pool has been used and that nothing is
+        // in flight while the counts below are read.
+        await payload.count({ collection: 'simple' })
+
+        expect(pool.totalCount).toBeGreaterThan(0)
+
+        // `connect` acquires a client to verify connectivity and to listen for
+        // ECONNRESET. Failing to release it pins that client for the lifetime of
+        // the process, so `pool.end()` never drains after `payload.destroy()`.
+        expect(pool.totalCount - pool.idleCount).toBe(0)
+      })
+    },
+  )
 
   describe('id type', () => {
     it('should sanitize incoming IDs if ID type is number', async () => {
@@ -873,6 +1093,51 @@ describe('database', () => {
       expect(keys).not.toContain('password')
       expect(keys).not.toContain('confirm-password')
     })
+
+    it(
+      'should not return related documents used for sorting even with allowAdditionalKeys true',
+      { db: 'mongo' },
+      async () => {
+        const simple = await payload.create({
+          collection: 'simple',
+          data: { text: 'sorted simple' },
+        })
+
+        const category = await payload.create({
+          collection: 'categories',
+          data: { simple: simple.id, title: 'sorted category' },
+        })
+
+        const post = await payload.create({
+          collection: postsSlug,
+          data: { category: category.id, title: 'sorted post' },
+        })
+
+        const originalAllowAdditionalKeys = payload.db.allowAdditionalKeys
+
+        payload.db.allowAdditionalKeys = true
+
+        try {
+          for (const sort of ['category.title', 'category.simple.text']) {
+            const result = await payload.find({
+              collection: postsSlug,
+              depth: 0,
+              sort,
+              where: { id: { equals: post.id } },
+            })
+
+            expect(result.docs).toHaveLength(1)
+            expect(result.docs[0]).not.toHaveProperty('__category')
+            expect(result.docs[0]).not.toHaveProperty('____category')
+          }
+        } finally {
+          payload.db.allowAdditionalKeys = originalAllowAdditionalKeys
+          await payload.delete({ id: post.id, collection: postsSlug })
+          await payload.delete({ id: category.id, collection: 'categories' })
+          await payload.delete({ id: simple.id, collection: 'simple' })
+        }
+      },
+    )
   })
 
   it('should query hasMany select field with contains operator', async () => {
@@ -4293,6 +4558,143 @@ describe('database', () => {
     expect(postShouldCreated.id).toBe(postShouldUpdated.id)
   })
 
+  it('should set createdAt when upsert inserts and keep it on later upserts', async () => {
+    const upsertTitle = `upsert-created-at-${randomUUID()}`
+
+    const inserted = await payload.db.upsert({
+      collection: postsSlug,
+      data: { title: upsertTitle },
+      req: {},
+      where: { title: { equals: upsertTitle } },
+    })
+
+    expect(inserted.createdAt).toBeTruthy()
+
+    // Make sure a second write would get a different timestamp
+    await new Promise((resolve) => setTimeout(resolve, 2))
+
+    const updated = await payload.db.upsert({
+      collection: postsSlug,
+      data: { title: upsertTitle },
+      req: {},
+      where: { title: { equals: upsertTitle } },
+    })
+
+    expect(updated.id).toBe(inserted.id)
+    expect(updated.createdAt).toBe(inserted.createdAt)
+    expect(updated.updatedAt).not.toBe(inserted.updatedAt)
+
+    const insertedWithoutReturning = `upsert-created-at-no-returning-${randomUUID()}`
+
+    await payload.db.upsert({
+      collection: postsSlug,
+      data: { title: insertedWithoutReturning },
+      req: {},
+      returning: false,
+      where: { title: { equals: insertedWithoutReturning } },
+    })
+
+    const found = await payload.db.findOne<Post>({
+      collection: postsSlug,
+      req: {},
+      where: { title: { equals: insertedWithoutReturning } },
+    })
+
+    expect(found?.createdAt).toBeTruthy()
+  })
+
+  it(
+    'should keep raw update operators when upsert matches a document',
+    { db: 'mongo' },
+    async () => {
+      const upsertTitle = `upsert-raw-operators-${randomUUID()}`
+
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { number: 1, title: upsertTitle },
+      })
+
+      for (const returning of [false, true]) {
+        await payload.db.upsert({
+          collection: postsSlug,
+          data: { $inc: { number: 1 } },
+          req: {},
+          returning,
+          where: { title: { equals: upsertTitle } },
+        })
+      }
+
+      const found = await payload.findByID({ id: post.id, collection: postsSlug })
+
+      expect(found.number).toBe(3)
+    },
+  )
+
+  it('should keep a createdAt written by a raw operator on upsert', { db: 'mongo' }, async () => {
+    const upsertTitle = `upsert-raw-created-at-${randomUUID()}`
+    const createdAt = '2020-01-01T00:00:00.000Z'
+
+    // The first upsert inserts the document and the second one matches it
+    for (const returning of [false, true]) {
+      await payload.db.upsert({
+        collection: postsSlug,
+        data: { $set: { createdAt, title: upsertTitle } },
+        req: {},
+        returning,
+        where: { title: { equals: upsertTitle } },
+      })
+    }
+
+    const { docs } = await payload.find({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { title: { equals: upsertTitle } },
+    })
+
+    expect(docs).toHaveLength(1)
+    expect(docs[0]?.createdAt).toBe(createdAt)
+  })
+
+  it(
+    'should generate createdAt when a raw operator sets it to undefined',
+    { db: 'mongo' },
+    async () => {
+      const titles: string[] = []
+
+      try {
+        for (const operator of ['$set', '$setOnInsert'] as const) {
+          for (const returning of [false, true]) {
+            const title = `upsert-undefined-created-at-${randomUUID()}`
+            titles.push(title)
+
+            await payload.db.upsert({
+              collection: postsSlug,
+              data: { [operator]: { createdAt: undefined }, title },
+              req: {},
+              returning,
+              where: { title: { equals: title } },
+            })
+
+            const found = await payload.db.findOne<Post>({
+              collection: postsSlug,
+              req: {},
+              where: { title: { equals: title } },
+            })
+
+            expect(found?.createdAt).toBeTruthy()
+            expect(found?.createdAt).toBe(found?.updatedAt)
+          }
+        }
+      } finally {
+        await payload.delete({
+          collection: postsSlug,
+          overrideAccess: true,
+          where: { title: { in: titles } },
+        })
+      }
+    },
+  )
+
   it('should apply default values on upsert insert but not on update', async () => {
     // TODO: remove this as soon as It's fixed in the other database adapters
     if (payload.db.name !== 'mongoose') {
@@ -5933,6 +6335,40 @@ describe('database', () => {
     expect(res.blocks).toHaveLength(1)
     expect(res.blocks[0]?.nested).toHaveLength(1)
     expect(res.blocks[0]?.nested[0]?.nested).toHaveLength(0)
+  })
+
+  it('should delete nested block rows when their parent block is removed', async () => {
+    if (payload.db.name === 'mongoose') {
+      return
+    }
+
+    const post = await payload.create({
+      collection: 'posts',
+      data: {
+        blocks: [{ blockType: 'block-third', nested: [{ blockType: 'block-fourth', nested: [] }] }],
+        title: 'title',
+      },
+      overrideAccess: true,
+    })
+
+    await payload.update({
+      id: post.id,
+      collection: 'posts',
+      data: { blocks: [] },
+      overrideAccess: true,
+    })
+
+    // Nested block rows reference the document, not their parent block, so they are not
+    // removed by a cascade. Left behind, they get merged into any block that later takes
+    // the same `_path`.
+    const db = payload.db as unknown as PostgresAdapter
+    const nestedTable = db.tables[db.tableNameMap.get('posts_blocks_block_fourth')!]!
+    const rows = await db.drizzle
+      .select()
+      .from(nestedTable)
+      .where(sql`${nestedTable._parentID} = ${post.id}`)
+
+    expect(rows).toHaveLength(0)
   })
 
   it('should ignore blocks that exist in the db but not in the config', async () => {
