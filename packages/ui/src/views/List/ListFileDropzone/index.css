@@ -8,18 +8,15 @@
     border-radius: var(--radius-medium);
   }
 
-  .dropzone.dropzone--style-outline.list-file-dropzone.dragging {
-    background: var(--color-bg-secondary);
-  }
-
   .list-file-dropzone__message-anchor {
     display: none;
   }
 
-  /* Keeps the message above the page controls while a long list scrolls */
+  /* Keeps the message above the page controls while a long list scrolls, and above the drag tint */
   .list-file-dropzone.dragging .list-file-dropzone__message-anchor {
     position: sticky;
     inset-block-end: var(--page-controls-height, var(--spacer-0));
+    z-index: 2;
     display: block;
     height: 0;
     margin-block-start: auto;

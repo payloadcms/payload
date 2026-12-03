@@ -26,8 +26,8 @@ export type Props = {
   /**
    * - `default`: a dashed box with a background
    * - `none`: no styles
-   * - `outline`: no styles until files are dragged over it, then a dashed outline. Dropzones nested
-   *   inside it still get the drag.
+   * - `outline`: no styles until files are dragged over it, then a solid border and a tint over its
+   *   content. Dropzones nested inside it still get the drag.
    * @default 'default'
    */
   readonly dropzoneStyle?: 'default' | 'none' | 'outline'

@@ -63,7 +63,7 @@ export function UploadDropzoneWidgetClient({ collections }: Props) {
   return (
     <Dropzone
       className="upload-dropzone-widget__dropzone"
-      isFocusable={false}
+      dropzoneStyle="outline"
       multipleFiles
       onChange={onDrop}
     >

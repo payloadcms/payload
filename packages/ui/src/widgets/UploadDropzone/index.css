@@ -18,13 +18,9 @@
     background: var(--color-bg);
     text-align: center;
 
-    &:hover {
-      background: var(--color-bg);
-    }
-
+    /* The shared drag border replaces the dashed border */
     &.dragging {
-      border-color: var(--color-border-selected);
-      background: var(--color-bg-secondary);
+      border-color: transparent;
     }
   }
 
