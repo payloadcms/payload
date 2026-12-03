@@ -237,6 +237,52 @@ test.suite('Form State', { config: './config.ts', resetBetweenTests: false }, ()
     })
   })
 
+  test('should seed tabs `activeTab` from previous form state, then preferences', async ({
+    payload,
+  }) => {
+    const req = await createPayloadRequest({ payload, user })
+
+    const postData = await payload.create({
+      collection: postsSlug,
+      data: { title: 'Test Post' },
+      overrideAccess: true,
+    })
+
+    const { state } = await buildFormState({
+      id: postData.id,
+      collectionSlug: postsSlug,
+      data: postData,
+      docPermissions: undefined,
+      docPreferences: {
+        fields: {
+          '_index-7': { collapsed: [], tabIndex: 0 },
+          '_index-7-0-0': { collapsed: [], tabIndex: 0 },
+        },
+      },
+      documentFormState: undefined,
+      formState: {
+        '_index-7-0-0': { activeTab: 'namedTab', disableFormData: true },
+      },
+      mockRSCs: true,
+      operation: 'update',
+      renderAllFields: false,
+      req,
+      schemaPath: postsSlug,
+    })
+
+    expect(state['_index-7']?.activeTab).toBe(0)
+    expect(state['_index-7-0-0']?.activeTab).toBe('namedTab')
+  })
+
+  test('should keep the client tabs `activeTab` when merging server form state', () => {
+    const state = mergeServerFormState({
+      currentState: { '_index-0': { activeTab: 'second', disableFormData: true } },
+      incomingState: { '_index-0': { activeTab: 'first', disableFormData: true } },
+    })
+
+    expect(state['_index-0']?.activeTab).toBe('second')
+  })
+
   test('should not render custom components when `lastRenderedPath` exists', async ({
     payload,
   }) => {

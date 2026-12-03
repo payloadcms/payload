@@ -199,6 +199,16 @@ describe('Tabs', () => {
     })
   })
 
+  test('should switch tabs with useTabsField', async () => {
+    await navigateToDoc(page, url)
+
+    await page.locator('#open-named-tab').click()
+
+    await expect(
+      page.locator('.tabs-field__tabs button', { hasText: 'Tab with Name' }).first(),
+    ).toHaveClass(/--active/)
+  })
+
   describe.skip('A11y', () => {
     test.fixme('Edit view should have no accessibility violations', async ({}, testInfo) => {
       await page.goto(url.create)

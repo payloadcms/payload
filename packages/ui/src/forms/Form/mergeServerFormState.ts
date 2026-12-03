@@ -92,7 +92,7 @@ export const mergeServerFormState = ({
        * Instead, omit them from the destructured object by excluding specific keys
        * This will also ensure we don't set `undefined` into the result unnecessarily
        */
-      const { initialValue, value, ...rest } = incomingField
+      const { activeTab, initialValue, value, ...rest } = incomingField
       sanitizedIncomingField = rest
     }
 
