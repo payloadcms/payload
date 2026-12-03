@@ -4,6 +4,7 @@ import { accessJoinArticlesSlug, accessJoinNotesSlug, accessJoinParentsSlug } fr
 
 export const AccessJoinParents: CollectionConfig = {
   slug: accessJoinParentsSlug,
+  trash: true,
   fields: [
     {
       name: 'children',
