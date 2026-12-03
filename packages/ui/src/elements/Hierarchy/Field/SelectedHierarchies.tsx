@@ -1,5 +1,5 @@
 'use client'
-import { formatAdminURL } from 'payload/shared'
+import { formatAdminURL, HIERARCHY_CONTENTS_FIELD } from 'payload/shared'
 import * as qs from 'qs-esm'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -64,6 +64,7 @@ export const SelectedHierarchies: React.FC<SelectedHierarchiesProps> = ({
 
       const query = {
         depth: 0,
+        joins: { [HIERARCHY_CONTENTS_FIELD]: false },
         limit: selectedIds.length,
         select: {
           [useAsTitle]: true,

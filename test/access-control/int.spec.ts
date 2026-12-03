@@ -8,12 +8,14 @@ import type {
 } from 'payload'
 
 import { AuthenticationError, createPayloadRequest, docAccessOperation, Forbidden } from 'payload'
-import { getEntityPermissions } from 'payload/internal'
+import { getEntityPermissions, sanitizePermissions } from 'payload/internal'
 import { expect, vitest } from 'vitest'
 
+import type { DatabaseAdapterType } from '../dbAdapters.js'
 import type { FullyRestricted, Post } from './payload-types.js'
 
 import { test } from '../__helpers/int/vitest.js'
+import { mongooseList } from '../__helpers/shared/isMongoose.js'
 import {
   requestHeaders,
   setInheritedReadVersionsAllowedID,
@@ -24,6 +26,7 @@ import {
   accessRelationParentSlug,
   asyncParentSlug,
   authSlug,
+  blocksFieldAccessSlug,
   createNotUpdateCollectionSlug,
   docLevelAccessSlug,
   firstArrayText,
@@ -50,12 +53,18 @@ import {
   userRestrictedCollectionSlug,
   usersSlug,
 } from './shared.js'
+
+const shouldTestDraftJoinQueries = (adapterType: DatabaseAdapterType): boolean =>
+  !mongooseList.includes(adapterType) &&
+  adapterType !== 'content-api' &&
+  !adapterType.includes('uuid')
+
 test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }, () => {
   let post1: Post
   let restricted: FullyRestricted
   let payload!: Payload
 
-  test.beforeAll(async ({ payloadInstance }) => {
+  test.beforeAll(({ payloadInstance }) => {
     payload = payloadInstance
   })
 
@@ -78,6 +87,126 @@ test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }
   })
 
   test.describe('Fields', () => {
+    test.describe('fallback values', () => {
+      const createdIDs: (number | string)[] = []
+
+      test.afterEach(async ({ payload }) => {
+        for (const id of createdIDs) {
+          await payload.delete({ id, collection: blocksFieldAccessSlug, overrideAccess: true })
+        }
+        createdIDs.length = 0
+      })
+
+      test('should allow nested field updates when sibling access permits them', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: blocksFieldAccessSlug,
+          data: {
+            rows: [{ children: [{ allowCodeChanges: true, code: 'stored' }] }],
+            title: 'original',
+          },
+        })
+
+        const row = doc.rows![0]!
+
+        createdIDs.push(doc.id)
+
+        await payload.update({
+          id: doc.id,
+          collection: blocksFieldAccessSlug,
+          data: {
+            rows: [
+              {
+                id: row.id,
+                children: [{ id: row.children![0]!.id, allowCodeChanges: true, code: 'changed' }],
+              },
+            ],
+          },
+          overrideAccess: false,
+        })
+
+        const stored = await payload.findByID({
+          id: doc.id,
+          collection: blocksFieldAccessSlug,
+        })
+
+        expect(stored.rows?.[0]?.children?.[0]?.code).toBe('changed')
+      })
+
+      for (const draft of [false, true]) {
+        const operation = draft ? 'draft save' : 'published update'
+
+        test(`should preserve omitted protected nested fields after a ${operation}`, async ({
+          payload,
+        }) => {
+          const doc = await payload.create({
+            collection: blocksFieldAccessSlug,
+            data: {
+              _status: draft ? 'draft' : 'published',
+              rows: [{ children: [{ code: 'stored' }] }],
+              title: 'original',
+            },
+            draft,
+          })
+
+          createdIDs.push(doc.id)
+
+          await payload.update({
+            id: doc.id,
+            collection: blocksFieldAccessSlug,
+            data: { title: 'updated' },
+            draft,
+            overrideAccess: false,
+          })
+
+          const stored = await payload.findByID({
+            id: doc.id,
+            collection: blocksFieldAccessSlug,
+            draft,
+          })
+
+          expect(stored.rows?.[0]?.children?.[0]?.code).toBe('stored')
+        })
+
+        test(`should reject changes to protected nested fields during a ${operation}`, async ({
+          payload,
+        }) => {
+          const doc = await payload.create({
+            collection: blocksFieldAccessSlug,
+            data: {
+              _status: draft ? 'draft' : 'published',
+              rows: [{ children: [{ code: 'stored' }] }],
+              title: 'original',
+            },
+            draft,
+          })
+
+          const row = doc.rows![0]!
+
+          createdIDs.push(doc.id)
+
+          await payload.update({
+            id: doc.id,
+            collection: blocksFieldAccessSlug,
+            data: {
+              rows: [{ id: row.id, children: [{ id: row.children![0]!.id, code: 'changed' }] }],
+            },
+            draft,
+            overrideAccess: false,
+          })
+
+          const stored = await payload.findByID({
+            id: doc.id,
+            collection: blocksFieldAccessSlug,
+            draft,
+          })
+
+          expect(stored.rows?.[0]?.children?.[0]?.code).toBe('stored')
+        })
+      }
+    })
+
     test('should not affect hidden fields when patching data', async ({ payload }) => {
       const doc = await payload.create({
         collection: hiddenFieldsSlug,
@@ -762,6 +891,203 @@ test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }
         expect(result.docs).toHaveLength(0)
       })
 
+      test('should constrain draft queries through many relationships', async ({ payload }) => {
+        const archivedPost = await payload.create({
+          collection: slug,
+          data: { title: 'archived' },
+          overrideAccess: true,
+        })
+        const publicPost = await payload.create({
+          collection: slug,
+          data: { title: 'public' },
+          overrideAccess: true,
+        })
+
+        createdPostIDs.push(archivedPost.id, publicPost.id)
+
+        const reference = await payload.create({
+          collection: postReferencesSlug,
+          data: { post: [archivedPost.id, publicPost.id] },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        createdPostReferenceIDs.push(reference.id)
+
+        for (const title of ['archived', 'missing']) {
+          const result = await payload.find({
+            collection: postReferencesSlug,
+            draft: true,
+            overrideAccess: false,
+            where: { 'post.title': { equals: title } },
+          })
+
+          expect(result.docs).toHaveLength(0)
+        }
+
+        const readableResult = await payload.find({
+          collection: postReferencesSlug,
+          draft: true,
+          overrideAccess: false,
+          where: { 'post.title': { equals: 'public' } },
+        })
+
+        expect(readableResult.docs.map(({ id }) => id)).toEqual([reference.id])
+      })
+
+      test('should constrain draft queries through single relationships', async ({ payload }) => {
+        const archivedPost = await payload.create({
+          collection: slug,
+          data: { title: 'archived' },
+          overrideAccess: true,
+        })
+        const publicPost = await payload.create({
+          collection: slug,
+          data: { title: 'public' },
+          overrideAccess: true,
+        })
+
+        createdPostIDs.push(archivedPost.id, publicPost.id)
+
+        const archivedReference = await payload.create({
+          collection: postReferencesSlug,
+          data: { singlePost: archivedPost.id },
+          draft: true,
+          overrideAccess: true,
+        })
+        const publicReference = await payload.create({
+          collection: postReferencesSlug,
+          data: { singlePost: publicPost.id },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        createdPostReferenceIDs.push(archivedReference.id, publicReference.id)
+
+        for (const title of ['archived', 'missing']) {
+          const result = await payload.find({
+            collection: postReferencesSlug,
+            draft: true,
+            overrideAccess: false,
+            where: { 'singlePost.title': { equals: title } },
+          })
+
+          expect(result.docs).toHaveLength(0)
+        }
+
+        const readableResult = await payload.find({
+          collection: postReferencesSlug,
+          draft: true,
+          overrideAccess: false,
+          where: { 'singlePost.title': { equals: 'public' } },
+        })
+
+        expect(readableResult.docs.map(({ id }) => id)).toEqual([publicReference.id])
+      })
+
+      // Draft joins currently resolve parent IDs only on numeric ID Drizzle adapters.
+      test.options(
+        'should constrain draft queries through joined relationships with nested conditions',
+        { db: shouldTestDraftJoinQueries },
+        async ({ payload }) => {
+          const reference = await payload.create({
+            collection: postReferencesSlug,
+            data: {},
+            draft: true,
+            overrideAccess: true,
+          })
+
+          createdPostReferenceIDs.push(reference.id)
+
+          const archivedPost = await payload.create({
+            collection: slug,
+            data: { reference: reference.id, title: 'archived' },
+            overrideAccess: true,
+          })
+          const publicPost = await payload.create({
+            collection: slug,
+            data: { reference: reference.id, title: 'public' },
+            overrideAccess: true,
+          })
+
+          createdPostIDs.push(archivedPost.id, publicPost.id)
+
+          for (const title of ['archived', 'missing']) {
+            const result = await payload.find({
+              collection: postReferencesSlug,
+              draft: true,
+              overrideAccess: false,
+              where: {
+                and: [
+                  { id: { equals: reference.id } },
+                  {
+                    or: [
+                      { 'joinedPosts.title': { equals: title } },
+                      { 'joinedPosts.title': { equals: 'other' } },
+                    ],
+                  },
+                ],
+              },
+            })
+
+            expect(result.docs).toHaveLength(0)
+          }
+
+          const readableResult = await payload.find({
+            collection: postReferencesSlug,
+            draft: true,
+            overrideAccess: false,
+            where: {
+              and: [
+                { id: { equals: reference.id } },
+                {
+                  or: [
+                    { 'joinedPosts.title': { equals: 'public' } },
+                    { 'joinedPosts.title': { equals: 'other' } },
+                  ],
+                },
+              ],
+            },
+          })
+
+          expect(readableResult.docs.map(({ id }) => id)).toEqual([reference.id])
+        },
+      )
+
+      test('should constrain draft relationship queries through REST', async ({
+        payload,
+        restClient,
+      }) => {
+        const archivedPost = await payload.create({
+          collection: slug,
+          data: { title: 'archived' },
+          overrideAccess: true,
+        })
+
+        createdPostIDs.push(archivedPost.id)
+
+        const reference = await payload.create({
+          collection: postReferencesSlug,
+          data: { singlePost: archivedPost.id },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        createdPostReferenceIDs.push(reference.id)
+
+        const response = await restClient.GET(`/${postReferencesSlug}`, {
+          auth: false,
+          query: {
+            draft: true,
+            where: { 'singlePost.title': { equals: 'archived' } },
+          },
+        })
+        const result = await response.json()
+
+        expect(response.status).toBe(200)
+        expect(result.docs).toHaveLength(0)
+      })
+
       test('should apply related collection access constraints when querying another related field', async ({
         payload,
         restClient,
@@ -882,6 +1208,343 @@ test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }
         expect(visibleResponse.status).toBe(200)
         expect(visibleResult.docs).toHaveLength(1)
         expect(visibleResult.docs[0].id).toBe(publicReference.id)
+      })
+
+      test.describe('nested hasMany relationship queries', () => {
+        const createdFullyRestrictedIDs: (number | string)[] = []
+        const createdUnrestrictedIDs: (number | string)[] = []
+
+        test.afterEach(async ({ payload }) => {
+          for (const id of createdUnrestrictedIDs) {
+            await payload.delete({ id, collection: unrestrictedSlug, overrideAccess: true })
+          }
+          createdUnrestrictedIDs.length = 0
+
+          for (const id of createdFullyRestrictedIDs) {
+            await payload.delete({ id, collection: fullyRestrictedSlug, overrideAccess: true })
+          }
+          createdFullyRestrictedIDs.length = 0
+        })
+
+        const createReferences = async ({ payload }: { payload: Payload }) => {
+          const archivedPost = await payload.create({
+            collection: slug,
+            data: { title: 'archived' },
+            overrideAccess: true,
+          })
+          const publicPost = await payload.create({
+            collection: slug,
+            data: { title: 'public' },
+            overrideAccess: true,
+          })
+
+          createdPostIDs.push(archivedPost.id, publicPost.id)
+
+          const mixedReference = await payload.create({
+            collection: postReferencesSlug,
+            data: { post: [archivedPost.id, publicPost.id] },
+            overrideAccess: true,
+          })
+          const publicReference = await payload.create({
+            collection: postReferencesSlug,
+            data: { post: [publicPost.id] },
+            overrideAccess: true,
+          })
+          const archivedReference = await payload.create({
+            collection: postReferencesSlug,
+            data: { post: [archivedPost.id] },
+            overrideAccess: true,
+          })
+
+          createdPostReferenceIDs.push(mixedReference.id, publicReference.id, archivedReference.id)
+
+          return { archivedReference, mixedReference, publicReference }
+        }
+
+        test('should apply related collection access constraints to nested contains queries', async ({
+          payload,
+          restClient,
+        }) => {
+          await createReferences({ payload })
+
+          const response = await restClient.GET(`/${postReferencesSlug}`, {
+            auth: false,
+            query: {
+              where: {
+                post: {
+                  contains: {
+                    title: {
+                      equals: 'archived',
+                    },
+                  },
+                },
+              },
+            },
+          })
+          const result = await response.json()
+
+          expect(response.status).toBe(200)
+          expect(result.docs).toHaveLength(0)
+        })
+
+        test('should apply related collection access constraints to nested contains like queries', async ({
+          payload,
+          restClient,
+        }) => {
+          await createReferences({ payload })
+
+          const response = await restClient.GET(`/${postReferencesSlug}`, {
+            auth: false,
+            query: {
+              where: {
+                post: {
+                  contains: {
+                    title: {
+                      like: 'arch',
+                    },
+                  },
+                },
+              },
+            },
+          })
+          const result = await response.json()
+
+          expect(response.status).toBe(200)
+          expect(result.docs).toHaveLength(0)
+        })
+
+        test('should ignore unreadable related documents in nested equals queries', async ({
+          payload,
+        }) => {
+          const { archivedReference, mixedReference, publicReference } = await createReferences({
+            payload,
+          })
+
+          const result = await payload.find({
+            collection: postReferencesSlug,
+            overrideAccess: false,
+            where: {
+              post: {
+                equals: {
+                  title: {
+                    not_equals: 'other',
+                  },
+                },
+              },
+            },
+          })
+
+          expect(result.docs.map(({ id }) => id).sort()).toStrictEqual(
+            [archivedReference.id, mixedReference.id, publicReference.id].sort(),
+          )
+        })
+
+        test('should match nested equals queries the same way regardless of unreadable related values', async ({
+          payload,
+        }) => {
+          const { archivedReference } = await createReferences({ payload })
+
+          const findByRelatedTitle = (title: string) =>
+            payload.find({
+              collection: postReferencesSlug,
+              overrideAccess: false,
+              where: {
+                post: {
+                  equals: {
+                    title: {
+                      equals: title,
+                    },
+                  },
+                },
+              },
+            })
+
+          const archivedTitleResult = await findByRelatedTitle('archived')
+          const missingTitleResult = await findByRelatedTitle('missing')
+
+          expect(archivedTitleResult.docs.map(({ id }) => id)).toStrictEqual([archivedReference.id])
+          expect(missingTitleResult.docs.map(({ id }) => id)).toStrictEqual([archivedReference.id])
+        })
+
+        test('should apply related collection access constraints to nested not_equals queries', async ({
+          payload,
+        }) => {
+          const { archivedReference, mixedReference, publicReference } = await createReferences({
+            payload,
+          })
+
+          const result = await payload.find({
+            collection: postReferencesSlug,
+            overrideAccess: false,
+            where: {
+              post: {
+                not_equals: {
+                  title: {
+                    equals: 'archived',
+                  },
+                },
+              },
+            },
+          })
+
+          expect(result.docs.map(({ id }) => id).sort()).toStrictEqual(
+            [archivedReference.id, mixedReference.id, publicReference.id].sort(),
+          )
+        })
+
+        test('should keep nested contains queries working when the related document is readable', async ({
+          payload,
+          restClient,
+        }) => {
+          const { mixedReference, publicReference } = await createReferences({ payload })
+
+          const response = await restClient.GET(`/${postReferencesSlug}`, {
+            auth: false,
+            query: {
+              where: {
+                post: {
+                  contains: {
+                    title: {
+                      equals: 'public',
+                    },
+                  },
+                },
+              },
+            },
+          })
+          const result = await response.json()
+
+          expect(response.status).toBe(200)
+          expect(result.docs.map(({ id }: { id: number | string }) => id).sort()).toStrictEqual(
+            [mixedReference.id, publicReference.id].sort(),
+          )
+        })
+
+        test('should not apply related collection access constraints when overriding access', async ({
+          payload,
+        }) => {
+          const { archivedReference, mixedReference } = await createReferences({ payload })
+
+          const result = await payload.find({
+            collection: postReferencesSlug,
+            overrideAccess: true,
+            where: {
+              post: {
+                contains: {
+                  title: {
+                    equals: 'archived',
+                  },
+                },
+              },
+            },
+          })
+
+          expect(result.docs.map(({ id }) => id).sort()).toStrictEqual(
+            [archivedReference.id, mixedReference.id].sort(),
+          )
+        })
+
+        test('should leave a reused nested query unchanged by access constraints', async ({
+          payload,
+        }) => {
+          const { archivedReference, mixedReference } = await createReferences({ payload })
+
+          const where = {
+            post: {
+              contains: {
+                title: {
+                  equals: 'archived',
+                },
+              },
+            },
+          }
+
+          const restrictedResult = await payload.find({
+            collection: postReferencesSlug,
+            overrideAccess: false,
+            where,
+          })
+
+          const overriddenResult = await payload.find({
+            collection: postReferencesSlug,
+            overrideAccess: true,
+            where,
+          })
+
+          expect(restrictedResult.docs).toHaveLength(0)
+          expect(where).toStrictEqual({ post: { contains: { title: { equals: 'archived' } } } })
+          expect(overriddenResult.docs.map(({ id }) => id).sort()).toStrictEqual(
+            [archivedReference.id, mixedReference.id].sort(),
+          )
+        })
+
+        test('should leave a reused relationship path query unchanged by access constraints', async ({
+          payload,
+        }) => {
+          const { archivedReference, mixedReference } = await createReferences({ payload })
+
+          const where = {
+            'post.title': {
+              equals: 'archived',
+            },
+          }
+
+          const restrictedResult = await payload.find({
+            collection: postReferencesSlug,
+            overrideAccess: false,
+            where,
+          })
+
+          const overriddenResult = await payload.find({
+            collection: postReferencesSlug,
+            overrideAccess: true,
+            where,
+          })
+
+          expect(restrictedResult.docs).toHaveLength(0)
+          expect(where).toStrictEqual({ 'post.title': { equals: 'archived' } })
+          expect(overriddenResult.docs.map(({ id }) => id).sort()).toStrictEqual(
+            [archivedReference.id, mixedReference.id].sort(),
+          )
+        })
+
+        test('should reject nested relationship queries when the related collection cannot be read', async ({
+          payload,
+          restClient,
+        }) => {
+          const restrictedDoc = await payload.create({
+            collection: fullyRestrictedSlug,
+            data: { name: 'restricted' },
+            overrideAccess: true,
+          })
+
+          createdFullyRestrictedIDs.push(restrictedDoc.id)
+
+          const unrestrictedDoc = await payload.create({
+            collection: unrestrictedSlug,
+            data: { fullyRestrictedDocs: [restrictedDoc.id] },
+            overrideAccess: true,
+          })
+
+          createdUnrestrictedIDs.push(unrestrictedDoc.id)
+
+          const response = await restClient.GET(`/${unrestrictedSlug}`, {
+            auth: false,
+            query: {
+              where: {
+                fullyRestrictedDocs: {
+                  contains: {
+                    id: {
+                      equals: restrictedDoc.id,
+                    },
+                  },
+                },
+              },
+            },
+          })
+
+          expect(response.status).toBe(400)
+        })
       })
 
       test('should apply related collection access constraints to join field queries', async ({
@@ -1190,6 +1853,263 @@ test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }
         expect(result.docs).toHaveLength(1)
         expect(result.docs[0]!.id).toBe(childB.id)
       })
+
+      test('should constrain bulk relationship updates through a virtual field', async ({
+        payload,
+      }) => {
+        const archivedPost = await payload.create({
+          collection: slug,
+          data: { title: 'archived' },
+          overrideAccess: true,
+        })
+        const publicPost = await payload.create({
+          collection: slug,
+          data: { title: 'public' },
+          overrideAccess: true,
+        })
+
+        createdPostIDs.push(archivedPost.id, publicPost.id)
+
+        const archivedReference = await payload.create({
+          collection: postReferencesSlug,
+          data: { singlePost: archivedPost.id },
+          overrideAccess: true,
+        })
+        const publicReference = await payload.create({
+          collection: postReferencesSlug,
+          data: { singlePost: publicPost.id },
+          overrideAccess: true,
+        })
+
+        createdPostReferenceIDs.push(archivedReference.id, publicReference.id)
+
+        for (const isDraft of [false, true]) {
+          const restrictedResult = await payload.update({
+            collection: postReferencesSlug,
+            data: { singlePost: publicPost.id },
+            draft: isDraft,
+            overrideAccess: false,
+            where: { singlePostTitle: { equals: 'archived' } },
+          })
+
+          expect(restrictedResult.docs).toHaveLength(0)
+
+          const readableResult = await payload.update({
+            collection: postReferencesSlug,
+            data: { singlePost: publicPost.id },
+            draft: isDraft,
+            overrideAccess: false,
+            where: { singlePostTitle: { equals: 'public' } },
+          })
+
+          expect(readableResult.docs.map(({ id }) => id)).toEqual([publicReference.id])
+        }
+
+        const storedReference = await payload.findByID({
+          collection: postReferencesSlug,
+          id: archivedReference.id,
+          overrideAccess: true,
+        })
+
+        expect(storedReference.singlePost).toMatchObject({ id: archivedPost.id })
+      })
+
+      test('should constrain bulk relationship deletes through a virtual field', async ({
+        payload,
+      }) => {
+        const archivedPost = await payload.create({
+          collection: slug,
+          data: { title: 'archived' },
+          overrideAccess: true,
+        })
+        const publicPost = await payload.create({
+          collection: slug,
+          data: { title: 'public' },
+          overrideAccess: true,
+        })
+
+        createdPostIDs.push(archivedPost.id, publicPost.id)
+
+        const archivedReference = await payload.create({
+          collection: postReferencesSlug,
+          data: { singlePost: archivedPost.id },
+          overrideAccess: true,
+        })
+        const publicReference = await payload.create({
+          collection: postReferencesSlug,
+          data: { singlePost: publicPost.id },
+          overrideAccess: true,
+        })
+
+        createdPostReferenceIDs.push(archivedReference.id)
+
+        const restrictedResult = await payload.delete({
+          collection: postReferencesSlug,
+          overrideAccess: false,
+          where: { singlePostTitle: { equals: 'archived' } },
+        })
+
+        expect(restrictedResult.docs).toHaveLength(0)
+
+        const storedReference = await payload.findByID({
+          collection: postReferencesSlug,
+          id: archivedReference.id,
+          overrideAccess: true,
+        })
+
+        expect(storedReference.id).toBe(archivedReference.id)
+
+        const readableResult = await payload.delete({
+          collection: postReferencesSlug,
+          overrideAccess: false,
+          where: { singlePostTitle: { equals: 'public' } },
+        })
+
+        expect(readableResult.docs.map(({ id }) => id)).toEqual([publicReference.id])
+      })
+
+      test('should constrain version queries through a virtual relationship field', async ({
+        payload,
+      }) => {
+        const archivedPost = await payload.create({
+          collection: slug,
+          data: { title: 'archived' },
+          overrideAccess: true,
+        })
+        const publicPost = await payload.create({
+          collection: slug,
+          data: { title: 'public' },
+          overrideAccess: true,
+        })
+
+        createdPostIDs.push(archivedPost.id, publicPost.id)
+
+        const archivedReference = await payload.create({
+          collection: postReferencesSlug,
+          data: { singlePost: archivedPost.id },
+          overrideAccess: true,
+        })
+        const publicReference = await payload.create({
+          collection: postReferencesSlug,
+          data: { singlePost: publicPost.id },
+          overrideAccess: true,
+        })
+
+        createdPostReferenceIDs.push(archivedReference.id, publicReference.id)
+
+        const restrictedResult = await payload.findVersions({
+          collection: postReferencesSlug,
+          overrideAccess: false,
+          where: { 'version.singlePostTitle': { equals: 'archived' } },
+        })
+
+        expect(restrictedResult.docs).toHaveLength(0)
+
+        const readableResult = await payload.findVersions({
+          collection: postReferencesSlug,
+          overrideAccess: false,
+          where: { 'version.singlePostTitle': { equals: 'public' } },
+        })
+
+        expect(readableResult.docs.map(({ parent }) => parent)).toContain(publicReference.id)
+      })
+
+      test('should constrain global version queries through a virtual relationship field', async ({
+        payload,
+      }) => {
+        const previousSettings = await payload.findGlobal({
+          slug: 'settings',
+          depth: 0,
+          overrideAccess: true,
+        })
+        const previousVersions = await payload.findGlobalVersions({
+          slug: 'settings',
+          overrideAccess: true,
+          pagination: false,
+        })
+        const previousVersionIDs = new Set(previousVersions.docs.map(({ id }) => id))
+
+        const archivedPost = await payload.create({
+          collection: slug,
+          data: { title: 'archived' },
+          overrideAccess: true,
+        })
+        const publicPost = await payload.create({
+          collection: slug,
+          data: { title: 'public' },
+          overrideAccess: true,
+        })
+
+        createdPostIDs.push(archivedPost.id, publicPost.id)
+
+        try {
+          await payload.updateGlobal({
+            slug: 'settings',
+            data: { post: archivedPost.id },
+            overrideAccess: true,
+          })
+
+          const restrictedResult = await payload.findGlobalVersions({
+            slug: 'settings',
+            overrideAccess: false,
+            where: { 'version.postTitle': { equals: 'archived' } },
+          })
+
+          expect(restrictedResult.docs).toHaveLength(0)
+
+          await payload.updateGlobal({
+            slug: 'settings',
+            data: { post: publicPost.id },
+            overrideAccess: true,
+          })
+
+          const readableResult = await payload.findGlobalVersions({
+            slug: 'settings',
+            overrideAccess: false,
+            where: { 'version.postTitle': { equals: 'public' } },
+          })
+
+          expect(readableResult.docs).toHaveLength(1)
+        } finally {
+          await payload.updateGlobal({
+            slug: 'settings',
+            data: { post: previousSettings.post ?? null },
+            overrideAccess: true,
+          })
+
+          const currentVersions = await payload.findGlobalVersions({
+            slug: 'settings',
+            overrideAccess: true,
+            pagination: false,
+          })
+          const createdVersionIDs = currentVersions.docs
+            .map(({ id }) => id)
+            .filter((id) => !previousVersionIDs.has(id))
+
+          if (createdVersionIDs.length > 0) {
+            await payload.db.deleteVersions({
+              globalSlug: 'settings',
+              where: { id: { in: createdVersionIDs } },
+            })
+          }
+        }
+
+        const restoredSettings = await payload.findGlobal({
+          slug: 'settings',
+          depth: 0,
+          overrideAccess: true,
+        })
+        const restoredVersions = await payload.findGlobalVersions({
+          slug: 'settings',
+          overrideAccess: true,
+          pagination: false,
+        })
+
+        expect(restoredSettings.post ?? null).toBe(previousSettings.post ?? null)
+        expect(restoredVersions.docs.map(({ id }) => id)).toEqual(
+          previousVersions.docs.map(({ id }) => id),
+        )
+      })
     })
 
     test.describe('restricted collection', () => {
@@ -1273,6 +2193,11 @@ test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }
             collection: 'relation-restricted',
             overrideAccess: false,
             sort: 'postLabel',
+          }),
+          payload.find({
+            collection: 'relation-restricted',
+            overrideAccess: false,
+            sort: 'unrestrictedDoc.hiddenName',
           }),
           payload.find({
             collection: 'sort-default-restricted',
@@ -1575,6 +2500,306 @@ test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }
   })
 
   test.describe('Querying', () => {
+    test('should query readable block children and omit unreadable values', async ({ payload }) => {
+      const doc = await payload.create({
+        collection: blocksFieldAccessSlug,
+        overrideAccess: true,
+        data: {
+          title: 'Block query',
+          queryRestrictedBlocks: [
+            { blockType: 'restrictedBlock', title: 'Visible', content: 'Private' },
+          ],
+          queryRestrictedBlockRefs: [{ blockType: 'titleblock', privateTitle: 'Private' }],
+        } as unknown as RequiredDataFromCollectionSlug<typeof blocksFieldAccessSlug>,
+      })
+
+      const result = await payload.find({
+        collection: blocksFieldAccessSlug,
+        overrideAccess: false,
+        where: { 'queryRestrictedBlocks.title': { equals: 'Visible' } },
+      })
+
+      expect(result.docs.map(({ id }) => id)).toContain(doc.id)
+      const found = result.docs.find(({ id }) => id === doc.id)!
+      expect(found).toMatchObject({ queryRestrictedBlocks: [{ title: 'Visible' }] })
+      expect(found).not.toHaveProperty('queryRestrictedBlocks.0.content')
+      expect(found).not.toHaveProperty('queryRestrictedBlockRefs.0.privateTitle')
+    })
+
+    test('should reject queries on unreadable inline and referenced block children', async ({
+      payload,
+    }) => {
+      await expect(
+        payload.find({
+          collection: blocksFieldAccessSlug,
+          overrideAccess: false,
+          where: { 'queryRestrictedBlocks.content': { equals: 'Private' } },
+        }),
+      ).rejects.toThrow('cannot be queried')
+
+      await expect(
+        payload.count({
+          collection: blocksFieldAccessSlug,
+          overrideAccess: false,
+          where: { 'queryRestrictedBlockRefs.privateTitle': { equals: 'Private' } },
+        }),
+      ).rejects.toThrow('cannot be queried')
+
+      await expect(
+        payload.find({
+          collection: blocksFieldAccessSlug,
+          overrideAccess: false,
+          sort: 'queryRestrictedBlocks.content',
+        }),
+      ).rejects.toThrow('cannot be queried')
+    })
+
+    test('should resolve complete paths and check every matching block', async ({ payload }) => {
+      const doc = await payload.create({
+        collection: blocksFieldAccessSlug,
+        overrideAccess: true,
+        data: {
+          title: 'Nested block query',
+          queryRestrictedBlocks: [
+            { blockType: 'detailedBlock', details: { title: 'Visible' }, shared: 'Private' },
+          ],
+        } as unknown as RequiredDataFromCollectionSlug<typeof blocksFieldAccessSlug>,
+      })
+
+      const result = await payload.find({
+        collection: blocksFieldAccessSlug,
+        overrideAccess: false,
+        where: { 'queryRestrictedBlocks.details.title': { equals: 'Visible' } },
+      })
+
+      expect(result.docs.map(({ id }) => id)).toContain(doc.id)
+      await expect(
+        payload.find({
+          collection: blocksFieldAccessSlug,
+          overrideAccess: false,
+          where: { 'queryRestrictedBlocks.shared': { equals: 'Private' } },
+        }),
+      ).rejects.toThrow('cannot be queried')
+    })
+
+    test('should apply block child permissions to drafts and versions', async ({ payload }) => {
+      await expect(
+        payload.find({
+          collection: blocksFieldAccessSlug,
+          draft: true,
+          overrideAccess: false,
+          where: { 'queryRestrictedBlocks.content': { equals: 'Private' } },
+        }),
+      ).rejects.toThrow('cannot be queried')
+
+      await expect(
+        payload.findVersions({
+          collection: blocksFieldAccessSlug,
+          overrideAccess: false,
+          where: { 'version.queryRestrictedBlockRefs.privateTitle': { equals: 'Private' } },
+        }),
+      ).rejects.toThrow('cannot be queried')
+    })
+
+    test('should keep referenced block permissions local to each field', async ({ payload }) => {
+      const req = await createPayloadRequest({ payload })
+      const permissions = await getEntityPermissions({
+        blockReferencesPermissions: {} as Parameters<
+          typeof getEntityPermissions
+        >[0]['blockReferencesPermissions'],
+        entity: payload.collections[blocksFieldAccessSlug].config,
+        entityType: 'collection',
+        fetchData: false,
+        operations: ['read'],
+        req,
+      })
+
+      expect(
+        permissions.fields.editableBlockRefs!.blocks!.titleblock!.fields!.title!.read!.permission,
+      ).toBe(true)
+      expect(
+        permissions.fields.parentRestrictedBlockRefs!.blocks!.titleblock!.fields!.title!.read!
+          .permission,
+      ).toBe(false)
+    })
+
+    test('should reuse block permissions with matching inherited access', async ({ payload }) => {
+      let evaluations = 0
+      const block = {
+        slug: 'shared',
+        fields: [
+          {
+            name: 'title',
+            type: 'text',
+            access: {
+              read: () => {
+                evaluations++
+                return true
+              },
+            },
+          },
+          { name: 'private', type: 'text', access: { read: () => false } },
+        ],
+      } as unknown as (typeof payload.config.blocks)[number]
+      const entity = payload.collections[blocksFieldAccessSlug].config
+      const req = await createPayloadRequest({ payload })
+      const permissions = await getEntityPermissions({
+        blockReferencesPermissions: {},
+        entity: {
+          ...entity,
+          fields: [
+            { name: 'first', type: 'blocks', blocks: [block] },
+            { name: 'second', type: 'blocks', blocks: [block] },
+          ] as typeof entity.fields,
+        },
+        entityType: 'collection',
+        fetchData: false,
+        operations: ['read'],
+        req,
+      })
+
+      expect(permissions.fields.first!.blocks!.shared!.fields!.title!.read!.permission).toBe(true)
+      expect(permissions.fields.second!.blocks!.shared!.fields!.title!.read!.permission).toBe(true)
+      expect(evaluations).toBe(1)
+      expect(permissions.fields.first!.blocks!.shared).toBe(
+        permissions.fields.second!.blocks!.shared,
+      )
+      const sanitized = sanitizePermissions({ collections: { [entity.slug]: permissions } })
+      expect(sanitized.collections[entity.slug].fields.first).not.toBe(true)
+      expect(sanitized.collections[entity.slug].fields.second).not.toBe(true)
+      expect(sanitized.collections[entity.slug].fields.second).toEqual(
+        sanitized.collections[entity.slug].fields.first,
+      )
+    })
+
+    test('should reuse block permissions nested in different blocks', async ({ payload }) => {
+      let evaluations = 0
+      const leaf = {
+        slug: 'leaf',
+        fields: [
+          {
+            name: 'title',
+            type: 'text',
+            access: {
+              read: () => {
+                evaluations++
+                return true
+              },
+            },
+          },
+          { name: 'private', type: 'text', access: { read: () => false } },
+        ],
+      } as unknown as (typeof payload.config.blocks)[number]
+      const makeParent = (slug: string) =>
+        ({
+          slug,
+          fields: [{ name: 'children', type: 'blocks', blocks: [leaf] }],
+        }) as unknown as (typeof payload.config.blocks)[number]
+      const entity = payload.collections[blocksFieldAccessSlug].config
+      const req = await createPayloadRequest({ payload })
+      const permissions = await getEntityPermissions({
+        blockReferencesPermissions: {},
+        entity: {
+          ...entity,
+          fields: [
+            { name: 'layout', type: 'blocks', blocks: [makeParent('first'), makeParent('second')] },
+          ] as typeof entity.fields,
+        },
+        entityType: 'collection',
+        fetchData: false,
+        operations: ['read'],
+        req,
+      })
+
+      const { first, second } = permissions.fields.layout!.blocks!
+      expect(evaluations).toBe(1)
+      expect(first!.fields!.children!.blocks!.leaf).toBe(second!.fields!.children!.blocks!.leaf)
+
+      const sanitized = JSON.parse(
+        JSON.stringify(sanitizePermissions({ collections: { [entity.slug]: permissions } })),
+      )
+      const { blocks } = sanitized.collections[entity.slug].fields.layout
+      // `private` is denied, so the leaf must not collapse to full access in either parent.
+      const expectedLeaf = { fields: { title: true }, read: true }
+      expect(blocks.first.fields.children.blocks.leaf).toEqual(expectedLeaf)
+      expect(blocks.second.fields.children.blocks.leaf).toEqual(expectedLeaf)
+    })
+
+    test('should keep recursive block permissions finite and scoped', async ({ payload }) => {
+      const self = { slug: 'self', fields: [] } as unknown as (typeof payload.config.blocks)[number]
+      const first = {
+        slug: 'first',
+        fields: [],
+      } as unknown as (typeof payload.config.blocks)[number]
+      const second = {
+        slug: 'second',
+        fields: [],
+      } as unknown as (typeof payload.config.blocks)[number]
+
+      self.fields = [
+        { name: 'title', type: 'text' },
+        { name: 'children', type: 'blocks', blocks: [self] },
+      ] as typeof self.fields
+      first.fields = [
+        { name: 'title', type: 'text' },
+        { name: 'children', type: 'blocks', blocks: [second] },
+      ] as typeof first.fields
+      second.fields = [
+        { name: 'title', type: 'text' },
+        { name: 'children', type: 'blocks', blocks: [first] },
+      ] as typeof second.fields
+      const entity = payload.collections[blocksFieldAccessSlug].config
+      const req = await createPayloadRequest({ payload })
+      const permissions = await getEntityPermissions({
+        blockReferencesPermissions: {},
+        entity: {
+          ...entity,
+          fields: [
+            { name: 'editable', type: 'blocks', blocks: [self, first] },
+            {
+              name: 'restricted',
+              type: 'blocks',
+              blocks: [self],
+              access: { read: () => Promise.resolve(false) },
+            },
+          ] as typeof entity.fields,
+        },
+        entityType: 'collection',
+        fetchData: false,
+        operations: ['read'],
+        req,
+      })
+
+      expect(permissions.fields.editable!.blocks!.self!.fields!.title!.read!.permission).toBe(true)
+      expect(permissions.fields.restricted!.blocks!.self!.fields!.title!.read!.permission).toBe(
+        false,
+      )
+      expect(
+        permissions.fields.editable!.blocks!.self!.fields!.children!.blocks!.self!.read!.permission,
+      ).toBe(false)
+      expect(
+        permissions.fields.editable!.blocks!.first!.fields!.children!.blocks!.second!.fields!
+          .children!.blocks!.first!.read!.permission,
+      ).toBe(false)
+      const sanitized = sanitizePermissions({ collections: { [entity.slug]: permissions } })
+      const json = JSON.stringify(sanitized)
+      expect(json).not.toContain('payload.recursive-block-boundary')
+      const serialized = JSON.parse(json)
+      expect(serialized.collections[entity.slug].fields.editable).not.toBe(true)
+      expect(
+        serialized.collections[entity.slug].fields.editable.blocks.self.fields.children.blocks.self,
+      ).toEqual({ fields: {} })
+      expect(
+        serialized.collections[entity.slug].fields.editable.blocks.first.fields.children.blocks
+          .second.fields.children.blocks.first,
+      ).toEqual({ fields: {} })
+      expect(
+        JSON.stringify(
+          sanitizePermissions(sanitized as unknown as Parameters<typeof sanitizePermissions>[0]),
+        ),
+      ).toBe(json)
+    })
+
     test.describe('findDistinct', () => {
       const createNotUpdateDocumentIDs: (number | string)[] = []
       const parentDocumentIDs: (number | string)[] = []
