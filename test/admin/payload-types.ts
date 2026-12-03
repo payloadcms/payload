@@ -187,17 +187,17 @@ export type LexicalNodes_DC041297 =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_509CF7C3".
+ * via the `definition` "LexicalNodes_491B744D".
  */
-export type LexicalNodes_509CF7C3 =
+export type LexicalNodes_491B744D =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_509CF7C3>
+  | SerializedParagraphNode<LexicalNodes_491B744D>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
   | SerializedUploadNode<'uploads-two'>
-  | SerializedQuoteNode<LexicalNodes_509CF7C3>
+  | SerializedQuoteNode<LexicalNodes_491B744D>
   | SerializedRelationshipNode<
       | 'posts'
       | 'users'
@@ -237,11 +237,11 @@ export type LexicalNodes_509CF7C3 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_509CF7C3, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_509CF7C3, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_509CF7C3>
-  | SerializedListItemNode<LexicalNodes_509CF7C3>
-  | SerializedHeadingNode<LexicalNodes_509CF7C3>;
+  | SerializedAutoLinkNode<LexicalNodes_491B744D, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_491B744D, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_491B744D>
+  | SerializedListItemNode<LexicalNodes_491B744D>
+  | SerializedHeadingNode<LexicalNodes_491B744D>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -1202,7 +1202,7 @@ export interface FullyFeatured {
   id: string;
   title: string;
   slug?: string | null;
-  content?: LexicalRichText<LexicalNodes_509CF7C3> | null;
+  content?: LexicalRichText<LexicalNodes_491B744D> | null;
   /**
    * Short summary for list views and SEO
    */
@@ -1248,7 +1248,7 @@ export interface FullyFeatured {
  * via the `definition` "RichTextBlock".
  */
 export interface RichTextBlock {
-  richText?: LexicalRichText<LexicalNodes_509CF7C3> | null;
+  richText?: LexicalRichText<LexicalNodes_491B744D> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'richTextBlock';
@@ -2788,6 +2788,7 @@ export interface SerializedQuoteNode<TChildren> extends SerializedLexicalElement
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
+    frontendPath?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;
