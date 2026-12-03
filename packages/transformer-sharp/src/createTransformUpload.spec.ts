@@ -8,7 +8,7 @@ import type { SharpCollectionConfig, SharpDependency, SharpUploadTaskOptions } f
 import { createTransformUpload } from './createTransformUpload.js'
 
 const sharpDependency = (() => ({
-  metadata: async () => ({ height: 1000, width: 1000 }),
+  metadata: async () => ({ autoOrient: { height: 1000, width: 1000 }, height: 1000, width: 1000 }),
 })) as unknown as SharpDependency
 
 const makeReq = ({ focalPoint }: { focalPoint?: boolean }): PayloadRequest =>
