@@ -37,14 +37,14 @@ describe('recursivelySanitizePermissions', () => {
       },
     }
 
-    sanitizePermissions({
+    const sanitizedPermissions = sanitizePermissions({
       canAccessAdmin: true,
       collections: {
         test: permissions,
       },
     })
 
-    expect(permissions).toStrictEqual({
+    expect(sanitizedPermissions.collections?.test).toStrictEqual({
       fields: true,
       create: true,
       read: true,
@@ -83,13 +83,13 @@ describe('recursivelySanitizePermissions', () => {
       },
     }
 
-    sanitizePermissions({
+    const sanitizedPermissions = sanitizePermissions({
       canAccessAdmin: true,
       collections: {
         test: permissions,
       },
     })
-    expect(permissions).toStrictEqual({
+    expect(sanitizedPermissions.collections?.test).toStrictEqual({
       create: {
         permission: true,
         where: {
@@ -189,13 +189,13 @@ describe('recursivelySanitizePermissions', () => {
       },
     }
 
-    sanitizePermissions({
+    const sanitizedPermissions = sanitizePermissions({
       canAccessAdmin: true,
       collections: {
         test: permissions,
       },
     })
-    expect(permissions).toStrictEqual({
+    expect(sanitizedPermissions.collections?.test).toStrictEqual({
       create: true,
       delete: true,
       fields: true,
@@ -281,13 +281,13 @@ describe('recursivelySanitizePermissions', () => {
       },
     }
 
-    sanitizePermissions({
+    const sanitizedPermissions = sanitizePermissions({
       canAccessAdmin: true,
       collections: {
         test: permissions,
       },
     })
-    expect(permissions).toStrictEqual({
+    expect(sanitizedPermissions.collections?.test).toStrictEqual({
       create: true,
       delete: true,
       read: true,
@@ -368,13 +368,13 @@ describe('recursivelySanitizePermissions', () => {
       },
     }
 
-    sanitizePermissions({
+    const sanitizedPermissions = sanitizePermissions({
       canAccessAdmin: true,
       collections: {
         test: permissions as CollectionPermission,
       },
     })
-    expect(permissions).toStrictEqual({
+    expect(sanitizedPermissions.collections?.test).toStrictEqual({
       fields: {
         arrayOfText: {
           create: true,
@@ -455,13 +455,13 @@ describe('recursivelySanitizePermissions', () => {
       },
     }
 
-    sanitizePermissions({
+    const sanitizedPermissions = sanitizePermissions({
       canAccessAdmin: true,
       collections: {
         test: permissions,
       },
     })
-    expect(permissions).toStrictEqual({
+    expect(sanitizedPermissions.collections?.test).toStrictEqual({
       fields: true,
       create: true,
       read: true,
@@ -498,13 +498,13 @@ describe('recursivelySanitizePermissions', () => {
       },
     }
 
-    sanitizePermissions({
+    const sanitizedPermissions = sanitizePermissions({
       canAccessAdmin: true,
       collections: {
         test: permissions as CollectionPermission,
       },
     })
-    expect(permissions).toStrictEqual({
+    expect(sanitizedPermissions.collections?.test).toStrictEqual({
       fields: true,
     })
   })
@@ -867,13 +867,13 @@ describe('recursivelySanitizePermissions', () => {
       },
     }
 
-    sanitizePermissions({
+    const sanitizedPermissions = sanitizePermissions({
       canAccessAdmin: true,
       collections: {
         test: permissions as CollectionPermission,
       },
     })
-    expect(permissions).toStrictEqual({
+    expect(sanitizedPermissions.collections?.test).toStrictEqual({
       fields: {
         GR: {
           fields: {
@@ -1279,13 +1279,13 @@ describe('recursivelySanitizePermissions', () => {
       },
     }
 
-    sanitizePermissions({
+    const sanitizedPermissions = sanitizePermissions({
       canAccessAdmin: true,
       collections: {
         test: permissions as CollectionPermission,
       },
     })
-    expect(permissions).toStrictEqual({
+    expect(sanitizedPermissions.collections?.test).toStrictEqual({
       fields: {
         GR: true,
         tab1: true,
@@ -1541,13 +1541,13 @@ describe('recursivelySanitizePermissions', () => {
       },
     }
 
-    sanitizePermissions({
+    const sanitizedPermissions = sanitizePermissions({
       canAccessAdmin: true,
       collections: {
         test: permissions as CollectionPermission,
       },
     })
-    expect(permissions).toStrictEqual({
+    expect(sanitizedPermissions.collections?.test).toStrictEqual({
       fields: true,
       create: true,
       read: true,
@@ -1618,5 +1618,90 @@ describe('sanitizePermissions', () => {
     const sanitizedPermissions = sanitizePermissions(permissions)
 
     expect(sanitizedPermissions).toStrictEqual({})
+  })
+})
+
+describe('sanitizePermissions - access function where clauses', () => {
+  it('should not mutate the permissions object passed in', () => {
+    // Access functions often return a shared object, e.g. a module constant or a
+    // clause cached per tenant. Sanitizing must never modify it.
+    const sharedWhere = {
+      or: [{ title: { equals: null } }, { title: { exists: true } }],
+    }
+
+    const permissions: CollectionPermission = {
+      fields: {},
+      read: {
+        permission: true,
+        where: sharedWhere,
+      },
+    }
+
+    sanitizePermissions({
+      canAccessAdmin: true,
+      collections: {
+        test: permissions,
+      },
+    })
+    sanitizePermissions({
+      canAccessAdmin: true,
+      collections: {
+        test: permissions,
+      },
+    })
+
+    expect(sharedWhere).toStrictEqual({
+      or: [{ title: { equals: null } }, { title: { exists: true } }],
+    })
+    expect(permissions).toStrictEqual({
+      fields: {},
+      read: {
+        permission: true,
+        where: {
+          or: [{ title: { equals: null } }, { title: { exists: true } }],
+        },
+      },
+    })
+  })
+
+  it('should preserve null values and empty arrays inside where clauses', () => {
+    // `equals: null` and `in: []` are meaningful constraints. Removing them
+    // would widen the query - `{ id: { in: [] } }` ("nobody") would become `{}`
+    // ("everybody").
+    const nobodyWhere = { id: { in: [] } }
+
+    const sanitizedPermissions = sanitizePermissions({
+      canAccessAdmin: true,
+      collections: {
+        test: {
+          fields: {},
+          create: {
+            permission: true,
+            where: nobodyWhere,
+          },
+          read: {
+            permission: true,
+            where: {
+              or: [{ title: { equals: null } }, { title: { exists: true } }],
+            },
+          },
+        },
+      },
+    })
+
+    expect(sanitizedPermissions.collections?.test).toStrictEqual({
+      fields: true,
+      create: {
+        permission: true,
+        where: { id: { in: [] } },
+      },
+      read: {
+        permission: true,
+        where: {
+          or: [{ title: { equals: null } }, { title: { exists: true } }],
+        },
+      },
+    })
+    expect(nobodyWhere).toStrictEqual({ id: { in: [] } })
   })
 })
