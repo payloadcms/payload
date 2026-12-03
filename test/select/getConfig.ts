@@ -53,6 +53,24 @@ export const getConfig: () => Partial<Config> = () => ({
       versions: false,
     },
     {
+      slug: 'select-array-rows',
+      fields: [
+        { name: 'title', type: 'text' },
+        {
+          name: 'rows',
+          type: 'array',
+          fields: [
+            { name: 'label', type: 'text' },
+            { name: 'link', type: 'relationship', relationTo: ['rels'] },
+            { name: 'links', type: 'relationship', hasMany: true, relationTo: 'rels' },
+            { name: 'tags', type: 'text', hasMany: true },
+            { name: 'weights', type: 'number', hasMany: true },
+          ],
+        },
+      ],
+      versions: false,
+    },
+    {
       slug: 'relationships-blocks',
       fields: [
         {
