@@ -410,6 +410,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Сховати бічну панель',
     import: 'Імпорт',
     increment: 'Збільшення',
+    insert: 'Вставити',
     isEditing: 'редагує',
     item: 'Предмет',
     items: 'предмети',

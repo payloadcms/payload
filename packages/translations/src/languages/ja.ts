@@ -416,6 +416,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     hideSidebar: 'サイドバーを非表示にする',
     import: 'インポート',
     increment: 'インクリメント',
+    insert: '挿入',
     isEditing: '編集中',
     item: 'アイテム',
     items: 'アイテム',

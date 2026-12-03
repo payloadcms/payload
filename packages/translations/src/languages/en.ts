@@ -415,6 +415,7 @@ export const enTranslations = {
     hideSidebar: 'Hide sidebar',
     import: 'Import',
     increment: 'Increment',
+    insert: 'Insert',
     isEditing: 'is editing',
     item: 'Item',
     items: 'items',

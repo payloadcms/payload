@@ -407,6 +407,7 @@ export const faTranslations: DefaultTranslationsObject = {
     hideSidebar: 'پنهان کردن نوار کناری',
     import: 'ورود اطلاعات',
     increment: 'افزایش',
+    insert: 'درج',
     isEditing: 'در حال ویرایش است',
     item: 'مورد',
     items: 'موارد',
