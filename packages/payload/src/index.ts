@@ -82,6 +82,12 @@ import {
   type Options as FindDistinctOptions,
 } from './collections/operations/local/findDistinct.js'
 import {
+  findOneLocal,
+  type FindOneOptions,
+  type FindOneResult,
+} from './collections/operations/local/findOne.js'
+export type { FindOneOptions, FindOneResult }
+import {
   findVersionByIDLocal,
   type Options as FindVersionByIDOptions,
 } from './collections/operations/local/findVersionByID.js'
@@ -677,6 +683,21 @@ export class BasePayload {
     options: FindGlobalVersionsOptions<TSlug>,
   ): Promise<PaginatedDocs<TypeWithVersion<DataFromGlobalSlug<TSlug>>>> => {
     return findGlobalVersionsLocal<TSlug>(this, options)
+  }
+
+  /**
+   * @description Find the first document matching criteria
+   * @param options
+   * @returns the first document satisfying query, or `null` if none matches
+   */
+  findOne = async <
+    TSlug extends CollectionSlug,
+    TSelect extends SelectFromCollectionSlug<TSlug>,
+    TDraft extends boolean = false,
+  >(
+    options: { draft?: TDraft } & FindOneOptions<TSlug, TSelect>,
+  ): Promise<FindOneResult<TSlug, TSelect, TDraft>> => {
+    return findOneLocal<TSlug, TSelect, TDraft>(this, options)
   }
 
   /**
