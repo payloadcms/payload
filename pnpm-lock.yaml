@@ -841,9 +841,6 @@ importers:
       '@types/busboy':
         specifier: 1.5.4
         version: 1.5.4
-      bson-objectid:
-        specifier: 2.0.4
-        version: 2.0.4
       busboy:
         specifier: ^1.6.0
         version: 1.6.0
@@ -1347,9 +1344,6 @@ importers:
       acorn:
         specifier: 8.16.0
         version: 8.16.0
-      bson-objectid:
-        specifier: 2.0.4
-        version: 2.0.4
       csstype:
         specifier: 3.2.3
         version: 3.2.3
@@ -1671,9 +1665,6 @@ importers:
       '@swc/helpers':
         specifier: '>=0.5.17'
         version: 0.5.24
-      bson-objectid:
-        specifier: 2.0.4
-        version: 2.0.4
       date-fns:
         specifier: 4.4.0
         version: 4.4.0
@@ -9628,9 +9619,6 @@ packages:
     resolution: {integrity: sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
     hasBin: true
-
-  bson-objectid@2.0.4:
-    resolution: {integrity: sha512-vgnKAUzcDoa+AeyYwXCoHyF2q6u/8H46dxu5JN+4/TZeq/Dlinn0K6GvxsCLb3LHUJl0m/TLiEK31kUwtgocMQ==}
 
   bson@6.10.4:
     resolution: {integrity: sha512-WIsKqkSC0ABoBJuT1LEX+2HEvNmNKKgnTAyd0fL8qzK4SH2i9NXg+t08YtdZp/V9IZ33cxe3iV4yM0qg8lMQng==}
@@ -23338,8 +23326,6 @@ snapshots:
       electron-to-chromium: 1.5.496
       node-releases: 2.0.66
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
-
-  bson-objectid@2.0.4: {}
 
   bson@6.10.4: {}
 
