@@ -25,11 +25,15 @@ import {
 } from '../__helpers/e2e/helpers.js'
 import { getSelectMenu } from '../__helpers/e2e/selectInput.js'
 import { openDocDrawer } from '../__helpers/e2e/toggleDocDrawer.js'
+import {
+  expectUploadProgressSequence,
+  recordToastHistory,
+  throttleUploads,
+} from '../__helpers/e2e/uploadProgress.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { assertToastErrors } from '../__helpers/shared/assertToastErrors.js'
 import { reInitializeDB } from '../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../__helpers/shared/rest.js'
 import { startTestFileServer } from '../__helpers/shared/startTestFileServer.js'
 import { ensureCompilationIsDone } from '../__setup/e2e/ensureCompilationIsDone.js'
 import { initPage } from '../__setup/e2e/initPage.js'
@@ -92,7 +96,6 @@ const adminThumbnailFunctionSrcPattern = new RegExp(
 const { afterAll, afterEach, beforeAll, beforeEach, describe } = test
 
 let payload: PayloadTestSDK<Config>
-let client: RESTClient
 let serverURL: string
 let mediaURL: AdminUrlUtil
 let animatedTypeMediaURL: AdminUrlUtil
@@ -202,19 +205,13 @@ describe('Uploads', () => {
       serverURL,
     })
 
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: 'users', serverURL })
-    await client.login()
-
     await ensureCompilationIsDone({ page, serverURL })
   })
 
   test('should show upload filename in upload collection list', async () => {
     await page.goto(mediaURL.list)
     const audioUpload = page.locator('tbody .cell-filename', {
-      hasText: exactText('audio-original.mp3'),
+      hasText: exactText('audio.mp3'),
     })
     await expect(audioUpload).toBeVisible()
 
@@ -242,7 +239,7 @@ describe('Uploads', () => {
       shouldCloseListColumns: true,
     })
 
-    const row = page.locator('tbody tr', { hasText: 'size-test-original.txt' })
+    const row = page.locator('tbody tr', { hasText: 'size-test.txt' })
 
     await expect(row.locator('.cell-filesize')).toHaveText('1.5KB')
   })
@@ -836,12 +833,12 @@ describe('Uploads', () => {
     // The per-size detail is no longer surfaced in the doc edit UI; verify the generated size
     // filename via the API instead.
     const mediaID = page.url().split('/').pop()
-    const { doc } = await client.findByID({
-      id: mediaID as number | string,
-      slug: animatedTypeMedia,
-      auth: true,
+    const doc = await payload.findByID({
+      collection: animatedTypeMedia,
+      id: mediaID as string,
+      overrideAccess: true,
     })
-    expect(doc.variants.squareSmall.filename).toMatch(/480x480\.webp$/)
+    expect(doc.variants?.squareSmall?.filename).toMatch(/480x480\.webp$/)
   })
 
   test('should show resized images', async () => {
@@ -920,12 +917,12 @@ describe('Uploads', () => {
     // The per-size detail is no longer surfaced in the doc edit UI; verify the custom generated
     // size filename via the API instead.
     const mediaID = page.url().split('/').pop()
-    const { doc } = await client.findByID({
-      id: mediaID as number | string,
-      slug: customFileNameMediaSlug,
-      auth: true,
+    const doc = await payload.findByID({
+      collection: customFileNameMediaSlug,
+      id: mediaID as string,
+      overrideAccess: true,
     })
-    expect(doc.variants.custom.filename).toBe('custom-500x500.png')
+    expect(doc.variants?.custom?.filename).toBe('custom-500x500.png')
   })
 
   test('should show draft uploads in the relation list', async () => {
@@ -939,7 +936,10 @@ describe('Uploads', () => {
     await page.locator('.field-type:nth-of-type(2) .icon--write').click()
 
     // fill the title with 'draft'
-    await page.locator('#field-title').fill('draft')
+    await page
+      .locator('.doc-drawer')
+      .getByRole('textbox', { name: /^Title\b/ })
+      .fill('draft')
 
     await saveDocAndAssert(
       page,
@@ -1044,6 +1044,30 @@ describe('Uploads', () => {
     })
   })
 
+  test('should show upload progress, then processing, then the result when saving a file', async () => {
+    await gotoAndWaitForForm(page, mediaURL.create)
+    await page.setInputFiles('input[type="file"]', path.resolve(dirname, './ios-image.jpeg'))
+    await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
+
+    const getToastHistory = await recordToastHistory({ page })
+    // 1.1 MB at 200 KB/s takes about 5 seconds to send.
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    try {
+      await page.click('#action-save')
+      await expect(page.locator('.payload-toast-container')).toContainText('successfully created', {
+        timeout: POLL_TOPASS_TIMEOUT,
+      })
+    } finally {
+      await stopThrottling()
+    }
+
+    expectUploadProgressSequence({
+      fileName: 'ios-image.jpeg',
+      history: await getToastHistory(),
+    })
+  })
+
   test('should throw error when file is larger than the limit and abortOnLimit is true', async () => {
     await gotoAndWaitForForm(page, mediaURL.create)
     await page.setInputFiles('input[type="file"]', path.resolve(dirname, './2mb.jpg'))
@@ -1078,10 +1102,10 @@ describe('Uploads', () => {
     await wait(1000)
 
     const mediaID = page.url().split('/').pop()
-    const { doc: mediaDoc } = await client.findByID({
+    const mediaDoc = await payload.findByID({
+      collection: adminUploadControlSlug,
       id: mediaID as string,
-      slug: adminUploadControlSlug,
-      auth: true,
+      overrideAccess: true,
     })
     await expect
       .poll(() => mediaDoc.filename, { timeout: POLL_TOPASS_TIMEOUT })
@@ -1100,10 +1124,10 @@ describe('Uploads', () => {
     await wait(1000)
 
     const mediaID = page.url().split('/').pop()
-    const { doc: mediaDoc } = await client.findByID({
+    const mediaDoc = await payload.findByID({
+      collection: adminUploadControlSlug,
       id: mediaID as string,
-      slug: adminUploadControlSlug,
-      auth: true,
+      overrideAccess: true,
     })
     await expect
       .poll(() => mediaDoc.filename, { timeout: POLL_TOPASS_TIMEOUT })
@@ -1239,10 +1263,10 @@ describe('Uploads', () => {
 
     const imageID = page.url().split('/').pop()
 
-    const { doc: uploadedImage } = await client.findByID({
-      id: imageID as number | string,
-      slug: mediaSlug,
-      auth: true,
+    const uploadedImage = await payload.findByID({
+      collection: mediaSlug,
+      id: imageID as string,
+      overrideAccess: true,
     })
 
     expect(uploadedImage.mimeType).toEqual('image/png')
@@ -1256,17 +1280,17 @@ describe('Uploads', () => {
 
     const mediaID = page.url().split('/').pop()
 
-    const { doc: mediaDoc } = await client.findByID({
-      id: mediaID as number | string,
-      slug: withMetadataSlug,
-      auth: true,
+    const mediaDoc = await payload.findByID({
+      collection: withMetadataSlug,
+      id: mediaID as string,
+      overrideAccess: true,
     })
 
     // EXIF plus the compact sRGB ICC profile embedded by sharp >= 0.33 (libvips 8.15+)
     const acceptableFileSizes = [2989]
 
     await expect
-      .poll(() => acceptableFileSizes.includes(mediaDoc.variants.sizeOne.filesize))
+      .poll(() => acceptableFileSizes.some((size) => size === mediaDoc.variants?.sizeOne?.filesize))
       .toBe(true)
   })
 
@@ -1278,16 +1302,16 @@ describe('Uploads', () => {
 
     const mediaID = page.url().split('/').pop()
 
-    const { doc: mediaDoc } = await client.findByID({
-      id: mediaID as number | string,
-      slug: withoutMetadataSlug,
-      auth: true,
+    const mediaDoc = await payload.findByID({
+      collection: withoutMetadataSlug,
+      id: mediaID as string,
+      overrideAccess: true,
     })
 
     const acceptableFileSizes = [2424, 2445]
 
     await expect
-      .poll(() => acceptableFileSizes.includes(mediaDoc.variants.sizeTwo.filesize))
+      .poll(() => acceptableFileSizes.some((size) => size === mediaDoc.variants?.sizeTwo?.filesize))
       .toBe(true)
   })
 
@@ -1299,17 +1323,21 @@ describe('Uploads', () => {
 
     const jpegMediaID = page.url().split('/').pop()
 
-    const { doc: jpegMediaDoc } = await client.findByID({
-      id: jpegMediaID as number | string,
-      slug: withOnlyJPEGMetadataSlug,
-      auth: true,
+    const jpegMediaDoc = await payload.findByID({
+      collection: withOnlyJPEGMetadataSlug,
+      id: jpegMediaID as string,
+      overrideAccess: true,
     })
 
     const acceptableFileSizesForJPEG = [3112]
 
     // without metadata appended, the jpeg image filesize would be 2424
     await expect
-      .poll(() => acceptableFileSizesForJPEG.includes(jpegMediaDoc.variants.sizeThree.filesize))
+      .poll(() =>
+        acceptableFileSizesForJPEG.some(
+          (size) => size === jpegMediaDoc.variants?.sizeThree?.filesize,
+        ),
+      )
       .toBe(true)
 
     await gotoAndWaitForForm(page, withOnlyJPEGMetadataURL.create)
@@ -1319,14 +1347,14 @@ describe('Uploads', () => {
 
     const webpMediaID = page.url().split('/').pop()
 
-    const { doc: webpMediaDoc } = await client.findByID({
-      id: webpMediaID as number | string,
-      slug: withOnlyJPEGMetadataSlug,
-      auth: true,
+    const webpMediaDoc = await payload.findByID({
+      collection: withOnlyJPEGMetadataSlug,
+      id: webpMediaID as string,
+      overrideAccess: true,
     })
 
     // With metadata, the animated image filesize would be 218762
-    await expect.poll(() => webpMediaDoc.variants.sizeThree.filesize).toBe(211638)
+    await expect.poll(() => webpMediaDoc.variants?.sizeThree?.filesize).toBe(211638)
   })
 
   test('should show custom upload component', async () => {
@@ -1375,7 +1403,7 @@ describe('Uploads', () => {
     // Ensure the URL ends correctly
     await expect
       .poll(() => href)
-      .toMatch(/\/api\/admin-thumbnail-size\/file\/test-image-original(-\d+)?\.png$/i)
+      .toMatch(/\/api\/admin-thumbnail-size\/file\/test-image(-\d+)?\.png$/i)
 
     // Ensure no "-100x100" or any similar suffix
     await expect.poll(() => !/-\d+x\d+\.png$/.test(href!)).toBe(true)
@@ -1400,6 +1428,7 @@ describe('Uploads', () => {
       '.bulk-upload--actions-bar__saveButtons button',
     )
     await saveButton.click()
+    await waitForBulkUploadResult(page)
     await closeAllToasts(page)
 
     await expect(
@@ -1417,7 +1446,7 @@ describe('Uploads', () => {
       .locator('#field-hasManyThumbnailUpload .upload--has-many__dragItem a')
       .getAttribute('href')
 
-    expect(href).toMatch(/\/api\/admin-thumbnail-size\/file\/test-image-original(-\d+)?\.png$/i)
+    expect(href).toMatch(/\/api\/admin-thumbnail-size\/file\/test-image(-\d+)?\.png$/i)
     expect(href).not.toMatch(/-\d+x\d+\.png$/)
   })
 
@@ -1440,6 +1469,7 @@ describe('Uploads', () => {
       .locator('.dropzone input[type="file"]')
       .setInputFiles([path.resolve(dirname, './test-image.png')])
     await bulkUploadModal.locator('.bulk-upload--actions-bar__saveButtons button').click()
+    await waitForBulkUploadResult(page)
     await closeAllToasts(page)
 
     await expect(
@@ -1468,6 +1498,52 @@ describe('Uploads', () => {
   })
 
   describe('bulk uploads', () => {
+    test('should show the position and progress of each file in one toast', async () => {
+      await page.goto(mediaURL.list)
+
+      const bulkUploadButton = page.locator('.list-header__title-actions button', {
+        hasText: 'Bulk Upload',
+      })
+      const dropzoneInput = page.locator('.dropzone input[type="file"]')
+      await expect(async () => {
+        await bulkUploadButton.click()
+        await expect(dropzoneInput).toBeAttached({ timeout: 1500 })
+      }).toPass({ intervals: [500], timeout: 5000 })
+
+      await dropzoneInput.setInputFiles([
+        path.resolve(dirname, './ios-image.jpeg'),
+        path.resolve(dirname, './image.png'),
+      ])
+
+      const saveButton = page.locator('.bulk-upload--actions-bar__saveButtons button')
+      await expect(saveButton).toBeEnabled()
+      await closeAllToasts(page)
+
+      const getToastHistory = await recordToastHistory({ page })
+      const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+      try {
+        await saveButton.click()
+        await waitForBulkUploadResult(page)
+      } finally {
+        await stopThrottling()
+      }
+
+      const history = await getToastHistory()
+      const firstFileIndex = history.findIndex((text) => text.startsWith('1 of 2 · '))
+      const secondFileIndex = history.findIndex((text) => text.startsWith('2 of 2 · '))
+
+      expectUploadProgressSequence({
+        fileName: 'ios-image.jpeg',
+        history,
+        prefix: '1 of 2 · ',
+      })
+      expect(secondFileIndex).toBeGreaterThan(firstFileIndex)
+      expect(history.at(-1)).toMatch(/^Uploaded 2 /)
+      // One toast for the batch: no second progress toast was stacked next to it.
+      await expect(page.locator('.payload-toast-container [data-sonner-toast]')).toHaveCount(1)
+    })
+
     test('should bulk upload multiple files', async () => {
       // Navigate to the upload creation page
       await gotoAndWaitForForm(page, uploadsOne.create)
@@ -1497,7 +1573,7 @@ describe('Uploads', () => {
         ])
 
       await bulkUploadModal
-        .locator('.bulk-upload--file-manager .render-fields #field-prefix')
+        .locator('.bulk-upload--file-manager .render-fields input[name="prefix"]')
         .fill('prefix-one')
 
       const nextImageChevronButton = bulkUploadModal.locator(
@@ -1506,11 +1582,12 @@ describe('Uploads', () => {
       await nextImageChevronButton.click()
 
       await bulkUploadModal
-        .locator('.bulk-upload--file-manager .render-fields #field-prefix')
+        .locator('.bulk-upload--file-manager .render-fields input[name="prefix"]')
         .fill('prefix-two')
 
       const saveButton = bulkUploadModal.locator('.bulk-upload--actions-bar__saveButtons button')
       await saveButton.click()
+      await waitForBulkUploadResult(page)
       await closeAllToasts(page)
 
       const items = page.locator('#field-hasManyUpload .upload--has-many__dragItem')
@@ -1622,10 +1699,11 @@ describe('Uploads', () => {
         .setInputFiles([path.resolve(dirname, './test-pdf.pdf')])
 
       await bulkUploadModal
-        .locator('.bulk-upload--file-manager .render-fields #field-prefix')
+        .locator('.bulk-upload--file-manager .render-fields input[name="prefix"]')
         .fill('prefix-one')
       const saveButton = bulkUploadModal.locator('.bulk-upload--actions-bar__saveButtons button')
       await saveButton.click()
+      await waitForBulkUploadResult(page)
       await closeAllToasts(page)
 
       const items = page.locator('#field-hasManyUpload .upload--has-many__dragItem')
@@ -1683,12 +1761,13 @@ describe('Uploads', () => {
 
       await options.locator('text=Prefix').click()
 
-      await editManyBulkUploadModal.locator('#field-prefix').fill('some prefix')
+      await editManyBulkUploadModal.locator('input[name="prefix"]').fill('some prefix')
 
       await editManyBulkUploadModal
         .locator('.edit-many-bulk-uploads__header__actions button')
         .click()
       await bulkUploadModal.locator('.bulk-upload--actions-bar__saveButtons button').click()
+      await waitForBulkUploadResult(page)
       await closeAllToasts(page)
 
       const items = page.locator('#field-hasManyUpload .upload--has-many__dragItem')
@@ -1730,7 +1809,9 @@ describe('Uploads', () => {
 
       const saveButton = bulkUploadModal.locator('.bulk-upload--actions-bar__saveButtons button')
       await saveButton.click()
-      await expect(page.locator('.payload-toast-container')).toContainText('Failed to save 2 files')
+      await expect(
+        page.locator('.payload-toast-container .toast-error:has-text("Failed to upload 2 ")'),
+      ).toBeVisible()
       await closeAllToasts(page)
 
       const errorCount = bulkUploadModal.locator('.file-selections .error-pill__count').first()
@@ -1749,16 +1830,16 @@ describe('Uploads', () => {
       // Select an option
       await options.locator('text=Prefix').click()
 
-      await editManyBulkUploadModal.locator('#field-prefix').fill('some prefix')
+      await editManyBulkUploadModal.locator('input[name="prefix"]').fill('some prefix')
 
       await editManyBulkUploadModal
         .locator('.edit-many-bulk-uploads__header__actions button')
         .click()
 
       await saveButton.click()
-      await expect(page.locator('.payload-toast-container')).toContainText(
-        'Successfully saved 2 files',
-      )
+      await expect(
+        page.locator('.payload-toast-container .toast-success:has-text("Uploaded 2 ")'),
+      ).toBeVisible()
       await closeAllToasts(page)
 
       await saveDocAndAssert(page)
@@ -1805,7 +1886,7 @@ describe('Uploads', () => {
       // Select an option
       await options.locator('text=Prefix').click()
 
-      await editManyBulkUploadModal.locator('#field-prefix').fill('some prefix')
+      await editManyBulkUploadModal.locator('input[name="prefix"]').fill('some prefix')
 
       await editManyBulkUploadModal
         .locator('.edit-many-bulk-uploads__header__actions button')
@@ -1827,6 +1908,7 @@ describe('Uploads', () => {
 
       const saveButton = bulkUploadModal.locator('.bulk-upload--actions-bar__saveButtons button')
       await saveButton.click()
+      await waitForBulkUploadResult(page)
       await closeAllToasts(page)
 
       const errorCount = bulkUploadModal.locator('.file-selections .error-pill__count').first()
@@ -1853,7 +1935,7 @@ describe('Uploads', () => {
 
       await page.setInputFiles('.dropzone input[type="file"]', path.resolve(dirname, './image.png'))
 
-      await page.locator('#field-prefix').fill('should-preserve')
+      await page.locator('input[name="prefix"]').fill('should-preserve')
 
       // add another file
       const addFileButton = page.locator(
@@ -1881,7 +1963,7 @@ describe('Uploads', () => {
       await originalFileRow.locator('button.file-selections__fileRow').click()
 
       // ensure the prefix field is still filled with the original value
-      await expect(page.locator('#field-prefix')).toHaveValue('should-preserve')
+      await expect(page.locator('input[name="prefix"]')).toHaveValue('should-preserve')
     })
 
     test('should not redirect to created relationship document inside the bulk upload drawer', async () => {
@@ -1910,7 +1992,7 @@ describe('Uploads', () => {
       await relationshipField.locator('.relationship-add-new__add-button').click()
 
       const collectionForm = page.locator('.collection-edit')
-      await collectionForm.locator('#field-title').fill('Related Document Title')
+      await collectionForm.locator('input[name="title"]').fill('Related Document Title')
       await saveDocAndAssert(page)
       await collectionForm.locator('.doc-drawer__header-close').click()
 
@@ -1967,7 +2049,7 @@ describe('Uploads', () => {
         ])
 
       await bulkUploadModal
-        .locator('.bulk-upload--file-manager .render-fields #field-prefix')
+        .locator('.bulk-upload--file-manager .render-fields input[name="prefix"]')
         .fill('prefix-one')
 
       // Clear the filename from the first file
@@ -1979,17 +2061,16 @@ describe('Uploads', () => {
       await nextImageChevronButton.click()
 
       await bulkUploadModal
-        .locator('.bulk-upload--file-manager .render-fields #field-prefix')
+        .locator('.bulk-upload--file-manager .render-fields input[name="prefix"]')
         .fill('prefix-two')
 
       const saveButton = bulkUploadModal.locator('.bulk-upload--actions-bar__saveButtons button')
       await saveButton.click()
 
       // Should show error message for failed files
-      await expect(page.locator('.payload-toast-container')).toContainText('Failed to save 1 files')
-      await expect(page.locator('.payload-toast-container')).toContainText(
-        'Successfully saved 1 files',
-      )
+      await expect(
+        page.locator('.payload-toast-container .toast-warning:has-text("Uploaded 1 of 2 ")'),
+      ).toBeVisible()
       await closeAllToasts(page)
 
       const errorCount = bulkUploadModal.locator('.file-selections .error-pill__count').first()
@@ -2013,9 +2094,10 @@ describe('Uploads', () => {
 
       await saveButton.click()
 
-      await expect(page.locator('.payload-toast-container')).toContainText(
-        'Successfully saved 1 files',
-      )
+      // One file takes the singular label.
+      await expect(
+        page.locator('.payload-toast-container .toast-success:has-text("Uploaded 1 Uploads 2.")'),
+      ).toBeVisible()
       await closeAllToasts(page)
 
       await expect(bulkUploadModal).toBeHidden()
@@ -2058,7 +2140,9 @@ describe('Uploads', () => {
       await saveButton.click()
 
       // Should show error message for all failed files
-      await expect(page.locator('.payload-toast-container')).toContainText('Failed to save 3 files')
+      await expect(
+        page.locator('.payload-toast-container .toast-error:has-text("Failed to upload 3 ")'),
+      ).toBeVisible()
       await closeAllToasts(page)
 
       // Check that each file has exactly 1 error (the missing required field)
@@ -2098,7 +2182,7 @@ describe('Uploads', () => {
         ])
 
       // Form 1: Fill prefix but remove file (should have 1 error: missing file)
-      await bulkUploadModal.locator('#field-prefix').fill('prefix-one')
+      await bulkUploadModal.locator('input[name="prefix"]').fill('prefix-one')
       await bulkUploadModal.locator('.file-manager__remove').click()
 
       // Form 2: Omit prefix and remove file (should have 2 errors: missing file + missing prefix)
@@ -2110,17 +2194,14 @@ describe('Uploads', () => {
 
       // Form 3: Fill prefix and keep file (should have 0 errors - will succeed)
       await nextButton.click()
-      await bulkUploadModal.locator('#field-prefix').fill('prefix-three')
+      await bulkUploadModal.locator('input[name="prefix"]').fill('prefix-three')
 
       const saveButton = bulkUploadModal.locator('.bulk-upload--actions-bar__saveButtons button')
       await saveButton.click()
 
       // Should show mixed results: 1 successful, 2 failed
-      await expect(page.locator('.payload-toast-container .toast-success')).toContainText(
-        'Successfully saved 1 files',
-      )
       await expect(
-        page.locator('.payload-toast-container .toast-error:has-text("Failed to save 2 files")'),
+        page.locator('.payload-toast-container .toast-warning:has-text("Uploaded 1 of 3 ")'),
       ).toBeVisible()
       await closeAllToasts(page)
       // After submission, the successful form (form 3) is removed from sidebar
@@ -2184,18 +2265,18 @@ describe('Uploads', () => {
       ])
 
       // Fill in the required prefix field for all uploads
-      await bulkUploadModal.locator('#field-prefix').fill('test-prefix')
+      await bulkUploadModal.locator('input[name="prefix"]').fill('test-prefix')
 
       // Navigate to second file
       const nextButton = bulkUploadModal.locator(
         '.bulk-upload--actions-bar__controls button:nth-of-type(2)',
       )
       await nextButton.click()
-      await bulkUploadModal.locator('#field-prefix').fill('test-prefix')
+      await bulkUploadModal.locator('input[name="prefix"]').fill('test-prefix')
 
       // Navigate to third file
       await nextButton.click()
-      await bulkUploadModal.locator('#field-prefix').fill('test-prefix')
+      await bulkUploadModal.locator('input[name="prefix"]').fill('test-prefix')
 
       const saveButton = bulkUploadModal.locator('.bulk-upload--actions-bar__saveButtons button')
       await saveButton.click()
@@ -2204,13 +2285,9 @@ describe('Uploads', () => {
       // (incl. uploading the 2MB file that hits the size limit) sequentially, which
       // can take longer than the default expect timeout under slower adapters, so
       // wait longer for the success toast to appear.
-      await expect(page.locator('.payload-toast-container .toast-success')).toContainText(
-        'Successfully saved 2 files',
-        { timeout: POLL_TOPASS_TIMEOUT },
-      )
       await expect(
-        page.locator('.payload-toast-container .toast-error:has-text("Failed to save 1 files")'),
-      ).toBeVisible()
+        page.locator('.payload-toast-container .toast-warning:has-text("Uploaded 2 of 3 ")'),
+      ).toBeVisible({ timeout: POLL_TOPASS_TIMEOUT })
       // Verify the error message indicates file size limit
       await expect(
         page.locator('.payload-toast-container .toast-error:has-text("File size limit")'),
@@ -2252,11 +2329,8 @@ describe('Uploads', () => {
       const saveButton = page.locator('.bulk-upload--actions-bar__saveButtons button')
       await saveButton.click()
 
-      await expect(page.locator('.payload-toast-container .toast-success')).toContainText(
-        'Successfully saved 1 files',
-      )
       await expect(
-        page.locator('.payload-toast-container .toast-error:has-text("Failed to save 1 files")'),
+        page.locator('.payload-toast-container .toast-warning:has-text("Uploaded 1 of 2 ")'),
       ).toBeVisible()
       await expect(
         page.locator(
@@ -2433,16 +2507,16 @@ describe('Uploads', () => {
       await createFocalCrop(page, 'top-left') // red square
       const redSquareMediaID = page.url().split('/').pop() // get the ID of the doc
 
-      const { doc: greenDoc } = await client.findByID({
-        id: greenSquareMediaID as number | string,
-        slug: mediaSlug,
-        auth: true,
+      const greenDoc = await payload.findByID({
+        collection: mediaSlug,
+        id: greenSquareMediaID as string,
+        overrideAccess: true,
       })
 
-      const { doc: redDoc } = await client.findByID({
-        id: redSquareMediaID as number | string,
-        slug: mediaSlug,
-        auth: true,
+      const redDoc = await payload.findByID({
+        collection: mediaSlug,
+        id: redSquareMediaID as string,
+        overrideAccess: true,
       })
 
       // green and red squares should have different sizes (colors make the difference)
@@ -2471,14 +2545,14 @@ describe('Uploads', () => {
       await updateFocalPosition(page) // red square
       const redSquareMediaID = page.url().split('/').pop() // get the ID of the doc
 
-      const { doc: redDoc } = await client.findByID({
-        id: redSquareMediaID as number | string,
-        slug: focalOnlySlug,
-        auth: true,
+      const redDoc = await payload.findByID({
+        collection: focalOnlySlug,
+        id: redSquareMediaID as string,
+        overrideAccess: true,
       })
 
       // without focal point update this generated size was equal to 1736
-      await expect.poll(() => redDoc.variants.focalTest.filesize).toBe(1586)
+      await expect.poll(() => redDoc.variants?.focalTest?.filesize).toBe(1586)
     })
 
     test('should resize image after crop if resizeOptions defined', async () => {
@@ -2532,6 +2606,38 @@ describe('Uploads', () => {
       // Increment back to original using arrow up
       await heightInput.press('ArrowUp')
       await expect(heightInput).toHaveValue('800')
+    })
+
+    test('should save the admin crop and clear it when the file is replaced', async () => {
+      await gotoAndWaitForForm(page, mediaURL.create)
+      await page.setInputFiles('input[type="file"]', path.join(dirname, 'test-image.jpg'))
+      await saveDocAndAssert(page)
+
+      await page.locator('button[aria-label="Edit Image"]').click()
+      await page.locator('input[name="cropWidth"]').fill('400')
+      await page.locator('input[name="cropHeight"]').fill('600')
+      await page.locator('button:has-text("Apply Changes")').click()
+      await saveDocAndAssert(page)
+
+      const id = page.url().split('/').pop()!
+      const cropped = await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })
+
+      expect(cropped._transforms?.crop).toMatchObject({ height: 600, width: 400 })
+
+      await page.locator('.file-toolbar__filename-btn').click()
+      await page.locator('.popup-button-list__button', { hasText: 'Replace file' }).click()
+      await page.setInputFiles('.file-manager input[type="file"]', path.join(dirname, 'small.png'))
+      await saveDocAndAssert(page)
+
+      const replaced = await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })
+
+      expect(replaced._transforms).toBeNull()
+
+      // The editor stays open in the page across the replace, so it must not keep the old crop.
+      await page.locator('button[aria-label="Edit Image"]').click()
+
+      await expect(page.locator('input[name="cropWidth"]')).toHaveValue('320')
+      await expect(page.locator('input[name="cropHeight"]')).toHaveValue('80')
     })
   })
 
@@ -2630,7 +2736,7 @@ describe('Uploads', () => {
       const thumbnail = page.locator('#field-withinRange div.thumbnail > img')
       await expect(thumbnail).toHaveAttribute(
         'src',
-        /\/api\/enlarge\/file\/test-image-original-180x50\.jpg(\?.*)?$/,
+        /\/api\/enlarge\/file\/test-image-180x50\.jpg(\?.*)?$/,
       )
     })
 
@@ -2642,7 +2748,7 @@ describe('Uploads', () => {
       const thumbnail = page.locator('#field-nextSmallestOutOfRange div.thumbnail > img')
       await expect(thumbnail).toHaveAttribute(
         'src',
-        /\/api\/focal-only\/file\/test-image-original-400x300\.jpg(\?.*)?$/,
+        /\/api\/focal-only\/file\/test-image-400x300\.jpg(\?.*)?$/,
       )
     })
 
@@ -2652,10 +2758,7 @@ describe('Uploads', () => {
       await page.setInputFiles('input[type="file"]', path.join(dirname, 'small.png'))
       await page.locator('dialog button#action-save').click()
       const thumbnail = page.locator('#field-original div.thumbnail > img')
-      await expect(thumbnail).toHaveAttribute(
-        'src',
-        /\/api\/focal-only\/file\/small-original\.png(\?.*)?$/,
-      )
+      await expect(thumbnail).toHaveAttribute('src', /\/api\/focal-only\/file\/small\.png(\?.*)?$/)
     })
   })
 
@@ -2663,11 +2766,11 @@ describe('Uploads', () => {
     await page.goto(listViewPreviewURL.list)
     const firstRow = page.locator('.row-1')
 
-    const imageUploadCell = firstRow.locator('.cell-imageUpload .relationship-cell')
-    await expect(imageUploadCell).toHaveText('<No Image Upload>')
+    const imageUploadCell = firstRow.locator('.cell-imageUpload')
+    await expect(imageUploadCell).toHaveAccessibleName('No Image Upload')
 
-    const imageRelationshipCell = firstRow.locator('.cell-imageRelationship .relationship-cell')
-    await expect(imageRelationshipCell).toHaveText('<No Image Relationship>')
+    const imageRelationshipCell = firstRow.locator('.cell-imageRelationship')
+    await expect(imageRelationshipCell).toHaveAccessibleName('No Image Relationship')
 
     // Navigate to page 2 using the right arrow
     const nextPageButton = page.locator('.clickable-arrow--right')
@@ -2676,15 +2779,15 @@ describe('Uploads', () => {
 
     const imageUploadImg = imageUploadCell.locator('.thumbnail')
     await expect(imageUploadImg).toBeVisible()
-    await expect(imageRelationshipCell).toHaveText('image-original.png')
+    await expect(imageRelationshipCell).toHaveText('image.png')
 
     // Navigate back to page 1 using the left arrow
     const prevPageButton = page.locator('.clickable-arrow--left')
     await expect(prevPageButton).toBeVisible()
     await prevPageButton.click()
 
-    await expect(imageUploadCell).toHaveText('<No Image Upload>')
-    await expect(imageRelationshipCell).toHaveText('<No Image Relationship>')
+    await expect(imageUploadCell).toHaveAccessibleName('No Image Upload')
+    await expect(imageRelationshipCell).toHaveAccessibleName('No Image Relationship')
   })
 
   test('should respect Sharp constructorOptions', async () => {
@@ -2713,7 +2816,7 @@ describe('Uploads', () => {
     await page.setInputFiles('input[type="file"]', path.resolve(dirname, './test-image.png'))
     await saveDocAndAssert(page)
     const imageID = page.url().split('/').pop()!
-    const { doc } = await client.findByID({ id: imageID, slug: mediaSlug, auth: true })
+    const doc = await payload.findByID({ collection: mediaSlug, id: imageID, overrideAccess: true })
     const filename = doc.filename as string
     const filePath = path.resolve(dirname, 'media', filename)
     const before = statSync(filePath)
@@ -2755,7 +2858,7 @@ describe('Uploads', () => {
         overrideAccess: true,
       })
     ).docs[0]?.filename
-    expect(filenameFromAPI).toBe('test-image-original.jpg')
+    expect(filenameFromAPI).toBe('test-image.jpg')
   })
 
   test('should not show image sizes in column selector in list view if imageSize has admin.disableListColumn true', async () => {
@@ -3064,7 +3167,7 @@ describe('Uploads', () => {
     const drawer = page.locator('[id^=doc-drawer_no-files-required_]')
     await expect(drawer).toBeVisible()
 
-    const titleField = drawer.locator('#field-title')
+    const titleField = drawer.locator('input[name="title"]')
 
     await expect(titleField).toHaveValue('Upload without file')
   })
@@ -3329,3 +3432,16 @@ describe('Uploads', () => {
     })
   })
 })
+
+/**
+ * Waits for the bulk upload toast to show the batch result. The toast appears as soon as the save
+ * starts, so closing toasts before the result would race it.
+ */
+async function waitForBulkUploadResult(page: Page): Promise<void> {
+  await expect(
+    page
+      .locator('.payload-toast-container .payload-toast-item')
+      .filter({ hasText: /(Uploaded \d+|Failed to upload \d+)/ })
+      .first(),
+  ).toBeVisible({ timeout: POLL_TOPASS_TIMEOUT })
+}

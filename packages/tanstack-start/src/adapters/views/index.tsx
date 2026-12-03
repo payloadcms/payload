@@ -2,6 +2,7 @@
 
 import { lazyRouteComponent, notFound, redirect } from '@tanstack/react-router'
 
+import { routerHistoryToSearchParams } from '../../utilities/routerHistoryToSearchParams.js'
 import { getAdminMeta } from '../metadata.js'
 
 /**
@@ -14,21 +15,42 @@ export type AdminLoad = (opts: {
   signal?: AbortSignal
 }) => Promise<any>
 
-const searchToRecord = (searchStr: string): Record<string, string | string[]> =>
-  Object.fromEntries(new URLSearchParams(searchStr))
-
 const runLoader = async ({
+  isPreload,
   load,
   searchStr,
   signal,
   splat,
 }: {
+  isPreload: boolean
   load: AdminLoad
   searchStr: string
   signal: AbortSignal
   splat: string
 }) => {
-  const data = await load({ data: { _splat: splat, search: searchToRecord(searchStr) }, signal })
+  const loadController = new AbortController()
+  const abortLoad = () => loadController.abort(signal.reason)
+
+  signal.addEventListener('abort', abortLoad, { once: true })
+
+  if (signal.aborted) {
+    abortLoad()
+  }
+
+  let data: Awaited<ReturnType<AdminLoad>>
+
+  try {
+    const search = routerHistoryToSearchParams({ isPreload, searchStr })
+
+    data = await load({
+      data: { _splat: splat, search: search instanceof Promise ? await search : search },
+      signal: loadController.signal,
+    })
+  } finally {
+    // The returned RSC payload can still be streaming after the loader resolves.
+    // Later navigations must not abort a payload that React is already rendering.
+    signal.removeEventListener('abort', abortLoad)
+  }
   if (data?._redirect) {
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router requires throwing redirect objects
     throw redirect({ to: data._redirect })
@@ -71,12 +93,15 @@ const adminRouteOptions = ({
       abortController,
       location,
       params,
+      preload,
     }: {
       abortController: AbortController
       location: any
       params: any
+      preload?: boolean
     }) => {
       const data = await runLoader({
+        isPreload: preload === true,
         load,
         searchStr: location.searchStr,
         signal: abortController.signal,

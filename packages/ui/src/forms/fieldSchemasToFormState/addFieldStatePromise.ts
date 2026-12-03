@@ -20,7 +20,6 @@ import type {
   Validate,
 } from 'payload'
 
-import ObjectIdImport from 'bson-objectid'
 import { getBlockSelect, stripUnselectedFields, validateBlocksFilterOptions } from 'payload'
 import {
   deepCopyObjectSimple,
@@ -29,6 +28,7 @@ import {
   fieldIsHiddenOrDisabled,
   fieldIsID,
   fieldIsLocalized,
+  generateObjectIdHex,
   tabHasName,
 } from 'payload/shared'
 
@@ -37,8 +37,6 @@ import type { RenderFieldMethod } from './types.js'
 import { resolveFilterOptions } from '../../utilities/resolveFilterOptions.js'
 import { isRowCollapsed } from './isRowCollapsed.js'
 import { iterateFields } from './iterateFields.js'
-
-const ObjectId = 'default' in ObjectIdImport ? ObjectIdImport.default : ObjectIdImport
 
 export type AddFieldStatePromiseArgs = {
   addErrorPathToParent: (fieldPath: string) => void
@@ -317,7 +315,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
           (acc, row, rowIndex: number) => {
             const rowPath = path + '.' + rowIndex
 
-            row.id = row?.id || new ObjectId().toHexString()
+            row.id = row?.id || generateObjectIdHex()
 
             if (!omitParents && (!filter || filter(args))) {
               const idKey = rowPath + '.id'
@@ -422,11 +420,14 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
         }
 
         // Add values to field state
-        if (data[field.name] !== null) {
+        if (data[field.name] === null) {
+          fieldState.value = null
+          fieldState.initialValue = null
+        } else {
           fieldState.value = forceFullValue ? arrayValue : arrayValue.length
           fieldState.initialValue = forceFullValue ? arrayValue : arrayValue.length
 
-          if (arrayValue.length > 0) {
+          if (forceFullValue && arrayValue.length > 0) {
             fieldState.disableFormData = true
           }
         }
@@ -484,7 +485,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
             const rowPath = path + '.' + i
 
             if (block) {
-              row.id = row?.id || new ObjectId().toHexString()
+              row.id = row?.id || generateObjectIdHex()
 
               const previousRow: Row = (previousFormState?.[path]?.rows || []).find(
                 (prevRow) => prevRow.id === row.id,
@@ -656,7 +657,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
           fieldState.value = forceFullValue ? blocksValue : blocksValue.length
           fieldState.initialValue = forceFullValue ? blocksValue : blocksValue.length
 
-          if (blocksValue.length > 0) {
+          if (forceFullValue && blocksValue.length > 0) {
             fieldState.disableFormData = true
           }
         }
