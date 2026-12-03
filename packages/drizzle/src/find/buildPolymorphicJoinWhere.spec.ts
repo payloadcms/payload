@@ -578,4 +578,3 @@ describe('buildPolymorphicJoinWhere', () => {
     ).toThrow(operator)
   })
 })
-
