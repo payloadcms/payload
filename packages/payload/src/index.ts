@@ -1132,6 +1132,9 @@ export class BasePayload {
         if (typeof this.config.onInit === 'function') {
           await this.config.onInit(this)
         }
+        for (const hook of this.config.hooks.afterInit ?? []) {
+          await hook({ payload: this })
+        }
       }
     } catch (error) {
       this.logger.error({ err: error }, 'Error running onInit function')
@@ -1242,6 +1245,10 @@ export const reload = async (
   ;(global as any)._payload_doNotCacheClientConfig = true // This will help refreshing the client config cache more reliably. If you remove this, please test HMR + client config refreshing (do new fields appear in the document?)
   ;(global as any)._payload_doNotCacheSchemaMap = true
   ;(global as any)._payload_doNotCacheClientSchemaMap = true
+
+  for (const hook of config.hooks.afterHotReload ?? []) {
+    await hook({ payload })
+  }
 }
 
 type CachedPayload = {
@@ -1398,7 +1405,6 @@ export const getPayload = async (
       // we can ensure that all subsequent calls will wait for the first reload to finish. So if we set it here, the 2nd call of getPayload
       // will reach `if (cached.reload instanceof Promise) {` which then waits for the first reload to finish.
       cached.reload = new Promise((res) => (resolve = res))
-      const config = await options.config
 
       // Reload the payload instance after a config change (triggered by HMR in development).
       // The second parameter (false) forces import map regeneration rather than deciding based on options.importMap.
@@ -1410,10 +1416,13 @@ export const getPayload = async (
       // Example scenario: If the frontend calls getPayload() without importMap first, followed by the admin
       // panel calling it with importMap, we'd incorrectly skip generation for the admin panel's needs.
       // By always regenerating on reload, we ensure the import map stays in sync with the updated config.
-      await reload(config, cached.payload, false, options)
-
-      resolve()
-      cached.reload = false
+      try {
+        await reload(await options.config, cached.payload, false, options)
+      } finally {
+        // Release waiting callers even if the reload fails, so the next config change can retry it.
+        resolve()
+        cached.reload = false
+      }
     }
 
     if (cached.reload instanceof Promise) {
