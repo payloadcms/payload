@@ -185,6 +185,7 @@ export { sessionsFieldConfig as baseSessionsField } from './auth/baseFields/sess
 export { usernameFieldConfig as baseUsernameField } from './auth/baseFields/username.js'
 export { verificationFields as baseVerificationFields } from './auth/baseFields/verification.js'
 
+export { createAuthToken } from './auth/createAuthToken.js'
 export { defaultUserCollection } from './auth/defaultUser.js'
 export { executeAccess } from './auth/executeAccess.js'
 export { executeAuthStrategies } from './auth/executeAuthStrategies.js'
@@ -1131,6 +1132,9 @@ export class BasePayload {
         if (typeof this.config.onInit === 'function') {
           await this.config.onInit(this)
         }
+        for (const hook of this.config.hooks.afterInit ?? []) {
+          await hook({ payload: this })
+        }
       }
     } catch (error) {
       this.logger.error({ err: error }, 'Error running onInit function')
@@ -1241,6 +1245,10 @@ export const reload = async (
   ;(global as any)._payload_doNotCacheClientConfig = true // This will help refreshing the client config cache more reliably. If you remove this, please test HMR + client config refreshing (do new fields appear in the document?)
   ;(global as any)._payload_doNotCacheSchemaMap = true
   ;(global as any)._payload_doNotCacheClientSchemaMap = true
+
+  for (const hook of config.hooks.afterHotReload ?? []) {
+    await hook({ payload })
+  }
 }
 
 type CachedPayload = {
@@ -1355,9 +1363,12 @@ export const getPayload = async (
     throw new Error('Error: the payload config is required for getPayload to work.')
   }
 
+  options = { ...options }
+
+  const cacheKey = options.key ?? 'default'
   let alreadyCachedSameConfig = false
 
-  let cached = _cached.get(options.key ?? 'default')
+  let cached = _cached.get(cacheKey)
   if (!cached) {
     cached = {
       devReloadCleanup: null,
@@ -1367,7 +1378,7 @@ export const getPayload = async (
       promise: null,
       reload: false,
     }
-    _cached.set(options.key ?? 'default', cached)
+    _cached.set(cacheKey, cached)
   } else {
     alreadyCachedSameConfig = true
   }
@@ -1394,7 +1405,6 @@ export const getPayload = async (
       // we can ensure that all subsequent calls will wait for the first reload to finish. So if we set it here, the 2nd call of getPayload
       // will reach `if (cached.reload instanceof Promise) {` which then waits for the first reload to finish.
       cached.reload = new Promise((res) => (resolve = res))
-      const config = await options.config
 
       // Reload the payload instance after a config change (triggered by HMR in development).
       // The second parameter (false) forces import map regeneration rather than deciding based on options.importMap.
@@ -1406,10 +1416,13 @@ export const getPayload = async (
       // Example scenario: If the frontend calls getPayload() without importMap first, followed by the admin
       // panel calling it with importMap, we'd incorrectly skip generation for the admin panel's needs.
       // By always regenerating on reload, we ensure the import map stays in sync with the updated config.
-      await reload(config, cached.payload, false, options)
-
-      resolve()
-      cached.reload = false
+      try {
+        await reload(await options.config, cached.payload, false, options)
+      } finally {
+        // Release waiting callers even if the reload fails, so the next config change can retry it.
+        resolve()
+        cached.reload = false
+      }
     }
 
     if (cached.reload instanceof Promise) {
@@ -1432,6 +1445,12 @@ export const getPayload = async (
     connectDevReload({ cached, strategyFromOptions: options.devReloadStrategy })
   } catch (e) {
     cached.promise = null
+
+    // A failed attempt must not cause the next initialization to skip onInit.
+    if (_cached.get(cacheKey) === cached) {
+      _cached.delete(cacheKey)
+    }
+
     // add identifier to error object, so that our error logger in routeError.ts does not attempt to re-initialize getPayload
     ;(e as { payloadInitError?: boolean }).payloadInitError = true
     throw e
@@ -1471,6 +1490,7 @@ export { registerFirstUserOperation } from './auth/operations/registerFirstUser.
 export { resetPasswordOperation } from './auth/operations/resetPassword.js'
 export { unlockOperation } from './auth/operations/unlock.js'
 export { verifyEmailOperation } from './auth/operations/verifyEmail.js'
+export { redeemRefreshToken } from './auth/redeemRefreshToken.js'
 export { rotateSecret } from './auth/rotateSecret.js'
 export type { RotateSecretArgs, RotateSecretResult } from './auth/rotateSecret.js'
 export { JWTAuthentication } from './auth/strategies/jwt.js'
@@ -1498,6 +1518,8 @@ export { generateImportMap } from './cli/commands/generateImportMap/generateImpo
 export type { ImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
 
 export { genImportMapIterateFields } from './cli/commands/generateImportMap/iterateFields.js'
+export { registerCLIExitCodeHandler } from './cli/runtime/exitCodeHandlers.js'
+export type { CLIExitCodeHandler } from './cli/runtime/exitCodeHandlers.js'
 export {
   type ClientCollectionConfig,
   createClientCollectionConfig,
@@ -2063,7 +2085,9 @@ export * from './types/index.js'
 export type { ValidationResult } from './types/validation.js'
 export { generatePayloadFileURL } from './uploads/generatePayloadFileURL.js'
 export { getFileByPath } from './uploads/getFileByPath.js'
+export { registerUploadVariants } from './uploads/registerUploadVariants.js'
 export { _internal_safeFetchGlobal } from './uploads/safeFetch.js'
+export type * from './uploads/sessions/types.js'
 export type * from './uploads/transformers/types.js'
 export type * from './uploads/types.js'
 export { addDataAndFileToRequest } from './utilities/addDataAndFileToRequest.js'
@@ -2154,6 +2178,8 @@ export type { PayloadLogger } from './utilities/logger.js'
 export { mapAsync } from './utilities/mapAsync.js'
 export { mergeHeaders } from './utilities/mergeHeaders.js'
 export { parseDocumentID } from './utilities/parseDocumentID.js'
+export { parseErrorResponse } from './utilities/parseErrorResponse.js'
+export type { ParsedErrorResponse, ParsedNonFieldError } from './utilities/parseErrorResponse.js'
 export { parseParams } from './utilities/parseParams/index.js'
 export type { ParsedParams, RawParams } from './utilities/parseParams/index.js'
 export { sanitizeFallbackLocale } from './utilities/sanitizeFallbackLocale.js'
@@ -2177,8 +2203,6 @@ export { deleteCollectionVersions } from './versions/deleteCollectionVersions.js
 export { appendVersionToQueryKey } from './versions/drafts/appendVersionToQueryKey.js'
 export { getQueryDraftsSort } from './versions/drafts/getQueryDraftsSort.js'
 export { enforceMaxVersions } from './versions/enforceMaxVersions.js'
-export { getLatestCollectionVersion } from './versions/getLatestCollectionVersion.js'
-export { getLatestGlobalVersion } from './versions/getLatestGlobalVersion.js'
 
 export { saveVersion } from './versions/saveVersion.js'
 export type { SchedulePublishTaskInput } from './versions/schedule/types.js'

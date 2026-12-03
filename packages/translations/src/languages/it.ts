@@ -289,6 +289,7 @@ export const itTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Stai per spostare {{count}} {{label}} nel cestino',
     accepts: 'Accetta',
     access: 'Accesso',
+    accessibilitySettings: 'Impostazioni di accessibilità',
     addBelow: 'Aggiungi sotto',
     addFilter: 'Aggiungi Filtro',
     adminTheme: 'Tema Admin',
@@ -300,6 +301,7 @@ export const itTranslations: DefaultTranslationsObject = {
     anotherUser: 'Un altro utente',
     anotherUserTakenOver:
       'Un altro utente ha preso il controllo della modifica di questo documento.',
+    apiResponse: 'Risposta API',
     applyChanges: 'Applica modifiche',
     ascending: 'Ascendente',
     auto: 'Automatico',
@@ -370,6 +372,13 @@ export const itTranslations: DefaultTranslationsObject = {
     documentOutOfDate:
       'Questo documento è stato recentemente aggiornato da un altro utente. La tua visualizzazione non è aggiornata.',
     documents: 'Documenti',
+    dragCancelled: 'Trascinamento di {{label}} annullato.',
+    dragDropped: '{{label}} rilasciato. Posizione {{position}} di {{count}}.',
+    dragInstructions:
+      'Premi Space o Enter per prendere una riga. Usa le frecce per spostarla. Con VoiceOver, disattiva Quick Nav e usa Command + le frecce. Premi Space o Enter per rilasciare, oppure Escape per annullare.',
+    dragMoved: '{{label}}: {{direction}}. Posizione {{position}} di {{count}}.',
+    dragPickedUp: '{{label}} selezionato per lo spostamento. Posizione {{position}} di {{count}}.',
+    dragToMove: 'Trascina per spostare',
     dragToReorder: 'Trascina per riordinare',
     duplicate: 'Duplica',
     duplicateWithoutSaving: 'Duplica senza salvare le modifiche',
@@ -485,6 +494,7 @@ export const itTranslations: DefaultTranslationsObject = {
     reindexingAll: "Rifacendo l'indice di tutte le {{collections}}.",
     reloadDocument: 'Ricarica documento',
     remove: 'Rimuovi',
+    removeFilter: 'Rimuovi filtro',
     rename: 'Rinomina',
     replaceRow: 'Sostituisci riga',
     requiredFields: 'I campi contrassegnati con * sono obbligatori.',
@@ -521,6 +531,7 @@ export const itTranslations: DefaultTranslationsObject = {
     selectValue: 'Seleziona un valore',
     settings: 'Impostazioni',
     showAllLabel: 'Mostra tutti {{label}}',
+    showHelpTooltips: 'Mostra i consigli di utilizzo',
     showingCurrentOfTotal: 'Visualizzati {{current}} di {{total}}',
     shownInTable: 'Visualizzato in tabella',
     showSidebar: 'Mostra barra laterale',
@@ -580,6 +591,7 @@ export const itTranslations: DefaultTranslationsObject = {
     yes: 'Sì',
   },
   hierarchy: {
+    folderLocation: 'Posizione della cartella',
     goTo: 'Vai a "{{name}}"',
     itemsMovedTo: '{{title}} è stato spostato a {{destination}}',
     itemsMovedToRoot: '{{title}} spostato alla radice',
@@ -640,6 +652,12 @@ export const itTranslations: DefaultTranslationsObject = {
     addFile: 'Aggiungi file',
     addFiles: 'Aggiungi File',
     bulkUpload: 'Caricamento in Blocco',
+    bulkUploadFailed: 'Impossibile caricare {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Caricati {{count}} di {{total}} {{label}}. Correggi gli altri e salva di nuovo.',
+    bulkUploadPosition: '{{current}} di {{total}}',
+    bulkUploadSucceeded: 'Caricati {{count}} {{label}}.',
+    cancelUpload: 'Annulla caricamento',
     copyLinkToFile: 'Copia link al file',
     copyURL: 'Copia URL',
     crop: 'Raccolto',
@@ -661,6 +679,7 @@ export const itTranslations: DefaultTranslationsObject = {
     fileSize: 'Dimensione File',
     filesToUpload: 'File da caricare',
     fileToUpload: 'File da caricare',
+    finishSaving: 'Completa il salvataggio',
     focalPoint: 'Punto Focale',
     focalPointDescription:
       "Trascina il punto focale direttamente sull'anteprima o regola i valori sottostanti.",
@@ -673,14 +692,30 @@ export const itTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Incolla dagli appunti',
     pasteURL: 'Incolla URL',
     previewSizes: 'Anteprime Dimensioni',
+    processingAndSavingFile: 'Elaborazione e salvataggio di {{filename}}…',
     renameFile: 'Rinomina file',
     replaceFile: 'Sostituisci file',
+    resumingFile: 'Ripresa di {{filename}}',
+    savingInBackground:
+      'Il caricamento terminerà in background e il documento verrà salvato in quel momento.',
     selectCollectionToBrowse: 'Seleziona una Collezione da Sfogliare',
     selectFile: 'Seleziona un file',
     setCropArea: 'Imposta area di ritaglio',
     setFocalPoint: 'Imposta punto focale',
     sizes: 'Formati',
     sizesFor: 'Dimensioni per {{label}}',
+    uploadFileMismatch: 'Il file selezionato non corrisponde al caricamento interrotto.',
+    uploadingFile: 'Caricamento di {{filename}}',
+    uploadingFileProgress: 'Caricamento di {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning: 'Un caricamento è ancora in corso. Uscire ora lo interromperà.',
+    uploadInterrupted: 'Il caricamento di {{filename}} è stato interrotto.',
+    uploadInterruptedWillSave:
+      'Il caricamento di {{filename}} è stato interrotto. Il documento verrà salvato al termine.',
+    uploadReadyToFinishSaving:
+      '{{filename}} è stato caricato. Apri il modulo per completare il salvataggio.',
+    uploadSavedInBackground: 'Il caricamento è terminato e il documento è stato salvato.',
+    uploadStorageRejectedSegments:
+      'Lo storage non ha accettato alcuna parte del caricamento. Controlla la policy CORS del bucket.',
     width: 'Larghezza',
   },
   validation: {
@@ -717,6 +752,10 @@ export const itTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'Stai per pubblicare tutte le {{label}} nella selezione. Sei sicuro?',
     aboutToRestore:
       'Stai per ripristinare questo documento {{label}} allo stato in cui si trovava il {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Ripristina il contenuto del {{versionDate}} come bozza. Il contenuto pubblicato rimarrà invariato finché non lo pubblicherai dall’editor.',
+    aboutToRestoreAsDraftAllLocales:
+      'Ripristina il contenuto del {{versionDate}} come bozza in tutte le lingue. Il contenuto pubblicato rimarrà invariato finché non lo pubblicherai dall’editor.',
     aboutToRestoreGlobal:
       'Stai per ripristinare {{label}} allo stato in cui si trovava il {{versionDate}}.',
     aboutToRevertToPublished:

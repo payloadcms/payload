@@ -1,9 +1,6 @@
-import { validateJSONSchema } from '#validateJSONSchema'
-import ObjectIdImport from 'bson-objectid'
-
-const ObjectId = 'default' in ObjectIdImport ? ObjectIdImport.default : ObjectIdImport
-
 import type { TFunction } from '@payloadcms/translations'
+
+import { validateJSONSchema } from '#validateJSONSchema'
 
 import type { RichTextAdapter } from '../admin/types.js'
 import type { CollectionSlug } from '../index.js'
@@ -35,6 +32,7 @@ import type {
 
 import { isNumber } from '../utilities/isNumber.js'
 import { isValidID } from '../utilities/isValidID.js'
+import { getObjectIdHex } from '../utilities/objectIdHex.js'
 
 export type TextFieldValidation = Validate<string, unknown, unknown, TextField>
 
@@ -212,7 +210,11 @@ export const email: EmailFieldValidation = (
   const emailRegex =
     /^(?!.*\.\.)[\w!#$%&'*+/=?^`{|}~-](?:[\w!#$%&'*+/=?^`{|}~.-]*[\w!#$%&'*+/=?^`{|}~-])?@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i
 
-  if ((value && !emailRegex.test(value)) || (!value && required)) {
+  if (!value && required) {
+    return t('validation:required')
+  }
+
+  if (value && !emailRegex.test(value)) {
     return t('validation:emailAddress')
   }
 
@@ -388,7 +390,7 @@ export const date: DateFieldValidation = (
   }
 
   if (value) {
-    return t('validation:notValidDate', { value })
+    return t('validation:notValidDate', { value: String(value) })
   }
 
   if (required) {
@@ -482,11 +484,11 @@ export const number: NumberFieldValidation = (
     const numberValue = parseFloat(number as unknown as string)
 
     if (typeof max === 'number' && numberValue > max) {
-      return t('validation:greaterThanMax', { label: t('general:value'), max, value })
+      return t('validation:greaterThanMax', { label: t('general:value'), max, value: numberValue })
     }
 
     if (typeof min === 'number' && numberValue < min) {
-      return t('validation:lessThanMin', { label: t('general:value'), min, value })
+      return t('validation:lessThanMin', { label: t('general:value'), min, value: numberValue })
     }
   }
 
@@ -650,8 +652,11 @@ const validateFilterOptions: Validate<
           if (typeof val === 'object') {
             if (val?.value) {
               valueIDs.push(val.value)
-            } else if (ObjectId.isValid(val)) {
-              valueIDs.push(new ObjectId(val).toHexString())
+            } else {
+              const objectIdHex = getObjectIdHex(val)
+              if (objectIdHex) {
+                valueIDs.push(objectIdHex)
+              }
             }
           }
 
@@ -709,8 +714,9 @@ const validateFilterOptions: Validate<
           requestedID = val
         }
 
-        if (typeof val === 'object' && ObjectId.isValid(val)) {
-          requestedID = new ObjectId(val).toHexString()
+        const objectIdHex = getObjectIdHex(val)
+        if (objectIdHex) {
+          requestedID = objectIdHex
         }
       }
 

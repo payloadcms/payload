@@ -13,7 +13,6 @@ import { createE2EConfig } from './utilities/e2e-matrix.ts'
 
 const nextSuites: TestConfig[] = [
   { file: '_community', shards: 1 },
-  { file: 'a11y', shards: 1 },
   { file: 'access-control', shards: 2 },
   { file: 'admin__e2e__general', shards: 3 },
   { file: 'admin__e2e__list-view', shards: 4 },
@@ -28,6 +27,7 @@ const nextSuites: TestConfig[] = [
   { file: 'joins', shards: 1 },
   { file: 'field-error-states', shards: 1 },
   { file: 'field-paths', shards: 1 },
+  { file: 'fields', shards: 1 },
   { file: 'fields-relationship', shards: 1 },
   { file: 'fields__collections__Array', shards: 1 },
   { file: 'fields__collections__Blocks', shards: 2 },
@@ -92,6 +92,7 @@ const nextSuites: TestConfig[] = [
   { file: 'plugin-cloud-storage', shards: 1 },
   { file: 'storage-azure__client-uploads#client-uploads/config.ts', shards: 1 },
   { file: 'storage-s3__client-uploads#client-uploads/config.ts', shards: 1 },
+  { file: 'storage-r2', shards: 1 },
   { file: 'storage-vercel-blob__client-uploads#client-uploads/config.ts', shards: 1 },
   { file: 'plugin-form-builder', shards: 1 },
   { file: 'plugin-import-export', shards: 1 },
