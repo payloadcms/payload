@@ -184,6 +184,9 @@ export const schedulePublishHandler: ServerFunction<SchedulePublishHandlerArgs> 
                 value: user.id,
               }
             : undefined,
+        // Remember the locale the document was scheduled from so the job can
+        // validate in it when no specific locale was picked.
+        validationLocale: req.locale,
       },
       task: 'schedulePublish',
       waitUntil: date,
