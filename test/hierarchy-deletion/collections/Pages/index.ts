@@ -18,6 +18,7 @@ export const Pages: CollectionConfig = {
   admin: { useAsTitle: 'title' },
   fields: [
     { name: 'title', type: 'text', required: true },
+    { name: 'sections', type: 'array', fields: [{ name: 'text', type: 'text' }] },
     {
       name: 'parent',
       type: 'relationship',
@@ -35,28 +36,6 @@ export const Pages: CollectionConfig = {
   ],
   hierarchy: { parentFieldName: 'parent' },
   hooks: {
-    afterChange: [
-      ({ doc, previousDoc, req }) => {
-        const events = req.context.hierarchyEvents as
-          | {
-              id: number | string
-              originalParent: null | number | string
-              originalTitle: string
-              parent: null | number | string
-              title: string
-            }[]
-          | undefined
-
-        events?.push({
-          id: doc.id,
-          originalParent: previousDoc?.parent,
-          originalTitle: previousDoc?.title,
-          parent: doc.parent,
-          title: doc.title,
-        })
-        return doc
-      },
-    ],
     beforeChange: [
       ({ data, originalDoc, req }) => {
         if (
@@ -64,18 +43,6 @@ export const Pages: CollectionConfig = {
           req.context.failChildReparentID === originalDoc?.id
         ) {
           throw new Error('Hook rejected reparenting the child')
-        }
-        const trace = req.context.childReparentTrace as
-          | { ids: (number | string)[]; targetIDs: (number | string)[] }
-          | undefined
-
-        if (originalDoc && trace?.targetIDs.includes(originalDoc.id)) {
-          if (!trace.ids.includes(originalDoc.id)) {
-            trace.ids.push(originalDoc.id)
-            if (trace.ids.length === 2) {
-              throw new Error('Hook rejected reparenting the second child')
-            }
-          }
         }
         return data
       },

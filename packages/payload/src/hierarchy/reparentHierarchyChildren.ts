@@ -1,11 +1,8 @@
 import type { SanitizedCollectionConfig, TypeWithID } from '../collections/config/types.js'
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 
-import { updateDocument } from '../collections/operations/utilities/update.js'
-import { APIError, NotFound } from '../errors/index.js'
-import { shareFileOperationScope } from '../uploads/fileVersioning/fileOperationManager.js'
-import { deepCopyObjectSimple } from '../utilities/deepCopyObject.js'
-import { hasDraftsEnabled, hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
+import { NotFound } from '../errors/index.js'
+import { hasDraftsEnabled, hasVersionsEnabled } from '../utilities/getVersionsConfig.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { appendVersionToQueryKey } from '../versions/drafts/appendVersionToQueryKey.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
@@ -22,201 +19,90 @@ export async function reparentHierarchyChildren({
   id: number | string
   parentFieldName: string
   req: PayloadRequest
-}): Promise<Set<number | string>> {
+}): Promise<void> {
   const allLocalesReq = isolateObjectProperty(req, 'locale')
-
   allLocalesReq.locale = 'all'
-  shareFileOperationScope({ owner: req, req: allLocalesReq })
 
-  const hasDrafts = hasDraftsEnabled(collection)
-  const query = {
+  const allLocalesQuery = {
     collection: collection.slug,
-    joins: false as const,
     locale: 'all',
     req: allLocalesReq,
   }
-  const where = { [parentFieldName]: { equals: removedDocumentID } }
+  const childWhere = { [parentFieldName]: { equals: removedDocumentID } }
   const storedChildren = await req.payload.db.find<HierarchyDocument>({
-    ...query,
+    ...allLocalesQuery,
+    joins: false,
     limit: 0,
     pagination: false,
-    where,
+    where: childWhere,
   })
-  const latestVersionChildren = hasDrafts
-    ? await req.payload.db.queryDrafts<HierarchyDocument>({
-        ...query,
+  const versionsWithRemovedParent = hasVersionsEnabled(collection)
+    ? await req.payload.db.findVersions<HierarchyDocument>({
+        ...allLocalesQuery,
         limit: 0,
         pagination: false,
-        where: appendVersionToQueryKey(where),
+        where: appendVersionToQueryKey(childWhere),
       })
-    : storedChildren
-  const childIDs = new Map(
-    [...storedChildren.docs, ...latestVersionChildren.docs].map((child) => [
-      String(child.id),
-      child.id,
-    ]),
-  )
-
-  if (!childIDs.size) {
-    return new Set()
+    : null
+  if (!storedChildren.docs.length && !versionsWithRemovedParent?.docs.length) {
+    return
   }
 
-  if (hasLocalizeStatusEnabled(collection)) {
-    throw new APIError(
-      'Hierarchy children cannot be reparented during deletion when localized draft status is enabled.',
-      400,
-    )
-  }
-
-  const parentQuery = { ...query, where: { id: { equals: removedDocumentID } } }
+  const parentQuery = { ...allLocalesQuery, where: { id: { equals: removedDocumentID } } }
   const storedParent = await req.payload.db.findOne<HierarchyDocument>(parentQuery)
 
   if (!storedParent) {
     throw new NotFound(req.t)
   }
 
-  const latestParent = hasDrafts
-    ? await getLatestCollectionVersion<HierarchyDocument>({
-        id: removedDocumentID,
-        config: collection,
-        payload: req.payload,
-        query: parentQuery,
-        req: allLocalesReq,
-      })
-    : storedParent
-
-  for (const childID of childIDs.values()) {
-    if (!hasDrafts) {
-      await req.payload.update({
-        id: childID,
-        collection: collection.slug,
-        data: { [parentFieldName]: storedParent[parentFieldName] ?? null },
-        depth: 0,
-        locale: 'all',
-        overrideAccess: true,
-        req: allLocalesReq,
-        trash: true,
-        user: req.user,
-      })
-      continue
-    }
-
-    const childQuery = { ...query, where: { id: { equals: childID } } }
-    const storedChild = await req.payload.db.findOne<HierarchyDocument>(childQuery)
-    const latestChild = await getLatestCollectionVersion<HierarchyDocument>({
-      id: childID,
-      config: collection,
-      payload: req.payload,
-      query: childQuery,
-      req: allLocalesReq,
-    })
-
-    if (!storedChild || !latestChild) {
-      throw new NotFound(req.t)
-    }
-
-    const storedSnapshot = deepCopyObjectSimple(storedChild)
-    const latestSnapshot = deepCopyObjectSimple(latestChild)
-    const shouldReparentStoredChild =
-      storedSnapshot[parentFieldName] != null &&
-      String(storedSnapshot[parentFieldName]) === String(removedDocumentID)
-    const hasPendingDraft = latestSnapshot._status === 'draft'
-
-    if (shouldReparentStoredChild) {
-      await reparentChildSnapshot({
-        collection,
-        doc: storedSnapshot,
-        draft: false,
-        parentFieldName,
-        parentID: storedParent[parentFieldName] ?? null,
-        req: allLocalesReq,
-      })
-    }
-
-    if (hasPendingDraft) {
-      const shouldReparentDraftChild =
-        latestSnapshot[parentFieldName] != null &&
-        String(latestSnapshot[parentFieldName]) === String(removedDocumentID)
-
-      if (shouldReparentStoredChild || shouldReparentDraftChild) {
-        await reparentChildSnapshot({
-          collection,
-          doc: latestSnapshot,
-          draft: true,
-          parentFieldName,
-          parentID: shouldReparentDraftChild
-            ? (latestParent?.[parentFieldName] ?? null)
-            : (latestSnapshot[parentFieldName] ?? null),
+  const latestParentVersion =
+    hasDraftsEnabled(collection) && versionsWithRemovedParent?.docs.length
+      ? await getLatestCollectionVersion<HierarchyDocument>({
+          id: removedDocumentID,
+          config: collection,
+          payload: req.payload,
+          query: parentQuery,
           req: allLocalesReq,
         })
-      }
-    }
+      : undefined
+
+  // The parent relationship is structural. Repair stored and version snapshots before the
+  // removed parent disappears, without saving content or changing publication status.
+  for (const child of storedChildren.docs) {
+    await req.payload.db.updateOne({
+      id: child.id,
+      collection: collection.slug,
+      data: {
+        [parentFieldName]: storedParent[parentFieldName] ?? null,
+        ...(child.updatedAt ? { updatedAt: child.updatedAt } : {}),
+      },
+      locale: 'all',
+      req: allLocalesReq,
+      returning: false,
+    })
   }
 
-  return new Set(childIDs.values())
-}
+  for (const version of versionsWithRemovedParent?.docs ?? []) {
+    const status = version.version._status
+    const hasDraftStatus =
+      status === 'draft' ||
+      (status !== null && typeof status === 'object' && Object.values(status).includes('draft'))
+    const destinationParent = hasDraftStatus ? latestParentVersion : storedParent
 
-async function reparentChildSnapshot({
-  collection,
-  doc,
-  draft,
-  parentFieldName,
-  parentID,
-  req,
-}: {
-  collection: SanitizedCollectionConfig
-  doc: HierarchyDocument
-  draft: boolean
-  parentFieldName: string
-  parentID: unknown
-  req: PayloadRequest
-}) {
-  const previousLatestVersions = await req.payload.db.findVersions({
-    collection: collection.slug,
-    limit: 0,
-    pagination: false,
-    req,
-    select: { id: true },
-    where: {
-      and: [
-        { parent: { equals: doc.id } },
-        { latest: { equals: true } },
-        { updatedAt: { less_than_equal: new Date().toISOString() } },
-      ],
-    },
-  })
-  const result = await updateDocument({
-    id: doc.id,
-    autosave: false,
-    collectionConfig: collection,
-    config: req.payload.config,
-    data: { [parentFieldName]: parentID },
-    depth: 0,
-    docWithLocales: doc,
-    draftArg: draft,
-    fallbackLocale: req.fallbackLocale!,
-    filesToUpload: [],
-    locale: 'all',
-    overrideAccess: true,
-    overrideLock: false,
-    payload: req.payload,
-    publishAllLocales: false,
-    req,
-    select: undefined!,
-    shouldManageLocalFiles: false,
-    showHiddenFields: true,
-    validateOnlySubmittedFields: true,
-  })
-
-  for (const version of previousLatestVersions.docs) {
+    // MongoDB replaces the nested version object, so pass the complete snapshot.
+    // Keep its timestamp and latest marker while changing only the parent link.
     await req.payload.db.updateVersion({
       id: version.id,
       collection: collection.slug,
-      req,
+      req: allLocalesReq,
       returning: false,
-      versionData: { latest: false, updatedAt: null },
+      versionData: {
+        updatedAt: version.updatedAt,
+        version: {
+          ...version.version,
+          [parentFieldName]: destinationParent?.[parentFieldName] ?? null,
+        },
+      },
     })
   }
-
-  return result
 }
