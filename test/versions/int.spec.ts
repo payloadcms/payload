@@ -11,6 +11,7 @@ import {
   Forbidden,
   getFileByPath,
   NotFound,
+  restoreVersionOperationGlobal,
   saveVersion,
   ValidationError,
 } from 'payload'
@@ -44,6 +45,7 @@ import {
   restoreAccessLocalizedCollectionSlug,
   restoreAccessNoVersionsGlobalSlug,
   secondaryAdminUserCollectionSlug,
+  simpleDraftGlobalSlug,
   versionCollectionSlug,
   versionsDisabledCollectionSlug,
   versionsDisabledGlobalSlug,
@@ -1003,6 +1005,39 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         await cleanupDocuments({
           collectionSlugs: [draftCollectionSlug],
           payload,
+        })
+      })
+
+      test('should save the full document as the new version when a restore has select', async ({
+        payload,
+      }) => {
+        const post = await payload.create({
+          collection: draftCollectionSlug,
+          data: { _status: 'published', description: 'description', title: 'restore with select' },
+          overrideAccess: true,
+        })
+        const { docs } = await payload.findVersions({
+          collection: draftCollectionSlug,
+          overrideAccess: true,
+          where: { parent: { equals: post.id } },
+        })
+
+        const restored = await payload.restoreVersion({
+          id: docs[0]!.id,
+          collection: draftCollectionSlug,
+          overrideAccess: true,
+          select: { title: true },
+        })
+        const { docs: latest } = await payload.findVersions({
+          collection: draftCollectionSlug,
+          overrideAccess: true,
+          where: { and: [{ parent: { equals: post.id } }, { latest: { equals: true } }] },
+        })
+
+        expect(restored).not.toHaveProperty('description')
+        expect(latest[0]!.version).toMatchObject({
+          description: 'description',
+          title: 'restore with select',
         })
       })
 
@@ -3530,7 +3565,10 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         })
       })
 
-      test('should allow a version to be restored', async ({ payload, restClient }) => {
+      test('should allow a version to be restored through GraphQL', async ({
+        payload,
+        restClient,
+      }) => {
         // Update it
         const update = `mutation {
           updateAutosavePost(id: ${formatGraphQLID({ payload }, postID)}, data: {title: "${'Wrong title'}"}) {
@@ -3905,7 +3943,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(publishedVersion._status).toStrictEqual('published')
       })
 
-      test('should have different createdAt in a new version while the same version.createdAt', async ({
+      test('should have different createdAt in a new global version while the same version.createdAt', async ({
         payload,
       }) => {
         await seedGlobalSiblingLocales({
@@ -4051,7 +4089,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         }
       })
 
-      test('should allow a version to be retrieved by ID', async ({ payload }) => {
+      test('should allow a global version to be retrieved by ID', async ({ payload }) => {
         const version = await payload.findGlobalVersionByID({
           id: globalVersionID,
           slug: autoSaveGlobalSlug,
@@ -4082,7 +4120,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
     })
 
     test.describe('Update', () => {
-      test('should allow a version to save locales properly', async ({ payload }) => {
+      test('should allow a global version to save locales properly', async ({ payload }) => {
         const englishTitle = 'Title in EN'
         const spanishTitle = 'Title in ES'
 
@@ -4186,7 +4224,11 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
     })
 
     test.describe('Restore', () => {
-      test('should allow a version to be restored', async ({ payload }) => {
+      test.afterEach(async ({ payload }) => {
+        await payload.db.deleteVersions({ globalSlug: simpleDraftGlobalSlug, where: {} })
+      })
+
+      test('should allow a global version to be restored', async ({ payload }) => {
         const title2 = 'Another updated title in EN'
 
         await seedGlobalSiblingLocales({
@@ -4235,6 +4277,56 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         })
 
         expect(restoredGlobal.title).toBe(restore.title)
+      })
+      test('should restore a never-published global as a draft without creating a live global', async ({
+        payload,
+        restClient,
+      }) => {
+        await payload.updateGlobal({
+          slug: simpleDraftGlobalSlug,
+          data: { title: 'Historical' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        const { docs } = await payload.findGlobalVersions({
+          slug: simpleDraftGlobalSlug,
+          limit: 1,
+          overrideAccess: true,
+          sort: '-updatedAt',
+        })
+
+        await payload.updateGlobal({
+          slug: simpleDraftGlobalSlug,
+          data: { title: 'Current' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        const liveGlobalBeforeRestore = await payload.db.findGlobal({ slug: simpleDraftGlobalSlug })
+
+        expect(Object.keys(liveGlobalBeforeRestore ?? {})).toHaveLength(0)
+
+        await restClient.login({ slug: 'users', credentials: devUser })
+
+        const response = await restClient.POST(
+          `/globals/${simpleDraftGlobalSlug}/versions/${docs[0]!.id}?draft=true`,
+        )
+
+        expect(response.status).toBe(200)
+
+        const restoredDraft = await payload.findGlobal({
+          slug: simpleDraftGlobalSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+
+        expect(restoredDraft.title).toBe('Historical')
+        expect(restoredDraft._status).toBe('draft')
+
+        const liveGlobalAfterRestore = await payload.db.findGlobal({ slug: simpleDraftGlobalSlug })
+
+        expect(Object.keys(liveGlobalAfterRestore ?? {})).toHaveLength(0)
       })
     })
 
@@ -4654,6 +4746,111 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         ).rejects.toThrow(Forbidden)
       })
 
+      test('should authorize the draft intent when restoring a published global as a draft', async ({
+        payload,
+        restClient,
+      }) => {
+        await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { _status: 'published', title: 'Historical' },
+          overrideAccess: true,
+        })
+
+        const { docs } = await payload.findGlobalVersions({
+          slug: restoreAccessGlobalSlug,
+          limit: 1,
+          overrideAccess: true,
+          sort: '-updatedAt',
+        })
+
+        await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { _status: 'published', title: 'Current' },
+          overrideAccess: true,
+        })
+
+        const publishedBefore = await payload.db.findGlobal({ slug: restoreAccessGlobalSlug })
+        const { user } = await restClient.login({ slug: 'users', credentials: devUser })
+        const req = await createPayloadRequest({
+          context: { restoreAccessMode: 'publishGate' },
+          payload,
+          user: { ...user, collection: 'users' },
+        })
+
+        await restoreVersionOperationGlobal({
+          id: docs[0]!.id,
+          draft: true,
+          globalConfig: payload.globals.config.find(
+            ({ slug }) => slug === restoreAccessGlobalSlug,
+          )!,
+          overrideAccess: false,
+          req,
+        })
+
+        const restoredDraft = await payload.findGlobal({
+          slug: restoreAccessGlobalSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+
+        expect(restoredDraft.title).toBe('Historical')
+        expect(restoredDraft._status).toBe('draft')
+        expect(await payload.db.findGlobal({ slug: restoreAccessGlobalSlug })).toEqual(
+          publishedBefore,
+        )
+
+        req.context.restoreAccessMode = 'unpublishGate'
+
+        await expect(
+          restoreVersionOperationGlobal({
+            id: docs[0]!.id,
+            draft: true,
+            globalConfig: payload.globals.config.find(
+              ({ slug }) => slug === restoreAccessGlobalSlug,
+            )!,
+            overrideAccess: false,
+            req,
+          }),
+        ).rejects.toThrow(Forbidden)
+      })
+
+      test('should reject a global draft restore outside the update access constraint', async ({
+        payload,
+        restClient,
+      }) => {
+        await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { _status: 'published', title: 'Historical' },
+          overrideAccess: true,
+        })
+
+        const { docs } = await payload.findGlobalVersions({
+          slug: restoreAccessGlobalSlug,
+          limit: 1,
+          overrideAccess: true,
+          sort: '-updatedAt',
+        })
+
+        await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { _status: 'published', title: 'Current' },
+          overrideAccess: true,
+        })
+
+        const publishedBefore = await payload.db.findGlobal({ slug: restoreAccessGlobalSlug })
+
+        await restClient.login({ slug: 'users', credentials: devUser })
+
+        const response = await restClient.POST(
+          `/globals/${restoreAccessGlobalSlug}/versions/${docs[0]!.id}?draft=true`,
+        )
+
+        expect(response.status).toBe(403)
+        expect(await payload.db.findGlobal({ slug: restoreAccessGlobalSlug })).toEqual(
+          publishedBefore,
+        )
+      })
+
       test('should deny restoring a published global version when update access denies publishing', async ({
         payload,
       }) => {
@@ -4763,7 +4960,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
     })
 
     test.describe('Patch', () => {
-      test('should allow a draft to be patched', async ({ payload }) => {
+      test('should allow a global draft to be patched', async ({ payload }) => {
         const originalTitle = 'Here is a published global'
 
         await seedGlobalSiblingLocales({
@@ -4977,7 +5174,10 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
       await createAndSetVersionID({ restClient })
     })
     test.describe('Read', () => {
-      test('should allow read of versions by version id', async ({ payload, restClient }) => {
+      test('should allow read of global versions by version id', async ({
+        payload,
+        restClient,
+      }) => {
         // language=graphql
         const query = `query {
           versionAutosaveGlobal(id: ${formatGraphQLID({ payload }, autosaveGlobalVersionID)}) {
@@ -4998,7 +5198,9 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(data.versionAutosaveGlobal.version.title).toStrictEqual(globalGraphQLOriginalTitle)
       })
 
-      test('should allow read of versions by querying version content', async ({ restClient }) => {
+      test('should allow read of global versions by querying version content', async ({
+        restClient,
+      }) => {
         // language=graphQL
         const query = `query {
           versionsAutosaveGlobal(where: { version__title: {equals: "${globalGraphQLOriginalTitle}" } }) {
@@ -5025,7 +5227,10 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
     })
 
     test.describe('Restore', () => {
-      test('should allow a version to be restored', async ({ payload, restClient }) => {
+      test('should allow a global version to be restored through GraphQL', async ({
+        payload,
+        restClient,
+      }) => {
         const updatedTitle = 'Wrong global title'
 
         // Update it
@@ -5257,29 +5462,38 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
       const req = await createPayloadRequest({ payload, user: secondaryAdminUser })
       const currentDate = new Date()
 
-      await schedulePublishHandler({
-        type: 'publish',
-        date: new Date(currentDate.getTime() + 3000),
-        doc: {
-          relationTo: draftCollectionSlug,
-          value: draft.id,
-        },
-        localeToPublish: 'en',
-        req,
-        user: secondaryAdminUser,
-      })
-
-      const queuedJob = (
-        await payload.find({
-          collection: 'payload-jobs',
-          overrideAccess: true,
-          where: {
-            'input.doc.value': {
-              equals: draft.id,
-            },
+      await expect(
+        schedulePublishHandler({
+          type: 'publish',
+          date: new Date(currentDate.getTime() + 3000),
+          doc: {
+            relationTo: draftCollectionSlug,
+            value: draft.id,
           },
-        })
-      ).docs[0]
+          localeToPublish: 'en',
+          req,
+          user: secondaryAdminUser,
+        }),
+      ).rejects.toMatchObject({ status: 403 })
+
+      // Queue directly to verify the job itself also enforces the scheduling user's access
+      const queuedJob = await payload.jobs.queue({
+        input: {
+          type: 'publish',
+          doc: {
+            relationTo: draftCollectionSlug,
+            value: String(draft.id),
+          },
+          locale: 'en',
+          user: {
+            relationTo: secondaryAdminUserCollectionSlug,
+            value: secondaryAdminUser.id,
+          },
+        },
+        overrideAccess: true,
+        task: 'schedulePublish',
+        waitUntil: new Date(currentDate.getTime() + 3000),
+      })
 
       await wait(4000)
 
@@ -5911,6 +6125,98 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(newJobs).toEqual([])
       })
 
+      test('should not schedule a publish without publish permission', async ({ payload }) => {
+        const req = await createPayloadRequest({ payload, user })
+
+        await payload.update({
+          id: draftDoc.id,
+          collection: draftCollectionSlug,
+          data: {
+            restrictedToUpdate: true,
+          },
+          overrideAccess: true,
+        })
+
+        await expect(
+          schedulePublishHandler({
+            type: 'publish',
+            date: new Date(Date.now() + 60_000),
+            doc: {
+              relationTo: draftCollectionSlug,
+              value: String(draftDoc.id),
+            },
+            req,
+            user,
+          }),
+        ).rejects.toMatchObject({ status: 403 })
+
+        const { totalDocs } = await payload.count({
+          collection: 'payload-jobs',
+          overrideAccess: true,
+          where: {
+            'input.doc.value': {
+              equals: String(draftDoc.id),
+            },
+          },
+        })
+
+        expect(totalDocs).toBe(0)
+      })
+
+      test('should not cancel a scheduled publish without publish permission', async ({
+        payload,
+      }) => {
+        const req = await createPayloadRequest({ payload, user })
+
+        await schedulePublishHandler({
+          type: 'unpublish',
+          date: new Date(Date.now() + 60_000),
+          doc: {
+            relationTo: draftCollectionSlug,
+            value: String(draftDoc.id),
+          },
+          req,
+          user,
+        })
+
+        const [scheduledJob] = (
+          await payload.find({
+            collection: 'payload-jobs',
+            overrideAccess: true,
+            where: {
+              'input.doc.value': {
+                equals: String(draftDoc.id),
+              },
+            },
+          })
+        ).docs
+
+        await payload.update({
+          id: draftDoc.id,
+          collection: draftCollectionSlug,
+          data: {
+            restrictedToUpdate: true,
+          },
+          overrideAccess: true,
+        })
+
+        await expect(
+          schedulePublishHandler({
+            deleteID: scheduledJob.id,
+            req,
+            user,
+          }),
+        ).rejects.toMatchObject({ status: 403 })
+
+        const result = await payload.findByID({
+          id: scheduledJob.id,
+          collection: 'payload-jobs',
+          overrideAccess: true,
+        })
+
+        expect(result.id).toBe(scheduledJob.id)
+      })
+
       test('should not delete a job that is not a scheduled publish', async ({ payload }) => {
         const req = await createPayloadRequest({ payload, user })
         const unrelatedJob = await payload.db.create({
@@ -5921,11 +6227,13 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
           },
         })
 
-        await schedulePublishHandler({
-          deleteID: unrelatedJob.id,
-          req,
-          user,
-        })
+        await expect(
+          schedulePublishHandler({
+            deleteID: unrelatedJob.id,
+            req,
+            user,
+          }),
+        ).rejects.toMatchObject({ status: 403 })
 
         const result = await payload.findByID({
           id: unrelatedJob.id,
@@ -6451,7 +6759,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(globalData.title.de).toStrictEqual('German published')
       })
 
-      test('should not leak draft data', async ({ payload }) => {
+      test('should not leak draft data of a global', async ({ payload }) => {
         // save spanish draft
         await payload.updateGlobal({
           slug: global,
@@ -6486,7 +6794,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(globalData.title.en).toStrictEqual('Eng published')
       })
 
-      test('should merge draft data from other locales when publishing all', async ({
+      test('should merge draft data from other locales when publishing all locales of a global', async ({
         payload,
       }) => {
         // save spanish draft
@@ -6540,7 +6848,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(publishedAll.title.en).toStrictEqual('Eng published')
       })
 
-      test('should publish non-default individual locale', async ({ payload }) => {
+      test('should publish a non-default individual locale of a global', async ({ payload }) => {
         // save spanish draft
         await payload.updateGlobal({
           slug: global,
@@ -6575,7 +6883,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(globalData.title.de).toStrictEqual('German published')
       })
 
-      test('should show correct data in latest version', async ({ payload }) => {
+      test('should show correct data in the latest global version', async ({ payload }) => {
         // save spanish draft
         await payload.updateGlobal({
           slug: global,

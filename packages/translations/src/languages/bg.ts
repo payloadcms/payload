@@ -285,6 +285,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Предстои да преместите {{count}} {{label}} в кошчето',
     accepts: 'Приема',
     access: 'Достъп',
+    accessibilitySettings: 'Настройки за достъпност',
     addBelow: 'Добави отдолу',
     addFilter: 'Добави филтър',
     adminTheme: 'Цветова тема',
@@ -523,6 +524,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     selectValue: 'Избери стойност',
     settings: 'Настройки',
     showAllLabel: 'Покажи всички {{label}}',
+    showHelpTooltips: 'Показване на насочващи съвети',
     shownInTable: 'Показано в таблица',
     showSidebar: 'Показване на страничната лента',
     skipToContent: 'Към съдържанието',
@@ -642,6 +644,12 @@ export const bgTranslations: DefaultTranslationsObject = {
     addFile: 'Добавяне на файл',
     addFiles: 'Добави файлове',
     bulkUpload: 'Масово Качване',
+    bulkUploadFailed: 'Неуспешно качване на {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Качени {{count}} от {{total}} {{label}}. Коригирайте останалите и запазете отново.',
+    bulkUploadPosition: '{{current}} от {{total}}',
+    bulkUploadSucceeded: 'Качени {{count}} {{label}}.',
+    cancelUpload: 'Отказ на качването',
     copyLinkToFile: 'Копиране на връзка към файла',
     copyURL: 'Копиране на URL',
     crop: 'Изрязване',
@@ -663,6 +671,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     fileSize: 'Големина на файла',
     filesToUpload: 'Файлове за качване',
     fileToUpload: 'Файл за качване',
+    finishSaving: 'Довършване на запазването',
     focalPoint: 'Фокусна точка',
     focalPointDescription:
       'Премести фокусната точка директно върху визуализацията или регулирай стойностите по-долу.',
@@ -675,14 +684,30 @@ export const bgTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Поставяне от клипборда',
     pasteURL: 'Поставяне на URL',
     previewSizes: 'Преглед на размери',
+    processingAndSavingFile: 'Обработване и запазване на {{filename}}…',
     renameFile: 'Преименувайте файл',
     replaceFile: 'Заменете файл',
+    resumingFile: 'Възобновяване на {{filename}}',
+    savingInBackground: 'Качването ще завърши във фонов режим и тогава документът ще бъде запазен.',
     selectCollectionToBrowse: 'Избери колекция, която да разгледаш',
     selectFile: 'Избери файл',
     setCropArea: 'Задай област за изрязване',
     setFocalPoint: 'Задай фокусна точка',
     sizes: 'Големини',
     sizesFor: 'Размери за {{label}}',
+    uploadFileMismatch: 'Избраният файл не съвпада с прекъснатото качване.',
+    uploadingFile: 'Качване на {{filename}}',
+    uploadingFileProgress: 'Качване на {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'Все още има качване в процес. Ако напуснете сега, то ще бъде прекъснато.',
+    uploadInterrupted: 'Качването на {{filename}} беше прекъснато.',
+    uploadInterruptedWillSave:
+      'Качването на {{filename}} беше прекъснато. Документът ще бъде запазен, когато завърши.',
+    uploadReadyToFinishSaving:
+      '{{filename}} е качен. Отворете формуляра, за да довършите запазването.',
+    uploadSavedInBackground: 'Качването завърши и документът беше запазен.',
+    uploadStorageRejectedSegments:
+      'Хранилището не прие нито една част от качването. Проверете CORS политиката на bucket-а.',
     width: 'Ширина',
   },
   validation: {
@@ -719,6 +744,10 @@ export const bgTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'На път си да публикуваш всички избрани {{label}}. Сигурен ли си?',
     aboutToRestore:
       'На път си да възстановиш този {{label}} документ до състоянието му от {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Възстановете съдържанието от {{versionDate}} като чернова. Публикуваното съдържание ще остане непроменено, докато не публикувате от редактора.',
+    aboutToRestoreAsDraftAllLocales:
+      'Възстановете съдържанието от {{versionDate}} като чернова за всички езици. Публикуваното съдържание ще остане непроменено, докато не публикувате от редактора.',
     aboutToRestoreGlobal:
       'На път си да възстановиш глобалния документ {{label}} до състоянието му от {{versionDate}}.',
     aboutToRevertToPublished:

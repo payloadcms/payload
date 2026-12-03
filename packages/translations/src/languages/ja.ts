@@ -287,6 +287,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'あなたはまもなく{{count}} {{label}}をゴミ箱に移動しようとしています。',
     accepts: '受け入れます',
     access: 'アクセス',
+    accessibilitySettings: 'アクセシビリティ設定',
     addBelow: '下に追加',
     addFilter: '絞り込みを追加',
     adminTheme: '管理画面のテーマ',
@@ -523,6 +524,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     selectValue: '値を選択',
     settings: '設定',
     showAllLabel: 'すべての{{label}}を表示する',
+    showHelpTooltips: '操作のヒントを表示',
     shownInTable: '表に表示',
     showSidebar: 'サイドバーを表示',
     skipToContent: 'コンテンツへスキップ',
@@ -641,6 +643,12 @@ export const jaTranslations: DefaultTranslationsObject = {
     addFile: 'ファイルを追加',
     addFiles: 'ファイルを追加する',
     bulkUpload: '一括アップロード',
+    bulkUploadFailed: '{{count}} 件の{{label}}をアップロードできませんでした。',
+    bulkUploadPartiallySucceeded:
+      '{{total}} 件中 {{count}} 件の{{label}}をアップロードしました。残りを修正して再度保存してください。',
+    bulkUploadPosition: '{{total}} 件中 {{current}} 件目',
+    bulkUploadSucceeded: '{{count}} 件の{{label}}をアップロードしました。',
+    cancelUpload: 'アップロードをキャンセル',
     copyLinkToFile: 'ファイルへのリンクをコピー',
     copyURL: 'URLをコピー',
     crop: 'クロップ',
@@ -662,6 +670,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     fileSize: 'ファイル容量',
     filesToUpload: 'アップロードするファイル',
     fileToUpload: 'アップロードするファイル',
+    finishSaving: '保存を完了',
     focalPoint: '焦点',
     focalPointDescription: 'プレビュー上で焦点を直接ドラッグするか、下の値を調整してください。',
     fromURL: 'URLからファイルをアップロード',
@@ -673,14 +682,30 @@ export const jaTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'クリップボードから貼り付け',
     pasteURL: 'URLを貼り付け',
     previewSizes: 'プレビューサイズ',
+    processingAndSavingFile: '{{filename}} を処理して保存中…',
     renameFile: 'ファイル名を変更',
     replaceFile: 'ファイルを差し替える',
+    resumingFile: '{{filename}} を再開しています',
+    savingInBackground:
+      'アップロードはバックグラウンドで完了し、その時点でドキュメントが保存されます。',
     selectCollectionToBrowse: '閲覧するコレクションを選択',
     selectFile: 'ファイルを選択',
     setCropArea: 'クロップエリアを設定する',
     setFocalPoint: '焦点を設定する',
     sizes: '容量',
     sizesFor: '{{label}}のサイズ',
+    uploadFileMismatch: '選択したファイルは中断されたアップロードと一致しません。',
+    uploadingFile: '{{filename}} をアップロード中',
+    uploadingFileProgress: '{{filename}} をアップロード中: {{percent}}%',
+    uploadInProgressLeaveWarning: 'アップロードはまだ進行中です。今ページを離れると中断されます。',
+    uploadInterrupted: '{{filename}} のアップロードが中断されました。',
+    uploadInterruptedWillSave:
+      '{{filename}} のアップロードが中断されました。完了するとドキュメントが保存されます。',
+    uploadReadyToFinishSaving:
+      '{{filename}} のアップロードが完了しました。フォームを開いて保存を完了してください。',
+    uploadSavedInBackground: 'アップロードが完了し、ドキュメントが保存されました。',
+    uploadStorageRejectedSegments:
+      'ストレージがアップロードのパートを受け付けませんでした。バケットの CORS ポリシーを確認してください。',
     width: '横幅',
   },
   validation: {
@@ -715,6 +740,10 @@ export const jaTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: '選択中のすべての{{label}}を公開しようとしています。よろしいですか？',
     aboutToRestore:
       'この {{label}} データを {{versionDate}} 時点のバージョンに復元しようとしています。',
+    aboutToRestoreAsDraft:
+      '{{versionDate}} のコンテンツを下書きとして復元します。エディターから公開するまで、公開済みのコンテンツは変更されません。',
+    aboutToRestoreAsDraftAllLocales:
+      '{{versionDate}} のコンテンツをすべてのロケールで下書きとして復元します。エディターから公開するまで、公開済みのコンテンツは変更されません。',
     aboutToRestoreGlobal:
       'グローバルな {{label}} データを {{versionDate}} 時点のバージョンに復元しようとしています。',
     aboutToRevertToPublished:

@@ -285,6 +285,7 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Upravo ćete prebaciti {{count}} {{label}} u smeće',
     accepts: 'Prihvata',
     access: 'Pristup',
+    accessibilitySettings: 'Podešavanja pristupačnosti',
     addBelow: 'Dodaj ispod',
     addFilter: 'Dodaj filter',
     adminTheme: 'Administratorska tema',
@@ -522,6 +523,7 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     selectValue: 'Odaberi vrednost',
     settings: 'Podešavanja',
     showAllLabel: 'Prikaži sve {{label}}',
+    showHelpTooltips: 'Prikaži savete za korišćenje',
     shownInTable: 'Prikazano u tabeli',
     showSidebar: 'Prikaži bočnu traku',
     skipToContent: 'Pređi na sadržaj',
@@ -641,6 +643,12 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     addFile: 'Dodaj datoteku',
     addFiles: 'Dodaj Datoteke',
     bulkUpload: 'Masovno otpremanje',
+    bulkUploadFailed: 'Otpremanje {{count}} {{label}} nije uspelo.',
+    bulkUploadPartiallySucceeded:
+      'Otpremljeno {{count}} od {{total}} {{label}}. Ispravite ostale i ponovo sačuvajte.',
+    bulkUploadPosition: '{{current}} od {{total}}',
+    bulkUploadSucceeded: 'Otpremljeno {{count}} {{label}}.',
+    cancelUpload: 'Otkaži otpremanje',
     copyLinkToFile: 'Kopiraj link ka fajlu',
     copyURL: 'Kopiraj URL',
     crop: 'Isecite sliku',
@@ -662,6 +670,7 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     fileSize: 'Veličina datoteke',
     filesToUpload: 'Fajlovi za Slanje',
     fileToUpload: 'Datoteka za otpremanje',
+    finishSaving: 'Završi čuvanje',
     focalPoint: 'Centralna tačka',
     focalPointDescription:
       'Prevucite središnju tačku direktno na pregled ili prilagodite vrednosti ispod.',
@@ -674,14 +683,30 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Nalepi iz klipborda',
     pasteURL: 'Nalepi URL',
     previewSizes: 'Veličine pregleda',
+    processingAndSavingFile: 'Obrada i čuvanje datoteke {{filename}}…',
     renameFile: 'Preimenujte fajl',
     replaceFile: 'Zamenite fajl',
+    resumingFile: 'Nastavlja se {{filename}}',
+    savingInBackground: 'Otpremanje će se završiti u pozadini i dokument će tada biti sačuvan.',
     selectCollectionToBrowse: 'Odaberite kolekciju za pregled',
     selectFile: 'Odaberite datoteku',
     setCropArea: 'Postavite područje za isečenu sliku',
     setFocalPoint: 'Postavite centralnu tačku',
     sizes: 'Veličine',
     sizesFor: 'Veličine za {{label}}',
+    uploadFileMismatch: 'Izabrana datoteka ne odgovara prekinutom otpremanju.',
+    uploadingFile: 'Otpremanje datoteke {{filename}}',
+    uploadingFileProgress: 'Otpremanje datoteke {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'Otpremanje je još u toku. Ako sada napustite stranicu, biće prekinuto.',
+    uploadInterrupted: 'Otpremanje datoteke {{filename}} je prekinuto.',
+    uploadInterruptedWillSave:
+      'Otpremanje datoteke {{filename}} je prekinuto. Dokument će biti sačuvan kada se završi.',
+    uploadReadyToFinishSaving:
+      'Datoteka {{filename}} je otpremljena. Otvorite obrazac da završite čuvanje.',
+    uploadSavedInBackground: 'Otpremanje je završeno i dokument je sačuvan.',
+    uploadStorageRejectedSegments:
+      'Skladište nije prihvatilo nijedan deo otpremanja. Proverite CORS smernice bucket-a.',
     width: 'Širina',
   },
   validation: {
@@ -715,6 +740,10 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     type: 'Tip',
     aboutToPublishSelection: 'Upravo ćete objaviti sve {{label}} u izboru. Da li ste sigurni?',
     aboutToRestore: 'Vratićete {{label}} dokument u stanje u kojem je bio {{versionDate}}',
+    aboutToRestoreAsDraft:
+      'Vratite sadržaj od {{versionDate}} kao nacrt. Objavljeni sadržaj ostaće nepromenjen dok ga ne objavite iz uređivača.',
+    aboutToRestoreAsDraftAllLocales:
+      'Vratite sadržaj od {{versionDate}} kao nacrt na svim jezicima. Objavljeni sadržaj ostaće nepromenjen dok ga ne objavite iz uređivača.',
     aboutToRestoreGlobal: 'Vratićete globalni {{label}} u stanje u kojem je bio {{versionDate}}.',
     aboutToRevertToPublished:
       'Vratićete promene u dokumentu u objavljeno stanje. Da li ste sigurni?',

@@ -11,22 +11,31 @@ import type {
 } from 'payload'
 
 import { useModal } from '@faceless-ui/modal'
-import { formatAdminURL, validateMimeType } from 'payload/shared'
+import { getTranslation } from '@payloadcms/translations'
+import { formatAdminURL, parseErrorResponse, validateMimeType } from 'payload/shared'
 import * as qs from 'qs-esm'
 import React from 'react'
 import { toast } from 'sonner'
+import { v4 as uuidv4 } from 'uuid'
 
+import type { SaveUploadProgress } from '../../../providers/DocumentInfo/types.js'
 import type { State } from './reducer.js'
 
 import { fieldReducer } from '../../../forms/Form/fieldReducer.js'
+import { trackSaveUploadProgress } from '../../../forms/Form/trackSaveUploadProgress.js'
 import { useEffectEvent } from '../../../hooks/useEffectEvent.js'
+import { useAuth } from '../../../providers/Auth/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useLocale } from '../../../providers/Locale/index.js'
 import { useServerFunctions } from '../../../providers/ServerFunctions/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { useUploadHandlers } from '../../../providers/UploadHandlers/index.js'
+import {
+  createProgressToast,
+  getUploadProgressMessage,
+} from '../../../providers/UploadSessions/browser.js'
 import { hasSavePermission as getHasSavePermission } from '../../../utilities/hasSavePermission.js'
-import { LoadingOverlay } from '../../Loading/index.js'
+import { isSameOriginURL, uploadRequest } from '../../../utilities/uploadRequest.js'
 import { useLoadingOverlay } from '../../LoadingOverlay/index.js'
 import { FieldErrorsToast } from '../../Toasts/fieldErrors.js'
 import { useBulkUpload } from '../index.js'
@@ -50,6 +59,8 @@ type FormsManagerContext = {
   readonly hasSavePermission: boolean
   readonly hasSubmitted: boolean
   readonly isInitializing: boolean
+  /** Whether a bulk save is uploading its files. */
+  readonly isUploading: boolean
   readonly removeFile: (index: number) => void
   readonly resetUploadEdits?: () => void
   readonly saveAllDocs: ({ overrides }?: { overrides?: Record<string, unknown> }) => Promise<void>
@@ -79,6 +90,7 @@ const Context = React.createContext<FormsManagerContext>({
   hasSavePermission: false,
   hasSubmitted: false,
   isInitializing: false,
+  isUploading: false,
   removeFile: () => {},
   saveAllDocs: () => Promise.resolve(),
   setActiveIndex: () => 0,
@@ -117,11 +129,8 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
 
   const [documentSlots, setDocumentSlots] = React.useState<DocumentSlots>({})
   const [hasSubmitted, setHasSubmitted] = React.useState(false)
-  const [docPermissions, setDocPermissions] = React.useState<SanitizedDocumentPermissions>()
-  const [hasSavePermission, setHasSavePermission] = React.useState(false)
   const [hasPublishPermission, setHasPublishPermission] = React.useState(false)
   const [hasInitializedState, setHasInitializedState] = React.useState(false)
-  const [hasInitializedDocPermissions, setHasInitializedDocPermissions] = React.useState(false)
   const [isInitializing, setIsInitializing] = React.useState(false)
   const [state, dispatch] = React.useReducer(formsManagementReducer, initialState)
   const { activeIndex, forms, totalErrorCount } = state
@@ -143,6 +152,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
     setInitialFiles,
     setInitialForms,
     setSuccessfullyUploaded,
+    setUploadProgress,
   } = useBulkUpload()
 
   const collectionConfig = getEntityConfig({ collectionSlug })
@@ -150,13 +160,22 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
     ? collectionConfig.hierarchy.parentFieldName
     : undefined
 
+  // Bulk Upload only creates documents, so it uses the collection permissions that are already
+  // loaded, like the create view does. They must be ready before the first form state request,
+  // because the server fixes the `readOnly` prop of server-rendered fields (e.g. tag fields) there.
+  const { permissions } = useAuth()
+  const docPermissions = permissions?.collections?.[collectionSlug]
+  const hasSavePermission = getHasSavePermission({
+    collectionSlug,
+    docPermissions,
+    isEditing: false,
+  })
+
   const [isUploading, setIsUploading] = React.useState(false)
-  const [loadingText, setLoadingText] = React.useState('')
 
   const hasInitializedWithFiles = React.useRef(false)
   const initialStateRef = React.useRef<FormState>(null)
   const initializedStateCollectionSlugRef = React.useRef<string | undefined>(undefined)
-  const initializedPermissionsCollectionSlugRef = React.useRef<string | undefined>(undefined)
   const currentCollectionSlugRef = React.useRef(collectionSlug)
   currentCollectionSlugRef.current = collectionSlug
   const getFormDataRef = React.useRef<() => Data>(() => ({}))
@@ -195,8 +214,6 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
       }
       setIsInitializing(true)
       setHasInitializedState(false)
-      setHasInitializedDocPermissions(false)
-      setHasSavePermission(false)
       setHasPublishPermission(false)
       setCollectionSlug(slug)
     },
@@ -217,13 +234,20 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
     path: `/${collectionSlug}`,
   })
 
-  const initializeSharedDocPermissions = React.useCallback(async () => {
-    const params = {
-      locale: code || undefined,
+  // Publish access can depend on the document data, so the server checks it with
+  // `_status: 'published'`. It only controls the publish button, so nothing waits for it.
+  React.useEffect(() => {
+    if (!collectionSlug) {
+      return
     }
 
-    const docAccessPath: `/${string}/access?${string}` = `/${collectionSlug}/access?${qs.stringify(params)}`
-    const res = await fetch(formatAdminURL({ apiRoute: api, path: docAccessPath }), {
+    let isCurrentRequest = true
+    const docAccessPath: `/${string}/access?${string}` = `/${collectionSlug}/access?${qs.stringify({ locale: code || undefined })}`
+
+    fetch(formatAdminURL({ apiRoute: api, path: docAccessPath }), {
+      body: JSON.stringify({
+        _status: 'published',
+      }),
       credentials: 'include',
       headers: {
         'Accept-Language': i18n.language,
@@ -231,40 +255,21 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
       },
       method: 'POST',
     })
+      .then((res) => res.json())
+      .then((publishedAccessJSON) => {
+        if (isCurrentRequest) {
+          setHasPublishPermission(Boolean(publishedAccessJSON?.update))
+        }
+      })
+      .catch(() => {
+        if (isCurrentRequest) {
+          setHasPublishPermission(false)
+        }
+      })
 
-    const json: SanitizedDocumentPermissions = await res.json()
-    const publishedAccessJSON = await fetch(
-      formatAdminURL({ apiRoute: api, path: docAccessPath }),
-      {
-        body: JSON.stringify({
-          _status: 'published',
-        }),
-        credentials: 'include',
-        headers: {
-          'Accept-Language': i18n.language,
-          'Content-Type': 'application/json',
-        },
-        method: 'POST',
-      },
-    ).then((res) => res.json())
-
-    if (currentCollectionSlugRef.current !== collectionSlug) {
-      return
+    return () => {
+      isCurrentRequest = false
     }
-
-    setDocPermissions(json)
-
-    setHasSavePermission(
-      getHasSavePermission({
-        collectionSlug,
-        docPermissions: json,
-        isEditing: false,
-      }),
-    )
-
-    setHasPublishPermission(publishedAccessJSON?.update)
-    initializedPermissionsCollectionSlugRef.current = collectionSlug
-    setHasInitializedDocPermissions(true)
   }, [api, code, collectionSlug, i18n.language])
 
   const initializeSharedFormState = React.useCallback(
@@ -279,10 +284,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
       try {
         const { state: formStateWithoutFiles } = await getFormState({
           collectionSlug,
-          docPermissions:
-            initializedPermissionsCollectionSlugRef.current === collectionSlug
-              ? docPermissions
-              : undefined,
+          docPermissions,
           docPreferences: { fields: {} },
           locale: code,
           operation: 'create',
@@ -476,12 +478,41 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
 
       setIsUploading(true)
 
+      const total = currentForms.length
+      // One toast for the whole batch, updated as files are sent.
+      const batchToastID = `bulk-upload-${uuidv4()}`
+      const batchToast = createProgressToast({ id: batchToastID })
+      let completed = 0
+
       for (let i = 0; i < currentForms.length; i++) {
+        let wasSuccessful = false
+        let fileUpload: ReturnType<typeof trackSaveUploadProgress> | undefined
+
         try {
           const form = currentForms[i]
           const fileValue = form.formState?.file?.value
+          const fileName = fileValue instanceof File ? fileValue.name : ''
+          const position = t('upload:bulkUploadPosition', { current: i + 1, total })
+          const showCurrent = (progress: SaveUploadProgress) =>
+            setUploadProgress({
+              completed,
+              current: { ...progress, fileName, formID: form.formID, index: i + 1 },
+              total,
+            })
 
-          setLoadingText(t('general:uploadingBulk', { current: i + 1, total: currentForms.length }))
+          batchToast.show({
+            message: `${position} · ${getUploadProgressMessage({ fileName, t }).message}`,
+          })
+
+          // A form without a file gets a tracker too, so `finally` reports its outcome like any other.
+          fileUpload = trackSaveUploadProgress({
+            fileName,
+            formatMessage: (message) => `${position} · ${message}`,
+            onChange: showCurrent,
+            progressToast: batchToast,
+            t,
+            totalBytes: fileValue instanceof File ? fileValue.size : 0,
+          })
 
           const actionURLWithParams = `${actionURL}${qs.stringify(
             {
@@ -493,23 +524,37 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
             },
           )}`
 
-          const req = await fetch(actionURLWithParams, {
-            body: await createFormData(
-              form.formState,
-              overrides,
-              getUploadHandler({ collectionSlug }),
-              config.collections.find(({ slug }) => slug === collectionSlug)?.upload
-                ?.allowRestrictedFileTypes,
-            ),
-            credentials: 'include',
-            method: 'POST',
-          })
+          const body = await createFormData(
+            form.formState,
+            overrides,
+            getUploadHandler({ collectionSlug }),
+            config.collections.find(({ slug }) => slug === collectionSlug)?.upload
+              ?.allowRestrictedFileTypes,
+            fileUpload?.report,
+          )
+
+          // A file still in the body is sent with this request, which reports its progress.
+          const req =
+            body.get('file') instanceof Blob && isSameOriginURL({ url: actionURLWithParams })
+              ? await uploadRequest({
+                  body,
+                  method: 'POST',
+                  onProgress: fileUpload?.report,
+                  url: actionURLWithParams,
+                  withCredentials: true,
+                })
+              : await fetch(actionURLWithParams, {
+                  body,
+                  credentials: 'include',
+                  method: 'POST',
+                })
 
           const json = await req.json()
 
-          const wasSuccessful = req.status === 201 && json?.doc
+          wasSuccessful = Boolean(req.status === 201 && json?.doc)
 
           if (wasSuccessful) {
+            completed += 1
             newDocs.push({
               collectionSlug,
               doc: json.doc,
@@ -517,33 +562,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
             })
           }
 
-          // should expose some sort of helper for this
-          const [fieldErrors, nonFieldErrors] = (json?.errors || []).reduce(
-            ([fieldErrs, nonFieldErrs], err) => {
-              const newFieldErrs: any[] = []
-              const newNonFieldErrs: any[] = []
-
-              if (err?.message) {
-                newNonFieldErrs.push(err)
-              }
-
-              if (Array.isArray(err?.data?.errors)) {
-                err.data?.errors.forEach((dataError) => {
-                  if (dataError?.path) {
-                    newFieldErrs.push(dataError)
-                  } else {
-                    newNonFieldErrs.push(dataError)
-                  }
-                })
-              }
-
-              return [
-                [...fieldErrs, ...newFieldErrs],
-                [...nonFieldErrs, ...newNonFieldErrs],
-              ]
-            },
-            [[], []],
-          )
+          const { fieldErrors, nonFieldErrors } = parseErrorResponse({ body: json })
 
           const missingFile = !fileValue && req.status === 400
           const exceedsLimit = fileValue && req.status === 413
@@ -604,13 +623,23 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
               })
             }
           }
-        } catch (_) {
-          // swallow
+        } catch (err) {
+          // A failure in the browser, e.g. a network error, keeps the form for a retry like a
+          // rejected save does, and the batch continues with the next file.
+          if (!wasSuccessful) {
+            currentForms[i] = {
+              ...currentForms[i],
+              errorCount: Math.max(1, currentForms[i].errorCount ?? 0),
+            }
+
+            toast.error(err instanceof Error ? err.message : t('error:unknown'))
+          }
+        } finally {
+          fileUpload?.settle({ isSuccessful: wasSuccessful })
         }
       }
 
       setHasSubmitted(true)
-      setLoadingText('')
       setIsUploading(false)
 
       const remainingForms = []
@@ -623,9 +652,42 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
 
       const successCount = Math.max(0, currentForms.length - remainingForms.length)
       const errorCount = currentForms.length - successCount
+      const getLabel = ({ count }: { count: number }) =>
+        getTranslation(
+          count === 1 ? collectionConfig?.labels?.singular : collectionConfig?.labels?.plural,
+          i18n,
+        )
+      const resultToastID = batchToast.id
+
+      if (errorCount === 0) {
+        toast.success(
+          t('upload:bulkUploadSucceeded', {
+            count: successCount,
+            label: getLabel({ count: successCount }),
+          }),
+          { id: resultToastID },
+        )
+      } else if (successCount === 0) {
+        toast.error(
+          t('upload:bulkUploadFailed', {
+            count: errorCount,
+            label: getLabel({ count: errorCount }),
+          }),
+          { id: resultToastID },
+        )
+      } else {
+        // The label counts `total`, which is at least 2 when some files failed and some did not.
+        toast.warning(
+          t('upload:bulkUploadPartiallySucceeded', {
+            count: successCount,
+            label: getLabel({ count: total }),
+            total,
+          }),
+          { id: resultToastID },
+        )
+      }
 
       if (successCount) {
-        toast.success(`Successfully saved ${successCount} files`)
         setSuccessfullyUploaded(true)
 
         if (typeof onSuccess === 'function') {
@@ -633,9 +695,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
         }
       }
 
-      if (errorCount) {
-        toast.error(`Failed to save ${errorCount} files`)
-      } else {
+      if (!errorCount) {
         closeModal(drawerSlug)
       }
 
@@ -670,6 +730,9 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
       getFormState,
       docPermissions,
       setSuccessfullyUploaded,
+      setUploadProgress,
+      collectionConfig,
+      i18n,
       onSuccess,
       closeModal,
       drawerSlug,
@@ -758,15 +821,8 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
       void initializeSharedFormState()
     }
 
-    if (initializedPermissionsCollectionSlugRef.current !== collectionSlug) {
-      void initializeSharedDocPermissions()
-    }
-
     if (initialFiles || initialForms) {
-      if (
-        initializedStateCollectionSlugRef.current !== collectionSlug ||
-        initializedPermissionsCollectionSlugRef.current !== collectionSlug
-      ) {
+      if (initializedStateCollectionSlugRef.current !== collectionSlug) {
         setIsInitializing(true)
       } else {
         setIsInitializing(false)
@@ -775,9 +831,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
 
     if (
       hasInitializedState &&
-      hasInitializedDocPermissions &&
       initializedStateCollectionSlugRef.current === collectionSlug &&
-      initializedPermissionsCollectionSlugRef.current === collectionSlug &&
       pendingCollectionChangeRef.current?.slug === collectionSlug
     ) {
       const previousForms = pendingCollectionChangeRef.current.forms
@@ -811,9 +865,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
 
     if (
       hasInitializedState &&
-      hasInitializedDocPermissions &&
       initializedStateCollectionSlugRef.current === collectionSlug &&
-      initializedPermissionsCollectionSlugRef.current === collectionSlug &&
       (initialForms?.length || initialFiles?.length) &&
       !hasInitializedWithFiles.current
     ) {
@@ -829,10 +881,8 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
   }, [
     initialFiles,
     initializeSharedFormState,
-    initializeSharedDocPermissions,
     collectionSlug,
     hasInitializedState,
-    hasInitializedDocPermissions,
     initialForms,
     applyFolderToState,
   ])
@@ -853,6 +903,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
         hasSavePermission,
         hasSubmitted,
         isInitializing,
+        isUploading,
         removeFile,
         resetUploadEdits,
         saveAllDocs,
@@ -862,14 +913,6 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
         updateUploadEdits,
       }}
     >
-      {isUploading && (
-        <LoadingOverlay
-          animationDuration="250ms"
-          loadingText={loadingText}
-          overlayType="fullscreen"
-          show
-        />
-      )}
       {children}
     </Context>
   )

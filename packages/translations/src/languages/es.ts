@@ -291,6 +291,7 @@ export const esTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Está a punto de mover {{count}} {{label}} a la papelera',
     accepts: 'Acepta',
     access: 'Acceso',
+    accessibilitySettings: 'Configuración de accesibilidad',
     addBelow: 'Añadir abajo',
     addFilter: 'Añadir filtro',
     adminTheme: 'Tema del admin',
@@ -531,6 +532,7 @@ export const esTranslations: DefaultTranslationsObject = {
     selectValue: 'Seleccionar un valor',
     settings: 'Configuraciones',
     showAllLabel: 'Mostrar todos los elementos de {{label}}',
+    showHelpTooltips: 'Mostrar consejos de orientación',
     shownInTable: 'Mostrado en tabla',
     showSidebar: 'Mostrar barra lateral',
     skipToContent: 'Saltar al contenido',
@@ -650,6 +652,12 @@ export const esTranslations: DefaultTranslationsObject = {
     addFile: 'Añadir archivo',
     addFiles: 'Añadir archivos',
     bulkUpload: 'Subida en lotes',
+    bulkUploadFailed: 'No se pudieron cargar {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Se cargaron {{count}} de {{total}} {{label}}. Corrige el resto y vuelve a guardar.',
+    bulkUploadPosition: '{{current}} de {{total}}',
+    bulkUploadSucceeded: 'Se cargaron {{count}} {{label}}.',
+    cancelUpload: 'Cancelar carga',
     copyLinkToFile: 'Copiar enlace al archivo',
     copyURL: 'Copiar URL',
     crop: 'Recortar',
@@ -671,6 +679,7 @@ export const esTranslations: DefaultTranslationsObject = {
     fileSize: 'Tamaño del archivo',
     filesToUpload: 'Archivos para subir',
     fileToUpload: 'Archivo para subir',
+    finishSaving: 'Terminar de guardar',
     focalPoint: 'Punto Focal',
     focalPointDescription:
       'Arrastra el punto focal directamente en la vista previa o ajusta los valores a continuación.',
@@ -683,14 +692,30 @@ export const esTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Pegar desde el portapapeles',
     pasteURL: 'Pegar URL',
     previewSizes: 'Tamaños de Vista Previa',
+    processingAndSavingFile: 'Procesando y guardando {{filename}}…',
     renameFile: 'Renombrar archivo',
     replaceFile: 'Reemplazar archivo',
+    resumingFile: 'Reanudando {{filename}}',
+    savingInBackground: 'La carga terminará en segundo plano y el documento se guardará entonces.',
     selectCollectionToBrowse: 'Selecciona una Colección para navegar',
     selectFile: 'Selecciona un archivo',
     setCropArea: 'Establecer área de recorte',
     setFocalPoint: 'Establecer punto focal',
     sizes: 'Tamaños',
     sizesFor: 'Tamaños para {{label}}',
+    uploadFileMismatch: 'El archivo seleccionado no coincide con la carga interrumpida.',
+    uploadingFile: 'Cargando {{filename}}',
+    uploadingFileProgress: 'Cargando {{filename}}: {{percent}} %',
+    uploadInProgressLeaveWarning:
+      'Todavía hay una carga en curso. Si sales ahora, se interrumpirá.',
+    uploadInterrupted: 'Se interrumpió la carga de {{filename}}.',
+    uploadInterruptedWillSave:
+      'Se interrumpió la carga de {{filename}}. El documento se guardará cuando termine.',
+    uploadReadyToFinishSaving:
+      '{{filename}} terminó de cargarse. Abre el formulario para terminar de guardar.',
+    uploadSavedInBackground: 'La carga terminó y el documento se guardó.',
+    uploadStorageRejectedSegments:
+      'El almacenamiento no aceptó ningún segmento de la carga. Revisa la política CORS del bucket.',
     width: 'Ancho',
   },
   validation: {
@@ -726,6 +751,10 @@ export const esTranslations: DefaultTranslationsObject = {
       'Se publicarán todos los elementos seleccionados de {{label}}. ¿Desea continuar?',
     aboutToRestore:
       'Está a punto de restaurar este documento de {{label}} al estado en el que se encontraba el {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Restaure el contenido del {{versionDate}} como borrador. El contenido publicado permanecerá sin cambios hasta que publique desde el editor.',
+    aboutToRestoreAsDraftAllLocales:
+      'Restaure el contenido del {{versionDate}} como borrador en todos los idiomas. El contenido publicado permanecerá sin cambios hasta que publique desde el editor.',
     aboutToRestoreGlobal:
       'Está a punto de restaurar el {{label}} global al estado en el que se encontraba el {{versionDate}}.',
     aboutToRevertToPublished:

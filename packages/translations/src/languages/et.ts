@@ -283,6 +283,7 @@ export const etTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Te oled valmis liigutama {{count}} {{label}} prügikasti.',
     accepts: 'Aktsepteerib',
     access: 'Juurdepääs',
+    accessibilitySettings: 'Juurdepääsetavuse seaded',
     addBelow: 'Lisa alla',
     addFilter: 'Lisa filter',
     adminTheme: 'Administreerimisliidese teema',
@@ -518,6 +519,7 @@ export const etTranslations: DefaultTranslationsObject = {
     selectValue: 'Vali väärtus',
     settings: 'Seaded',
     showAllLabel: 'Näita kõiki {{label}}',
+    showHelpTooltips: 'Kuva juhendavad näpunäited',
     shownInTable: 'Kuvatud tabelis',
     showSidebar: 'Kuva külgriba',
     skipToContent: 'Liigu sisu juurde',
@@ -637,6 +639,12 @@ export const etTranslations: DefaultTranslationsObject = {
     addFile: 'Lisa fail',
     addFiles: 'Lisa failid',
     bulkUpload: 'Massiüleslaadimine',
+    bulkUploadFailed: '{{count}} {{label}} üleslaadimine ebaõnnestus.',
+    bulkUploadPartiallySucceeded:
+      'Üles laaditud {{count}}/{{total}} {{label}}. Paranda ülejäänud ja salvesta uuesti.',
+    bulkUploadPosition: '{{current}}/{{total}}',
+    bulkUploadSucceeded: 'Üles laaditud {{count}} {{label}}.',
+    cancelUpload: 'Tühista üleslaadimine',
     copyLinkToFile: 'Kopeeri faili link',
     copyURL: 'Kopeeri URL',
     crop: 'Kärbi',
@@ -658,6 +666,7 @@ export const etTranslations: DefaultTranslationsObject = {
     fileSize: 'Failisuurus',
     filesToUpload: 'Üleslaetavad failid',
     fileToUpload: 'Üleslaetav fail',
+    finishSaving: 'Lõpeta salvestamine',
     focalPoint: 'Fookuspunkt',
     focalPointDescription: 'Lohista fookuspunkti otse eelvaatel või kohanda väärtusi allpool.',
     fromURL: 'Laadi fail üles URL-i kaudu',
@@ -669,14 +678,30 @@ export const etTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Kleebi lõikelaualt',
     pasteURL: 'Kleebi URL',
     previewSizes: 'Eelvaate suurused',
+    processingAndSavingFile: '{{filename}} töödeldakse ja salvestatakse…',
     renameFile: 'Faili ümbernimetamine',
     replaceFile: 'Asendage fail',
+    resumingFile: 'Jätkatakse faili {{filename}}',
+    savingInBackground: 'Üleslaadimine lõpeb taustal ja dokument salvestatakse siis.',
     selectCollectionToBrowse: 'Vali kollektsioon sirvimiseks',
     selectFile: 'Vali fail',
     setCropArea: 'Määra kärpeala',
     setFocalPoint: 'Määra fookuspunkt',
     sizes: 'Suurused',
     sizesFor: 'Suurused {{label}} jaoks',
+    uploadFileMismatch: 'Valitud fail ei vasta katkestatud üleslaadimisele.',
+    uploadingFile: 'Laaditakse üles {{filename}}',
+    uploadingFileProgress: 'Laaditakse üles {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'Üleslaadimine on veel pooleli. Kui lahkute praegu, see katkestatakse.',
+    uploadInterrupted: 'Faili {{filename}} üleslaadimine katkestati.',
+    uploadInterruptedWillSave:
+      'Faili {{filename}} üleslaadimine katkestati. Dokument salvestatakse, kui see lõpeb.',
+    uploadReadyToFinishSaving:
+      '{{filename}} on üles laaditud. Salvestamise lõpetamiseks avage vorm.',
+    uploadSavedInBackground: 'Üleslaadimine lõppes ja dokument salvestati.',
+    uploadStorageRejectedSegments:
+      'Salvestusruum ei võtnud vastu ühtegi üleslaadimise osa. Kontrollige bucketi CORS-poliitikat.',
     width: 'Laius',
   },
   validation: {
@@ -711,6 +736,10 @@ export const etTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'Olete avaldamas kõiki valitud {{label}}. Olete kindel?',
     aboutToRestore:
       'Olete taastamas seda {{label}} dokumenti seisundisse, milles see oli {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Taasta kuupäeva {{versionDate}} sisu mustandina. Avaldatud sisu jääb muutumatuks, kuni avaldad selle redaktoris.',
+    aboutToRestoreAsDraftAllLocales:
+      'Taasta kuupäeva {{versionDate}} sisu mustandina kõigis keeltes. Avaldatud sisu jääb muutumatuks, kuni avaldad selle redaktoris.',
     aboutToRestoreGlobal:
       'Olete taastamas globaalset {{label}} seisundisse, milles see oli {{versionDate}}.',
     aboutToRevertToPublished:
