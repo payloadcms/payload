@@ -865,18 +865,18 @@ export type LexicalNodes_D5A775C5 =
   | SerializedHeadingNode<LexicalNodes_D5A775C5>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_CE48005D".
+ * via the `definition` "LexicalNodes_1B4BBB73".
  */
-export type LexicalNodes_CE48005D =
+export type LexicalNodes_1B4BBB73 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_CE48005D>
-  | SerializedBlockNode<ContentBlock_E924AEB2 | ProviderBannerBlock>
+  | SerializedParagraphNode<LexicalNodes_1B4BBB73>
+  | SerializedBlockNode<ViewsProviderContentBlock | ProviderBannerBlock>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
   | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalNodes_CE48005D>
+  | SerializedQuoteNode<LexicalNodes_1B4BBB73>
   | SerializedRelationshipNode<
       | 'lexical-benchmark'
       | 'lexical-fully-featured'
@@ -914,11 +914,11 @@ export type LexicalNodes_CE48005D =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_CE48005D, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_CE48005D, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_CE48005D>
-  | SerializedListItemNode<LexicalNodes_CE48005D>
-  | SerializedHeadingNode<LexicalNodes_CE48005D>;
+  | SerializedAutoLinkNode<LexicalNodes_1B4BBB73, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_1B4BBB73, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_1B4BBB73>
+  | SerializedListItemNode<LexicalNodes_1B4BBB73>
+  | SerializedHeadingNode<LexicalNodes_1B4BBB73>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_82965D8D".
@@ -2079,7 +2079,7 @@ export interface LexicalViewsFrontend {
 export interface LexicalViewsProvider {
   id: string;
   viewProviderWrapper?: {
-    richTextField?: LexicalRichText<LexicalNodes_CE48005D> | null;
+    richTextField?: LexicalRichText<LexicalNodes_1B4BBB73> | null;
   };
   createdBy?: {
     relationTo: 'users';
@@ -4789,12 +4789,10 @@ export interface BannerBlock {
   blockName?: string | null;
 }
 /**
- * Multiple blocks resolve to the `ContentBlock` interface with different fields, so a content hash is appended to keep the generated types stable and unambiguous. Set a unique `interfaceName` on the block to choose the name yourself. See https://payloadcms.com/docs/typescript/generating-types#block-interface-name-collisions
- *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "ContentBlock_E924AEB2".
+ * via the `definition` "ViewsProviderContentBlock".
  */
-export interface ContentBlock_E924AEB2 {
+export interface ViewsProviderContentBlock {
   id: string;
   blockType: 'content-block';
   title: string;
