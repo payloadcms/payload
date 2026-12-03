@@ -203,10 +203,13 @@ const result = await payload.findOne({
   user: dummyUser,
   overrideAccess: false,
   showHiddenFields: true,
+  unique: false, // set to `true` to throw if more than one document matches
 })
 ```
 
 `findOne` runs the `find` operation with `limit: 1` and `pagination: false`, so the same hooks and access control apply and no count query is executed. It accepts all `find` options except `limit`, `page` and `pagination`.
+
+Pass `unique: true` when the query should only ever match one document, such as a lookup by slug or external ID. If more than one document matches, `findOne` throws an error instead of silently returning the first one. Combine it with `disableErrors: true` to get `null` instead.
 
 ### Count#collection-count
 
