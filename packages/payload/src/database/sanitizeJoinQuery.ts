@@ -3,6 +3,7 @@ import type { JoinQuery, PayloadRequest, Where } from '../types/index.js'
 
 import { executeAccess } from '../auth/executeAccess.js'
 import { QueryError } from '../errors/QueryError.js'
+import { appendNonTrashedFilter } from '../utilities/appendNonTrashedFilter.js'
 import { deepCopyObjectSimple } from '../utilities/deepCopyObject.js'
 import { combineQueries } from './combineQueries.js'
 import { validateQueryPaths } from './queryValidation/validateQueryPaths.js'
@@ -95,6 +96,11 @@ const sanitizeJoinFieldQuery = async ({
     })
     joinQuery.where = combineQueries(joinQuery.where, accessResult)
   }
+
+  joinQuery.where = appendNonTrashedFilter({
+    enableTrash: joinCollectionConfig.trash,
+    where: joinQuery.where,
+  })
 }
 
 /**

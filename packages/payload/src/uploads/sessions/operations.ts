@@ -6,6 +6,9 @@ import type { PayloadRequest, Where } from '../../types/index.js'
 import type { UploadInstructions } from '../types.js'
 import type {
   ClientUploadSession,
+  ProviderState,
+  ReconciledSegments,
+  ReservedObject,
   SegmentedUploadCapability,
   UploadSegment,
   UploadSegmentRequest,
@@ -281,7 +284,7 @@ export const getUploadSessionInstructions = async ({
   }
 
   const storage = getInitiatedStorage({ session })
-  const reconciled = await segmented.reconcile({ ...storage, req })
+  const reconciled = await reconcileSegments({ ...storage, req, segmented, session })
 
   const missingSegments = getMissingSegments({ reconciled, segments: session.transfer.segments })
   const windowSize = session.transfer.concurrency * 2
@@ -982,7 +985,13 @@ const commitStorage = async ({
   const initiatedSession = await ensureInitiated({ isLeaseHeld: true, req, segmented, session })
   const { object, providerState } = getInitiatedStorage({ session: initiatedSession })
 
-  const reconciled = await segmented.reconcile({ object, providerState, req })
+  const reconciled = await reconcileSegments({
+    object,
+    providerState,
+    req,
+    segmented,
+    session: initiatedSession,
+  })
   const missingSegments = getMissingSegments({
     reconciled,
     segments: initiatedSession.transfer.segments,
@@ -1053,6 +1062,7 @@ const createFileReference = ({
         filePrefix: object.prefix,
         req,
         storageFilePath: object.storageFilePath,
+        uploadSessionID: session.id,
       }),
     },
   }
@@ -1246,15 +1256,74 @@ const cleanupSessionStorage = async ({
   const segmented =
     req.payload.collections[session.collectionSlug]?.config.upload?.uploadInstructions?.segmented
 
+  let cleanupSession = session
+
   if (segmented && session.storage.object && session.storage.providerState) {
-    await segmented.abort({ ...getInitiatedStorage({ session }), req })
+    const claimedSession = await tryClaimCleanup({ req, session })
+
+    // A save holds the object, or another cleanup is running. A later sweep tries again.
+    if (!claimedSession) {
+      return session
+    }
+
+    cleanupSession = claimedSession
+
+    await segmented.abort({ ...getInitiatedStorage({ session: cleanupSession }), req })
   }
 
   return updateSession({
-    data: { cleanupCompletedAt: new Date().toISOString() },
+    data: { cleanupCompletedAt: new Date().toISOString(), finalizingUntil: null },
     req,
-    session,
+    session: cleanupSession,
   })
+}
+
+/**
+ * Claims a cancelled or failed session before its stored object is deleted. Fails while file
+ * references are valid, which a save renews with `holdUploadSessionObject` when it checks one, so
+ * the two never both succeed. A claim left by a failed cleanup expires like any other lease.
+ */
+const tryClaimCleanup = async ({
+  req,
+  session,
+}: {
+  req: PayloadRequest
+  session: UploadSessionDoc
+}): Promise<null | UploadSessionDoc> => {
+  const now = new Date()
+
+  const claimedSession = await req.payload.db.updateOne({
+    collection: slug,
+    data: {
+      finalizingUntil: new Date(now.getTime() + LEASE_MS).toISOString(),
+      updatedAt: now.toISOString(),
+    },
+    options: { atomic: true },
+    req,
+    where: {
+      and: [
+        { id: { equals: session.id } },
+        { status: { in: ['cancelled', 'failed'] } },
+        { cleanupCompletedAt: { exists: false } },
+        {
+          or: [
+            { fileReferencesValidUntil: { exists: false } },
+            { fileReferencesValidUntil: { equals: null } },
+            { fileReferencesValidUntil: { less_than: now.toISOString() } },
+          ],
+        },
+        {
+          or: [
+            { finalizingUntil: { exists: false } },
+            { finalizingUntil: { equals: null } },
+            { finalizingUntil: { less_than: now.toISOString() } },
+          ],
+        },
+      ],
+    },
+  })
+
+  return (claimedSession as null | UploadSessionDoc) ?? null
 }
 
 const hasValidFileReferences = ({ session }: { session: UploadSessionDoc }): boolean =>
@@ -1262,6 +1331,35 @@ const hasValidFileReferences = ({ session }: { session: UploadSessionDoc }): boo
     session.fileReferencesValidUntil &&
     new Date(session.fileReferencesValidUntil).getTime() > Date.now(),
   )
+
+/**
+ * A committed object holds every segment, even once the provider has forgotten the upload that
+ * confirmed them (S3 lists no parts for a completed multipart upload).
+ */
+const reconcileSegments = async ({
+  object,
+  providerState,
+  req,
+  segmented,
+  session,
+}: {
+  object: ReservedObject
+  providerState: ProviderState
+  req: PayloadRequest
+  segmented: SegmentedUploadCapability
+  session: UploadSessionDoc
+}): Promise<ReconciledSegments> => {
+  const storedSize = await segmented.getStoredSize?.({ object, providerState, req })
+
+  if (typeof storedSize === 'number') {
+    return session.transfer.segments.map(({ end, number, start }) => ({
+      number,
+      size: end - start,
+    }))
+  }
+
+  return segmented.reconcile({ object, providerState, req })
+}
 
 const getMissingSegments = ({
   reconciled,

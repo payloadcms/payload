@@ -176,6 +176,12 @@
   transition: none;
 }
 
+/* Sonner ignores clicks on the close button of a loading toast, so it is hidden until the toast
+   shows its result. */
+.payload-toast-container .payload-toast-item.toast-loading .payload-toast-close-button {
+  display: none;
+}
+
 /* Sonner sets a dark-theme base background on [data-close-button]. Override with higher specificity. */
 [data-sonner-toaster][data-theme='dark'].payload-toast-container
   [data-sonner-toast].payload-toast-item

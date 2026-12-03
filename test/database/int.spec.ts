@@ -2921,7 +2921,7 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     test.describe('local api', () => {
       // sqlite cannot handle concurrent write transactions
       if (
-        !['cosmosdb', 'firestore', 'sqlite', 'sqlite-uuid', 'sqlite-uuidv7'].includes(
+        !['cosmosdb', 'd1', 'firestore', 'sqlite', 'sqlite-uuid', 'sqlite-uuidv7'].includes(
           process.env.PAYLOAD_DATABASE || '',
         )
       ) {
@@ -4035,6 +4035,194 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       expect(result.select).toStrictEqual('default')
       expect(result.point).toStrictEqual({ type: 'Point', coordinates: [10, 20] })
       expect(result.escape).toStrictEqual("Thanks, we're excited for you to join us.")
+    })
+  })
+
+  test.describe('reserved field names', () => {
+    test('should query a collection with an array field named `numbers`, `texts`, or `rels`', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'reserved-field-names',
+        overrideAccess: true,
+        data: {
+          locales: [{ value: 'en' }],
+          numbers: [{ drawPosition: 1 }],
+          texts: [{ value: 'hello' }],
+          rels: [{ value: 'world' }],
+        },
+      })
+
+      const found = await payload.findByID({
+        collection: 'reserved-field-names',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      expect(found.locales?.[0]?.value).toStrictEqual('en')
+      expect(found.numbers?.[0]?.drawPosition).toStrictEqual(1)
+      expect(found.texts?.[0]?.value).toStrictEqual('hello')
+      expect(found.rels?.[0]?.value).toStrictEqual('world')
+
+      await payload.delete({
+        collection: 'reserved-field-names',
+        id: created.id,
+        overrideAccess: true,
+      })
+    })
+
+    test('should update a collection with array fields named `numbers`, `texts`, or `rels`', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'reserved-field-names',
+        overrideAccess: true,
+        data: {
+          numbers: [{ drawPosition: 1 }, { drawPosition: 2 }],
+          texts: [{ value: 'first' }, { value: 'second' }],
+          rels: [{ value: 'first' }, { value: 'second' }],
+        },
+      })
+
+      // Shortening the arrays makes the update clear rows at the indexes they no longer use.
+      const updated = await payload.update({
+        collection: 'reserved-field-names',
+        id: created.id,
+        overrideAccess: true,
+        data: {
+          numbers: [{ drawPosition: 3 }],
+          texts: [{ value: 'third' }],
+          rels: [{ value: 'third' }],
+        },
+      })
+
+      expect(updated.numbers?.map((row) => row.drawPosition)).toStrictEqual([3])
+      expect(updated.texts?.map((row) => row.value)).toStrictEqual(['third'])
+      expect(updated.rels?.map((row) => row.value)).toStrictEqual(['third'])
+    })
+
+    test('should keep arrays apart when the renamed table name is taken by another array', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'reserved-field-name-clashes',
+        overrideAccess: true,
+        data: {
+          numbers: [{ drawPosition: 1 }, { drawPosition: 2 }],
+          numbersField: [{ label: 'first' }],
+          scores: [10, 20, 30],
+        },
+      })
+
+      const found = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      expect(found.numbers?.map((row) => row.drawPosition)).toStrictEqual([1, 2])
+      expect(found.numbersField?.map((row) => row.label)).toStrictEqual(['first'])
+      expect(found.scores).toStrictEqual([10, 20, 30])
+
+      await payload.delete({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+    })
+
+    test('should save drafts and publish an array renamed for the numbers table', async ({
+      payload,
+    }) => {
+      // The main `numbers` array table is renamed, but its versions table keeps its name.
+      const created = await payload.create({
+        collection: 'reserved-field-name-clashes',
+        overrideAccess: true,
+        data: {
+          _status: 'published',
+          numbers: [{ drawPosition: 1 }],
+          scores: [10],
+        },
+      })
+
+      await payload.update({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        draft: true,
+        overrideAccess: true,
+        data: {
+          numbers: [{ drawPosition: 2 }],
+          scores: [20],
+        },
+      })
+
+      const published = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      const draft = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        draft: true,
+        overrideAccess: true,
+      })
+
+      expect(published.numbers?.map((row) => row.drawPosition)).toStrictEqual([1])
+      expect(published.scores).toStrictEqual([10])
+      expect(draft.numbers?.map((row) => row.drawPosition)).toStrictEqual([2])
+      expect(draft.scores).toStrictEqual([20])
+
+      await payload.update({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+        data: {
+          _status: 'published',
+          numbers: [{ drawPosition: 2 }],
+          scores: [20],
+        },
+      })
+
+      const republished = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      const { docs: versions } = await payload.findVersions({
+        collection: 'reserved-field-name-clashes',
+        overrideAccess: true,
+        sort: 'createdAt',
+        where: { parent: { equals: created.id } },
+      })
+
+      expect(republished.numbers?.map((row) => row.drawPosition)).toStrictEqual([2])
+      expect(republished.scores).toStrictEqual([20])
+      expect(
+        versions.map((version) => version.version.numbers?.map((row) => row.drawPosition)),
+      ).toStrictEqual([[1], [2], [2]])
+    })
+
+    test('should read an array whose only localized field is a hasMany number', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'reserved-field-name-clashes',
+        overrideAccess: true,
+        data: {
+          localizedScores: [{ values: [1, 2] }],
+        },
+      })
+
+      const found = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      expect(found.localizedScores?.map((row) => row.values)).toStrictEqual([[1, 2]])
     })
   })
 
@@ -5316,6 +5504,154 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     // Should stay the same ID
     expect(postShouldCreated.id).toBe(postShouldUpdated.id)
   })
+
+  test('should set createdAt when upsert inserts and keep it on later upserts', async ({
+    payload,
+  }) => {
+    const upsertTitle = `upsert-created-at-${randomUUID()}`
+
+    const inserted = await payload.db.upsert({
+      collection: postsSlug,
+      data: { title: upsertTitle },
+      req: {},
+      where: { title: { equals: upsertTitle } },
+    })
+
+    expect(inserted.createdAt).toBeTruthy()
+
+    // Make sure a second write would get a different timestamp
+    await new Promise((resolve) => setTimeout(resolve, 2))
+
+    const updated = await payload.db.upsert({
+      collection: postsSlug,
+      data: { title: upsertTitle },
+      req: {},
+      where: { title: { equals: upsertTitle } },
+    })
+
+    expect(updated.id).toBe(inserted.id)
+    expect(updated.createdAt).toBe(inserted.createdAt)
+    expect(updated.updatedAt).not.toBe(inserted.updatedAt)
+
+    const insertedWithoutReturning = `upsert-created-at-no-returning-${randomUUID()}`
+
+    await payload.db.upsert({
+      collection: postsSlug,
+      data: { title: insertedWithoutReturning },
+      req: {},
+      returning: false,
+      where: { title: { equals: insertedWithoutReturning } },
+    })
+
+    const found = await payload.db.findOne<Post>({
+      collection: postsSlug,
+      req: {},
+      where: { title: { equals: insertedWithoutReturning } },
+    })
+
+    expect(found?.createdAt).toBeTruthy()
+  })
+
+  test.options(
+    'should keep raw update operators when upsert matches a document',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const upsertTitle = `upsert-raw-operators-${randomUUID()}`
+
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { number: 1, title: upsertTitle },
+        overrideAccess: true,
+      })
+
+      for (const returning of [false, true]) {
+        await payload.db.upsert({
+          collection: postsSlug,
+          data: { $inc: { number: 1 } },
+          req: {},
+          returning,
+          where: { title: { equals: upsertTitle } },
+        })
+      }
+
+      const found = await payload.findByID({
+        id: post.id,
+        collection: postsSlug,
+        overrideAccess: true,
+      })
+
+      expect(found.number).toBe(3)
+    },
+  )
+
+  test.options(
+    'should keep a createdAt written by a raw operator on upsert',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const upsertTitle = `upsert-raw-created-at-${randomUUID()}`
+      const createdAt = '2020-01-01T00:00:00.000Z'
+
+      // The first upsert inserts the document and the second one matches it
+      for (const returning of [false, true]) {
+        await payload.db.upsert({
+          collection: postsSlug,
+          data: { $set: { createdAt, title: upsertTitle } },
+          req: {},
+          returning,
+          where: { title: { equals: upsertTitle } },
+        })
+      }
+
+      const { docs } = await payload.find({
+        collection: postsSlug,
+        overrideAccess: true,
+        where: { title: { equals: upsertTitle } },
+      })
+
+      expect(docs).toHaveLength(1)
+      expect(docs[0]?.createdAt).toBe(createdAt)
+    },
+  )
+
+  test.options(
+    'should generate createdAt when a raw operator sets it to undefined',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const titles: string[] = []
+
+      try {
+        for (const operator of ['$set', '$setOnInsert'] as const) {
+          for (const returning of [false, true]) {
+            const title = `upsert-undefined-created-at-${randomUUID()}`
+            titles.push(title)
+
+            await payload.db.upsert({
+              collection: postsSlug,
+              data: { [operator]: { createdAt: undefined }, title },
+              req: {},
+              returning,
+              where: { title: { equals: title } },
+            })
+
+            const found = await payload.db.findOne<Post>({
+              collection: postsSlug,
+              req: {},
+              where: { title: { equals: title } },
+            })
+
+            expect(found?.createdAt).toBeTruthy()
+            expect(found?.createdAt).toBe(found?.updatedAt)
+          }
+        }
+      } finally {
+        await payload.delete({
+          collection: postsSlug,
+          overrideAccess: true,
+          where: { title: { in: titles } },
+        })
+      }
+    },
+  )
 
   test('should apply default values on upsert insert but not on update', async ({ payload }) => {
     // TODO: remove this as soon as It's fixed in the other database adapters

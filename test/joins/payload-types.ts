@@ -261,7 +261,7 @@ export interface Config {
       children: 'multiple-collections-1' | 'multiple-collections-2';
     };
     folders: {
-      children: 'folders' | 'example-pages' | 'example-posts' | 'folderPoly1' | 'folderPoly2';
+      _h_contents: 'folders' | 'example-pages' | 'example-posts' | 'folderPoly1' | 'folderPoly2';
     };
   };
   collectionsSelect: {
@@ -399,6 +399,7 @@ export interface AccessJoinArticle {
   } | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -435,6 +436,7 @@ export interface AccessJoinParent {
   } | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -529,15 +531,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -1341,7 +1337,7 @@ export interface Folder {
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
   folderType?: ('example-pages' | 'example-posts' | 'folderPoly1' | 'folderPoly2')[] | null;
-  children?: {
+  _h_contents?: {
     docs?: (
       | {
           relationTo?: 'folders';
@@ -1708,6 +1704,7 @@ export interface AccessJoinArticlesSelect<T extends boolean = true> {
   updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1760,6 +1757,7 @@ export interface AccessJoinParentsSelect<T extends boolean = true> {
   updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2206,7 +2204,7 @@ export interface FoldersSelect<T extends boolean = true> {
   _h_slugPath?: T;
   _h_titlePath?: T;
   folderType?: T;
-  children?: T;
+  _h_contents?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
