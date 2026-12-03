@@ -102,7 +102,7 @@ test.suite('Branching: unique fields in drafts', { config: './config.ts' }, () =
 
       try {
         await model.collection.createIndex(
-          { slug: 1 },
+          { 'slug.en': 1 },
           { name: indexName, sparse: true, unique: true },
         )
 
@@ -121,6 +121,10 @@ test.suite('Branching: unique fields in drafts', { config: './config.ts' }, () =
           payload,
         })
         await adapter.migrate()
+
+        expect((await model.collection.indexes()).some(({ name }) => name === indexName)).toBe(
+          false,
+        )
 
         const updated = await autosave()
 

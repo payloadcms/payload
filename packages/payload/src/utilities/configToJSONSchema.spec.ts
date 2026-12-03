@@ -574,6 +574,7 @@ describe('configToJSONSchema', () => {
     }
 
     const config: Partial<Config> = {
+      typescript: { generateInputTypes: true },
       collections: [
         {
           slug: 'test',
@@ -610,13 +611,14 @@ describe('configToJSONSchema', () => {
         id: {
           type: 'string',
         },
-        jsonWithSchema: {
-          anyOf: [customSchema, { type: 'null' }],
-        },
+        jsonWithSchema: customSchema,
         withCustom: customSchema,
       },
       required: ['id'],
       title: 'Test',
+    })
+    expect(schema?.$defs?.test_input?.properties?.jsonWithSchema).toStrictEqual({
+      anyOf: [customSchema, { type: 'null' }],
     })
   })
 
@@ -940,6 +942,7 @@ describe('configToJSONSchema', () => {
 
 it('should transform optional rich text before applying its nullable wrapper', () => {
   const config = sanitizeConfig({
+    typescript: { generateInputTypes: true },
     collections: [
       {
         slug: 'test',
@@ -967,9 +970,40 @@ it('should transform optional rich text before applying its nullable wrapper', (
   const { jsonSchema } = configToJSONSchema(config, 'text')
 
   expect(jsonSchema.$defs!.test.properties!.content).toMatchObject({
+    type: 'object',
+    properties: { root: { description: 'Transformed root' } },
+  })
+  expect(jsonSchema.$defs!.test_input.properties!.content).toMatchObject({
     anyOf: [
       { type: 'object', properties: { root: { description: 'Transformed root' } } },
       { type: 'null' },
     ],
   })
+})
+
+it('should preserve already nullable JSON and rich text schemas in input and output types', () => {
+  const nullableSchema: JSONSchema4 = { type: ['object', 'null'] }
+  const config = sanitizeConfig({
+    typescript: { generateInputTypes: true },
+    collections: [
+      {
+        slug: 'test',
+        authorship: false,
+        timestamps: false,
+        versions: false,
+        fields: [
+          { name: 'metadata', type: 'json', jsonSchema: { schema: nullableSchema } },
+          { name: 'content', type: 'richText', editor: { jsonSchema: () => nullableSchema } },
+        ],
+      },
+    ],
+  } as unknown as Config)
+  const { jsonSchema } = configToJSONSchema(config, 'text')
+
+  for (const definition of ['test', 'test_input']) {
+    for (const field of ['metadata', 'content']) {
+      expect(jsonSchema.$defs![definition].properties![field]).toMatchObject(nullableSchema)
+      expect(jsonSchema.$defs![definition].properties![field].anyOf).toBeUndefined()
+    }
+  }
 })

@@ -141,22 +141,22 @@ export type UploadTransforms = {
 } | null;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_3FFAC674".
+ * via the `definition` "LexicalNodes_1CF54D27".
  */
-export type LexicalNodes_3FFAC674 =
+export type LexicalNodes_1CF54D27 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_3FFAC674>
+  | SerializedParagraphNode<LexicalNodes_1CF54D27>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_3FFAC674>
+  | SerializedHeadingNode<LexicalNodes_1CF54D27>
   | SerializedUploadNode<'uploads'>
   | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalNodes_3FFAC674>
-  | SerializedListNode<LexicalNodes_3FFAC674>
-  | SerializedListItemNode<LexicalNodes_3FFAC674>
-  | SerializedAutoLinkNode<LexicalNodes_3FFAC674, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_3FFAC674, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_1CF54D27>
+  | SerializedListNode<LexicalNodes_1CF54D27>
+  | SerializedListItemNode<LexicalNodes_1CF54D27>
+  | SerializedAutoLinkNode<LexicalNodes_1CF54D27, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_1CF54D27, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'users'
       | 'select-versions-fields'
@@ -206,17 +206,17 @@ export type LexicalNodes_3FFAC674 =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_D5246749".
+ * via the `definition` "LexicalNodes_5AE94FFE".
  */
-export type LexicalNodes_D5246749 =
+export type LexicalNodes_5AE94FFE =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_D5246749>
+  | SerializedParagraphNode<LexicalNodes_5AE94FFE>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
   | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalNodes_D5246749>
+  | SerializedQuoteNode<LexicalNodes_5AE94FFE>
   | SerializedRelationshipNode<
       | 'users'
       | 'select-versions-fields'
@@ -264,11 +264,11 @@ export type LexicalNodes_D5246749 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_D5246749, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_D5246749, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_D5246749>
-  | SerializedListItemNode<LexicalNodes_D5246749>
-  | SerializedHeadingNode<LexicalNodes_D5246749>;
+  | SerializedAutoLinkNode<LexicalNodes_5AE94FFE, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_5AE94FFE, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_5AE94FFE>
+  | SerializedListItemNode<LexicalNodes_5AE94FFE>
+  | SerializedHeadingNode<LexicalNodes_5AE94FFE>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -594,7 +594,7 @@ export interface ArrayField {
     text: string;
     anotherText?: string | null;
     localizedText?: string | null;
-    richTextField?: LexicalRichText<LexicalNodes_3FFAC674> | null;
+    richTextField?: LexicalRichText<LexicalNodes_1CF54D27> | null;
     subArray?:
       | {
           text?: string | null;
@@ -785,7 +785,7 @@ export interface BlockField {
  */
 export interface ContentBlock {
   text: string;
-  richText?: LexicalRichText<LexicalNodes_D5246749> | null;
+  richText?: LexicalRichText<LexicalNodes_5AE94FFE> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'content';
@@ -857,7 +857,7 @@ export interface TabsBlock {
  */
 export interface LocalizedContentBlock {
   text: string;
-  richText?: LexicalRichText<LexicalNodes_D5246749> | null;
+  richText?: LexicalRichText<LexicalNodes_5AE94FFE> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'localizedContent';
@@ -1316,7 +1316,7 @@ export interface ConditionalLogic {
   customFieldWithHOC?: string | null;
   customClientFieldWithCondition?: string | null;
   customServerFieldWithCondition?: string | null;
-  conditionalRichText?: LexicalRichText<LexicalNodes_3FFAC674> | null;
+  conditionalRichText?: LexicalRichText<LexicalNodes_1CF54D27> | null;
   userConditional?: string | null;
   parentGroup?: {
     enableParentGroupFields?: boolean | null;
@@ -2241,6 +2241,25 @@ export interface SlugAutosave {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-localized-required".
+ */
+export interface SlugLocalizedRequired {
+  id: string;
+  title: string;
+  slug: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "slug-localized-required-siblings".
  */
 export interface SlugLocalizedRequiredSibling {
@@ -2316,25 +2335,6 @@ export interface SlugLocalizedRequiredNestedTab {
   content: {
     slug: string;
   };
-  slug: string;
-  createdBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "slug-localized-required".
- */
-export interface SlugLocalizedRequired {
-  id: string;
-  title: string;
   slug: string;
   createdBy?: {
     relationTo: 'users';
@@ -4461,6 +4461,18 @@ export interface SlugAutosaveSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-localized-required_select".
+ */
+export interface SlugLocalizedRequiredSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "slug-localized-required-siblings_select".
  */
 export interface SlugLocalizedRequiredSiblingsSelect<T extends boolean = true> {
@@ -4520,18 +4532,6 @@ export interface SlugLocalizedRequiredNestedTabSelect<T extends boolean = true> 
     | {
         slug?: T;
       };
-  slug?: T;
-  createdBy?: T;
-  updatedBy?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "slug-localized-required_select".
- */
-export interface SlugLocalizedRequiredSelect<T extends boolean = true> {
-  title?: T;
   slug?: T;
   createdBy?: T;
   updatedBy?: T;

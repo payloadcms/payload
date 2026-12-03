@@ -419,7 +419,6 @@ export async function resolveJoins({
         let document: Record<string, unknown> = result
 
         if (readLatestChildVersion) {
-          result.id = result.parent
           document = result.version as Record<string, unknown>
         }
 
