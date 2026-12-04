@@ -187,7 +187,8 @@ export const traverseFields = ({
                 path,
                 pathPrefixesToDelete,
                 relationships,
-                relationshipsToDelete,
+                // $push rows are new and indexed from 0 within the batch, so their paths belong to existing rows
+                relationshipsToDelete: push ? [] : relationshipsToDelete,
                 selects,
                 texts,
                 textsToDelete,
@@ -235,7 +236,8 @@ export const traverseFields = ({
           path,
           pathPrefixesToDelete,
           relationships,
-          relationshipsToDelete,
+          // $push rows are new and indexed from 0 within the batch, so their paths belong to existing rows
+          relationshipsToDelete: push ? [] : relationshipsToDelete,
           selects,
           texts,
           textsToDelete,
@@ -565,6 +567,15 @@ export const traverseFields = ({
             relationshipsToDelete.push(relationshipToDelete)
           })
         }
+        return
+      }
+
+      if (
+        insideArrayOrBlock &&
+        fieldData === undefined &&
+        (Array.isArray(field.relationTo) || ('hasMany' in field && field.hasMany))
+      ) {
+        relationshipsToDelete.push({ path: relationshipPath })
         return
       }
 
