@@ -1,0 +1,209 @@
+import type { Payload, Where } from 'payload'
+
+import path from 'path'
+import { fileURLToPath } from 'url'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+
+import type { Post } from './payload-types.js'
+
+import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
+import { postsSlug } from './shared.js'
+
+const filename = fileURLToPath(import.meta.url)
+const dirname = path.dirname(filename)
+
+type Row = 'matching' | 'other'
+
+let payload: Payload
+
+const createdIDs: { collection: 'categories' | typeof postsSlug; id: number | string }[] = []
+
+/**
+ * Creates post "A" with a row matching the query and another row, post "B" with only the other
+ * row, and post "C" with no rows.
+ */
+const createPosts = async (data: (rows: Row[]) => Partial<Post>): Promise<Post[]> => {
+  const rowsByTitle: Record<string, Row[]> = { A: ['matching', 'other'], B: ['other'], C: [] }
+  const posts: Post[] = []
+
+  for (const [title, rows] of Object.entries(rowsByTitle)) {
+    const post = await payload.create({
+      collection: postsSlug,
+      data: { ...data(rows), title },
+      overrideAccess: true,
+    })
+
+    createdIDs.push({ id: post.id, collection: postsSlug })
+    posts.push(post)
+  }
+
+  return posts
+}
+
+const createCategories = async (): Promise<Record<Row, number | string>> => {
+  const categories = {} as Record<Row, number | string>
+
+  for (const title of ['matching', 'other'] as const) {
+    const category = await payload.create({
+      collection: 'categories',
+      data: { title },
+      overrideAccess: true,
+    })
+
+    createdIDs.push({ id: category.id, collection: 'categories' })
+    categories[title] = category.id
+  }
+
+  return categories
+}
+
+const findTitles = async ({ posts, where }: { posts: Post[]; where: Where }) => {
+  const result = await payload.find({
+    collection: postsSlug,
+    depth: 0,
+    overrideAccess: true,
+    sort: 'title',
+    where: { and: [{ id: { in: posts.map(({ id }) => id) } }, where] },
+  })
+
+  expect(result.totalDocs).toBe(result.docs.length)
+
+  return result.docs.map(({ title }) => title)
+}
+
+// A negated operator on a field stored as many rows matches when no row matches, like MongoDB
+// arrays. Matching when any one row differs would return almost every document.
+describe('Negated operators on fields with many rows', () => {
+  beforeAll(async () => {
+    ;({ payload } = await initPayloadInt(dirname))
+  })
+
+  afterAll(async () => {
+    await payload.destroy()
+  })
+
+  afterEach(async () => {
+    for (const { id, collection } of createdIDs.splice(0).reverse()) {
+      await payload.delete({ id, collection, overrideAccess: true })
+    }
+  })
+
+  it.each([
+    { operator: 'not_equals', value: 'matching' },
+    { operator: 'not_in', value: ['matching'] },
+    { operator: 'not_like', value: 'matching' },
+  ])('should match no array rows with $operator', async ({ operator, value }) => {
+    const posts = await createPosts((rows) => ({ arrayWithIDs: rows.map((text) => ({ text })) }))
+
+    await expect(
+      findTitles({ posts, where: { 'arrayWithIDs.text': { [operator]: value } } }),
+    ).resolves.toEqual(['B', 'C'])
+  })
+
+  it('should match no localized array rows', async () => {
+    const posts = await createPosts((rows) => ({
+      arrayWithIDsLocalized: rows.map((text) => ({ text })),
+    }))
+
+    await expect(
+      findTitles({ posts, where: { 'arrayWithIDsLocalized.text': { not_in: ['matching'] } } }),
+    ).resolves.toEqual(['B', 'C'])
+  })
+
+  it('should match no block rows', async () => {
+    const posts = await createPosts((rows) => ({
+      blocksWithIDs: rows.map((text) => ({ blockType: 'block-first' as const, text })),
+    }))
+
+    await expect(
+      findTitles({ posts, where: { 'blocksWithIDs.text': { not_equals: 'matching' } } }),
+    ).resolves.toEqual(['B', 'C'])
+  })
+
+  it.each([
+    { operator: 'not_equals', value: 1 },
+    { operator: 'not_in', value: [1] },
+  ])('should match no hasMany number values with $operator', async ({ operator, value }) => {
+    const posts = await createPosts((rows) => ({
+      numbersHasMany: rows.map((row) => (row === 'matching' ? 1 : 2)),
+    }))
+
+    await expect(
+      findTitles({ posts, where: { numbersHasMany: { [operator]: value } } }),
+    ).resolves.toEqual(['B', 'C'])
+  })
+
+  it.each(['not_equals', 'not_in'])(
+    'should match no hasMany relationship values with %s',
+    async (operator) => {
+      const categories = await createCategories()
+      const posts = await createPosts((rows) => ({
+        categories: rows.map((row) => categories[row]),
+      }))
+
+      await expect(
+        findTitles({
+          posts,
+          where: {
+            categories: {
+              [operator]: operator === 'not_in' ? [categories.matching] : categories.matching,
+            },
+          },
+        }),
+      ).resolves.toEqual(['B', 'C'])
+    },
+  )
+
+  it('should match no polymorphic hasMany relationship values', async () => {
+    const categories = await createCategories()
+    const posts = await createPosts((rows) => ({
+      polymorphicRelations: rows.map((row) => ({
+        relationTo: 'categories' as const,
+        value: categories[row],
+      })),
+    }))
+
+    await expect(
+      findTitles({
+        posts,
+        where: { 'polymorphicRelations.value': { not_in: [categories.matching] } },
+      }),
+    ).resolves.toEqual(['B', 'C'])
+  })
+
+  it('should compare a negated operator independently of a positive one on the same array', async () => {
+    const posts = await createPosts((rows) => ({ arrayWithIDs: rows.map((text) => ({ text })) }))
+
+    await expect(
+      findTitles({
+        posts,
+        where: {
+          and: [
+            { 'arrayWithIDs.text': { equals: 'other' } },
+            { 'arrayWithIDs.text': { not_equals: 'matching' } },
+          ],
+        },
+      }),
+    ).resolves.toEqual(['B'])
+  })
+
+  it('should keep matching any row with a value for not_equals null', async () => {
+    const posts = await createPosts((rows) => ({ arrayWithIDs: rows.map((text) => ({ text })) }))
+
+    await expect(
+      findTitles({ posts, where: { 'arrayWithIDs.text': { not_equals: null } } }),
+    ).resolves.toEqual(['A', 'B'])
+  })
+
+  it('should keep matching any related document through a hasMany relationship', async () => {
+    const categories = await createCategories()
+    const posts = await createPosts((rows) => ({
+      categories: rows.map((row) => categories[row]),
+    }))
+
+    // A dot-notation query into related documents matches when any one of them matches.
+    await expect(
+      findTitles({ posts, where: { 'categories.title': { not_equals: 'matching' } } }),
+    ).resolves.toEqual(expect.arrayContaining(['A', 'B']))
+  })
+})
