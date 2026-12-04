@@ -467,6 +467,14 @@ export type LexicalEditorViewMap<
 export type LexicalEditorArgs = {
   admin?: LexicalFieldAdminProps
   features?: FeaturesInput
+  /**
+   * Names the generated type for this editor's nodes, instead of a content hash like
+   * `LexicalNodes_AC598A10`. The name doesn't change when the editor or the rest of the config
+   * changes. Editors can share a name if they generate the same type.
+   *
+   * @see https://payloadcms.com/docs/rich-text/overview#naming-the-generated-type
+   */
+  interfaceName?: string
   lexical?: LexicalEditorConfig
   /**
    * A path to a LexicalEditorViewMap, which can be used to render the editor in different ways.

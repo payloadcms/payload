@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_79C13C71".
+ * via the `definition` "LexicalNodes_E04E5C7A".
  */
-export type LexicalNodes_79C13C71 =
+export type LexicalNodes_E04E5C7A =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_79C13C71>
+  | SerializedParagraphNode<LexicalNodes_E04E5C7A>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_79C13C71>
+  | SerializedHeadingNode<LexicalNodes_E04E5C7A>
   | {
       type: 'upload';
       /**
@@ -80,11 +80,11 @@ export type LexicalNodes_79C13C71 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_79C13C71>
-  | SerializedListNode<LexicalNodes_79C13C71>
-  | SerializedListItemNode<LexicalNodes_79C13C71>
-  | SerializedAutoLinkNode<LexicalNodes_79C13C71, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_79C13C71, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_E04E5C7A>
+  | SerializedListNode<LexicalNodes_E04E5C7A>
+  | SerializedListItemNode<LexicalNodes_E04E5C7A>
+  | SerializedAutoLinkNode<LexicalNodes_E04E5C7A, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_E04E5C7A, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'write-input'
       | 'noTimeStamps'
@@ -697,7 +697,7 @@ export interface DefaultValue {
 export interface RelationA {
   id: string;
   title?: string | null;
-  richText?: LexicalRichText<LexicalNodes_79C13C71> | null;
+  richText?: LexicalRichText<LexicalNodes_E04E5C7A> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -717,7 +717,7 @@ export interface RelationB {
   id: string;
   title?: string | null;
   relationship?: (string | null) | RelationA;
-  richText?: LexicalRichText<LexicalNodes_79C13C71> | null;
+  richText?: LexicalRichText<LexicalNodes_E04E5C7A> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
