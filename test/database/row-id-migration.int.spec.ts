@@ -1,27 +1,33 @@
 import type { PostgresAdapter } from '@payloadcms/db-postgres'
 import type {
   DrizzleAdapter,
-  Migration,
   migrateSQLRowIDs,
+  Migration,
   PostgresDB,
   SQLiteDB,
 } from '@payloadcms/drizzle'
 import type { SQL, SQLWrapper } from 'drizzle-orm'
 import type { Payload } from 'payload'
 
-import type { RowIDMigrationPlan } from '../../packages/drizzle/src/migrations/rowIDs/types.js'
-
+/* eslint-disable payload/no-relative-monorepo-imports -- Exercise internal migration planning and drift checks without adding public exports. */
 import { sql } from 'drizzle-orm'
 import { integer, PgDialect, pgSchema, pgTable, serial, varchar } from 'drizzle-orm/pg-core'
-import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dynamicImport } from 'payload'
 import { expect } from 'vitest'
 
-import { buildRowIDMigration } from '../../packages/drizzle/src/migrations/rowIDs/buildMigration.js'
+import type {
+  RowIDMigrationPlan,
+  RowIDSnapshot,
+} from '../../packages/drizzle/src/migrations/rowIDs/types.js'
+
 import { assertRowIDsCanBePushed } from '../../packages/drizzle/src/migrations/rowIDs/assertCanPush.js'
+import { buildRowIDMigration } from '../../packages/drizzle/src/migrations/rowIDs/buildMigration.js'
+/* eslint-enable payload/no-relative-monorepo-imports */
 import { test } from '../__helpers/int/vitest.js'
+import { rowIDMigrationAuditTable } from './row-id-migration/shared.js'
 import { rowIDStorageSlug, writeInputSlug } from './shared.js'
 
 const fixtureDirectory = fileURLToPath(new URL('./row-id-migration/migrations/', import.meta.url))
@@ -29,7 +35,7 @@ const fixtureDirectory = fileURLToPath(new URL('./row-id-migration/migrations/',
 test.suite(
   'SQL row ID migration',
   {
-    config: './config.ts',
+    config: './row-id-migration/config.ts',
     db: (adapter) =>
       adapter.startsWith('postgres') ||
       adapter.startsWith('sqlite') ||
@@ -180,10 +186,12 @@ test.suite(
           const keys = await query({ statement: sql`SELECT id, _uuid FROM ${nestedItems}` })
 
           if (adapter.idType === 'uuid' || adapter.idType === 'uuidv7') {
+            // eslint-disable-next-line @vitest/no-conditional-expect -- The expected storage key format depends on the selected adapter's ID type.
             expect(keys[0].id).toMatch(
               adapter.idType === 'uuidv7' ? /^[\da-f-]{14}7[\da-f-]+$/ : /^[\da-f-]{36}$/,
             )
           } else {
+            // eslint-disable-next-line @vitest/no-conditional-expect -- Numeric storage keys use a sequence instead of UUIDs.
             expect(Number(keys[0].id)).toBeGreaterThan(0)
           }
           await migrate({ db: adapter.drizzle, plan })
@@ -196,11 +204,86 @@ test.suite(
 
           expect(Number(inserted[0].id)).toBe(28)
           if (adapter.name === 'sqlite') {
+            // eslint-disable-next-line @vitest/no-conditional-expect -- Foreign-key PRAGMAs are only available in SQLite.
             expect(await query({ statement: sql`PRAGMA foreign_key_check` })).toEqual([])
+            // eslint-disable-next-line @vitest/no-conditional-expect -- Foreign-key PRAGMAs are only available in SQLite.
             expect(await query({ statement: sql`PRAGMA foreign_keys` })).toEqual([
               { foreign_keys: 1 },
             ])
           }
+        },
+      })
+    })
+
+    test('should preserve external references when refusing a row ID migration', async ({
+      payload,
+    }) => {
+      await withV3Database({
+        payload,
+        referenceTable: 'drift',
+        run: async ({ adapter, plan, query, table, upgrade }) => {
+          const documentID =
+            adapter.idType === 'uuid' || adapter.idType === 'uuidv7'
+              ? '019b3534-0000-7000-8000-000000000001'
+              : 1
+          const rows = table({ name: 'row_id_storage_items' })
+          const audit = table({ name: rowIDMigrationAuditTable })
+
+          expect(plan.tables.some(({ name }) => name === rowIDMigrationAuditTable)).toBe(false)
+          await query({
+            statement: sql`INSERT INTO ${table({ name: 'row_id_storage' })} (id) VALUES (${documentID})`,
+          })
+          await query({
+            statement: sql`INSERT INTO ${rows} (_order, _parent_id, id, label) VALUES (1, ${documentID}, 'public-id', 'Original')`,
+          })
+          await query({ statement: sql`INSERT INTO ${audit} (id, row_id) VALUES (7, 'public-id')` })
+
+          const migration = upgrade()
+
+          await expect(migration).rejects.toThrow(
+            `SQL row ID migration detected schema drift: table "${adapter.name === 'postgres' ? `${adapter.schemaName || 'public'}.` : ''}${rowIDMigrationAuditTable}" references`,
+          )
+          await expect(migration).rejects.toThrow(
+            'https://payloadcms.com/docs/database/migrations#custom-database-schema',
+          )
+          expect(await query({ statement: sql`SELECT id, row_id FROM ${audit}` })).toEqual([
+            { id: 7, row_id: 'public-id' },
+          ])
+          expect(await query({ statement: sql`SELECT id, label FROM ${rows}` })).toEqual([
+            { id: 'public-id', label: 'Original' },
+          ])
+        },
+      })
+    })
+
+    test('should preserve hook-defined references included in the previous snapshot', async ({
+      payload,
+    }) => {
+      await withV3Database({
+        payload,
+        referenceTable: 'snapshot',
+        run: async ({ adapter, plan, query, table, upgrade }) => {
+          const documentID =
+            adapter.idType === 'uuid' || adapter.idType === 'uuidv7'
+              ? '019b3534-0000-7000-8000-000000000001'
+              : 1
+          const rows = table({ name: 'row_id_storage_items' })
+          const audit = table({ name: rowIDMigrationAuditTable })
+
+          expect(plan.tables.some(({ name }) => name === rowIDMigrationAuditTable)).toBe(true)
+          await query({
+            statement: sql`INSERT INTO ${table({ name: 'row_id_storage' })} (id) VALUES (${documentID})`,
+          })
+          await query({
+            statement: sql`INSERT INTO ${rows} (_order, _parent_id, id, label) VALUES (1, ${documentID}, 'public-id', 'Original')`,
+          })
+          await query({ statement: sql`INSERT INTO ${audit} (id, row_id) VALUES (7, 'public-id')` })
+          await upgrade()
+          expect(
+            await query({
+              statement: sql`SELECT audit.id, rows._uuid FROM ${audit} AS audit JOIN ${rows} AS rows ON audit.row_id = rows.id`,
+            }),
+          ).toEqual([{ id: 7, _uuid: 'public-id' }])
         },
       })
     })
@@ -379,14 +462,16 @@ test.suite(
 )
 
 async function withV3Database({
+  referenceTable,
   payload,
   run,
 }: {
   payload: Payload
+  referenceTable?: 'drift' | 'snapshot'
   run: (fixture: {
     adapter: DrizzleAdapter
-    plan: RowIDMigrationPlan
     migrate: typeof migrateSQLRowIDs
+    plan: RowIDMigrationPlan
     query: (args: { statement: SQL }) => Promise<Record<string, unknown>[]>
     table: (args: { name: string }) => SQLWrapper
     upgrade: () => Promise<void>
@@ -437,7 +522,26 @@ async function withV3Database({
     })
     const before = JSON.parse(
       readFileSync(path.join(baselineDirectory, baselineName.replace('.ts', '.json')), 'utf8'),
-    )
+    ) as RowIDSnapshot
+    if (referenceTable) {
+      const auditKey =
+        adapter.name === 'postgres'
+          ? `${adapter.schemaName || 'public'}.${rowIDMigrationAuditTable}`
+          : rowIDMigrationAuditTable
+      const withAudit = structuredClone(before)
+      const audit = structuredClone(snapshot.tables[auditKey])
+      const rows = Object.values(before.tables).find(({ name }) => name === 'row_id_storage_items')!
+
+      audit.columns.row_id.type = rows.columns.id.type
+      withAudit.tables[auditKey] = audit
+      for (const statement of await generateMigration(before, withAudit)) {
+        await query({ statement: sql.raw(statement) })
+      }
+      // Drift leaves the live reference out of the source snapshot on purpose.
+      if (referenceTable === 'snapshot') {
+        before.tables[auditKey] = audit
+      }
+    }
     const { plan, snapshot: convertedSnapshot } = await buildRowIDMigration({
       adapter,
       before,
@@ -445,11 +549,13 @@ async function withV3Database({
       generateMigration,
     })
 
-    if (!plan) throw new Error('Expected a v3 row ID conversion plan')
+    if (!plan) {
+      throw new Error('Expected a v3 row ID conversion plan')
+    }
     const { migrateSQLRowIDs } = await import(`${adapter.packageName}/migration-utils`)
-    copyFileSync(
-      path.join(baselineDirectory, baselineName.replace('.ts', '.json')),
+    writeFileSync(
       path.join(migrationDir, baselineName.replace('.ts', '.json')),
+      JSON.stringify(before),
     )
     adapter.migrationDir = migrationDir
     const created = await adapter.createMigration({
@@ -459,7 +565,9 @@ async function withV3Database({
       shouldPrompt: false,
     })
 
-    if (!created.created) throw new Error('Expected a predefined row ID migration')
+    if (!created.created) {
+      throw new Error('Expected a predefined row ID migration')
+    }
     const generated = await dynamicImport<Migration>(created.path)
     const generatedSnapshot = JSON.parse(readFileSync(created.path.replace('.ts', '.json'), 'utf8'))
     const generatedCode = readFileSync(created.path, 'utf8')
@@ -486,7 +594,9 @@ async function withV3Database({
       if ('createExtensions' in adapter && typeof adapter.createExtensions === 'function') {
         await adapter.createExtensions()
       }
-      for (const statement of restoreStatements) await query({ statement: sql.raw(statement) })
+      for (const statement of restoreStatements) {
+        await query({ statement: sql.raw(statement) })
+      }
     } finally {
       rmSync(migrationDir, { force: true, recursive: true })
     }

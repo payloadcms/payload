@@ -124,6 +124,8 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
     }
   }
 
+  await assertNoExternalReferences({ db, plan })
+
   // Snapshot-based rebuilds must not silently discard database objects that
   // were installed outside the Payload schema/migration snapshot.
   for (const table of plan.tables) {
@@ -271,4 +273,82 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
     }
   }
   return statements
+}
+
+async function assertNoExternalReferences({
+  db,
+  plan,
+}: {
+  db: MigrationDatabase
+  plan: RowIDMigrationPlan
+}) {
+  const fail = ({ source, target }: { source: string; target: string }): never => {
+    throw new Error(
+      `SQL row ID migration detected schema drift: table "${source}" references "${target}" but is outside the migration plan. ` +
+        'No tables have been rebuilt. Define custom tables and foreign keys through beforeSchemaInit or afterSchemaInit and keep the previous migration snapshot consistent with the database, or write a custom migration to preserve these references. ' +
+        'See https://payloadcms.com/docs/database/migrations#custom-database-schema',
+    )
+  }
+
+  if (plan.dialect === 'postgresql') {
+    const result = await db.execute(sql`
+      SELECT source_namespace.nspname AS source_schema, source.relname AS source_name,
+        target_namespace.nspname AS target_schema, target.relname AS target_name
+      FROM pg_constraint constraint_definition
+      JOIN pg_class source ON source.oid = constraint_definition.conrelid
+      JOIN pg_namespace source_namespace ON source_namespace.oid = source.relnamespace
+      JOIN pg_class target ON target.oid = constraint_definition.confrelid
+      JOIN pg_namespace target_namespace ON target_namespace.oid = target.relnamespace
+      WHERE constraint_definition.contype = 'f' AND (${sql.join(
+        plan.tables.map(
+          (table) =>
+            sql`(target_namespace.nspname = ${table.schema || 'public'} AND target.relname = ${table.name})`,
+        ),
+        sql` OR `,
+      )})
+    `)
+    const references = (Array.isArray(result) ? result : result.rows) as {
+      source_name: string
+      source_schema: string
+      target_name: string
+      target_schema: string
+    }[]
+
+    for (const reference of references) {
+      if (
+        !plan.tables.some(
+          (table) =>
+            (table.schema || 'public') === reference.source_schema &&
+            table.name === reference.source_name,
+        )
+      ) {
+        fail({
+          source: `${reference.source_schema}.${reference.source_name}`,
+          target: `${reference.target_schema}.${reference.target_name}`,
+        })
+      }
+    }
+  }
+
+  if (plan.dialect === 'sqlite') {
+    const rebuiltTables = new Set(plan.tables.map(({ name }) => name.toLowerCase()))
+    const tables = await db.all(sql`SELECT name FROM sqlite_master WHERE type = 'table'`)
+
+    for (const table of tables) {
+      const name = table.name as string
+
+      if (rebuiltTables.has(name.toLowerCase())) {
+        continue
+      }
+      const references = await db.all(sql`PRAGMA foreign_key_list(${sql.identifier(name)})`)
+
+      for (const reference of references) {
+        const target = reference.table as string
+
+        if (rebuiltTables.has(target.toLowerCase())) {
+          fail({ source: name, target })
+        }
+      }
+    }
+  }
 }
