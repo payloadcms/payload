@@ -787,6 +787,9 @@ jobs:
           - template: blank-tanstack
             database: mongodb
 
+          # Local D1 and R2 through wrangler, no database service
+          - template: with-cloudflare-d1-tanstack
+
           - template: website
             database: mongodb
 
