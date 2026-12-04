@@ -71,6 +71,7 @@ export interface Config {
     noTimeStamps: NoTimeStamp;
     categories: Category;
     simple: Simple;
+    'draft-with-array': DraftWithArray;
     'simple-localized': SimpleLocalized;
     'categories-custom-id': CategoriesCustomId;
     posts: Post;
@@ -110,6 +111,7 @@ export interface Config {
     noTimeStamps: NoTimeStampsSelect<false> | NoTimeStampsSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     simple: SimpleSelect<false> | SimpleSelect<true>;
+    'draft-with-array': DraftWithArraySelect<false> | DraftWithArraySelect<true>;
     'simple-localized': SimpleLocalizedSelect<false> | SimpleLocalizedSelect<true>;
     'categories-custom-id': CategoriesCustomIdSelect<false> | CategoriesCustomIdSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
@@ -313,6 +315,13 @@ export interface Post {
   publishDate?: string | null;
   blocks?:
     | {
+        virtualBlocks?:
+          | {
+              id?: string | null;
+              blockName?: string | null;
+              blockType: 'virtual-block';
+            }[]
+          | null;
         nested?:
           | {
               nested?: unknown[] | null;
@@ -388,6 +397,42 @@ export interface Post {
  */
 export interface CategoriesCustomId {
   id: number;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "draft-with-array".
+ */
+export interface DraftWithArray {
+  id: string;
+  items?:
+    | {
+        text1?: string | null;
+        text2?: string | null;
+        text3?: string | null;
+        text4?: string | null;
+        text5?: string | null;
+        text6?: string | null;
+        text7?: string | null;
+        text8?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  itemsWithDefaults?:
+    | {
+        text1?: string | null;
+        text2?: string | null;
+        text3?: string | null;
+        text4?: string | null;
+        text5?: string | null;
+        text6?: string | null;
+        text7?: string | null;
+        text8?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -824,6 +869,7 @@ export interface User {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -858,6 +904,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'simple';
         value: string | Simple;
+      } | null)
+    | ({
+        relationTo: 'draft-with-array';
+        value: string | DraftWithArray;
       } | null)
     | ({
         relationTo: 'simple-localized';
@@ -1070,6 +1120,41 @@ export interface SimpleSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "draft-with-array_select".
+ */
+export interface DraftWithArraySelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        text1?: T;
+        text2?: T;
+        text3?: T;
+        text4?: T;
+        text5?: T;
+        text6?: T;
+        text7?: T;
+        text8?: T;
+        id?: T;
+      };
+  itemsWithDefaults?:
+    | T
+    | {
+        text1?: T;
+        text2?: T;
+        text3?: T;
+        text4?: T;
+        text5?: T;
+        text6?: T;
+        text7?: T;
+        text8?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "simple-localized_select".
  */
 export interface SimpleLocalizedSelect<T extends boolean = true> {
@@ -1117,6 +1202,16 @@ export interface PostsSelect<T extends boolean = true> {
         'block-third'?:
           | T
           | {
+              virtualBlocks?:
+                | T
+                | {
+                    'virtual-block'?:
+                      | T
+                      | {
+                          id?: T;
+                          blockName?: T;
+                        };
+                  };
               nested?:
                 | T
                 | {
@@ -1556,6 +1651,7 @@ export interface UsersSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:

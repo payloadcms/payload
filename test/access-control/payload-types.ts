@@ -256,6 +256,7 @@ export interface AuthCollectionAuthOperations {
  */
 export interface Titleblock {
   title?: string | null;
+  privateTitle?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'titleblock';
@@ -362,12 +363,40 @@ export interface RelationRestricted {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "unrestricted".
+ */
+export interface Unrestricted {
+  id: string;
+  name?: string | null;
+  hiddenName?: string | null;
+  restrictedName?: string | null;
+  reference?: (string | null) | PostReference;
+  info?: {
+    title?: string | null;
+    description?: string | null;
+  };
+  userRestrictedDocs?: (string | UserRestrictedCollection)[] | null;
+  userRestrictedDoc?: (string | null) | UserRestrictedCollection;
+  fullyRestrictedDocs?: (string | FullyRestricted)[] | null;
+  restrictedUserDocs?: (string | CanCreateNotUpdateCollection)[] | null;
+  restrictedRelatedItems?: {
+    docs?: (string | FullyRestricted)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  createNotUpdateDocs?: (string | CanCreateNotUpdateCollection)[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "post-references".
  */
 export interface PostReference {
   id: string;
   post?: (string | Post)[] | null;
   singlePost?: (string | null) | Post;
+  postTitle?: string | null;
   joinedPosts?: {
     docs?: (string | Post)[];
     hasNextPage?: boolean;
@@ -399,33 +428,7 @@ export interface PostReference {
   };
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "unrestricted".
- */
-export interface Unrestricted {
-  id: string;
-  name?: string | null;
-  hiddenName?: string | null;
-  restrictedName?: string | null;
-  reference?: (string | null) | PostReference;
-  info?: {
-    title?: string | null;
-    description?: string | null;
-  };
-  userRestrictedDocs?: (string | UserRestrictedCollection)[] | null;
-  userRestrictedDoc?: (string | null) | UserRestrictedCollection;
-  fullyRestrictedDocs?: (string | FullyRestricted)[] | null;
-  restrictedUserDocs?: (string | CanCreateNotUpdateCollection)[] | null;
-  restrictedRelatedItems?: {
-    docs?: (string | FullyRestricted)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  createNotUpdateDocs?: (string | CanCreateNotUpdateCollection)[] | null;
-  updatedAt: string;
-  createdAt: string;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -607,13 +610,22 @@ export interface BlocksFieldAccess {
     | null;
   title: string;
   editableBlocks?:
-    | {
-        title?: string | null;
-        content?: string | null;
-        id?: string | null;
-        blockName?: string | null;
-        blockType: 'testBlock';
-      }[]
+    | (
+        | {
+            title?: string | null;
+            content?: string | null;
+            privateTitle?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testBlock';
+          }
+        | {
+            title?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'restrictedBlock';
+          }
+      )[]
     | null;
   readOnlyBlocks?:
     | {
@@ -1425,12 +1437,14 @@ export interface PostsSelect<T extends boolean = true> {
 export interface PostReferencesSelect<T extends boolean = true> {
   post?: T;
   singlePost?: T;
+  postTitle?: T;
   joinedPosts?: T;
   joinedPostsMany?: T;
   polymorphicJoinedPosts?: T;
   joinedPostsPolymorphicOn?: T;
   updatedAt?: T;
   createdAt?: T;
+  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1644,6 +1658,14 @@ export interface BlocksFieldAccessSelect<T extends boolean = true> {
           | {
               title?: T;
               content?: T;
+              privateTitle?: T;
+              id?: T;
+              blockName?: T;
+            };
+        restrictedBlock?:
+          | T
+          | {
+              title?: T;
               id?: T;
               blockName?: T;
             };

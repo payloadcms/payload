@@ -1,15 +1,15 @@
 import type { Payload } from 'payload'
 
 import path from 'path'
-import { AuthenticationError } from 'payload'
+import { AuthenticationError, reload } from 'payload'
 import { fileURLToPath } from 'url'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 
-import { devUser, regularUser } from '../credentials.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
 import { isMongoose } from '../__helpers/shared/isMongoose.js'
+import { devUser, regularUser } from '../credentials.js'
 import { afterOperationSlug } from './collections/AfterOperation/index.js'
 import {
   beforeOperationSlug,
@@ -28,7 +28,7 @@ import {
 import { relationsSlug } from './collections/Relations/index.js'
 import { transformSlug } from './collections/Transform/index.js'
 import { hooksUsersSlug } from './collections/Users/index.js'
-import { HooksConfig } from './config.js'
+import { afterHotReloadPayloads, afterInitPayloads, HooksConfig } from './config.js'
 import { dataHooksGlobalSlug } from './globals/Data/index.js'
 import { afterReadSlug, beforeValidateSlug, overrideAccessSlug } from './shared.js'
 
@@ -714,6 +714,20 @@ describe('Hooks', () => {
       const body = await response.json()
       expect(response.status).toEqual(418)
       expect(body).toEqual({ errors: [{ message: "I'm a teapot" }] })
+    })
+  })
+
+  describe('config level after init hook', () => {
+    it('should run with the initialized Payload instance', () => {
+      expect(afterInitPayloads).toContain(payload)
+    })
+  })
+
+  describe('config level after hot reload hook', () => {
+    it('should run with the reloaded Payload instance', async () => {
+      await reload(payload.config, payload, true)
+
+      expect(afterHotReloadPayloads).toContain(payload)
     })
   })
 

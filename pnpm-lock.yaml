@@ -343,11 +343,11 @@ importers:
   packages/db-mongodb:
     dependencies:
       mongoose:
-        specifier: 8.24.7
-        version: 8.24.7(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
+        specifier: 8.24.10
+        version: 8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
       mongoose-paginate-v2:
         specifier: 1.9.4
-        version: 1.9.4(mongoose@8.24.7(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2))
+        version: 1.9.4(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2))
       prompts:
         specifier: 2.4.2
         version: 2.4.2
@@ -875,9 +875,6 @@ importers:
       ajv:
         specifier: 8.18.0
         version: 8.18.0
-      bson-objectid:
-        specifier: 2.0.4
-        version: 2.0.4
       busboy:
         specifier: ^1.6.0
         version: 1.6.0
@@ -1424,9 +1421,6 @@ importers:
       acorn:
         specifier: 8.16.0
         version: 8.16.0
-      bson-objectid:
-        specifier: 2.0.4
-        version: 2.0.4
       csstype:
         specifier: 3.1.3
         version: 3.1.3
@@ -1743,9 +1737,6 @@ importers:
       '@swc/helpers':
         specifier: '>=0.5.17'
         version: 0.5.23
-      bson-objectid:
-        specifier: 2.0.4
-        version: 2.0.4
       date-fns:
         specifier: 4.1.0
         version: 4.1.0
@@ -2362,7 +2353,7 @@ importers:
         version: link:../packages/eslint-plugin
       '@payloadcms/figma':
         specifier: latest
-        version: 1.0.0-beta.1(@payloadcms/plugin-cloud-storage@packages+plugin-cloud-storage)(@payloadcms/richtext-lexical@packages+richtext-lexical)(@payloadcms/translations@packages+translations)(@payloadcms/ui@packages+ui)(payload@packages+payload)(react@19.2.9)
+        version: 1.0.0-beta.4(@payloadcms/plugin-cloud-storage@packages+plugin-cloud-storage)(@payloadcms/richtext-lexical@packages+richtext-lexical)(@payloadcms/translations@packages+translations)(@payloadcms/ui@packages+ui)(payload@packages+payload)(react@19.2.9)
       '@payloadcms/graphql':
         specifier: workspace:*
         version: link:../packages/graphql
@@ -3832,8 +3823,8 @@ packages:
   '@cloudflare/workers-types@4.20260218.0':
     resolution: {integrity: sha512-E28uJNJb9J9pca3RaxjXm1JxAjp8td9/cudkY+IT8rio71NlshN7NKMe2Cr/6GN+RufbSnp+N3ZKP74xgUaL0A==}
 
-  '@cloudflare/workers-types@5.20260716.1':
-    resolution: {integrity: sha512-LqQPmGAvdpQxzZGAMlDI6fnCsTlr8nRQibWsREaERqD0PucwFl25aXpUskSob70uSY2n6K1sp6Te9xkmzSFgaw==}
+  '@cloudflare/workers-types@5.20261201.1':
+    resolution: {integrity: sha512-L34Vr3QDacBmZY9nVxyqU/dj6XNgl/c+MduZDcxlwE9f4qH7uifcyIfDHmdekn6XFL0VMzpj6Z7QVnuFZ30pug==}
 
   '@corex/deepmerge@4.0.43':
     resolution: {integrity: sha512-N8uEMrMPL0cu/bdboEWpQYb/0i2K5Qn8eCsxzOmxSggJbbQte7ljMRoXm917AbntqTGOzdTu+vP3KOOzoC70HQ==}
@@ -5069,8 +5060,8 @@ packages:
     resolution: {integrity: sha512-vBZP4NlzfOlerQTnba4aqZoMhE/a9HY7HRqoOPaETQcSQuWEIyZMHGfVu6w9wGtGK5fED5qRs2DteVCjOH60sA==}
     engines: {node: '>=14'}
 
-  '@figma/rest-api-spec@0.34.0':
-    resolution: {integrity: sha512-eyKqo1S1e2dzpfF6WGNgMT1XPciUwH6MeZDi3qfrSAp4kqNauHwuGHOMTnZFTydF93FYpdg0T6Hp9lsJu8bDcg==}
+  '@figma/rest-api-spec@0.45.0':
+    resolution: {integrity: sha512-MnovFeiLW49e+oBdvb9t8kRhO0B47ucaroEdRqQT7NkYua0BHlpA49twNuXC7v8mPt2rAxqxP396vDhpoXP9Nw==}
 
   '@floating-ui/core@1.7.5':
     resolution: {integrity: sha512-1Ih4WTWyw0+lKyFMcBHGbb5U5FtuHJuujoyyr5zTaWS5EYMeT6Jb2AuDeftsCsEuchO+mM2ij5+q9crhydzLhQ==}
@@ -6800,15 +6791,15 @@ packages:
     resolution: {integrity: sha512-7FNeNl8NCE7aINx7WXiKQrPYZWC/hvrTsmk6zmxbI7LTXE7hVek/n8AfVgpe2y82zl3w0HvCHN0bVKMBoJcC0w==}
     engines: {node: '>= 10.0.0'}
 
-  '@payloadcms/figma@1.0.0-beta.1':
-    resolution: {integrity: sha512-C2XcRfqqU69V/+Nb4PU08ikRJs9AezERrrcoEPfsPkUSQW6bcAhzu5QgCEnrlNf4Ndire8ScOD2unlAf/Fg1kw==}
+  '@payloadcms/figma@1.0.0-beta.4':
+    resolution: {integrity: sha512-RQR7KS+G2UF0ZLrn+sKuqprJtNj6HF0BiwuG3zeyTZYs+ntV8Cq2AocG0Tk3Aqz77qsHB1xGnvJ040GqXntrJg==}
     hasBin: true
     peerDependencies:
-      '@payloadcms/plugin-cloud-storage': '>=4.0.0-beta.0 <4.0.0-internal'
-      '@payloadcms/richtext-lexical': '>=4.0.0-beta.0 <4.0.0-internal'
-      '@payloadcms/translations': '>=4.0.0-beta.0 <4.0.0-internal'
-      '@payloadcms/ui': '>=4.0.0-beta.0 <4.0.0-internal'
-      payload: '>=4.0.0-beta.0 <4.0.0-internal'
+      '@payloadcms/plugin-cloud-storage': '>=4.0.0-beta.9 <4.0.0-internal'
+      '@payloadcms/richtext-lexical': '>=4.0.0-beta.9 <4.0.0-internal'
+      '@payloadcms/translations': '>=4.0.0-beta.9 <4.0.0-internal'
+      '@payloadcms/ui': '>=4.0.0-beta.9 <4.0.0-internal'
+      payload: '>=4.0.0-beta.9 <4.0.0-internal'
       react: 19.2.9
     peerDependenciesMeta:
       '@payloadcms/plugin-cloud-storage':
@@ -7584,11 +7575,13 @@ packages:
   '@sentry/cli@2.39.1':
     resolution: {integrity: sha512-JIb3e9vh0+OmQ0KxmexMXg9oZsR/G7HMwxt5BUIKAXZ9m17Xll4ETXTRnRUBT3sf7EpNGAmlQk1xEmVN9pYZYQ==}
     engines: {node: '>= 10'}
+    deprecated: Use the sentry package instead.
     hasBin: true
 
   '@sentry/cli@2.58.6':
     resolution: {integrity: sha512-baBcNPLLfUi9WuL+Tpri9BFaAdvugZIKelC5X0tt0Zdy+K0K+PCVSrnNmwMWU/HyaF/SEv6b6UHnXIdqanBlcg==}
     engines: {node: '>= 10'}
+    deprecated: Use the sentry package instead.
     hasBin: true
 
   '@sentry/core@7.120.4':
@@ -8230,6 +8223,9 @@ packages:
 
   '@ts-morph/common@0.22.0':
     resolution: {integrity: sha512-HqNBuV/oIlMKdkLshXd1zKBqNQCsuPEsgQOkfFQ/eUKjRlwndXW1AjN9LVkBEIukm00gGXSRmfkl0Wv5VXLnlw==}
+
+  '@ts-morph/common@0.28.1':
+    resolution: {integrity: sha512-W74iWf7ILp1ZKNYXY5qbddNaml7e9Sedv5lvU1V8lftlitkc9Pq1A+jlH23ltDgWYeZFFEqGCD1Ies9hqu3O+g==}
 
   '@tsconfig/node18@1.0.3':
     resolution: {integrity: sha512-RbwvSJQsuN9TB04AQbGULYfOGE/RnSFk/FLQ5b0NmDf5Kx2q/lABZbHQPKCO1vZ6Fiwkplu+yb9pGdLy1iGseQ==}
@@ -9398,9 +9394,6 @@ packages:
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
     hasBin: true
 
-  bson-objectid@2.0.4:
-    resolution: {integrity: sha512-vgnKAUzcDoa+AeyYwXCoHyF2q6u/8H46dxu5JN+4/TZeq/Dlinn0K6GvxsCLb3LHUJl0m/TLiEK31kUwtgocMQ==}
-
   bson@6.10.4:
     resolution: {integrity: sha512-WIsKqkSC0ABoBJuT1LEX+2HEvNmNKKgnTAyd0fL8qzK4SH2i9NXg+t08YtdZp/V9IZ33cxe3iV4yM0qg8lMQng==}
     engines: {node: '>=16.20.1'}
@@ -9609,6 +9602,9 @@ packages:
 
   code-block-writer@12.0.0:
     resolution: {integrity: sha512-q4dMFMlXtKR3XNBHyMHt/3pwYNA69EDk00lloMOaaUMKPUXBw6lpXtbu3MMVG6/uOihGnRDOlkyqsONEUj60+w==}
+
+  code-block-writer@13.0.3:
+    resolution: {integrity: sha512-Oofo0pq3IKnsFtuHqSF7TqBfr71aeyZDVJ0HpmqB7FBM2qEigL0iPONSCZSO9pE9dZTAxANe5XHG9Uy0YMv8cg==}
 
   color-convert@1.9.3:
     resolution: {integrity: sha512-QfAUtd+vFdAtFQcC8CCyYt1fYWxSqAiK2cSD6zDB8N3cpsEBAvRxp9zOGg6G/SHHJYAT88/az/IuDGALsNVbGg==}
@@ -11860,9 +11856,6 @@ packages:
   jose@5.10.0:
     resolution: {integrity: sha512-s+3Al/p9g32Iq+oqXxkW//7jk2Vig6FF1CFqzVXoTUXt2qz89YWbL+OwS17NFYEvxC35n0FKeGO2LGYSxeM2Gg==}
 
-  jose@6.0.12:
-    resolution: {integrity: sha512-T8xypXs8CpmiIi78k0E+Lk7T2zlK4zDyg+o1CZ4AkOHgDg98ogdP2BeZ61lTFKFyoEwJ9RgAgN+SdM3iPgNonQ==}
-
   jose@6.2.3:
     resolution: {integrity: sha512-YYVDInQKFJfR/xa3ojUTl8c2KoTwiL1R5Wg9YCydwH0x0B9grbzlg5HC7mMjCtUJjbQ/YnGEZIhI5tCgfTb4Hw==}
 
@@ -12577,8 +12570,8 @@ packages:
     resolution: {integrity: sha512-c0bzt7ElI1CwWiyFSgg9bfhlFcblAoPwr+gmDcLCryClyKaeixWhP9KDGnr13kRPE8KPAuUN3ZZ3jSDxSPvoTg==}
     engines: {node: '>=16.20.1'}
 
-  mongoose@8.24.7:
-    resolution: {integrity: sha512-+hrEOLpLGPgOt7S/UrcBAKZ4gvB6+5qf16jspWH5xQ8WtQu9lRTzcqy04ZNQrlIox4Pl6Nh2RzlNDPSOFw9rng==}
+  mongoose@8.24.10:
+    resolution: {integrity: sha512-mvIBeudAZjSXteYMl66KA/2SJoTPAYqkkFLiZK5mzrquNDbDwmtvnK9azSRXKz0TWcCcc5ATG6WiOU0qsp2xNw==}
     engines: {node: '>=16.20.1'}
 
   mpath@0.8.4:
@@ -14647,6 +14640,9 @@ packages:
   ts-morph@21.0.1:
     resolution: {integrity: sha512-dbDtVdEAncKctzrVZ+Nr7kHpHkv+0JDJb2MjjpBaj8bFeCkePU9rHfMklmhuLFnpeq/EJZk2IhStY6NzqgjOkg==}
 
+  ts-morph@27.0.2:
+    resolution: {integrity: sha512-fhUhgeljcrdZ+9DZND1De1029PrE+cMkIP7ooqkLRTrRLTqcki2AstsyJm0vRNbTbVCNJ0idGlbBrfqc7/nA8w==}
+
   ts-pattern@5.9.0:
     resolution: {integrity: sha512-6s5V71mX8qBUmlgbrfL33xDUwO0fq48rxAu2LBE11WBeGdpCPOsXksQbZJHvHwhrd3QjUusd3mAOM5Gg0mFBLg==}
 
@@ -14948,11 +14944,6 @@ packages:
 
   util-extend@1.0.3:
     resolution: {integrity: sha512-mLs5zAK+ctllYBj+iAQvlDCwoxU/WDOUaJkcFudeiAX6OajC6BKXJUa9a+tbtkC11dz2Ufb7h0lyvIOVn4LADA==}
-
-  uuid@10.0.0:
-    resolution: {integrity: sha512-8XkAphELsDnEGrDxUOHB3RGvXz6TeuYSGEZBOjtTtPm2lwhGBjLgOzLHB63IUWfBpNucQjND6d3AOudO+H3RWQ==}
-    deprecated: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
-    hasBin: true
 
   uuid@13.0.2:
     resolution: {integrity: sha512-vzi9uRZ926x4XV73S/4qQaTwPXM2JBj6/6lI/byHH1jOpCzb0zDbfytgA9LcN/hzb2l7WQSQnxITOVx5un/wGw==}
@@ -17387,7 +17378,7 @@ snapshots:
 
   '@cloudflare/workers-types@4.20260218.0': {}
 
-  '@cloudflare/workers-types@5.20260716.1': {}
+  '@cloudflare/workers-types@5.20261201.1': {}
 
   '@corex/deepmerge@4.0.43': {}
 
@@ -18303,7 +18294,7 @@ snapshots:
 
   '@fastify/busboy@2.1.1': {}
 
-  '@figma/rest-api-spec@0.34.0': {}
+  '@figma/rest-api-spec@0.45.0': {}
 
   '@floating-ui/core@1.7.5':
     dependencies:
@@ -19978,11 +19969,11 @@ snapshots:
       '@parcel/watcher-win32-x64': 2.6.0
     optional: true
 
-  '@payloadcms/figma@1.0.0-beta.1(@payloadcms/plugin-cloud-storage@packages+plugin-cloud-storage)(@payloadcms/richtext-lexical@packages+richtext-lexical)(@payloadcms/translations@packages+translations)(@payloadcms/ui@packages+ui)(payload@packages+payload)(react@19.2.9)':
+  '@payloadcms/figma@1.0.0-beta.4(@payloadcms/plugin-cloud-storage@packages+plugin-cloud-storage)(@payloadcms/richtext-lexical@packages+richtext-lexical)(@payloadcms/translations@packages+translations)(@payloadcms/ui@packages+ui)(payload@packages+payload)(react@19.2.9)':
     dependencies:
       '@clack/prompts': 0.11.0
-      '@cloudflare/workers-types': 5.20260716.1
-      '@figma/rest-api-spec': 0.34.0
+      '@cloudflare/workers-types': 5.20261201.1
+      '@figma/rest-api-spec': 0.45.0
       '@payloadcms/translations': link:packages/translations
       '@payloadcms/ui': link:packages/ui
       '@sindresorhus/slugify': 3.0.0
@@ -19993,7 +19984,7 @@ snapshots:
       dotenv: 16.4.7
       env-paths: 3.0.0
       figures: 6.1.0
-      jose: 6.0.12
+      jose: 6.2.3
       jsonwebtoken: 9.0.3
       open: 10.2.0
       openapi-fetch: 0.15.0
@@ -20005,8 +19996,7 @@ snapshots:
       skills: 1.4.4
       tar: 7.5.22
       terminal-link: 5.0.0
-      ts-morph: 21.0.1
-      uuid: 10.0.0
+      ts-morph: 27.0.2
     optionalDependencies:
       '@payloadcms/plugin-cloud-storage': link:packages/plugin-cloud-storage
       '@payloadcms/richtext-lexical': link:packages/richtext-lexical
@@ -21645,6 +21635,12 @@ snapshots:
       mkdirp: 3.0.1
       path-browserify: 1.0.1
 
+  '@ts-morph/common@0.28.1':
+    dependencies:
+      minimatch: 10.2.5
+      path-browserify: 1.0.1
+      tinyglobby: 0.2.17
+
   '@tsconfig/node18@1.0.3': {}
 
   '@turbo/darwin-64@2.9.16':
@@ -21829,7 +21825,7 @@ snapshots:
   '@types/mongoose-aggregate-paginate-v2@1.0.12(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)':
     dependencies:
       '@types/node': 22.19.9
-      mongoose: 8.24.7(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
+      mongoose: 8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@mongodb-js/zstd'
@@ -23059,8 +23055,6 @@ snapshots:
       node-releases: 2.0.55
       update-browserslist-db: 1.3.2(browserslist@4.28.9)
 
-  bson-objectid@2.0.4: {}
-
   bson@6.10.4: {}
 
   buffer-crc32@1.0.0: {}
@@ -23307,6 +23301,8 @@ snapshots:
   cluster-key-slot@1.1.2: {}
 
   code-block-writer@12.0.0: {}
+
+  code-block-writer@13.0.3: {}
 
   color-convert@1.9.3:
     dependencies:
@@ -25818,8 +25814,6 @@ snapshots:
 
   jose@5.10.0: {}
 
-  jose@6.0.12: {}
-
   jose@6.2.3: {}
 
   joycon@3.1.1: {}
@@ -26662,14 +26656,14 @@ snapshots:
       '@aws-sdk/credential-providers': 3.1059.0
       socks: 2.8.9
 
-  mongoose-lean-virtuals@1.1.1(mongoose@8.24.7(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)):
+  mongoose-lean-virtuals@1.1.1(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)):
     dependencies:
-      mongoose: 8.24.7(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
+      mongoose: 8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
       mpath: 0.8.4
 
-  mongoose-paginate-v2@1.9.4(mongoose@8.24.7(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)):
+  mongoose-paginate-v2@1.9.4(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)):
     dependencies:
-      mongoose-lean-virtuals: 1.1.1(mongoose@8.24.7(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2))
+      mongoose-lean-virtuals: 1.1.1(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2))
     transitivePeerDependencies:
       - mongoose
 
@@ -26692,7 +26686,7 @@ snapshots:
       - socks
       - supports-color
 
-  mongoose@8.24.7(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2):
+  mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2):
     dependencies:
       bson: 6.10.4
       kareem: 2.6.3
@@ -29171,6 +29165,11 @@ snapshots:
       '@ts-morph/common': 0.22.0
       code-block-writer: 12.0.0
 
+  ts-morph@27.0.2:
+    dependencies:
+      '@ts-morph/common': 0.28.1
+      code-block-writer: 13.0.3
+
   ts-pattern@5.9.0: {}
 
   ts-tqdm@0.8.6: {}
@@ -29473,8 +29472,6 @@ snapshots:
   util-deprecate@1.0.2: {}
 
   util-extend@1.0.3: {}
-
-  uuid@10.0.0: {}
 
   uuid@13.0.2: {}
 
