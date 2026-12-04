@@ -39,6 +39,14 @@ const RestoreAccess: CollectionConfig = {
       type: 'text',
       required: true,
     },
+    {
+      // Set on create only: restoring a version must keep the current value.
+      name: 'createOnly',
+      type: 'text',
+      access: {
+        update: () => false,
+      },
+    },
   ],
   versions: {
     drafts: true,
