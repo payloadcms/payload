@@ -238,25 +238,24 @@ export const sanitizeConfig = async (incomingConfig: Config): Promise<SanitizedC
     for (const block of incomingConfig.blocks) {
       const sanitizedBlock = block
 
-      if (sanitizedBlock._sanitized === true) {
-        continue
+      if (sanitizedBlock._sanitized !== true) {
+        sanitizedBlock._sanitized = true
+
+        sanitizedBlock.fields = sanitizedBlock.fields.concat(baseBlockFields)
+
+        sanitizedBlock.labels = !sanitizedBlock.labels
+          ? formatLabels(sanitizedBlock.slug)
+          : sanitizedBlock.labels
+
+        sanitizedBlock.fields = await sanitizeFields({
+          config: config as unknown as Config,
+          existingFieldNames: new Set(),
+          fields: sanitizedBlock.fields,
+          parentIsLocalized: false,
+          richTextSanitizationPromises,
+          validRelationships,
+        })
       }
-      sanitizedBlock._sanitized = true
-
-      sanitizedBlock.fields = sanitizedBlock.fields.concat(baseBlockFields)
-
-      sanitizedBlock.labels = !sanitizedBlock.labels
-        ? formatLabels(sanitizedBlock.slug)
-        : sanitizedBlock.labels
-
-      sanitizedBlock.fields = await sanitizeFields({
-        config: config as unknown as Config,
-        existingFieldNames: new Set(),
-        fields: sanitizedBlock.fields,
-        parentIsLocalized: false,
-        richTextSanitizationPromises,
-        validRelationships,
-      })
 
       const flattenedSanitizedBlock = flattenBlock({ block })
 

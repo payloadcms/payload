@@ -443,6 +443,34 @@ describe('configToJSONSchema', () => {
     expect(schema?.definitions?.SharedBlock).toStrictEqual(expectedBlockSchema)
   })
 
+  it('should keep a nested block in config.blocks when it is registered after its parent', async () => {
+    const childBlock: Block = {
+      slug: 'child',
+      interfaceName: 'ChildBlock',
+      fields: [{ name: 'value', type: 'text' }],
+    }
+
+    const parentBlock: Block = {
+      slug: 'parent',
+      interfaceName: 'ParentBlock',
+      fields: [{ name: 'children', type: 'blocks', blocks: [childBlock] }],
+    }
+
+    // @ts-expect-error
+    const config: Config = {
+      blocks: [parentBlock, childBlock],
+      collections: [],
+    }
+
+    const sanitizedConfig = await sanitizeConfig(config)
+
+    expect(sanitizedConfig.blocks?.map((block) => block.slug)).toStrictEqual(['parent', 'child'])
+
+    const schema = configToJSONSchema(sanitizedConfig, 'text')
+
+    expect(schema?.properties?.blocks?.required).toStrictEqual(['parent', 'child'])
+  })
+
   it('should allow overriding required to false', async () => {
     // @ts-expect-error
     const config: Config = {
