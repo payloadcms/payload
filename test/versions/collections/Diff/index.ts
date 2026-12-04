@@ -373,6 +373,16 @@ export const Diff: CollectionConfig = {
     {
       name: 'text',
       type: 'text',
+      hooks: {
+        beforeChange: [
+          ({ req, value }) => {
+            if (req.context?.issue19670TrimText && typeof value === 'string') {
+              return value.trim()
+            }
+            return value
+          },
+        ],
+      },
     },
     {
       name: 'textArea',

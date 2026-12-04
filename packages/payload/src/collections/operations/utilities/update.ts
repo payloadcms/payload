@@ -51,10 +51,19 @@ import {
   validateAllLocalesPublicationFlags,
 } from '../../../versions/allLocalesPublicationStatus.js'
 import { buildLocalizedPublishData } from '../../../versions/buildSingleLocalePublishData.js'
+import {
+  hasExplicitPublishRequest,
+  omitDeniedFields,
+  prepareDraftData,
+  resolvePostAccessExplicitPublish,
+} from '../../../versions/drafts/prepareDraftData.js'
 import { resolveLocalizedStatus } from '../../../versions/resolveLocalizedStatus.js'
 import { validateLocalWithLocaleKeyedData } from '../local/validate.js'
 
+export { omitDeniedFields }
+
 export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
+  allowExplicitPublish?: boolean
   autosave: boolean
   collectionConfig: SanitizedCollectionConfig
   config: SanitizedConfig
@@ -95,6 +104,7 @@ export const updateDocument = async <
   TSelect extends SelectFromCollectionSlug<TSlug> = SelectType,
 >({
   id,
+  allowExplicitPublish = true,
   autosave,
   collectionConfig,
   config,
@@ -116,6 +126,7 @@ export const updateDocument = async <
   showHiddenFields,
   unpublishAllLocales: unpublishAllLocalesArg,
 }: SharedUpdateDocumentArgs<TSlug>): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
+  const incomingData = deepCopyObjectSimple(data)
   const nextFileData =
     collectionConfig.upload && shouldManageLocalFiles && !collectionConfig.upload.fileOperations
       ? deepCopyObjectSimple(data)
@@ -141,6 +152,11 @@ export const updateDocument = async <
     publishAllLocales,
     unpublishAllLocales,
   })
+  const requestedExplicitPublish = hasExplicitPublishRequest({
+    data: data as Record<string, unknown>,
+    publishAllLocales: Boolean(publishAllLocalesArg),
+  })
+
   const isSavingDraft =
     Boolean(draftArg && hasDraftsEnabled(collectionConfig)) &&
     data._status !== 'published' &&
@@ -209,6 +225,7 @@ export const updateDocument = async <
   // beforeValidate - Fields
   // /////////////////////////////////////
 
+  const deniedFieldPaths = new Set<string>()
   let statusFieldAccess = false
   const publicationFieldPolicyDoc = buildAllLocalesPublicationHookDoc({
     doc: originalDoc,
@@ -227,6 +244,9 @@ export const updateDocument = async <
     onFieldAccess: ({ accessResult, path }) => {
       if (path === '_status') {
         statusFieldAccess = accessResult
+      }
+      if (!accessResult) {
+        deniedFieldPaths.add(path)
       }
     },
     operation: 'update',
@@ -316,11 +336,13 @@ export const updateDocument = async <
   // /////////////////////////////////////
 
   let statusFieldValue: unknown
+  let processedDataSnapshot: JsonObject | undefined
 
   let result: JsonObject = await beforeChange({
     ...beforeChangeArgs,
     onDataProcessed: (processedData) => {
       statusFieldValue = processedData._status
+      processedDataSnapshot = deepCopyObjectSimple(processedData)
     },
   })
 
@@ -464,6 +486,9 @@ export const updateDocument = async <
       dataToUpdate.hash = hash
       delete dataToUpdate.password
       delete data.password
+      if (processedDataSnapshot) {
+        delete processedDataSnapshot.password
+      }
 
       if (collectionConfig.auth?.useSessions) {
         const currentSid =
@@ -516,14 +541,40 @@ export const updateDocument = async <
     // /////////////////////////////////////
 
     if (collectionConfig.versions) {
+      const isExplicitPublish = resolvePostAccessExplicitPublish({
+        allLocalesPublicationStatus,
+        allowExplicitPublish,
+        deniedPaths: deniedFieldPaths,
+        hasAllLocalesPublishArg: Boolean(publishAllLocalesArg),
+        localizeStatusEnabled: hasLocalizeStatusEnabled(collectionConfig),
+        requestedExplicitPublish,
+        shouldApplyAllLocalesStatusChange,
+        statusFieldAccess,
+        statusFieldValue,
+      })
+
+      const draftData =
+        incomingData && typeof incomingData === 'object'
+          ? prepareDraftData({
+              configBlocks: payload.blocks,
+              deniedPaths: deniedFieldPaths,
+              fields: collectionConfig.fields,
+              incomingData: incomingData as Record<string, unknown>,
+              locale,
+              processedData: processedDataSnapshot ?? data,
+            })
+          : undefined
+
       resultWithLocales = await saveVersion({
         id,
         autosave,
         collection: collectionConfig,
         docWithLocales: resultWithLocales,
         draft: isSavingDraft,
+        draftData,
         operation: 'update',
         payload,
+        publish: isExplicitPublish,
         req,
         unpublish: shouldUnpublishAllLocales,
       })

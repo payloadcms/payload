@@ -48,10 +48,19 @@ import {
   validateAllLocalesPublicationFlags,
 } from '../../versions/allLocalesPublicationStatus.js'
 import { buildLocalizedPublishData } from '../../versions/buildSingleLocalePublishData.js'
+import {
+  canPublishPendingDraft,
+  hasDraftStatus,
+  hasExplicitPublishRequest,
+  hasPublishedStatus,
+  prepareDraftData,
+  resolvePostAccessExplicitPublish,
+} from '../../versions/drafts/prepareDraftData.js'
 import { getLatestGlobalVersion } from '../../versions/getLatestGlobalVersion.js'
 import { resolveLocalizedStatus } from '../../versions/resolveLocalizedStatus.js'
 import { saveVersion } from '../../versions/saveVersion.js'
 import { validateGlobalLocalWithLocaleKeyedData } from './local/validate.js'
+
 type Args<TSlug extends GlobalSlug> = {
   autosave?: boolean
   data: DeepPartial<Omit<DataFromGlobalSlug<TSlug>, 'id'>>
@@ -101,6 +110,11 @@ export const updateOperation = async <
     unpublishAllLocales: Boolean(args.unpublishAllLocales),
   })
 
+  const initialExplicitPublish = hasExplicitPublishRequest({
+    data: args.data as Record<string, unknown>,
+    publishAllLocales: args.publishAllLocales,
+  })
+
   const initialAllLocalesPublicationIntent = normalizeAllLocalesPublicationStatus({
     data: args.data,
     status: initialAllLocalesPublicationStatus,
@@ -144,6 +158,7 @@ export const updateOperation = async <
     } = args
 
     let { data } = args
+    const incomingData = deepCopyObjectSimple(data)
 
     validateAllLocalesPublicationFlags({
       publishAllLocales: publishAllLocalesArg,
@@ -213,14 +228,89 @@ export const updateOperation = async <
     // /////////////////////////////////////
     // 2. Retrieve document
     // /////////////////////////////////////
-    const globalVersionResult = await getLatestGlobalVersion({
-      slug,
-      config: globalConfig,
-      locale: publishAllLocales || unpublishAllLocales ? 'all' : locale!,
-      payload,
-      req,
-      where: query,
-    })
+    let globalVersionResult: { global: Document; globalExists: boolean } | undefined
+    let explicitPublishPermittedBeforeHooks = true
+
+    const hasExplicitPublishAllLocales = Boolean(publishAllLocalesArg && publishAllLocales)
+    const requestedExplicitPublish = Boolean(
+      hasExplicitPublishAllLocales ||
+      (!allLocalesPublicationStatus
+        ? hasExplicitPublishRequest({
+            data: data as Record<string, unknown>,
+            publishAllLocales: hasExplicitPublishAllLocales,
+          })
+        : initialExplicitPublish),
+    )
+
+    if (!draftArg && hasDraftsEnabled(globalConfig)) {
+      const mainGlobal = await payload.db.findGlobal({
+        slug,
+        locale: publishAllLocales || unpublishAllLocales ? 'all' : locale!,
+        req,
+        where: query,
+      })
+
+      const isMainGlobalPublished = hasPublishedStatus(mainGlobal?._status)
+
+      if (!requestedExplicitPublish) {
+        if (isMainGlobalPublished) {
+          globalVersionResult = {
+            global: mainGlobal!,
+            globalExists: Boolean(mainGlobal && Object.keys(mainGlobal).length > 0),
+          }
+        }
+      } else {
+        const latestGlobalResult = await getLatestGlobalVersion({
+          slug,
+          config: globalConfig,
+          locale: publishAllLocales || unpublishAllLocales ? 'all' : locale!,
+          payload,
+          req,
+          where: query,
+        })
+
+        if (
+          isMainGlobalPublished &&
+          latestGlobalResult.global &&
+          hasDraftStatus(latestGlobalResult.global._status)
+        ) {
+          const canPublish = await canPublishPendingDraft({
+            allLocalesPublicationStatus,
+            collection: null,
+            data: data as Record<string, unknown>,
+            docWithLocales: latestGlobalResult.global as JsonObject,
+            fallbackLocale: fallbackLocale!,
+            global: globalConfig,
+            locale: locale!,
+            overrideAccess: Boolean(overrideAccess),
+            req,
+            showHiddenFields,
+          })
+          if (!canPublish) {
+            explicitPublishPermittedBeforeHooks = false
+            globalVersionResult = {
+              global: mainGlobal!,
+              globalExists: Boolean(mainGlobal && Object.keys(mainGlobal).length > 0),
+            }
+          } else {
+            globalVersionResult = latestGlobalResult
+          }
+        } else {
+          globalVersionResult = latestGlobalResult
+        }
+      }
+    }
+
+    if (!globalVersionResult) {
+      globalVersionResult = await getLatestGlobalVersion({
+        slug,
+        config: globalConfig,
+        locale: publishAllLocales || unpublishAllLocales ? 'all' : locale!,
+        payload,
+        req,
+        where: query,
+      })
+    }
     const { global, globalExists } = globalVersionResult || {}
 
     if (
@@ -270,6 +360,7 @@ export const updateOperation = async <
     // beforeValidate - Fields
     // /////////////////////////////////////
 
+    const deniedFieldPaths = new Set<string>()
     let statusFieldAccess = false
     const publicationFieldPolicyDoc = buildAllLocalesPublicationHookDoc({
       doc: originalDoc,
@@ -288,6 +379,9 @@ export const updateOperation = async <
       onFieldAccess: ({ accessResult, path }) => {
         if (path === '_status') {
           statusFieldAccess = accessResult
+        }
+        if (!accessResult) {
+          deniedFieldPaths.add(path)
         }
       },
       operation: 'update',
@@ -362,11 +456,13 @@ export const updateOperation = async <
     } satisfies BeforeChangeArgs<JsonObject>
 
     let statusFieldValue: unknown
+    let processedDataSnapshot: JsonObject | undefined
 
     let result: JsonObject = await beforeChange({
       ...beforeChangeArgs,
       onDataProcessed: (processedData) => {
         statusFieldValue = processedData._status
+        processedDataSnapshot = deepCopyObjectSimple(processedData)
       },
     })
 
@@ -536,14 +632,40 @@ export const updateOperation = async <
     // Create version
     // /////////////////////////////////////
     if (globalConfig.versions) {
+      const isExplicitPublish = resolvePostAccessExplicitPublish({
+        allLocalesPublicationStatus,
+        allowExplicitPublish: explicitPublishPermittedBeforeHooks,
+        deniedPaths: deniedFieldPaths,
+        hasAllLocalesPublishArg: hasExplicitPublishAllLocales,
+        localizeStatusEnabled: hasLocalizeStatusEnabled(globalConfig),
+        requestedExplicitPublish,
+        shouldApplyAllLocalesStatusChange,
+        statusFieldAccess,
+        statusFieldValue,
+      })
+
+      const draftData =
+        incomingData && typeof incomingData === 'object'
+          ? prepareDraftData({
+              configBlocks: payload.blocks,
+              deniedPaths: deniedFieldPaths,
+              fields: globalConfig.fields,
+              incomingData: incomingData as Record<string, unknown>,
+              locale: locale!,
+              processedData: processedDataSnapshot ?? data,
+            })
+          : undefined
+
       const { globalType } = resultWithLocales
       resultWithLocales = await saveVersion({
         autosave,
         docWithLocales: resultWithLocales,
         draft: isSavingDraft,
+        draftData,
         global: globalConfig,
         operation: 'update',
         payload,
+        publish: isExplicitPublish,
         req,
         select,
         unpublish: shouldUnpublishAllLocales,
