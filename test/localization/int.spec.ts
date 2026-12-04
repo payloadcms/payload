@@ -1107,6 +1107,53 @@ describe('Localization', () => {
       })
 
       describe('relationship - hasMany', () => {
+        // An explicit locale must not hide that the path goes into related documents, so a negated
+        // operator still matches when any one related document matches.
+        it('should match any related document for a negated operator with an explicit locale', async () => {
+          const relatedIDs: (number | string)[] = []
+
+          for (const title of ['negated-locale-matching', 'negated-locale-other']) {
+            const related = await payload.create({
+              collection: localizedPostsSlug,
+              data: { title },
+              overrideAccess: true,
+            })
+
+            relatedIDs.push(related.id)
+          }
+
+          const doc = await payload.create({
+            collection: relationshipLocalizedSlug,
+            data: { relationshipHasMany: relatedIDs },
+            overrideAccess: true,
+          })
+
+          try {
+            const result = await payload.find({
+              collection: relationshipLocalizedSlug,
+              overrideAccess: true,
+              where: {
+                and: [
+                  { id: { equals: doc.id } },
+                  { 'relationshipHasMany.en.title': { not_equals: 'negated-locale-matching' } },
+                ],
+              },
+            })
+
+            expect(result.docs.map(({ id }) => id)).toEqual([doc.id])
+          } finally {
+            await payload.delete({
+              id: doc.id,
+              collection: relationshipLocalizedSlug,
+              overrideAccess: true,
+            })
+
+            for (const id of relatedIDs) {
+              await payload.delete({ id, collection: localizedPostsSlug, overrideAccess: true })
+            }
+          }
+        })
+
         it('default locale', async () => {
           const result = await payload.find({
             collection: withLocalizedRelSlug,

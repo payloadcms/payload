@@ -757,7 +757,11 @@ function buildNoRowMatchesCondition({
     .$dynamic()
 
   for (const join of nestedJoins) {
-    rowsSubquery = rowsSubquery[join.type ?? 'leftJoin'](join.table, join.condition)
+    // A left join would give an outer row without nested rows, such as an empty nested array, a
+    // row of nulls, which `in: [null]` would match.
+    const type = join.type ?? (join.fansOut ? 'innerJoin' : 'leftJoin')
+
+    rowsSubquery = rowsSubquery[type](join.table, join.condition)
   }
 
   return notExists(rowsSubquery.where(and(rowsJoin.condition, rowConstraint)))

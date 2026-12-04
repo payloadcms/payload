@@ -17,7 +17,10 @@ type Row = 'matching' | 'other'
 
 let payload: Payload
 
-const createdIDs: { collection: 'categories' | typeof postsSlug; id: number | string }[] = []
+const createdIDs: {
+  collection: 'aliases' | 'categories' | typeof postsSlug
+  id: number | string
+}[] = []
 
 /**
  * Creates post "A" with a row matching the query and another row, post "B" with only the other
@@ -119,6 +122,46 @@ describe('Negated operators on fields with many rows', () => {
     await expect(
       findTitles({ posts, where: { 'arrayWithIDs.text': { not_in: [null] } } }),
     ).resolves.toEqual(['B', 'C'])
+  })
+
+  it('should not count a missing nested array row as null', async () => {
+    const rowsByTitle: Record<string, (null | string)[][]> = {
+      A: [[null, 'other']],
+      B: [['other']],
+      C: [[]],
+      D: [],
+    }
+    const titlesByID: Record<string, string> = {}
+
+    for (const [title, outerRows] of Object.entries(rowsByTitle)) {
+      const alias = await payload.create({
+        collection: 'aliases',
+        data: {
+          thisIsALongFieldNameThatCanCauseAPostgresErrorEvenThoughWeSetAShorterDBName:
+            outerRows.map((texts) => ({ nestedArray: texts.map((text) => ({ text })) })),
+        },
+        overrideAccess: true,
+      })
+
+      createdIDs.push({ id: alias.id, collection: 'aliases' })
+      titlesByID[alias.id] = title
+    }
+
+    const result = await payload.find({
+      collection: 'aliases',
+      overrideAccess: true,
+      where: {
+        and: [
+          { id: { in: Object.keys(titlesByID) } },
+          {
+            'thisIsALongFieldNameThatCanCauseAPostgresErrorEvenThoughWeSetAShorterDBName.nestedArray.text':
+              { not_in: [null] },
+          },
+        ],
+      },
+    })
+
+    expect(result.docs.map(({ id }) => titlesByID[id]).sort()).toEqual(['B', 'C', 'D'])
   })
 
   it('should match no localized array rows', async () => {
