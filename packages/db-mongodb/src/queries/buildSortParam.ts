@@ -16,6 +16,11 @@ import { getLocalizedSortProperty } from './getLocalizedSortProperty.js'
 type Args = {
   adapter: MongooseAdapter
   config: SanitizedConfig
+  /**
+   * Whether the collection has drafts enabled. Drafts can leave required fields empty,
+   * so its unique fields get sparse indexes (see `buildSchema`).
+   */
+  draftsEnabled?: boolean
   fields: FlattenedField[]
   locale?: string
   parentIsLocalized?: boolean
@@ -195,6 +200,7 @@ const isUniqueSortPath = ({
 export const buildSortParam = ({
   adapter,
   config,
+  draftsEnabled = false,
   fields,
   locale,
   parentIsLocalized = false,
@@ -211,14 +217,15 @@ export const buildSortParam = ({
     }
   }
 
-  if (typeof sort === 'string') {
-    sort = [sort]
-  }
+  // Copy so the fallback below isn't pushed into the caller's array, such as `collectionConfig.defaultSort`
+  sort = typeof sort === 'string' ? [sort] : [...sort]
 
   // We use this flag to determine if the sort is unique or not to decide whether to add a fallback sort.
-  // Version collections are built without unique indexes, and everything under a localized parent is localized.
+  // Version collections are built without unique indexes, drafts-enabled collections with sparse ones,
+  // and everything under a localized parent is localized.
   const isUniqueSort =
     !versions &&
+    !draftsEnabled &&
     !parentIsLocalized &&
     sort.some((item) => isUniqueSortPath({ fields, path: parseSortItem(item).property }))
 
