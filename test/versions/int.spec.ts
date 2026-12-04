@@ -5493,7 +5493,17 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
-      expect(runResponse.jobStatus?.[queuedJob!.id]?.status).not.toBe('success')
+      expect(runResponse.jobStatus?.[queuedJob!.id]?.status).toBe('error-reached-max-retries')
+
+      const failedJob = await payload.findByID({
+        id: queuedJob!.id,
+        collection: 'payload-jobs',
+        overrideAccess: true,
+      })
+
+      expect(JSON.stringify(failedJob.log)).toContain(
+        'The content changed after this publish was scheduled',
+      )
 
       const current = await payload.findByID({
         id: draft.id,
