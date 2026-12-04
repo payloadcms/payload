@@ -21,6 +21,7 @@ export { formatDocTitle } from '../../utilities/formatDocTitle/index.js'
 export { generateFieldID } from '../../utilities/generateFieldID.js'
 export { getGlobalData } from '../../utilities/getGlobalData.js'
 export { getNavGroups } from '../../utilities/getNavGroups.js'
+export { getTitleString } from '../../utilities/getTitleString.js'
 export { getVisibleEntities } from '../../utilities/getVisibleEntities.js'
 export {
   type EntityToGroup,
