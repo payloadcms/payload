@@ -2,6 +2,7 @@ import type { CollectionConfig } from '../collections/config/types.js'
 import type { Config } from '../config/types.js'
 
 import { defaultAccess } from '../auth/defaultAccess.js'
+import { changeLockAccess } from './access.js'
 
 export const lockedDocumentsCollectionSlug = 'payload-locked-documents'
 
@@ -61,10 +62,10 @@ export const getLockedDocumentsCollection = (config: Config): CollectionConfig |
   return {
     slug: lockedDocumentsCollectionSlug,
     access: {
-      create: defaultAccess,
-      delete: defaultAccess,
+      create: changeLockAccess(lockedDocumentsCollectionSlug),
+      delete: changeLockAccess(lockedDocumentsCollectionSlug),
       read: defaultAccess,
-      update: defaultAccess,
+      update: changeLockAccess(lockedDocumentsCollectionSlug),
     },
     admin: {
       hidden: true,
