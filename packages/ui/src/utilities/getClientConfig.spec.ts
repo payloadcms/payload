@@ -21,15 +21,16 @@ vi.mock('payload', () => ({
 const importMap: ImportMap = {}
 const user = { id: 1 } as never
 
-const createI18n = (language: 'en' | 'fr') => ({ language }) as unknown as I18nClient
+const createI18n = ({ language }: { language: 'en' | 'fr' }) =>
+  ({ language }) as unknown as I18nClient
 
-const createConfig = (collectionSlugs: string[]): SanitizedConfig =>
+const createConfig = ({ collectionSlugs }: { collectionSlugs: string[] }): SanitizedConfig =>
   ({
     collections: collectionSlugs.map((slug) => ({ slug })),
     globals: [],
   }) as unknown as SanitizedConfig
 
-const builtFrom = (clientConfig: ClientConfig) =>
+const builtFrom = ({ clientConfig }: { clientConfig: ClientConfig }) =>
   (clientConfig as unknown as { builtFrom: SanitizedConfig }).builtFrom
 
 describe('getClientConfig', () => {
@@ -43,49 +44,84 @@ describe('getClientConfig', () => {
   })
 
   it('should reuse the cached client config for the same config and language', () => {
-    const config = createConfig(['pages'])
+    const config = createConfig({ collectionSlugs: ['pages'] })
 
-    const first = getClientConfig({ config, i18n: createI18n('en'), importMap, user })
-    const second = getClientConfig({ config, i18n: createI18n('en'), importMap, user })
+    const first = getClientConfig({ config, i18n: createI18n({ language: 'en' }), importMap, user })
+    const second = getClientConfig({
+      config,
+      i18n: createI18n({ language: 'en' }),
+      importMap,
+      user,
+    })
 
     expect(second).toBe(first)
   })
 
   it('should rebuild the client config when called with a different config', () => {
-    const previousConfig = createConfig(['pages'])
-    const nextConfig = createConfig(['pages', 'posts'])
+    const previousConfig = createConfig({ collectionSlugs: ['pages'] })
+    const nextConfig = createConfig({ collectionSlugs: ['pages', 'posts'] })
 
-    getClientConfig({ config: previousConfig, i18n: createI18n('en'), importMap, user })
-    const next = getClientConfig({ config: nextConfig, i18n: createI18n('en'), importMap, user })
+    getClientConfig({
+      config: previousConfig,
+      i18n: createI18n({ language: 'en' }),
+      importMap,
+      user,
+    })
+    const next = getClientConfig({
+      config: nextConfig,
+      i18n: createI18n({ language: 'en' }),
+      importMap,
+      user,
+    })
 
-    expect(builtFrom(next)).toBe(nextConfig)
+    expect(builtFrom({ clientConfig: next })).toBe(nextConfig)
   })
 
   it('should not return a client config of the previous config for another language', () => {
-    const previousConfig = createConfig(['pages'])
-    const nextConfig = createConfig(['pages', 'posts'])
+    const previousConfig = createConfig({ collectionSlugs: ['pages'] })
+    const nextConfig = createConfig({ collectionSlugs: ['pages', 'posts'] })
 
-    getClientConfig({ config: previousConfig, i18n: createI18n('en'), importMap, user })
-    getClientConfig({ config: previousConfig, i18n: createI18n('fr'), importMap, user })
-    getClientConfig({ config: nextConfig, i18n: createI18n('en'), importMap, user })
-    const fr = getClientConfig({ config: nextConfig, i18n: createI18n('fr'), importMap, user })
+    getClientConfig({
+      config: previousConfig,
+      i18n: createI18n({ language: 'en' }),
+      importMap,
+      user,
+    })
+    getClientConfig({
+      config: previousConfig,
+      i18n: createI18n({ language: 'fr' }),
+      importMap,
+      user,
+    })
+    getClientConfig({ config: nextConfig, i18n: createI18n({ language: 'en' }), importMap, user })
+    const fr = getClientConfig({
+      config: nextConfig,
+      i18n: createI18n({ language: 'fr' }),
+      importMap,
+      user,
+    })
 
-    expect(builtFrom(fr)).toBe(nextConfig)
+    expect(builtFrom({ clientConfig: fr })).toBe(nextConfig)
   })
 
   it('should rebuild the redacted client config for unauthenticated users too', () => {
-    const previousConfig = createConfig(['pages'])
-    const nextConfig = createConfig(['pages', 'posts'])
+    const previousConfig = createConfig({ collectionSlugs: ['pages'] })
+    const nextConfig = createConfig({ collectionSlugs: ['pages', 'posts'] })
 
-    getClientConfig({ config: previousConfig, i18n: createI18n('en'), importMap, user: null })
+    getClientConfig({
+      config: previousConfig,
+      i18n: createI18n({ language: 'en' }),
+      importMap,
+      user: null,
+    })
     const next = getClientConfig({
       config: nextConfig,
-      i18n: createI18n('en'),
+      i18n: createI18n({ language: 'en' }),
       importMap,
       user: null,
     })
 
-    expect(builtFrom(next)).toBe(nextConfig)
+    expect(builtFrom({ clientConfig: next })).toBe(nextConfig)
     expect(next).toMatchObject({ unauthenticated: true })
   })
 })

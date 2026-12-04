@@ -7,7 +7,7 @@ import { getSchemaMap } from './getSchemaMap.js'
 
 const i18n = { language: 'en', t: (key: string) => key } as unknown as I18nClient
 
-const createConfig = (fieldNames: string[]): SanitizedConfig =>
+const createConfig = ({ fieldNames }: { fieldNames: string[] }): SanitizedConfig =>
   ({
     blocks: [],
     collections: [
@@ -30,7 +30,7 @@ describe('getSchemaMap', () => {
   })
 
   it('should reuse the cached schema map for the same config', () => {
-    const config = createConfig(['title'])
+    const config = createConfig({ fieldNames: ['title'] })
 
     const first = getSchemaMap({ collectionSlug: 'pages', config, i18n })
     const second = getSchemaMap({ collectionSlug: 'pages', config, i18n })
@@ -39,8 +39,8 @@ describe('getSchemaMap', () => {
   })
 
   it('should rebuild the schema map when called with a different config', () => {
-    const previousConfig = createConfig(['title'])
-    const nextConfig = createConfig(['title', 'summary'])
+    const previousConfig = createConfig({ fieldNames: ['title'] })
+    const nextConfig = createConfig({ fieldNames: ['title', 'summary'] })
 
     const previous = getSchemaMap({ collectionSlug: 'pages', config: previousConfig, i18n })
     const next = getSchemaMap({ collectionSlug: 'pages', config: nextConfig, i18n })
