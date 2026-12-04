@@ -34,11 +34,24 @@ const createAdapter = ({ findOne }: { findOne: ReturnType<typeof vi.fn> }) => {
 }
 
 describe('beginTransaction', () => {
-  it('should send a command in the new transaction before returning', async () => {
-    const findOne = vi.fn().mockResolvedValue(null)
+  it('should send a command in the new transaction and wait for it before returning', async () => {
+    let finishRead: (value: null) => void = () => {}
+    const findOne = vi.fn(() => new Promise<null>((resolve) => (finishRead = resolve)))
     const { adapter, calls, session } = createAdapter({ findOne })
 
-    const id = await beginTransaction.call(adapter, {})
+    let returned = false
+    const begun = beginTransaction.call(adapter, {}).then((id) => {
+      returned = true
+      return id
+    })
+
+    await vi.waitFor(() => expect(findOne).toHaveBeenCalled())
+    await Promise.resolve()
+
+    expect(returned).toBe(false)
+
+    finishRead(null)
+    const id = await begun
 
     expect(calls).toEqual(['startTransaction', 'findOne'])
     expect(findOne).toHaveBeenCalledWith({}, { projection: { _id: 1 }, session })
