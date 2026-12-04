@@ -126,7 +126,7 @@ To publish a document, you must explicitly set `_status: 'published'` in your da
 | Update    | `false` or omitted | omitted              | Main collection updated, `_status` kept from the latest version (see below) |
 | Update    | `false` or omitted | `'published'`        | Main collection updated with `_status: 'published'`                         |
 
-An update with `draft: false` (or omitted) and without `_status` starts from the latest version. If the document is published and has a newer draft that is not published yet, that update throws an error instead of writing the draft's content into the published document: pass `draft: true` to change the draft, or set `_status: 'published'` (or `publishAllLocales: true`) to publish the draft together with your change. With a localized status, an update with `locale: 'all'` is refused when any locale has such a draft. The same applies to globals.
+An update with `draft: false` (or omitted) and without `_status` starts from the latest version. If the document is published and has a newer draft that is not published yet, that update throws an error instead of writing the draft's content into the published document: pass `draft: true` to change the draft, or set `_status: 'published'` (or `publishAllLocales: true`) to publish the draft together with your change. With a localized status, an update with `locale: 'all'` is refused when any locale has such a draft; without one, it publishes all locales (`publishAllLocales` defaults to `true` there), so the status becomes `'published'` rather than being kept. Moving a document to the trash or out of it is not refused. The same applies to globals and to bulk updates.
 
 **Required fields**
 

@@ -157,12 +157,14 @@ export const updateDocument = async <
     id,
     collectionConfig,
     draft: draftArg,
-    latestStatus: docWithLocales._status,
     publicationRequested:
       statusSubmitted ||
       unpublishAllLocales ||
       (publishAllLocalesArg !== undefined && publishAllLocales),
     req,
+    trashing:
+      Boolean(collectionConfig.trash) &&
+      (data.deletedAt !== undefined || Boolean(docWithLocales.deletedAt)),
   })
 
   // /////////////////////////////////////

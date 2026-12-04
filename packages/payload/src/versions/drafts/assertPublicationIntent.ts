@@ -13,34 +13,62 @@ import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
  * publishes the draft with the change.
  *
  * `publicationRequested` is read from what the caller sent, before `publishAllLocales` fills in
- * `_status`: a status set by default is not a decision to publish.
+ * `_status`: a status set by default is not a decision to publish. Moving a document to the trash
+ * or out of it is not checked: it does not publish anything, and the trash actions cannot pass
+ * `draft` or `_status`.
+ *
+ * The latest version is read here rather than taken from the caller, since a bulk update works
+ * from the published document.
  */
 export const assertPublicationIntent = async ({
   id,
   collectionConfig,
   draft,
   globalConfig,
-  latestStatus,
   publicationRequested,
   req,
+  trashing,
 }: {
   collectionConfig?: SanitizedCollectionConfig
   draft?: boolean
   globalConfig?: SanitizedGlobalConfig
   id?: number | string
-  latestStatus: unknown
   publicationRequested: boolean
   req: PayloadRequest
+  /** Whether the update moves the document to the trash or out of it. */
+  trashing?: boolean
 }): Promise<void> => {
   const entityConfig = collectionConfig ?? globalConfig
 
-  if (!entityConfig || !hasDraftsEnabled(entityConfig) || draft || publicationRequested) {
+  if (
+    !entityConfig ||
+    !hasDraftsEnabled(entityConfig) ||
+    draft ||
+    publicationRequested ||
+    trashing
+  ) {
     return
   }
 
+  const { docs: latestVersions } = collectionConfig
+    ? await req.payload.db.findVersions<JsonObject>({
+        collection: collectionConfig.slug,
+        limit: 1,
+        pagination: false,
+        req,
+        where: { and: [{ parent: { equals: id } }, { latest: { equals: true } }] },
+      })
+    : await req.payload.db.findGlobalVersions<JsonObject>({
+        global: entityConfig.slug,
+        limit: 1,
+        pagination: false,
+        req,
+        where: { latest: { equals: true } },
+      })
+
   const draftLocales = localesWithStatus({
     locale: req.locale,
-    status: latestStatus,
+    status: latestVersions[0]?.version?._status,
     wanted: 'draft',
   })
 

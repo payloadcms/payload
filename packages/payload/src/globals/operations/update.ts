@@ -237,7 +237,6 @@ export const updateOperation = async <
     await assertPublicationIntent({
       draft: draftArg,
       globalConfig,
-      latestStatus: global?._status,
       publicationRequested:
         statusSubmitted ||
         unpublishAllLocales ||

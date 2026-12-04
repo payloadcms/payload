@@ -1513,6 +1513,44 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(latest).toMatchObject({ _status: 'draft', title: 'pending draft title' })
       })
 
+      test('should refuse a bulk update without draft or status on a published document with a pending draft', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: draftCollectionSlug,
+          data: { _status: 'published', description: 'description', title: 'bulk published title' },
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          data: { title: 'bulk pending draft title' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        const result = await payload.update({
+          collection: draftCollectionSlug,
+          data: { description: 'changed by code' },
+          overrideAccess: true,
+          where: { id: { equals: doc.id } },
+        })
+
+        expect(result.errors.map(({ message }) => message)).toEqual([
+          expect.stringContaining('has a draft that is not published yet'),
+        ])
+
+        const latest = await payload.findByID({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+
+        expect(latest).toMatchObject({ _status: 'draft', title: 'bulk pending draft title' })
+      })
+
       test('should keep updating a published document without a pending draft', async ({
         payload,
       }) => {
