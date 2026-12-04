@@ -1569,6 +1569,51 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(context.previousPublishedText).toEqual({ en: 'published text' })
       })
 
+      test('should give afterChange hooks the published content of a locale with a pending draft when all locales are updated', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: localizedCollectionSlug,
+          data: { _status: 'published', text: 'published english' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          data: { _status: 'published', text: 'published spanish' },
+          locale: 'es',
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          data: { text: 'pending spanish' },
+          draft: true,
+          locale: 'es',
+          overrideAccess: true,
+        })
+
+        const context: Record<string, unknown> = {}
+
+        await payload.update({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          context,
+          data: { description: { en: 'changed' } },
+          draft: true,
+          locale: 'all',
+          overrideAccess: true,
+        })
+
+        expect(context.previousPublishedText).toMatchObject({
+          en: 'published english',
+          es: 'published spanish',
+        })
+      })
+
       test('should allow a draft to be patched', async ({ payload }) => {
         const originalTitle = 'Here is a published post'
 

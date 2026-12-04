@@ -43,7 +43,8 @@ export const getPreviousPublishedDoc = async ({
     return previousDoc
   }
 
-  if (isPublished({ locale: req.locale ?? undefined, status: previousDoc._status })) {
+  // The latest version stands for the published state only when no locale it returns has a draft.
+  if (isPublished({ every: true, locale: req.locale ?? undefined, status: previousDoc._status })) {
     return previousDoc
   }
 
@@ -55,7 +56,10 @@ export const getPreviousPublishedDoc = async ({
       })
     : await req.payload.db.findGlobal<JsonObject>({ slug: entityConfig.slug, req })
 
-  if (!stored || !isPublished({ locale: req.locale ?? undefined, status: stored._status })) {
+  if (
+    !stored ||
+    !isPublished({ every: false, locale: req.locale ?? undefined, status: stored._status })
+  ) {
     return undefined
   }
 
@@ -76,15 +80,25 @@ export const getPreviousPublishedDoc = async ({
 
 /**
  * `_status` is a string, or an object keyed by locale when the status is localized. With
- * `locale: 'all'` the document counts as published when visitors see it in any locale.
+ * `locale: 'all'`, `every` decides whether all locales must be published or one is enough.
  */
-const isPublished = ({ locale, status }: { locale?: string; status: unknown }): boolean => {
+const isPublished = ({
+  every,
+  locale,
+  status,
+}: {
+  every: boolean
+  locale?: string
+  status: unknown
+}): boolean => {
   if (typeof status !== 'object' || status === null) {
     return status === 'published'
   }
 
   if (locale === 'all') {
-    return Object.values(status).includes('published')
+    const statuses = Object.values(status)
+
+    return every ? statuses.every((value) => value === 'published') : statuses.includes('published')
   }
 
   return Boolean(locale && Reflect.get(status, locale) === 'published')
