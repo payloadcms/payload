@@ -513,6 +513,7 @@ export const arTranslations: DefaultTranslationsObject = {
     settings: 'الإعدادات',
     showAllLabel: 'عرض كل {{label}}',
     showHelpTooltips: 'إظهار النصائح الإرشادية',
+    showingCurrentOfTotal: 'عرض {{current}} من {{total}}',
     shownInTable: 'معروض في جدول',
     showSidebar: 'إظهار الشريط الجانبي',
     skipToContent: 'تخطي إلى المحتوى',

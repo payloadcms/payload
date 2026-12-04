@@ -524,6 +524,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     settings: 'Iestatījumi',
     showAllLabel: 'Rādīt visus {{label}}',
     showHelpTooltips: 'Rādīt lietošanas padomus',
+    showingCurrentOfTotal: 'Rāda {{current}} no {{total}}',
     shownInTable: 'Parādīts tabulā',
     showSidebar: 'Rādīt sānu joslu',
     skipToContent: 'Pāriet uz saturu',
