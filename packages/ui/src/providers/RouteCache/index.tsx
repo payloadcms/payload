@@ -3,7 +3,7 @@
 import React, { createContext, use, useCallback, useEffect, useRef } from 'react'
 
 import { useEffectEvent } from '../../hooks/useEffectEvent.js'
-import { usePathname, useRouter } from '../RouterAdapter/index.js'
+import { RouterAdapterContext, usePathname, useRouter } from '../RouterAdapter/index.js'
 
 export type RouteCacheContext = {
   cachingEnabled: boolean
@@ -21,6 +21,7 @@ export const RouteCache: React.FC<{ cachingEnabled?: boolean; children: React.Re
 }) => {
   const pathname = usePathname()
   const router = useRouter()
+  const revalidatesOnHistoryNavigation = use(RouterAdapterContext)?.revalidatesOnHistoryNavigation
   const previousPathnameRef = useRef('')
 
   const clearRouteCache = useCallback(() => {
@@ -37,6 +38,12 @@ export const RouteCache: React.FC<{ cachingEnabled?: boolean; children: React.Re
   useEffect(() => {
     if (cachingEnabled) {
       // Already refreshed on every pathname change below
+      return
+    }
+
+    if (revalidatesOnHistoryNavigation) {
+      // The framework router already reloads history entries. Refreshing as well would run every
+      // loader twice, and its own URL updates can make a fragment navigation look like a new page.
       return
     }
 
@@ -67,7 +74,7 @@ export const RouteCache: React.FC<{ cachingEnabled?: boolean; children: React.Re
       clearTimeout(refreshTimeout)
       window.removeEventListener('popstate', handlePopState)
     }
-  }, [cachingEnabled, clearRouteCache])
+  }, [cachingEnabled, clearRouteCache, revalidatesOnHistoryNavigation])
 
   const handlePathnameChange = useEffectEvent(() => {
     if (cachingEnabled) {
