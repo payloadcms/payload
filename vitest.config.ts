@@ -46,7 +46,7 @@ export default defineConfig({
           exclude: [...defaultExclude, '**/*.rsc.spec.ts'],
           include: [
             'packages/**/*.spec.ts',
-            'test/benchmark-blocks/**/*.unit.spec.ts',
+            'test/**/*.unit.spec.ts',
             'tools/**/*.spec.ts',
             '.github/scripts/**/*.spec.mjs',
           ],
