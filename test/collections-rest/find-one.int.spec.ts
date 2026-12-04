@@ -1,3 +1,4 @@
+import { APIError } from 'payload'
 import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
@@ -111,5 +112,51 @@ test.suite('Local API - findOne', { config: './config.ts' }, () => {
 
     expect(published?.number).toBe(1)
     expect(draft?.number).toBe(2)
+  })
+
+  test.describe('unique', () => {
+    test('should return the document when exactly one matches', async ({ payload }) => {
+      await payload.create({ collection: postsSlug, data: { title: 'only-one' } })
+
+      const post = await payload.findOne({
+        collection: postsSlug,
+        overrideAccess: true,
+        unique: true,
+        where: { title: { equals: 'only-one' } },
+      })
+
+      expect(post?.title).toBe('only-one')
+    })
+
+    test('should throw when more than one document matches', async ({ payload }) => {
+      await payload.create({ collection: postsSlug, data: { title: 'duplicate' } })
+      await payload.create({ collection: postsSlug, data: { title: 'duplicate' } })
+
+      await expect(
+        payload.findOne({
+          collection: postsSlug,
+          overrideAccess: true,
+          unique: true,
+          where: { title: { equals: 'duplicate' } },
+        }),
+      ).rejects.toThrow(APIError)
+    })
+
+    test('should return null instead of throwing when disableErrors is true', async ({
+      payload,
+    }) => {
+      await payload.create({ collection: postsSlug, data: { title: 'duplicate' } })
+      await payload.create({ collection: postsSlug, data: { title: 'duplicate' } })
+
+      const post = await payload.findOne({
+        collection: postsSlug,
+        disableErrors: true,
+        overrideAccess: true,
+        unique: true,
+        where: { title: { equals: 'duplicate' } },
+      })
+
+      expect(post).toBeNull()
+    })
   })
 })

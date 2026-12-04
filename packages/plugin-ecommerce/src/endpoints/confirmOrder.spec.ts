@@ -95,7 +95,27 @@ const createHarness = ({
     return { docs, totalDocs: docs.length }
   })
   const findOne = vi.fn(
-    async ({ collection }: { collection: string }) => getMatchingDocs({ collection })[0] ?? null,
+    async ({
+      collection,
+      disableErrors,
+      unique,
+    }: {
+      collection: string
+      disableErrors?: boolean
+      unique?: boolean
+    }) => {
+      const docs = getMatchingDocs({ collection })
+
+      if (unique && docs.length > 1) {
+        if (disableErrors) {
+          return null
+        }
+
+        throw new Error('More than one document matched')
+      }
+
+      return docs[0] ?? null
+    },
   )
   const create = vi.fn(
     async ({

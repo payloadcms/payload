@@ -549,25 +549,22 @@ const findExactlyLinkedOrder = async ({
   transactionID: DefaultDocumentIDType
 }): Promise<RecordValue> => {
   const canonicalOrderID = requireDocumentID({ fieldName: 'order ID', value: orderID })
-  const result = await req.payload.find({
+  // `unique` + `disableErrors` returns `null` for both zero and multiple matches
+  const linkedOrder = await req.payload.findOne({
     collection: ordersSlug,
     depth: 0,
-    limit: 2,
+    disableErrors: true,
     overrideAccess: true,
-    pagination: false,
     req,
+    unique: true,
     where: { transactions: { equals: transactionID } },
   })
 
-  if (
-    result.totalDocs !== 1 ||
-    result.docs.length !== 1 ||
-    getRelationshipID(result.docs[0]?.id) !== getRelationshipID(canonicalOrderID)
-  ) {
+  if (!linkedOrder || getRelationshipID(linkedOrder.id) !== getRelationshipID(canonicalOrderID)) {
     throw new Error('Transaction does not have exactly one canonical linked order.')
   }
 
-  return result.docs[0] as RecordValue
+  return linkedOrder as RecordValue
 }
 
 const getRelationshipID = (value: unknown): string | undefined => {
