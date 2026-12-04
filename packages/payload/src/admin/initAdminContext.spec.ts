@@ -414,6 +414,55 @@ describe('initAdminContext', () => {
     expect(repeatedRootLayoutResult.user).toBe(rootLayoutResult.user)
   })
 
+  it('should compute permissions once per user and locale when the cache reuses them', async () => {
+    getAccessResults.mockImplementation(async () => ({ ...permissions }))
+    const permissionResults: Array<{ cacheArgs: unknown[]; result: unknown }> = []
+    const cache: AdminContextCache = {
+      ...createReusingCache(),
+      getPermissions: vi.fn(async (resolvePermissions, ...cacheArgs) => {
+        const cached = permissionResults.find(
+          (entry) =>
+            entry.cacheArgs.length === cacheArgs.length &&
+            entry.cacheArgs.every((arg, index) => arg === cacheArgs[index]),
+        )
+
+        if (cached) {
+          return cached.result as AdminContext['permissions']
+        }
+
+        const result = await resolvePermissions()
+        permissionResults.push({ cacheArgs, result })
+
+        return result
+      }),
+    }
+    const args = {
+      cache,
+      configPromise: config,
+      importMap,
+      serverAdapter,
+    }
+
+    // The root layout, the page metadata and the page itself: Next.js passes the page a new
+    // `overrides` object each time, so each one is its own admin context.
+    const rootLayoutResult = await initAdminContext({ ...args, key: 'RootLayout' })
+    const metadataResult = await initAdminContext({
+      ...args,
+      key: 'initPage',
+      overrides: { req: { query: {} } },
+    })
+    const pageResult = await initAdminContext({
+      ...args,
+      key: 'initPage',
+      overrides: { req: { query: {} } },
+    })
+
+    expect(applyUserReadAccess).toHaveBeenCalledTimes(3)
+    expect(getAccessResults).toHaveBeenCalledOnce()
+    expect(metadataResult.permissions).toBe(rootLayoutResult.permissions)
+    expect(pageResult.permissions).toBe(rootLayoutResult.permissions)
+  })
+
   it('should keep the complete req.user and return the user with read access', async () => {
     authenticate.mockResolvedValueOnce({
       responseHeaders: new Headers(),
