@@ -1532,6 +1532,92 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(updated).toMatchObject({ _status: 'published', description: 'changed by code' })
       })
 
+      test('should refuse an update of all locales without draft or status when a locale has a pending draft', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: localizedCollectionSlug,
+          data: { _status: 'published', text: 'published text' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          data: { text: 'pending draft text' },
+          draft: true,
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        await expect(
+          payload.update({
+            id: doc.id,
+            collection: localizedCollectionSlug,
+            data: { description: { en: 'changed by code' } },
+            locale: 'all',
+            overrideAccess: true,
+          }),
+        ).rejects.toThrow('has a draft that is not published yet')
+
+        await expect(
+          payload.update({
+            id: doc.id,
+            collection: localizedCollectionSlug,
+            data: { description: { en: 'changed by code' } },
+            locale: 'all',
+            overrideAccess: true,
+            publishAllLocales: false,
+          }),
+        ).rejects.toThrow('has a draft that is not published yet')
+
+        const published = await payload.findByID({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        expect(published).toMatchObject({ text: 'published text' })
+      })
+
+      test('should publish all locales when asked to explicitly', async ({ payload }) => {
+        const doc = await payload.create({
+          collection: localizedCollectionSlug,
+          data: { _status: 'published', text: 'published text' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          data: { text: 'pending draft text' },
+          draft: true,
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          data: {},
+          locale: 'all',
+          overrideAccess: true,
+          publishAllLocales: true,
+        })
+
+        const published = await payload.findByID({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        expect(published).toMatchObject({ text: 'pending draft text' })
+      })
+
       test('should allow a draft to be patched', async ({ payload }) => {
         const originalTitle = 'Here is a published post'
 

@@ -75,6 +75,8 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   select: SelectType
   shouldManageLocalFiles: boolean
   showHiddenFields: boolean
+  /** Whether the caller sent `_status`, read before `publishAllLocales` set it. */
+  statusSubmitted: boolean
   unpublishAllLocales?: boolean
 } & Pick<Required<SharedLocalAPIOptions>, 'overrideAccess'>
 
@@ -115,6 +117,7 @@ export const updateDocument = async <
   select,
   shouldManageLocalFiles,
   showHiddenFields,
+  statusSubmitted,
   unpublishAllLocales: unpublishAllLocalesArg,
 }: SharedUpdateDocumentArgs<TSlug>): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
   const nextFileData =
@@ -153,9 +156,12 @@ export const updateDocument = async <
   await assertPublicationIntent({
     id,
     collectionConfig,
-    data,
     draft: draftArg,
     latestStatus: docWithLocales._status,
+    publicationRequested:
+      statusSubmitted ||
+      unpublishAllLocales ||
+      (publishAllLocalesArg !== undefined && publishAllLocales),
     req,
   })
 
