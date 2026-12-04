@@ -4,7 +4,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
-import type { Post } from './payload-types.js'
+import type { Category, Post } from './payload-types.js'
 
 import { isMongo } from '../__helpers/int/vitest.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
@@ -41,8 +41,8 @@ const createPosts = async (data: (rows: Row[]) => Partial<Post>): Promise<Post[]
   return posts
 }
 
-const createCategories = async (): Promise<Record<Row, number | string>> => {
-  const categories = {} as Record<Row, number | string>
+const createCategories = async (): Promise<Record<Row, Category['id']>> => {
+  const categories = {} as Record<Row, Category['id']>
 
   for (const title of ['matching', 'other'] as const) {
     const category = await payload.create({
@@ -98,6 +98,26 @@ describe('Negated operators on fields with many rows', () => {
 
     await expect(
       findTitles({ posts, where: { 'arrayWithIDs.text': { [operator]: value } } }),
+    ).resolves.toEqual(['B', 'C'])
+  })
+
+  it('should match no array rows that contain each word of a not_like value', async () => {
+    const posts = await createPosts((rows) => ({
+      arrayWithIDs: rows.map((row) => ({ text: `${row} text` })),
+    }))
+
+    await expect(
+      findTitles({ posts, where: { 'arrayWithIDs.text': { not_like: 'matching' } } }),
+    ).resolves.toEqual(['B', 'C'])
+  })
+
+  it('should match no null array rows with not_in null', async () => {
+    const posts = await createPosts((rows) => ({
+      arrayWithIDs: rows.map((row) => ({ text: row === 'matching' ? null : row })),
+    }))
+
+    await expect(
+      findTitles({ posts, where: { 'arrayWithIDs.text': { not_in: [null] } } }),
     ).resolves.toEqual(['B', 'C'])
   })
 
@@ -198,15 +218,26 @@ describe('Negated operators on fields with many rows', () => {
     ).resolves.toEqual(['A', 'B'])
   })
 
-  it('should keep matching any related document through a hasMany relationship', async () => {
-    const categories = await createCategories()
-    const posts = await createPosts((rows) => ({
-      categories: rows.map((row) => categories[row]),
-    }))
+  // A dot-notation query into related documents matches when any one of them matches. That
+  // includes `categories.id`, which MongoDB also resolves through the related collection.
+  it.each(['title', 'id'] as const)(
+    'should keep matching any related document through a hasMany relationship by %s',
+    async (relatedField) => {
+      const categories = await createCategories()
+      const posts = await createPosts((rows) => ({
+        categories: rows.map((row) => categories[row]),
+      }))
 
-    // A dot-notation query into related documents matches when any one of them matches.
-    await expect(
-      findTitles({ posts, where: { 'categories.title': { not_equals: 'matching' } } }),
-    ).resolves.toEqual(expect.arrayContaining(['A', 'B']))
-  })
+      await expect(
+        findTitles({
+          posts,
+          where: {
+            [`categories.${relatedField}`]: {
+              not_equals: relatedField === 'id' ? categories.matching : 'matching',
+            },
+          },
+        }),
+      ).resolves.toEqual(expect.arrayContaining(['A', 'B']))
+    },
+  )
 })
