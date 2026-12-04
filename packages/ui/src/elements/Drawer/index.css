@@ -5,6 +5,7 @@
     overflow: hidden;
     position: fixed;
     inset: 0;
+    height: 100%;
 
     --gutter-h: var(--spacer-3);
     --gutter-v: var(--spacer-4);
