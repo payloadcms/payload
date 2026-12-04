@@ -3,7 +3,7 @@ import type { UploadTransformer } from 'payload'
 import { registerUploadVariants } from 'payload'
 import sharp from 'sharp'
 
-import { requestVariantsMediaSlug } from './shared.js'
+import { requestVariantsMediaSlug, severalOwnersMediaSlug } from './shared.js'
 
 /**
  * Call counters for the fake transformers below, reset by each test that needs
@@ -29,11 +29,15 @@ export const transformerCallCounts = {
  */
 export const fileRequestEvents: string[] = []
 
+/** Each `handleRequest` call of the PDF variant owners, so a test can check which owners ran. */
+export const pdfOwnerRequestCalls: { slug: string; variantName?: string }[] = []
+
 export function resetTransformerCallCounts(): void {
   for (const key of Object.keys(transformerCallCounts) as (keyof typeof transformerCallCounts)[]) {
     transformerCallCounts[key] = 0
   }
   fileRequestEvents.length = 0
+  pdfOwnerRequestCalls.length = 0
 }
 
 /**
@@ -203,6 +207,48 @@ export const requestVariantsTransformer: UploadTransformer = {
   // Not JPEG, so a test can upload a file that this transformer cannot build at request time.
   mimeTypes: ['image/png'],
 }
+
+/**
+ * Makes one variant for PDFs and builds it from the original when it is requested, as a document
+ * preview service would. It never runs at upload.
+ */
+const createPdfVariantOwner = ({
+  slug,
+  variantName,
+}: {
+  slug: string
+  variantName: string
+}): UploadTransformer => ({
+  slug,
+  canTransform: ({ collectionSlug, operation, purpose }) =>
+    collectionSlug === severalOwnersMediaSlug &&
+    operation === 'request' &&
+    purpose === 'persisted-default',
+  handleRequest: async ({ getOriginalFile, variantName: requestedVariantName }) => {
+    pdfOwnerRequestCalls.push({ slug, variantName: requestedVariantName })
+
+    return { response: await getOriginalFile(), status: 'continue' }
+  },
+  init: (config) =>
+    registerUploadVariants({
+      collections: { [severalOwnersMediaSlug]: { variants: [{ name: variantName }] } },
+      config,
+      transformerSlug: slug,
+    }),
+  mimeTypes: ['application/pdf'],
+})
+
+/** Owns `preview` for PDFs. */
+export const pdfPreviewTransformer = createPdfVariantOwner({
+  slug: 'pdf-preview',
+  variantName: 'preview',
+})
+
+/** Owns `cover` for PDFs, a second request-time owner for the same MIME type. */
+export const pdfCoverTransformer = createPdfVariantOwner({
+  slug: 'pdf-cover',
+  variantName: 'cover',
+})
 
 export const testTransformers: UploadTransformer[] = [
   appendSuffixTransformer,
