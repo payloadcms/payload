@@ -264,7 +264,17 @@ describe('Lexical URL Regex Matchers', () => {
     })
 
     it('should reject absolute, protocol-relative and malformed addresses', () => {
-      const notRelative = ['https://example.com', '//example.com', 'example', '/with space', '']
+      const notRelative = [
+        'https://example.com',
+        '//example.com',
+        '/\\other.example',
+        '\\/other.example',
+        '/\t/other.example',
+        '/\n/other.example',
+        'example',
+        '/with space',
+        '',
+      ]
 
       notRelative.forEach((url) => {
         expect(isRelativeUrl(url)).toBe(false)
