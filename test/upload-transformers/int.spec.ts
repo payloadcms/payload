@@ -12,13 +12,16 @@ import { expect, vi } from 'vitest'
 import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
+import { recordedWatermarkRuns } from './hookVariantFixtures.js'
 import {
   convertedVariantMediaSlug,
+  hookVariantMediaSlug,
   outsideFitMediaSlug,
   requestVariantsMediaSlug,
   resizePreviewMediaSlug,
   severalOwnersMediaSlug,
   transformerMediaSlug,
+  unstoredRequestVariantsMediaSlug,
   usersSlug,
   variantMediaSlug,
 } from './shared.js'
@@ -63,6 +66,12 @@ const uploadFixture = async ({
     original?: { url?: string }
     url: string
   }
+
+// D1 allows 100 bound parameters per query, and an update of a several-owners document binds every
+// column twice
+const severalOwnersUpdateOptions: Parameters<typeof test.options>[1] = {
+  db: (adapter) => adapter !== 'd1',
+}
 
 test.suite('Upload transformers', { config: './config.ts' }, () => {
   test.beforeEach(async ({ payload: payloadInstance, restClient: restClientInstance }) => {
@@ -484,24 +493,50 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       expect(doc).toMatchObject({ height: crop.height, width: crop.width })
     })
 
-    test('should apply the crop with Sharp when the variants owner cannot build the file at request', async () => {
+    test.for([
+      { name: 'it does not handle the MIME type', context: {}, fixture: '../uploads/image.jpg' },
+      {
+        name: 'it declines this file at request time',
+        context: { declineRequestVariants: true },
+        fixture: 'image.png',
+      },
+    ])(
+      'should apply the crop with Sharp when the variants owner cannot build the file at request because $name',
+      async ({ context, fixture }, { payload }) => {
+        const crop = { height: 20, width: 30, x: 0, y: 0 }
+
+        const doc = (await payload.create({
+          collection: requestVariantsMediaSlug,
+          context,
+          data: { _transforms: { crop } },
+          file: await getFileByPath(path.resolve(dirname, fixture)),
+          overrideAccess: true,
+        })) as unknown as { _stored?: boolean | null; height: number; width: number }
+
+        expect(transformerCallCounts.dynamicOnlySharp).toBeGreaterThan(0)
+        expect(doc._stored).not.toBe(false)
+        expect(doc).toMatchObject({ height: crop.height, width: crop.width })
+      },
+    )
+
+    test('should apply the crop with the fallback Sharp instance when plugins copy it with spread and by descriptors', async () => {
       const crop = { height: 20, width: 30, x: 0, y: 0 }
 
-      const doc = (await payload.create({
-        collection: requestVariantsMediaSlug,
+      const doc = await payload.create({
+        collection: transformerMediaSlug,
         data: { _transforms: { crop } },
-        file: await getFileByPath(path.resolve(dirname, '../uploads/image.jpg')),
+        file: await getFileByPath(path.resolve(dirname, 'image.png')),
         overrideAccess: true,
-      })) as unknown as { _stored?: boolean | null; height: number; width: number }
+      })
 
       expect(transformerCallCounts.dynamicOnlySharp).toBeGreaterThan(0)
-      expect(doc._stored).not.toBe(false)
       expect(doc).toMatchObject({ height: crop.height, width: crop.width })
     })
 
     test('should save a stored variant whose format is not in the upload MIME types', async () => {
       const doc = (await uploadFixture({
         collection: convertedVariantMediaSlug,
+        context: { isWatermarkStageEnabled: true },
         fixture: 'image.png',
       })) as unknown as { variants: { webp: { filename: null | string; mimeType: null | string } } }
 
@@ -509,13 +544,78 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
         filename: 'image-50x50.webp',
         mimeType: 'image/webp',
       })
+      // The later stages get the size as a WebP file: the main file, then the size.
+      expect(recordedWatermarkRuns.map(({ type }) => type)).toEqual(['image/png', 'image/webp'])
     })
+
+    // Four Sharp instances are registered. If more than one ran, the upload would fail with
+    // "More than one transformer applies this key".
+    test.for([
+      {
+        name: 'the third instance, which lists the collection',
+        collection: variantMediaSlug,
+        variants: { thumbnail: { height: 100, width: 100 } },
+      },
+      {
+        name: 'the last instance, which lists the collection',
+        collection: hookVariantMediaSlug,
+        variants: { card: { height: 300, width: 300 }, thumbnail: { height: 100, width: 100 } },
+      },
+    ])(
+      'should apply a saved crop with only $name',
+      async ({ collection, variants }, { payload }) => {
+        const doc = await payload.create({
+          collection: collection as CollectionSlug,
+          data: { _transforms: { crop: { height: 800, width: 800, x: 0, y: 0 } } },
+          file: await getFileByPath(path.resolve(dirname, 'image.png')),
+          overrideAccess: true,
+        })
+
+        expect(doc).toMatchObject({ height: 800, variants, width: 800 })
+      },
+    )
+
+    // No upload stage applies the saved key, and the request-time owners cannot apply it either.
+    test.for([
+      {
+        name: 'no original can be stored',
+        collection: unstoredRequestVariantsMediaSlug,
+        fixture: 'image.png',
+        key: 'crop',
+        message:
+          'No configured transformer applies this key at upload. "request-variants" builds the image/png variants of "unstored-request-variants-media" on request, and the original file is not stored.',
+        transforms: { crop: { height: 20, width: 30, x: 0, y: 0 } },
+      },
+      {
+        name: 'they do not apply it at request time',
+        collection: severalOwnersMediaSlug,
+        fixture: '../uploads/test-pdf.pdf',
+        key: 'pageRange',
+        message:
+          'No configured transformer applies this key at upload. "pdf-preview" and "pdf-cover" build the application/pdf variants of "several-owners-media" on request, but do not apply this key at request time.',
+        transforms: { pageRange: { endPage: 1, startPage: 1 } },
+      },
+    ])(
+      'should name the request-time owners when a key is saved and $name',
+      async ({ collection, fixture, key, message, transforms }, { payload }) => {
+        await expect(
+          payload.create({
+            collection: collection as CollectionSlug,
+            data: { _transforms: transforms },
+            file: await getFileByPath(path.resolve(dirname, fixture)),
+            overrideAccess: true,
+          }),
+        ).rejects.toMatchObject({
+          data: { errors: [expect.objectContaining({ message, path: `_transforms.${key}` })] },
+        })
+      },
+    )
   })
 
   test.describe('Several variants owners', () => {
     type SeveralOwnersDoc = {
       variants: Record<
-        'cover' | 'preview' | 'thumbnail',
+        'badge' | 'cover' | 'preview' | 'square' | 'thumbnail',
         { _stored?: boolean | null; filename?: null | string; width?: null | number } | null
       >
     }
@@ -532,6 +632,17 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       expect(doc.variants.preview).toMatchObject({ url: null })
       expect(doc.variants.preview?.filename ?? null).toBeNull()
       expect(doc.variants.preview?._stored ?? null).toBeNull()
+    })
+
+    test('should not give a request-time variant the name of a variant that the same upload stored', async () => {
+      const doc = (await uploadFixture({
+        collection: severalOwnersMediaSlug,
+        fixture: 'image.png',
+      })) as unknown as SeveralOwnersDoc
+
+      expect(doc.variants.square).toMatchObject({ filename: 'image-badge.png', width: 50 })
+      expect(doc.variants.badge).toMatchObject({ _stored: false })
+      expect(doc.variants.badge?.filename).toMatch(/^image-badge-\d+\.png$/)
     })
 
     test("should save request-time entries for a PDF only for the request-time owner's variants", async () => {
@@ -601,56 +712,64 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       }
     })
 
-    test("should restore a PDF version when Sharp's variants have no owner for PDFs", async () => {
-      const created = await uploadFixture({
-        collection: severalOwnersMediaSlug,
-        fixture: 'test-pdf.pdf',
-      })
+    test.options(
+      "should restore a PDF version when Sharp's variants have no owner for PDFs",
+      severalOwnersUpdateOptions,
+      async () => {
+        const created = await uploadFixture({
+          collection: severalOwnersMediaSlug,
+          fixture: 'test-pdf.pdf',
+        })
 
-      await payload.update({
-        id: created.id,
-        collection: severalOwnersMediaSlug,
-        data: {},
-        overrideAccess: true,
-      })
+        await payload.update({
+          id: created.id,
+          collection: severalOwnersMediaSlug,
+          data: {},
+          overrideAccess: true,
+        })
 
-      const { docs: versions } = await payload.findVersions({
-        collection: severalOwnersMediaSlug,
-        overrideAccess: true,
-        sort: 'createdAt',
-        where: { parent: { equals: created.id } },
-      })
+        const { docs: versions } = await payload.findVersions({
+          collection: severalOwnersMediaSlug,
+          overrideAccess: true,
+          sort: 'createdAt',
+          where: { parent: { equals: created.id } },
+        })
 
-      const restored = (await payload.restoreVersion({
-        id: versions[0]!.id,
-        collection: severalOwnersMediaSlug,
-        overrideAccess: true,
-      })) as unknown as SeveralOwnersDoc
+        const restored = (await payload.restoreVersion({
+          id: versions[0]!.id,
+          collection: severalOwnersMediaSlug,
+          overrideAccess: true,
+        })) as unknown as SeveralOwnersDoc
 
-      expect(restored.variants.preview).toMatchObject({
-        _stored: false,
-        filename: expect.stringMatching(/-preview\.pdf$/),
-      })
-      expect(restored.variants.thumbnail?.filename ?? null).toBeNull()
-    })
+        expect(restored.variants.preview).toMatchObject({
+          _stored: false,
+          filename: expect.stringMatching(/-preview\.pdf$/),
+        })
+        expect(restored.variants.thumbnail?.filename ?? null).toBeNull()
+      },
+    )
 
-    test('should clear the request-time marker of a variant that a new image saves as null', async () => {
-      const pdf = await uploadFixture({
-        collection: severalOwnersMediaSlug,
-        fixture: 'test-pdf.pdf',
-      })
+    test.options(
+      'should clear the request-time marker of a variant that a new image saves as null',
+      severalOwnersUpdateOptions,
+      async () => {
+        const pdf = await uploadFixture({
+          collection: severalOwnersMediaSlug,
+          fixture: 'test-pdf.pdf',
+        })
 
-      const image = (await payload.update({
-        id: pdf.id,
-        collection: severalOwnersMediaSlug,
-        data: {},
-        file: await getFileByPath(path.resolve(dirname, 'image.png')),
-        overrideAccess: true,
-      })) as unknown as SeveralOwnersDoc
+        const image = (await payload.update({
+          id: pdf.id,
+          collection: severalOwnersMediaSlug,
+          data: {},
+          file: await getFileByPath(path.resolve(dirname, 'image.png')),
+          overrideAccess: true,
+        })) as unknown as SeveralOwnersDoc
 
-      expect(image.variants.thumbnail).toMatchObject({ filename: 'image-100x100.png' })
-      expect(image.variants.preview).toMatchObject({ filename: null, url: null })
-      expect(image.variants.preview?._stored ?? null).toBeNull()
-    })
+        expect(image.variants.thumbnail).toMatchObject({ filename: 'image-100x100.png' })
+        expect(image.variants.preview).toMatchObject({ filename: null, url: null })
+        expect(image.variants.preview?._stored ?? null).toBeNull()
+      },
+    )
   })
 })

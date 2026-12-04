@@ -660,6 +660,8 @@ export const hyTranslations: DefaultTranslationsObject = {
     cropBottom: 'Կտրման ստորին բռնակ',
     cropBottomLeft: 'Կտրման ստորին ձախ բռնակ',
     cropBottomRight: 'Կտրման ստորին աջ բռնակ',
+    cropLargerThanImage:
+      'Կտրման տարածքը մեծ է պատկերից։ Կտրման տարածքը {{cropWidth}} × {{cropHeight}} պիքսել է, իսկ պատկերը՝ {{imageWidth}} × {{imageHeight}} պիքսել։',
     cropLeft: 'Կտրման ձախ բռնակ',
     cropRight: 'Կտրման աջ բռնակ',
     cropToolDescription:
@@ -700,6 +702,16 @@ export const hyTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Սահմանել կիզակետ',
     sizes: 'Չափեր',
     sizesFor: 'Չափեր {{label}}-ի համար',
+    transformKeyNeedsStoredOriginal_one:
+      'Կարգավորված ոչ մի փոխակերպիչ այս բանալին չի կիրառում վերբեռնման ժամանակ։ {{owners}} "{{collection}}"-ի {{mimeType}} ածանցյալ տարբերակները ստեղծում է հարցման պահին, և բնօրինակ ֆայլը չի պահվում։',
+    transformKeyNeedsStoredOriginal_other:
+      'Կարգավորված ոչ մի փոխակերպիչ այս բանալին չի կիրառում վերբեռնման ժամանակ։ {{owners}} "{{collection}}"-ի {{mimeType}} ածանցյալ տարբերակները ստեղծում են հարցման պահին, և բնօրինակ ֆայլը չի պահվում։',
+    transformKeyNotAppliedAtRequest_one:
+      'Կարգավորված ոչ մի փոխակերպիչ այս բանալին չի կիրառում վերբեռնման ժամանակ։ {{owners}} "{{collection}}"-ի {{mimeType}} ածանցյալ տարբերակները ստեղծում է հարցման պահին, բայց այս բանալին չի կիրառում հարցման ժամանակ։',
+    transformKeyNotAppliedAtRequest_other:
+      'Կարգավորված ոչ մի փոխակերպիչ այս բանալին չի կիրառում վերբեռնման ժամանակ։ {{owners}} "{{collection}}"-ի {{mimeType}} ածանցյալ տարբերակները ստեղծում են հարցման պահին, բայց այս բանալին չեն կիրառում հարցման ժամանակ։',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" փոխակերպիչը վերադարձրեց complete, ուստի "{{skippedTransformer}}" փոխակերպիչը, որը կիրառում է այս բանալին, չգործարկվեց։',
     uploadFileMismatch: 'Ընտրված ֆայլը չի համապատասխանում ընդհատված վերբեռնմանը։',
     uploadingFile: '{{filename}}-ի վերբեռնում',
     uploadingFileProgress: '{{filename}}-ի վերբեռնում՝ {{percent}}%',

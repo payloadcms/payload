@@ -68,10 +68,26 @@ For both upload-time and request-time processing, Payload builds a fixed, ordere
 The result is a plan — a fixed list — computed before any transformer actually runs. Within each phase, every eligible transformer runs once, in the order it appears in `upload.transformers`, passing its result to the next:
 
 - **`continue`** — hand the (possibly-replaced) file/response to the next transformer in the pipeline. Returning `continue` without a replacement preserves the same object reference; nothing is copied.
-- **`complete`** — stop the pipeline here and use this result. No later transformer runs.
+- **`complete`** — stop the pipeline here and use this result. No later transformer runs. At upload, if a later stage claims a saved built-in key such as `crop`, a `complete` on the main file fails the upload with a validation error for `_transforms.<key>`, because that key would be saved but not applied. A `complete` on a variant does not.
 - **Throwing** — aborts the pipeline immediately. For dynamic requests, the error is logged and rethrown: an `APIError` keeps its own status, anything else becomes a `500`. For uploads, the error fails the upload with a `FileUploadError`, no document is committed, and no partial file is written. A `canTransform` that throws aborts planning the same way, before any stage runs.
 
 Payload only ever keeps the current accumulator, never a history of every stage's output.
+
+### Main file and variants
+
+At upload, Payload makes the main file first, then the stored variants:
+
+- **Main file.** Every planned stage's `transformFile` runs once, in `upload.transformers` order.
+- **Each variant.** The variant's owner makes it first, with [`transformVariant`](#the-transformvariant-capability-uploads-experimental). Then the `transformFile` stages planned for the variant's file type finish it, in `upload.transformers` order. The owner's own `transformFile` does not run on its variant.
+
+```text
+upload.transformers: [watermark, sharpTransformer(), flip]
+
+main file:  incoming file ─► watermark ─► sharp ─► flip ─► stored main file
+thumbnail:  original ─► sharp makes "thumbnail" ─► watermark ─► flip ─► stored thumbnail
+```
+
+So a stage listed before `sharpTransformer` runs on each size after Sharp resized it. For example, a watermark stage draws its watermark on the 400 px thumbnail at full strength, not on the full-size image before Sharp makes it smaller. To scale a watermark with the image, size it from the `file` the stage gets.
 
 ## The `canTransform` capability
 
@@ -134,7 +150,7 @@ In `transformFile`, a stage can change the `doc._transforms` keys that it claims
 Whenever Payload processes a file (a new upload, a duplicate, or a change to `_transforms`), it checks the saved keys after `canTransform` and before it reads the stored file or runs any stage:
 
 - A built-in key, such as `crop` or `rotate`, must be claimed by a stage that runs. If upload stages cannot cover the saved keys, Payload can use request-time stages instead; see [Files with no stored default](#files-with-no-stored-default).
-- A `focalPoint` or a custom key that no stage claims is allowed. It is saved and does nothing, so something outside Payload can apply a custom key. Changing only such keys processes the file again only when a stage that runs claims one of them.
+- A `focalPoint` or a custom key that no stage claims is allowed. It is saved and does nothing, so something outside Payload can apply a custom key. Changing only such keys processes the file again only when a stage that runs claims one of them, or a variant lists one in its [`usesTransformKeys`](#using-saved-keys-in-variants).
 - No key can be claimed by more than one stage.
 
 A key that breaks these rules fails the operation with a validation error for `_transforms.<key>`, and nothing is saved.
@@ -201,21 +217,23 @@ transformFile: (args: {
   originalSource: FileSource
   req: PayloadRequest
   source: FileSource
+  variantName?: string
 }) =>
   Promise<
     { file?: File; status: 'continue' } | { file: File; status: 'complete' }
   >
 ```
 
-`transformFile` is a one-file-in, one-file-out primitive — it never writes to storage itself. Payload's upload pipeline calls every eligible transformer's `transformFile` in declaration order, threading the result of one into the next, then persists whatever the pipeline produces. `options` is what this stage's `canTransform` returned as `options`, or `undefined`. Inside Sharp's processing, a stage that returned no `options` gets Sharp's task object (see the note below).
+`transformFile` is a one-file-in, one-file-out primitive — it never writes to storage itself. Payload's upload pipeline calls every eligible transformer's `transformFile` in declaration order, threading the result of one into the next, then persists whatever the pipeline produces. `options` is what this stage's `canTransform` returned as `options`, or `undefined`.
 
-| Argument         | Description                                                                                                                                                                                                                                                                              |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `source`         | The current pipeline file as a [`FileSource`](#the-filesource-type): the upload, or the file the previous stage returned.                                                                                                                                                                |
-| `file`           | The same file as `source`, as a `File`.                                                                                                                                                                                                                                                  |
-| `originalSource` | The retained original file, before any transformer changed it. On a re-crop, this is the stored original, not the cropped file. In a run on a variant that a [`transformVariant`](#the-transformvariant-capability-uploads-experimental) hook made, this is still the upload's original. |
-| `doc`            | The working copy of the document. See [Changing the document](#changing-the-document).                                                                                                                                                                                                   |
-| `originalDoc`    | A frozen snapshot of the document, taken before the pipeline runs. It never changes. This is not the hooks `originalDoc`: on an update, it already includes the incoming data.                                                                                                           |
+| Argument         | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source`         | The current pipeline file as a [`FileSource`](#the-filesource-type): the upload, or the file the previous stage returned.                                                                                                                                                                                                                                                                                                                                                        |
+| `file`           | The same file as `source`, as a `File`.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `originalSource` | The retained original file, before any transformer changed it. On a re-crop, this is the stored original, not the cropped file. In a run on a variant that a [`transformVariant`](#the-transformvariant-capability-uploads-experimental) hook made, this is still the upload's original.                                                                                                                                                                                         |
+| `doc`            | The working copy of the document. See [Changing the document](#changing-the-document).                                                                                                                                                                                                                                                                                                                                                                                           |
+| `originalDoc`    | A frozen snapshot of the document, taken before the pipeline runs. It never changes. This is not the hooks `originalDoc`: on an update, it already includes the incoming data.                                                                                                                                                                                                                                                                                                   |
+| `variantName`    | The variant this run finishes, when the stage runs on a variant that its owner made with [`transformVariant`](#the-transformvariant-capability-uploads-experimental). `undefined` for the main file. The variant's owner decides whether main-file keys such as `crop` apply to its variants. For example, `sharpTransformer` makes its sizes from the uncropped original. So a stage that applies main-file keys can return `{ status: 'continue' }` when `variantName` is set. |
 
 ### Changing the document
 
@@ -226,9 +244,9 @@ canTransform: () => ({
   canTransform: true,
   handledTransformKeys: ['myTransformer'],
 }),
-transformFile: async ({ doc, source }) => {
-  // With sharpTransformer, variant runs get a frozen doc. Change doc only in the main-file run.
-  if (Object.isFrozen(doc)) {
+transformFile: async ({ doc, source, variantName }) => {
+  // Variant runs get a frozen doc. Change doc only in the main-file run.
+  if (variantName) {
     return { status: 'continue' }
   }
 
@@ -248,7 +266,7 @@ transformFile: async ({ doc, source }) => {
 
 Payload processes the file before the `beforeValidate` and `beforeChange` hooks and field validation, so those run on the final `_transforms` value. If validation fails, the operation fails and the stored document and files stay unchanged.
 
-With `sharpTransformer`, the pipeline runs once for the main file and once for each variant. Only the main-file run can change `doc`. The variant runs get a frozen copy of the result of the main-file run. A variant run that changes its copy throws a `TypeError`, the upload fails, and nothing is saved. To skip the change in a variant run, check `Object.isFrozen(doc)`, as in the example above.
+The pipeline runs once for the main file and once for each stored variant (see [Main file and variants](#main-file-and-variants)). Only the main-file run can change `doc`. The variant runs get a frozen copy of the result of the main-file run. A variant run that changes its copy throws a `TypeError`, the upload fails, and nothing is saved. To skip the change in a variant run, check `variantName`, as in the example above.
 
 ### The `FileSource` type
 
@@ -280,20 +298,16 @@ type FileSource = {
 There is no whole-file read. A transformer that needs the whole file in memory must read `streamFile()` and enforce its own byte limit.
 
 <Banner type="warning">
-  **Note:** When `sharpTransformer` is registered, it drives every image upload,
-  whether or not the collection is listed in its `collections`. The exception is
-  a collection whose sizes another transformer owns, when that transformer can
-  build the files at request time (see [Sizes with no stored
-  file](#sizes-with-no-stored-file)). When Sharp drives an upload, every other
-  eligible transformer's `transformFile` runs inside Sharp's processing, once
-  for the main file and once for each of the collection's `variants`. In each of
-  these calls, a stage whose `canTransform` returned `options` gets its own
-  `options`, and a stage that returned none gets Sharp's own task object as
-  `options`. A transformer that should only see the main file must not be
-  combined with Sharp for image uploads.
+  **Note:** A stage that runs on an image upload also runs on each image variant,
+  after the variant's owner made it (see [Main file and
+  variants](#main-file-and-variants)). In each run, the stage gets the `options`
+  its `canTransform` returned, or `undefined`, and `variantName` is the
+  variant's name. A stage that should only change the main file, such as one
+  that applies the saved crop, returns `{ status: 'continue' }` when
+  `variantName` is set. `sharpTransformer` does this.
 </Banner>
 
-Transformers only run on uploads whose full bytes are available. When a client uploads directly to cloud storage (`clientUploads`) on a collection with `disableLocalStorage`, Payload first reads only what it needs: the whole file when `upload.mimeTypes` restricts the allowed types and the file is not a video or ISO base media audio, the request carries a crop or resize edit, the file is an animated image, or the collection has Sharp `variants` or image adjustments (`resizeOptions`, `formatOptions`, and so on); otherwise only a header or nothing. Payload then plans the pipeline with the real `doc`. If a transformer other than `sharpTransformer` accepts the upload (its `mimeTypes` match and its `canTransform`, if any, returns `true` or an object), Payload downloads the whole file before that transformer runs. A transformer with [`transformVariant`](#the-transformvariant-capability-uploads-experimental) reads a video or ISO base media audio file by byte ranges from storage when no other transformer runs on the upload; otherwise Payload downloads the whole file before it runs. For a video or ISO base media audio file, Payload checks `upload.mimeTypes` and the file contents by byte ranges too: it finds the type from the first 4,100 bytes and checks the top-level ISO base media boxes. It downloads the whole file when these checks are not enough, for example when the bytes are another type or the box check needs more than 32 box-header reads beyond the first 4,100 bytes. Payload also downloads the whole file when `sharpTransformer` claims a saved built-in `_transforms` key that changes the file, such as a crop. A saved `focalPoint` alone does not cause a download, because Sharp uses it only for sizes. A transformer that declines never causes a download, and a built-in key that neither upload nor request-time stages can apply fails validation. When request-time stages cover the saved keys, Payload retains the original and skips upload-time transformation; it does not download the whole file just to apply those keys.
+Transformers only run on uploads whose full bytes are available. When a client uploads directly to cloud storage (`clientUploads`) on a collection with `disableLocalStorage`, Payload first reads only what it needs: the whole file when `upload.mimeTypes` restricts the allowed types and the file is not a video or ISO base media audio, the request carries a crop or resize edit, the file is an animated image, or the collection has Sharp `variants` or image adjustments (`resizeOptions`, `formatOptions`, and so on); otherwise only a header or nothing. Payload then plans the pipeline with the real `doc`. If a transformer accepts the upload (its `mimeTypes` match and its `canTransform`, if any, returns `true` or an object), Payload downloads the whole file before that transformer runs. `sharpTransformer` declines an upload when it has nothing to do: no saved crop, no `variants`, no image adjustments, and not an animated type. So a saved `focalPoint` alone does not cause a download. A transformer with [`transformVariant`](#the-transformvariant-capability-uploads-experimental) reads a video or ISO base media audio file by byte ranges from storage when no other transformer runs on the upload; otherwise Payload downloads the whole file before it runs. For a video or ISO base media audio file, Payload checks `upload.mimeTypes` and the file contents by byte ranges too: it finds the type from the first 4,100 bytes and checks the top-level ISO base media boxes. It downloads the whole file when these checks are not enough, for example when the bytes are another type or the box check needs more than 32 box-header reads beyond the first 4,100 bytes. A transformer that declines never causes a download, and a built-in key that neither upload nor request-time stages can apply fails validation. When request-time stages cover the saved keys, Payload retains the original and skips upload-time transformation; it does not download the whole file just to apply those keys.
 
 The stored `filename` is based on the returned `File`'s `name`. Its `mimeType` and extension come from the output bytes when their format can be detected, such as an image converted to WebP. Otherwise, as for text-like output like CSV or JSON, they come from the returned `File`'s `type` and `name`. Set both on the `File` you return when your transformer changes the format.
 
@@ -363,13 +377,14 @@ In phase 1, the [rules for saved keys](#applying-saved-_transforms-keys) apply t
 
 Register sizes from the transformer's `init` with `registerUploadVariants`. Each collection must have uploads enabled, and each size needs a unique name that does not conflict with a built-in upload field or contain path separators. A transformer registers sizes on a collection once, and several transformers can register sizes on one collection (see [Several variants owners](#several-variants-owners)). Pass its configured `slug` as `transformerSlug`; Payload uses this to identify the owner when planning request-time sizes.
 
-The transformer that registers a collection's sizes owns those sizes. Payload saves each owner on the collection's sanitized config as `upload.variantOwners`, a list of `{ slug, mimeTypes, variantNames }`. When an owner can build the main file and the sizes from the original at request time, Payload does not run Sharp on uploads of a MIME type that owner makes variants for. Payload stores only the original, and the owner builds the main file and each size when they are requested, so they match. Uploads of other MIME types are not affected. When the owner cannot build the file, for example because it does not accept the file's MIME type or no original is stored, Sharp processes the upload as usual.
+The transformer that registers a collection's sizes owns those sizes. Payload saves each owner on the collection's sanitized config as `upload.variantOwners`, a list of `{ slug, mimeTypes, variantNames }`. An owner with no `transformVariant` builds its variants at request time. For a MIME type that such an owner makes variants for, the first `sharpTransformer` steps aside on collections that no Sharp instance lists, when the owner can build the file at request time: its request-time stages build the file from the original and apply every saved key. The owner then builds each size when it is requested. The main file is built at request time only when a saved key that needs a stage, such as a crop, can be applied only by request-time stages. Then Payload stores only the original, and the owner also builds the main file when it is requested, so the main file and the sizes match. An owner that can build the file does not cause this alone: with no such key, for example with no saved crop, Payload stores the uploaded file as the main file. When the owner cannot build the file, for example because its `canTransform` declines it, Sharp applies the saved crop at upload. Uploads of other MIME types are not affected, and a Sharp instance that lists the collection still runs. When no upload stage applies a saved crop, the validation error for `_transforms.crop` names the owner and the reason, for example: `No configured transformer applies this key at upload. "cdn" builds the image/png variants of "media" on request, and the original file is not stored.` To fix it, store originals for the collection, or list the collection in `sharpTransformer({ collections })` so that Sharp applies the crop at upload.
 
 <Banner type="warning">
-  The stored main file of such a collection is the uncropped original. Use the
-  document's `url`, which points to the Payload file URL and serves the file
-  that the owner builds. Do not build a bucket or `staticDir` path from
-  `filename`: that path serves the original, without the saved crop.
+  When the saved crop is applied at request time, the stored main file is the
+  uncropped original. Use the document's `url`, which points to the Payload file
+  URL and serves the file that the owner builds. Do not build a bucket or
+  `staticDir` path from `filename`: that path serves the original, without the
+  saved crop.
 </Banner>
 
 ```ts
@@ -413,17 +428,12 @@ Historical requests (`?version=<version-id>`) build request-time files from the 
 More than one transformer can register variants on a collection. For example, Sharp can own `thumbnail` and `card` for images while another transformer owns `thumbnail` for videos.
 
 - A variant name can have only one owner for each MIME type. Two patterns overlap when one MIME type matches both: `image/*` overlaps `image/jpeg`, and the universal wildcard (`*/*`) overlaps every pattern.
-- A MIME type that Sharp makes variants for can have no other variants owner.
 - Two owners of one name must give it the same `admin` and `generateImageName` options.
 - A transformer registers variants on a collection once.
 
 Payload throws a startup error when a rule is broken.
 
-When a new file is uploaded, Payload saves some variants that no owner made for that file as `null`, so an entry from an earlier file does not stay:
-
-- When Sharp processes the upload, on a collection with more than one variants owner: every variant that Sharp does not own for the file's MIME type. On a collection where Sharp is the only owner, the other entries are kept.
-- When Sharp does not process the upload, and a `transformVariant` owner is registered on the collection for the file's MIME type: every variant that no hook made, even if that owner is the only variants owner. This includes the variants of an owner whose `canTransform` fails, and variants that a hook skipped.
-- In all other cases, Payload does not write the variants that no owner made.
+When a new file is uploaded and a `transformVariant` owner, such as `sharpTransformer`, makes variants for the file's MIME type, Payload saves every collection variant that no hook made for that file as `null`, so an entry from an earlier file does not stay. This is also true when that owner is the only variants owner. It includes the variants of an owner whose `canTransform` fails, and variants that a hook skipped, such as a Sharp size larger than the original. Otherwise, Payload does not write the variants that no owner made.
 
 An owner that builds its variants at request time can write a request-time entry instead of `null`. See [Sizes with no stored file](#sizes-with-no-stored-file).
 
@@ -486,8 +496,8 @@ const externalResizeTransformer: UploadTransformer = {
 ## The `transformVariant` capability (uploads, experimental)
 
 <Banner type="warning">
-  This API can change in a minor release until `@payloadcms/transformer-sharp`
-  uses it.
+  This API is experimental. It can change in a minor release while variant
+  conversions are designed.
 </Banner>
 
 ```ts
@@ -525,14 +535,15 @@ Payload takes the variant's extension from its bytes. A text-like file, such as 
 How the hook runs:
 
 - The transformer takes part in an upload only when its `canTransform` passes. A transformer with no `canTransform` always passes. Payload calls `canTransform` when it plans the upload, and passes the `options` from the last call to every `transformVariant` call. Payload can plan an upload again, for example when a client upload that it downloads has a different MIME type, so `canTransform` can run more than once for one upload.
-- The hook runs even when no `transformFile` stage matches the file. A transformer can have only `transformVariant`. When `sharpTransformer` processes the upload, no `transformVariant` owner runs for it, whichever transformer owns the variants.
+- Payload runs up to 4 `transformVariant` calls of one owner at once. When one call throws, Payload starts no new call, and the upload fails after the running calls finish. Every call gets the same `signal`.
+- The hook runs even when no `transformFile` stage matches the file. A transformer can have only `transformVariant`.
 - `source` is the main file after the pipeline. `originalSource` is the retained original. Read the saved crop and focal point from `doc._transforms`. A change to `focalPoint` or a custom key alone calls the hook again only when a stage claims the key or the variant lists it in `usesTransformKeys`. See [Using saved keys in variants](#using-saved-keys-in-variants).
-- After the hook returns a file, Payload plans the `transformFile` stages for the returned file's type, and runs them on that file. A stage runs when its `mimeTypes` match that type and its `canTransform`, called with that type, passes. It gets the `options` from that call. For example, a stage for `image/*` runs on the JPEG poster of a video. The variant's owner and `sharpTransformer` do not run on the variant. Set `type` on the `File` you return. In these runs, `source` is the variant, but `originalSource` is still the upload's original, for example the MP4 for the JPEG poster of a video.
+- After the hook returns a file, Payload plans the `transformFile` stages for the returned file's type, and runs them on that file in `upload.transformers` order (see [Main file and variants](#main-file-and-variants)). A stage runs when its `mimeTypes` match that type and its `canTransform`, called with that type, passes. It gets the `options` from that call. For example, a stage for `image/*` runs on the JPEG poster of a video. The variant's owner does not run on its own variant. `sharpTransformer` runs, but leaves another owner's variant as it is. Set `type` on the `File` you return. In these runs, `source` is the variant, but `originalSource` is still the upload's original, for example the MP4 for the JPEG poster of a video.
 - Build the variant from `originalSource`, so that each later stage is applied to it once, as for Sharp's sizes. The stages already ran on `source`. A variant built from `source` gets those stages again when its type matches them. For example, an `image/*` watermark stage is applied twice to a variant of an image upload, and a `*/*` stage is applied twice to every variant.
 - `doc` is read-only, and the later stages that run on the variant get the same read-only `doc`. A stage that changes `doc._transforms` in a variant run throws a `TypeError`, and the upload fails. Change `doc` only in the main-file run.
 - `signal` is `req.signal`, when the request has one. Stop the work when it aborts. When the request has no signal, such as a Local API call without `req.signal`, the hook gets a signal that is never aborted.
 - A thrown error is logged on the server and fails the upload. Use `skip` for an expected failure, such as a codec the transformer cannot read.
-- When Sharp does not process the upload, and the file's MIME type has a `transformVariant` owner on the collection, Payload saves `null` for every variant that no hook made for the upload, so an entry from an earlier file does not stay. This is also true when that owner is the only variants owner. See [Several variants owners](#several-variants-owners).
+- When the file's MIME type has a `transformVariant` owner on the collection, Payload saves `null` for every variant that no hook made for the upload, so an entry from an earlier file does not stay. This is also true when that owner is the only variants owner. See [Several variants owners](#several-variants-owners).
 - For a client upload (`clientUploads`) of a video or ISO base media audio file, `source` and `originalSource` read the stored object by byte ranges when no `transformFile` stage runs on the upload. Each `readFileBytes` or `streamFile` call is one storage request, so read a few large ranges, not many small ones. For other files, or when a `transformFile` stage also runs, Payload downloads the whole file before the hook runs.
 
 ```ts
@@ -717,9 +728,11 @@ export default buildConfig({
 
 At startup, `sharpTransformer` writes a Sharp-agnostic projection of `variants` (name, `admin`, and `generateImageName` only), `crop`, and `focalPoint` back onto the collection's sanitized `upload` config, as `upload.variants`/`.crop`/`.focalPoint`. A `crop` or `focalPoint` set on `sharpTransformer` replaces the collection's own value; when it isn't set there, the collection's value is kept. So the Admin Panel, generated types, and the rest of core see the same sizes as before. Each generated size is stored on your documents under `variants.<name>`. `variants` exists only on the sanitized config: setting it (or the removed `imageSizes`) on the collection itself fails the build.
 
-You can register more than one `sharpTransformer` (each with its own `slug`), for example to give different collections different dynamic-resize defaults. Each upload is processed by the instance whose `collections` lists that collection. A collection listed in the `collections` of more than one instance throws at startup.
+You can register more than one `sharpTransformer` (each with its own `slug`), for example to give different collections different dynamic-resize defaults. Each upload is processed by the instance whose `collections` lists that collection. The first instance also processes the collections that no instance lists. A collection listed in the `collections` of more than one instance throws at startup.
 
-Payload does not run Sharp on an upload whose MIME type has a variants owner that builds its variants on request. See [Sizes with no stored file](#sizes-with-no-stored-file). You can list a collection that another transformer registered sizes on in `sharpTransformer({ collections })` when Sharp's MIME types do not overlap that owner's. An overlap is a startup error. See [Several variants owners](#several-variants-owners).
+`sharpTransformer` crops and adjusts the main file as a `transformFile` stage, and makes each of its `variants` from the retained original with `transformVariant`. The stage claims only `crop`. The sizes do not get the saved crop: they use only the focal point, so Sharp registers each size with `usesTransformKeys: ['focalPoint']`. A focal point change makes the sizes again, and a crop change or reset keeps the stored sizes (see [Using saved keys in variants](#using-saved-keys-in-variants)). A size with `formatOptions` gets the `File` type of its format, for example `image/webp`, so the stages that run on that size are planned for that type and not for the upload's type. Another transformer can own other variants on the same collection and MIME type; see [Several variants owners](#several-variants-owners). On collections that no Sharp instance lists, Sharp steps aside for an upload whose MIME type has a variants owner that builds its variants on request, when that owner can build the file at request time. See [Sizes with no stored file](#sizes-with-no-stored-file).
+
+`sharpTransformer` declines an upload when it has nothing to do: no saved crop, no `variants`, no image adjustments, and not an animated type. On a collection with no Sharp `variants`, a change to only the focal point keeps the stored file.
 
 See [Variants](./overview#variants) for what each Sharp-specific image size option does, and [Crop and Focal Point Selector](./overview#crop-and-focal-point-selector) for the Admin Panel behavior these settings control.
 

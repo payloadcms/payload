@@ -624,6 +624,8 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     cropBottom: '下側裁切控點',
     cropBottomLeft: '左下角裁切控點',
     cropBottomRight: '右下角裁切控點',
+    cropLargerThanImage:
+      '裁切範圍大於圖片。裁切範圍為 {{cropWidth}} × {{cropHeight}} 像素，圖片為 {{imageWidth}} × {{imageHeight}} 像素。',
     cropLeft: '左側裁切控點',
     cropRight: '右側裁切控點',
     cropToolDescription: '拖曳選取區域的角落、重新繪製區域或調整下方數值以進行裁剪。',
@@ -661,6 +663,16 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     setFocalPoint: '設定對焦點',
     sizes: '尺寸',
     sizesFor: '{{label}} 的尺寸',
+    transformKeyNeedsStoredOriginal_one:
+      '沒有已設定的轉換器會在上傳時套用此鍵。{{owners}} 會在請求時產生 "{{collection}}" 的 {{mimeType}} 變體，且不會儲存原始檔案。',
+    transformKeyNeedsStoredOriginal_other:
+      '沒有已設定的轉換器會在上傳時套用此鍵。{{owners}} 會在請求時產生 "{{collection}}" 的 {{mimeType}} 變體，且不會儲存原始檔案。',
+    transformKeyNotAppliedAtRequest_one:
+      '沒有已設定的轉換器會在上傳時套用此鍵。{{owners}} 會在請求時產生 "{{collection}}" 的 {{mimeType}} 變體，但不會在請求時套用此鍵。',
+    transformKeyNotAppliedAtRequest_other:
+      '沒有已設定的轉換器會在上傳時套用此鍵。{{owners}} 會在請求時產生 "{{collection}}" 的 {{mimeType}} 變體，但不會在請求時套用此鍵。',
+    transformKeySkippedByCompleteStage:
+      '轉換器 "{{completedTransformer}}" 回傳了 complete，因此套用此鍵的轉換器 "{{skippedTransformer}}" 未執行。',
     uploadFileMismatch: '所選檔案與中斷的上傳不相符。',
     uploadingFile: '正在上傳 {{filename}}',
     uploadingFileProgress: '正在上傳 {{filename}}：{{percent}}%',

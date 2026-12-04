@@ -626,6 +626,8 @@ export const zhTranslations: DefaultTranslationsObject = {
     cropBottom: '下侧裁剪手柄',
     cropBottomLeft: '左下角裁剪手柄',
     cropBottomRight: '右下角裁剪手柄',
+    cropLargerThanImage:
+      '裁剪区域大于图像。裁剪区域为 {{cropWidth}} × {{cropHeight}} 像素，图像为 {{imageWidth}} × {{imageHeight}} 像素。',
     cropLeft: '左侧裁剪手柄',
     cropRight: '右侧裁剪手柄',
     cropToolDescription: '拖动所选区域的角落，绘制一个新区域或调整以下的值。',
@@ -663,6 +665,16 @@ export const zhTranslations: DefaultTranslationsObject = {
     setFocalPoint: '设置焦点',
     sizes: '尺寸',
     sizesFor: '{{label}} 的尺寸',
+    transformKeyNeedsStoredOriginal_one:
+      '没有已配置的转换器在上传时应用此键。{{owners}} 在请求时生成 "{{collection}}" 的 {{mimeType}} 变体，且不存储原始文件。',
+    transformKeyNeedsStoredOriginal_other:
+      '没有已配置的转换器在上传时应用此键。{{owners}} 在请求时生成 "{{collection}}" 的 {{mimeType}} 变体，且不存储原始文件。',
+    transformKeyNotAppliedAtRequest_one:
+      '没有已配置的转换器在上传时应用此键。{{owners}} 在请求时生成 "{{collection}}" 的 {{mimeType}} 变体，但不会在请求时应用此键。',
+    transformKeyNotAppliedAtRequest_other:
+      '没有已配置的转换器在上传时应用此键。{{owners}} 在请求时生成 "{{collection}}" 的 {{mimeType}} 变体，但不会在请求时应用此键。',
+    transformKeySkippedByCompleteStage:
+      '转换器 "{{completedTransformer}}" 返回了 complete，因此应用此键的转换器 "{{skippedTransformer}}" 未运行。',
     uploadFileMismatch: '所选文件与中断的上传不匹配。',
     uploadingFile: '正在上传 {{filename}}',
     uploadingFileProgress: '正在上传 {{filename}}：{{percent}}%',
