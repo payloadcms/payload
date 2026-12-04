@@ -56,6 +56,8 @@ export const GroupFieldComponent: React.FC<GroupFieldClientProps> = (props) => {
   const fieldHasErrors = submitted && errorCount > 0
 
   const isTopLevel = !(isWithinCollapsible || isWithinGroup || isWithinRow)
+  // A group without a heading only keeps fields together in the data: it is spaced like any field.
+  const hasHeading = Boolean(Label || Description || label)
 
   const styles = useMemo(() => mergeFieldStyles(field), [field])
 
@@ -69,6 +71,7 @@ export const GroupFieldComponent: React.FC<GroupFieldClientProps> = (props) => {
         isWithinGroup && `${baseClass}--within-group`,
         isWithinRow && `${baseClass}--within-row`,
         isWithinTab && `${baseClass}--within-tab`,
+        !hasHeading && `${baseClass}--no-heading`,
         !hideGutter && isWithinGroup && `${baseClass}--gutter`,
         fieldHasErrors && `${baseClass}--has-error`,
         className,
@@ -83,7 +86,7 @@ export const GroupFieldComponent: React.FC<GroupFieldClientProps> = (props) => {
           {Boolean(Label || Description || label || fieldHasErrors) && (
             <div className={`${baseClass}__header`}>
               <div className={`${baseClass}__title-row`}>
-                {Boolean(Label || Description || label) && (
+                {hasHeading && (
                   <RenderCustomComponent
                     CustomComponent={Label}
                     Fallback={

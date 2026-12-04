@@ -271,4 +271,16 @@ describe('Row', () => {
       expect(Math.round(leftBox.width)).toEqual(Math.round(rightBox.width))
     }).toPass()
   })
+
+  test('should not keep space for a row whose fields are all hidden', async () => {
+    await page.goto(url.create)
+    const row = page.locator('.field-type.row.conditional-row')
+    await expect(row).toBeAttached()
+    await expect(row.locator('#field-conditionalRowText')).toHaveCount(0)
+    await expect(row).toHaveCSS('margin-bottom', '0px')
+
+    await page.locator('#field-showConditionalRow').check()
+    await expect(row.locator('#field-conditionalRowText')).toBeVisible()
+    await expect(row).not.toHaveCSS('margin-bottom', '0px')
+  })
 })
