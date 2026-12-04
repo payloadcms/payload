@@ -17,12 +17,13 @@ import {
   isNotNull,
   isNull,
   like,
+  not,
   notExists,
   or,
   sql,
 } from 'drizzle-orm'
 import { PgUUID } from 'drizzle-orm/pg-core'
-import { APIError, getFieldByPath, QueryError } from 'payload'
+import { APIError, getFieldByPath, getLocalizedPaths, QueryError } from 'payload'
 import { getNestedRelationshipReadConstraint } from 'payload/internal'
 import {
   hasManyRelationshipOperatorSet,
@@ -51,6 +52,11 @@ export type QueryContext = { rawSort?: SQL; sort: Sort }
 type Args = {
   adapter: DrizzleAdapter
   aliasTable?: Table
+  /**
+   * Builds negated operators against each joined row, even through joins that fan out. Used for
+   * the comparison inside the `NOT EXISTS` subquery that such an operator is otherwise built as.
+   */
+  compareEachRow?: boolean
   context: QueryContext
   fields: FlattenedField[]
   joins: BuildQueryJoinAliases
@@ -62,9 +68,16 @@ type Args = {
   where: Where
 }
 
+/**
+ * Negated operators that match a document when none of its rows, such as array rows or hasMany
+ * values, matches the positive operator.
+ */
+const negatedOperatorSet = new Set<Operator>(['not_equals', 'not_in', 'not_like'])
+
 export function parseParams({
   adapter,
   aliasTable,
+  compareEachRow,
   context,
   fields,
   joins,
@@ -181,6 +194,38 @@ export function parseParams({
                       continue
                     }
                   }
+                }
+
+                if (
+                  !compareEachRow &&
+                  negatedOperatorSet.has(operator as Operator) &&
+                  comparesDocumentRows({
+                    adapter,
+                    aliasTable,
+                    fields,
+                    locale,
+                    operator,
+                    parentIsLocalized,
+                    relationOrPath,
+                    tableName,
+                    val,
+                  })
+                ) {
+                  constraints.push(
+                    buildNoRowMatchesCondition({
+                      adapter,
+                      aliasTable,
+                      context,
+                      fields,
+                      locale,
+                      operator,
+                      parentIsLocalized,
+                      relationOrPath,
+                      tableName,
+                      val,
+                    }),
+                  )
+                  continue
                 }
 
                 const {
@@ -633,6 +678,149 @@ export function parseParams({
   }
 
   return result
+}
+
+type NegatedComparisonArgs = {
+  adapter: DrizzleAdapter
+  aliasTable?: Table
+  fields: FlattenedField[]
+  locale?: string
+  operator: string
+  parentIsLocalized: boolean
+  relationOrPath: string
+  tableName: string
+  val: unknown
+}
+
+/**
+ * Whether a negated operator compares rows stored on the document itself, such as array rows or
+ * hasMany values. Then the document matches when no row matches, like MongoDB arrays.
+ *
+ * A path into another collection, such as `categories.title` on a hasMany relationship, still
+ * matches when any one related document matches, also like MongoDB. The path is resolved against
+ * throwaway joins, so the outer query is left untouched.
+ */
+function comparesDocumentRows({
+  adapter,
+  aliasTable,
+  fields,
+  locale,
+  operator,
+  parentIsLocalized,
+  relationOrPath,
+  tableName,
+  val,
+}: NegatedComparisonArgs): boolean {
+  const path = relationOrPath.replace(/__/g, '.')
+
+  const pathsByCollection = getLocalizedPaths({
+    fields,
+    incomingPath: path,
+    locale,
+    overrideAccess: true,
+    parentIsLocalized,
+    payload: adapter.payload,
+  })
+
+  if (pathsByCollection.length > 1) {
+    return false
+  }
+
+  const pathJoins: BuildQueryJoinAliases = []
+
+  const { columnName, columns, field, getNotNullColumnByValue, table } = getTableColumnFromPath({
+    adapter,
+    aliasTable,
+    collectionPath: relationOrPath,
+    fields,
+    joins: pathJoins,
+    locale,
+    parentIsLocalized,
+    pathSegments: path.split('.'),
+    selectFields: {},
+    tableName,
+    value: val,
+  })
+
+  // `relationTo` and `blockType` paths check that a row exists, whatever the operator.
+  if (getNotNullColumnByValue || !pathJoins.some(({ fansOut }) => fansOut)) {
+    return false
+  }
+
+  const sanitizedQueryValue = sanitizeQueryValue({
+    adapter,
+    columns,
+    field,
+    isUUID: table?.[columnName] instanceof PgUUID,
+    operator,
+    relationOrPath,
+    val,
+  })
+
+  // A null `not_equals` checks that some row has a value, so it keeps comparing each row.
+  return sanitizedQueryValue !== null && sanitizedQueryValue.value !== null
+}
+
+/**
+ * Builds a negated operator on rows stored on the document as "no row matches", the way MongoDB
+ * matches arrays.
+ *
+ * Applying the operator to each joined row would match a document when any one of its rows does
+ * not match, which is almost every document with two or more rows, and would drop documents
+ * with no rows at all. Instead, the operator is built against each row inside a correlated
+ * subquery, and the document matches when no row fails it.
+ *
+ * @example
+ * ```ts
+ * // Find posts without the tag "x"
+ * const where = { 'tags.tag': { not_equals: 'x' } }
+ * // NOT EXISTS (SELECT 1 FROM posts_tags WHERE posts_tags._parent_id = posts.id
+ * //   AND NOT (posts_tags.tag IS NULL OR posts_tags.tag <> 'x'))
+ * ```
+ */
+function buildNoRowMatchesCondition({
+  adapter,
+  aliasTable,
+  context,
+  fields,
+  locale,
+  operator,
+  parentIsLocalized,
+  relationOrPath,
+  tableName,
+  val,
+}: { context: QueryContext } & NegatedComparisonArgs): SQL {
+  const rowJoins: BuildQueryJoinAliases = []
+
+  const rowConstraint = parseParams({
+    adapter,
+    aliasTable,
+    compareEachRow: true,
+    context,
+    fields,
+    joins: rowJoins,
+    locale,
+    parentIsLocalized,
+    selectFields: {},
+    tableName,
+    where: { [relationOrPath]: { [operator]: val } },
+  })
+
+  // The first join reaches the rows from the outer query, so its condition correlates the subquery.
+  const [rowsJoin, ...nestedJoins] = rowJoins
+
+  // `adapter.drizzle` is a union of the Postgres and SQLite clients, whose `select` signatures
+  // are not compatible with each other.
+  let rowsSubquery = (adapter.drizzle as any)
+    .select({ value: sql`1` })
+    .from(rowsJoin.table)
+    .$dynamic()
+
+  for (const join of nestedJoins) {
+    rowsSubquery = rowsSubquery[join.type ?? 'leftJoin'](join.table, join.condition)
+  }
+
+  return notExists(rowsSubquery.where(and(rowsJoin.condition, not(sql`(${rowConstraint})`))))
 }
 
 /**
