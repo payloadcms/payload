@@ -12,6 +12,7 @@ import type {
   LocalizedPost,
   LocalizedSort,
   Nested,
+  RelationshipLocalized,
   WithLocalizedRelationship,
 } from './payload-types.js'
 
@@ -1111,24 +1112,27 @@ describe('Localization', () => {
         // operator still matches when any one related document matches.
         it('should match any related document for a negated operator with an explicit locale', async () => {
           const relatedIDs: LocalizedPost['id'][] = []
+          let docID: RelationshipLocalized['id'] | undefined
 
-          for (const title of ['negated-locale-matching', 'negated-locale-other']) {
-            const related = await payload.create({
-              collection: localizedPostsSlug,
-              data: { title },
+          try {
+            for (const title of ['negated-locale-matching', 'negated-locale-other']) {
+              const related = await payload.create({
+                collection: localizedPostsSlug,
+                data: { title },
+                overrideAccess: true,
+              })
+
+              relatedIDs.push(related.id)
+            }
+
+            const doc = await payload.create({
+              collection: relationshipLocalizedSlug,
+              data: { relationshipHasMany: relatedIDs },
               overrideAccess: true,
             })
 
-            relatedIDs.push(related.id)
-          }
+            docID = doc.id
 
-          const doc = await payload.create({
-            collection: relationshipLocalizedSlug,
-            data: { relationshipHasMany: relatedIDs },
-            overrideAccess: true,
-          })
-
-          try {
             const result = await payload.find({
               collection: relationshipLocalizedSlug,
               overrideAccess: true,
@@ -1142,11 +1146,13 @@ describe('Localization', () => {
 
             expect(result.docs.map(({ id }) => id)).toEqual([doc.id])
           } finally {
-            await payload.delete({
-              id: doc.id,
-              collection: relationshipLocalizedSlug,
-              overrideAccess: true,
-            })
+            if (docID !== undefined) {
+              await payload.delete({
+                id: docID,
+                collection: relationshipLocalizedSlug,
+                overrideAccess: true,
+              })
+            }
 
             for (const id of relatedIDs) {
               await payload.delete({ id, collection: localizedPostsSlug, overrideAccess: true })
