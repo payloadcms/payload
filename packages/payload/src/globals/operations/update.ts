@@ -260,7 +260,7 @@ export const updateOperation = async <
       fallbackLocale: fallbackLocale!,
       globalConfig,
       locale: locale!,
-      previousDoc: originalDoc,
+      previousDoc: globalExists ? originalDoc : undefined,
       req,
     })
 

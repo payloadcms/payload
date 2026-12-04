@@ -1544,6 +1544,31 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         })
       })
 
+      test('should give afterChange hooks the published document when all locales are updated', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: localizedCollectionSlug,
+          data: { _status: 'published', text: 'published text' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        const context: Record<string, unknown> = {}
+
+        await payload.update({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          context,
+          data: { text: { en: 'pending draft text' } },
+          draft: true,
+          locale: 'all',
+          overrideAccess: true,
+        })
+
+        expect(context.previousPublishedText).toEqual({ en: 'published text' })
+      })
+
       test('should allow a draft to be patched', async ({ payload }) => {
         const originalTitle = 'Here is a published post'
 
@@ -4295,6 +4320,32 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
 
         expect(Number(updatedUpdatedAt)).toBeGreaterThan(Number(createdUpdatedAt))
       })
+    })
+
+    test('should give afterChange hooks no published global on its first save', async ({
+      payload,
+    }) => {
+      const firstContext: Record<string, unknown> = {}
+
+      await payload.updateGlobal({
+        slug: versionsDisabledGlobalSlug,
+        context: firstContext,
+        data: { title: 'first title' },
+        overrideAccess: true,
+      })
+
+      expect(firstContext.previousPublishedTitle).toBeUndefined()
+
+      const secondContext: Record<string, unknown> = {}
+
+      await payload.updateGlobal({
+        slug: versionsDisabledGlobalSlug,
+        context: secondContext,
+        data: { title: 'second title' },
+        overrideAccess: true,
+      })
+
+      expect(secondContext.previousPublishedTitle).toBe('first title')
     })
 
     test.describe('Restore', () => {

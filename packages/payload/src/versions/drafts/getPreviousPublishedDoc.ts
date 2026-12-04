@@ -29,12 +29,13 @@ export const getPreviousPublishedDoc = async ({
   id?: number | string
   /** The same as for `previousDoc`. */
   locale: string
-  previousDoc: JsonObject
+  /** `undefined` for a global that was never saved. */
+  previousDoc: JsonObject | undefined
   req: PayloadRequest
 }): Promise<JsonObject | undefined> => {
   const entityConfig = collectionConfig ?? globalConfig
 
-  if (!entityConfig || !entityConfig.hooks?.afterChange?.length) {
+  if (!entityConfig || !entityConfig.hooks?.afterChange?.length || !previousDoc) {
     return undefined
   }
 
@@ -74,12 +75,17 @@ export const getPreviousPublishedDoc = async ({
 }
 
 /**
- * `_status` is a string, or an object keyed by locale when the status is localized.
+ * `_status` is a string, or an object keyed by locale when the status is localized. With
+ * `locale: 'all'` the document counts as published when visitors see it in any locale.
  */
 const isPublished = ({ locale, status }: { locale?: string; status: unknown }): boolean => {
-  if (typeof status === 'object' && status !== null && locale && locale in status) {
-    return Reflect.get(status, locale) === 'published'
+  if (typeof status !== 'object' || status === null) {
+    return status === 'published'
   }
 
-  return status === 'published'
+  if (locale === 'all') {
+    return Object.values(status).includes('published')
+  }
+
+  return Boolean(locale && Reflect.get(status, locale) === 'published')
 }

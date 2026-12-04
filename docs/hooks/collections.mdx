@@ -199,16 +199,16 @@ const afterChangeHook: CollectionAfterChangeHook<Post> = async ({
 
 The following arguments are provided to the `afterChange` hook:
 
-| Option                     | Description                                                                                                                                                                                        |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`collection`**           | The [Collection](../configuration/collections) in which this Hook is running against.                                                                                                              |
-| **`context`**              | Custom context passed between hooks. [More details](./context).                                                                                                                                    |
-| **`data`**                 | The incoming data passed through the operation.                                                                                                                                                    |
-| **`doc`**                  | The resulting Document after changes are applied.                                                                                                                                                  |
-| **`operation`**            | The name of the operation that this hook is running within.                                                                                                                                        |
-| **`previousDoc`**          | The Document before changes were applied.                                                                                                                                                          |
-| **`previousPublishedDoc`** | With drafts enabled, the published Document before changes were applied (`previousDoc` is the latest version, which can be a pending draft). `undefined` on create and when nothing was published. |
-| **`req`**                  | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations.                                              |
+| Option                     | Description                                                                                                                                                                                                                                                       |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`collection`**           | The [Collection](../configuration/collections) in which this Hook is running against.                                                                                                                                                                             |
+| **`context`**              | Custom context passed between hooks. [More details](./context).                                                                                                                                                                                                   |
+| **`data`**                 | The incoming data passed through the operation.                                                                                                                                                                                                                   |
+| **`doc`**                  | The resulting Document after changes are applied.                                                                                                                                                                                                                 |
+| **`operation`**            | The name of the operation that this hook is running within.                                                                                                                                                                                                       |
+| **`previousDoc`**          | The Document before changes were applied.                                                                                                                                                                                                                         |
+| **`previousPublishedDoc`** | With drafts enabled, the published Document before changes were applied (`previousDoc` is the latest version, which can be a pending draft). `undefined` on create and when nothing was published. With `locale: 'all'`, published means published in any locale. |
+| **`req`**                  | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations.                                                                                                             |
 
 ### beforeRead
 
