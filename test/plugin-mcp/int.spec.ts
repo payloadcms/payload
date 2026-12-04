@@ -5047,6 +5047,139 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
       expect(await getUser({ accessToken: tokens.access_token, restClient })).toBeNull()
     })
 
+    test('should trade tokens from another service for MCP tokens', async ({
+      payload,
+      restClient,
+    }) => {
+      // This app's tokens, which it gives for a token another service issued for the user
+      const tokens = { accessToken: 'exchanged-access-token', refreshToken: 'exchanged-refresh' }
+      const exchangeToken = vi.fn(({ subjectToken }: { subjectToken: string }) =>
+        subjectToken === 'token-from-another-service' ? tokens : null,
+      )
+      enableOAuth(payload, {
+        type: 'builtin',
+        authenticate: async ({ req, token }) => {
+          const {
+            docs: [user],
+          } = await req.payload.find({
+            collection: 'users',
+            overrideAccess: true,
+            where: { email: { equals: devUser.email } },
+          })
+
+          return token === tokens.accessToken && user ? { ...user, collection: 'users' } : null
+        },
+        exchangeToken,
+        issueToken: () => tokens,
+        refreshToken: ({ refreshToken }) => (refreshToken === tokens.refreshToken ? tokens : null),
+      })
+      const discovery = await restClient
+        .GET('/mcp/oauth/.well-known/openid-configuration', { auth: false })
+        .then((res) => res.json())
+      expect(discovery.grant_types_supported).toContain(
+        'urn:ietf:params:oauth:grant-type:token-exchange',
+      )
+
+      const { client_id } = await register(restClient)
+      const exchange = (subjectToken: string, params?: Record<string, string>) =>
+        requestToken({
+          params: {
+            client_id,
+            grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+            subject_token: subjectToken,
+            subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+            ...params,
+          },
+          restClient,
+        })
+
+      const refused = await exchange('unknown-token')
+      expect(refused.status).toBe(400)
+      expect(await refused.json()).toEqual({ error: 'invalid_request' })
+
+      // Nothing validates actor tokens, so delegation is refused even for an accepted subject token
+      const delegated = await exchange('token-from-another-service', {
+        actor_token: 'invalid',
+        actor_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+      })
+      expect(delegated.status).toBe(400)
+      expect(await delegated.json()).toEqual({ error: 'invalid_request' })
+
+      // The tokens only work for this MCP endpoint
+      const elsewhere = await exchange('token-from-another-service', {
+        resource: 'https://other.example.com/api/mcp',
+      })
+      expect(elsewhere.status).toBe(400)
+      expect(await elsewhere.json()).toEqual({ error: 'invalid_target' })
+      const otherAudience = await exchange('token-from-another-service', {
+        audience: 'other-service',
+        resource: `${restClient.serverURL}/api/mcp`,
+      })
+      expect(otherAudience.status).toBe(400)
+      expect(await otherAudience.json()).toEqual({ error: 'invalid_target' })
+
+      // Only access tokens are issued
+      const idToken = await exchange('token-from-another-service', {
+        requested_token_type: 'urn:ietf:params:oauth:token-type:id_token',
+      })
+      expect(idToken.status).toBe(400)
+      expect(await idToken.json()).toEqual({ error: 'invalid_request' })
+
+      // The tokens have no scopes, so the response couldn't report the ones it grants
+      const scoped = await exchange('token-from-another-service', { scope: 'read' })
+      expect(scoped.status).toBe(400)
+      expect(await scoped.json()).toEqual({ error: 'invalid_scope' })
+
+      const exchanged = await exchange('token-from-another-service', {
+        requested_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+        resource: `${restClient.serverURL}/api/mcp`,
+      }).then((res) => res.json())
+
+      expect(exchangeToken).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          client: { name: 'Test client' },
+          subjectTokenType: 'urn:ietf:params:oauth:token-type:access_token',
+        }),
+      )
+      expect(
+        (await postInitialize({ authorization: `Bearer ${exchanged.access_token}`, restClient }))
+          .status,
+      ).toBe(200)
+
+      // Its refresh token works like one from an Allow click
+      const refreshed = await requestToken({
+        params: { client_id, grant_type: 'refresh_token', refresh_token: exchanged.refresh_token },
+        restClient,
+      })
+      expect(refreshed.status).toBe(200)
+    })
+
+    test('should only offer token exchange when exchangeToken is set', async ({
+      payload,
+      restClient,
+    }) => {
+      enableOAuth(payload, { type: 'builtin' })
+      const { client_id } = await register(restClient)
+      const discovery = await restClient
+        .GET('/mcp/oauth/.well-known/openid-configuration', { auth: false })
+        .then((res) => res.json())
+
+      expect(discovery.grant_types_supported).toEqual(['authorization_code', 'refresh_token'])
+
+      const response = await requestToken({
+        params: {
+          client_id,
+          grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+          subject_token: 'token-from-another-service',
+          subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+        },
+        restClient,
+      })
+
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: 'unsupported_grant_type' })
+    })
+
     test("should only let the browser's login allow MCP clients", async ({
       payload,
       restClient,
