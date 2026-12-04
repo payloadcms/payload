@@ -247,6 +247,74 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
     })
   })
 
+  test.describe('re-saving grandchildren', () => {
+    test('should fix stale breadcrumbs of a grandchild under an unchanged child', async ({
+      payload,
+    }) => {
+      const parent = await payload.create({
+        collection: 'pages',
+        data: { _status: 'published', slug: 'stale-parent', title: 'stale parent' },
+        overrideAccess: true,
+      })
+      const child = await payload.create({
+        collection: 'pages',
+        data: {
+          _status: 'published',
+          parent: parent.id,
+          slug: 'stale-child',
+          title: 'stale child',
+        },
+        overrideAccess: true,
+      })
+      const grandchild = await payload.create({
+        collection: 'pages',
+        data: {
+          _status: 'published',
+          parent: child.id,
+          slug: 'stale-grandchild',
+          title: 'stale grandchild',
+        },
+        overrideAccess: true,
+      })
+
+      // As if an earlier re-save wrote the child and stopped before the grandchild, which is
+      // what is left without transactions.
+      await payload.db.updateOne({
+        id: grandchild.id,
+        collection: 'pages',
+        // Breadcrumbs are localized, so they are stored per locale.
+        data: {
+          breadcrumbs: { en: [{ doc: parent.id, label: 'old parent', url: '/old-parent' }] },
+        },
+        returning: false,
+      })
+
+      await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { _status: 'published' },
+        overrideAccess: true,
+      })
+
+      const fixed = await payload.findByID({
+        id: grandchild.id,
+        collection: 'pages',
+        depth: 0,
+        overrideAccess: true,
+      })
+
+      expect(fixed.breadcrumbs?.map(({ url }) => url)).toEqual([
+        '/stale-parent',
+        '/stale-parent/stale-child',
+        '/stale-parent/stale-child/stale-grandchild',
+      ])
+
+      for (const id of [grandchild.id, child.id, parent.id]) {
+        await payload.delete({ id, collection: 'pages', overrideAccess: true })
+      }
+    })
+  })
+
   test.describe('versions', () => {
     const createdPageIDs: (number | string)[] = []
 

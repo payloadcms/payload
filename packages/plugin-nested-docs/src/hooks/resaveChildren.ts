@@ -1,4 +1,4 @@
-import type { CollectionAfterChangeHook, JsonObject } from 'payload'
+import type { CollectionAfterChangeHook, JsonObject, PayloadRequest } from 'payload'
 
 import { APIError, ValidationError } from 'payload'
 
@@ -14,113 +14,130 @@ export const resaveChildren =
       return
     }
 
-    const parentSlug = pluginConfig?.parentFieldSlug || 'parent'
+    try {
+      await resaveChildrenOf({ collection, parentID: doc.id, pluginConfig, req })
+    } catch (err: unknown) {
+      req.payload.logger.error(
+        `Nested Docs plugin encountered an error while re-saving a child document.`,
+      )
+      req.payload.logger.error(err)
 
-    const initialDraftChildren = await req.payload.find({
-      collection: collection.slug,
-      depth: 0,
-      draft: true,
-      limit: 0,
-      locale: req.locale,
-      overrideAccess: true,
-      req,
-      where: {
-        [parentSlug]: {
-          equals: doc.id,
-        },
-      },
-    })
-
-    const draftChildren = initialDraftChildren.docs.filter((child) => child._status === 'draft')
-
-    const publishedChildren = await req.payload.find({
-      collection: collection.slug,
-      depth: 0,
-      draft: false,
-      limit: 0,
-      locale: req.locale,
-      overrideAccess: true,
-      req,
-      where: {
-        [parentSlug]: {
-          equals: doc.id,
-        },
-      },
-    })
-
-    const childrenById = [...draftChildren, ...publishedChildren.docs].reduce<
-      Record<string, JsonObject[]>
-    >((acc, child) => {
-      acc[child.id] = acc[child.id] || []
-      acc[child.id]!.push(child)
-      return acc
-    }, {})
-
-    const sortedChildren = Object.values(childrenById).flatMap((group: JsonObject[]) => {
-      return group.sort((a, b) => {
-        if (a.updatedAt !== b.updatedAt) {
-          return a.updatedAt > b.updatedAt ? 1 : -1
-        }
-        return a._status === 'published' ? 1 : -1
-      })
-    })
-
-    if (sortedChildren.length) {
-      const breadcrumbsFieldName = pluginConfig.breadcrumbsFieldSlug || 'breadcrumbs'
-
-      try {
-        for (const child of sortedChildren) {
-          const isDraft = child._status !== 'published'
-          const storedBreadcrumbs = comparableBreadcrumbs(child[breadcrumbsFieldName])
-
-          const data = await populateBreadcrumbs({
-            breadcrumbsFieldName,
-            collection,
-            data: child,
-            generateLabel: pluginConfig.generateLabel,
-            generateURL: pluginConfig.generateURL,
-            parentFieldName: pluginConfig.parentFieldSlug,
-            req,
-          })
-
-          // Only a child whose breadcrumbs change is saved. Saving one runs this hook for its own
-          // children, so an unchanged child would otherwise re-save its whole subtree.
-          if (storedBreadcrumbs === comparableBreadcrumbs(data[breadcrumbsFieldName])) {
-            continue
-          }
-
-          await req.payload.update({
-            id: child.id,
-            collection: collection.slug,
-            data,
-            depth: 0,
-            draft: isDraft,
-            locale: req.locale,
-            overrideAccess: true,
-            req,
-          })
-        }
-      } catch (err: unknown) {
-        req.payload.logger.error(
-          `Nested Docs plugin encountered an error while re-saving a child document.`,
+      if (err instanceof ValidationError && err.data?.errors?.length) {
+        throw new APIError(
+          'Could not publish or save changes: One or more children are invalid.',
+          400,
         )
-        req.payload.logger.error(err)
-
-        if (err instanceof ValidationError && err.data?.errors?.length) {
-          throw new APIError(
-            'Could not publish or save changes: One or more children are invalid.',
-            400,
-          )
-        }
-
-        // The parent's change and the children already saved would be kept with the rest
-        // missing their new breadcrumbs, so the save fails as a whole.
-        throw err
       }
+
+      // The parent's change and the children already saved would be kept with the rest
+      // missing their new breadcrumbs, so the save fails as a whole.
+      throw err
     }
 
     return undefined
   }
+
+/**
+ * Saves the children of a document whose breadcrumbs change. Saving a child runs the hook for its
+ * own children; under a child that is not saved this walks on by itself, so a descendant whose
+ * breadcrumbs are stale (`generateURL` reads a document further up, or an earlier re-save stopped
+ * part way without a transaction) is still fixed.
+ */
+const resaveChildrenOf = async ({
+  collection,
+  parentID,
+  pluginConfig,
+  req,
+}: {
+  collection: Parameters<CollectionAfterChangeHook>[0]['collection']
+  parentID: number | string
+  pluginConfig: NestedDocsPluginConfig
+  req: PayloadRequest
+}): Promise<void> => {
+  const parentSlug = pluginConfig?.parentFieldSlug || 'parent'
+
+  const initialDraftChildren = await req.payload.find({
+    collection: collection.slug,
+    depth: 0,
+    draft: true,
+    limit: 0,
+    locale: req.locale,
+    overrideAccess: true,
+    req,
+    where: {
+      [parentSlug]: {
+        equals: parentID,
+      },
+    },
+  })
+
+  const draftChildren = initialDraftChildren.docs.filter((child) => child._status === 'draft')
+
+  const publishedChildren = await req.payload.find({
+    collection: collection.slug,
+    depth: 0,
+    draft: false,
+    limit: 0,
+    locale: req.locale,
+    overrideAccess: true,
+    req,
+    where: {
+      [parentSlug]: {
+        equals: parentID,
+      },
+    },
+  })
+
+  const childrenById = [...draftChildren, ...publishedChildren.docs].reduce<
+    Record<string, JsonObject[]>
+  >((acc, child) => {
+    acc[child.id] = acc[child.id] || []
+    acc[child.id]!.push(child)
+    return acc
+  }, {})
+
+  const sortedChildren = Object.values(childrenById).flatMap((group: JsonObject[]) => {
+    return group.sort((a, b) => {
+      if (a.updatedAt !== b.updatedAt) {
+        return a.updatedAt > b.updatedAt ? 1 : -1
+      }
+      return a._status === 'published' ? 1 : -1
+    })
+  })
+
+  const breadcrumbsFieldName = pluginConfig.breadcrumbsFieldSlug || 'breadcrumbs'
+
+  for (const child of sortedChildren) {
+    const isDraft = child._status !== 'published'
+    const storedBreadcrumbs = comparableBreadcrumbs(child[breadcrumbsFieldName])
+
+    const data = await populateBreadcrumbs({
+      breadcrumbsFieldName,
+      collection,
+      data: child,
+      generateLabel: pluginConfig.generateLabel,
+      generateURL: pluginConfig.generateURL,
+      parentFieldName: pluginConfig.parentFieldSlug,
+      req,
+    })
+
+    if (storedBreadcrumbs !== comparableBreadcrumbs(data[breadcrumbsFieldName])) {
+      await req.payload.update({
+        id: child.id,
+        collection: collection.slug,
+        data,
+        depth: 0,
+        draft: isDraft,
+        locale: req.locale,
+        overrideAccess: true,
+        req,
+      })
+    } else if (!collection.versions?.drafts || !isDraft) {
+      // The hook does not walk under a draft, so neither does this.
+      await resaveChildrenOf({ collection, parentID: child.id, pluginConfig, req })
+    }
+  }
+}
 
 /**
  * The parts of breadcrumbs that `populateBreadcrumbs` sets, as a string to compare.
