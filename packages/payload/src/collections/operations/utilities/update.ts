@@ -51,6 +51,7 @@ import {
   validateAllLocalesPublicationFlags,
 } from '../../../versions/allLocalesPublicationStatus.js'
 import { buildLocalizedPublishData } from '../../../versions/buildSingleLocalePublishData.js'
+import { getPreviousPublishedDoc } from '../../../versions/drafts/getPreviousPublishedDoc.js'
 import { resolveLocalizedStatus } from '../../../versions/resolveLocalizedStatus.js'
 import { validateLocalWithLocaleKeyedData } from '../local/validate.js'
 
@@ -173,6 +174,14 @@ export const updateDocument = async <
     overrideAccess: true,
     req,
     showHiddenFields: true,
+  })
+  const previousPublishedDoc = await getPreviousPublishedDoc({
+    id,
+    collectionConfig,
+    fallbackLocale: id ? null : fallbackLocale,
+    locale,
+    previousDoc: originalDoc,
+    req,
   })
   const isRestoringDraftFromTrash = Boolean(originalDoc?.deletedAt) && data?._status !== 'published'
   const shouldLimitValidationToSubmittedFields =
@@ -596,6 +605,7 @@ export const updateDocument = async <
             operation: 'update',
             overrideAccess,
             previousDoc: originalDoc,
+            previousPublishedDoc,
             req,
             select,
           })) || result
