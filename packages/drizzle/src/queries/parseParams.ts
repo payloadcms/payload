@@ -794,7 +794,9 @@ function buildNoRowMatchesCondition({
 
   const rowConstraint = parseParams({
     adapter,
-    aliasTable,
+    // Correlate to the outer table by its name. Relational queries alias it with its name, so a
+    // schema-qualified reference would not resolve inside the subquery.
+    aliasTable: aliasTable ?? aliasedTable(adapter.tables[tableName], tableName),
     compareEachRow: true,
     context,
     fields,

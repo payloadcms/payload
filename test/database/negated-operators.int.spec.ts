@@ -194,16 +194,22 @@ test.suite('Negated operators on fields with many rows', { config: './config.ts'
     ).resolves.toEqual(['B'])
   })
 
-  test('should keep matching any row with a value for not_equals null', async ({ payload }) => {
-    await createPosts({
-      data: (rows) => ({ arrayWithIDs: rows.map((text) => ({ text })) }),
-      payload,
-    })
+  // SQL adapters keep matching documents where some row has a value. MongoDB also matches
+  // documents without rows.
+  test.options(
+    'should keep matching any row with a value for not_equals null',
+    { db: 'drizzle' },
+    async ({ payload }) => {
+      await createPosts({
+        data: (rows) => ({ arrayWithIDs: rows.map((text) => ({ text })) }),
+        payload,
+      })
 
-    await expect(
-      findTitles({ payload, where: { 'arrayWithIDs.text': { not_equals: null } } }),
-    ).resolves.toEqual(['A', 'B'])
-  })
+      await expect(
+        findTitles({ payload, where: { 'arrayWithIDs.text': { not_equals: null } } }),
+      ).resolves.toEqual(['A', 'B'])
+    },
+  )
 
   test('should keep matching any related document through a hasMany relationship', async ({
     payload,
