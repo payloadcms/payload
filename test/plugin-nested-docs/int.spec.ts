@@ -315,6 +315,79 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
     })
   })
 
+  test.describe('re-saving a child with a pending draft', () => {
+    test('should keep the pending draft of a child latest when its published breadcrumbs are fixed', async ({
+      payload,
+    }) => {
+      const parent = await payload.create({
+        collection: 'pages',
+        data: { _status: 'published', slug: 'draft-parent', title: 'draft parent' },
+        overrideAccess: true,
+      })
+      const child = await payload.create({
+        collection: 'pages',
+        data: {
+          _status: 'published',
+          parent: parent.id,
+          slug: 'draft-child',
+          title: 'published child',
+        },
+        overrideAccess: true,
+      })
+
+      await payload.update({
+        id: child.id,
+        collection: 'pages',
+        data: { title: 'pending child' },
+        draft: true,
+        overrideAccess: true,
+      })
+
+      // The published child is left with stale breadcrumbs, its newer draft has correct ones.
+      await payload.db.updateOne({
+        id: child.id,
+        collection: 'pages',
+        data: {
+          breadcrumbs: { en: [{ doc: parent.id, label: 'old parent', url: '/old-parent' }] },
+          // Keep the published child older than its draft, as a real stale snapshot is
+          updatedAt: child.updatedAt,
+        },
+        returning: false,
+      })
+
+      await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { _status: 'published' },
+        overrideAccess: true,
+      })
+
+      const latest = await payload.findByID({
+        id: child.id,
+        collection: 'pages',
+        depth: 0,
+        draft: true,
+        overrideAccess: true,
+      })
+      const published = await payload.findByID({
+        id: child.id,
+        collection: 'pages',
+        depth: 0,
+        overrideAccess: true,
+      })
+
+      expect(latest.title).toBe('pending child')
+      expect(published.breadcrumbs?.map(({ url }) => url)).toEqual([
+        '/draft-parent',
+        '/draft-parent/draft-child',
+      ])
+
+      for (const id of [child.id, parent.id]) {
+        await payload.delete({ id, collection: 'pages', overrideAccess: true })
+      }
+    })
+  })
+
   test.describe('versions', () => {
     const createdPageIDs: (number | string)[] = []
 

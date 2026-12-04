@@ -107,6 +107,10 @@ const resaveChildrenOf = async ({
 
   const breadcrumbsFieldName = pluginConfig.breadcrumbsFieldSlug || 'breadcrumbs'
 
+  // A child's snapshots come oldest first. Once one is written it becomes the latest version, so
+  // every newer one (a pending draft) is written again after it to stay the latest.
+  const writtenChildIDs = new Set<string>()
+
   for (const child of sortedChildren) {
     const isDraft = child._status !== 'published'
     const storedBreadcrumbs = comparableBreadcrumbs(child[breadcrumbsFieldName])
@@ -121,7 +125,11 @@ const resaveChildrenOf = async ({
       req,
     })
 
-    if (storedBreadcrumbs !== comparableBreadcrumbs(data[breadcrumbsFieldName])) {
+    if (
+      writtenChildIDs.has(String(child.id)) ||
+      storedBreadcrumbs !== comparableBreadcrumbs(data[breadcrumbsFieldName])
+    ) {
+      writtenChildIDs.add(String(child.id))
       await req.payload.update({
         id: child.id,
         collection: collection.slug,
