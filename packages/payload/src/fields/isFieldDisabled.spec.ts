@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Field } from './config/types.js'
 
 import { fieldIsHiddenOrDisabled } from './config/types.js'
-import { isFieldDisabled } from './isFieldDisabled.js'
+import { fieldIsHiddenOrFullyDisabled, isFieldDisabled } from './isFieldDisabled.js'
 
 const baseField = (admin?: any): Field => ({ name: 'foo', type: 'text', admin }) as unknown as Field
 
@@ -57,6 +57,20 @@ describe('isFieldDisabled', () => {
     for (const area of ['bulkEdit', 'column', 'field', 'filter', 'groupBy'] as const) {
       expect(isFieldDisabled(field, area)).toBe(false)
     }
+  })
+})
+
+describe('fieldIsHiddenOrFullyDisabled', () => {
+  it('returns true when the field is hidden or disabled everywhere', () => {
+    expect(fieldIsHiddenOrFullyDisabled({ hidden: true })).toBe(true)
+    expect(fieldIsHiddenOrFullyDisabled({ admin: { disabled: true } })).toBe(true)
+  })
+
+  it('returns false when admin.disabled names a single area', () => {
+    expect(fieldIsHiddenOrFullyDisabled({ admin: { disabled: { field: true } } })).toBe(false)
+    expect(fieldIsHiddenOrFullyDisabled({ admin: { disabled: { column: true } } })).toBe(false)
+    expect(fieldIsHiddenOrFullyDisabled({ admin: { disabled: {} } })).toBe(false)
+    expect(fieldIsHiddenOrFullyDisabled({})).toBe(false)
   })
 })
 

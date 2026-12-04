@@ -19,10 +19,11 @@ import type {
 } from 'payload'
 
 import {
-  fieldIsHiddenOrDisabled,
+  fieldIsHiddenOrFullyDisabled,
   fieldIsID,
   fieldIsPresentationalOnly,
   flattenTopLevelFields,
+  isFieldDisabled,
 } from 'payload/shared'
 import React from 'react'
 
@@ -145,7 +146,12 @@ export const buildColumnState = (args: BuildColumnStateArgs): Column[] => {
   const activeColumnsIndices = []
 
   const sorted: Column[] = sortedFieldMap?.reduce((acc, clientField, colIndex) => {
-    if (fieldIsHiddenOrDisabled(clientField) && !fieldIsID(clientField)) {
+    // `disabled.field` only hides the edit form. Columns skip hidden fields,
+    // fields disabled everywhere, and fields disabled as a column.
+    if (
+      (fieldIsHiddenOrFullyDisabled(clientField) && !fieldIsID(clientField)) ||
+      isFieldDisabled(clientField, 'column')
+    ) {
       return acc
     }
 
