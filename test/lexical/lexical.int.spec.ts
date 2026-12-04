@@ -2142,6 +2142,39 @@ test.describe('Lexical inline block node type generation', () => {
     // ...but the union must not include an inline-block node
     expect(generatedTypes).not.toMatch(/SerializedInlineBlockNode<\s*\{\s*blockType:/)
   })
+
+  test('generates a named block used in both a blocks field and the editor', () => {
+    const mediaBlock: Block = {
+      slug: 'mediaBlock',
+      interfaceName: 'MediaBlock',
+      fields: [{ name: 'caption', type: 'text' }],
+    }
+    const config = {
+      collections: [
+        {
+          slug: 'pages',
+          fields: [{ name: 'layout', type: 'blocks', blocks: [mediaBlock] }],
+        },
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'content',
+              type: 'richText',
+              editor: lexicalEditor({ features: [BlocksFeature({ blocks: [mediaBlock] })] }),
+            },
+          ],
+        },
+      ],
+    } as unknown as Config
+
+    const definitionNames = Object.keys(
+      configToJSONSchema(sanitizeConfig(config), 'text').jsonSchema.$defs!,
+    )
+
+    expect(definitionNames).toContain('MediaBlock')
+    expect(definitionNames.filter((name) => /^MediaBlock_[0-9A-F]{8}$/.test(name))).toHaveLength(1)
+  })
 })
 
 async function findSeededLexicalDoc({ payload }: { payload: Payload }): Promise<LexicalField> {
