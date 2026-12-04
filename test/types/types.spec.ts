@@ -2090,6 +2090,22 @@ describe('Types testing', () => {
       })
       expect(result).type.toBe<Omit<Post, 'richText'>>()
     })
+
+    test('SDK findOne returns the selected document or null', async () => {
+      const _sdk = new PayloadSDK<LocalConfig>({ baseURL: '' })
+      const result = await _sdk.findOne({
+        collection: 'posts',
+        select: { namedGroup: true, title: true },
+      })
+      expect(result).type.toBe<null | Pick<Post, 'id' | 'namedGroup' | 'title'>>()
+    })
+
+    test('SDK findOne rejects limit, page and pagination', () => {
+      const _sdk = new PayloadSDK<LocalConfig>({ baseURL: '' })
+      expect(_sdk.findOne).type.not.toBeCallableWith({ collection: 'posts', limit: 5 })
+      expect(_sdk.findOne).type.not.toBeCallableWith({ collection: 'posts', page: 2 })
+      expect(_sdk.findOne).type.not.toBeCallableWith({ collection: 'posts', pagination: true })
+    })
   })
 
   describe('richText enforcement in local API and SDK', () => {
