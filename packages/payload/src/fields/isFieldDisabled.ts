@@ -24,3 +24,21 @@ export const isFieldDisabled = (
   }
   return false
 }
+
+/**
+ * True when a field is omitted from every admin surface.
+ *
+ * `hidden: true` and `admin.disabled: true` qualify. An `admin.disabled` object
+ * does not: only the areas it names are disabled. Check one area with
+ * `isFieldDisabled`.
+ */
+export const fieldIsHiddenOrFullyDisabled = (field: {
+  admin?: { disabled?: boolean | DisabledOptions } | null
+  hidden?: boolean
+}): boolean => {
+  if ('hidden' in field && field.hidden) {
+    return true
+  }
+
+  return field.admin?.disabled === true
+}

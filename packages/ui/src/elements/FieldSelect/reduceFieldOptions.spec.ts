@@ -9,7 +9,7 @@ vi.mock('../../utilities/combineFieldLabel.js', () => ({
   combineFieldLabel: () => null,
 }))
 
-import { reduceFieldOptions } from './reduceFieldOptions.js'
+import { ignoreFromBulkEdit, reduceFieldOptions } from './reduceFieldOptions.js'
 
 const text = (name: string): ClientField => ({ name, type: 'text' }) as ClientField
 
@@ -147,5 +147,44 @@ describe('reduceFieldOptions', () => {
 
     expect(names).toContain('okAtRoot')
     expect(names).not.toContain('restrictedAtRoot')
+  })
+
+  it('should include a field that is disabled only on the edit form', () => {
+    const fields = [
+      text('title'),
+      { name: 'status', type: 'text', admin: { disabled: { field: true } } } as ClientField,
+      { name: 'locked', type: 'text', admin: { disabled: { bulkEdit: true } } } as ClientField,
+      { name: 'secret', type: 'text', hidden: true } as ClientField,
+      { name: 'internal', type: 'text', admin: { disabled: true } } as ClientField,
+    ]
+
+    expect(namesOf(optionsFor(fields, true))).toEqual(['title', 'status'])
+  })
+
+  it('should ignore bulk edit for hidden fields and fields disabled for bulk edit', () => {
+    expect(
+      ignoreFromBulkEdit({
+        name: 'status',
+        type: 'text',
+        admin: { disabled: { field: true } },
+      } as ClientField),
+    ).toBe(false)
+    expect(
+      ignoreFromBulkEdit({
+        name: 'locked',
+        type: 'text',
+        admin: { disabled: { bulkEdit: true } },
+      } as ClientField),
+    ).toBe(true)
+    expect(ignoreFromBulkEdit({ name: 'secret', type: 'text', hidden: true } as ClientField)).toBe(
+      true,
+    )
+    expect(
+      ignoreFromBulkEdit({
+        name: 'internal',
+        type: 'text',
+        admin: { disabled: true },
+      } as ClientField),
+    ).toBe(true)
   })
 })

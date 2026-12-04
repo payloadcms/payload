@@ -5,7 +5,7 @@ import { getTranslation } from '@payloadcms/translations'
 import {
   fieldAffectsData,
   fieldHasSubFields,
-  fieldIsHiddenOrDisabled,
+  fieldIsHiddenOrFullyDisabled,
   getFieldPermissions,
   isFieldDisabled,
   toWords,
@@ -45,7 +45,7 @@ export const ignoreFromBulkEdit = (field: ClientField): boolean =>
     (fieldAffectsData(field) || field.type === 'ui') &&
     (isFieldDisabled(field, 'bulkEdit') ||
       field.unique ||
-      fieldIsHiddenOrDisabled(field) ||
+      fieldIsHiddenOrFullyDisabled(field) ||
       ('readOnly' in field && field.readOnly)),
   )
 
@@ -97,7 +97,7 @@ export const reduceFieldOptions = ({
       (fieldAffectsData(field) || field.type === 'ui') &&
       (isFieldDisabled(field, 'bulkEdit') ||
         field.unique ||
-        fieldIsHiddenOrDisabled(field) ||
+        fieldIsHiddenOrFullyDisabled(field) ||
         ('readOnly' in field && field.readOnly) ||
         !hasOperationPermission ||
         !hasReadPermission)
