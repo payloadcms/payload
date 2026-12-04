@@ -4,7 +4,7 @@ import type { DocumentPreferences, VisibleEntities } from 'payload'
 import { PageLocaleProvider } from '@payloadcms/ui'
 import { getClientConfig } from '@payloadcms/ui/utilities/getClientConfig'
 import { canAccessAdmin, isEntityHidden } from 'payload'
-import { applyLocaleFiltering } from 'payload/shared'
+import { filterClientConfigLocales } from 'payload/shared'
 import React from 'react'
 
 import { renderDocument } from './index.js'
@@ -38,13 +38,16 @@ export const renderDocumentHandler: RenderDocumentServerFunction = async (args) 
 
   await canAccessAdmin({ req })
 
-  const clientConfig = getClientConfig({
+  const clientConfig = await filterClientConfigLocales({
+    clientConfig: getClientConfig({
+      config,
+      i18n,
+      importMap: req.payload.importMap,
+      user,
+    }),
     config,
-    i18n,
-    importMap: req.payload.importMap,
-    user,
+    req,
   })
-  await applyLocaleFiltering({ clientConfig, config, req })
 
   let preferences: DocumentPreferences
 
