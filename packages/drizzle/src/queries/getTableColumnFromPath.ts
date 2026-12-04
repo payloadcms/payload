@@ -593,7 +593,7 @@ export const getTableColumnFromPath = ({
               .newAliasTable) as PgTableWithColumns<any>
 
           const joinConstraints = [
-            eq(adapter.tables[rootTableName].id, table.parent),
+            eq((parentAliasTable || aliasTable || adapter.tables[rootTableName]).id, table.parent),
             like(table.path, `${constraintPath}${field.name}`),
           ]
 

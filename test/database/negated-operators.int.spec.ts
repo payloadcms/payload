@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import type { Post } from './payload-types.js'
 
+import { isMongo } from '../__helpers/int/vitest.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
 import { postsSlug } from './shared.js'
 
@@ -187,7 +188,9 @@ describe('Negated operators on fields with many rows', () => {
     ).resolves.toEqual(['B'])
   })
 
-  it('should keep matching any row with a value for not_equals null', async () => {
+  // SQL adapters keep matching documents where some row has a value. MongoDB also matches
+  // documents without rows.
+  it.skipIf(isMongo)('should keep matching any row with a value for not_equals null', async () => {
     const posts = await createPosts((rows) => ({ arrayWithIDs: rows.map((text) => ({ text })) }))
 
     await expect(

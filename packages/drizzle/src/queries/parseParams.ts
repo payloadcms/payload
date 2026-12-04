@@ -2,6 +2,7 @@ import type { SQL, Table } from 'drizzle-orm'
 import type { FlattenedField, Operator, Sort, Where } from 'payload'
 
 import {
+  aliasedTable,
   and,
   getTableName,
   isNotNull,
@@ -734,7 +735,9 @@ function buildNoRowMatchesCondition({
 
   const rowConstraint = parseParams({
     adapter,
-    aliasTable,
+    // Correlate to the outer table by its name. Relational queries alias it with its name, so a
+    // schema-qualified reference would not resolve inside the subquery.
+    aliasTable: aliasTable ?? aliasedTable(adapter.tables[tableName], tableName),
     compareEachRow: true,
     context,
     fields,
