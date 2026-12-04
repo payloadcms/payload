@@ -17,7 +17,6 @@ import {
   isNotNull,
   isNull,
   like,
-  not,
   notExists,
   or,
   sql,
@@ -52,11 +51,6 @@ export type QueryContext = { rawSort?: SQL; sort: Sort }
 type Args = {
   adapter: DrizzleAdapter
   aliasTable?: Table
-  /**
-   * Builds negated operators against each joined row, even through joins that fan out. Used for
-   * the comparison inside the `NOT EXISTS` subquery that such an operator is otherwise built as.
-   */
-  compareEachRow?: boolean
   context: QueryContext
   fields: FlattenedField[]
   joins: BuildQueryJoinAliases
@@ -72,12 +66,15 @@ type Args = {
  * Negated operators that match a document when none of its rows, such as array rows or hasMany
  * values, matches the positive operator.
  */
-const negatedOperatorSet = new Set<Operator>(['not_equals', 'not_in', 'not_like'])
+const positiveOperatorByNegated: Partial<Record<Operator, Operator>> = {
+  not_equals: 'equals',
+  not_in: 'in',
+  not_like: 'like',
+}
 
 export function parseParams({
   adapter,
   aliasTable,
-  compareEachRow,
   context,
   fields,
   joins,
@@ -197,8 +194,7 @@ export function parseParams({
                 }
 
                 if (
-                  !compareEachRow &&
-                  negatedOperatorSet.has(operator as Operator) &&
+                  positiveOperatorByNegated[operator as Operator] &&
                   comparesDocumentRows({
                     adapter,
                     aliasTable,
@@ -767,15 +763,16 @@ function comparesDocumentRows({
  *
  * Applying the operator to each joined row would match a document when any one of its rows does
  * not match, which is almost every document with two or more rows, and would drop documents
- * with no rows at all. Instead, the operator is built against each row inside a correlated
- * subquery, and the document matches when no row fails it.
+ * with no rows at all. Instead, the positive operator, such as `equals` for `not_equals`, is built
+ * against each row inside a correlated subquery, and the document matches when no row matches it.
+ * So `not_like` checks each word like `like` does, and `not_in` treats `null` like `in` does.
  *
  * @example
  * ```ts
  * // Find posts without the tag "x"
  * const where = { 'tags.tag': { not_equals: 'x' } }
  * // NOT EXISTS (SELECT 1 FROM posts_tags WHERE posts_tags._parent_id = posts.id
- * //   AND NOT (posts_tags.tag IS NULL OR posts_tags.tag <> 'x'))
+ * //   AND posts_tags.tag = 'x')
  * ```
  */
 function buildNoRowMatchesCondition({
@@ -797,7 +794,6 @@ function buildNoRowMatchesCondition({
     // Correlate to the outer table by its name. Relational queries alias it with its name, so a
     // schema-qualified reference would not resolve inside the subquery.
     aliasTable: aliasTable ?? aliasedTable(adapter.tables[tableName], tableName),
-    compareEachRow: true,
     context,
     fields,
     joins: rowJoins,
@@ -805,7 +801,7 @@ function buildNoRowMatchesCondition({
     parentIsLocalized,
     selectFields: {},
     tableName,
-    where: { [relationOrPath]: { [operator]: val } },
+    where: { [relationOrPath]: { [positiveOperatorByNegated[operator as Operator]!]: val } },
   })
 
   // The first join reaches the rows from the outer query, so its condition correlates the subquery.
@@ -822,7 +818,7 @@ function buildNoRowMatchesCondition({
     rowsSubquery = rowsSubquery[join.type ?? 'leftJoin'](join.table, join.condition)
   }
 
-  return notExists(rowsSubquery.where(and(rowsJoin.condition, not(sql`(${rowConstraint})`))))
+  return notExists(rowsSubquery.where(and(rowsJoin.condition, rowConstraint)))
 }
 
 /**

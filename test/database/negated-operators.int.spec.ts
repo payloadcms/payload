@@ -88,6 +88,32 @@ test.suite('Negated operators on fields with many rows', { config: './config.ts'
     ).resolves.toEqual(['B', 'C'])
   })
 
+  test('should match no array rows that contain each word of a not_like value', async ({
+    payload,
+  }) => {
+    await createPosts({
+      data: (rows) => ({ arrayWithIDs: rows.map((row) => ({ text: `${row} text` })) }),
+      payload,
+    })
+
+    await expect(
+      findTitles({ payload, where: { 'arrayWithIDs.text': { not_like: 'matching' } } }),
+    ).resolves.toEqual(['B', 'C'])
+  })
+
+  test('should match no null array rows with not_in null', async ({ payload }) => {
+    await createPosts({
+      data: (rows) => ({
+        arrayWithIDs: rows.map((row) => ({ text: row === 'matching' ? null : row })),
+      }),
+      payload,
+    })
+
+    await expect(
+      findTitles({ payload, where: { 'arrayWithIDs.text': { not_in: [null] } } }),
+    ).resolves.toEqual(['B', 'C'])
+  })
+
   test('should match no localized array rows', async ({ payload }) => {
     await createPosts({
       data: (rows) => ({ arrayWithIDsLocalized: rows.map((text) => ({ text })) }),
