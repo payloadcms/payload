@@ -1,5 +1,7 @@
 import { expect } from 'vitest'
 
+import type { LocalizedPost } from './payload-types.js'
+
 import { test } from '../__helpers/int/vitest.js'
 import {
   localizedPostsSlug,
@@ -86,7 +88,7 @@ test.suite('Localized relationship queries', { config: './config.ts' }, () => {
   test('should match any related document for a negated operator with an explicit locale', async ({
     payload,
   }) => {
-    const relatedIDs: (number | string)[] = []
+    const relatedIDs: LocalizedPost['id'][] = []
 
     for (const title of ['matching', 'other']) {
       const related = await payload.create({
