@@ -13,7 +13,7 @@ import type { LexicalRichTextFieldProps } from '../../../types/index.js'
 import type { SanitizedClientEditorConfig } from '../types.js'
 
 // Should always produce a 20 character pseudo-random string
-function generateQuickGuid(): string {
+export function generateQuickGuid(): string {
   return Math.random().toString(36).substring(2, 12) + Math.random().toString(36).substring(2, 12)
 }
 
@@ -50,6 +50,7 @@ export const EditorConfigProvider = ({
   editorContainerRef,
   fieldProps,
   parentContext,
+  uuid,
 }: {
   children: React.ReactNode
   editorConfig: SanitizedClientEditorConfig
@@ -57,11 +58,9 @@ export const EditorConfigProvider = ({
 
   fieldProps: LexicalRichTextFieldProps
   parentContext?: EditorConfigContextType
+  uuid: string
 }): React.ReactNode => {
   const [editor] = useLexicalComposerContext()
-  // State to store the UUID
-  const [uuid] = useState(() => generateQuickGuid())
-
   const childrenEditors = useRef<Map<string, EditorConfigContextType>>(new Map())
   const [focusedEditor, setFocusedEditor] = useState<EditorConfigContextType | null>(null)
   const focusHistory = useRef<Set<string>>(new Set())
