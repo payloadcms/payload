@@ -4,9 +4,29 @@ import type { JSX } from 'react'
 import { toWords } from 'payload/shared'
 import React, { Fragment } from 'react'
 
+import { useTranslation } from '../../../../providers/Translation/index.js'
+
+/** Operations in the order they are displayed. */
+const operations = ['read', 'update', 'delete'] as const
+
+const operationLabels = {
+  delete: 'general:delete',
+  read: 'general:read',
+  update: 'general:update',
+} as const
+
+/** Payload's own constraints. A constraint from `queryPresets.constraints` shows its value in words. */
+const constraintLabels = {
+  everyone: 'general:everyone',
+  onlyMe: 'general:onlyMe',
+  specificUsers: 'general:specificUsers',
+} as const
+
+const isOwnConstraint = (constraint: string): constraint is keyof typeof constraintLabels =>
+  constraint in constraintLabels
+
 export const QueryPresetsAccessCell: React.FC<DefaultCellComponentProps> = ({ cellData }) => {
-  // first sort the operations in the order they should be displayed
-  const operations = ['read', 'update', 'delete']
+  const { t } = useTranslation()
 
   return (
     <p>
@@ -14,10 +34,14 @@ export const QueryPresetsAccessCell: React.FC<DefaultCellComponentProps> = ({ ce
         const operationData = (cellData as JSON)?.[operation]
 
         if (operationData && operationData.constraint) {
+          const { constraint } = operationData
           acc.push(
             <Fragment key={operation}>
               <span>
-                <strong>{toWords(operation)}</strong>: {toWords(operationData.constraint)}
+                <strong>{t(operationLabels[operation])}</strong>:{' '}
+                {isOwnConstraint(constraint)
+                  ? t(constraintLabels[constraint])
+                  : toWords(constraint)}
               </span>
               {index !== operations.length - 1 && ', '}
             </Fragment>,
