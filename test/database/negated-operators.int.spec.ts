@@ -2,7 +2,7 @@ import type { Payload, Where } from 'payload'
 
 import { expect } from 'vitest'
 
-import type { Post } from './payload-types.js'
+import type { Category, Post } from './payload-types.js'
 
 import { test } from '../__helpers/int/vitest.js'
 import { postsSlug } from './shared.js'
@@ -40,8 +40,8 @@ const createCategories = async ({
   payload,
 }: {
   payload: Payload
-}): Promise<Record<Row, number | string>> => {
-  const categories = {} as Record<Row, number | string>
+}): Promise<Record<Row, Category['id']>> => {
+  const categories = {} as Record<Row, Category['id']>
 
   for (const title of ['matching', 'other'] as const) {
     const category = await payload.create({
@@ -211,20 +211,29 @@ test.suite('Negated operators on fields with many rows', { config: './config.ts'
     },
   )
 
-  test('should keep matching any related document through a hasMany relationship', async ({
-    payload,
-  }) => {
-    const categories = await createCategories({ payload })
+  // A dot-notation query into related documents matches when any one of them matches. That
+  // includes `categories.id`, which MongoDB also resolves through the related collection. Nested
+  // `not_equals` queries on the relationship match when none of them does.
+  test.for(['title', 'id'] as const)(
+    'should keep matching any related document through a hasMany relationship by %s',
+    async (relatedField, { payload }) => {
+      const categories = await createCategories({ payload })
 
-    await createPosts({
-      data: (rows) => ({ categories: rows.map((row) => categories[row]) }),
-      payload,
-    })
+      await createPosts({
+        data: (rows) => ({ categories: rows.map((row) => categories[row]) }),
+        payload,
+      })
 
-    // A dot-notation query into related documents matches when any one of them matches. Nested
-    // `not_equals` queries on the relationship match when none of them does.
-    await expect(
-      findTitles({ payload, where: { 'categories.title': { not_equals: 'matching' } } }),
-    ).resolves.toEqual(expect.arrayContaining(['A', 'B']))
-  })
+      await expect(
+        findTitles({
+          payload,
+          where: {
+            [`categories.${relatedField}`]: {
+              not_equals: relatedField === 'id' ? categories.matching : 'matching',
+            },
+          },
+        }),
+      ).resolves.toEqual(expect.arrayContaining(['A', 'B']))
+    },
+  )
 })

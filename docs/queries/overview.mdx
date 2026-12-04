@@ -118,6 +118,9 @@ const query: Where = {
 }
 ```
 
+On SQL databases, `not_equals: null` is the exception. It matches documents where at least one value
+is set.
+
 ## Relationship queries
 
 Relationship fields can be queried through properties on their related documents. You can also
