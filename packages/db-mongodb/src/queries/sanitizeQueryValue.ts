@@ -218,7 +218,7 @@ export const sanitizeQueryValue = ({
       const isValid = Types.ObjectId.isValid(value)
 
       if (isValid) {
-        formattedValue.value = new Types.ObjectId(value)
+        formattedValue = { ...formattedValue, value: new Types.ObjectId(value) }
       }
 
       let localizedPath = path
@@ -393,11 +393,9 @@ export const sanitizeQueryValue = ({
       path.endsWith('.value') &&
       Array.isArray(formattedValue)
     ) {
-      formattedValue.forEach((v, i) => {
-        if (Types.ObjectId.isValid(v)) {
-          formattedValue[i] = new Types.ObjectId(v)
-        }
-      })
+      formattedValue = formattedValue.map((value) =>
+        Types.ObjectId.isValid(value) ? new Types.ObjectId(value) : value,
+      )
     }
   }
 

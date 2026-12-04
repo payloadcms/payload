@@ -11,17 +11,23 @@ type ResolvedCollectionCondition =
 export function resolveWhereForCollection({
   collectionSlug,
   flattenedFields,
+  isQueryablePath,
+  shouldResolveRelationTo = true,
   usesObjectIDs,
   where,
 }: {
   collectionSlug: string
   flattenedFields: FlattenedField[]
+  isQueryablePath?: (path: string) => boolean
+  /** Set to false when the aggregation adds relationTo for MongoDB to match. */
+  shouldResolveRelationTo?: boolean
   usesObjectIDs: boolean
   where: Where
 }): ResolvedCollectionCondition {
   const conditions: ResolvedCollectionCondition[] = []
 
-  for (const [key, value] of Object.entries(where)) {
+  for (const [rawKey, value] of Object.entries(where)) {
+    const key = rawKey === '_id' ? 'id' : rawKey
     const operator = key.toLowerCase()
 
     // Resolve nested groups before combining them with the surrounding conditions.
@@ -32,6 +38,8 @@ export function resolveWhereForCollection({
             resolveWhereForCollection({
               collectionSlug,
               flattenedFields,
+              isQueryablePath,
+              shouldResolveRelationTo,
               usesObjectIDs,
               where: nestedWhere,
             }),
@@ -43,7 +51,7 @@ export function resolveWhereForCollection({
     }
 
     // Collection identity can be resolved without inspecting any document fields.
-    if (key === 'relationTo') {
+    if (key === 'relationTo' && shouldResolveRelationTo) {
       const isMatchingCollection = matchesCollectionConstraint({
         collectionSlug,
         constraint: value,
@@ -55,12 +63,15 @@ export function resolveWhereForCollection({
       continue
     }
 
-    // Missing fields remain nonmatching; valid nested fields keep their original constraints.
-    if (
-      key !== 'id' &&
-      !hasConfiguredFieldPath({ flattenedFields, path: key.replace(/__/g, '.') })
-    ) {
-      return { matches: 'no-documents' }
+    if (key !== 'id' && key !== 'relationTo') {
+      const path = key.replace(/__/g, '.')
+      const isConfiguredPath =
+        isQueryablePath?.(path) ?? hasConfiguredFieldPath({ flattenedFields, path })
+
+      // Missing fields remain nonmatching; valid nested fields keep their original constraints.
+      if (!isConfiguredPath) {
+        return { matches: 'no-documents' }
+      }
     }
 
     let constraint = value

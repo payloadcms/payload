@@ -105,6 +105,8 @@ export function getLocalizedPaths({
       } else {
         if (lastIncompletePath?.field && 'flattenedFields' in lastIncompletePath.field) {
           fieldsToSearch = lastIncompletePath.field.flattenedFields
+        } else if (lastIncompletePath.field) {
+          fieldsToSearch = []
         } else {
           fieldsToSearch = lastIncompletePath.fields!
         }

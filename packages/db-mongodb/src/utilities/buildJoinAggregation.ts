@@ -7,10 +7,13 @@ import {
   type CollectionSlug,
   combineQueries,
   type FlattenedField,
+  getLocalizedPaths,
   getQueryDraftsSort,
   type JoinQuery,
   type SanitizedCollectionConfig,
+  type Where,
 } from 'payload'
+import { polymorphicJoinWhereKey } from 'payload/internal'
 import { fieldShouldBeLocalized, hasDraftsEnabled } from 'payload/shared'
 
 import type { MongooseAdapter } from '../index.js'
@@ -19,6 +22,7 @@ import type { CollectionModel } from '../types.js'
 import { buildQuery } from '../queries/buildQuery.js'
 import { buildSortParam } from '../queries/buildSortParam.js'
 import { getCollection } from './getEntity.js'
+import { resolveWhereForCollection } from './resolveWhereForCollection.js'
 
 type BuildJoinAggregationArgs = {
   adapter: MongooseAdapter
@@ -87,6 +91,9 @@ export const buildJoinAggregation = async ({
       where: whereJoin = {},
     } = joins?.[join.joinPath] || {}
 
+    const whereByCollection = (
+      joins?.[join.joinPath] as { [polymorphicJoinWhereKey]?: Map<string, Where> } | undefined
+    )?.[polymorphicJoinWhereKey]
     const pageEnd = (page || 1) * limitJoin
     const aggregatedFields: FlattenedField[] = []
     for (const collectionSlug of join.field.collection) {
@@ -108,13 +115,6 @@ export const buildJoinAggregation = async ({
       timestamps: true,
     })
 
-    const $match = await buildQuery({
-      adapter,
-      fields: aggregatedFields,
-      locale,
-      where: whereJoin,
-    })
-
     const sortProperty = Object.keys(sort)[0]! // assert because buildSortParam always returns at least 1 key.
     const sortDirection = sort[sortProperty] === 'asc' ? 1 : -1
 
@@ -123,6 +123,49 @@ export const buildJoinAggregation = async ({
     const aliases: string[] = []
 
     for (const collectionSlug of join.field.collection) {
+      const collectionWhere = whereByCollection?.get(collectionSlug)
+
+      if (whereByCollection && !collectionWhere) {
+        continue
+      }
+
+      const { collectionConfig: targetConfig, Model: JoinModel } = getCollection({
+        adapter,
+        collectionSlug,
+      })
+      const condition = resolveWhereForCollection({
+        collectionSlug,
+        flattenedFields: targetConfig.flattenedFields,
+        // Access filters may query hidden fields. Caller paths were validated before reaching the adapter.
+        isQueryablePath: (path) => {
+          const paths = getLocalizedPaths({
+            collectionSlug,
+            fields: targetConfig.flattenedFields,
+            incomingPath: path,
+            locale,
+            parentIsLocalized: false,
+            payload: adapter.payload,
+            showHiddenFields: true,
+          })
+
+          return paths.length > 0 && paths.every(({ complete, invalid }) => complete && !invalid)
+        },
+        shouldResolveRelationTo: false,
+        usesObjectIDs: !adapter.payload.collections[collectionSlug]?.customIDType,
+        where: omitEmptyConditions({ where: collectionWhere ?? whereJoin }),
+      })
+
+      if (condition.matches === 'no-documents') {
+        continue
+      }
+
+      const $match = await buildQuery({
+        adapter,
+        collectionSlug,
+        fields: targetConfig.flattenedFields,
+        locale,
+        where: condition.matches === 'documents-matching-where' ? condition.where : {},
+      })
       const alias = `${as}.docs.${collectionSlug}`
       aliases.push(alias)
 
@@ -153,9 +196,7 @@ export const buildJoinAggregation = async ({
             },
           },
         },
-        {
-          $match,
-        },
+        { $match },
       ]
 
       aggregate.push({
@@ -213,25 +254,27 @@ export const buildJoinAggregation = async ({
 
     aggregate.push({
       $addFields: {
-        [`${as}.docs`]: {
-          $concatArrays: aliases.map((alias) => `$${alias}`),
-        },
+        [`${as}.docs`]: aliases.length
+          ? { $concatArrays: aliases.map((alias) => `$${alias}`) }
+          : [],
       },
     })
 
     if (count) {
       aggregate.push({
         $addFields: {
-          [`${as}.totalDocs`]: {
-            $add: aliases.map((alias) => ({
-              $ifNull: [
-                {
-                  $first: `$${as}.totalDocs.${alias}.result`,
-                },
-                0,
-              ],
-            })),
-          },
+          [`${as}.totalDocs`]: aliases.length
+            ? {
+                $add: aliases.map((alias) => ({
+                  $ifNull: [
+                    {
+                      $first: `$${as}.totalDocs.${alias}.result`,
+                    },
+                    0,
+                  ],
+                })),
+              }
+            : 0,
         },
       })
     }
@@ -520,4 +563,21 @@ export const buildJoinAggregation = async ({
   }
 
   return aggregate
+}
+
+// MongoDB's query builder ignores empty clauses. Keep them from making an OR match all documents.
+function omitEmptyConditions({ where }: { where: Where }): Where {
+  return Object.fromEntries(
+    Object.entries(where).flatMap<[string, Where[string]]>(([key, value]) => {
+      if (Array.isArray(value) && ['and', 'or'].includes(key.toLowerCase())) {
+        const conditions = value
+          .map((condition) => omitEmptyConditions({ where: condition }))
+          .filter((condition) => Object.keys(condition).length > 0)
+
+        return conditions.length ? [[key, conditions]] : []
+      }
+
+      return value && Object.keys(value).length === 0 ? [] : [[key, value]]
+    }),
+  )
 }

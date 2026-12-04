@@ -329,6 +329,16 @@ export interface Article {
   id: string;
   title: string;
   published?: boolean | null;
+  settings?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  variant?: ('pub' | 'public')[] | null;
   topics?: (string | Topic)[] | null;
   otherTopics?: (string | Topic)[] | null;
   createdBy?: {
@@ -412,6 +422,7 @@ export interface DraftArticle {
 export interface Note {
   id: string;
   title: string;
+  variant?: string | null;
   topics?: (string | null) | Topic;
   createdBy?: {
     relationTo: 'users';
@@ -715,6 +726,8 @@ export interface TopicsSelect<T extends boolean = true> {
 export interface ArticlesSelect<T extends boolean = true> {
   title?: T;
   published?: T;
+  settings?: T;
+  variant?: T;
   topics?: T;
   otherTopics?: T;
   createdBy?: T;
@@ -743,6 +756,7 @@ export interface DraftArticlesSelect<T extends boolean = true> {
  */
 export interface NotesSelect<T extends boolean = true> {
   title?: T;
+  variant?: T;
   topics?: T;
   createdBy?: T;
   updatedBy?: T;
