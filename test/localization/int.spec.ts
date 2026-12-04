@@ -1110,7 +1110,7 @@ describe('Localization', () => {
         // An explicit locale must not hide that the path goes into related documents, so a negated
         // operator still matches when any one related document matches.
         it('should match any related document for a negated operator with an explicit locale', async () => {
-          const relatedIDs: (number | string)[] = []
+          const relatedIDs: LocalizedPost['id'][] = []
 
           for (const title of ['negated-locale-matching', 'negated-locale-other']) {
             const related = await payload.create({
