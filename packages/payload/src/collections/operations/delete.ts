@@ -17,6 +17,14 @@ import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError, Locked } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
+import {
+  getUnconfirmedReferenceIDs,
+  referenceConfirmationCode,
+} from '../../references/confirmation.js'
+import {
+  synchronizeDeletedReferenceTarget,
+  synchronizeReferences,
+} from '../../references/synchronize.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
 import {
   collectStoredFiles,
@@ -50,6 +58,7 @@ import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
 
 export type Arguments = {
   collection: Collection
+  confirmReferenceIDs?: (number | string)[]
   depth?: number
   disableTransaction?: boolean
   overrideAccess?: boolean
@@ -169,7 +178,7 @@ export const deleteOperation = async <
     // Retrieve documents
     // /////////////////////////////////////
 
-    const { docs } = await payload.db.find<DataFromCollectionSlug<TSlug>>({
+    let { docs } = await payload.db.find<DataFromCollectionSlug<TSlug>>({
       collection: collectionConfig.slug,
       locale: locale!,
       req,
@@ -179,6 +188,27 @@ export const deleteOperation = async <
     })
 
     const errors: BulkOperationResult<TSlug, TSelect>['errors'] = []
+    if (collectionConfig.references) {
+      const warned = await getUnconfirmedReferenceIDs({
+        collection: collectionConfig,
+        confirmedIDs: args.confirmReferenceIDs,
+        ids: docs.map(({ id }) => id),
+        req,
+      })
+      docs = docs.filter(({ id }) => {
+        if (!warned.has(id)) {
+          return true
+        }
+        errors.push({
+          id,
+          code: referenceConfirmationCode,
+          isPublic: true,
+          message: req.t('general:referenceWarning'),
+        })
+        return false
+      })
+    }
+
     let didBatchDeleteFail = false
     const deletedFilesByID = new Map<number | string, StoredFileList>()
     req.context ??= {}
@@ -345,6 +375,18 @@ export const deleteOperation = async <
           },
         })
 
+        await synchronizeReferences({
+          req,
+          sourceID: doc.id,
+          sourceSlug: collectionConfig.slug,
+          sourceType: 'collection',
+        })
+        await synchronizeDeletedReferenceTarget({
+          req,
+          sourceID: doc.id,
+          sourceSlug: collectionConfig.slug,
+        })
+
         if (collectionConfig.upload) {
           await scheduleUnreferencedFileCleanup({
             candidates: deletedFilesByID.get(doc.id) ?? [],
@@ -473,6 +515,19 @@ export const deleteOperation = async <
             },
           },
         })
+        for (const id of ids) {
+          await synchronizeReferences({
+            req,
+            sourceID: id,
+            sourceSlug: collectionConfig.slug,
+            sourceType: 'collection',
+          })
+          await synchronizeDeletedReferenceTarget({
+            req,
+            sourceID: id,
+            sourceSlug: collectionConfig.slug,
+          })
+        }
       } catch (error) {
         didBatchDeleteFail = true
 

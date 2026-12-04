@@ -41,6 +41,7 @@ import {
   updateVersion,
   upsert,
   validateOperatorHandlers,
+  writeReferenceRows,
 } from '@payloadcms/drizzle'
 import {
   columnToCodeConverter,
@@ -233,6 +234,7 @@ export function postgresAdapter(args: Args): DatabaseAdapterObj<PostgresAdapter>
       updateOne,
       updateVersion,
       upsert,
+      writeReferenceRows,
     })
 
     adapter.blocksToJsonMigrator = createBlocksToJsonMigrator({

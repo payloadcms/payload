@@ -11,6 +11,8 @@ type CheckDocumentLockStatusArgs = {
   lockDurationDefault?: number
   lockErrorMessage?: string
   overrideLock?: boolean
+  /** A preview checks an existing lock without releasing it. */
+  releaseLock?: boolean
   req: PayloadRequest
 }
 
@@ -21,6 +23,7 @@ export const checkDocumentLockStatus = async ({
   lockDurationDefault = 300, // Default 5 minutes in seconds
   lockErrorMessage,
   overrideLock = true,
+  releaseLock = true,
   req,
 }: CheckDocumentLockStatusArgs): Promise<void> => {
   const { payload } = req
@@ -95,6 +98,10 @@ export const checkDocumentLockStatus = async ({
         throw new Locked(finalLockErrorMessage)
       }
     }
+  }
+
+  if (!releaseLock) {
+    return
   }
 
   // Perform the delete operation regardless of overrideLock status

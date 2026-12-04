@@ -16,6 +16,7 @@ import { useTranslation } from '../../../providers/Translation/index.js'
 import { requests } from '../../../utilities/api.js'
 import { Button } from '../../Button/index.js'
 import { ConfirmationModal } from '../../ConfirmationModal/index.js'
+import { DeleteMany } from '../../DeleteMany/index.js'
 import { Translation } from '../../Translation/index.js'
 
 const confirmEmptyTrashSlug = 'confirm-empty-trash'
@@ -158,23 +159,42 @@ export function ListEmptyTrashButton({
     clearRouteCache,
   ])
 
+  const renderButton = (open: () => void) => (
+    <Button
+      aria-label={t('general:emptyTrashLabel', {
+        label: getTranslation(collectionConfig?.labels?.plural, i18n),
+      })}
+      buttonStyle="secondary"
+      disabled={trashCount === 0}
+      id="empty-trash-button"
+      key="empty-trash-button"
+      onClick={open}
+      size="medium"
+    >
+      {t('general:emptyTrash')}
+    </Button>
+  )
+
+  if (collectionConfig.references) {
+    return (
+      <DeleteMany
+        afterDelete={({ [collectionConfig.slug]: result }) => {
+          setTrashCount((count) => Math.max(0, (count ?? 0) - (result?.deletedCount ?? 0)))
+          clearRouteCache()
+          router.refresh()
+        }}
+        hasDeletePermission={hasDeletePermission}
+        modalPrefix="empty-trash"
+        renderTrigger={renderButton}
+        selections={{ [collectionConfig.slug]: { all: true, totalCount: trashCount ?? 0 } }}
+        trash
+        viewType="trash"
+      />
+    )
+  }
   return (
     <React.Fragment>
-      <Button
-        aria-label={t('general:emptyTrashLabel', {
-          label: getTranslation(collectionConfig?.labels?.plural, i18n),
-        })}
-        buttonStyle="secondary"
-        disabled={trashCount === 0}
-        id="empty-trash-button"
-        key="empty-trash-button"
-        onClick={() => {
-          openModal(confirmEmptyTrashSlug)
-        }}
-        size="medium"
-      >
-        {t('general:emptyTrash')}
-      </Button>
+      {renderButton(() => openModal(confirmEmptyTrashSlug))}
       <ConfirmationModal
         body={
           <Translation

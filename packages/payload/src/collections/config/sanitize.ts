@@ -36,7 +36,11 @@ import {
   isInheritedReadVersionsAccess,
   markInheritedReadVersionsAccess,
 } from '../../versions/isInheritedReadVersionsAccess.js'
-import { defaultCollectionEndpoints, duplicateEndpoint } from '../endpoints/index.js'
+import {
+  defaultCollectionEndpoints,
+  duplicateEndpoint,
+  referenceEndpoints,
+} from '../endpoints/index.js'
 import {
   addDefaultsToAuthConfig,
   addDefaultsToCollectionConfig,
@@ -241,6 +245,10 @@ export const sanitizeCollection = (
       for (const endpoint of uploadCollectionEndpoints) {
         sanitized.endpoints.push(endpoint)
       }
+    }
+
+    if (sanitized.references) {
+      sanitized.endpoints.push(...referenceEndpoints)
     }
 
     for (const endpoint of defaultCollectionEndpoints) {

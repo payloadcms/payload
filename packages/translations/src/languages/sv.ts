@@ -328,6 +328,7 @@ export const svTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Detta kommer att ta bort befintliga index och omindexera dokumenten i alla samlingar.',
     confirmRestoration: 'Bekräfta återställning',
+    continueAnyway: 'Fortsätt ändå',
     copied: 'Kopierad',
     copy: 'Kopiera',
     copyField: 'Kopiera fält',
@@ -463,6 +464,7 @@ export const svTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Visas inte i tabellen',
     noUpcomingEventsScheduled: 'Inga kommande händelser är planerade.',
     noValue: 'Inget värde',
+    noVisibleReferences: 'Inga användningsplatser är synliga för dig.',
     of: 'av',
     only: 'Endast',
     open: 'Öppna',
@@ -485,6 +487,14 @@ export const svTranslations: DefaultTranslationsObject = {
     presets: 'Förinställningar',
     previous: 'Föregående',
     previousPage: 'Föregående sida i tabellen',
+    referenceIndexIncomplete:
+      'Vissa användningsplatser kan saknas tills referenserna har indexerats.',
+    referenceLocations_one: '{{count}} plats',
+    referenceLocations_other: '{{count}} platser',
+    references: 'Referenser',
+    referenceSafeSubset: 'Fortsätt med dokument som inte kräver bekräftelse',
+    referenceWarning:
+      'Den här åtgärden kan påverka innehåll som använder dokumentet. Granska var det används innan du fortsätter.',
     reindex: 'Omindexera',
     reindexingAll: 'Omindexerar alla {{collections}}...',
     reloadDocument: 'Ladda om dokumentet',
@@ -579,6 +589,7 @@ export const svTranslations: DefaultTranslationsObject = {
     value: 'Värde',
     viewing: 'Visar',
     viewReadOnly: 'Visa som skrivskyddad',
+    viewUses: 'Visa användning',
     welcome: 'Välkommen',
     where: 'Var',
     yes: 'Ja',

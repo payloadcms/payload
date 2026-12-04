@@ -330,6 +330,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'これにより既存のインデックスが削除され、すべてのコレクション内のドキュメントが再インデックスされます。',
     confirmRestoration: '復元を確認してください',
+    continueAnyway: 'このまま続行',
     copied: 'コピーしました',
     copy: 'コピー',
     copyField: 'フィールドをコピー',
@@ -464,6 +465,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     notShownInTable: '表には表示されていません',
     noUpcomingEventsScheduled: '予定されているイベントはありません。',
     noValue: '未設定',
+    noVisibleReferences: '表示できる使用箇所はありません。',
     of: '/',
     only: 'のみ',
     open: '開く',
@@ -486,6 +488,14 @@ export const jaTranslations: DefaultTranslationsObject = {
     presets: 'プリセット',
     previous: '前の',
     previousPage: '表の前のページ',
+    referenceIndexIncomplete:
+      '参照のインデックス作成が完了するまで、一部の使用箇所が表示されない場合があります。',
+    referenceLocations_one: '{{count}} か所',
+    referenceLocations_other: '{{count}} か所',
+    references: '参照',
+    referenceSafeSubset: '確認が不要なドキュメントで続行',
+    referenceWarning:
+      'この操作は、このドキュメントを使用しているコンテンツに影響する可能性があります。続行する前に使用箇所を確認してください。',
     reindex: '再インデックス',
     reindexingAll: 'すべての{{collections}}を再インデックスしています。',
     reloadDocument: 'ドキュメントを再読み込みする',
@@ -577,6 +587,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     value: '値',
     viewing: '閲覧',
     viewReadOnly: '読み取り専用で表示',
+    viewUses: '使用箇所を表示',
     welcome: 'ようこそ',
     where: '条件',
     yes: 'はい',

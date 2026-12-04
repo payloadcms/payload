@@ -329,6 +329,7 @@ export const viTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Điều này sẽ xóa các chỉ mục hiện tại và tái lập chỉ mục các tài liệu trong tất cả các bộ sưu tập.',
     confirmRestoration: 'Xác nhận khôi phục',
+    continueAnyway: 'Vẫn tiếp tục',
     copied: 'Đã sao chép',
     copy: 'Sao chép',
     copyField: 'Sao chép trường',
@@ -464,6 +465,7 @@ export const viTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Không hiển thị trong bảng',
     noUpcomingEventsScheduled: 'Không có sự kiện sắp tới được lên lịch.',
     noValue: 'Không có giá trị',
+    noVisibleReferences: 'Bạn không thấy vị trí sử dụng nào.',
     of: 'trong số',
     only: 'Chỉ',
     open: 'Mở',
@@ -486,6 +488,14 @@ export const viTranslations: DefaultTranslationsObject = {
     presets: 'Các thiết lập sẵn',
     previous: 'Trước đó',
     previousPage: 'Trang trước của bảng',
+    referenceIndexIncomplete:
+      'Một số vị trí sử dụng có thể chưa xuất hiện cho đến khi lập chỉ mục tham chiếu xong.',
+    referenceLocations_one: '{{count}} vị trí',
+    referenceLocations_other: '{{count}} vị trí',
+    references: 'Tham chiếu',
+    referenceSafeSubset: 'Tiếp tục với các tài liệu không cần xác nhận',
+    referenceWarning:
+      'Thao tác này có thể ảnh hưởng đến nội dung sử dụng tài liệu này. Hãy kiểm tra các vị trí sử dụng trước khi tiếp tục.',
     reindex: 'Tái lập chỉ mục',
     reindexingAll: 'Đang tái lập chỉ mục tất cả {{collections}}.',
     reloadDocument: 'Tải lại tài liệu',
@@ -578,6 +588,7 @@ export const viTranslations: DefaultTranslationsObject = {
     value: 'Giá trị',
     viewing: 'Xem',
     viewReadOnly: 'Xem chỉ đọc',
+    viewUses: 'Xem vị trí sử dụng',
     welcome: 'Xin chào',
     where: 'Nơi',
     yes: 'Có',

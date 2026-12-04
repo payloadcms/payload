@@ -4,6 +4,7 @@ import type { SanitizedCollectionConfig } from 'payload'
 import { useModal } from '@faceless-ui/modal'
 import { getTranslation } from '@payloadcms/translations'
 import { formatAdminURL } from 'payload/shared'
+import * as qs from 'qs-esm'
 import React, { Fragment, useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -22,6 +23,7 @@ import { requests } from '../../utilities/api.js'
 import { shouldPermanentlyDelete } from '../../utilities/shouldPermanentlyDelete.js'
 import { ConfirmationModal } from '../ConfirmationModal/index.js'
 import { PopupList } from '../Popup/index.js'
+import { ReferenceWarning, useReferenceWarning } from '../ReferenceWarning/index.js'
 import { Translation } from '../Translation/index.js'
 
 const baseClass = 'delete-document'
@@ -75,23 +77,31 @@ export const DeleteDocument: React.FC<Props> = (props) => {
 
   const [deletePermanently, setDeletePermanently] = useState(false)
 
+  const permanentlyDelete = shouldPermanentlyDelete({
+    deletePermanently,
+    hasDeletePermission: Boolean(hasDeletePermission),
+    hasTrashPermission: Boolean(hasTrashPermission),
+  })
+  const warning = useReferenceWarning({
+    id,
+    collectionSlug,
+    enabled: collectionConfig.references,
+    modalSlug,
+    permanentlyDelete,
+  })
+
   const addDefaultError = useCallback(() => {
     toast.error(t('error:deletingTitle', { title }))
   }, [t, title])
 
   const handleDelete = useCallback(async () => {
-    setModified(false)
-
-    const permanentlyDelete = shouldPermanentlyDelete({
-      deletePermanently,
-      hasDeletePermission,
-      hasTrashPermission,
-    })
-
+    if (id === undefined) {
+      return
+    }
     try {
       const url = formatAdminURL({
         apiRoute: api,
-        path: `/${collectionSlug}/${id}`,
+        path: `/${collectionSlug}/${encodeURIComponent(id)}${qs.stringify({ confirmReferences: warning.status === 'warning' || undefined }, { addQueryPrefix: true })}`,
       })
       const res = permanentlyDelete
         ? await requests.delete(url, {
@@ -112,7 +122,19 @@ export const DeleteDocument: React.FC<Props> = (props) => {
 
       const json = await res.json()
 
+      if (
+        res.status === 409 &&
+        json.errors?.some(
+          (error: { data?: { code?: string } }) =>
+            error.data?.code === 'REFERENCE_CONFIRMATION_REQUIRED',
+        )
+      ) {
+        warning.showWarning()
+        return false
+      }
+
       if (res.status < 400) {
+        setModified(false)
         toast.success(
           t(permanentlyDelete ? 'general:titleDeleted' : 'general:titleTrashed', {
             label: getTranslation(singularLabel, i18n),
@@ -158,10 +180,9 @@ export const DeleteDocument: React.FC<Props> = (props) => {
       return addDefaultError()
     }
   }, [
-    deletePermanently,
+    permanentlyDelete,
+    warning,
     setModified,
-    hasDeletePermission,
-    hasTrashPermission,
     api,
     collectionSlug,
     id,
@@ -206,6 +227,12 @@ export const DeleteDocument: React.FC<Props> = (props) => {
                   }}
                 />
               </span>
+              <ReferenceWarning
+                collectionSlug={collectionSlug}
+                id={id}
+                modalSlug={modalSlug}
+                status={warning.status}
+              />
               {collectionConfig.trash && hasTrashPermission && hasDeletePermission && (
                 <CheckboxInput
                   checked={deletePermanently}
@@ -218,7 +245,10 @@ export const DeleteDocument: React.FC<Props> = (props) => {
             </Fragment>
           }
           className={baseClass}
+          confirmButtonStyle={warning.status === 'warning' ? 'secondary' : undefined}
+          confirmDisabled={warning.status === 'loading' || warning.status === 'error'}
           confirmingLabel={t('general:deleting')}
+          confirmLabel={warning.status === 'warning' ? t('general:continueAnyway') : undefined}
           focusTrapOptions={focusTrapOptions}
           heading={t('general:confirmDeletion')}
           modalSlug={modalSlug}

@@ -332,6 +332,7 @@ export const trTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Bu işlem mevcut dizinleri kaldıracak ve tüm koleksiyonlardaki belgeleri yeniden dizine alacaktır.',
     confirmRestoration: 'Onarımı onaylayın',
+    continueAnyway: 'Yine de devam et',
     copied: 'Kopyalandı',
     copy: 'Kopyala',
     copyField: 'Alanı kopyala',
@@ -467,6 +468,7 @@ export const trTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Tabloda gösterilmemektedir',
     noUpcomingEventsScheduled: 'Planlanan gelecek etkinlik yok.',
     noValue: 'Değer yok',
+    noVisibleReferences: 'Görebileceğiniz bir kullanım yeri yok.',
     of: 'of',
     only: 'Sadece',
     open: 'Aç',
@@ -489,6 +491,14 @@ export const trTranslations: DefaultTranslationsObject = {
     presets: 'Ön ayarlar',
     previous: 'Önceki',
     previousPage: 'Önceki tablo sayfası',
+    referenceIndexIncomplete:
+      'Başvuruların dizine eklenmesi tamamlanana kadar bazı kullanım yerleri görünmeyebilir.',
+    referenceLocations_one: '{{count}} konum',
+    referenceLocations_other: '{{count}} konum',
+    references: 'Başvurular',
+    referenceSafeSubset: 'Onay gerektirmeyen belgelerle devam et',
+    referenceWarning:
+      'Bu işlem, bu belgeyi kullanan içeriği etkileyebilir. Devam etmeden önce kullanım yerlerini inceleyin.',
     reindex: 'Yeniden İndeksle',
     reindexingAll: 'Tüm {{collections}} yeniden dizine alınıyor.',
     reloadDocument: 'Dokümanı yeniden yükle',
@@ -584,6 +594,7 @@ export const trTranslations: DefaultTranslationsObject = {
     value: 'Değer',
     viewing: 'Görüntüleme',
     viewReadOnly: 'Salt okunur olarak görüntüle',
+    viewUses: 'Kullanım yerlerini göster',
     welcome: 'Hoşgeldiniz',
     where: 'Nerede',
     yes: 'Evet',

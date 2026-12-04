@@ -6,6 +6,7 @@ import type { SanitizedCollectionConfig, TypeWithID } from '../collections/confi
 import type { ImportMapGenerators, PayloadComponent, SanitizedConfig } from '../config/types.js'
 import type { ValidationFieldError } from '../errors/ValidationError.js'
 import type {
+  Field,
   FieldAffectingData,
   RichTextField,
   RichTextFieldClient,
@@ -232,6 +233,22 @@ type RichTextAdapterBase<
     schemaMap: FieldSchemaMap
     schemaPath: string
   }) => FieldSchemaMap
+  /** Describe configured relationships and nested field data in the persisted editor state. */
+  getReferenceNodes?: (args: { req: PayloadRequest; value: Value }) => Iterable<{
+    anchors: { id: number | string; index: number }[]
+    data?: JsonObject
+    dataPath: (number | string)[]
+    fields?: Field[]
+    path: (number | string)[]
+    relationship?: {
+      collection: string
+      getLabel?: () => string
+      relationTo: string[]
+      value: unknown
+    }
+  }>
+  /** Identify the extractor and configured node fields that determine reference coverage. */
+  getReferenceSchema?: () => { fields?: Field[]; key: string; relationTo?: string[] }[]
   /**
    * Like an afterRead hook, but runs only for the GraphQL resolver. For populating data, this should be used, as afterRead hooks do not have a depth in graphQL.
    *

@@ -324,6 +324,7 @@ export const taTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'இது ஏற்கனவே உள்ள குறியீடுகளை (indexes) நீக்கி அனைத்து தொகுப்புகளையும் மறுஇணைக்கும்.',
     confirmRestoration: 'மீட்டெடுப்பை உறுதிசெய்',
+    continueAnyway: 'இருப்பினும் தொடரவும்',
     copied: 'நகலெடுக்கப்பட்டது',
     copy: 'நகலெடுக்கவும்',
     copyField: 'புலத்தை நகலெடுக்கவும்',
@@ -456,6 +457,7 @@ export const taTranslations: DefaultTranslationsObject = {
     notShownInTable: 'அட்டவணையில் காட்டப்படவில்லை',
     noUpcomingEventsScheduled: 'எந்த வரவிருக்கும் நிகழ்ச்சிகளும் இல்லை.',
     noValue: 'மதிப்பு இல்லை',
+    noVisibleReferences: 'உங்களுக்குத் தெரியக்கூடிய பயன்பாட்டு இடங்கள் இல்லை.',
     of: 'இன்',
     only: 'மட்டும்',
     open: 'திற',
@@ -478,6 +480,14 @@ export const taTranslations: DefaultTranslationsObject = {
     presets: 'முன்னமைப்புகள்',
     previous: 'முந்தையது',
     previousPage: 'அட்டவணையின் முந்தைய பக்கம்',
+    referenceIndexIncomplete:
+      'மேற்கோள்களின் அட்டவணை உருவாக்கம் முடியும் வரை சில பயன்பாட்டு இடங்கள் தெரியாமல் இருக்கலாம்.',
+    referenceLocations_one: '{{count}} இடம்',
+    referenceLocations_other: '{{count}} இடங்கள்',
+    references: 'மேற்கோள்கள்',
+    referenceSafeSubset: 'உறுதிப்படுத்தல் தேவையில்லாத ஆவணங்களுடன் தொடரவும்',
+    referenceWarning:
+      'இந்த ஆவணத்தைப் பயன்படுத்தும் உள்ளடக்கத்தை இந்தச் செயல் பாதிக்கலாம். தொடரும் முன் இது பயன்படுத்தப்படும் இடங்களைப் பார்க்கவும்.',
     reindex: 'மறுஅட்டவணை',
     reindexingAll: 'அனைத்து {{collections}} மறுஅட்டவணை செய்யப்படுகிறது.',
     reloadDocument: 'ஆவணத்தை மீளாக்கு',
@@ -570,6 +580,7 @@ export const taTranslations: DefaultTranslationsObject = {
     value: 'மதிப்பு',
     viewing: 'பார்க்கிறது',
     viewReadOnly: 'வாசிப்பதற்கே காட்டு',
+    viewUses: 'பயன்படுத்தப்படும் இடங்களைப் பார்க்கவும்',
     welcome: 'வரவேற்பு',
     where: 'எங்கு',
     yes: 'ஆம்',
