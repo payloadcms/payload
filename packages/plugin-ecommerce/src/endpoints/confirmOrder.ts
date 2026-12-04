@@ -392,17 +392,15 @@ const finalizeTransactionOrder = async ({
     throw new Error('Claimed transaction could not be loaded for settlement.')
   }
 
-  const referencedOrders = await req.payload.find({
+  const referencedOrder = await req.payload.findOne({
     collection: ordersSlug,
     depth: 0,
-    limit: 1,
     overrideAccess: true,
-    pagination: false,
     req,
     where: { transactions: { equals: transactionID } },
   })
 
-  if (referencedOrders.totalDocs !== 0 || referencedOrders.docs.length !== 0) {
+  if (referencedOrder) {
     throw new Error('An order already references the claimed transaction.')
   }
 
