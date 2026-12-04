@@ -328,198 +328,263 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
     expect(categoryWithPosts.localizedPolymorphics.docs[0]).toHaveProperty('id')
   })
 
-  // D1 allows 100 bound parameters per query, and polymorphic joins bind their values once per collection
-  test.options(
-    'should not throw a path validation error when querying joins with polymorphic relationships',
-    { db: (adapter) => adapter !== 'd1' },
-    async ({ payload }) => {
-      const folderDoc = await payload.create({
-        collection: 'folders',
-        data: {
-          name: 'sharedFolder',
-        },
-        overrideAccess: true,
-      })
+  test('should not throw a path validation error when querying joins with polymorphic relationships', async ({
+    payload,
+  }) => {
+    const folderDoc = await payload.create({
+      collection: 'folders',
+      data: {
+        name: 'sharedFolder',
+      },
+      overrideAccess: true,
+    })
 
-      await payload.create({
-        collection: 'folderPoly1',
-        data: {
-          _h_folders: folderDoc.id,
-          folderPoly1Title: 'Poly 1 title',
-        },
-        depth: 0,
-        overrideAccess: true,
-      })
+    await payload.create({
+      collection: 'folderPoly1',
+      data: {
+        _h_folders: folderDoc.id,
+        folderPoly1Title: 'Poly 1 title',
+      },
+      depth: 0,
+      overrideAccess: true,
+    })
 
-      await payload.create({
-        collection: 'folderPoly2',
-        data: {
-          _h_folders: folderDoc.id,
-          folderPoly2Title: 'Poly 2 Title',
-        },
-        depth: 0,
-        overrideAccess: true,
-      })
+    await payload.create({
+      collection: 'folderPoly2',
+      data: {
+        _h_folders: folderDoc.id,
+        folderPoly2Title: 'Poly 2 Title',
+      },
+      depth: 0,
+      overrideAccess: true,
+    })
 
-      const result = await payload.find({
-        collection: 'folders',
-        joins: {
-          _h_contents: {
-            limit: 100_000,
-            sort: 'name',
-            where: {
-              and: [
-                {
-                  relationTo: {
-                    in: ['folderPoly1', 'folderPoly2'],
-                  },
+    const result = await payload.find({
+      collection: 'folders',
+      joins: {
+        _h_contents: {
+          limit: 100_000,
+          sort: 'name',
+          where: {
+            and: [
+              {
+                relationTo: {
+                  in: ['folderPoly1', 'folderPoly2'],
                 },
-                {
-                  folderPoly2Title: {
-                    equals: 'Poly 2 Title',
-                  },
+              },
+              {
+                folderPoly2Title: {
+                  equals: 'Poly 2 Title',
                 },
-              ],
-            },
+              },
+            ],
           },
         },
-        overrideAccess: true,
-        where: {
-          id: {
-            equals: folderDoc.id,
+      },
+      overrideAccess: true,
+      where: {
+        id: {
+          equals: folderDoc.id,
+        },
+      },
+    })
+
+    expect(result.docs[0]?._h_contents.docs).toHaveLength(1)
+  })
+
+  test('should allow join where query on hasMany select fields', async ({ payload }) => {
+    const folderDoc = await payload.create({
+      collection: 'folders',
+      data: {
+        name: 'scopedFolder',
+        folderType: ['folderPoly1', 'folderPoly2'],
+      },
+      overrideAccess: true,
+    })
+
+    await payload.create({
+      collection: 'folders',
+      data: {
+        name: 'childFolder',
+        _h_folders: folderDoc.id,
+        folderType: ['folderPoly1'],
+      },
+      overrideAccess: true,
+    })
+
+    const findFolder = await payload.find({
+      collection: 'folders',
+      joins: {
+        _h_contents: {
+          limit: 100_000,
+          sort: 'name',
+          where: {
+            and: [
+              {
+                relationTo: {
+                  equals: 'folders',
+                },
+              },
+              {
+                folderType: {
+                  in: ['folderPoly1'],
+                },
+              },
+            ],
           },
         },
-      })
-
-      expect(result.docs[0]?._h_contents.docs).toHaveLength(1)
-    },
-  )
-
-  // D1 allows 100 bound parameters per query, and polymorphic joins bind their values once per collection
-  test.options(
-    'should allow join where query on hasMany select fields',
-    { db: (adapter) => adapter !== 'd1' },
-    async ({ payload }) => {
-      const folderDoc = await payload.create({
-        collection: 'folders',
-        data: {
-          name: 'scopedFolder',
-          folderType: ['folderPoly1', 'folderPoly2'],
+      },
+      overrideAccess: true,
+      where: {
+        id: {
+          equals: folderDoc.id,
         },
-        overrideAccess: true,
-      })
+      },
+    })
 
-      await payload.create({
-        collection: 'folders',
-        data: {
-          name: 'childFolder',
-          _h_folders: folderDoc.id,
-          folderType: ['folderPoly1'],
-        },
-        overrideAccess: true,
-      })
+    expect(findFolder?.docs[0]?._h_contents?.docs).toHaveLength(1)
+  })
 
-      const findFolder = await payload.find({
-        collection: 'folders',
-        joins: {
-          _h_contents: {
-            limit: 100_000,
-            sort: 'name',
-            where: {
-              and: [
-                {
-                  relationTo: {
-                    equals: 'folders',
-                  },
+  test('should query where with exists for hasMany select fields', async ({ payload }) => {
+    await payload.delete({ collection: 'folders', overrideAccess: true, where: {} })
+    const folderDoc = await payload.create({
+      collection: 'folders',
+      data: {
+        name: 'scopedFolder',
+        folderType: ['folderPoly1', 'folderPoly2'],
+      },
+      overrideAccess: true,
+    })
+
+    await payload.create({
+      collection: 'folders',
+      data: {
+        name: 'childFolder',
+        _h_folders: folderDoc.id,
+        folderType: ['folderPoly1'],
+      },
+      overrideAccess: true,
+    })
+
+    const findFolder = await payload.find({
+      collection: 'folders',
+      joins: {
+        _h_contents: {
+          limit: 100_000,
+          sort: 'name',
+          where: {
+            and: [
+              {
+                relationTo: {
+                  equals: 'folders',
                 },
-                {
-                  folderType: {
-                    in: ['folderPoly1'],
-                  },
-                },
-              ],
-            },
-          },
-        },
-        overrideAccess: true,
-        where: {
-          id: {
-            equals: folderDoc.id,
-          },
-        },
-      })
-
-      expect(findFolder?.docs[0]?._h_contents?.docs).toHaveLength(1)
-    },
-  )
-
-  // D1 allows 100 bound parameters per query, and polymorphic joins bind their values once per collection
-  test.options(
-    'should query where with exists for hasMany select fields',
-    { db: (adapter) => adapter !== 'd1' },
-    async ({ payload }) => {
-      await payload.delete({ collection: 'folders', overrideAccess: true, where: {} })
-      const folderDoc = await payload.create({
-        collection: 'folders',
-        data: {
-          name: 'scopedFolder',
-          folderType: ['folderPoly1', 'folderPoly2'],
-        },
-        overrideAccess: true,
-      })
-
-      await payload.create({
-        collection: 'folders',
-        data: {
-          name: 'childFolder',
-          _h_folders: folderDoc.id,
-          folderType: ['folderPoly1'],
-        },
-        overrideAccess: true,
-      })
-
-      const findFolder = await payload.find({
-        collection: 'folders',
-        joins: {
-          _h_contents: {
-            limit: 100_000,
-            sort: 'name',
-            where: {
-              and: [
-                {
-                  relationTo: {
-                    equals: 'folders',
-                  },
-                },
-                {
-                  or: [
-                    {
-                      folderType: {
-                        in: ['folderPoly1'],
-                      },
+              },
+              {
+                or: [
+                  {
+                    folderType: {
+                      in: ['folderPoly1'],
                     },
-                    {
-                      folderType: {
-                        exists: false,
-                      },
+                  },
+                  {
+                    folderType: {
+                      exists: false,
                     },
-                  ],
-                },
-              ],
-            },
+                  },
+                ],
+              },
+            ],
           },
         },
-        overrideAccess: true,
-        where: {
-          id: {
-            equals: folderDoc.id,
-          },
+      },
+      overrideAccess: true,
+      where: {
+        id: {
+          equals: folderDoc.id,
         },
-      })
+      },
+    })
 
-      expect(findFolder?.docs[0]?._h_contents?.docs).toHaveLength(1)
-    },
-  )
+    expect(findFolder?.docs[0]?._h_contents?.docs).toHaveLength(1)
+  })
+
+  test('should apply relationTo conditions in polymorphic join queries per collection', async ({
+    payload,
+  }) => {
+    const folder = await payload.create({
+      collection: 'folders',
+      data: { name: 'relationToFolder' },
+      overrideAccess: true,
+    })
+    const matchingPage = await payload.create({
+      collection: 'example-pages',
+      data: { _h_folders: folder.id, title: 'match' },
+      overrideAccess: true,
+    })
+    const otherPage = await payload.create({
+      collection: 'example-pages',
+      data: { _h_folders: folder.id, title: 'other' },
+      overrideAccess: true,
+    })
+    const post = await payload.create({
+      collection: 'example-posts',
+      data: { _h_folders: folder.id, title: 'match' },
+      overrideAccess: true,
+    })
+    const poly = await payload.create({
+      collection: 'folderPoly1',
+      data: { _h_folders: folder.id },
+      overrideAccess: true,
+    })
+
+    const result = await payload.findByID({
+      id: folder.id,
+      collection: 'folders',
+      depth: 0,
+      joins: {
+        _h_contents: {
+          count: true,
+          where: {
+            or: [
+              {
+                and: [{ relationTo: { equals: 'example-pages' } }, { title: { equals: 'match' } }],
+              },
+              { relationTo: { equals: 'folderPoly1' } },
+            ],
+          },
+        },
+      },
+      overrideAccess: true,
+    })
+
+    expect(result._h_contents?.totalDocs).toBe(2)
+    expect(result._h_contents?.docs).toHaveLength(2)
+    expect(result._h_contents?.docs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ relationTo: 'example-pages', value: matchingPage.id }),
+        expect.objectContaining({ relationTo: 'folderPoly1', value: poly.id }),
+      ]),
+    )
+
+    const noTargets = await payload.findByID({
+      id: folder.id,
+      collection: 'folders',
+      depth: 0,
+      joins: {
+        _h_contents: { count: true, where: { relationTo: { equals: 'categories' } } },
+      },
+      overrideAccess: true,
+    })
+
+    expect(noTargets._h_contents?.totalDocs).toBe(0)
+    expect(noTargets._h_contents?.docs).toEqual([])
+
+    await payload.delete({ collection: 'example-pages', id: matchingPage.id, overrideAccess: true })
+    await payload.delete({ collection: 'example-pages', id: otherPage.id, overrideAccess: true })
+    await payload.delete({ collection: 'example-posts', id: post.id, overrideAccess: true })
+    await payload.delete({ collection: 'folderPoly1', id: poly.id, overrideAccess: true })
+    await payload.delete({ collection: 'folders', id: folder.id, overrideAccess: true })
+  })
 
   test('should filter joins using where query', async ({ payload }) => {
     const categoryWithPosts = await payload.findByID({
