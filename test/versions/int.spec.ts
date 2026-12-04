@@ -5646,6 +5646,77 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
       expect(published._status).toBe('published')
     })
 
+    test('should not publish a draft saved after the publish was scheduled', async ({
+      payload,
+    }) => {
+      const draft = await payload.create({
+        collection: draftCollectionSlug,
+        data: {
+          description: 'hello',
+          title: 'scheduled content',
+        },
+        draft: true,
+        overrideAccess: true,
+      })
+
+      const req = await createPayloadRequest({ payload, user: secondaryAdminUser })
+
+      await schedulePublishHandler({
+        type: 'publish',
+        date: new Date(Date.now() + 3000),
+        doc: {
+          relationTo: draftCollectionSlug,
+          value: draft.id,
+        },
+        localeToPublish: 'en',
+        req,
+        user: secondaryAdminUser,
+      })
+
+      // A newer draft, saved after the publish was scheduled.
+      await payload.update({
+        id: draft.id,
+        collection: draftCollectionSlug,
+        data: { title: 'newer draft' },
+        draft: true,
+        overrideAccess: true,
+      })
+
+      const queuedJob = (
+        await payload.find({
+          collection: 'payload-jobs',
+          overrideAccess: true,
+          where: { 'input.doc.value': { equals: draft.id } },
+        })
+      ).docs[0]
+
+      await wait(4000)
+
+      const runResponse = await payload.jobs.run({ overrideAccess: true })
+
+      expect(runResponse.jobStatus?.[queuedJob!.id]?.status).toBe('error-reached-max-retries')
+
+      const failedJob = await payload.findByID({
+        id: queuedJob!.id,
+        collection: 'payload-jobs',
+        overrideAccess: true,
+      })
+
+      expect(JSON.stringify(failedJob.log)).toContain(
+        'The content changed after this publish was scheduled',
+      )
+
+      const current = await payload.findByID({
+        id: draft.id,
+        collection: draftCollectionSlug,
+        draft: true,
+        overrideAccess: true,
+      })
+
+      expect(current._status).toBe('draft')
+      expect(current.title).toBe('newer draft')
+    })
+
     test('should run scheduled publish as the scheduling user, not the admin collection', async ({
       payload,
     }) => {
