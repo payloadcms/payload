@@ -114,6 +114,40 @@ test.suite('Negated operators on fields with many rows', { config: './config.ts'
     ).resolves.toEqual(['B', 'C'])
   })
 
+  test('should not count a missing nested array row as null', async ({ payload }) => {
+    const rowsByTitle: Record<string, (null | string)[][]> = {
+      A: [[null, 'other']],
+      B: [['other']],
+      C: [[]],
+      D: [],
+    }
+    const titlesByID: Record<string, string> = {}
+
+    for (const [title, outerRows] of Object.entries(rowsByTitle)) {
+      const alias = await payload.create({
+        collection: 'aliases',
+        data: {
+          thisIsALongFieldNameThatCanCauseAPostgresErrorEvenThoughWeSetAShorterDBName:
+            outerRows.map((texts) => ({ nestedArray: texts.map((text) => ({ text })) })),
+        },
+        overrideAccess: true,
+      })
+
+      titlesByID[alias.id] = title
+    }
+
+    const result = await payload.find({
+      collection: 'aliases',
+      overrideAccess: true,
+      where: {
+        'thisIsALongFieldNameThatCanCauseAPostgresErrorEvenThoughWeSetAShorterDBName.nestedArray.text':
+          { not_in: [null] },
+      },
+    })
+
+    expect(result.docs.map(({ id }) => titlesByID[id]).sort()).toEqual(['B', 'C', 'D'])
+  })
+
   test('should match no localized array rows', async ({ payload }) => {
     await createPosts({
       data: (rows) => ({ arrayWithIDsLocalized: rows.map((text) => ({ text })) }),
