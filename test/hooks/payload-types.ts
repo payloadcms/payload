@@ -84,6 +84,7 @@ export interface Config {
     'before-delete-2-hooks': BeforeDelete2Hook;
     'value-hooks': ValueHook;
     'after-read': AfterRead;
+    'override-access-hooks': OverrideAccessHook;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -108,6 +109,7 @@ export interface Config {
     'before-delete-2-hooks': BeforeDelete2HooksSelect<false> | BeforeDelete2HooksSelect<true>;
     'value-hooks': ValueHooksSelect<false> | ValueHooksSelect<true>;
     'after-read': AfterReadSelect<false> | AfterReadSelect<true>;
+    'override-access-hooks': OverrideAccessHooksSelect<false> | OverrideAccessHooksSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -124,6 +126,9 @@ export interface Config {
     'data-hooks-global': DataHooksGlobalSelect<false> | DataHooksGlobalSelect<true>;
   };
   locale: null;
+  widgets: {
+    collections: CollectionsWidget;
+  };
   user: HooksUser;
   jobs: {
     tasks: unknown;
@@ -329,6 +334,7 @@ export interface HooksUser {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -396,6 +402,20 @@ export interface ValueHook {
 export interface AfterRead {
   id: string;
   title?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "override-access-hooks".
+ */
+export interface OverrideAccessHook {
+  id: string;
+  title?: string | null;
+  beforeReadCalled?: boolean | null;
+  beforeReadOverrideAccess?: boolean | null;
+  afterReadCalled?: boolean | null;
+  afterReadOverrideAccess?: boolean | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -490,6 +510,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'after-read';
         value: string | AfterRead;
+      } | null)
+    | ({
+        relationTo: 'override-access-hooks';
+        value: string | OverrideAccessHook;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -686,6 +710,7 @@ export interface HooksUsersSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:
@@ -746,6 +771,19 @@ export interface ValueHooksSelect<T extends boolean = true> {
  */
 export interface AfterReadSelect<T extends boolean = true> {
   title?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "override-access-hooks_select".
+ */
+export interface OverrideAccessHooksSelect<T extends boolean = true> {
+  title?: T;
+  beforeReadCalled?: T;
+  beforeReadOverrideAccess?: T;
+  afterReadCalled?: T;
+  afterReadOverrideAccess?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -816,6 +854,16 @@ export interface DataHooksGlobalSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "collections_widget".
+ */
+export interface CollectionsWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
