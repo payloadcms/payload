@@ -85,9 +85,10 @@ export async function localizeStatus(args: LocalizeStatusArgs): Promise<void> {
     throw new Error('Cannot provide both collectionSlug and globalSlug')
   }
 
-  const entitySlug = collectionSlug || globalSlug
-  // MongoDB collection names are case-insensitive and stored as lowercase
-  const versionsCollection = `_${entitySlug}_versions`.toLowerCase()
+  const db = payload.db as MongooseAdapter
+  const entitySlug = (collectionSlug || globalSlug)!
+  const versionsCollection =
+    db.versions?.[entitySlug]?.collection?.name ?? `_${entitySlug}_versions`.toLowerCase()
 
   if (!payload.config.localization) {
     throw new Error('Localization is not enabled in payload config')
@@ -240,7 +241,10 @@ export async function localizeStatus(args: LocalizeStatusArgs): Promise<void> {
   // Migrate main collection/global document _status to per-locale status object
   // Only if it has a status field
   if (collectionSlug) {
-    const mainCollection = collectionSlug
+    const db = payload.db as MongooseAdapter
+    const mainCollection =
+      db.collections?.[collectionSlug]?.collection?.name ??
+      (typeof entityConfig.dbName === 'string' ? entityConfig.dbName : collectionSlug)
     const mainDoc = await connection.collection(mainCollection).findOne({}, { session })
 
     if (mainDoc && '_status' in mainDoc) {
@@ -316,9 +320,11 @@ export async function localizeStatus(args: LocalizeStatusArgs): Promise<void> {
       })
     }
   } else if (globalSlug) {
+    const db = payload.db as MongooseAdapter
+    const globalsCollection = db.globals?.collection?.name ?? 'globals'
     // Globals are stored in a single 'globals' collection with globalType discriminator
     const globalDoc = await connection
-      .collection('globals')
+      .collection(globalsCollection)
       .findOne({ globalType: globalSlug }, { session })
     if (globalDoc && '_status' in globalDoc && globalDoc._id) {
       payload.logger.info({ msg: `Migrating main global document for: ${globalSlug}` })
@@ -365,7 +371,7 @@ export async function localizeStatus(args: LocalizeStatusArgs): Promise<void> {
       }
 
       // Update global document
-      await connection.collection('globals').updateOne(
+      await connection.collection(globalsCollection).updateOne(
         { _id: globalDoc._id, globalType: globalSlug },
         {
           $set: {
@@ -397,7 +403,9 @@ async function cleanupSnapshotDocuments({
   payload: Payload
   session?: ClientSession
 }): Promise<void> {
-  const versionsCollection = `_${entitySlug}_versions`.toLowerCase()
+  const db = payload.db as MongooseAdapter
+  const versionsCollection =
+    db.versions?.[entitySlug]?.collection?.name ?? `_${entitySlug}_versions`.toLowerCase()
 
   const col = connection.collection(versionsCollection)
 
