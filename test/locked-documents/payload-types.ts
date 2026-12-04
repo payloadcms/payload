@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_E04E5C7A".
+ * via the `definition` "LexicalNodes_9CC91930".
  */
-export type LexicalNodes_E04E5C7A =
+export type LexicalNodes_9CC91930 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_E04E5C7A>
+  | SerializedParagraphNode<LexicalNodes_9CC91930>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_E04E5C7A>
+  | SerializedHeadingNode<LexicalNodes_9CC91930>
   | {
       type: 'upload';
       /**
@@ -80,11 +80,11 @@ export type LexicalNodes_E04E5C7A =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_E04E5C7A>
-  | SerializedListNode<LexicalNodes_E04E5C7A>
-  | SerializedListItemNode<LexicalNodes_E04E5C7A>
-  | SerializedAutoLinkNode<LexicalNodes_E04E5C7A, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_E04E5C7A, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_9CC91930>
+  | SerializedListNode<LexicalNodes_9CC91930>
+  | SerializedListItemNode<LexicalNodes_9CC91930>
+  | SerializedAutoLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'autosave'
       | 'pages'
@@ -284,7 +284,7 @@ export interface Page {
 export interface Post {
   id: string;
   text?: string | null;
-  richText?: LexicalRichText<LexicalNodes_E04E5C7A> | null;
+  richText?: LexicalRichText<LexicalNodes_9CC91930> | null;
   documentLoaded?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -305,7 +305,7 @@ export interface Post {
 export interface ServerComponent {
   id: string;
   customTextServer?: string | null;
-  richText?: LexicalRichText<LexicalNodes_E04E5C7A> | null;
+  richText?: LexicalRichText<LexicalNodes_9CC91930> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
