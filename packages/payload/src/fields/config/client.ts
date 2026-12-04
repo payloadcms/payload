@@ -29,6 +29,7 @@ import { getFromImportMap } from '../../cli/commands/generateImportMap/utilities
 import { MissingEditorProp } from '../../errors/MissingEditorProp.js'
 import { fieldAffectsData } from '../../fields/config/types.js'
 import { flattenTopLevelFields } from '../../utilities/flattenTopLevelFields.js'
+import { resolveClientLabel } from '../../utilities/resolveClientLabel.js'
 
 // Should not be used - ClientField should be used instead. This is why we don't export ClientField, we don't want people
 // to accidentally use it instead of ClientField and get confused
@@ -150,16 +151,8 @@ export const createClientBlocks = ({
       clientBlock.labels = {} as unknown as LabelsClient
 
       if (block.labels.singular) {
-        if (typeof block.labels.singular === 'function') {
-          clientBlock.labels.singular = block.labels.singular({ i18n, t: i18n.t as TFunction })
-        } else {
-          clientBlock.labels.singular = block.labels.singular
-        }
-        if (typeof block.labels.plural === 'function') {
-          clientBlock.labels.plural = block.labels.plural({ i18n, t: i18n.t as TFunction })
-        } else {
-          clientBlock.labels.plural = block.labels.plural
-        }
+        clientBlock.labels.singular = resolveClientLabel(block.labels.singular, i18n)
+        clientBlock.labels.plural = resolveClientLabel(block.labels.plural, i18n)
       }
     }
 
@@ -211,10 +204,20 @@ export const createClientField = ({
             case 'description':
               if ('description' in incomingField.admin) {
                 if (typeof incomingField.admin?.description !== 'function') {
-                  ;(clientField as FieldWithDescription).admin.description =
-                    incomingField.admin.description
+                  ;(clientField as FieldWithDescription).admin.description = resolveClientLabel(
+                    incomingField.admin.description,
+                    i18n,
+                  )
                 }
               }
+
+              break
+
+            case 'placeholder':
+              ;(clientField.admin as any).placeholder = resolveClientLabel(
+                (incomingField.admin as { placeholder?: unknown }).placeholder,
+                i18n,
+              )
 
               break
 
@@ -238,13 +241,7 @@ export const createClientField = ({
 
       case 'label':
         //@ts-expect-error - would need to type narrow
-        if (typeof incomingField.label === 'function') {
-          //@ts-expect-error - would need to type narrow
-          clientField.label = incomingField.label({ i18n, t: i18n.t })
-        } else {
-          //@ts-expect-error - would need to type narrow
-          clientField.label = incomingField.label
-        }
+        clientField.label = resolveClientLabel(incomingField.label, i18n)
 
         break
 
@@ -261,16 +258,8 @@ export const createClientField = ({
         field.labels = {} as unknown as LabelsClient
 
         if (incomingField.labels.singular) {
-          if (typeof incomingField.labels.singular === 'function') {
-            field.labels.singular = incomingField.labels.singular({ i18n, t: i18n.t as TFunction })
-          } else {
-            field.labels.singular = incomingField.labels.singular
-          }
-          if (typeof incomingField.labels.plural === 'function') {
-            field.labels.plural = incomingField.labels.plural({ i18n, t: i18n.t as TFunction })
-          } else {
-            field.labels.plural = incomingField.labels.plural
-          }
+          field.labels.singular = resolveClientLabel(incomingField.labels.singular, i18n)
+          field.labels.plural = resolveClientLabel(incomingField.labels.plural, i18n)
         }
       }
     }
@@ -302,16 +291,8 @@ export const createClientField = ({
         field.labels = {} as unknown as LabelsClient
 
         if (incomingField.labels.singular) {
-          if (typeof incomingField.labels.singular === 'function') {
-            field.labels.singular = incomingField.labels.singular({ i18n, t: i18n.t as TFunction })
-          } else {
-            field.labels.singular = incomingField.labels.singular
-          }
-          if (typeof incomingField.labels.plural === 'function') {
-            field.labels.plural = incomingField.labels.plural({ i18n, t: i18n.t as TFunction })
-          } else {
-            field.labels.plural = incomingField.labels.plural
-          }
+          field.labels.singular = resolveClientLabel(incomingField.labels.singular, i18n)
+          field.labels.plural = resolveClientLabel(incomingField.labels.plural, i18n)
         }
       }
 
@@ -363,14 +344,9 @@ export const createClientField = ({
         for (let i = 0; i < incomingField.options.length; i++) {
           const option = incomingField.options[i]
 
-          if (typeof option === 'object' && typeof option.label === 'function') {
+          if (typeof option === 'object') {
             field.options[i] = {
-              label: option.label({ i18n, t: i18n.t as TFunction }),
-              value: option.value,
-            }
-          } else if (typeof option === 'object') {
-            field.options[i] = {
-              label: option.label,
+              label: resolveClientLabel(option.label, i18n),
               value: option.value,
             }
           } else if (typeof option === 'string') {
@@ -419,20 +395,10 @@ export const createClientField = ({
                 i18n,
                 importMap,
               })
-            } else if (key === 'label' && typeof tabProp === 'function') {
-              const label = tabProp as LabelFunction
-
-              clientTab.label = label({
-                i18n,
-                t: i18n.t,
-              })
-            } else if (key === 'description' && typeof tabProp === 'function') {
-              const description = tabProp as LabelFunction
-
-              clientTab.description = description({
-                i18n,
-                t: i18n.t,
-              })
+            } else if (key === 'label') {
+              clientTab.label = resolveClientLabel(tabProp as LabelFunction, i18n)
+            } else if (key === 'description') {
+              clientTab.description = resolveClientLabel(tabProp as LabelFunction, i18n)
             } else if (key === 'admin') {
               clientTab.admin = {}
 
@@ -444,14 +410,7 @@ export const createClientField = ({
                 switch (adminKey) {
                   case 'description':
                     if ('description' in tab.admin) {
-                      if (typeof tab.admin?.description === 'function') {
-                        clientTab.admin.description = tab.admin.description({
-                          i18n,
-                          t: i18n.t,
-                        })
-                      } else {
-                        clientTab.admin.description = tab.admin.description
-                      }
+                      clientTab.admin.description = resolveClientLabel(tab.admin.description, i18n)
                     }
 
                     break

@@ -10,6 +10,7 @@ import type { Payload } from '../../types/index.js'
 import type { SanitizedGlobalConfig } from './types.js'
 
 import { type ClientField, createClientFields } from '../../fields/config/client.js'
+import { resolveClientLabel } from '../../utilities/resolveClientLabel.js'
 
 export type ServerOnlyGlobalProperties = keyof Pick<
   SanitizedGlobalConfig,
@@ -112,10 +113,7 @@ export const createClientGlobalConfig = ({
         })
         break
       case 'label':
-        clientGlobal.label =
-          typeof global.label === 'function'
-            ? global.label({ i18n, t: i18n.t as TFunction })
-            : global.label
+        clientGlobal.label = resolveClientLabel(global.label, i18n)
         break
       default: {
         ;(clientGlobal as any)[key] = global[key as keyof typeof global]
