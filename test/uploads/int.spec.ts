@@ -3202,6 +3202,75 @@ test.suite('Collections - Uploads', suiteOptions, () => {
       }
     })
 
+    test('should save the displayed size and crop of a photo turned by its EXIF orientation', async ({
+      payload,
+      restClient,
+    }) => {
+      // Stored as 1200 × 800 with EXIF orientation 6, so it shows as 800 × 1200. The stored left
+      // half (red) shows as the top half.
+      const data = await sharp({
+        create: { background: '#0000ff', channels: 3, height: 800, width: 1200 },
+      })
+        .composite([
+          {
+            input: await sharp({
+              create: { background: '#ff0000', channels: 3, height: 800, width: 600 },
+            })
+              .png()
+              .toBuffer(),
+            left: 0,
+            top: 0,
+          },
+        ])
+        .jpeg()
+        .withMetadata({ orientation: 6 })
+        .toBuffer()
+
+      const doc = await payload.create({
+        collection: 'crop-only',
+        data: {},
+        file: {
+          name: `orientation-${randomUUID()}.jpg`,
+          data,
+          mimetype: 'image/jpeg',
+          size: data.length,
+        },
+        overrideAccess: true,
+      })
+
+      try {
+        expect(doc).toMatchObject({ height: 1200, width: 800 })
+
+        // The admin crop editor sends the top half of the photo as it is shown
+        const response = await restClient.PATCH(`/crop-only/${doc.id}`, {
+          body: JSON.stringify({}),
+          query: {
+            uploadEdits: {
+              crop: { height: 50, unit: '%', width: 100, x: 0, y: 0 },
+              heightInPixels: 600,
+              widthInPixels: 800,
+            },
+          },
+        })
+        const { doc: cropped } = await response.json()
+
+        expect(response.status).toBe(200)
+        expect(cropped).toMatchObject({ height: 600, width: 800 })
+        expect(cropped._transforms.crop).toEqual({ height: 600, width: 800, x: 0, y: 0 })
+
+        const croppedFile = sharp(path.join(dirname, './crop-only', cropped.filename)).rotate()
+        const { autoOrient } = await croppedFile.metadata()
+        const { channels } = await croppedFile.stats()
+
+        expect(autoOrient).toEqual({ height: 600, width: 800 })
+        // Only the red top half is left
+        expect(channels[0]!.mean).toBeGreaterThan(245)
+        expect(channels[2]!.mean).toBeLessThan(10)
+      } finally {
+        await payload.delete({ id: doc.id, collection: 'crop-only', overrideAccess: true })
+      }
+    })
+
     test('should enlarge images if resize options `withoutEnlargement` is set to false', async ({
       payload,
     }) => {
