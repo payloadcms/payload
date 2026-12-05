@@ -1,11 +1,14 @@
-import type { CollectionSlug, Payload } from 'payload'
+import type { CollectionSlug, Payload, Where } from 'payload'
 
+import { createPayloadRequest } from 'payload'
 import * as qs from 'qs-esm'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
 import type { Draft, Orderable, OrderableJoin } from './payload-types.js'
 
+// eslint-disable-next-line payload/no-relative-monorepo-imports
+import { isListFilterValid } from '../../packages/ui/src/views/List/isListFilterValid.js'
 import { test } from '../__helpers/int/vitest.js'
 import { draftsSlug } from './collections/Drafts/index.js'
 import { nonUniqueSortSlug } from './collections/NonUniqueSort/index.js'
@@ -1644,6 +1647,50 @@ test.suite('Sort', { config: './config.ts', resetBetweenTests: false }, () => {
 
         expect(localizedMovedDocAfter._orderable_orderableJoinField1_order).toBe('a1')
       })
+    })
+  })
+
+  test.describe('List view', () => {
+    // Stands in for a MongoDB `ObjectId`: a class instance with own enumerable properties
+    class ObjectIdLike {
+      buffer = new Uint8Array(12)
+    }
+
+    const findDevUser = async (payload: Payload) => {
+      const { docs } = await payload.find({ collection: 'users', limit: 1, overrideAccess: true })
+
+      return { ...docs[0], collection: 'users' as const }
+    }
+
+    test('should accept a filter whose value is a class instance when checking it for the sort fallback', async ({
+      payload,
+    }) => {
+      const req = await createPayloadRequest({ payload, user: await findDevUser(payload) })
+      const id = new ObjectIdLike()
+      const where = { text: { contains: id } } as unknown as Where
+
+      const isValid = await isListFilterValid({
+        collectionConfig: payload.collections['default-sort'].config,
+        req,
+        where,
+      })
+
+      expect(isValid).toBe(true)
+      expect((where.text as { contains: unknown }).contains).toBe(id)
+    })
+
+    test('should reject a filter on a field that cannot be queried when checking it for the sort fallback', async ({
+      payload,
+    }) => {
+      const req = await createPayloadRequest({ payload, user: await findDevUser(payload) })
+
+      const isValid = await isListFilterValid({
+        collectionConfig: payload.collections['default-sort'].config,
+        req,
+        where: { virtualText: { equals: 'filtered' } },
+      })
+
+      expect(isValid).toBe(false)
     })
   })
 
