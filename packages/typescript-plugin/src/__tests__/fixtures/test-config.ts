@@ -127,6 +127,19 @@ const objectFormWithExportName: FieldConfig = {
   },
 }
 
+const objectFormMissingModule: FieldConfig = {
+  name: 'objectFormMissingModule',
+  type: 'text',
+  admin: {
+    components: {
+      Field: {
+        exportName: 'MyField',
+        path: '/components/MissingModule.tsx',
+      },
+    },
+  },
+}
+
 const slashOnly: FieldConfig = {
   name: 'slashOnly',
   type: 'text',
