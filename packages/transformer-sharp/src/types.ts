@@ -172,6 +172,7 @@ export type SharpUploadTaskOptions =
       collectionUpload: SharpCollectionConfig
       imageResizeConfig: ImageSize
       kind: 'size'
+      /** The original's size after its EXIF orientation. */
       originalDimensions: ProbedImageSize
     }
   | {
@@ -182,6 +183,9 @@ export type SharpUploadTaskOptions =
        */
       cropSize?: { height: number; width: number }
       kind: 'main'
-      /** The original's size. Without it, the saved crop cannot be applied. */
+      /**
+       * The original's size after its EXIF orientation. Without it, the saved crop cannot be
+       * applied.
+       */
       originalDimensions?: ProbedImageSize
     }

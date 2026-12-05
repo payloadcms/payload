@@ -13,11 +13,17 @@ import { sanitizeResizeConfig } from './sanitizeResizeConfig.js'
  * Sharp throws on truncated/header-only files. Returns `undefined` instead —
  * matching core's dependency-free probe — since unreadable dimensions shouldn't fail the upload.
  */
-async function tryProbe(file: File, sharpDependency: SharpDependency) {
+/** The size the file is shown at, after its EXIF orientation, as browsers show it. */
+async function tryProbe(
+  file: File,
+  sharpDependency: SharpDependency,
+): Promise<ProbedImageSize | undefined> {
   try {
     const sharpFile = await createSharpFromFile({ file, sharpDependency })
-    const metadata = await sharpFile.metadata()
-    return metadata.width && metadata.height ? metadata : undefined
+    const { autoOrient } = await sharpFile.metadata()
+    return autoOrient.width && autoOrient.height
+      ? { height: autoOrient.height, width: autoOrient.width }
+      : undefined
   } catch {
     return undefined
   }
@@ -45,10 +51,7 @@ export function createTransformUpload({
     let originalDimensions: ProbedImageSize | undefined
 
     if (fileSupportsResize) {
-      const originalMeta = await tryProbe(file, sharpDependency)
-      if (originalMeta) {
-        originalDimensions = { height: originalMeta.height, width: originalMeta.width }
-      }
+      originalDimensions = await tryProbe(file, sharpDependency)
     }
 
     // Unreadable dimensions can't be cropped/resized — treat as non-resizable rather than failing the upload.
