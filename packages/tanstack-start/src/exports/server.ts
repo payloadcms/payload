@@ -1,5 +1,5 @@
 export { handleServerFunctions } from '../adapters/handleServerFunctions.js'
-export { type AdminPageMetadata, getAdminMeta } from '../adapters/metadata.js'
+export { type AdminPageHead, getAdminMeta } from '../adapters/metadata.js'
 export {
   createPageRenderServerAdapter,
   type PageNavIntent,
