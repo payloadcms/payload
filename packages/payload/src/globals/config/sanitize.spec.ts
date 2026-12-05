@@ -368,3 +368,100 @@ describe('sanitizeGlobal', () => {
     })
   })
 })
+
+describe('versions.drafts.localizeStatus', () => {
+  const localizedConfig = {
+    collections: [],
+    globals: [],
+    localization: {
+      defaultLocale: 'en',
+      locales: ['en', 'zh'],
+    },
+  } as any
+
+  it('auto-enables localizeStatus when localization and localized fields exist', () => {
+    const result = sanitizeGlobal(localizedConfig, {
+      slug: 'header',
+      fields: [{ name: 'title', type: 'text', localized: true }],
+      versions: { drafts: true },
+    })
+
+    expect(result.versions && result.versions.drafts && result.versions.drafts.localizeStatus).toBe(
+      true,
+    )
+    const statusField = result.fields.find((f) => 'name' in f && f.name === '_status')
+    expect(statusField && 'localized' in statusField ? statusField.localized : undefined).toBe(true)
+  })
+
+  it('preserves explicit localizeStatus: false even with localized fields and localization', () => {
+    const result = sanitizeGlobal(localizedConfig, {
+      slug: 'header',
+      fields: [{ name: 'title', type: 'text', localized: true }],
+      versions: { drafts: { localizeStatus: false } },
+    })
+
+    expect(result.versions && result.versions.drafts && result.versions.drafts.localizeStatus).toBe(
+      false,
+    )
+    const statusField = result.fields.find((f) => 'name' in f && f.name === '_status')
+    expect(statusField && 'localized' in statusField ? statusField.localized : undefined).toBe(
+      false,
+    )
+  })
+
+  it('does not mutate a shared drafts object across globals', () => {
+    const sharedDrafts = { autosave: true }
+
+    const nonLocalizedResult = sanitizeGlobal(localizedConfig, {
+      slug: 'non-localized-global',
+      fields: [{ name: 'title', type: 'text' }],
+      versions: { drafts: sharedDrafts },
+    })
+
+    const localizedResult = sanitizeGlobal(localizedConfig, {
+      slug: 'localized-global',
+      fields: [{ name: 'title', type: 'text', localized: true }],
+      versions: { drafts: sharedDrafts },
+    })
+
+    expect(sharedDrafts).toEqual({ autosave: true })
+    expect(
+      nonLocalizedResult.versions &&
+        nonLocalizedResult.versions.drafts &&
+        nonLocalizedResult.versions.drafts.localizeStatus,
+    ).toBe(false)
+    expect(
+      localizedResult.versions &&
+        localizedResult.versions.drafts &&
+        localizedResult.versions.drafts.localizeStatus,
+    ).toBe(true)
+  })
+
+  it('does not mutate a shared versions object across globals', () => {
+    const sharedVersions = { drafts: { autosave: true } }
+
+    const nonLocalizedResult = sanitizeGlobal(localizedConfig, {
+      slug: 'non-localized-global-shared-versions',
+      fields: [{ name: 'title', type: 'text' }],
+      versions: sharedVersions,
+    })
+
+    const localizedResult = sanitizeGlobal(localizedConfig, {
+      slug: 'localized-global-shared-versions',
+      fields: [{ name: 'title', type: 'text', localized: true }],
+      versions: sharedVersions,
+    })
+
+    expect(sharedVersions).toEqual({ drafts: { autosave: true } })
+    expect(
+      nonLocalizedResult.versions &&
+        nonLocalizedResult.versions.drafts &&
+        nonLocalizedResult.versions.drafts.localizeStatus,
+    ).toBe(false)
+    expect(
+      localizedResult.versions &&
+        localizedResult.versions.drafts &&
+        localizedResult.versions.drafts.localizeStatus,
+    ).toBe(true)
+  })
+})

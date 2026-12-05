@@ -29,6 +29,7 @@ import { withLegacyCloudUploadFileData } from '../../uploads/fileVersioning/stor
 import { getBaseUploadFields } from '../../uploads/getBaseFields.js'
 import { flattenAllFields } from '../../utilities/flattenAllFields.js'
 import { formatLabels } from '../../utilities/formatLabels.js'
+import { resolveDraftLocalizeStatus } from '../../utilities/getVersionsConfig.js'
 import { traverseForLocalizedFields } from '../../utilities/traverseForLocalizedFields.js'
 import { baseVersionFields } from '../../versions/baseFields.js'
 import { versionDefaults } from '../../versions/defaults.js'
@@ -332,25 +333,34 @@ export const sanitizeCollection = (
         drafts: false,
         maxPerDoc: 100,
       }
+    } else {
+      sanitized.versions = { ...sanitized.versions }
     }
 
     sanitized.versions.maxPerDoc =
       typeof sanitized.versions.maxPerDoc === 'number' ? sanitized.versions.maxPerDoc : 100
 
     if (sanitized.versions.drafts) {
-      if (sanitized.versions.drafts === true) {
-        sanitized.versions.drafts = {
-          autosave: false,
-          validate: false,
-        }
-      }
+      const rawDrafts =
+        sanitized.versions.drafts === true
+          ? {
+              autosave: false,
+              validate: false,
+            }
+          : { ...sanitized.versions.drafts }
 
       const hasLocalizedFields = traverseForLocalizedFields(sanitized.fields)
 
-      // Auto-enable per-locale status when localization is configured and the collection has localized fields.
-      ;(sanitized.versions.drafts as SanitizedDrafts).localizeStatus = !!(
-        config.localization && hasLocalizedFields
-      )
+      // Auto-enable per-locale status when localization is configured and the collection has localized fields,
+      // while respecting an explicit `localizeStatus: false` opt-out without mutating caller input.
+      sanitized.versions.drafts = {
+        ...rawDrafts,
+        localizeStatus: resolveDraftLocalizeStatus({
+          drafts: rawDrafts,
+          hasLocalizedFields,
+          localization: config.localization,
+        }),
+      }
 
       if (sanitized.versions.drafts.autosave === true) {
         sanitized.versions.drafts.autosave = {
