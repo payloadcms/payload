@@ -52,12 +52,14 @@ const waitForTransactionStart = <
 
       while (start instanceof Promise) {
         await start.catch(() => undefined)
+
+        // Throws if the transaction has ended meanwhile, so waiters fail right away instead of each
+        // running its operation first, one after another
+        await getSession(this, boundReq)
+
+        // Read this after the last `await`, so that only one waiter can find it empty and claim it
         start = transactionStarts.get(session)
       }
-
-      // Throws if the transaction has ended meanwhile, so waiters fail right away instead of each
-      // running its operation first, one after another
-      await getSession(this, boundReq)
 
       const boundArgs = { ...args, req: boundReq }
 

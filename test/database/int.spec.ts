@@ -2888,20 +2888,45 @@ describe('database', () => {
           await payload.delete({ collection, overrideAccess: true, where })
         })
 
-        it('should run the other operations when the one starting a transaction fails', async () => {
-          await withTransaction(async (req) => {
-            const [failed, ...others] = await Promise.allSettled([
-              // Fails before sending anything, so the transaction still hasn't started
-              payload.db.find({ collection: 'missing' as CollectionSlug, req }),
-              ...Array.from({ length: 5 }, () =>
-                payload.find({ collection, overrideAccess: true, pagination: false, req }),
-              ),
-            ])
+        it(
+          'should run the other operations when the one starting a transaction fails',
+          { db: 'mongo' },
+          async () => {
+            // `payload.db` is typed as the base adapter, and this test only runs on mongo
+            const db = payload.db as unknown as MongooseAdapter
+            const SimpleModel = db.collections.simple
+            assert(SimpleModel)
 
-            expect(failed.status).toBe('rejected')
-            expect(others.map(({ status }) => status)).toEqual(Array(5).fill('fulfilled'))
-          })
-        })
+            let failFirst!: () => void
+            const firstFails = new Promise<void>((resolve) => {
+              failFirst = resolve
+            })
+
+            // Fails the first operation's query once the others are waiting behind it
+            const paginate = vi.spyOn(SimpleModel, 'paginate').mockImplementationOnce(async () => {
+              await firstFails
+              throw new Error('first operation failed')
+            })
+
+            try {
+              await withTransaction(async (req) => {
+                const operations = Array.from({ length: 6 }, () =>
+                  payload.db.find({ collection: 'simple', req }),
+                )
+
+                failFirst()
+
+                const [failed, ...others] = await Promise.allSettled(operations)
+
+                expect(failed?.status).toBe('rejected')
+                expect(others.map(({ status }) => status)).toEqual(Array(5).fill('fulfilled'))
+              })
+            } finally {
+              failFirst()
+              paginate.mockRestore()
+            }
+          },
+        )
 
         it('should run an upsert at the start of a transaction', async () => {
           const where = { title: { equals: `nested transaction start ${randomUUID()}` } }
