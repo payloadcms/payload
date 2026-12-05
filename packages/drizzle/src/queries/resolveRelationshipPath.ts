@@ -36,7 +36,7 @@ export function appendFieldToStoragePath({
 /**
  * Resolves a schema path to the relationship field and the path stored in the collection's shared
  * relationships table. This understands groups, tabs, arrays, blocks, and explicit locale
- * segments.
+ * segments. Blocks can share a field name, so each block's field is tried until one resolves.
  *
  * @example `blocks.directors` resolves to the stored path `blocks.%.directors`.
  */
@@ -58,56 +58,116 @@ export function resolveRelationshipPath({
   const localeCodes = adapter.payload.config.localization
     ? adapter.payload.config.localization.localeCodes
     : []
-  const pathSegments = path.split('.')
-  let currentField: FlattenedField | undefined
-  let currentFields = fields
-  let isLocalized = parentIsLocalized
-  let resolvedPath = pathPrefix
-  const arrayPositionIndices: number[] = []
 
-  for (const segment of pathSegments) {
-    const field = currentFields.find(({ name }) => name === segment)
+  const resolveSegments = ({
+    arrayPositionIndices,
+    currentField,
+    currentFields,
+    isLocalized,
+    locale,
+    resolvedPath,
+    segments,
+  }: {
+    arrayPositionIndices: number[]
+    currentField?: FlattenedField
+    currentFields: FlattenedField[]
+    isLocalized: boolean
+    locale?: string
+    resolvedPath: string
+    segments: string[]
+  }): null | ResolvedRelationshipPath => {
+    if (segments.length === 0) {
+      if (
+        !currentField ||
+        (currentField.type !== 'relationship' && currentField.type !== 'upload')
+      ) {
+        return null
+      }
 
-    if (!field && isLocalized && localeCodes.includes(segment)) {
-      locale = segment
-      continue
+      return {
+        arrayPositionIndices,
+        field: currentField,
+        isLocalized,
+        locale,
+        path: resolvedPath,
+      }
     }
 
-    if (!field) {
+    const [segment, ...remainingSegments] = segments
+    const candidates = currentFields.filter(({ name }) => name === segment)
+
+    if (candidates.length === 0) {
+      if (isLocalized && localeCodes.includes(segment)) {
+        return resolveSegments({
+          arrayPositionIndices,
+          currentField,
+          currentFields,
+          isLocalized,
+          locale: segment,
+          resolvedPath,
+          segments: remainingSegments,
+        })
+      }
+
       return null
     }
 
-    currentField = field
-    resolvedPath = appendFieldToStoragePath({ field, path: resolvedPath })
+    for (const field of candidates) {
+      const fieldPath = appendFieldToStoragePath({ field, path: resolvedPath })
 
-    if (field.type === 'array' || field.type === 'blocks') {
-      arrayPositionIndices.push(resolvedPath.split('.').length - 1)
+      const resolved = resolveSegments({
+        arrayPositionIndices:
+          field.type === 'array' || field.type === 'blocks'
+            ? [...arrayPositionIndices, fieldPath.split('.').length - 1]
+            : arrayPositionIndices,
+        currentField: field,
+        currentFields: getChildFields({ adapter, field }),
+        isLocalized: isLocalized || Boolean(field.localized),
+        locale,
+        resolvedPath: fieldPath,
+        segments: remainingSegments,
+      })
+
+      if (resolved) {
+        return resolved
+      }
     }
 
-    isLocalized = isLocalized || Boolean(field.localized)
-
-    if ('flattenedFields' in field) {
-      currentFields = field.flattenedFields
-    } else if (field.type === 'blocks') {
-      currentFields = field.blocks.flatMap((block) =>
-        typeof block === 'string'
-          ? adapter.payload.blocks[block].flattenedFields
-          : block.flattenedFields,
-      )
-    } else {
-      currentFields = []
-    }
-  }
-
-  if (!currentField || (currentField.type !== 'relationship' && currentField.type !== 'upload')) {
     return null
   }
 
-  return {
-    arrayPositionIndices,
-    field: currentField,
-    isLocalized,
+  return resolveSegments({
+    arrayPositionIndices: [],
+    currentFields: fields,
+    isLocalized: parentIsLocalized,
     locale,
-    path: resolvedPath,
+    resolvedPath: pathPrefix,
+    segments: path.split('.'),
+  })
+}
+
+/**
+ * Returns the fields nested in a field, such as a group's fields or every field of a blocks
+ * field's blocks.
+ */
+function getChildFields({
+  adapter,
+  field,
+}: {
+  adapter: DrizzleAdapter
+  field: FlattenedField
+}): FlattenedField[] {
+  if ('flattenedFields' in field) {
+    return field.flattenedFields
   }
+
+  if (field.type === 'blocks') {
+    return field.blocks.flatMap((block) =>
+      typeof block === 'string'
+        ? adapter.payload.blocks[block].flattenedFields
+        : block.flattenedFields,
+    )
+  }
+
+  return []
 }
