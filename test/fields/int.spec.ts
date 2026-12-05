@@ -625,6 +625,178 @@ describe('Fields', () => {
       expect(missResult).toBeFalsy()
     })
 
+    it('should query hasMany text with all operator', async () => {
+      const hit = await payload.create({
+        collection: 'text-fields',
+        data: {
+          hasMany: ['apple', 'banana', 'cherry'],
+          text: 'required',
+        },
+      })
+
+      const miss = await payload.create({
+        collection: 'text-fields',
+        data: {
+          hasMany: ['apple', 'cherry'],
+          text: 'required',
+        },
+      })
+
+      const { docs } = await payload.find({
+        collection: 'text-fields',
+        where: {
+          hasMany: {
+            all: ['apple', 'banana'],
+          },
+        },
+      })
+
+      const hitResult = docs.find(({ id: findID }) => hit.id === findID)
+      const missResult = docs.find(({ id: findID }) => miss.id === findID)
+
+      expect(hitResult).toBeDefined()
+      expect(missResult).toBeFalsy()
+
+      await payload.delete({ id: hit.id, collection: 'text-fields' })
+      await payload.delete({ id: miss.id, collection: 'text-fields' })
+    })
+
+    it('should query hasMany text with all operator - comma delimited string value', async () => {
+      const hit = await payload.create({
+        collection: 'text-fields',
+        data: {
+          hasMany: ['apple', 'banana'],
+          text: 'required',
+        },
+      })
+
+      const miss = await payload.create({
+        collection: 'text-fields',
+        data: {
+          hasMany: ['apple'],
+          text: 'required',
+        },
+      })
+
+      const { docs } = await payload.find({
+        collection: 'text-fields',
+        where: {
+          hasMany: {
+            all: 'apple,banana',
+          },
+        },
+      })
+
+      const hitResult = docs.find(({ id: findID }) => hit.id === findID)
+      const missResult = docs.find(({ id: findID }) => miss.id === findID)
+
+      expect(hitResult).toBeDefined()
+      expect(missResult).toBeFalsy()
+
+      await payload.delete({ id: hit.id, collection: 'text-fields' })
+      await payload.delete({ id: miss.id, collection: 'text-fields' })
+    })
+
+    it('should query with all operator on a field storing a single value', async () => {
+      const doc = await payload.create({
+        collection: 'text-fields',
+        data: {
+          text: 'single value',
+        },
+      })
+
+      const single = await payload.find({
+        collection: 'text-fields',
+        where: {
+          text: {
+            all: ['single value'],
+          },
+        },
+      })
+
+      const multiple = await payload.find({
+        collection: 'text-fields',
+        where: {
+          text: {
+            all: ['single value', 'another value'],
+          },
+        },
+      })
+
+      expect(single.docs.find(({ id: findID }) => doc.id === findID)).toBeDefined()
+      expect(multiple.docs.find(({ id: findID }) => doc.id === findID)).toBeFalsy()
+
+      await payload.delete({ id: doc.id, collection: 'text-fields' })
+    })
+
+    it('should query hasMany text inside array rows with all operator', async () => {
+      const acrossRows = await payload.create({
+        collection: 'text-fields',
+        data: {
+          array: [{ texts: ['all-row-one'] }, { texts: ['all-row-two'] }],
+          text: 'required',
+        },
+      })
+
+      const miss = await payload.create({
+        collection: 'text-fields',
+        data: {
+          array: [{ texts: ['all-row-one'] }],
+          text: 'required',
+        },
+      })
+
+      const { docs } = await payload.find({
+        collection: 'text-fields',
+        where: {
+          'array.texts': {
+            all: ['all-row-one', 'all-row-two'],
+          },
+        },
+      })
+
+      expect(docs.map(({ id }) => id)).toEqual([acrossRows.id])
+
+      await payload.delete({ id: acrossRows.id, collection: 'text-fields' })
+      await payload.delete({ id: miss.id, collection: 'text-fields' })
+    })
+
+    it('should match no documents with an empty all list', async () => {
+      const doc = await payload.create({
+        collection: 'text-fields',
+        data: {
+          hasMany: ['apple'],
+          text: 'required',
+        },
+      })
+
+      const { totalDocs } = await payload.find({
+        collection: 'text-fields',
+        where: {
+          hasMany: {
+            all: [],
+          },
+        },
+      })
+
+      expect(totalDocs).toBe(0)
+
+      await payload.delete({ id: doc.id, collection: 'text-fields' })
+    })
+
+    it('should reject an all value that is not a list', async () => {
+      await expect(
+        payload.find({
+          collection: 'text-fields',
+          where: {
+            hasMany: {
+              all: { value: 'apple' },
+            },
+          },
+        }),
+      ).rejects.toThrow()
+    })
+
     it('should query multiple hasMany fields', async () => {
       await payload.delete({ collection: 'text-fields', where: {} })
       const hit = await payload.create({
@@ -793,6 +965,9 @@ describe('Fields', () => {
 
       const { docs } = await payload.find({
         collection: 'text-fields',
+        // `not_like` matches almost every document this suite leaves behind, so `hit` can be
+        // past the first page.
+        pagination: false,
         where: {
           text: {
             not_like: 'cat-unique-test',
@@ -1427,6 +1602,86 @@ describe('Fields', () => {
       expect(missResult).toBeFalsy()
     })
 
+    it('should query hasMany select with all operator', async () => {
+      const hit = await payload.create({
+        collection: 'select-fields',
+        data: {
+          selectHasMany: ['one', 'two', 'three'],
+        },
+      })
+
+      const miss = await payload.create({
+        collection: 'select-fields',
+        data: {
+          selectHasMany: ['one', 'three'],
+        },
+      })
+
+      const { docs } = await payload.find({
+        collection: 'select-fields',
+        where: {
+          selectHasMany: {
+            all: ['one', 'two'],
+          },
+        },
+      })
+
+      expect(docs.find(({ id: findID }) => hit.id === findID)).toBeDefined()
+      expect(docs.find(({ id: findID }) => miss.id === findID)).toBeFalsy()
+
+      await payload.delete({ id: hit.id, collection: 'select-fields' })
+      await payload.delete({ id: miss.id, collection: 'select-fields' })
+    })
+
+    it('should combine the all operator with another condition on the same field', async () => {
+      const hit = await payload.create({
+        collection: 'select-fields',
+        data: {
+          selectHasMany: ['one', 'two', 'three'],
+        },
+      })
+
+      const missingThird = await payload.create({
+        collection: 'select-fields',
+        data: {
+          selectHasMany: ['one', 'two'],
+        },
+      })
+
+      const missingSecond = await payload.create({
+        collection: 'select-fields',
+        data: {
+          selectHasMany: ['one', 'three'],
+        },
+      })
+
+      const { docs } = await payload.find({
+        collection: 'select-fields',
+        where: {
+          and: [
+            {
+              selectHasMany: {
+                all: ['one', 'two'],
+              },
+            },
+            {
+              selectHasMany: {
+                equals: 'three',
+              },
+            },
+          ],
+        },
+      })
+
+      expect(docs.find(({ id: findID }) => hit.id === findID)).toBeDefined()
+      expect(docs.find(({ id: findID }) => missingThird.id === findID)).toBeFalsy()
+      expect(docs.find(({ id: findID }) => missingSecond.id === findID)).toBeFalsy()
+
+      await payload.delete({ id: hit.id, collection: 'select-fields' })
+      await payload.delete({ id: missingThird.id, collection: 'select-fields' })
+      await payload.delete({ id: missingSecond.id, collection: 'select-fields' })
+    })
+
     it('should CRUD within array hasMany', async () => {
       const doc = await payload.create({
         collection: 'select-fields',
@@ -1713,6 +1968,37 @@ describe('Fields', () => {
 
       expect(hitResult).toBeDefined()
       expect(missResult).toBeFalsy()
+    })
+
+    it('should query hasMany number with all operator', async () => {
+      const hit = await payload.create({
+        collection: 'number-fields',
+        data: {
+          hasMany: [5, 10, 15],
+        },
+      })
+
+      const miss = await payload.create({
+        collection: 'number-fields',
+        data: {
+          hasMany: [5, 15],
+        },
+      })
+
+      const { docs } = await payload.find({
+        collection: 'number-fields',
+        where: {
+          hasMany: {
+            all: [5, 10],
+          },
+        },
+      })
+
+      expect(docs.find(({ id: findID }) => hit.id === findID)).toBeDefined()
+      expect(docs.find(({ id: findID }) => miss.id === findID)).toBeFalsy()
+
+      await payload.delete({ id: hit.id, collection: 'number-fields' })
+      await payload.delete({ id: miss.id, collection: 'number-fields' })
     })
 
     it('should properly query numbers with exists operator', async () => {

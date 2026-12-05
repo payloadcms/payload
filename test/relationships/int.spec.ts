@@ -644,8 +644,7 @@ describe('Relationships', () => {
           expect(query2.totalDocs).toStrictEqual(2)
         })
 
-        // all operator is not supported in Postgres yet for any fields
-        mongoIt('should query using "all" by hasMany relationship field', async () => {
+        it('should query using "all" by hasMany relationship field', async () => {
           const movie1 = await payload.create({
             collection: 'movies',
             data: {},
@@ -681,8 +680,134 @@ describe('Relationships', () => {
             },
           })
 
-          // eslint-disable-next-line vitest/no-standalone-expect
           expect(query1.totalDocs).toStrictEqual(1)
+        })
+
+        it('should query using "all" with multiple values by hasMany relationship field', async () => {
+          const movie1 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+          const movie2 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+
+          const both = await payload.create({
+            collection: 'directors',
+            data: {
+              name: 'Has both movies',
+              movies: [movie2.id, movie1.id],
+            },
+          })
+
+          await payload.create({
+            collection: 'directors',
+            data: {
+              name: 'Has one movie',
+              movies: [movie2.id],
+            },
+          })
+
+          const { docs } = await payload.find({
+            collection: 'directors',
+            depth: 0,
+            where: {
+              movies: {
+                all: [movie1.id, movie2.id],
+              },
+            },
+          })
+
+          expect(docs).toHaveLength(1)
+          expect(docs[0]?.id).toStrictEqual(both.id)
+        })
+
+        it('should query using "all" through a hasMany relationship like MongoDB', async () => {
+          const movie1 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+          const movie2 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+
+          const [directorWithFirst, directorWithSecond, directorWithBoth] = await Promise.all(
+            [[movie1.id], [movie2.id], [movie1.id, movie2.id]].map((movies) =>
+              payload.create({
+                collection: 'directors',
+                data: { movies },
+              }),
+            ),
+          )
+
+          const splitAcrossDirectors = await payload.create({
+            collection: 'directors',
+            data: { directors: [directorWithFirst.id, directorWithSecond.id] },
+          })
+          const heldByOneDirector = await payload.create({
+            collection: 'directors',
+            data: { directors: [directorWithBoth.id] },
+          })
+
+          // One related director must hold every movie, as MongoDB runs `$all` inside the
+          // related collection.
+          const { docs } = await payload.find({
+            collection: 'directors',
+            depth: 0,
+            where: {
+              'directors.movies': {
+                all: [movie1.id, movie2.id],
+              },
+            },
+          })
+
+          expect(docs.map(({ id }) => id)).toEqual([heldByOneDirector.id])
+          expect(docs.map(({ id }) => id)).not.toContain(splitAcrossDirectors.id)
+        })
+
+        it('should query using "all" through a hasOne relationship', async () => {
+          const movieA = await payload.create({
+            collection: 'movies',
+            data: { name: 'All A' },
+          })
+          const movieB = await payload.create({
+            collection: 'movies',
+            data: { name: 'All B' },
+          })
+
+          const directorOfA = await payload.create({
+            collection: 'directors',
+            data: { movie: movieA.id },
+          })
+          await payload.create({
+            collection: 'directors',
+            data: { movie: movieB.id },
+          })
+
+          const single = await payload.find({
+            collection: 'directors',
+            depth: 0,
+            where: {
+              'movie.name': {
+                all: ['All A'],
+              },
+            },
+          })
+
+          const multiple = await payload.find({
+            collection: 'directors',
+            depth: 0,
+            where: {
+              'movie.name': {
+                all: ['All A', 'All B'],
+              },
+            },
+          })
+
+          expect(single.docs.map(({ id }) => id)).toEqual([directorOfA.id])
+          expect(multiple.docs).toHaveLength(0)
         })
 
         it('should query using "in" by hasMany relationship field', async () => {
@@ -1953,8 +2078,7 @@ describe('Relationships', () => {
       expect(queryTwo.docs).toHaveLength(1)
     })
 
-    // all operator is not supported in Postgres yet for any fields
-    mongoIt('should allow REST all querying on polymorphic relationships', async () => {
+    it('should allow REST all querying on polymorphic relationships', async () => {
       const movie = await payload.create({
         collection: 'movies',
         data: {
@@ -1983,8 +2107,36 @@ describe('Relationships', () => {
         })
         .then((res) => res.json())
 
-      // eslint-disable-next-line vitest/no-standalone-expect
       expect(queryOne.docs).toHaveLength(1)
+    })
+
+    it('should match nothing when an all value on a polymorphic relationship is not an ID', async () => {
+      const movie = await payload.create({
+        collection: 'movies',
+        data: {
+          name: 'Pulp Fiction 3',
+        },
+      })
+      await payload.create({
+        collection: polymorphicRelationshipsSlug,
+        data: {
+          polymorphic: {
+            relationTo: 'movies',
+            value: movie.id,
+          },
+        },
+      })
+
+      const { docs } = await payload.find({
+        collection: polymorphicRelationshipsSlug,
+        where: {
+          'polymorphic.value': {
+            all: [movie.id, 'not-an-id'],
+          },
+        },
+      })
+
+      expect(docs).toHaveLength(0)
     })
 
     it('should allow querying on polymorphic relationships with an object syntax', async () => {
