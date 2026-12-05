@@ -114,6 +114,27 @@ type ImageSizeOptions = keyof RegisteredImageSizeOptions extends never
 
 export type ImageSize = ImageSizeBase & ImageSizeOptions
 
+/** A variant that a transformer registers with `registerUploadVariants`. */
+export type UploadVariantRegistration = {
+  /**
+   * The saved `_transforms` keys that this variant is built from, for example `['focalPoint']`.
+   * Without it, the variant is made again each time the file is rebuilt.
+   *
+   * With it, the variant depends only on these keys:
+   * - A change to one of them rebuilds the file, also for `focalPoint` or a custom key, which do
+   *   not change the main file.
+   * - When an update with no new file rebuilds the file and none of these keys changed, the
+   *   stored variant is kept, and its hook is not called.
+   *
+   * This is not a claim: another transformer can use or claim the same key, and a key that
+   * changes the file still needs a stage that applies it.
+   *
+   * @experimental This option can change in a minor release while transformers move onto the
+   * planned variants hook.
+   */
+  usesTransformKeys?: string[]
+} & ImageSize
+
 export type GetAdminThumbnail = (args: { doc: Record<string, unknown> }) => false | null | string
 
 export type AllowList = Array<{
@@ -471,6 +492,11 @@ export type VariantsOwner = {
   slug: string
   /** The names of the variants it makes. */
   variantNames: string[]
+  /**
+   * The `usesTransformKeys` of each variant that declares them, by variant name. A variant that
+   * is not listed declares none.
+   */
+  variantTransformKeys?: Record<string, string[]>
 }
 
 export type SanitizedUploadConfig = {

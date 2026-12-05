@@ -1,17 +1,35 @@
 import type { Document, PayloadRequest } from '../../types/index.js'
+import type { HookVariantOwner } from '../getVariantOwners.js'
 import type { PlannedTransformerPipeline } from '../transformers/planTransformerPipeline.js'
-import type { UploadTransformer } from '../transformers/types.js'
+import type { CanTransformArgs, UploadTransformer } from '../transformers/types.js'
+import type { FileSizes } from '../types.js'
 
 import { ValidationError } from '../../errors/ValidationError.js'
-import { getVariantOwners } from '../getVariantOwners.js'
-import { planTransformerPipeline } from '../transformers/planTransformerPipeline.js'
+import { getHookVariantOwners, getVariantOwners } from '../getVariantOwners.js'
+import { isRequestTimeFile } from '../isRequestTimeFile.js'
+import {
+  getCandidateTransformers,
+  getCanTransformResult,
+  isEligible,
+  planTransformerPipeline,
+} from '../transformers/planTransformerPipeline.js'
 import { getUploadTransformerInternal } from '../transformers/uploadTransformerBridge.js'
 import { getChangedTransformKeys } from './getChangedTransformKeys.js'
 import { getTransformKeyCoverageErrors } from './getTransformKeyCoverageErrors.js'
 import { planPersistedDefaultStages } from './planPersistedDefaultStages.js'
 import { isClaimRequired, isFocalPointKey } from './transformKeyClaims.js'
 
-export type UploadPlan = { mimeType: string } & PlannedTransformerPipeline
+/** A variants owner whose `transformVariant` makes its stored variants for this upload. */
+export type PlannedHookOwner = {
+  /** The `options` from the transformer's own `canTransform` result, or `undefined`. */
+  options: unknown
+} & HookVariantOwner
+
+export type UploadPlan = {
+  /** The variants owners whose `transformVariant` runs, in the order they registered. */
+  hookOwners: PlannedHookOwner[]
+  mimeType: string
+} & PlannedTransformerPipeline
 
 /**
  * What an upload with no new file does with its stored file.
@@ -41,10 +59,12 @@ export async function planUploadRebuild({
   documentID,
   hasCropOrFocalPointEdit,
   hasCropOrResizeEdit,
+  hasFocalPointEdit,
   isDuplicating,
   isExternalSource,
   previousTransforms,
   storedMimeType,
+  storedVariants,
   ...planArgs
 }: {
   /** False when no original would be stored for request-time stages to start from. */
@@ -57,31 +77,45 @@ export async function planUploadRebuild({
   hasCropOrFocalPointEdit: boolean
   /** A crop or resize sent in the `uploadEdits` query. */
   hasCropOrResizeEdit: boolean
+  /**
+   * A focal point in the edits that differs from the stored one (`isFocalPointEdit`). A saved crop
+   * that the edits apply again is not one.
+   */
+  hasFocalPointEdit: boolean
   isDuplicating: boolean
   isExternalSource: boolean
   /** The stored `_transforms` on an update; `undefined` when there is nothing to compare. */
   previousTransforms: Document['_transforms'] | undefined
   storedMimeType: string | undefined
-} & PlanArgs): Promise<{ outcome: UploadRebuildOutcome; rebuildPlan?: UploadPlan }> {
+  /**
+   * The stored variants, when a rebuild can keep the ones whose keys did not change. Only an update
+   * that rebuilds from its retained original can keep them.
+   */
+  storedVariants?: FileSizes
+} & PlanArgs): Promise<{
+  /** The hook variants that a rebuild keeps as stored. See `getKeptVariantNames`. */
+  keptVariantNames: string[]
+  outcome: UploadRebuildOutcome
+  rebuildPlan?: UploadPlan
+}> {
   if (isExternalSource) {
-    return { outcome: 'rebuild' }
+    return { keptVariantNames: [], outcome: 'rebuild' }
   }
 
-  const changedKeys =
-    previousTransforms === undefined
-      ? []
-      : getChangedTransformKeys({
-          next: planArgs.pipelineDoc._transforms,
-          previous: previousTransforms,
-        })
+  const changedKeys = getChangedKeys({
+    hasCropOrResizeEdit,
+    hasFocalPointEdit,
+    next: planArgs.pipelineDoc._transforms,
+    previous: previousTransforms,
+  })
   const hasNonFocalPointChange = changedKeys.some((key) => !isFocalPointKey(key))
 
   if (!isDuplicating && !hasNonFocalPointChange && !hasCropOrFocalPointEdit) {
-    return { outcome: 'keep' }
+    return { keptVariantNames: [], outcome: 'keep' }
   }
 
   if (!storedMimeType) {
-    return { outcome: 'rebuild' }
+    return { keptVariantNames: [], outcome: 'rebuild' }
   }
 
   const rebuildPlan = await planUploadPipeline({
@@ -94,15 +128,14 @@ export async function planUploadRebuild({
     isDuplicating || hasCropOrResizeEdit || changedKeys.some(isClaimRequired)
   const shouldRebuild =
     hasRequiredChange ||
-    hasClaimedOptionalChange({
+    hasUsedOptionalChange({
       changedKeys,
       collectionSlug: planArgs.collectionSlug,
-      hasCropOrFocalPointEdit,
       plan: rebuildPlan,
     })
 
   if (!shouldRebuild) {
-    return { outcome: 'keep', rebuildPlan }
+    return { keptVariantNames: [], outcome: 'keep', rebuildPlan }
   }
 
   const { isAppliedAtRequest } = await resolveTransformKeyCoverage({
@@ -114,36 +147,109 @@ export async function planUploadRebuild({
   })
 
   if (!isAppliedAtRequest) {
-    return { outcome: 'rebuild', rebuildPlan }
+    return {
+      keptVariantNames:
+        storedVariants && !isDuplicating
+          ? getKeptVariantNames({ changedKeys, hookOwners: rebuildPlan.hookOwners, storedVariants })
+          : [],
+      outcome: 'rebuild',
+      rebuildPlan,
+    }
   }
 
-  return { outcome: isDuplicating ? 'copyForRequest' : 'applyAtRequest', rebuildPlan }
+  return {
+    keptVariantNames: [],
+    outcome: isDuplicating ? 'copyForRequest' : 'applyAtRequest',
+    rebuildPlan,
+  }
 }
 
 /**
- * Whether a stage that runs claims a changed key that rebuilds the file only when claimed: a
- * focal point or a custom key. An edit sent through `uploadEdits`, `focalX` or `focalY` is not in
- * `changedKeys`, because those inputs predate `_transforms`; it counts as a focal point change.
+ * The `_transforms` keys that changed. An edit sent through `uploadEdits`, `focalX` or `focalY`
+ * predates `_transforms`, so it counts too: a crop or resize counts as a `crop` change, and a
+ * focal point that differs from the stored one as a `focalPoint` change.
  */
-function hasClaimedOptionalChange({
+function getChangedKeys({
+  hasCropOrResizeEdit,
+  hasFocalPointEdit,
+  next,
+  previous,
+}: {
+  hasCropOrResizeEdit: boolean
+  hasFocalPointEdit: boolean
+  next: Document['_transforms']
+  /** `undefined` when there is nothing to compare. */
+  previous: Document['_transforms'] | undefined
+}): string[] {
+  const changedKeys = new Set(
+    previous === undefined ? [] : getChangedTransformKeys({ next, previous }),
+  )
+
+  if (hasCropOrResizeEdit) {
+    changedKeys.add('crop')
+  }
+
+  if (hasFocalPointEdit) {
+    changedKeys.add('focalPoint')
+  }
+
+  return [...changedKeys]
+}
+
+/**
+ * The hook variants that a rebuild keeps as stored: each one that declares `usesTransformKeys`,
+ * none of whose keys changed, and that has a stored file. Its owner's hook is not called for it.
+ * A variant with no stored file, such as one saved as null, is made again: its owner may not have
+ * run for the stored file.
+ */
+function getKeptVariantNames({
+  changedKeys,
+  hookOwners,
+  storedVariants,
+}: {
+  changedKeys: string[]
+  hookOwners: PlannedHookOwner[]
+  storedVariants: FileSizes
+}): string[] {
+  return hookOwners.flatMap(({ owner }) =>
+    owner.variantNames.filter((variantName) => {
+      const usedKeys = owner.variantTransformKeys?.[variantName]
+      const storedEntry = storedVariants[variantName]
+
+      return (
+        usedKeys !== undefined &&
+        !usedKeys.some((key) => changedKeys.includes(key)) &&
+        typeof storedEntry?.filename === 'string' &&
+        !isRequestTimeFile({ entry: storedEntry })
+      )
+    }),
+  )
+}
+
+/**
+ * Whether a changed key that rebuilds the file only when it is used, a focal point or a custom key,
+ * is claimed by a stage that runs, or is in the `usesTransformKeys` of a variant of a planned hook
+ * owner.
+ */
+function hasUsedOptionalChange({
   changedKeys,
   collectionSlug,
-  hasCropOrFocalPointEdit,
   plan,
 }: {
   changedKeys: string[]
   collectionSlug: string
-  hasCropOrFocalPointEdit: boolean
   plan: UploadPlan
 }): boolean {
-  const optionalChangedKeys = changedKeys.filter((key) => !isClaimRequired(key))
+  const isOptionalChange = (key: string): boolean =>
+    !isClaimRequired(key) && changedKeys.includes(key)
 
-  if (hasCropOrFocalPointEdit) {
-    optionalChangedKeys.push('focalPoint')
-  }
-
-  return getStagesThatRun({ collectionSlug, plan }).stagesThatRun.some((transformer) =>
-    plan.claims.get(transformer)?.some((key) => optionalChangedKeys.includes(key)),
+  return (
+    getStagesThatRun({ collectionSlug, plan }).stagesThatRun.some((transformer) =>
+      plan.claims.get(transformer)?.some(isOptionalChange),
+    ) ||
+    plan.hookOwners.some(({ owner }) =>
+      Object.values(owner.variantTransformKeys ?? {}).some((keys) => keys.some(isOptionalChange)),
+    )
   )
 }
 
@@ -159,19 +265,15 @@ export async function planUploadPipeline({
   documentID?: number | string
   mimeType: string
 } & PlanArgs): Promise<UploadPlan> {
-  const { collectionSlug, pipelineOriginalDoc, req } = planArgs
+  const { collectionSlug, req } = planArgs
+  const canTransformArgs = getUploadCanTransformArgs({ ...planArgs, mimeType })
+  const transformers = req.payload.config.upload?.transformers ?? []
   const plan = await planTransformerPipeline({
-    args: {
-      collectionSlug,
-      doc: pipelineOriginalDoc,
-      mimeType,
-      operation: 'upload',
-      originalDoc: pipelineOriginalDoc,
-      req,
-    },
+    args: canTransformArgs,
     capability: 'transformFile',
-    transformers: req.payload.config.upload?.transformers ?? [],
+    transformers,
   })
+  const hookOwners = await planHookOwners({ args: canTransformArgs, stagePlan: plan, transformers })
 
   const variantsOwnerSlug = canApplyAtRequest
     ? await getVariantsOwnerThatBuildsAtRequest({ ...planArgs, documentID, mimeType })
@@ -181,8 +283,102 @@ export async function planUploadPipeline({
     ...(variantsOwnerSlug
       ? withoutBridgesThatDoNotOwnCollection({ collectionSlug, plan, variantsOwnerSlug })
       : plan),
+    hookOwners,
     mimeType,
   }
+}
+
+/**
+ * Plans the `transformFile` stages that run on one variant file after its owner's hook returns it.
+ * They are planned from the variant file's own MIME type, which can differ from the upload's: the
+ * JPEG poster of a video gets the image stages. The owner and the upload bridges do not run on a
+ * variant.
+ */
+export function planVariantStages({
+  mimeType,
+  ownerTransformer,
+  ...planArgs
+}: {
+  /** The variant file's MIME type. */
+  mimeType: string
+  ownerTransformer: UploadTransformer
+} & Omit<PlanArgs, 'pipelineDoc'>): Promise<PlannedTransformerPipeline> {
+  const transformers = (planArgs.req.payload.config.upload?.transformers ?? []).filter(
+    (transformer) =>
+      transformer !== ownerTransformer &&
+      !getUploadTransformerInternal(transformer)?.transformUpload,
+  )
+
+  return planTransformerPipeline({
+    args: getUploadCanTransformArgs({ ...planArgs, mimeType }),
+    capability: 'transformFile',
+    transformers,
+  })
+}
+
+/** The `canTransform` arguments for planning an upload of one MIME type. */
+function getUploadCanTransformArgs({
+  collectionSlug,
+  mimeType,
+  pipelineOriginalDoc,
+  req,
+}: { mimeType: string } & Omit<PlanArgs, 'pipelineDoc'>): CanTransformArgs {
+  return {
+    collectionSlug,
+    doc: pipelineOriginalDoc,
+    mimeType,
+    operation: 'upload',
+    originalDoc: pipelineOriginalDoc,
+    req,
+  }
+}
+
+/**
+ * The variants owners for this MIME type whose `transformVariant` runs. Each one runs only when
+ * its own `canTransform` passes. A transformer that is also an upload stage was already asked by
+ * the stage plan, so its result and options are reused and `canTransform` is not called again.
+ */
+async function planHookOwners({
+  args,
+  stagePlan,
+  transformers,
+}: {
+  args: CanTransformArgs
+  stagePlan: PlannedTransformerPipeline
+  transformers: UploadTransformer[]
+}): Promise<PlannedHookOwner[]> {
+  const upload = args.req.payload.collections?.[args.collectionSlug]?.config.upload
+  const stageCandidates = getCandidateTransformers({
+    capability: 'transformFile',
+    mimeType: args.mimeType,
+    transformers,
+  })
+  const plannedHookOwners: PlannedHookOwner[] = []
+
+  for (const hookOwner of getHookVariantOwners({ mimeType: args.mimeType, transformers, upload })) {
+    const { transformer } = hookOwner
+
+    if (stagePlan.pipeline.includes(transformer)) {
+      plannedHookOwners.push({ ...hookOwner, options: stagePlan.options.get(transformer) })
+      continue
+    }
+
+    // A stage candidate that is not in the plan already returned false.
+    if (stageCandidates.includes(transformer)) {
+      continue
+    }
+
+    const result = await getCanTransformResult({ args, transformer })
+
+    if (isEligible({ result })) {
+      plannedHookOwners.push({
+        ...hookOwner,
+        options: typeof result === 'object' ? result.options : undefined,
+      })
+    }
+  }
+
+  return plannedHookOwners
 }
 
 /**
