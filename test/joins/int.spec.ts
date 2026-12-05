@@ -4175,6 +4175,57 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
 
       await payload.delete({ collection: categoriesSlug, id: category.id, overrideAccess: true })
     })
+
+    // MongoDB rejects an ID it cannot cast instead.
+    test.options(
+      'should read joined document IDs with all the way equals does',
+      { db: 'drizzle' },
+      async ({ payload }) => {
+        const category = await payload.create({
+          collection: categoriesSlug,
+          data: { name: 'all joined id read' },
+          overrideAccess: true,
+        })
+
+        // Without posts, `equals` would compare an invalid ID as `NULL` and match this category.
+        const withoutPosts = await payload.create({
+          collection: categoriesSlug,
+          data: { name: 'all joined id read without posts' },
+          overrideAccess: true,
+        })
+
+        const post = await payload.create({
+          collection: postsSlug,
+          data: { categories: [category.id], title: 'all joined id read' },
+          overrideAccess: true,
+        })
+
+        const findIDs = async (all: (number | string)[]) => {
+          const { docs } = await payload.find({
+            collection: categoriesSlug,
+            depth: 0,
+            overrideAccess: true,
+            pagination: false,
+            where: { 'hasManyPosts.id': { all } },
+          })
+
+          return docs.map(({ id }) => id)
+        }
+
+        // A number ID reads '05' as 5, so both values are the same ID. A UUID ID column cannot hold
+        // a UUID with a leading '0', so that value matches nothing.
+        const sameIDExpected = typeof post.id === 'number' ? [category.id] : []
+
+        expect(await findIDs([post.id, `0${post.id}`])).toEqual(sameIDExpected)
+        expect(await findIDs(['not-an-id'])).not.toContain(withoutPosts.id)
+
+        await payload.delete({ collection: postsSlug, id: post.id, overrideAccess: true })
+
+        for (const { id } of [category, withoutPosts]) {
+          await payload.delete({ collection: categoriesSlug, id, overrideAccess: true })
+        }
+      },
+    )
   })
 })
 

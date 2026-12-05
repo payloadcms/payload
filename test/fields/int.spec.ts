@@ -978,7 +978,19 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
           },
         })
 
+        // A number is not a UUID, which Postgres would reject for a UUID ID column.
+        const numberID = await payload.find({
+          collection: 'number-fields',
+          overrideAccess: true,
+          where: {
+            id: {
+              all: [2147483647],
+            },
+          },
+        })
+
         expect(totalDocs).toBe(0)
+        expect(numberID.totalDocs).toBe(0)
 
         await payload.delete({ collection: 'number-fields', id: doc.id, overrideAccess: true })
       },
