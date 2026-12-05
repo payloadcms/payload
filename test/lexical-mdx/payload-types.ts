@@ -139,17 +139,17 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_39E30B04".
+ * via the `definition` "LexicalNodes_68F245C4".
  */
-export type LexicalNodes_39E30B04 =
+export type LexicalNodes_68F245C4 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_39E30B04>
+  | SerializedParagraphNode<LexicalNodes_68F245C4>
   | SerializedInlineBlockNode<InlineCode>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedQuoteNode<LexicalNodes_39E30B04>
+  | SerializedQuoteNode<LexicalNodes_68F245C4>
   | SerializedRelationshipNode<
       | 'posts'
       | 'simple'
@@ -159,28 +159,28 @@ export type LexicalNodes_39E30B04 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_39E30B04, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_39E30B04, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_39E30B04>
-  | SerializedListItemNode<LexicalNodes_39E30B04>
-  | SerializedHeadingNode<LexicalNodes_39E30B04>;
+  | SerializedAutoLinkNode<LexicalNodes_68F245C4, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_68F245C4, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_68F245C4>
+  | SerializedListItemNode<LexicalNodes_68F245C4>
+  | SerializedHeadingNode<LexicalNodes_68F245C4>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_A8EA7632".
+ * via the `definition` "LexicalNodes_3BFBB24E".
  */
-export type LexicalNodes_A8EA7632 =
+export type LexicalNodes_3BFBB24E =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_A8EA7632>
+  | SerializedParagraphNode<LexicalNodes_3BFBB24E>
   | SerializedBlockNode<Banner | Code | PackageInstallOptions | TextContainerNoTrim | TextContainer | RestExamplesBlock>
   | SerializedInlineBlockNode<InlineCode>
-  | SerializedTableNode<LexicalNodes_A8EA7632>
-  | SerializedTableCellNode<LexicalNodes_A8EA7632>
-  | SerializedTableRowNode<LexicalNodes_A8EA7632>
+  | SerializedTableNode<LexicalNodes_3BFBB24E>
+  | SerializedTableCellNode<LexicalNodes_3BFBB24E>
+  | SerializedTableRowNode<LexicalNodes_3BFBB24E>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedQuoteNode<LexicalNodes_A8EA7632>
+  | SerializedQuoteNode<LexicalNodes_3BFBB24E>
   | SerializedRelationshipNode<
       | 'posts'
       | 'simple'
@@ -190,11 +190,11 @@ export type LexicalNodes_A8EA7632 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_A8EA7632, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_A8EA7632, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_A8EA7632>
-  | SerializedListItemNode<LexicalNodes_A8EA7632>
-  | SerializedHeadingNode<LexicalNodes_A8EA7632>;
+  | SerializedAutoLinkNode<LexicalNodes_3BFBB24E, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_3BFBB24E, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_3BFBB24E>
+  | SerializedListItemNode<LexicalNodes_3BFBB24E>
+  | SerializedHeadingNode<LexicalNodes_3BFBB24E>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -288,8 +288,8 @@ export interface Post {
         id?: string | null;
       }[]
     | null;
-  richText?: LexicalRichText<LexicalNodes_A8EA7632> | null;
-  richTextUnconverted?: LexicalRichText<LexicalNodes_A8EA7632> | null;
+  richText?: LexicalRichText<LexicalNodes_3BFBB24E> | null;
+  richTextUnconverted?: LexicalRichText<LexicalNodes_3BFBB24E> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -335,15 +335,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -820,7 +814,7 @@ export interface Banner {
   id: string;
   blockType: 'Banner';
   type?: ('success' | 'info' | 'warning') | null;
-  content?: LexicalRichText<LexicalNodes_39E30B04> | null;
+  content?: LexicalRichText<LexicalNodes_68F245C4> | null;
   blockName?: string | null;
 }
 /**

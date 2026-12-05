@@ -139,18 +139,18 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_95EF44AB".
+ * via the `definition` "LexicalNodes_D59D388B".
  */
-export type LexicalNodes_95EF44AB =
+export type LexicalNodes_D59D388B =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_95EF44AB>
-  | SerializedAutoLinkNode<LexicalNodes_95EF44AB, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_95EF44AB, LexicalLinkFields>
+  | SerializedParagraphNode<LexicalNodes_D59D388B>
+  | SerializedAutoLinkNode<LexicalNodes_D59D388B, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_D59D388B, LexicalLinkFields>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'upload'>
-  | SerializedQuoteNode<LexicalNodes_95EF44AB>
+  | SerializedQuoteNode<LexicalNodes_D59D388B>
   | SerializedRelationshipNode<
       | 'posts'
       | 'localized-posts'
@@ -169,9 +169,9 @@ export type LexicalNodes_95EF44AB =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedListNode<LexicalNodes_95EF44AB>
-  | SerializedListItemNode<LexicalNodes_95EF44AB>
-  | SerializedHeadingNode<LexicalNodes_95EF44AB>;
+  | SerializedListNode<LexicalNodes_D59D388B>
+  | SerializedListItemNode<LexicalNodes_D59D388B>
+  | SerializedHeadingNode<LexicalNodes_D59D388B>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -402,15 +402,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -663,7 +657,7 @@ export interface Introduction {
       | null;
     label: string;
   };
-  richTextLexical?: LexicalRichText<LexicalNodes_95EF44AB> | null;
+  richTextLexical?: LexicalRichText<LexicalNodes_D59D388B> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'introduction';

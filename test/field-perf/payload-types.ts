@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_6846F6AF".
+ * via the `definition` "LexicalNodes_E04E5C7A".
  */
-export type LexicalNodes_6846F6AF =
+export type LexicalNodes_E04E5C7A =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_6846F6AF>
+  | SerializedParagraphNode<LexicalNodes_E04E5C7A>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_6846F6AF>
+  | SerializedHeadingNode<LexicalNodes_E04E5C7A>
   | {
       type: 'upload';
       /**
@@ -80,11 +80,11 @@ export type LexicalNodes_6846F6AF =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_6846F6AF>
-  | SerializedListNode<LexicalNodes_6846F6AF>
-  | SerializedListItemNode<LexicalNodes_6846F6AF>
-  | SerializedAutoLinkNode<LexicalNodes_6846F6AF, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_6846F6AF, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_E04E5C7A>
+  | SerializedListNode<LexicalNodes_E04E5C7A>
+  | SerializedListItemNode<LexicalNodes_E04E5C7A>
+  | SerializedAutoLinkNode<LexicalNodes_E04E5C7A, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_E04E5C7A, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'blocks-collection'
       | 'payload-kv'
@@ -190,7 +190,7 @@ export interface BlocksCollection {
  * via the `definition` "Content".
  */
 export interface Content {
-  richText?: LexicalRichText<LexicalNodes_6846F6AF> | null;
+  richText?: LexicalRichText<LexicalNodes_E04E5C7A> | null;
   field1?: string | null;
   field2?: string | null;
   field3?: string | null;
@@ -237,15 +237,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;

@@ -5,12 +5,15 @@ import type {
   IDTypeForCollectionSlug,
   UploadCollectionSlug,
 } from 'payload'
+import type { instructionsCollectionSlug } from 'payload/shared'
 
+import type { JSONSchemaHashKeyFn } from '../../../types/jsonSchemaHashKey.js'
 import type { LexicalElementFormat } from '../../../types/nodeTypes.js'
 import type { JSONSchemaFn } from '../../typesServer.js'
 import type { RelationshipFeatureServerProps } from './index.js'
 
 import { formatSchema, versionSchema } from '../../../types/jsonSchemaHelpers.js'
+import { getCollectionFilterHashKey } from '../shared/filterEnabledRelationshipCollections.js'
 
 export type RelationshipData = {
   [TCollectionSlug in CollectionSlug]: {
@@ -20,13 +23,23 @@ export type RelationshipData = {
 }[CollectionSlug]
 
 /**
- * Exclude upload collection slugs. This matches runtime behavior, as well as the json schema.
+ * Collections Payload always creates with `enableRichTextRelationship: false`, so the json schema
+ * never lists them.
  */
-export type NonUploadCollectionSlug = [Exclude<CollectionSlug, UploadCollectionSlug>] extends [
-  never,
-]
+type RelationshipDisabledCollectionSlug = typeof instructionsCollectionSlug
+
+type RelationshipCollectionSlug = Exclude<
+  Exclude<CollectionSlug, UploadCollectionSlug>,
+  RelationshipDisabledCollectionSlug
+>
+
+/**
+ * Exclude upload collection slugs and built-in collections that disable rich text relationships.
+ * This matches runtime behavior, as well as the json schema.
+ */
+export type NonUploadCollectionSlug = [RelationshipCollectionSlug] extends [never]
   ? CollectionSlug
-  : Exclude<CollectionSlug, UploadCollectionSlug>
+  : RelationshipCollectionSlug
 
 export type SerializedRelationshipNode<TSlugs extends CollectionSlug = NonUploadCollectionSlug> = {
   [TSlug in TSlugs]: {
@@ -117,3 +130,11 @@ export const createRelationshipNodeJSONSchema =
 
     return schema
   }
+
+export const createRelationshipNodeJSONSchemaHashKey =
+  (props: RelationshipFeatureServerProps): JSONSchemaHashKeyFn =>
+  ({ variant }) => ({
+    ...getCollectionFilterHashKey(props),
+    // Without collections, the node is the same for input and output.
+    variant: props.enabledCollectionSlugs.length ? variant : undefined,
+  })

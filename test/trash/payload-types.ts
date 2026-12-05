@@ -62,13 +62,13 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_850177C3".
+ * via the `definition` "LexicalNodes_B58BE913".
  */
-export type LexicalNodes_850177C3 =
+export type LexicalNodes_B58BE913 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_850177C3>
+  | SerializedParagraphNode<LexicalNodes_B58BE913>
   | SerializedHorizontalRuleNode
   | {
       type: 'upload';
@@ -79,7 +79,7 @@ export type LexicalNodes_850177C3 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_850177C3>
+  | SerializedQuoteNode<LexicalNodes_B58BE913>
   | SerializedRelationshipNode<
       | 'pages'
       | 'posts'
@@ -92,11 +92,11 @@ export type LexicalNodes_850177C3 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_850177C3, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_850177C3, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_850177C3>
-  | SerializedListItemNode<LexicalNodes_850177C3>
-  | SerializedHeadingNode<LexicalNodes_850177C3>;
+  | SerializedAutoLinkNode<LexicalNodes_B58BE913, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_B58BE913, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_B58BE913>
+  | SerializedListItemNode<LexicalNodes_B58BE913>
+  | SerializedHeadingNode<LexicalNodes_B58BE913>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -208,8 +208,8 @@ export interface Post {
   id: string;
   title: string;
   localizedField?: string | null;
-  richText?: LexicalRichText<LexicalNodes_850177C3> | null;
-  richTextInTab?: LexicalRichText<LexicalNodes_850177C3> | null;
+  richText?: LexicalRichText<LexicalNodes_B58BE913> | null;
+  richTextInTab?: LexicalRichText<LexicalNodes_B58BE913> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -259,15 +259,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;

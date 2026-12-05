@@ -141,22 +141,22 @@ export type UploadTransforms = {
 } | null;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_3FFAC674".
+ * via the `definition` "LexicalNodes_9CC91930".
  */
-export type LexicalNodes_3FFAC674 =
+export type LexicalNodes_9CC91930 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_3FFAC674>
+  | SerializedParagraphNode<LexicalNodes_9CC91930>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_3FFAC674>
+  | SerializedHeadingNode<LexicalNodes_9CC91930>
   | SerializedUploadNode<'uploads'>
   | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalNodes_3FFAC674>
-  | SerializedListNode<LexicalNodes_3FFAC674>
-  | SerializedListItemNode<LexicalNodes_3FFAC674>
-  | SerializedAutoLinkNode<LexicalNodes_3FFAC674, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_3FFAC674, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_9CC91930>
+  | SerializedListNode<LexicalNodes_9CC91930>
+  | SerializedListItemNode<LexicalNodes_9CC91930>
+  | SerializedAutoLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'users'
       | 'select-versions-fields'
@@ -205,17 +205,17 @@ export type LexicalNodes_3FFAC674 =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_D5246749".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_D5246749 =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_D5246749>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
   | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalNodes_D5246749>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'users'
       | 'select-versions-fields'
@@ -262,11 +262,11 @@ export type LexicalNodes_D5246749 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_D5246749, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_D5246749, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_D5246749>
-  | SerializedListItemNode<LexicalNodes_D5246749>
-  | SerializedHeadingNode<LexicalNodes_D5246749>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -526,15 +526,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -596,7 +590,7 @@ export interface ArrayField {
     text: string;
     anotherText?: string | null;
     localizedText?: string | null;
-    richTextField?: LexicalRichText<LexicalNodes_3FFAC674> | null;
+    richTextField?: LexicalRichText<LexicalNodes_9CC91930> | null;
     subArray?:
       | {
           text?: string | null;
@@ -787,7 +781,7 @@ export interface BlockField {
  */
 export interface ContentBlock {
   text: string;
-  richText?: LexicalRichText<LexicalNodes_D5246749> | null;
+  richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'content';
@@ -859,7 +853,7 @@ export interface TabsBlock {
  */
 export interface LocalizedContentBlock {
   text: string;
-  richText?: LexicalRichText<LexicalNodes_D5246749> | null;
+  richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'localizedContent';
@@ -1318,7 +1312,7 @@ export interface ConditionalLogic {
   customFieldWithHOC?: string | null;
   customClientFieldWithCondition?: string | null;
   customServerFieldWithCondition?: string | null;
-  conditionalRichText?: LexicalRichText<LexicalNodes_3FFAC674> | null;
+  conditionalRichText?: LexicalRichText<LexicalNodes_9CC91930> | null;
   userConditional?: string | null;
   parentGroup?: {
     enableParentGroupFields?: boolean | null;
@@ -2118,6 +2112,8 @@ export interface RelationshipField {
     relationTo: 'text-fields';
     value: string | TextField;
   } | null;
+  relationToCollapsible?: (string | null) | CollapsibleField;
+  relationToGroup?: (string | null) | GroupField;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -4340,6 +4336,8 @@ export interface RelationshipFieldsSelect<T extends boolean = true> {
   relationshipDrawerHasManyPolymorphic?: T;
   relationshipDrawerWithAllowCreateFalse?: T;
   relationshipDrawerWithFilterOptions?: T;
+  relationToCollapsible?: T;
+  relationToGroup?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

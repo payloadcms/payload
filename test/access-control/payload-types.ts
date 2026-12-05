@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_1671987A".
+ * via the `definition` "LexicalNodes_E04E5C7A".
  */
-export type LexicalNodes_1671987A =
+export type LexicalNodes_E04E5C7A =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_1671987A>
+  | SerializedParagraphNode<LexicalNodes_E04E5C7A>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_1671987A>
+  | SerializedHeadingNode<LexicalNodes_E04E5C7A>
   | {
       type: 'upload';
       /**
@@ -80,11 +80,11 @@ export type LexicalNodes_1671987A =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_1671987A>
-  | SerializedListNode<LexicalNodes_1671987A>
-  | SerializedListItemNode<LexicalNodes_1671987A>
-  | SerializedAutoLinkNode<LexicalNodes_1671987A, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_1671987A, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_E04E5C7A>
+  | SerializedListNode<LexicalNodes_E04E5C7A>
+  | SerializedListItemNode<LexicalNodes_E04E5C7A>
+  | SerializedAutoLinkNode<LexicalNodes_E04E5C7A, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_E04E5C7A, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'users'
       | 'public-users'
@@ -133,13 +133,13 @@ export type LexicalNodes_1671987A =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_673AF1AC".
+ * via the `definition` "LexicalNodes_B58BE913".
  */
-export type LexicalNodes_673AF1AC =
+export type LexicalNodes_B58BE913 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_673AF1AC>
+  | SerializedParagraphNode<LexicalNodes_B58BE913>
   | SerializedHorizontalRuleNode
   | {
       type: 'upload';
@@ -150,7 +150,7 @@ export type LexicalNodes_673AF1AC =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_673AF1AC>
+  | SerializedQuoteNode<LexicalNodes_B58BE913>
   | SerializedRelationshipNode<
       | 'users'
       | 'public-users'
@@ -197,11 +197,11 @@ export type LexicalNodes_673AF1AC =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_673AF1AC, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_673AF1AC, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_673AF1AC>
-  | SerializedListItemNode<LexicalNodes_673AF1AC>
-  | SerializedHeadingNode<LexicalNodes_673AF1AC>;
+  | SerializedAutoLinkNode<LexicalNodes_B58BE913, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_B58BE913, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_B58BE913>
+  | SerializedListItemNode<LexicalNodes_B58BE913>
+  | SerializedHeadingNode<LexicalNodes_B58BE913>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -484,15 +484,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -549,15 +543,9 @@ export interface PublicUser {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -618,15 +606,9 @@ export interface AuthCollection {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   collection: 'auth-collection';
@@ -1713,7 +1695,7 @@ export interface RichText {
  * via the `definition` "RichText".
  */
 export interface RichText1 {
-  richText?: LexicalRichText<LexicalNodes_1671987A> | null;
+  richText?: LexicalRichText<LexicalNodes_E04E5C7A> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'richText';
@@ -1725,24 +1707,24 @@ export interface RichText1 {
 export interface Regression1 {
   id: string;
   group1?: {
-    richText1?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+    richText1?: LexicalRichText<LexicalNodes_B58BE913> | null;
     text?: string | null;
   };
   tab1?: {
-    richText2?: LexicalRichText<LexicalNodes_673AF1AC> | null;
-    blocks2?: MyBlock_3E63C970[] | null;
+    richText2?: LexicalRichText<LexicalNodes_B58BE913> | null;
+    blocks2?: MyBlock_A549EDA8[] | null;
   };
-  richText4?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+  richText4?: LexicalRichText<LexicalNodes_B58BE913> | null;
   blocks3?: MyBlock2[] | null;
   array?:
     | {
-        art?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+        art?: LexicalRichText<LexicalNodes_B58BE913> | null;
         id?: string | null;
       }[]
     | null;
   arrayWithAccessFalse?:
     | {
-        richText6?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+        richText6?: LexicalRichText<LexicalNodes_B58BE913> | null;
         id?: string | null;
       }[]
     | null;
@@ -1780,10 +1762,10 @@ export interface Regression1 {
  * Multiple blocks resolve to the `MyBlock` interface with different fields, so a content hash is appended to keep the generated types stable and unambiguous. Set a unique `interfaceName` on the block to choose the name yourself. See https://payloadcms.com/docs/typescript/generating-types#block-interface-name-collisions
  *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "MyBlock_3E63C970".
+ * via the `definition` "MyBlock_A549EDA8".
  */
-export interface MyBlock_3E63C970 {
-  richText3?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+export interface MyBlock_A549EDA8 {
+  richText3?: LexicalRichText<LexicalNodes_B58BE913> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'myBlock';
@@ -1793,7 +1775,7 @@ export interface MyBlock_3E63C970 {
  * via the `definition` "MyBlock2".
  */
 export interface MyBlock2 {
-  richText5?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+  richText5?: LexicalRichText<LexicalNodes_B58BE913> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'myBlock2';
@@ -1803,7 +1785,7 @@ export interface MyBlock2 {
  * via the `definition` "MyBlock3".
  */
 export interface MyBlock3 {
-  richText7?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+  richText7?: LexicalRichText<LexicalNodes_B58BE913> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'myBlock3';
@@ -1815,12 +1797,12 @@ export interface MyBlock3 {
 export interface Regression2 {
   id: string;
   group?: {
-    richText1?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+    richText1?: LexicalRichText<LexicalNodes_B58BE913> | null;
     text?: string | null;
   };
   array?:
     | {
-        richText2?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+        richText2?: LexicalRichText<LexicalNodes_B58BE913> | null;
         id?: string | null;
       }[]
     | null;

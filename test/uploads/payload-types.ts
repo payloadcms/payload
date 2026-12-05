@@ -139,15 +139,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_7CBEE868".
+ * via the `definition` "LexicalNodes_E1DE78B4".
  */
-export type LexicalNodes_7CBEE868 =
+export type LexicalNodes_E1DE78B4 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_7CBEE868>
+  | SerializedParagraphNode<LexicalNodes_E1DE78B4>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_7CBEE868>
+  | SerializedHeadingNode<LexicalNodes_E1DE78B4>
   | SerializedUploadNode<'gif-resize'>
   | SerializedUploadNode<'filename-compound-index'>
   | SerializedUploadNode<'no-image-sizes'>
@@ -207,11 +207,11 @@ export type LexicalNodes_7CBEE868 =
   | SerializedUploadNode<'prefix-media'>
   | SerializedUploadNode<'file-access-media'>
   | SerializedUploadNode<'media-with-fields'>
-  | SerializedQuoteNode<LexicalNodes_7CBEE868>
-  | SerializedListNode<LexicalNodes_7CBEE868>
-  | SerializedListItemNode<LexicalNodes_7CBEE868>
-  | SerializedAutoLinkNode<LexicalNodes_7CBEE868, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_7CBEE868, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_E1DE78B4>
+  | SerializedListNode<LexicalNodes_E1DE78B4>
+  | SerializedListItemNode<LexicalNodes_E1DE78B4>
+  | SerializedAutoLinkNode<LexicalNodes_E1DE78B4, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_E1DE78B4, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'relation'
       | 'audio'
@@ -722,15 +722,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -827,7 +821,7 @@ export interface Uploads1 {
   singleUpload?: (string | null) | Uploads2;
   hasManyThumbnailUpload?: (string | AdminThumbnailSize)[] | null;
   singleThumbnailUpload?: (string | null) | AdminThumbnailSize;
-  richText?: LexicalRichText<LexicalNodes_7CBEE868> | null;
+  richText?: LexicalRichText<LexicalNodes_E1DE78B4> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;

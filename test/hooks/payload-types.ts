@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_FBAF94D5".
+ * via the `definition` "LexicalNodes_90251171".
  */
-export type LexicalNodes_FBAF94D5 =
+export type LexicalNodes_90251171 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_FBAF94D5>
-  | SerializedAutoLinkNode<LexicalNodes_FBAF94D5, LexicalLinkFields_11D2ED94>
-  | SerializedLinkNode<LexicalNodes_FBAF94D5, LexicalLinkFields_11D2ED94>
+  | SerializedParagraphNode<LexicalNodes_90251171>
+  | SerializedAutoLinkNode<LexicalNodes_90251171, LexicalLinkFields_11D2ED94>
+  | SerializedLinkNode<LexicalNodes_90251171, LexicalLinkFields_11D2ED94>
   | SerializedBlockNode<NestedBlock>
   | SerializedHorizontalRuleNode
   | {
@@ -82,7 +82,7 @@ export type LexicalNodes_FBAF94D5 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_FBAF94D5>
+  | SerializedQuoteNode<LexicalNodes_90251171>
   | SerializedRelationshipNode<
       | 'beforeOperation'
       | 'before-change-hooks'
@@ -107,9 +107,9 @@ export type LexicalNodes_FBAF94D5 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedListNode<LexicalNodes_FBAF94D5>
-  | SerializedListItemNode<LexicalNodes_FBAF94D5>
-  | SerializedHeadingNode<LexicalNodes_FBAF94D5>;
+  | SerializedListNode<LexicalNodes_90251171>
+  | SerializedListItemNode<LexicalNodes_90251171>
+  | SerializedHeadingNode<LexicalNodes_90251171>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -274,15 +274,9 @@ export interface HooksUser {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -479,7 +473,7 @@ export interface NestedAfterChangeHook {
         }[]
       | null;
   };
-  lexical?: LexicalRichText<LexicalNodes_FBAF94D5> | null;
+  lexical?: LexicalRichText<LexicalNodes_90251171> | null;
   createdBy?: {
     relationTo: 'hooks-users';
     value: string | HooksUser;
