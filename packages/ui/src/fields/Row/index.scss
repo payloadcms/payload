@@ -34,7 +34,9 @@
 
     @include mid-break {
       .row__fields {
-        display: block;
+        // A grid stacks the fields but keeps the row-gap; fields in a row have no bottom margin.
+        // Unlike a column flexbox, it ignores the flex-basis that `admin.width` sets.
+        display: grid;
         margin-left: 0;
         margin-right: 0;
         width: 100%;
