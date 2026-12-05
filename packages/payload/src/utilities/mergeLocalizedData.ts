@@ -54,6 +54,60 @@ function filterPreservedData(
   return out
 }
 
+function hasRowID(row: unknown): row is { id: number | string } & JsonObject {
+  return Boolean(
+    row &&
+    typeof row === 'object' &&
+    !Array.isArray(row) &&
+    'id' in row &&
+    row.id !== undefined &&
+    row.id !== null &&
+    row.id !== '',
+  )
+}
+
+function findExistingRow(
+  existingRows: unknown,
+  incomingRow: JsonObject,
+  index: number,
+  matchBlockType = false,
+): JsonObject {
+  if (!Array.isArray(existingRows) || !incomingRow || typeof incomingRow !== 'object') {
+    return {}
+  }
+
+  const blockTypesCompatible = (existingRow: JsonObject) =>
+    !matchBlockType ||
+    incomingRow.blockType === undefined ||
+    existingRow.blockType === undefined ||
+    existingRow.blockType === incomingRow.blockType
+
+  if (hasRowID(incomingRow)) {
+    const matched = existingRows.find(
+      (existingRow) =>
+        hasRowID(existingRow) &&
+        existingRow.id === incomingRow.id &&
+        blockTypesCompatible(existingRow),
+    )
+
+    return matched ? (matched as JsonObject) : {}
+  }
+
+  const candidate = existingRows[index]
+
+  if (
+    candidate &&
+    typeof candidate === 'object' &&
+    !Array.isArray(candidate) &&
+    !hasRowID(candidate) &&
+    blockTypesCompatible(candidate as JsonObject)
+  ) {
+    return candidate as JsonObject
+  }
+
+  return {}
+}
+
 type MergeLocalizedDataArgs = {
   configBlockReferences: SanitizedConfig['blocks']
   dataWithLocales: JsonObject
@@ -131,9 +185,9 @@ export function mergeLocalizedData({
             } else if (Array.isArray(newValue)) {
               // Non-localized array - still process children for any localized fields
               result[field.name] = newValue.map((newItem: JsonObject, index: number) => {
-                const existingItem = existingValue?.[index] || {}
+                const existingItem = findExistingRow(existingValue, newItem, index)
 
-                return mergeLocalizedData({
+                const merged = mergeLocalizedData({
                   configBlockReferences,
                   dataWithLocales: newItem,
                   docWithLocales: existingItem,
@@ -142,6 +196,12 @@ export function mergeLocalizedData({
                   localesToUpdate,
                   parentIsLocalized,
                 })
+
+                if (newItem && typeof newItem === 'object' && 'id' in newItem) {
+                  merged.id = newItem.id
+                }
+
+                return merged
               })
             }
           }
@@ -184,10 +244,7 @@ export function mergeLocalizedData({
                     : blockOrSlug
 
                 if (block) {
-                  const blockData =
-                    Array.isArray(existingValue) && existingValue[index]
-                      ? (existingValue[index] as JsonObject)
-                      : {}
+                  const blockData = findExistingRow(existingValue, newBlockData, index, true)
 
                   const merged = mergeLocalizedData({
                     configBlockReferences,
