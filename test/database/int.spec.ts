@@ -2907,7 +2907,7 @@ describe('database', () => {
           const where = { title: { equals: `nested transaction start ${randomUUID()}` } }
 
           await withTransaction(async (req) => {
-            // upsert calls updateOne, so if it waited at the start of a transaction too, it'd wait for itself
+            // upsert isn't wrapped itself, it goes through the wrapped updateOne
             await payload.db.upsert({ collection, data: { title: where.title.equals }, req, where })
           })
 
@@ -2939,6 +2939,34 @@ describe('database', () => {
             ])
 
             expect(waited.status).toBe('rejected')
+
+            const { totalDocs } = await payload.count({ collection, overrideAccess: true, where })
+
+            expect(totalDocs).toBe(0)
+          },
+        )
+
+        it(
+          "should not run an operation outside a transaction rolled back right after it's called",
+          { db: 'mongo' },
+          async () => {
+            const req = {
+              payload,
+              user,
+            } as unknown as PayloadRequest
+            const where = { title: { equals: `rolled back transaction ${randomUUID()}` } }
+
+            await initTransaction(req)
+
+            // Start the transaction, so the create below doesn't wait at the gate
+            await payload.db.find({ collection, pagination: false, req })
+
+            const created = payload.db
+              .create({ collection, data: { title: where.title.equals }, req })
+              .catch(() => undefined)
+
+            await killTransaction(req)
+            await created
 
             const { totalDocs } = await payload.count({ collection, overrideAccess: true, where })
 

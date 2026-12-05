@@ -3,7 +3,7 @@ import type { PayloadRequest } from 'payload'
 
 import type { MongooseAdapter } from '../index.js'
 
-import { bindToTransaction, getSession } from './getSession.js'
+import { bindToTransaction } from './getSession.js'
 
 /** The operation that is starting a transaction, or `true` once the transaction has started */
 const transactionStarts = new WeakMap<ClientSession, Promise<unknown> | true>()
@@ -16,55 +16,68 @@ const transactionStarts = new WeakMap<ClientSession, Promise<unknown> | true>()
  * field validation and hooks in parallel, so a `create` can do that.
  *
  * So the first operation on a transaction runs alone. Once one has succeeded, operations run
- * concurrently as usual.
+ * concurrently as usual. An operation that doesn't have to wait is called synchronously, so it
+ * reads its session at the same point as it would without this wrapper.
  */
 const waitForTransactionStart = <
   TOperation extends (this: MongooseAdapter, args: never) => Promise<unknown>,
 >(
   operation: TOperation,
 ): TOperation => {
-  const run = async function (
+  const run = function (
     this: MongooseAdapter,
     args: { req?: Partial<PayloadRequest> } | undefined,
-  ) {
+  ): Promise<unknown> {
     // `args` is whatever the adapter was called with, which is what `operation` takes
     const runOperation = (operationArgs = args) => operation.call(this, operationArgs as never)
-    const req = args?.req
-    const session = req && (await getSession(this, req))
 
-    if (!req || !session) {
-      return runOperation()
+    const startTransaction = (session: ClientSession, result: Promise<unknown>) => {
+      transactionStarts.set(session, result)
+
+      return result.then(
+        (value) => {
+          transactionStarts.set(session, true)
+          return value
+        },
+        (error: unknown) => {
+          // It may have failed before sending anything, so the next operation runs alone too
+          transactionStarts.delete(session)
+          throw error
+        },
+      )
     }
 
-    let waited = false
-    let start = transactionStarts.get(session)
+    const waitForStart = async (session: ClientSession, req: Partial<PayloadRequest>) => {
+      let start = transactionStarts.get(session)
 
-    while (start instanceof Promise) {
-      waited = true
-      await start.catch(() => undefined)
-      start = transactionStarts.get(session)
+      while (start instanceof Promise) {
+        await start.catch(() => undefined)
+        start = transactionStarts.get(session)
+      }
+
+      // If the operation before this one failed, its caller can end the transaction at any point
+      // while this one runs. This one must then fail too, instead of running without it.
+      const boundArgs = { ...args, req: bindToTransaction(req) }
+
+      return start ? runOperation(boundArgs) : startTransaction(session, runOperation(boundArgs))
     }
 
-    // If the operation before this one failed, its caller can end the transaction at any point
-    // while this one runs. This one must then fail too, instead of running without it.
-    const operationArgs = waited ? { ...args, req: bindToTransaction(req) } : args
+    const dispatch = (transactionID: number | string | undefined) => {
+      const req = args?.req
+      const session = req && transactionID ? this.sessions[transactionID] : undefined
 
-    if (start) {
-      return runOperation(operationArgs)
+      if (!req || !session?.inTransaction() || transactionStarts.get(session) === true) {
+        return runOperation()
+      }
+
+      return transactionStarts.has(session)
+        ? waitForStart(session, req)
+        : startTransaction(session, runOperation())
     }
 
-    const result = runOperation(operationArgs)
-    transactionStarts.set(session, result)
+    const transactionID = args?.req?.transactionID
 
-    try {
-      const value = await result
-      transactionStarts.set(session, true)
-      return value
-    } catch (error) {
-      // It may have failed before sending anything, so the next operation runs alone too
-      transactionStarts.delete(session)
-      throw error
-    }
+    return transactionID instanceof Promise ? transactionID.then(dispatch) : dispatch(transactionID)
   }
 
   // `run` takes the same arguments as `operation` and returns its result. TypeScript can't
@@ -74,8 +87,8 @@ const waitForTransactionStart = <
 
 /**
  * The operations that run commands on the transaction of their `req`. One of these must not call
- * another through `this`, or it waits for itself at the start of a transaction. `upsert` only
- * calls `updateOne`, so it's left out.
+ * another through `this` after an `await`, or it waits for itself at the start of a transaction.
+ * `upsert` only calls `updateOne`, so it doesn't need wrapping.
  */
 const transactionOperations = [
   'count',
