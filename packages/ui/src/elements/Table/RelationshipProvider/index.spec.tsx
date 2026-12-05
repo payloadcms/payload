@@ -101,3 +101,56 @@ test('a page of cells asks for more documents than one request may carry', async
     vi.unstubAllGlobals()
   }
 })
+
+test('a batch already in flight is not requested again when the load effect re-runs', async () => {
+  const requests: number[][] = []
+  let releaseHeldBatch: (docs: { id: number }[]) => void = () => {}
+  const heldBatch = new Promise<{
+    ok: true
+    json: () => Promise<{ docs: { id: number }[] }>
+  }>((resolve) => {
+    releaseHeldBatch = (docs) => resolve({ ok: true, json: async () => ({ docs }) })
+  })
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const asked = idsIn(url)
+      requests.push(asked)
+      if (asked.length === 250) {
+        return {
+          json: async () => ({ docs: asked.map((id) => ({ id, title: `Organization ${id}` })) }),
+          ok: true,
+        }
+      }
+      // The second batch (50 ids) stays in flight until the assertions run, so
+      // the debounced load effect can re-run while it is outstanding.
+      return heldBatch
+    }),
+  )
+
+  try {
+    await render(
+      <RelationshipProvider>
+        <Cells count={300} onSettled={() => {}} />
+      </RelationshipProvider>,
+    )
+
+    await vi.waitFor(
+      () => expect(requests.filter((ids) => ids.length === 50).length).toBeGreaterThanOrEqual(1),
+      { timeout: 5000 },
+    )
+
+    // Let the first batch's dispatch flush through React and the re-run effect.
+    await new Promise((resolve) => setTimeout(resolve, 500))
+
+    const heldCalls = requests.filter((ids) => ids.length === 50)
+    expect(heldCalls).toHaveLength(1)
+    expect(requests).toHaveLength(2)
+
+    releaseHeldBatch(heldCalls[0].map((id) => ({ id })))
+    await vi.waitFor(() => expect(requests).toHaveLength(2), { timeout: 2000 })
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

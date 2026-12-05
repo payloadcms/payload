@@ -53,6 +53,9 @@ export const RelationshipProvider: React.FC<{ readonly children?: React.ReactNod
   const currentLocale = useLocale()
   const locale = currentLocale?.code
   const prevLocale = useRef(locale)
+  // Ids with an outstanding request keyed by collection and id, so a re-run
+  // of the load effect cannot fetch the same batch twice.
+  const inFlightIds = useRef<Set<string>>(new Set())
 
   const loadRelationshipDocs = useCallback(
     (reloadAll = false) => {
@@ -87,6 +90,18 @@ export const RelationshipProvider: React.FC<{ readonly children?: React.ReactNod
           // stay shown as untitled until the page reloads.
           for (let start = 0; start < idsToLoad.length; start += PAGE_SIZE) {
             const batch = idsToLoad.slice(start, start + PAGE_SIZE)
+            const batchKeys = batch.map((id) => `${slug}:${String(id)}`)
+
+            // The debounced load effect can re-run while an earlier multi-batch
+            // load is still in flight (the previous batch's dispatch restarts
+            // the debounce). Skip ids another invocation is already fetching:
+            // a duplicated request whose failure path records the ids as
+            // missing would overwrite the documents the successful copy stored.
+            if (batchKeys.some((key) => inFlightIds.current.has(key))) {
+              continue
+            }
+            batchKeys.forEach((key) => inFlightIds.current.add(key))
+
             const params = new URLSearchParams()
 
             params.append('depth', '0')
@@ -100,30 +115,34 @@ export const RelationshipProvider: React.FC<{ readonly children?: React.ReactNod
 
             const query = `?${params.toString()}&${qs.stringify({ select })}`
 
-            const result = await fetch(`${url}${query}`, {
-              credentials: 'include',
-              headers: {
-                'Accept-Language': i18n.language,
-              },
-            })
+            try {
+              const result = await fetch(`${url}${query}`, {
+                credentials: 'include',
+                headers: {
+                  'Accept-Language': i18n.language,
+                },
+              })
 
-            if (result.ok) {
-              const json = await result.json()
-              if (json.docs) {
+              if (result.ok) {
+                const json = await result.json()
+                if (json.docs) {
+                  dispatchDocuments({
+                    type: 'ADD_LOADED',
+                    docs: json.docs,
+                    idsToLoad: batch,
+                    relationTo: slug,
+                  })
+                }
+              } else {
                 dispatchDocuments({
                   type: 'ADD_LOADED',
-                  docs: json.docs,
+                  docs: [],
                   idsToLoad: batch,
                   relationTo: slug,
                 })
               }
-            } else {
-              dispatchDocuments({
-                type: 'ADD_LOADED',
-                docs: [],
-                idsToLoad: batch,
-                relationTo: slug,
-              })
+            } finally {
+              batchKeys.forEach((key) => inFlightIds.current.delete(key))
             }
           }
         }
