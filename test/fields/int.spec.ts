@@ -802,6 +802,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
     test('should query hasMany text with all operator', async ({ payload }) => {
       const hit = await payload.create({
         collection: 'text-fields',
+        overrideAccess: true,
         data: {
           hasMany: ['apple', 'banana', 'cherry'],
           text: 'required',
@@ -810,6 +811,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const miss = await payload.create({
         collection: 'text-fields',
+        overrideAccess: true,
         data: {
           hasMany: ['apple', 'cherry'],
           text: 'required',
@@ -818,6 +820,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const { docs } = await payload.find({
         collection: 'text-fields',
+        overrideAccess: true,
         where: {
           hasMany: {
             all: ['apple', 'banana'],
@@ -831,8 +834,8 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
       expect(hitResult).toBeDefined()
       expect(missResult).toBeFalsy()
 
-      await payload.delete({ collection: 'text-fields', id: hit.id })
-      await payload.delete({ collection: 'text-fields', id: miss.id })
+      await payload.delete({ collection: 'text-fields', id: hit.id, overrideAccess: true })
+      await payload.delete({ collection: 'text-fields', id: miss.id, overrideAccess: true })
     })
 
     test('should query hasMany text with all operator - comma delimited string value', async ({
@@ -840,6 +843,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
     }) => {
       const hit = await payload.create({
         collection: 'text-fields',
+        overrideAccess: true,
         data: {
           hasMany: ['apple', 'banana'],
           text: 'required',
@@ -848,6 +852,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const miss = await payload.create({
         collection: 'text-fields',
+        overrideAccess: true,
         data: {
           hasMany: ['apple'],
           text: 'required',
@@ -856,6 +861,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const { docs } = await payload.find({
         collection: 'text-fields',
+        overrideAccess: true,
         where: {
           hasMany: {
             all: 'apple,banana',
@@ -869,8 +875,8 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
       expect(hitResult).toBeDefined()
       expect(missResult).toBeFalsy()
 
-      await payload.delete({ collection: 'text-fields', id: hit.id })
-      await payload.delete({ collection: 'text-fields', id: miss.id })
+      await payload.delete({ collection: 'text-fields', id: hit.id, overrideAccess: true })
+      await payload.delete({ collection: 'text-fields', id: miss.id, overrideAccess: true })
     })
 
     test('should query with all operator on a field storing a single value', async ({
@@ -878,6 +884,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
     }) => {
       const doc = await payload.create({
         collection: 'text-fields',
+        overrideAccess: true,
         data: {
           text: 'single value',
         },
@@ -885,6 +892,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const single = await payload.find({
         collection: 'text-fields',
+        overrideAccess: true,
         where: {
           text: {
             all: ['single value'],
@@ -894,6 +902,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const multiple = await payload.find({
         collection: 'text-fields',
+        overrideAccess: true,
         where: {
           text: {
             all: ['single value', 'another value'],
@@ -904,7 +913,81 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
       expect(single.docs.find(({ id: findID }) => doc.id === findID)).toBeDefined()
       expect(multiple.docs.find(({ id: findID }) => doc.id === findID)).toBeFalsy()
 
-      await payload.delete({ collection: 'text-fields', id: doc.id })
+      await payload.delete({ collection: 'text-fields', id: doc.id, overrideAccess: true })
+    })
+
+    test('should query hasMany text inside array rows with all operator', async ({ payload }) => {
+      const acrossRows = await payload.create({
+        collection: 'text-fields',
+        data: {
+          array: [{ texts: ['all-row-one'] }, { texts: ['all-row-two'] }],
+          text: 'required',
+        },
+        overrideAccess: true,
+      })
+
+      const miss = await payload.create({
+        collection: 'text-fields',
+        data: {
+          array: [{ texts: ['all-row-one'] }],
+          text: 'required',
+        },
+        overrideAccess: true,
+      })
+
+      const { docs } = await payload.find({
+        collection: 'text-fields',
+        overrideAccess: true,
+        where: {
+          'array.texts': {
+            all: ['all-row-one', 'all-row-two'],
+          },
+        },
+      })
+
+      expect(docs.map(({ id }) => id)).toEqual([acrossRows.id])
+
+      await payload.delete({ collection: 'text-fields', id: acrossRows.id, overrideAccess: true })
+      await payload.delete({ collection: 'text-fields', id: miss.id, overrideAccess: true })
+    })
+
+    test('should match no documents with an empty all list', async ({ payload }) => {
+      const doc = await payload.create({
+        collection: 'text-fields',
+        data: {
+          hasMany: ['apple'],
+          text: 'required',
+        },
+        overrideAccess: true,
+      })
+
+      const { totalDocs } = await payload.find({
+        collection: 'text-fields',
+        overrideAccess: true,
+        where: {
+          hasMany: {
+            all: [],
+          },
+        },
+      })
+
+      expect(totalDocs).toBe(0)
+
+      await payload.delete({ collection: 'text-fields', id: doc.id, overrideAccess: true })
+    })
+
+    test('should reject an all value that is not a list', async ({ payload }) => {
+      await expect(
+        payload.find({
+          collection: 'text-fields',
+          overrideAccess: true,
+          where: {
+            hasMany: {
+              all: { value: 'apple' },
+            },
+          },
+        }),
+      ).rejects.toThrow()
     })
 
     test('should query like on value', async ({ payload }) => {
@@ -960,6 +1043,9 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const { docs } = await payload.find({
         collection: 'text-fields',
+        // `not_like` matches almost every document this suite leaves behind, so `hit` can be
+        // past the first page.
+        pagination: false,
         where: {
           text: {
             not_like: 'cat-unique-test',
@@ -1573,6 +1659,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
     test('should query hasMany select with all operator', async ({ payload }) => {
       const hit = await payload.create({
         collection: 'select-fields',
+        overrideAccess: true,
         data: {
           selectHasMany: ['one', 'two', 'three'],
         },
@@ -1580,6 +1667,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const miss = await payload.create({
         collection: 'select-fields',
+        overrideAccess: true,
         data: {
           selectHasMany: ['one', 'three'],
         },
@@ -1587,6 +1675,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const { docs } = await payload.find({
         collection: 'select-fields',
+        overrideAccess: true,
         where: {
           selectHasMany: {
             all: ['one', 'two'],
@@ -1596,6 +1685,9 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       expect(docs.find(({ id: findID }) => hit.id === findID)).toBeDefined()
       expect(docs.find(({ id: findID }) => miss.id === findID)).toBeFalsy()
+
+      await payload.delete({ collection: 'select-fields', id: hit.id, overrideAccess: true })
+      await payload.delete({ collection: 'select-fields', id: miss.id, overrideAccess: true })
     })
 
     test('should combine the all operator with another condition on the same field', async ({
@@ -1603,6 +1695,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
     }) => {
       const hit = await payload.create({
         collection: 'select-fields',
+        overrideAccess: true,
         data: {
           selectHasMany: ['one', 'two', 'three'],
         },
@@ -1610,6 +1703,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const missingThird = await payload.create({
         collection: 'select-fields',
+        overrideAccess: true,
         data: {
           selectHasMany: ['one', 'two'],
         },
@@ -1617,6 +1711,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const missingSecond = await payload.create({
         collection: 'select-fields',
+        overrideAccess: true,
         data: {
           selectHasMany: ['one', 'three'],
         },
@@ -1624,6 +1719,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const { docs } = await payload.find({
         collection: 'select-fields',
+        overrideAccess: true,
         where: {
           and: [
             {
@@ -1643,6 +1739,18 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
       expect(docs.find(({ id: findID }) => hit.id === findID)).toBeDefined()
       expect(docs.find(({ id: findID }) => missingThird.id === findID)).toBeFalsy()
       expect(docs.find(({ id: findID }) => missingSecond.id === findID)).toBeFalsy()
+
+      await payload.delete({ collection: 'select-fields', id: hit.id, overrideAccess: true })
+      await payload.delete({
+        collection: 'select-fields',
+        id: missingThird.id,
+        overrideAccess: true,
+      })
+      await payload.delete({
+        collection: 'select-fields',
+        id: missingSecond.id,
+        overrideAccess: true,
+      })
     })
 
     test('retains hasMany updates', async ({ payload }) => {
@@ -1944,6 +2052,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
     test('should query hasMany number with all operator', async ({ payload }) => {
       const hit = await payload.create({
         collection: 'number-fields',
+        overrideAccess: true,
         data: {
           hasMany: [5, 10, 15],
         },
@@ -1951,6 +2060,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const miss = await payload.create({
         collection: 'number-fields',
+        overrideAccess: true,
         data: {
           hasMany: [5, 15],
         },
@@ -1958,6 +2068,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const { docs } = await payload.find({
         collection: 'number-fields',
+        overrideAccess: true,
         where: {
           hasMany: {
             all: [5, 10],
@@ -1967,6 +2078,9 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       expect(docs.find(({ id: findID }) => hit.id === findID)).toBeDefined()
       expect(docs.find(({ id: findID }) => miss.id === findID)).toBeFalsy()
+
+      await payload.delete({ collection: 'number-fields', id: hit.id, overrideAccess: true })
+      await payload.delete({ collection: 'number-fields', id: miss.id, overrideAccess: true })
     })
 
     test('should not create number below minimum', async ({ payload }) => {
