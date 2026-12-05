@@ -2027,6 +2027,7 @@ test.suite('Collections - Uploads', suiteOptions, () => {
             data: {
               alt: observationValue,
             },
+            disableTransaction: true,
             overrideAccess: true,
             req: {
               query: {
