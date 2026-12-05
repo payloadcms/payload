@@ -19,6 +19,7 @@ describe('upsertRow', () => {
       const db = drizzle({ client, relations: defineRelations({ users }) })
       const adapter = {
         payload: { config: {} },
+        rawRelations: {},
         tables: { users },
         tableNameMap: new Map(),
       } as unknown as DrizzleAdapter

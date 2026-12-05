@@ -31,7 +31,7 @@ export type { MCPCollectionAuthToolName, MCPCollectionBuiltinName, MCPGlobalBuil
 export type { JsonSchemaType, StandardSchemaWithJSON, ToolAnnotations }
 
 /**
- * What a tool's `input` (or a prompt's `argsSchema`) can be — either a raw
+ * What a tool's `input` or `output` (or a prompt's `argsSchema`) can be — either a raw
  * JSON Schema 2020-12 literal, or a Standard Schema instance (Zod, Valibot, …).
  * Raw schemas may omit `$schema`; when present it must declare the 2020-12 dialect.
  */
@@ -110,6 +110,12 @@ export type Tool<TSchema extends ToolInputSchema | undefined = ToolInputSchema |
   handler: (args: ToolHandlerArgs<TSchema>) => MaybePromise<MCPToolResponse>
   input?: TSchema
   /**
+   * Schema for the handler's `structuredContent`, advertised as the MCP `outputSchema`.
+   * Accepts the same values as `input`. `overrideResponse` and `hooks.afterToolCall` must
+   * return `structuredContent` that matches it, or the call fails output validation.
+   */
+  output?: ToolInputSchema
+  /**
    * Override the return value of the tool handler
    */
   overrideResponse?: MCPResponseOverride
@@ -127,7 +133,7 @@ export type CollectionTool<
   access?: (args: CollectionMCPAccessArgs) => MaybePromise<boolean>
   handler: (args: CollectionToolHandlerArgs<TSchema>) => MaybePromise<MCPToolResponse>
   input?: TSchema
-} & Pick<Tool, 'annotations' | 'description' | 'overrideResponse'>
+} & Pick<Tool, 'annotations' | 'description' | 'output' | 'overrideResponse'>
 
 export type GlobalTool<TSchema extends ToolInputSchema | undefined = ToolInputSchema | undefined> =
   {
@@ -140,7 +146,7 @@ export type GlobalTool<TSchema extends ToolInputSchema | undefined = ToolInputSc
     access?: (args: GlobalMCPAccessArgs) => MaybePromise<boolean>
     handler: (args: GlobalToolHandlerArgs<TSchema>) => MaybePromise<MCPToolResponse>
     input?: TSchema
-  } & Pick<Tool, 'annotations' | 'description' | 'overrideResponse'>
+  } & Pick<Tool, 'annotations' | 'description' | 'output' | 'overrideResponse'>
 
 /**
  * Configures (or disables) a built-in tool without replacing it.
@@ -267,6 +273,19 @@ export type MCPPluginGlobalConfig = {
  * actually works with.
  */
 export type MCPPluginConfig = {
+  /**
+   * Decides who can use MCP at all. Runs on every MCP request once the user is authenticated,
+   * before the `access` callbacks of tools, prompts, and resources, and when a user allows an MCP
+   * client on the built-in OAuth server's sign-in page. Return `false` to answer MCP requests with
+   * `403` and to refuse to sign the client in. This is skipped when `overrideAccess` is enabled.
+   * `overrideGetAuthorizedMCP` replaces it on MCP requests.
+   *
+   * It only applies to MCP, not to Payload's REST or GraphQL APIs, so it doesn't replace access
+   * control on collections and globals.
+   *
+   * @default no check, so tools, prompts, and resources decide on their own
+   */
+  access?: (args: MCPAccessArgs) => MaybePromise<boolean>
   collections?: {
     [Slug in CollectionSlug]?: MCPPluginCollectionConfig<Slug>
   }
@@ -301,8 +320,9 @@ export type MCPPluginConfig = {
   /**
    * Replace the default MCP authorization resolver.
    *
-   * This hook replaces the default authentication flow. It must set `req.user` to the
-   * authenticated Payload user, or to `null` for an anonymous caller, before returning.
+   * This hook replaces the default authentication flow, including the plugin's `access`. It must
+   * set `req.user` to the authenticated Payload user, or to `null` for an anonymous caller, before
+   * returning.
    */
   overrideGetAuthorizedMCP?: (
     args: {
@@ -320,8 +340,58 @@ export type MCPOAuthConfig = MCPBuiltinOAuthConfig | MCPExternalOAuthConfig
 /**
  * This Payload app is the authorization server. Users sign in to the admin panel and allow the
  * MCP client, which then gets an access token for them.
+ *
+ * How a client signs in, and where each hook runs, with the default `/api` route:
+ *
+ * 1. `POST /api/mcp` without a token is answered with a `401` that links to the metadata, which
+ *    lists the endpoints below.
+ * 2. `POST /api/mcp/oauth/register`: the client registers and gets a `client_id`.
+ * 3. `GET /api/mcp/oauth/authorize`: the client opens this in the user's browser. Users who aren't
+ *    logged in to the admin panel log in first. The plugin's `access` decides whether they see the
+ *    Allow page.
+ * 4. `POST /api/mcp/oauth/authorize`: the user clicks Allow. `access` runs again, then `issueToken`
+ *    creates the tokens. The browser returns to the client with a one-time code that holds them.
+ * 5. `POST /api/mcp/oauth/token` with `grant_type=authorization_code`: the client trades the code
+ *    for the tokens. If they include a refresh token and `refreshToken` is set, it runs on that
+ *    refresh token, so the code only works once. Otherwise the code works until it expires, a
+ *    minute after the user clicked Allow.
+ * 6. `POST /api/mcp` with the access token: Payload's auth strategies check it, and `authenticate`
+ *    runs if none of them accepted it.
+ * 7. `POST /api/mcp/oauth/token` with `grant_type=refresh_token`: once the access token expires,
+ *    `refreshToken` trades the refresh token for new tokens.
+ *
+ * A client that already has a token for the user from another service can skip steps 3 to 5 with
+ * `POST /api/mcp/oauth/token` and `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`.
+ * `exchangeToken` trades that token for this app's tokens, and the client continues at step 6.
  */
 export type MCPBuiltinOAuthConfig = {
+  /**
+   * Trades a token the client already has for the user, e.g. from your identity provider, for
+   * this app's tokens, so the user doesn't sign in or click Allow. Clients send it to the token
+   * endpoint as an OAuth token exchange (RFC 8693), which is only offered when this is set. `req`
+   * is the MCP client's request, without a user. Only used together with `issueToken`, and the
+   * refresh token it returns goes to `refreshToken` like any other. Requests with an `actor_token`
+   * (delegation), a `resource` or `audience` other than the MCP endpoint, a
+   * `requested_token_type` other than an access token, or a `scope` are refused before this
+   * runs.
+   *
+   * Return `null` to refuse the token. Payload doesn't check it, so anyone holding a token you
+   * accept can sign in as its user without being asked. Verify JWTs with your identity provider's
+   * keys, issuer, and audience, e.g. with `jwtVerify` from `jose`, and ask the service that issued
+   * other tokens. Only decoding a JWT isn't enough, since anyone can create one.
+   */
+  exchangeToken?: (args: {
+    /** The MCP client that sent the token, as it registered. */
+    client: { name: string }
+    req: PayloadRequest
+    /** The token, from the request's `subject_token`. */
+    subjectToken: string
+    /**
+     * What kind of token it is, from the request's `subject_token_type`, e.g.
+     * `urn:ietf:params:oauth:token-type:access_token`.
+     */
+    subjectTokenType: string
+  }) => MaybePromise<MCPOAuthTokens | null>
   /**
    * Creates the tokens the MCP client gets when the user clicks Allow. `req` is the user's own
    * browser request, so `req.user` is the user who allowed it. Pass `authenticate` too if
@@ -336,9 +406,10 @@ export type MCPBuiltinOAuthConfig = {
     req: PayloadRequest
   }) => MaybePromise<MCPOAuthTokens>
   /**
-   * Trades a refresh token from `issueToken`, or from an earlier refresh, for new tokens. Return
-   * `null` when it's no longer valid, and the client sends the user through sign-in again. `req`
-   * is the MCP client's request, without a user. Only used together with `issueToken`.
+   * Trades a refresh token from `issueToken`, `exchangeToken`, or an earlier refresh, for new
+   * tokens. Return `null` when it's no longer valid, and the client sends the user through sign-in
+   * again. `req` is the MCP client's request, without a user. Only used together with
+   * `issueToken`.
    *
    * OAuth requires noticing copied refresh tokens: return a new refresh token every time, and
    * revoke the tokens when an already used refresh token comes back.
@@ -407,7 +478,7 @@ export type SanitizedMCPPluginConfig = {
   items: MCPItem[]
   /** `undefined` when OAuth is turned off. */
   oauth?: MCPOAuthConfig
-} & Pick<MCPPluginConfig, 'disabled' | 'hooks' | 'mcp' | 'overrideGetAuthorizedMCP'>
+} & Pick<MCPPluginConfig, 'access' | 'disabled' | 'hooks' | 'mcp' | 'overrideGetAuthorizedMCP'>
 
 export type MCPServerOptions = {
   options?: McpServerOptions

@@ -1,6 +1,6 @@
 import type { FindArgs, FlattenedField, TypeWithID } from 'payload'
 
-import { asc, desc, getColumnTable, inArray, max, min, sql } from 'drizzle-orm'
+import { asc, desc, getColumnTable, max, min } from 'drizzle-orm'
 
 import type { DrizzleAdapter, GenericColumn } from '../types.js'
 
@@ -171,17 +171,7 @@ export const findMany = async function find({
         orderedIDMap[id] = i
       })
       orderedIDs = Object.keys(orderedIDMap)
-
-      if (adapter.limitedBoundParameters) {
-        // Inline the IDs (matching parseParams) so drizzle doesn't emit one bound parameter per
-        // ID, which would exceed the driver's bound-parameter limit for large result sets.
-        const inlinedIDs = selectDistinctResult
-          .map(({ id }) => (typeof id === 'number' ? id : `'${id}'`))
-          .join(',')
-        findManyArgs.where = { RAW: (table) => sql`${table.id} in (${sql.raw(inlinedIDs)})` }
-      } else {
-        findManyArgs.where = { RAW: (table) => inArray(table.id, orderedIDs) }
-      }
+      findManyArgs.where = { RAW: (table) => adapter.operators.in(table.id, orderedIDs) }
     }
   } else {
     findManyArgs.limit = limit

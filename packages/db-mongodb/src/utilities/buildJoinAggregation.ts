@@ -69,7 +69,9 @@ export const buildJoinAggregation = async ({
   }
 
   for (const join of polymorphicJoinsConfig) {
-    if (projection && !projection[join.joinPath]) {
+    const as = versions ? `version.${join.joinPath}` : join.joinPath
+
+    if (projection && !projection[as]) {
       continue
     }
 
@@ -85,6 +87,7 @@ export const buildJoinAggregation = async ({
       where: whereJoin = {},
     } = joins?.[join.joinPath] || {}
 
+    const pageEnd = (page || 1) * limitJoin
     const aggregatedFields: FlattenedField[] = []
     for (const collectionSlug of join.field.collection) {
       const { collectionConfig } = getCollection({ adapter, collectionSlug })
@@ -119,13 +122,30 @@ export const buildJoinAggregation = async ({
 
     const aliases: string[] = []
 
-    const as = join.joinPath
-
     for (const collectionSlug of join.field.collection) {
       const alias = `${as}.docs.${collectionSlug}`
       aliases.push(alias)
 
-      const basePipeline = [
+      const { collectionConfig, Model } = getCollection({ adapter, collectionSlug })
+      const readLatestChildVersion =
+        (draftsEnabled || versions) && hasDraftsEnabled(collectionConfig)
+      const JoinModel = readLatestChildVersion ? adapter.versions[collectionSlug] : Model
+
+      if (!JoinModel) {
+        throw new APIError(`Join Model was not found for ${collectionSlug}`)
+      }
+
+      const basePipeline: Exclude<PipelineStage, PipelineStage.Merge | PipelineStage.Out>[] = [
+        ...(readLatestChildVersion
+          ? [
+              { $match: { latest: true } },
+              {
+                $replaceRoot: {
+                  newRoot: { $mergeObjects: ['$version', { _id: '$parent' }] },
+                },
+              },
+            ]
+          : []),
         {
           $addFields: {
             relationTo: {
@@ -138,26 +158,25 @@ export const buildJoinAggregation = async ({
         },
       ]
 
-      const { Model: JoinModel } = getCollection({ adapter, collectionSlug })
-
       aggregate.push({
         $lookup: {
           as: alias,
-          foreignField: join.field.on,
+          foreignField: readLatestChildVersion ? `version.${join.field.on}` : join.field.on,
           from: JoinModel.collection.name,
-          localField: '_id',
+          localField: versions ? 'parent' : '_id',
           pipeline: [
             ...basePipeline,
             {
               $sort: {
                 [sortProperty]: sortDirection,
+                ...(sortProperty === '_id' ? {} : { _id: 1 }),
               },
             },
             ...(limitJoin > 0
               ? [
                   {
                     // Unfortunately, we can't use $skip here because we can lose data, instead we do $slice then
-                    $limit: page ? page * limitJoin : limitJoin,
+                    $limit: pageEnd + 1,
                   },
                 ]
               : []),
@@ -178,9 +197,9 @@ export const buildJoinAggregation = async ({
         aggregate.push({
           $lookup: {
             as: `${as}.totalDocs.${alias}`,
-            foreignField: join.field.on,
+            foreignField: readLatestChildVersion ? `version.${join.field.on}` : join.field.on,
             from: JoinModel.collection.name,
-            localField: '_id',
+            localField: versions ? 'parent' : '_id',
             pipeline: [
               ...basePipeline,
               {
@@ -224,6 +243,8 @@ export const buildJoinAggregation = async ({
             input: `$${as}.docs`,
             sortBy: {
               [sortProperty]: sortDirection,
+              ...(sortProperty === 'relationTo' ? {} : { relationTo: 1 }),
+              ...(sortProperty === '_id' ? {} : { _id: 1 }),
             },
           },
         },
@@ -234,9 +255,12 @@ export const buildJoinAggregation = async ({
 
     aggregate.push({
       $addFields: {
-        [`${as}.hasNextPage`]: {
-          $gt: [{ $size: `$${as}.docs` }, limitJoin || Number.MAX_VALUE],
-        },
+        [`${as}.hasNextPage`]:
+          limitJoin > 0
+            ? {
+                $gt: [{ $size: `$${as}.docs` }, pageEnd],
+              }
+            : false,
       },
     })
 
