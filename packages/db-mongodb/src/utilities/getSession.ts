@@ -44,12 +44,12 @@ export async function getSession(
     transactionID = await req.transactionID
   }
 
+  if (boundRequests.has(req) && !(transactionID && db.sessions[transactionID]?.inTransaction())) {
+    throw new APIError('The transaction ended before this operation could run.')
+  }
+
   if (transactionID) {
     const session = db.sessions[transactionID]
-
-    if (boundRequests.has(req) && !session?.inTransaction()) {
-      throw new APIError('The transaction ended before this operation could run.')
-    }
 
     // Defensive check for race conditions where:
     // 1. Session was retrieved from db.sessions
