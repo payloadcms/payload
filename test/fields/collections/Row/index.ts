@@ -208,6 +208,29 @@ const RowFields: CollectionConfig = {
         },
       ],
     },
+    {
+      name: 'showConditionalRow',
+      type: 'checkbox',
+    },
+    {
+      type: 'row',
+      admin: {
+        className: 'conditional-row',
+      },
+      fields: [
+        {
+          name: 'conditionalRowText',
+          type: 'text',
+          admin: {
+            condition: (data) => Boolean(data?.showConditionalRow),
+          },
+        },
+      ],
+    },
+    {
+      name: 'afterConditionalRow',
+      type: 'text',
+    },
   ],
 }
 
