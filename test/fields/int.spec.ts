@@ -987,7 +987,59 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
             },
           },
         }),
-      ).rejects.toThrow()
+        // Every adapter names the path in its error. An adapter without `all` support throws a
+        // `TypeError` that doesn't.
+      ).rejects.toThrow(/hasMany/)
+    })
+
+    test('should match the same documents with all: [null] as with equals: null', async ({
+      payload,
+    }) => {
+      const empty = await payload.create({
+        collection: 'text-fields',
+        data: {
+          text: 'required',
+        },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      const filled = await payload.create({
+        collection: 'text-fields',
+        data: {
+          hasMany: ['all-null-value'],
+          localizedText: 'all-null-value',
+          text: 'required',
+        },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      // A hasMany field stores its values as rows, and a localized field one row per locale.
+      for (const path of ['hasMany', 'localizedText']) {
+        const findIDs = async (operator: 'all' | 'equals') => {
+          const { docs } = await payload.find({
+            collection: 'text-fields',
+            locale: 'en',
+            overrideAccess: true,
+            pagination: false,
+            where: {
+              [path]: operator === 'all' ? { all: [null] } : { equals: null },
+            },
+          })
+
+          return docs.map(({ id }) => id).sort()
+        }
+
+        const allIDs = await findIDs('all')
+
+        expect(allIDs).toEqual(await findIDs('equals'))
+        expect(allIDs).toContain(empty.id)
+        expect(allIDs).not.toContain(filled.id)
+      }
+
+      await payload.delete({ collection: 'text-fields', id: empty.id, overrideAccess: true })
+      await payload.delete({ collection: 'text-fields', id: filled.id, overrideAccess: true })
     })
 
     test('should query like on value', async ({ payload }) => {
