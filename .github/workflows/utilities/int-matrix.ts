@@ -19,6 +19,8 @@ export interface IntTestConfig {
   limitedFiles?: LimitedFiles[]
   /** Number of shards to split each database test into */
   shards: number
+  /** Shard counts for databases that need a different number than `shards` */
+  shardsByDatabase?: Record<string, number>
 }
 
 interface MatrixEntry {
@@ -49,18 +51,25 @@ function generateMatrix(config: IntTestConfig): Matrix {
     }
   }
 
+  for (const database of Object.keys(config.shardsByDatabase ?? {})) {
+    if (!config.databases.includes(database)) {
+      throw new Error(`shardsByDatabase lists unknown database "${database}"`)
+    }
+  }
+
   for (const database of config.databases) {
+    const totalShards = config.shardsByDatabase?.[database] ?? config.shards
     const exclude = limitedFiles
       .filter(({ databases }) => !databases.includes(database))
       .map(({ glob }) => glob)
       .join(' ')
 
-    for (let shard = 1; shard <= config.shards; shard++) {
+    for (let shard = 1; shard <= totalShards; shard++) {
       include.push({
         database,
         exclude,
         shard,
-        'total-shards': config.shards,
+        'total-shards': totalShards,
       })
     }
   }
@@ -72,7 +81,7 @@ function generateMatrix(config: IntTestConfig): Matrix {
  * Creates and outputs the integration test matrix configuration for GitHub Actions.
  * Prints the matrix JSON to stdout for consumption by the CI workflow.
  *
- * @param config - Database list, shard count and files limited to some databases
+ * @param config - Database list, shard counts and files limited to some databases
  */
 export function createIntConfig(config: IntTestConfig): void {
   const matrix = generateMatrix(config)
