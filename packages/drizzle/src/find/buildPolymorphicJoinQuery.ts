@@ -1,6 +1,6 @@
 import type { SQL } from 'drizzle-orm'
 import type { LibSQLDatabase } from 'drizzle-orm/libsql'
-import type { SQLiteSelect } from 'drizzle-orm/sqlite-core'
+import type { SQLiteSelect, SQLiteTable } from 'drizzle-orm/sqlite-core'
 import type { FlattenedJoinField, Where } from 'payload'
 
 import { and, asc, count, desc, eq, getTableName, sql } from 'drizzle-orm'
@@ -28,6 +28,7 @@ type BuildPolymorphicJoinQueryArgs = {
   page?: number
   pageSize?: number
   parentCollectionSlug?: string
+  parentTable?: GenericTable
   path: string
   shouldCount: boolean
   sort?: string | string[]
@@ -66,6 +67,7 @@ export const buildPolymorphicJoinQuery = ({
   page,
   pageSize = limit,
   parentCollectionSlug,
+  parentTable,
   path,
   shouldCount,
   sort,
@@ -246,7 +248,7 @@ export const buildPolymorphicJoinQuery = ({
         where,
       })
     : new Map()
-  let unionQuery: null | SQLiteSelect = null
+  let unionQuery: null | SQLiteSelect<any, any, any, any, any> = null
 
   for (const [index, collectionTable] of collectionTables.entries()) {
     const {
@@ -328,7 +330,7 @@ export const buildPolymorphicJoinQuery = ({
     let collectionQuery = (
       shouldDeduplicate ? db.selectDistinct(selectFields) : db.select(selectFields)
     )
-      .from(table)
+      .from(table as SQLiteTable)
       .$dynamic()
 
     if (relationshipTable) {
@@ -365,8 +367,11 @@ export const buildPolymorphicJoinQuery = ({
 
   const subQueryAlias = `${columnName}_subquery`
   // A versioned parent has a separate version ID; relationships point at its document ID.
-  const parentIDColumn = adapter.tables[currentTableName][versions ? 'parent' : 'id']
-  const parentID = sql`${sql.identifier(currentTableName)}.${sql.identifier(parentIDColumn.name)}`
+  const parentIDKey = versions ? 'parent' : 'id'
+  // RQB v2 aliases the base table, so correlate against the aliased parent column when it is given.
+  const parentID = parentTable
+    ? sql`${parentTable[parentIDKey]}`
+    : sql`${sql.identifier(currentTableName)}.${sql.identifier(adapter.tables[currentTableName][parentIDKey].name)}`
   const parentConstraint = eq(parentID, sql`${sql.identifier(subQueryAlias)}."parent"`)
   const countExpression = shouldCount
     ? sql`${db
