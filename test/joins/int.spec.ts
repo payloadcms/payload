@@ -4076,6 +4076,203 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
       expect(response.status).toBe(400)
     })
   })
+  test.describe('all operator', () => {
+    const createAllFixture = async ({ payload }: { payload: Payload }) => {
+      const create = (data: Record<string, unknown>) =>
+        payload.create({ collection: categoriesSlug, data, overrideAccess: true })
+
+      const [news, sports] = await Promise.all([
+        create({ name: 'all news' }),
+        create({ name: 'all sports' }),
+      ])
+
+      return { create, news, sports }
+    }
+
+    test('should query a join field with all through one joined document', async ({ payload }) => {
+      const { create, news, sports } = await createAllFixture({ payload })
+      const [splitAcrossPosts, heldByOnePost] = await Promise.all([
+        create({ name: 'all split' }),
+        create({ name: 'all held' }),
+      ])
+
+      const posts = await Promise.all(
+        [
+          { categories: [news.id], category: splitAcrossPosts.id },
+          { categories: [sports.id], category: splitAcrossPosts.id },
+          { categories: [news.id, sports.id], category: heldByOnePost.id },
+        ].map((data) =>
+          payload.create({
+            collection: postsSlug,
+            data: { ...data, title: 'all' },
+            overrideAccess: true,
+          }),
+        ),
+      )
+
+      // One joined post must hold every category, as MongoDB runs `$all` inside the joined
+      // collection.
+      const { docs } = await payload.find({
+        collection: categoriesSlug,
+        depth: 0,
+        overrideAccess: true,
+        pagination: false,
+        where: {
+          'relatedPosts.categories': {
+            all: [news.id, sports.id],
+          },
+        },
+      })
+
+      expect(docs.map(({ id }) => id)).toEqual([heldByOnePost.id])
+
+      for (const { id } of posts) {
+        await payload.delete({ collection: postsSlug, id, overrideAccess: true })
+      }
+
+      for (const { id } of [news, sports, splitAcrossPosts, heldByOnePost]) {
+        await payload.delete({ collection: categoriesSlug, id, overrideAccess: true })
+      }
+    })
+
+    test('should query a localized join with an explicit locale with all like with equals', async ({
+      payload,
+    }) => {
+      const category = await payload.create({
+        collection: categoriesSlug,
+        data: { name: 'all localized join' },
+        overrideAccess: true,
+      })
+
+      // `hasManyPostsLocalized` joins through the posts' localized `categoriesLocalized`.
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { categoriesLocalized: [category.id], title: 'all localized join' },
+        locale: 'es',
+        overrideAccess: true,
+      })
+
+      const findIDs = async (operator: 'all' | 'equals') => {
+        const { docs } = await payload.find({
+          collection: categoriesSlug,
+          depth: 0,
+          overrideAccess: true,
+          pagination: false,
+          where: {
+            'hasManyPostsLocalized.es.title':
+              operator === 'all'
+                ? { all: ['all localized join'] }
+                : { equals: 'all localized join' },
+          },
+        })
+
+        return docs.map(({ id }) => id)
+      }
+
+      // MongoDB's `equals` doesn't match through an explicit locale on a join while the SQL
+      // adapters' does, so only the agreement between the two operators is checked.
+      const allIDs = await findIDs('all')
+
+      expect(allIDs).toEqual(await findIDs('equals'))
+
+      await payload.delete({ collection: postsSlug, id: post.id, overrideAccess: true })
+      await payload.delete({ collection: categoriesSlug, id: category.id, overrideAccess: true })
+    })
+
+    test('should query the ID of a joined document with all', async ({ payload }) => {
+      const category = await payload.create({
+        collection: categoriesSlug,
+        data: { name: 'all joined id' },
+        overrideAccess: true,
+      })
+
+      // `hasManyPosts` joins through the posts' hasMany `categories` relationship.
+      const [first, second] = await Promise.all(
+        [1, 2].map(() =>
+          payload.create({
+            collection: postsSlug,
+            data: { categories: [category.id], title: 'all joined id' },
+            overrideAccess: true,
+          }),
+        ),
+      )
+
+      const findIDs = async (all: (number | string)[]) => {
+        const { docs } = await payload.find({
+          collection: categoriesSlug,
+          depth: 0,
+          overrideAccess: true,
+          pagination: false,
+          where: { 'hasManyPosts.id': { all } },
+        })
+
+        return docs.map(({ id }) => id)
+      }
+
+      expect(await findIDs([first.id])).toEqual([category.id])
+      // One joined post cannot have two IDs.
+      expect(await findIDs([first.id, second.id])).toEqual([])
+
+      for (const { id } of [first, second]) {
+        await payload.delete({ collection: postsSlug, id, overrideAccess: true })
+      }
+
+      await payload.delete({ collection: categoriesSlug, id: category.id, overrideAccess: true })
+    })
+
+    // MongoDB rejects an ID it cannot cast instead.
+    test.options(
+      'should read joined document IDs with all the way equals does',
+      { db: 'drizzle' },
+      async ({ payload }) => {
+        const category = await payload.create({
+          collection: categoriesSlug,
+          data: { name: 'all joined id read' },
+          overrideAccess: true,
+        })
+
+        // Without posts, `equals` would compare an invalid ID as `NULL` and match this category.
+        const withoutPosts = await payload.create({
+          collection: categoriesSlug,
+          data: { name: 'all joined id read without posts' },
+          overrideAccess: true,
+        })
+
+        const post = await payload.create({
+          collection: postsSlug,
+          data: { categories: [category.id], title: 'all joined id read' },
+          overrideAccess: true,
+        })
+
+        const findIDs = async (all: (number | string)[]) => {
+          const { docs } = await payload.find({
+            collection: categoriesSlug,
+            depth: 0,
+            overrideAccess: true,
+            pagination: false,
+            where: { 'hasManyPosts.id': { all } },
+          })
+
+          return docs.map(({ id }) => id)
+        }
+
+        // A number ID reads '05' as 5, so both values are the same ID. A UUID ID column cannot hold
+        // a UUID with a leading '0', so that value matches nothing.
+        const sameIDExpected = typeof post.id === 'number' ? [category.id] : []
+
+        expect(await findIDs([post.id, `0${post.id}`])).toEqual(sameIDExpected)
+        // Postgres compares UUIDs regardless of case.
+        expect(await findIDs([post.id, String(post.id).toUpperCase()])).toEqual([category.id])
+        expect(await findIDs(['not-an-id'])).not.toContain(withoutPosts.id)
+
+        await payload.delete({ collection: postsSlug, id: post.id, overrideAccess: true })
+
+        for (const { id } of [category, withoutPosts]) {
+          await payload.delete({ collection: categoriesSlug, id, overrideAccess: true })
+        }
+      },
+    )
+  })
 })
 
 async function createPost(
