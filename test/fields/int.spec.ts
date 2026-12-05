@@ -789,7 +789,18 @@ describe('Fields', () => {
         },
       })
 
+      // A number is not a UUID, which Postgres would reject for a UUID ID column.
+      const numberID = await payload.find({
+        collection: 'number-fields',
+        where: {
+          id: {
+            all: [2147483647],
+          },
+        },
+      })
+
       expect(totalDocs).toBe(0)
+      expect(numberID.totalDocs).toBe(0)
 
       await payload.delete({ id: doc.id, collection: 'number-fields' })
     })

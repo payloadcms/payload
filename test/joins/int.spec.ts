@@ -11,6 +11,7 @@ import type { Category, Config, DepthJoins1, DepthJoins3, Post, Singular } from 
 import { describe as describeDatabase, it as itDatabase } from '../__helpers/int/vitest.js'
 import { idToString } from '../__helpers/shared/idToString.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
+import { mongooseList } from '../__helpers/shared/isMongoose.js'
 import { devUser } from '../credentials.js'
 import {
   accessJoinArticlesSlug,
@@ -33,6 +34,7 @@ let restClient: NextRESTClient
 
 const { email, password } = devUser
 
+const drizzleIt = mongooseList.includes(process.env.PAYLOAD_DATABASE || '') ? it.skip : it
 describe('Joins Field', () => {
   let category: Category
   let otherCategory: Category
@@ -3525,6 +3527,51 @@ describe('Joins Field', () => {
       }
 
       await payload.delete({ id: category.id, collection: categoriesSlug })
+    })
+
+    // MongoDB rejects an ID it cannot cast instead.
+    drizzleIt('should read joined document IDs with all the way equals does', async () => {
+      const category = await payload.create({
+        collection: categoriesSlug,
+        data: { name: 'all joined id read' },
+      })
+
+      // Without posts, `equals` would compare an invalid ID as `NULL` and match this category.
+      const withoutPosts = await payload.create({
+        collection: categoriesSlug,
+        data: { name: 'all joined id read without posts' },
+      })
+
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { categories: [category.id], title: 'all joined id read' },
+      })
+
+      const findIDs = async (all: (number | string)[]) => {
+        const { docs } = await payload.find({
+          collection: categoriesSlug,
+          depth: 0,
+          pagination: false,
+          where: { 'hasManyPosts.id': { all } },
+        })
+
+        return docs.map(({ id }) => id)
+      }
+
+      // A number ID reads '05' as 5, so both values are the same ID. A UUID ID column cannot hold
+      // a UUID with a leading '0', so that value matches nothing.
+      const sameIDExpected = typeof post.id === 'number' ? [category.id] : []
+
+      // eslint-disable-next-line vitest/no-standalone-expect
+      expect(await findIDs([post.id, `0${post.id}`])).toEqual(sameIDExpected)
+      // eslint-disable-next-line vitest/no-standalone-expect
+      expect(await findIDs(['not-an-id'])).not.toContain(withoutPosts.id)
+
+      await payload.delete({ id: post.id, collection: postsSlug })
+
+      for (const { id } of [category, withoutPosts]) {
+        await payload.delete({ id, collection: categoriesSlug })
+      }
     })
   })
 })
