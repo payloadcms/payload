@@ -305,6 +305,9 @@ test.describe('storage-s3 upload sessions E2E', () => {
 
     await pickFile(page)
     await expect.poll(() => log.partPuts).toBeGreaterThan(0)
+    // The file preview pushes Title below the fold, and a field error hides while its field is
+    // off screen.
+    await page.getByLabel('Title').scrollIntoViewIfNeeded()
     // Title is required; Save must fail now, not after the upload finishes.
     await page.locator('#action-save').click()
 
