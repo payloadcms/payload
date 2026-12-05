@@ -1163,6 +1163,7 @@ function splitPathAtRelationship({
 }):
   | {
       isJoin: boolean
+      joinLocale?: string
       relatedLocale?: string
       relatedPath: string
       relationshipPath: string
@@ -1182,9 +1183,24 @@ function splitPathAtRelationship({
         return undefined
       }
 
+      // An explicit locale segment, such as `posts.es.title` through a localized `on` field,
+      // belongs to the join, and the joined documents are read in that locale.
+      const hasExplicitLocale =
+        localeCodes.includes(segments[i]) &&
+        !getFieldByPath({
+          fields: adapter.payload.collections[joinField.collection].config.flattenedFields,
+          path: segments[i],
+        })
+      const relatedPathStart = hasExplicitLocale ? i + 1 : i
+
+      if (relatedPathStart >= segments.length) {
+        return undefined
+      }
+
       return {
         isJoin: true,
-        relatedPath: segments.slice(i).join('.'),
+        joinLocale: hasExplicitLocale ? segments[i] : undefined,
+        relatedPath: segments.slice(relatedPathStart).join('.'),
         relationshipPath: segments.slice(0, i).join('.'),
         relationTo: joinField.collection,
       }
@@ -1353,6 +1369,7 @@ function buildJoinedDocumentsAllCondition({
   aliasTable,
   context,
   fields,
+  joinLocale,
   joins,
   locale,
   parentIsLocalized,
@@ -1366,6 +1383,7 @@ function buildJoinedDocumentsAllCondition({
   aliasTable?: Table
   context: QueryContext
   fields: FlattenedField[]
+  joinLocale?: string
   joins: BuildQueryJoinAliases
   locale?: string
   parentIsLocalized: boolean
@@ -1375,6 +1393,8 @@ function buildJoinedDocumentsAllCondition({
   tableName: string
   values: unknown[]
 }): SQL {
+  const joinPath = joinLocale ? `${relationshipPath}.${joinLocale}` : relationshipPath
+
   // A joined document has one ID, so every value must be the same ID as `equals` reads it, such as
   // `1` and `'1'` for a number ID. `equals` resolves it through the outer joins like any other
   // condition on the join, including through a hasMany `on` field.
@@ -1386,7 +1406,7 @@ function buildJoinedDocumentsAllCondition({
         fields,
         locale,
         parentIsLocalized,
-        relationOrPath: `${relationshipPath}.id`,
+        relationOrPath: `${joinPath}.id`,
         tableName,
         value: item,
       }),
@@ -1409,7 +1429,7 @@ function buildJoinedDocumentsAllCondition({
       parentIsLocalized,
       selectFields: {},
       tableName,
-      where: { [`${relationshipPath}.id`]: { equals: values[0] } },
+      where: { [`${joinPath}.id`]: { equals: values[0] } },
     })
   }
 
@@ -1420,12 +1440,12 @@ function buildJoinedDocumentsAllCondition({
   getTableColumnFromPath({
     adapter,
     aliasTable,
-    collectionPath: `${relationshipPath}.${relatedPath}`,
+    collectionPath: `${joinPath}.${relatedPath}`,
     fields,
     joins: pathJoins,
     locale,
     parentIsLocalized,
-    pathSegments: `${relationshipPath}.${relatedPath}`.split('.'),
+    pathSegments: `${joinPath}.${relatedPath}`.split('.'),
     selectFields: {},
     tableName,
     value: undefined,
@@ -1451,7 +1471,7 @@ function buildJoinedDocumentsAllCondition({
     context,
     fields: joinedCollection.config.flattenedFields,
     joins,
-    locale,
+    locale: joinLocale ?? locale,
     // A join reads from a different collection, so localization does not carry over
     parentIsLocalized: false,
     relationOrPath: relatedPath,
