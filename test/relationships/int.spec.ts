@@ -810,41 +810,6 @@ describe('Relationships', () => {
           expect(multiple.docs).toHaveLength(0)
         })
 
-        it('should match the same documents with all: [null] through a hasOne relationship as with equals: null', async () => {
-          const movie = await payload.create({
-            collection: 'movies',
-            data: { name: 'All null' },
-          })
-
-          await payload.create({
-            collection: 'directors',
-            data: {},
-          })
-          await payload.create({
-            collection: 'directors',
-            data: { movie: movie.id },
-          })
-
-          const findIDs = async (operator: 'all' | 'equals') => {
-            const { docs } = await payload.find({
-              collection: 'directors',
-              depth: 0,
-              pagination: false,
-              where: {
-                'movie.name': operator === 'all' ? { all: [null] } : { equals: null },
-              },
-            })
-
-            return docs.map(({ id }) => id).sort()
-          }
-
-          // MongoDB's `equals: null` doesn't match a missing relationship while the SQL adapters'
-          // does, so only the agreement between the two operators is checked.
-          const allIDs = await findIDs('all')
-
-          expect(allIDs).toEqual(await findIDs('equals'))
-        })
-
         it('should read related documents in the path locale with all like with equals', async () => {
           const director = await payload.create({
             collection: 'directors',
@@ -883,6 +848,49 @@ describe('Relationships', () => {
           }
 
           expect(await findIDs('all')).toEqual(await findIDs('equals'))
+        })
+
+        it('should query using "all" through a relationship in blocks', async () => {
+          const movie1 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+          const movie2 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+
+          const [directorWithFirst, directorWithSecond, directorWithBoth] = await Promise.all(
+            [[movie1.id], [movie2.id], [movie1.id, movie2.id]].map((movies) =>
+              payload.create({
+                collection: 'directors',
+                data: { movies },
+              }),
+            ),
+          )
+
+          const createBlocksDoc = (directors: (number | string)[]) =>
+            payload.create({
+              collection: 'blocks',
+              data: {
+                blocks: [{ blockType: 'some', directors }],
+              },
+            })
+
+          await createBlocksDoc([directorWithFirst.id, directorWithSecond.id])
+          const heldByOneDirector = await createBlocksDoc([directorWithBoth.id])
+
+          const { docs } = await payload.find({
+            collection: 'blocks',
+            depth: 0,
+            where: {
+              'blocks.directors.movies': {
+                all: [movie1.id, movie2.id],
+              },
+            },
+          })
+
+          expect(docs.map(({ id }) => id)).toEqual([heldByOneDirector.id])
         })
 
         it('should query using "in" by hasMany relationship field', async () => {

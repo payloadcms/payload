@@ -13,7 +13,7 @@ import type { BlockField, GroupField } from './payload-types.js'
 
 import { it } from '../__helpers/int/vitest.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
-import { isMongoose } from '../__helpers/shared/isMongoose.js'
+import { isMongoose, mongooseList } from '../__helpers/shared/isMongoose.js'
 import { devUser } from '../credentials.js'
 import { arrayDefaultValue } from './collections/Array/index.js'
 import { blockFieldHookCalls } from './collections/Blocks/hookCalls.js'
@@ -56,6 +56,7 @@ let payload: Payload
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+const drizzleIt = mongooseList.includes(process.env.PAYLOAD_DATABASE || '') ? it.skip : it
 describe('Fields', () => {
   beforeAll(async () => {
     process.env.SEED_IN_CONFIG_ONINIT = 'false' // Makes it so the payload config onInit seed is not run. Otherwise, the seed would be run unnecessarily twice for the initial test run - once for beforeEach and once for onInit
@@ -625,76 +626,63 @@ describe('Fields', () => {
       expect(missResult).toBeFalsy()
     })
 
-    it('should query hasMany text with all operator', async () => {
-      const hit = await payload.create({
-        collection: 'text-fields',
-        data: {
-          hasMany: ['apple', 'banana', 'cherry'],
-          text: 'required',
+    it('should query hasMany fields with all operator', async () => {
+      // Each hasMany field type stores its values as rows in its own table.
+      const cases = [
+        {
+          all: ['all-a', 'all-b'],
+          collection: 'text-fields',
+          field: 'hasMany',
+          hit: { hasMany: ['all-a', 'all-b', 'all-c'], text: 'required' },
+          miss: { hasMany: ['all-a', 'all-c'], text: 'required' },
         },
-      })
-
-      const miss = await payload.create({
-        collection: 'text-fields',
-        data: {
-          hasMany: ['apple', 'cherry'],
-          text: 'required',
+        {
+          // A comma-delimited string, as a query string sends it
+          all: 'all-a,all-b',
+          collection: 'text-fields',
+          field: 'hasMany',
+          hit: { hasMany: ['all-a', 'all-b'], text: 'required' },
+          miss: { hasMany: ['all-a'], text: 'required' },
         },
-      })
-
-      const { docs } = await payload.find({
-        collection: 'text-fields',
-        where: {
-          hasMany: {
-            all: ['apple', 'banana'],
-          },
+        {
+          all: [5, 10],
+          collection: 'number-fields',
+          field: 'hasMany',
+          hit: { hasMany: [5, 10, 15] },
+          miss: { hasMany: [5, 15] },
         },
-      })
-
-      const hitResult = docs.find(({ id: findID }) => hit.id === findID)
-      const missResult = docs.find(({ id: findID }) => miss.id === findID)
-
-      expect(hitResult).toBeDefined()
-      expect(missResult).toBeFalsy()
-
-      await payload.delete({ id: hit.id, collection: 'text-fields' })
-      await payload.delete({ id: miss.id, collection: 'text-fields' })
-    })
-
-    it('should query hasMany text with all operator - comma delimited string value', async () => {
-      const hit = await payload.create({
-        collection: 'text-fields',
-        data: {
-          hasMany: ['apple', 'banana'],
-          text: 'required',
+        {
+          all: ['one', 'two'],
+          collection: 'select-fields',
+          field: 'selectHasMany',
+          hit: { selectHasMany: ['one', 'two', 'three'] },
+          miss: { selectHasMany: ['one', 'three'] },
         },
-      })
+      ] satisfies {
+        all: unknown
+        collection: 'number-fields' | 'select-fields' | 'text-fields'
+        field: string
+        hit: Record<string, unknown>
+        miss: Record<string, unknown>
+      }[]
 
-      const miss = await payload.create({
-        collection: 'text-fields',
-        data: {
-          hasMany: ['apple'],
-          text: 'required',
-        },
-      })
+      for (const { all, collection, field, hit, miss } of cases) {
+        const [hitDoc, missDoc] = await Promise.all(
+          [hit, miss].map((data) => payload.create({ collection, data })),
+        )
 
-      const { docs } = await payload.find({
-        collection: 'text-fields',
-        where: {
-          hasMany: {
-            all: 'apple,banana',
-          },
-        },
-      })
+        const { docs } = await payload.find({
+          collection,
+          pagination: false,
+          where: { [field]: { all } },
+        })
 
-      const hitResult = docs.find(({ id: findID }) => hit.id === findID)
-      const missResult = docs.find(({ id: findID }) => miss.id === findID)
+        expect(docs.map(({ id }) => id)).toContain(hitDoc.id)
+        expect(docs.map(({ id }) => id)).not.toContain(missDoc.id)
 
-      expect(hitResult).toBeDefined()
-      expect(missResult).toBeFalsy()
-
-      await payload.delete({ id: hit.id, collection: 'text-fields' })
-      await payload.delete({ id: miss.id, collection: 'text-fields' })
+        await payload.delete({ id: hitDoc.id, collection })
+        await payload.delete({ id: missDoc.id, collection })
+      }
     })
 
     it('should query with all operator on a field storing a single value', async () => {
@@ -784,6 +772,28 @@ describe('Fields', () => {
       await payload.delete({ id: doc.id, collection: 'text-fields' })
     })
 
+    // MongoDB rejects a value it cannot cast instead.
+    drizzleIt('should match no documents with an all value the field cannot hold', async () => {
+      // `equals` would compare 'not-a-number' as `NULL`, which matches this document.
+      const doc = await payload.create({
+        collection: 'number-fields',
+        data: {},
+      })
+
+      const { totalDocs } = await payload.find({
+        collection: 'number-fields',
+        where: {
+          number: {
+            all: ['not-a-number'],
+          },
+        },
+      })
+
+      expect(totalDocs).toBe(0)
+
+      await payload.delete({ id: doc.id, collection: 'number-fields' })
+    })
+
     it('should reject an all value that is not a list', async () => {
       await expect(
         payload.find({
@@ -799,49 +809,18 @@ describe('Fields', () => {
       ).rejects.toThrow(/hasMany/)
     })
 
-    it('should match the same documents with all: [null] as with equals: null', async () => {
-      const empty = await payload.create({
-        collection: 'text-fields',
-        data: {
-          text: 'required',
-        },
-        locale: 'en',
-      })
-
-      const filled = await payload.create({
-        collection: 'text-fields',
-        data: {
-          hasMany: ['all-null-value'],
-          localizedText: 'all-null-value',
-          text: 'required',
-        },
-        locale: 'en',
-      })
-
-      // A hasMany field stores its values as rows, and a localized field one row per locale.
-      for (const path of ['hasMany', 'localizedText']) {
-        const findIDs = async (operator: 'all' | 'equals') => {
-          const { docs } = await payload.find({
-            collection: 'text-fields',
-            locale: 'en',
-            pagination: false,
-            where: {
-              [path]: operator === 'all' ? { all: [null] } : { equals: null },
+    // MongoDB's `$all` accepts `null`, so only the SQL adapters reject it.
+    drizzleIt('should reject null in an all list', async () => {
+      await expect(
+        payload.find({
+          collection: 'text-fields',
+          where: {
+            hasMany: {
+              all: ['apple', null],
             },
-          })
-
-          return docs.map(({ id }) => id).sort()
-        }
-
-        const allIDs = await findIDs('all')
-
-        expect(allIDs).toEqual(await findIDs('equals'))
-        expect(allIDs).toContain(empty.id)
-        expect(allIDs).not.toContain(filled.id)
-      }
-
-      await payload.delete({ id: empty.id, collection: 'text-fields' })
-      await payload.delete({ id: filled.id, collection: 'text-fields' })
+          },
+        }),
+      ).rejects.toThrow(/hasMany\.all/)
     })
 
     it('should query multiple hasMany fields', async () => {
@@ -1649,37 +1628,6 @@ describe('Fields', () => {
       expect(missResult).toBeFalsy()
     })
 
-    it('should query hasMany select with all operator', async () => {
-      const hit = await payload.create({
-        collection: 'select-fields',
-        data: {
-          selectHasMany: ['one', 'two', 'three'],
-        },
-      })
-
-      const miss = await payload.create({
-        collection: 'select-fields',
-        data: {
-          selectHasMany: ['one', 'three'],
-        },
-      })
-
-      const { docs } = await payload.find({
-        collection: 'select-fields',
-        where: {
-          selectHasMany: {
-            all: ['one', 'two'],
-          },
-        },
-      })
-
-      expect(docs.find(({ id: findID }) => hit.id === findID)).toBeDefined()
-      expect(docs.find(({ id: findID }) => miss.id === findID)).toBeFalsy()
-
-      await payload.delete({ id: hit.id, collection: 'select-fields' })
-      await payload.delete({ id: miss.id, collection: 'select-fields' })
-    })
-
     it('should combine the all operator with another condition on the same field', async () => {
       const hit = await payload.create({
         collection: 'select-fields',
@@ -2015,37 +1963,6 @@ describe('Fields', () => {
 
       expect(hitResult).toBeDefined()
       expect(missResult).toBeFalsy()
-    })
-
-    it('should query hasMany number with all operator', async () => {
-      const hit = await payload.create({
-        collection: 'number-fields',
-        data: {
-          hasMany: [5, 10, 15],
-        },
-      })
-
-      const miss = await payload.create({
-        collection: 'number-fields',
-        data: {
-          hasMany: [5, 15],
-        },
-      })
-
-      const { docs } = await payload.find({
-        collection: 'number-fields',
-        where: {
-          hasMany: {
-            all: [5, 10],
-          },
-        },
-      })
-
-      expect(docs.find(({ id: findID }) => hit.id === findID)).toBeDefined()
-      expect(docs.find(({ id: findID }) => miss.id === findID)).toBeFalsy()
-
-      await payload.delete({ id: hit.id, collection: 'number-fields' })
-      await payload.delete({ id: miss.id, collection: 'number-fields' })
     })
 
     it('should properly query numbers with exists operator', async () => {
@@ -2866,49 +2783,6 @@ describe('Fields', () => {
         data: namedGroupDoc,
       })) as Partial<GroupField>
       expect(docWithIDs.group.subGroup.arrayWithinGroup[0].id).toBeDefined()
-    })
-
-    it('should match the same documents with all: [null] as with equals: null through nested arrays', async () => {
-      const subArrayRow = { text: 'all-null', textInRow: 'all-null', textTwo: 'all-null' }
-
-      // The first row's empty `subArray` holds no value, as `equals: null` sees it.
-      const emptyNestedArray = await payload.create({
-        collection,
-        data: {
-          items: [
-            { subArray: [], text: 'all-null' },
-            { subArray: [subArrayRow], text: 'all-null' },
-          ],
-        },
-      })
-
-      const filled = await payload.create({
-        collection,
-        data: {
-          items: [{ subArray: [subArrayRow], text: 'all-null' }],
-        },
-      })
-
-      const findIDs = async (operator: 'all' | 'equals') => {
-        const { docs } = await payload.find({
-          collection,
-          pagination: false,
-          where: {
-            'items.subArray.text': operator === 'all' ? { all: [null] } : { equals: null },
-          },
-        })
-
-        return docs.map(({ id }) => id).sort()
-      }
-
-      // MongoDB's `equals: null` doesn't match an empty nested array while the SQL adapters' does,
-      // so only the agreement between the two operators is checked.
-      const allIDs = await findIDs('all')
-
-      expect(allIDs).toEqual(await findIDs('equals'))
-
-      await payload.delete({ id: emptyNestedArray.id, collection })
-      await payload.delete({ id: filled.id, collection })
     })
 
     it('should create with defaultValue', () => {

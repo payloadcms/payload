@@ -3488,6 +3488,44 @@ describe('Joins Field', () => {
         await payload.delete({ id, collection: categoriesSlug })
       }
     })
+
+    it('should query the ID of a joined document with all', async () => {
+      const category = await payload.create({
+        collection: categoriesSlug,
+        data: { name: 'all joined id' },
+      })
+
+      // `hasManyPosts` joins through the posts' hasMany `categories` relationship.
+      const [first, second] = await Promise.all(
+        [1, 2].map(() =>
+          payload.create({
+            collection: postsSlug,
+            data: { categories: [category.id], title: 'all joined id' },
+          }),
+        ),
+      )
+
+      const findIDs = async (all: (number | string)[]) => {
+        const { docs } = await payload.find({
+          collection: categoriesSlug,
+          depth: 0,
+          pagination: false,
+          where: { 'hasManyPosts.id': { all } },
+        })
+
+        return docs.map(({ id }) => id)
+      }
+
+      expect(await findIDs([first.id])).toEqual([category.id])
+      // One joined post cannot have two IDs.
+      expect(await findIDs([first.id, second.id])).toEqual([])
+
+      for (const { id } of [first, second]) {
+        await payload.delete({ id, collection: postsSlug })
+      }
+
+      await payload.delete({ id: category.id, collection: categoriesSlug })
+    })
   })
 })
 
