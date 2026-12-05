@@ -89,6 +89,14 @@ export const refreshOperation = async (incomingArgs: Arguments): Promise<Result>
 
       const existingSession = user.sessions.find(({ id }: { id: number }) => id === sid)
 
+      // The session can be revoked between the JWT strategy's authentication and this read
+      // (e.g. a logout in another tab, or a server-side revocation via a hook). In that case
+      // `find` returns undefined; treat it as Forbidden rather than letting the assignment below
+      // throw a TypeError (500), matching how the JWT strategy treats a missing session.
+      if (!existingSession) {
+        throw new Forbidden(args.req.t)
+      }
+
       const now = new Date()
       const tokenExpInMs = collectionConfig.auth.tokenExpiration * 1000
       existingSession.expiresAt = new Date(now.getTime() + tokenExpInMs)
