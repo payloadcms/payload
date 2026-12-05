@@ -309,6 +309,7 @@ export const renameFileOperation = async (
           select: undefined!,
           shouldManageLocalFiles: false,
           showHiddenFields: false,
+          statusSubmitted: data._status !== undefined,
         })
 
         await scheduleUnreferencedFileCleanup({

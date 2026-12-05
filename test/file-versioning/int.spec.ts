@@ -1873,6 +1873,7 @@ test.suite('File versioning fields', { config: './config.ts' }, () => {
       autosave: true,
       collection: draftMediaSlug,
       data: { alt: 'autosaved draft' },
+      draft: true,
     })
     const afterPublish = await payload.update({
       id: published.id,

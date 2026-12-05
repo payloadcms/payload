@@ -51,6 +51,7 @@ import {
   validateAllLocalesPublicationFlags,
 } from '../../../versions/allLocalesPublicationStatus.js'
 import { buildLocalizedPublishData } from '../../../versions/buildSingleLocalePublishData.js'
+import { assertPublicationIntent } from '../../../versions/drafts/assertPublicationIntent.js'
 import { resolveLocalizedStatus } from '../../../versions/resolveLocalizedStatus.js'
 import { validateLocalWithLocaleKeyedData } from '../local/validate.js'
 
@@ -74,6 +75,8 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   select: SelectType
   shouldManageLocalFiles: boolean
   showHiddenFields: boolean
+  /** Whether the caller sent `_status`, read before `publishAllLocales` set it. */
+  statusSubmitted: boolean
   unpublishAllLocales?: boolean
 } & Pick<Required<SharedLocalAPIOptions>, 'overrideAccess'>
 
@@ -114,6 +117,7 @@ export const updateDocument = async <
   select,
   shouldManageLocalFiles,
   showHiddenFields,
+  statusSubmitted,
   unpublishAllLocales: unpublishAllLocalesArg,
 }: SharedUpdateDocumentArgs<TSlug>): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
   const nextFileData =
@@ -148,6 +152,20 @@ export const updateDocument = async <
   if (allLocalesPublicationStatus || isSavingDraft) {
     data._status = allLocalesPublicationStatus ?? 'draft'
   }
+
+  await assertPublicationIntent({
+    id,
+    collectionConfig,
+    draft: draftArg,
+    publicationRequested:
+      statusSubmitted ||
+      unpublishAllLocales ||
+      (publishAllLocalesArg !== undefined && publishAllLocales),
+    req,
+    trashing:
+      Boolean(collectionConfig.trash) &&
+      (data.deletedAt !== undefined || Boolean(docWithLocales.deletedAt)),
+  })
 
   // /////////////////////////////////////
   // Handle potentially locked documents
