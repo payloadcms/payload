@@ -3034,6 +3034,119 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
           expect(secondResult.id).toStrictEqual(second.id)
         })
 
+        /** Runs `fn` in a new transaction and commits it, or rolls it back if `fn` throws */
+        const withTransaction = async (
+          payload: Payload,
+          fn: (req: PayloadRequest) => Promise<void>,
+        ) => {
+          const req = {
+            payload,
+            user,
+          } as unknown as PayloadRequest
+
+          await initTransaction(req)
+
+          try {
+            await fn(req)
+            await commitTransaction(req)
+          } catch (error) {
+            await killTransaction(req)
+            throw error
+          }
+        }
+
+        test('should run concurrent operations at the start of a transaction', async ({
+          payload,
+        }) => {
+          const uniqueTitle = `concurrent transaction start ${randomUUID()}`
+          const where = { title: { equals: uniqueTitle } }
+
+          // Whether this fails without the fix depends on timing, so start a few transactions
+          for (let i = 0; i < 10; i++) {
+            await withTransaction(payload, async (req) => {
+              // Nothing has used the transaction yet, so each of these would be its first command
+              await Promise.all([
+                payload.create({
+                  collection,
+                  data: { title: uniqueTitle },
+                  overrideAccess: true,
+                  req,
+                }),
+                payload.count({ collection, overrideAccess: true, req, where }),
+                ...Array.from({ length: 5 }, () =>
+                  payload.find({ collection, overrideAccess: true, pagination: false, req }),
+                ),
+              ])
+            })
+          }
+
+          const { totalDocs } = await payload.count({ collection, overrideAccess: true, where })
+
+          expect(totalDocs).toBe(10)
+
+          await payload.delete({ collection, overrideAccess: true, where })
+        })
+
+        test('should run the other operations when the one starting a transaction fails', async ({
+          payload,
+        }) => {
+          await withTransaction(payload, async (req) => {
+            const [failed, ...others] = await Promise.allSettled([
+              // Fails before sending anything, so the transaction still hasn't started
+              payload.db.find({ collection: 'missing' as CollectionSlug, req }),
+              ...Array.from({ length: 5 }, () =>
+                payload.find({ collection, overrideAccess: true, pagination: false, req }),
+              ),
+            ])
+
+            expect(failed.status).toBe('rejected')
+            expect(others.map(({ status }) => status)).toEqual(Array(5).fill('fulfilled'))
+          })
+        })
+
+        test('should run an upsert at the start of a transaction', async ({ payload }) => {
+          const where = { title: { equals: `nested transaction start ${randomUUID()}` } }
+
+          await withTransaction(payload, async (req) => {
+            // upsert calls updateOne, so if it waited at the start of a transaction too, it'd wait for itself
+            await payload.db.upsert({ collection, data: { title: where.title.equals }, req, where })
+          })
+
+          const { totalDocs } = await payload.count({ collection, overrideAccess: true, where })
+
+          expect(totalDocs).toBe(1)
+
+          await payload.delete({ collection, overrideAccess: true, where })
+        })
+
+        test.options(
+          'should not run an operation outside a transaction that ended while it waited',
+          { db: 'mongo' },
+          async ({ payload }) => {
+            const req = {
+              payload,
+              user,
+            } as unknown as PayloadRequest
+            const where = { title: { equals: `ended transaction ${randomUUID()}` } }
+
+            await initTransaction(req)
+
+            const [, waited] = await Promise.allSettled([
+              // Fails before starting the transaction, and then its caller rolls it back
+              payload.db
+                .find({ collection: 'missing' as CollectionSlug, req })
+                .catch(() => killTransaction(req)),
+              payload.db.create({ collection, data: { title: where.title.equals }, req }),
+            ])
+
+            expect(waited.status).toBe('rejected')
+
+            const { totalDocs } = await payload.count({ collection, overrideAccess: true, where })
+
+            expect(totalDocs).toBe(0)
+          },
+        )
+
         test('should rollback operations on failure', async ({ payload }) => {
           const req = {
             payload,
