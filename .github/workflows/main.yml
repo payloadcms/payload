@@ -395,8 +395,14 @@ jobs:
           POSTGRES_URL: ${{ steps.db.outputs.POSTGRES_URL }}
           MONGODB_URL: ${{ steps.db.outputs.MONGODB_URL }}
           MONGODB_ATLAS_URL: ${{ steps.db.outputs.MONGODB_ATLAS_URL }}
-        # create-payload-app doesn't use the database, so `tests-create-payload-app` runs it once.
-        run: pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} --exclude 'test/create-payload-app/**'
+          # Files this database skips, from `limitedFiles` in int.config.ts
+          INT_EXCLUDE: ${{ matrix.exclude }}
+        run: |
+          # `read` splits the globs without expanding them against the filesystem
+          read -ra globs <<< "$INT_EXCLUDE"
+          exclude_args=()
+          for glob in "${globs[@]}"; do exclude_args+=(--exclude "$glob"); done
+          pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} "${exclude_args[@]}"
 
   # Scaffolds Next.js and TanStack Start apps and installs the packed Payload packages into them.
   # It doesn't use the database, so it runs here once instead of on every `tests-int` database.
