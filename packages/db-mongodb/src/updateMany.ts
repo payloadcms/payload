@@ -1,6 +1,6 @@
 import type { QueryOptions, UpdateQuery } from 'mongoose'
 
-import { flattenWhereToOperators, type UpdateMany } from 'payload'
+import { flattenWhereToOperators, hasDraftsEnabled, type UpdateMany } from 'payload'
 
 import type { MongooseAdapter } from './index.js'
 
@@ -41,10 +41,11 @@ export const updateMany: UpdateMany = async function updateMany(
     sort = buildSortParam({
       adapter: this,
       config: this.payload.config,
+      draftsEnabled: hasDraftsEnabled(collectionConfig),
       fields: collectionConfig.flattenedFields,
       locale,
       sort: sortArg || collectionConfig.defaultSort,
-      timestamps: true,
+      timestamps: collectionConfig.timestamps || false,
     })
   }
 
