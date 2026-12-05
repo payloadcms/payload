@@ -599,39 +599,6 @@ export default buildConfigWithDefaults({
                   },
                 ],
               },
-              // Both blocks have a `details` group, but only the second relates to directors.
-              {
-                slug: 'detailsWithoutDirectors',
-                fields: [
-                  {
-                    name: 'details',
-                    type: 'group',
-                    fields: [
-                      {
-                        name: 'label',
-                        type: 'text',
-                      },
-                    ],
-                  },
-                ],
-              },
-              {
-                slug: 'detailsWithDirectors',
-                fields: [
-                  {
-                    name: 'details',
-                    type: 'group',
-                    fields: [
-                      {
-                        name: 'directors',
-                        type: 'relationship',
-                        hasMany: true,
-                        relationTo: 'directors',
-                      },
-                    ],
-                  },
-                ],
-              },
             ],
           },
         ],

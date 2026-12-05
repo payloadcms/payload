@@ -832,9 +832,9 @@ function buildNoRowMatchesCondition({
  * Resolves `where` against the rows its path reaches from the document the outer query is
  * considering, such as array rows or hasMany values.
  *
- * Returns the condition and, when the path reaches rows, the joins that reach them and a
- * correlated subquery that selects the matching rows. A path stored on the document itself
- * reaches no rows, so only the condition is returned.
+ * Returns the condition and, when the path reaches rows, a correlated subquery that selects the
+ * matching rows. A path stored on the document itself reaches no rows, so only the condition is
+ * returned.
  */
 function buildMatchingRows({
   adapter,
@@ -854,7 +854,7 @@ function buildMatchingRows({
   parentIsLocalized: boolean
   tableName: string
   where: Where
-}): { condition: SQL | undefined; joins?: BuildQueryJoinAliases; rows?: SQLWrapper } {
+}): { condition: SQL | undefined; rows?: SQLWrapper } {
   const rowJoins: BuildQueryJoinAliases = []
 
   const condition = parseParams({
@@ -876,7 +876,6 @@ function buildMatchingRows({
 
   return {
     condition,
-    joins: rowJoins,
     rows: buildRowsSubquery({ adapter, joins: rowJoins, where: condition }),
   }
 }
@@ -902,19 +901,14 @@ function getCorrelatedTable({
  * Builds a subquery that selects the rows reached through `joins`, such as array rows or hasMany
  * values, that match `where`. The first join reaches the rows from the outer query, so its
  * condition correlates the subquery.
- *
- * With `keepRowsWithoutNestedRows`, an outer row without nested rows, such as an empty nested
- * array, stays as a row of nulls, the way the outer query's left joins keep it.
  */
 function buildRowsSubquery({
   adapter,
   joins,
-  keepRowsWithoutNestedRows = false,
   where,
 }: {
   adapter: DrizzleAdapter
   joins: BuildQueryJoinAliases
-  keepRowsWithoutNestedRows?: boolean
   where: SQL | undefined
 }): SQLWrapper {
   const [rowsJoin, ...nestedJoins] = joins
@@ -929,8 +923,7 @@ function buildRowsSubquery({
   for (const join of nestedJoins) {
     // A left join would give an outer row without nested rows, such as an empty nested array, a
     // row of nulls, which `in: [null]` would match.
-    const type =
-      join.type ?? (join.fansOut && !keepRowsWithoutNestedRows ? 'innerJoin' : 'leftJoin')
+    const type = join.type ?? (join.fansOut ? 'innerJoin' : 'leftJoin')
 
     rowsSubquery = rowsSubquery[type](join.table, join.condition)
   }
@@ -1265,42 +1258,10 @@ function buildAllCondition({
     return sql`false`
   }
 
-  const buildValueCondition = (item: unknown): SQL => {
-    const {
-      condition,
-      joins: rowJoins,
-      rows,
-    } = buildMatchingRows({
-      adapter,
-      aliasTable,
-      context,
-      fields,
-      locale,
-      parentIsLocalized,
-      tableName,
-      where: { [relationOrPath]: { equals: item } },
-    })
-
-    // A value that cannot be queried, such as an invalid ID, is held by no document.
-    if (!condition) {
-      return sql`false`
-    }
-
-    if (!rows) {
-      return condition
-    }
-
-    if (item === null) {
-      return buildNullRowsCondition({ adapter, condition, joins: rowJoins })
-    }
-
-    return exists(rows)
-  }
-
-  // Only null values ask for a path that holds no value, like `equals: null`, which also matches a
-  // document whose relationship is empty. Any other value must be held by one related document.
-  if (values.every((item) => item === null)) {
-    return buildValueCondition(null)
+  // `null` is not a value a document can hold. A path without a value is queried with
+  // `equals: null` or `exists: false` instead.
+  if (values.some((item) => item === null)) {
+    throw new QueryError([{ path: `${path}.all` }])
   }
 
   const relatedDocumentsPath = splitPathAtRelationship({
@@ -1341,11 +1302,10 @@ function buildAllCondition({
   }
 
   const valueConditions = values.map((item) => {
-    // A value that no ID column can hold, such as an invalid UUID, is held by no document. Postgres
-    // would reject comparing it with a UUID column instead.
+    // A value the path cannot hold, such as an invalid number or ID, is held by no document.
+    // Otherwise it would be compared as `NULL`, or rejected by Postgres for a UUID column.
     if (
-      item !== null &&
-      !canAnyIDColumnHoldValue({
+      !canPathHoldValue({
         adapter,
         aliasTable,
         fields,
@@ -1359,40 +1319,34 @@ function buildAllCondition({
       return sql`false`
     }
 
-    return buildValueCondition(item)
+    const { condition, rows } = buildMatchingRows({
+      adapter,
+      aliasTable,
+      context,
+      fields,
+      locale,
+      parentIsLocalized,
+      tableName,
+      where: { [relationOrPath]: { equals: item } },
+    })
+
+    // A value that cannot be queried, such as an invalid ID, is held by no document.
+    if (!condition) {
+      return sql`false`
+    }
+
+    return rows ? exists(rows) : condition
   })
 
   return and(...valueConditions)
 }
 
 /**
- * Builds `equals: null` on rows the way the outer query's left joins resolve it: the document has
- * no rows on the path, or a row on the path without a value, such as a row whose nested array is
- * empty.
+ * Whether the path can hold `value` as it is given. `equals` turns a value its column cannot hold,
+ * such as `'abc'` for a number, into `NULL`, and Postgres rejects a string that is not a UUID for
+ * a UUID column.
  */
-function buildNullRowsCondition({
-  adapter,
-  condition,
-  joins,
-}: {
-  adapter: DrizzleAdapter
-  condition: SQL
-  joins: BuildQueryJoinAliases
-}): SQL {
-  return or(
-    exists(
-      buildRowsSubquery({ adapter, joins, keepRowsWithoutNestedRows: true, where: condition }),
-    ),
-    notExists(buildRowsSubquery({ adapter, joins: joins.slice(0, 1), where: undefined })),
-  )
-}
-
-/**
- * Whether a polymorphic relationship's ID columns can hold `value`. Each related collection
- * stores its IDs in its own column, with its own ID type. Any other path has no ID columns to
- * check, so it can hold any value.
- */
-function canAnyIDColumnHoldValue({
+function canPathHoldValue({
   adapter,
   aliasTable,
   fields,
@@ -1411,12 +1365,12 @@ function canAnyIDColumnHoldValue({
   tableName: string
   value: unknown
 }): boolean {
-  const { columns } = getTableColumnFromPath({
+  const { columnName, columns, field, getNotNullColumnByValue, table } = getTableColumnFromPath({
     adapter,
     aliasTable: getCorrelatedTable({ adapter, aliasTable, tableName }),
     collectionPath: relationOrPath,
     fields,
-    // Throwaway joins: this only reads which ID columns the path compares with.
+    // Throwaway joins: this only reads how the path's column compares the value.
     joins: [],
     locale,
     parentIsLocalized,
@@ -1426,21 +1380,42 @@ function canAnyIDColumnHoldValue({
     value,
   })
 
-  if (!columns) {
+  // `relationTo` and `blockType` paths check that a row exists rather than compare a value.
+  if (getNotNullColumnByValue) {
     return true
   }
 
-  return columns.some(({ idType }) => {
-    if (idType === 'number') {
-      return !Number.isNaN(Number(value))
-    }
+  // A polymorphic relationship stores each related collection's IDs in its own column, with its
+  // own ID type.
+  if (columns) {
+    return columns.some(({ idType }) => {
+      if (idType === 'number') {
+        return !Number.isNaN(Number(value))
+      }
 
-    if (idType === 'uuid') {
-      return typeof value === 'string' && uuidValidate(value)
-    }
+      if (idType === 'uuid') {
+        return typeof value === 'string' && uuidValidate(value)
+      }
 
-    return true
+      return true
+    })
+  }
+
+  const sanitizedQueryValue = sanitizeQueryValue({
+    adapter,
+    columns,
+    field,
+    isUUID: table?.[columnName] instanceof PgUUID,
+    operator: 'equals',
+    relationOrPath,
+    val: value,
   })
+
+  return (
+    sanitizedQueryValue !== null &&
+    sanitizedQueryValue.value !== null &&
+    !Number.isNaN(sanitizedQueryValue.value)
+  )
 }
 
 /**
@@ -1509,8 +1484,9 @@ function splitPathAtRelationship({
       return undefined
     }
 
-    // An explicit locale segment, such as `categories.es.title`, belongs to the relationship, and
-    // the related document is read in that locale, as any other path through it is.
+    // An explicit locale segment, such as `categories.es.title`, belongs to the relationship. The
+    // related document is read in that locale, or in one chosen earlier in the path, such as in
+    // `items.es.category.title`, as any other path through it is.
     const hasExplicitLocale = relationship.isLocalized && localeCodes.includes(segments[i])
     const relatedPathStart = hasExplicitLocale ? i + 1 : i
 
@@ -1520,7 +1496,7 @@ function splitPathAtRelationship({
 
     return {
       isJoin: false,
-      relatedLocale: hasExplicitLocale ? segments[i] : undefined,
+      relatedLocale: hasExplicitLocale ? segments[i] : relationship.locale,
       relatedPath: segments.slice(relatedPathStart).join('.'),
       relationshipPath: segments.slice(0, relatedPathStart).join('.'),
       relationTo: relationship.field.relationTo,
@@ -1677,6 +1653,27 @@ function buildJoinedDocumentsAllCondition({
   tableName: string
   values: unknown[]
 }): SQL {
+  // A joined document has one ID, so every value must be the same ID. `equals` resolves it through
+  // the outer joins like any other condition on the join, including through a hasMany `on` field.
+  if (relatedPath === 'id') {
+    if (new Set(values.map(String)).size > 1) {
+      return sql`false`
+    }
+
+    return parseParams({
+      adapter,
+      aliasTable,
+      context,
+      fields,
+      joins,
+      locale,
+      parentIsLocalized,
+      selectFields: {},
+      tableName,
+      where: { [`${relationshipPath}.id`]: { equals: values[0] } },
+    })
+  }
+
   // Resolve the whole path against a copy of the outer joins, which reuses a join that a sibling
   // condition already added, then keep only the joins that reach the joined documents.
   const pathJoins = [...joins]

@@ -787,7 +787,7 @@ export interface Item {
  */
 export interface Block1 {
   id: string;
-  blocks?: (Some | DetailsWithoutDirectors | DetailsWithDirectors)[] | null;
+  blocks?: Some[] | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -809,30 +809,6 @@ export interface Some {
   id?: string | null;
   blockName?: string | null;
   blockType: 'some';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "DetailsWithoutDirectors".
- */
-export interface DetailsWithoutDirectors {
-  details?: {
-    label?: string | null;
-  };
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'detailsWithoutDirectors';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "DetailsWithDirectors".
- */
-export interface DetailsWithDirectors {
-  details?: {
-    directors?: (string | Director)[] | null;
-  };
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'detailsWithDirectors';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1372,28 +1348,6 @@ export interface BlocksSelect<T extends boolean = true> {
           | {
               director?: T;
               directors?: T;
-              id?: T;
-              blockName?: T;
-            };
-        detailsWithoutDirectors?:
-          | T
-          | {
-              details?:
-                | T
-                | {
-                    label?: T;
-                  };
-              id?: T;
-              blockName?: T;
-            };
-        detailsWithDirectors?:
-          | T
-          | {
-              details?:
-                | T
-                | {
-                    directors?: T;
-                  };
               id?: T;
               blockName?: T;
             };
