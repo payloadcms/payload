@@ -8,6 +8,7 @@ import { ValidationError } from '../../errors/ValidationError.js'
 import { deepCopyObject } from '../../utilities/deepCopyObject.js'
 import { deepFreeze } from '../../utilities/deepFreeze.js'
 import { generateFilePathOrURL } from '../generateFilePathOrURL.js'
+import { getVariantOwner } from '../getVariantOwners.js'
 import { shouldRequestOriginal } from '../isOriginalFileRequest.js'
 import { isRequestTimeFile } from '../isRequestTimeFile.js'
 import { getRequestTimeDefaultFileData, getRequestTimeVariants } from '../requestTimeFileData.js'
@@ -88,16 +89,14 @@ export async function runRequestTimeFileRestore<T>({
       status === 'stored' && role.type === 'size' ? [role.sizeKey] : [],
     ),
   )
-  const configuredVariantNames = (collection.upload.variants ?? []).map(({ name }) => name)
-  const unstoredVariantNames = configuredVariantNames.filter(
-    (name) => !storedVariantNames.has(name),
+  const requestTimeVariantEntryNames = new Set(
+    entries.flatMap(({ role, status }) =>
+      status === 'requestTime' && role.type === 'size' ? [role.sizeKey] : [],
+    ),
   )
-  const hasRequestTimeVariant = entries.some(
-    ({ role, status }) =>
-      status === 'requestTime' &&
-      role.type === 'size' &&
-      configuredVariantNames.includes(role.sizeKey),
-  )
+  const unstoredVariantNames = (collection.upload.variants ?? [])
+    .map(({ name }) => name)
+    .filter((name) => !storedVariantNames.has(name))
 
   // The checks below use one plan, so the stages are planned at most once.
   let requestTimeBuild: Promise<RequestTimeBuildPlan> | undefined
@@ -110,20 +109,30 @@ export async function runRequestTimeFileRestore<T>({
     throw new APIError('No compatible transformer can restore the file at request time.', 400)
   }
 
-  const canBuildVariants =
-    unstoredVariantNames.length > 0 &&
+  const restoreBuild = unstoredVariantNames.length > 0 ? await getRequestTimeBuild() : undefined
+  // Each variant is built by its own owner for this file's MIME type, so each is checked on its own.
+  const canBuildVariant = (variantName: string) =>
+    restoreBuild !== undefined &&
     areVariantsBuildableAtRequest({
-      requestTimeBuild: await getRequestTimeBuild(),
-      variantsTransformerSlug: collection.upload.variantsTransformerSlug,
+      requestTimeBuild: restoreBuild,
+      variantsOwnerSlug: getVariantOwner({
+        mimeType: original.mimeType,
+        upload: collection.upload,
+        variantName,
+      })?.slug,
     })
 
   // A size that this version built at request time must still be buildable. A size that the version
   // did not have is left out when it cannot be built, as an upload leaves it out.
-  if (hasRequestTimeVariant && !canBuildVariants) {
+  if (
+    unstoredVariantNames.some(
+      (name) => requestTimeVariantEntryNames.has(name) && !canBuildVariant(name),
+    )
+  ) {
     throw new APIError('No compatible transformer can restore the configured file variants.', 400)
   }
 
-  const requestTimeVariantNames = canBuildVariants ? unstoredVariantNames : []
+  const requestTimeVariantNames = unstoredVariantNames.filter(canBuildVariant)
 
   // Copy the stored files with storage operations. Entries built at request time read no bytes.
   return runStoredRestore({
@@ -151,6 +160,7 @@ export async function runRequestTimeFileRestore<T>({
               staticPath: collection.upload.disableLocalStorage
                 ? undefined
                 : collection.upload.staticDir,
+              variantNames: requestTimeVariantNames,
             })
           : {}
       const restored: JsonObject = {
@@ -159,9 +169,7 @@ export async function runRequestTimeFileRestore<T>({
           getRequestTimeDefaultFileData({ original: copiedOriginal, transforms })),
         variants: {
           ...copiedVariants,
-          ...Object.fromEntries(
-            requestTimeVariantNames.map((name) => [name, requestTimeVariants[name]]),
-          ),
+          ...requestTimeVariants,
         },
       }
 

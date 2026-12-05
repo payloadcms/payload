@@ -195,3 +195,21 @@ export const uploadBridgeTransformer: TransformerWithInternalBridge & UploadTran
     transformUpload: ({ file }) => Promise.resolve([{ fieldPath: 'filename', file }]),
   },
 }
+
+/**
+ * Owns an `archive` size on the versioned collection for videos, and declines every request. A test
+ * points its ownership at images to check that a restore leaves out a size whose owner cannot build
+ * it, while `request-crop` still builds `card`.
+ */
+export const declinedArchiveTransformer: UploadTransformer = {
+  slug: 'declined-archive',
+  canTransform: () => false,
+  handleRequest: () => Promise.resolve({ status: 'continue' }),
+  init: (config) =>
+    registerUploadVariants({
+      collections: { [versionedDynamicMediaSlug]: { variants: [{ name: 'archive' }] } },
+      config,
+      transformerSlug: 'declined-archive',
+    }),
+  mimeTypes: ['video/*'],
+}
