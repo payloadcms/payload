@@ -1305,7 +1305,7 @@ function buildAllCondition({
     // A value the path cannot hold, such as an invalid number or ID, is held by no document.
     // Otherwise it would be compared as `NULL`, or rejected by Postgres for a UUID column.
     if (
-      !canPathHoldValue({
+      !getHeldValue({
         adapter,
         aliasTable,
         fields,
@@ -1342,11 +1342,11 @@ function buildAllCondition({
 }
 
 /**
- * Whether the path can hold `value` as it is given. `equals` turns a value its column cannot hold,
- * such as `'abc'` for a number, into `NULL`, and Postgres rejects a string that is not a UUID for
- * a UUID column.
+ * Returns `value` as `equals` compares it on the path, or `undefined` when the path cannot hold it.
+ * `equals` turns a value its column cannot hold, such as `'abc'` for a number, into `NULL`, and
+ * Postgres rejects a string that is not a UUID for a UUID column.
  */
-function canPathHoldValue({
+function getHeldValue({
   adapter,
   aliasTable,
   fields,
@@ -1364,7 +1364,7 @@ function canPathHoldValue({
   relationOrPath: string
   tableName: string
   value: unknown
-}): boolean {
+}): { value: unknown } | undefined {
   const { columnName, columns, field, getNotNullColumnByValue, table } = getTableColumnFromPath({
     adapter,
     aliasTable: getCorrelatedTable({ adapter, aliasTable, tableName }),
@@ -1382,13 +1382,13 @@ function canPathHoldValue({
 
   // `relationTo` and `blockType` paths check that a row exists rather than compare a value.
   if (getNotNullColumnByValue) {
-    return true
+    return { value }
   }
 
   // A polymorphic relationship stores each related collection's IDs in its own column, with its
   // own ID type.
   if (columns) {
-    return columns.some(({ idType }) => {
+    const canHold = columns.some(({ idType }) => {
       if (idType === 'number') {
         return !Number.isNaN(Number(value))
       }
@@ -1399,23 +1399,35 @@ function canPathHoldValue({
 
       return true
     })
+
+    return canHold ? { value } : undefined
   }
+
+  const isUUID = table?.[columnName] instanceof PgUUID
 
   const sanitizedQueryValue = sanitizeQueryValue({
     adapter,
     columns,
     field,
-    isUUID: table?.[columnName] instanceof PgUUID,
+    isUUID,
     operator: 'equals',
     relationOrPath,
     val: value,
   })
 
-  return (
-    sanitizedQueryValue !== null &&
-    sanitizedQueryValue.value !== null &&
-    !Number.isNaN(sanitizedQueryValue.value)
-  )
+  if (
+    sanitizedQueryValue === null ||
+    sanitizedQueryValue.value === null ||
+    sanitizedQueryValue.value === undefined ||
+    Number.isNaN(sanitizedQueryValue.value) ||
+    // The sanitizer only checks strings, so a number would still reach a UUID column.
+    (isUUID &&
+      !(typeof sanitizedQueryValue.value === 'string' && uuidValidate(sanitizedQueryValue.value)))
+  ) {
+    return undefined
+  }
+
+  return { value: sanitizedQueryValue.value }
 }
 
 /**
@@ -1653,10 +1665,27 @@ function buildJoinedDocumentsAllCondition({
   tableName: string
   values: unknown[]
 }): SQL {
-  // A joined document has one ID, so every value must be the same ID. `equals` resolves it through
-  // the outer joins like any other condition on the join, including through a hasMany `on` field.
+  // A joined document has one ID, so every value must be the same ID as `equals` reads it, such as
+  // `1` and `'1'` for a number ID. `equals` resolves it through the outer joins like any other
+  // condition on the join, including through a hasMany `on` field.
   if (relatedPath === 'id') {
-    if (new Set(values.map(String)).size > 1) {
+    const ids = values.map((item) =>
+      getHeldValue({
+        adapter,
+        aliasTable,
+        fields,
+        locale,
+        parentIsLocalized,
+        relationOrPath: `${relationshipPath}.id`,
+        tableName,
+        value: item,
+      }),
+    )
+
+    if (
+      ids.some((id) => id === undefined) ||
+      new Set(ids.map((id) => String(id?.value))).size > 1
+    ) {
       return sql`false`
     }
 
