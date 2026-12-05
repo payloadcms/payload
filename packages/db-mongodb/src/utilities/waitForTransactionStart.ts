@@ -47,7 +47,7 @@ const waitForTransactionStart = <
       )
     }
 
-    const waitForStart = async (session: ClientSession, req: Partial<PayloadRequest>) => {
+    const waitForStart = async (session: ClientSession, boundReq: Partial<PayloadRequest>) => {
       let start = transactionStarts.get(session)
 
       while (start instanceof Promise) {
@@ -55,9 +55,7 @@ const waitForTransactionStart = <
         start = transactionStarts.get(session)
       }
 
-      // If the operation before this one failed, its caller can end the transaction at any point
-      // while this one runs. This one must then fail too, instead of running without it.
-      const boundArgs = { ...args, req: bindToTransaction(req) }
+      const boundArgs = { ...args, req: boundReq }
 
       return start ? runOperation(boundArgs) : startTransaction(session, runOperation(boundArgs))
     }
@@ -66,13 +64,23 @@ const waitForTransactionStart = <
       const req = args?.req
       const session = req && transactionID ? this.sessions[transactionID] : undefined
 
-      if (!req || !session?.inTransaction() || transactionStarts.get(session) === true) {
+      if (
+        !req ||
+        !transactionID ||
+        !session?.inTransaction() ||
+        transactionStarts.get(session) === true
+      ) {
         return runOperation()
       }
 
-      return transactionStarts.has(session)
-        ? waitForStart(session, req)
-        : startTransaction(session, runOperation())
+      if (!transactionStarts.has(session)) {
+        return startTransaction(session, runOperation())
+      }
+
+      // If the operation before this one fails, its caller can end the transaction, and remove it
+      // from `req`, before or while this one runs. Bind this one to the transaction now, so it
+      // fails then instead of running without it.
+      return waitForStart(session, bindToTransaction({ req, transactionID }))
     }
 
     const transactionID = args?.req?.transactionID

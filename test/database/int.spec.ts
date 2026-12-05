@@ -2974,6 +2974,64 @@ describe('database', () => {
           },
         )
 
+        it(
+          'should not run a waiting operation outside a transaction rolled back before it runs',
+          { db: 'mongo' },
+          async () => {
+            // `payload.db` is typed as the base adapter, and this test only runs on mongo
+            const db = payload.db as unknown as MongooseAdapter
+            const SimpleModel = db.collections.simple
+            assert(SimpleModel)
+            const req = {
+              payload,
+              user,
+            } as unknown as PayloadRequest
+            const where = { text: { equals: `rolled back while waiting ${randomUUID()}` } }
+
+            let releaseFirst!: () => void
+            const firstHeld = new Promise<void>((resolve) => {
+              releaseFirst = resolve
+            })
+
+            // Holds the first operation's query until the transaction has been rolled back
+            const paginate = vi.spyOn(SimpleModel, 'paginate').mockImplementationOnce(async () => {
+              await firstHeld
+              throw new Error('first operation failed')
+            })
+
+            try {
+              await initTransaction(req)
+
+              const first = payload.db.find({ collection: 'simple', req }).catch(() => undefined)
+              const waiting = payload.db
+                .create({ collection: 'simple', data: { text: where.text.equals }, req })
+                .then(
+                  () => null,
+                  (error: unknown) => error,
+                )
+
+              // The rollback finishes, and removes the transaction from req, while the create waits
+              await killTransaction(req)
+              releaseFirst()
+              await first
+
+              expect(await waiting).toMatchObject({
+                message: 'The transaction ended before this operation could run.',
+              })
+            } finally {
+              paginate.mockRestore()
+            }
+
+            const { totalDocs } = await payload.count({
+              collection: 'simple',
+              overrideAccess: true,
+              where,
+            })
+
+            expect(totalDocs).toBe(0)
+          },
+        )
+
         it('should rollback operations on failure', async () => {
           const req = {
             payload,
