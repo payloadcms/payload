@@ -19,7 +19,6 @@ import { waitForAutoSaveToRunAndComplete } from '../__helpers/e2e/waitForAutoSav
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../__helpers/shared/rest.js'
 import { initPage } from '../__setup/e2e/initPage.js'
 import { EXPECT_TIMEOUT, TEST_TIMEOUT_LONG } from '../playwright.config.js'
 import {
@@ -36,7 +35,6 @@ const dirname = path.dirname(filename)
 
 let payload: PayloadTestSDK<Config>
 let serverURL: string
-let client: RESTClient
 
 const { beforeAll, beforeEach, describe } = test
 
@@ -74,12 +72,6 @@ describe('Join Field', () => {
     await reInitializeDB({
       serverURL,
     })
-
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: postsSlug, serverURL })
-    await client.login()
 
     const { docs } = await payload.find({
       collection: categoriesSlug,
@@ -850,8 +842,9 @@ describe('Join Field', () => {
 
   test('should render join field with array of collections', async () => {
     await page.goto(foldersURL.edit(rootParentID))
-    const joinField = page.locator('#field-children.field-type.join')
+    const joinField = page.locator('#field-_h_contents.field-type.join')
     await expect(joinField).toBeVisible()
+    await expect(joinField.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible()
 
     await expect(
       joinField.locator('.relationship-table tbody .row-1 .cell-collection .pill__label'),
@@ -868,7 +861,7 @@ describe('Join Field', () => {
 
   test('should create a new document from join field with array of collections', async () => {
     await page.goto(foldersURL.edit(rootParentID))
-    const joinField = page.locator('#field-children.field-type.join')
+    const joinField = page.locator('#field-_h_contents.field-type.join')
     await expect(joinField).toBeVisible()
     await expect(joinField.locator('.relationship-table table')).toBeVisible()
 
@@ -887,9 +880,9 @@ describe('Join Field', () => {
       joinField.locator('.relationship-table tbody .row-1 .cell-collection .pill__label'),
     ).toHaveText('Example Page')
 
-    await expect(
-      joinField.locator('.relationship-table tbody .row-1 .cell-title .drawer-link__cell'),
-    ).toHaveText('Some new page')
+    const createdRow = joinField.getByRole('row', { name: /Example Page.*Some new page/ })
+    await expect(createdRow.getByRole('cell', { name: 'Some new page', exact: true })).toBeVisible()
+    await expect(createdRow.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   })
 
   test('should render create-first-user with when users collection has a join field and hide it', async () => {

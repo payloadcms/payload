@@ -64,31 +64,29 @@ export const handleFormStateLocking = async ({
         },
       })
 
-      const lockedDocument = await req.payload.find({
+      const lockedDocument = await req.payload.findOne({
         collection: 'payload-locked-documents',
         depth: 1,
-        limit: 1,
         overrideAccess: false,
-        pagination: false,
         user: req.user,
         where: lockedDocumentQuery,
       })
 
-      if (lockedDocument.docs && lockedDocument.docs.length > 0) {
+      if (lockedDocument) {
         result = {
           isLocked: true,
-          lastEditedAt: lockedDocument.docs[0]?.updatedAt,
-          user: lockedDocument.docs[0]?.user?.value,
+          lastEditedAt: lockedDocument.updatedAt,
+          user: lockedDocument.user?.value,
         }
 
         const lockOwnerID =
-          typeof lockedDocument.docs[0]?.user?.value === 'object'
-            ? lockedDocument.docs[0]?.user?.value?.id
-            : lockedDocument.docs[0]?.user?.value
+          typeof lockedDocument.user?.value === 'object'
+            ? lockedDocument.user?.value?.id
+            : lockedDocument.user?.value
         // Should only update doc if the incoming / current user is also the owner of the locked doc
         if (updateLastEdited && req.user && lockOwnerID === req.user.id) {
           await req.payload.db.updateOne({
-            id: lockedDocument.docs[0].id,
+            id: lockedDocument.id,
             collection: 'payload-locked-documents',
             data: {},
             returning: false,

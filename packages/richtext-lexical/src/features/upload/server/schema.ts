@@ -10,11 +10,13 @@ import type {
 import { createHash } from 'crypto'
 import { fieldsToJSONSchema, flattenAllFields } from 'payload'
 
+import type { JSONSchemaHashKeyFn } from '../../../types/jsonSchemaHashKey.js'
 import type { LexicalElementFormat } from '../../../types/nodeTypes.js'
 import type { JSONSchemaFn } from '../../typesServer.js'
 import type { UploadFeatureServerProps } from './index.js'
 
 import { formatSchema, versionSchema } from '../../../types/jsonSchemaHelpers.js'
+import { getCollectionFilterHashKey } from '../../relationship/shared/filterEnabledRelationshipCollections.js'
 
 export type UploadData<TFields extends JsonObject = JsonObject> = {
   [TCollectionSlug in UploadCollectionSlug]: {
@@ -188,3 +190,16 @@ export const createUploadNodeJSONSchema =
 
     return schema
   }
+
+export const createUploadNodeJSONSchemaHashKey =
+  (props: UploadFeatureServerProps): JSONSchemaHashKeyFn =>
+  ({ schema, variant }) => ({
+    ...getCollectionFilterHashKey(props),
+    // Everything else in a collection's variant follows from the filter, but its extra fields come
+    // from the feature config.
+    extraFields: (schema.oneOf ?? [schema]).flatMap(({ properties }) =>
+      properties?.fields?.$ref ? [[properties.relationTo?.const, properties.fields.$ref]] : [],
+    ),
+    // Without collections, the node is the same for input and output.
+    variant: props.enabledCollectionSlugs.length ? variant : undefined,
+  })

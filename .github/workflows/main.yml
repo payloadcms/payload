@@ -881,7 +881,16 @@ jobs:
           restore-build: true
 
       - name: Generate Payload Types
-        run: pnpm dev:generate-types fields
+        run: pnpm dev:generate-types
+
+      - name: Check Payload Types are up to date
+        run: |
+          if [ -n "$(git status --porcelain -- ':(glob)test/**/payload-types.ts')" ]; then
+            git status --short -- ':(glob)test/**/payload-types.ts'
+            git diff -- ':(glob)test/**/payload-types.ts'
+            echo "::error::Some test/**/payload-types.ts files are out of date. Run 'pnpm dev:generate-types' and commit the result."
+            exit 1
+          fi
 
       - name: Generate GraphQL schema file
         run: pnpm dev:generate-graphql-schema graphql-schema-gen
@@ -907,6 +916,10 @@ jobs:
     # passes, migrate to the `tests-int` matrix pattern (`pnpm test:int`
     # with --shard); `test:int:summary` cannot shard.
     continue-on-error: true
+    env:
+      # Only high-integrity figma/figma CI pushes to the `release-` copy. The
+      # non-release repository also gets images built from unmerged branches.
+      CONTENT_API_ECR_REPOSITORY: release-payload/content-api
     permissions:
       actions: read
       id-token: write
@@ -965,20 +978,22 @@ jobs:
       # Figma publishes ECR tags as the 40-char SHA of the figma/figma commit
       # that built the image. There is no reliable floating alias, so pick the
       # most recently pushed SHA tag (skipping cosign `.sig` signatures).
-      # `--max-results 100 --no-paginate` bounds the call to a single page;
-      # without it the CLI pages through the full history and takes ~50s.
+      # ECR returns images in no particular order, so every tagged image has to
+      # be fetched before sorting. `jq` sorts the merged result because
+      # `--query` would only sort within each page.
       - name: Resolve latest Content API image tag
         id: resolve-image
         run: |
+          set -o pipefail
           TAG=$(aws ecr describe-images \
-            --repository-name payload/content-api \
+            --repository-name "$CONTENT_API_ECR_REPOSITORY" \
             --region us-west-2 \
-            --max-results 100 \
-            --no-paginate \
-            --query 'reverse(sort_by(imageDetails,& imagePushedAt))[].imageTags[]' \
-            --output text | tr '\t' '\n' | grep -E '^[a-f0-9]{40}$' | head -n1)
+            --filter tagStatus=TAGGED \
+            --page-size 1000 \
+            --output json \
+            | jq -r '[.imageDetails[] | {pushedAt: .imagePushedAt, tag: (.imageTags[] | select(test("^[a-f0-9]{40}$")))}] | max_by(.pushedAt) | .tag // empty')
           if [ -z "$TAG" ]; then
-            echo "::error::No git-SHA-like tag found in payload/content-api ECR"
+            echo "::error::No git-SHA-like tag found in $CONTENT_API_ECR_REPOSITORY ECR"
             exit 1
           fi
           echo "Using tag: $TAG"
@@ -991,11 +1006,11 @@ jobs:
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: /tmp/content-api-image.tar
-          key: content-api-image-${{ steps.resolve-image.outputs.tag }}
+          key: content-api-image-${{ env.CONTENT_API_ECR_REPOSITORY }}-${{ steps.resolve-image.outputs.tag }}
 
       - name: Start Content API
         run: |
-          IMAGE=060562746757.dkr.ecr.us-west-2.amazonaws.com/payload/content-api:${{ steps.resolve-image.outputs.tag }}
+          IMAGE=060562746757.dkr.ecr.us-west-2.amazonaws.com/$CONTENT_API_ECR_REPOSITORY:${{ steps.resolve-image.outputs.tag }}
           if [ -f /tmp/content-api-image.tar ]; then
             echo "Loading Content API image from cache"
             docker load -i /tmp/content-api-image.tar
