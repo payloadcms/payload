@@ -683,47 +683,7 @@ describe('Relationships', () => {
           expect(query1.totalDocs).toStrictEqual(1)
         })
 
-        it('should query using "all" with multiple values by hasMany relationship field', async () => {
-          const movie1 = await payload.create({
-            collection: 'movies',
-            data: {},
-          })
-          const movie2 = await payload.create({
-            collection: 'movies',
-            data: {},
-          })
-
-          const both = await payload.create({
-            collection: 'directors',
-            data: {
-              name: 'Has both movies',
-              movies: [movie2.id, movie1.id],
-            },
-          })
-
-          await payload.create({
-            collection: 'directors',
-            data: {
-              name: 'Has one movie',
-              movies: [movie2.id],
-            },
-          })
-
-          const { docs } = await payload.find({
-            collection: 'directors',
-            depth: 0,
-            where: {
-              movies: {
-                all: [movie1.id, movie2.id],
-              },
-            },
-          })
-
-          expect(docs).toHaveLength(1)
-          expect(docs[0]?.id).toStrictEqual(both.id)
-        })
-
-        it('should query using "all" through a hasMany relationship like MongoDB', async () => {
+        it('should query using "all" on and through a hasMany relationship like MongoDB', async () => {
           const movie1 = await payload.create({
             collection: 'movies',
             data: {},
@@ -742,7 +702,8 @@ describe('Relationships', () => {
             ),
           )
 
-          const splitAcrossDirectors = await payload.create({
+          // Holds both movies only across two related directors
+          await payload.create({
             collection: 'directors',
             data: { directors: [directorWithFirst.id, directorWithSecond.id] },
           })
@@ -751,20 +712,20 @@ describe('Relationships', () => {
             data: { directors: [directorWithBoth.id] },
           })
 
+          const findIDs = async (path: string) => {
+            const { docs } = await payload.find({
+              collection: 'directors',
+              depth: 0,
+              where: { [path]: { all: [movie1.id, movie2.id] } },
+            })
+
+            return docs.map(({ id }) => id)
+          }
+
+          expect(await findIDs('movies')).toEqual([directorWithBoth.id])
           // One related director must hold every movie, as MongoDB runs `$all` inside the
           // related collection.
-          const { docs } = await payload.find({
-            collection: 'directors',
-            depth: 0,
-            where: {
-              'directors.movies': {
-                all: [movie1.id, movie2.id],
-              },
-            },
-          })
-
-          expect(docs.map(({ id }) => id)).toEqual([heldByOneDirector.id])
-          expect(docs.map(({ id }) => id)).not.toContain(splitAcrossDirectors.id)
+          expect(await findIDs('directors.movies')).toEqual([heldByOneDirector.id])
         })
 
         it('should query using "all" through a hasOne relationship', async () => {

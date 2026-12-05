@@ -1011,7 +1011,7 @@ function buildAllCondition({
     // A value the path cannot hold, such as an invalid number or ID, is held by no document.
     // Otherwise it would be compared as `NULL`, or rejected by Postgres for a UUID column.
     if (
-      !getHeldValue({
+      !canHoldValue({
         adapter,
         aliasTable,
         fields,
@@ -1048,11 +1048,11 @@ function buildAllCondition({
 }
 
 /**
- * Returns `value` as `equals` compares it on the path, or `undefined` when the path cannot hold it.
- * `equals` turns a value its column cannot hold, such as `'abc'` for a number, into `NULL`, and
- * Postgres rejects a string that is not a UUID for a UUID column.
+ * Returns whether the path can hold `value`. `equals` turns a value its column cannot hold, such as
+ * `'abc'` for a number, into `NULL`, and Postgres rejects a string that is not a UUID for a UUID
+ * column.
  */
-function getHeldValue({
+function canHoldValue({
   adapter,
   aliasTable,
   fields,
@@ -1070,7 +1070,7 @@ function getHeldValue({
   relationOrPath: string
   tableName: string
   value: unknown
-}): { value: unknown } | undefined {
+}): boolean {
   const { columnName, columns, field, getNotNullColumnByValue, table } = getTableColumnFromPath({
     adapter,
     aliasTable: getCorrelatedTable({ adapter, aliasTable, tableName }),
@@ -1088,13 +1088,13 @@ function getHeldValue({
 
   // `relationTo` and `blockType` paths check that a row exists rather than compare a value.
   if (getNotNullColumnByValue) {
-    return { value }
+    return true
   }
 
   // A polymorphic relationship stores each related collection's IDs in its own column, with its
   // own ID type.
   if (columns) {
-    const canHold = columns.some(({ idType }) => {
+    return columns.some(({ idType }) => {
       if (idType === 'number') {
         return !Number.isNaN(Number(value))
       }
@@ -1105,8 +1105,6 @@ function getHeldValue({
 
       return true
     })
-
-    return canHold ? { value } : undefined
   }
 
   const isUUID = table?.[columnName] instanceof PgUUID
@@ -1121,7 +1119,7 @@ function getHeldValue({
     val: value,
   })
 
-  if (
+  return !(
     sanitizedQueryValue === null ||
     sanitizedQueryValue.value === null ||
     sanitizedQueryValue.value === undefined ||
@@ -1129,15 +1127,7 @@ function getHeldValue({
     // The sanitizer only checks strings, so a number would still reach a UUID column.
     (isUUID &&
       !(typeof sanitizedQueryValue.value === 'string' && uuidValidate(sanitizedQueryValue.value)))
-  ) {
-    return undefined
-  }
-
-  // Postgres compares UUIDs regardless of case, while text IDs stay case-sensitive. A UUID value
-  // was checked to be a string above.
-  return {
-    value: isUUID ? (sanitizedQueryValue.value as string).toLowerCase() : sanitizedQueryValue.value,
-  }
+  )
 }
 
 /**
@@ -1395,44 +1385,6 @@ function buildJoinedDocumentsAllCondition({
 }): SQL {
   const joinPath = joinLocale ? `${relationshipPath}.${joinLocale}` : relationshipPath
 
-  // A joined document has one ID, so every value must be the same ID as `equals` reads it, such as
-  // `1` and `'1'` for a number ID. `equals` resolves it through the outer joins like any other
-  // condition on the join, including through a hasMany `on` field.
-  if (relatedPath === 'id') {
-    const ids = values.map((item) =>
-      getHeldValue({
-        adapter,
-        aliasTable,
-        fields,
-        locale,
-        parentIsLocalized,
-        relationOrPath: `${joinPath}.id`,
-        tableName,
-        value: item,
-      }),
-    )
-
-    if (
-      ids.some((id) => id === undefined) ||
-      new Set(ids.map((id) => String(id?.value))).size > 1
-    ) {
-      return sql`false`
-    }
-
-    return parseParams({
-      adapter,
-      aliasTable,
-      context,
-      fields,
-      joins,
-      locale,
-      parentIsLocalized,
-      selectFields: {},
-      tableName,
-      where: { [`${joinPath}.id`]: { equals: values[0] } },
-    })
-  }
-
   // Resolve the whole path against a copy of the outer joins, which reuses a join that a sibling
   // condition already added, then keep only the joins that reach the joined documents.
   const pathJoins = [...joins]
@@ -1455,6 +1407,8 @@ function buildJoinedDocumentsAllCondition({
     ({ queryPath }) => queryPath === relationshipPath,
   )
 
+  // The `id` of a join through a hasMany `on` field is read off the relationship rows, without
+  // reaching the joined documents. `equals` or `in` query it instead.
   if (joinedDocumentsIndex === -1) {
     throw new QueryError([{ path: `${relationshipPath}.${relatedPath}.all` }])
   }

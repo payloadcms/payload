@@ -688,31 +688,22 @@ describe('Fields', () => {
     it('should query with all operator on a field storing a single value', async () => {
       const doc = await payload.create({
         collection: 'text-fields',
-        data: {
-          text: 'single value',
-        },
+        data: { text: 'single value' },
       })
 
-      const single = await payload.find({
-        collection: 'text-fields',
-        where: {
-          text: {
-            all: ['single value'],
-          },
-        },
-      })
+      const findIDs = async (all: string[]) => {
+        const { docs } = await payload.find({
+          collection: 'text-fields',
+          where: { text: { all } },
+        })
 
-      const multiple = await payload.find({
-        collection: 'text-fields',
-        where: {
-          text: {
-            all: ['single value', 'another value'],
-          },
-        },
-      })
+        return docs.map(({ id }) => id)
+      }
 
-      expect(single.docs.find(({ id: findID }) => doc.id === findID)).toBeDefined()
-      expect(multiple.docs.find(({ id: findID }) => doc.id === findID)).toBeFalsy()
+      expect(await findIDs(['single value'])).toContain(doc.id)
+      expect(await findIDs(['single value', 'another value'])).not.toContain(doc.id)
+      // MongoDB's `$all` matches no documents when given an empty list.
+      expect(await findIDs([])).toHaveLength(0)
 
       await payload.delete({ id: doc.id, collection: 'text-fields' })
     })
@@ -747,29 +738,6 @@ describe('Fields', () => {
 
       await payload.delete({ id: acrossRows.id, collection: 'text-fields' })
       await payload.delete({ id: miss.id, collection: 'text-fields' })
-    })
-
-    it('should match no documents with an empty all list', async () => {
-      const doc = await payload.create({
-        collection: 'text-fields',
-        data: {
-          hasMany: ['apple'],
-          text: 'required',
-        },
-      })
-
-      const { totalDocs } = await payload.find({
-        collection: 'text-fields',
-        where: {
-          hasMany: {
-            all: [],
-          },
-        },
-      })
-
-      expect(totalDocs).toBe(0)
-
-      await payload.delete({ id: doc.id, collection: 'text-fields' })
     })
 
     // MongoDB rejects a value it cannot cast instead.
@@ -1640,52 +1608,36 @@ describe('Fields', () => {
     })
 
     it('should combine the all operator with another condition on the same field', async () => {
-      const hit = await payload.create({
-        collection: 'select-fields',
-        data: {
-          selectHasMany: ['one', 'two', 'three'],
-        },
-      })
-
-      const missingThird = await payload.create({
-        collection: 'select-fields',
-        data: {
-          selectHasMany: ['one', 'two'],
-        },
-      })
-
-      const missingSecond = await payload.create({
-        collection: 'select-fields',
-        data: {
-          selectHasMany: ['one', 'three'],
-        },
-      })
+      const values: ('one' | 'three' | 'two')[][] = [
+        ['one', 'two', 'three'],
+        ['one', 'two'],
+        ['one', 'three'],
+      ]
+      const [hit, missingThird, missingSecond] = await Promise.all(
+        values.map((selectHasMany) =>
+          payload.create({
+            collection: 'select-fields',
+            data: { selectHasMany },
+          }),
+        ),
+      )
 
       const { docs } = await payload.find({
         collection: 'select-fields',
+        pagination: false,
         where: {
-          and: [
-            {
-              selectHasMany: {
-                all: ['one', 'two'],
-              },
-            },
-            {
-              selectHasMany: {
-                equals: 'three',
-              },
-            },
-          ],
+          and: [{ selectHasMany: { all: ['one', 'two'] } }, { selectHasMany: { equals: 'three' } }],
         },
       })
+      const ids = docs.map(({ id }) => id)
 
-      expect(docs.find(({ id: findID }) => hit.id === findID)).toBeDefined()
-      expect(docs.find(({ id: findID }) => missingThird.id === findID)).toBeFalsy()
-      expect(docs.find(({ id: findID }) => missingSecond.id === findID)).toBeFalsy()
+      expect(ids).toContain(hit.id)
+      expect(ids).not.toContain(missingThird.id)
+      expect(ids).not.toContain(missingSecond.id)
 
-      await payload.delete({ id: hit.id, collection: 'select-fields' })
-      await payload.delete({ id: missingThird.id, collection: 'select-fields' })
-      await payload.delete({ id: missingSecond.id, collection: 'select-fields' })
+      for (const { id } of [hit, missingThird, missingSecond]) {
+        await payload.delete({ id, collection: 'select-fields' })
+      }
     })
 
     it('should CRUD within array hasMany', async () => {
