@@ -3193,9 +3193,14 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
             const firstHeld = new Promise<void>((resolve) => {
               releaseFirst = resolve
             })
+            let firstQueryEntered!: () => void
+            const firstQueryHeld = new Promise<void>((resolve) => {
+              firstQueryEntered = resolve
+            })
 
             // Holds the first operation's query until the transaction has been rolled back
             const paginate = vi.spyOn(SimpleModel, 'paginate').mockImplementationOnce(async () => {
+              firstQueryEntered()
               await firstHeld
               throw new Error('first operation failed')
             })
@@ -3211,6 +3216,14 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
                   (error: unknown) => error,
                 )
 
+              // The first operation must be holding its query, not have failed before reaching it
+              expect(
+                await Promise.race([
+                  firstQueryHeld.then(() => 'held'),
+                  first.then(() => 'settled'),
+                ]),
+              ).toBe('held')
+
               // The rollback finishes, and removes the transaction from req, while the create waits
               await killTransaction(req)
               releaseFirst()
@@ -3220,6 +3233,7 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
                 message: 'The transaction ended before this operation could run.',
               })
             } finally {
+              releaseFirst()
               paginate.mockRestore()
             }
 
