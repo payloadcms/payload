@@ -3,7 +3,6 @@ import type { Config } from '../config/types.js'
 import { describe, expect, it } from 'vitest'
 
 import { registerUploadVariants } from './registerUploadVariants.js'
-import { uploadTransformerInternal } from './transformers/uploadTransformerBridge.js'
 
 const makeConfig = (): Config =>
   ({
@@ -11,11 +10,7 @@ const makeConfig = (): Config =>
     upload: {
       transformers: [
         { slug: 'cdn', mimeTypes: ['image/png', 'image/webp'] },
-        {
-          slug: 'sharp',
-          mimeTypes: ['image/jpeg', 'image/png'],
-          [uploadTransformerInternal]: { transformUpload: async () => [] },
-        },
+        { slug: 'sharp', mimeTypes: ['image/jpeg', 'image/png'] },
         { slug: 'video', mimeTypes: ['video/*'] },
         { slug: 'poster', mimeTypes: ['video/mp4'] },
         { slug: 'blur', mimeTypes: ['video/*', 'image/png'] },
@@ -127,7 +122,7 @@ describe('registerUploadVariants', () => {
     })
   })
 
-  it('should allow two owners with different names on one MIME type when neither is a bridge', () => {
+  it('should allow two owners with different names on one MIME type', () => {
     const result = registerAll([
       ['poster', ['thumbnail']],
       ['video', ['blurhash']],
@@ -181,17 +176,6 @@ describe('registerUploadVariants', () => {
         ['everything', ['thumbnail']],
       ]),
     ).toThrow('"everything" and "video" both make it for "*/*"')
-  })
-
-  it('should throw when another owner joins a MIME type that has a bridge owner', () => {
-    expect(() =>
-      registerAll([
-        ['sharp', ['thumbnail']],
-        ['blur', ['blurhash']],
-      ]),
-    ).toThrow(
-      'collections."media": "blur" and "sharp" both make variants for "image/png", and "sharp" uses the upload bridge. A MIME type with a bridge owner can have no other owner.',
-    )
   })
 
   it('should throw when two owners give one variant name different admin options', () => {
