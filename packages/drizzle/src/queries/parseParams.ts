@@ -1133,7 +1133,11 @@ function getHeldValue({
     return undefined
   }
 
-  return { value: sanitizedQueryValue.value }
+  // Postgres compares UUIDs regardless of case, while text IDs stay case-sensitive. A UUID value
+  // was checked to be a string above.
+  return {
+    value: isUUID ? (sanitizedQueryValue.value as string).toLowerCase() : sanitizedQueryValue.value,
+  }
 }
 
 /**

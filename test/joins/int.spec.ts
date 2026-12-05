@@ -3564,6 +3564,9 @@ describe('Joins Field', () => {
 
       // eslint-disable-next-line vitest/no-standalone-expect
       expect(await findIDs([post.id, `0${post.id}`])).toEqual(sameIDExpected)
+      // Postgres compares UUIDs regardless of case.
+      // eslint-disable-next-line vitest/no-standalone-expect
+      expect(await findIDs([post.id, String(post.id).toUpperCase()])).toEqual([category.id])
       // eslint-disable-next-line vitest/no-standalone-expect
       expect(await findIDs(['not-an-id'])).not.toContain(withoutPosts.id)
 
