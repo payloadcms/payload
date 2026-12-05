@@ -864,34 +864,24 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
     }) => {
       const doc = await payload.create({
         collection: 'text-fields',
+        data: { text: 'single value' },
         overrideAccess: true,
-        data: {
-          text: 'single value',
-        },
       })
 
-      const single = await payload.find({
-        collection: 'text-fields',
-        overrideAccess: true,
-        where: {
-          text: {
-            all: ['single value'],
-          },
-        },
-      })
+      const findIDs = async (all: string[]) => {
+        const { docs } = await payload.find({
+          collection: 'text-fields',
+          overrideAccess: true,
+          where: { text: { all } },
+        })
 
-      const multiple = await payload.find({
-        collection: 'text-fields',
-        overrideAccess: true,
-        where: {
-          text: {
-            all: ['single value', 'another value'],
-          },
-        },
-      })
+        return docs.map(({ id }) => id)
+      }
 
-      expect(single.docs.find(({ id: findID }) => doc.id === findID)).toBeDefined()
-      expect(multiple.docs.find(({ id: findID }) => doc.id === findID)).toBeFalsy()
+      expect(await findIDs(['single value'])).toContain(doc.id)
+      expect(await findIDs(['single value', 'another value'])).not.toContain(doc.id)
+      // MongoDB's `$all` matches no documents when given an empty list.
+      expect(await findIDs([])).toHaveLength(0)
 
       await payload.delete({ collection: 'text-fields', id: doc.id, overrideAccess: true })
     })
@@ -929,31 +919,6 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       await payload.delete({ collection: 'text-fields', id: acrossRows.id, overrideAccess: true })
       await payload.delete({ collection: 'text-fields', id: miss.id, overrideAccess: true })
-    })
-
-    test('should match no documents with an empty all list', async ({ payload }) => {
-      const doc = await payload.create({
-        collection: 'text-fields',
-        data: {
-          hasMany: ['apple'],
-          text: 'required',
-        },
-        overrideAccess: true,
-      })
-
-      const { totalDocs } = await payload.find({
-        collection: 'text-fields',
-        overrideAccess: true,
-        where: {
-          hasMany: {
-            all: [],
-          },
-        },
-      })
-
-      expect(totalDocs).toBe(0)
-
-      await payload.delete({ collection: 'text-fields', id: doc.id, overrideAccess: true })
     })
 
     // MongoDB rejects a value it cannot cast instead.
@@ -1696,64 +1661,38 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
     test('should combine the all operator with another condition on the same field', async ({
       payload,
     }) => {
-      const hit = await payload.create({
-        collection: 'select-fields',
-        overrideAccess: true,
-        data: {
-          selectHasMany: ['one', 'two', 'three'],
-        },
-      })
-
-      const missingThird = await payload.create({
-        collection: 'select-fields',
-        overrideAccess: true,
-        data: {
-          selectHasMany: ['one', 'two'],
-        },
-      })
-
-      const missingSecond = await payload.create({
-        collection: 'select-fields',
-        overrideAccess: true,
-        data: {
-          selectHasMany: ['one', 'three'],
-        },
-      })
+      const values: ('one' | 'three' | 'two')[][] = [
+        ['one', 'two', 'three'],
+        ['one', 'two'],
+        ['one', 'three'],
+      ]
+      const [hit, missingThird, missingSecond] = await Promise.all(
+        values.map((selectHasMany) =>
+          payload.create({
+            collection: 'select-fields',
+            data: { selectHasMany },
+            overrideAccess: true,
+          }),
+        ),
+      )
 
       const { docs } = await payload.find({
         collection: 'select-fields',
         overrideAccess: true,
+        pagination: false,
         where: {
-          and: [
-            {
-              selectHasMany: {
-                all: ['one', 'two'],
-              },
-            },
-            {
-              selectHasMany: {
-                equals: 'three',
-              },
-            },
-          ],
+          and: [{ selectHasMany: { all: ['one', 'two'] } }, { selectHasMany: { equals: 'three' } }],
         },
       })
+      const ids = docs.map(({ id }) => id)
 
-      expect(docs.find(({ id: findID }) => hit.id === findID)).toBeDefined()
-      expect(docs.find(({ id: findID }) => missingThird.id === findID)).toBeFalsy()
-      expect(docs.find(({ id: findID }) => missingSecond.id === findID)).toBeFalsy()
+      expect(ids).toContain(hit.id)
+      expect(ids).not.toContain(missingThird.id)
+      expect(ids).not.toContain(missingSecond.id)
 
-      await payload.delete({ collection: 'select-fields', id: hit.id, overrideAccess: true })
-      await payload.delete({
-        collection: 'select-fields',
-        id: missingThird.id,
-        overrideAccess: true,
-      })
-      await payload.delete({
-        collection: 'select-fields',
-        id: missingSecond.id,
-        overrideAccess: true,
-      })
+      for (const { id } of [hit, missingThird, missingSecond]) {
+        await payload.delete({ collection: 'select-fields', id, overrideAccess: true })
+      }
     })
 
     test('retains hasMany updates', async ({ payload }) => {

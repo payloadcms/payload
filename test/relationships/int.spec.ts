@@ -1124,54 +1124,7 @@ test.suite('Relationships', { config: './config.ts' }, () => {
           },
         )
 
-        test('should query using "all" with multiple values by hasMany relationship field', async ({
-          payload,
-        }) => {
-          const movie1 = await payload.create({
-            collection: 'movies',
-            overrideAccess: true,
-            data: {},
-          })
-          const movie2 = await payload.create({
-            collection: 'movies',
-            overrideAccess: true,
-            data: {},
-          })
-
-          const both = await payload.create({
-            collection: 'directors',
-            overrideAccess: true,
-            data: {
-              name: 'Has both movies',
-              movies: [movie2.id, movie1.id],
-            },
-          })
-
-          await payload.create({
-            collection: 'directors',
-            overrideAccess: true,
-            data: {
-              name: 'Has one movie',
-              movies: [movie2.id],
-            },
-          })
-
-          const { docs } = await payload.find({
-            collection: 'directors',
-            overrideAccess: true,
-            depth: 0,
-            where: {
-              movies: {
-                all: [movie1.id, movie2.id],
-              },
-            },
-          })
-
-          expect(docs).toHaveLength(1)
-          expect(docs[0]?.id).toStrictEqual(both.id)
-        })
-
-        test('should query using "all" through a hasMany relationship like MongoDB', async ({
+        test('should query using "all" on and through a hasMany relationship like MongoDB', async ({
           payload,
         }) => {
           const movie1 = await payload.create({
@@ -1195,7 +1148,8 @@ test.suite('Relationships', { config: './config.ts' }, () => {
             ),
           )
 
-          const splitAcrossDirectors = await payload.create({
+          // Holds both movies only across two related directors
+          await payload.create({
             collection: 'directors',
             data: { directors: [directorWithFirst.id, directorWithSecond.id] },
             overrideAccess: true,
@@ -1206,21 +1160,21 @@ test.suite('Relationships', { config: './config.ts' }, () => {
             overrideAccess: true,
           })
 
+          const findIDs = async (path: string) => {
+            const { docs } = await payload.find({
+              collection: 'directors',
+              depth: 0,
+              overrideAccess: true,
+              where: { [path]: { all: [movie1.id, movie2.id] } },
+            })
+
+            return docs.map(({ id }) => id)
+          }
+
+          expect(await findIDs('movies')).toEqual([directorWithBoth.id])
           // One related director must hold every movie, as MongoDB runs `$all` inside the
           // related collection.
-          const { docs } = await payload.find({
-            collection: 'directors',
-            depth: 0,
-            overrideAccess: true,
-            where: {
-              'directors.movies': {
-                all: [movie1.id, movie2.id],
-              },
-            },
-          })
-
-          expect(docs.map(({ id }) => id)).toEqual([heldByOneDirector.id])
-          expect(docs.map(({ id }) => id)).not.toContain(splitAcrossDirectors.id)
+          expect(await findIDs('directors.movies')).toEqual([heldByOneDirector.id])
         })
 
         test('should query using "all" through a hasOne relationship', async ({ payload }) => {
