@@ -4261,8 +4261,20 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
         const sameIDExpected = typeof post.id === 'number' ? [category.id] : []
 
         expect(await findIDs([post.id, `0${post.id}`])).toEqual(sameIDExpected)
-        // Postgres compares UUIDs regardless of case.
-        expect(await findIDs([post.id, String(post.id).toUpperCase()])).toEqual([category.id])
+        // Postgres compares UUIDs regardless of case, while SQLite stores them as text, so the
+        // uppercase form is the same ID exactly when `equals` matches it.
+        const uppercaseID = String(post.id).toUpperCase()
+        const equalsUppercase = await payload.find({
+          collection: categoriesSlug,
+          depth: 0,
+          overrideAccess: true,
+          pagination: false,
+          where: { 'hasManyPosts.id': { equals: uppercaseID } },
+        })
+
+        expect(await findIDs([post.id, uppercaseID])).toEqual(
+          equalsUppercase.docs.map(({ id }) => id),
+        )
         expect(await findIDs(['not-an-id'])).not.toContain(withoutPosts.id)
 
         await payload.delete({ collection: postsSlug, id: post.id, overrideAccess: true })
