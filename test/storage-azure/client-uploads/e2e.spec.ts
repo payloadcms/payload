@@ -1,5 +1,6 @@
 import type { ContainerClient } from '@azure/storage-blob'
 import type { Page } from '@playwright/test'
+import type { UntypedPayloadTypes } from 'payload'
 
 import { BlobServiceClient } from '@azure/storage-blob'
 import { expect, test } from '@playwright/test'
@@ -10,10 +11,15 @@ import { fileURLToPath } from 'url'
 import type { PayloadTestSDK } from '../../__helpers/shared/sdk/index.js'
 
 import { gotoAndWaitForForm, saveDocAndAssert } from '../../__helpers/e2e/helpers.js'
+import {
+  expectUploadProgressSequence,
+  recordToastHistory,
+  throttleUploads,
+} from '../../__helpers/e2e/uploadProgress.js'
 import { AdminUrlUtil } from '../../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../../__helpers/shared/initPayloadE2ENoConfig.js'
 import { ensureCompilationIsDone } from '../../__setup/e2e/ensureCompilationIsDone.js'
-import { TEST_TIMEOUT_LONG } from '../../playwright.config.js'
+import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../../playwright.config.js'
 import { mediaWithDocPrefixSlug } from './collections/MediaWithDocPrefix.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -24,14 +30,14 @@ dotenv.config({ path: path.resolve(dirname, '../../plugin-cloud-storage/.env.emu
 test.describe('storage-azure client uploads E2E', () => {
   let page: Page
   let mediaWithDocPrefixURL: AdminUrlUtil
-  let payloadSDK: PayloadTestSDK<{ collections: Record<string, unknown> }>
+  let payloadSDK: PayloadTestSDK<UntypedPayloadTypes>
   let containerClient: ContainerClient
 
   test.beforeAll(async ({ browser }, testInfo) => {
     testInfo.setTimeout(TEST_TIMEOUT_LONG)
-    const { payload, serverURL } = await initPayloadE2ENoConfig({ dirname })
+    const { payload, serverURL } = await initPayloadE2ENoConfig<UntypedPayloadTypes>({ dirname })
 
-    payloadSDK = payload as unknown as typeof payloadSDK
+    payloadSDK = payload
     mediaWithDocPrefixURL = new AdminUrlUtil(serverURL, mediaWithDocPrefixSlug)
 
     const blobService = BlobServiceClient.fromConnectionString(
@@ -64,12 +70,51 @@ test.describe('storage-azure client uploads E2E', () => {
     await ensureCompilationIsDone({ page, serverURL })
   })
 
+  test('should show upload progress while the file is sent to Azure', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+    await gotoAndWaitForForm(page, mediaWithDocPrefixURL.create)
+    await page.setInputFiles(
+      'input[type="file"]',
+      path.resolve(dirname, '../../uploads/ios-image.jpeg'),
+    )
+
+    const getToastHistory = await recordToastHistory({ page })
+    // 1.1 MB at 200 KB/s takes several seconds to send.
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    // Throttle only the transfer to storage; the document request that follows is not slowed.
+    try {
+      await page.click('#action-save')
+      // The recorded history, not the live toast: a fast save can replace the processing toast
+      // between two checks of the page.
+      await expect
+        .poll(
+          async () =>
+            (await getToastHistory()).some((text) =>
+              text.includes('Processing and saving ios-image.jpeg'),
+            ),
+          { timeout: POLL_TOPASS_TIMEOUT },
+        )
+        .toBe(true)
+    } finally {
+      await stopThrottling()
+    }
+
+    await expect(page.locator('.payload-toast-container')).toContainText('successfully', {
+      timeout: POLL_TOPASS_TIMEOUT,
+    })
+
+    expectUploadProgressSequence({
+      fileName: 'ios-image.jpeg',
+      history: await getToastHistory(),
+    })
+  })
+
   /**
    * Drives the actual admin form through a clientUploads submit and asserts
-   * that the user-defined `prefix.defaultValue` ends up on the saved doc — i.e.
-   * the plugin no longer clobbers the user's callback (see getFields.ts).
+   * that the saved document prefix identifies the contained upload destination.
    */
-  test('respects user-defined prefix.defaultValue when creating a doc via clientUploads', async () => {
+  test('should contain prefix.defaultValue beneath the collection prefix via clientUploads', async () => {
     await gotoAndWaitForForm(page, mediaWithDocPrefixURL.create)
     await page.setInputFiles('input[type="file"]', path.resolve(dirname, '../../uploads/image.png'))
     await saveDocAndAssert(page)
@@ -79,6 +124,7 @@ test.describe('storage-azure client uploads E2E', () => {
     const result = await payloadSDK.find({
       collection: mediaWithDocPrefixSlug,
       where: { id: { equals: docId } },
+      overrideAccess: true,
     })
 
     const doc = result.docs[0]
@@ -89,9 +135,13 @@ test.describe('storage-azure client uploads E2E', () => {
     }
 
     expect(blobNames).toEqual(
-      expect.arrayContaining([expect.stringMatching(/^doc-[a-z0-9]{1,8}\/image\.png$/)]),
+      expect.arrayContaining([
+        expect.stringMatching(
+          /^docprefix-collection\/doc-[a-z0-9]{1,8}\/[0-9a-f-]+\/image(?:-\d+)?\.png$/,
+        ),
+      ]),
     )
 
-    expect(doc?.prefix).toMatch(/^doc-[a-z0-9]{1,8}$/)
+    expect(doc?.prefix).toMatch(/^docprefix-collection\/doc-[a-z0-9]{1,8}$/)
   })
 })

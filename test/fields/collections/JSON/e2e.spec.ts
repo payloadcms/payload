@@ -13,7 +13,6 @@ import { runAxeScan } from '../../../__helpers/e2e/runAxeScan.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../../../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../../../__helpers/shared/rest.js'
 import { ensureCompilationIsDone } from '../../../__setup/e2e/ensureCompilationIsDone.js'
 import { initPage } from '../../../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
@@ -27,7 +26,6 @@ const dirname = path.resolve(currentFolder, '../../')
 const { beforeAll, beforeEach, describe } = test
 
 let payload: PayloadTestSDK<Config>
-let client: RESTClient
 let page: Page
 let serverURL: string
 let url: AdminUrlUtil
@@ -50,11 +48,6 @@ describe('JSON', () => {
     await reInitializeDB({
       serverURL,
     })
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: 'users', serverURL })
-    await client.login()
     await ensureCompilationIsDone({ page, serverURL })
   })
 
@@ -76,6 +69,7 @@ describe('JSON', () => {
     const longDoc = await payload.create({
       collection: jsonFieldsSlug,
       data: { json: longJsonData },
+      overrideAccess: true,
     })
 
     // Create a document with short JSON (<100 chars)
@@ -84,6 +78,7 @@ describe('JSON', () => {
     const shortDoc = await payload.create({
       collection: jsonFieldsSlug,
       data: { json: shortJsonData },
+      overrideAccess: true,
     })
 
     await page.goto(url.list)
@@ -122,6 +117,7 @@ describe('JSON', () => {
     const doc = await payload.create({
       collection: jsonFieldsSlug,
       data: { json: slightlyLongJsonData },
+      overrideAccess: true,
     })
 
     await page.goto(url.list)
@@ -187,6 +183,7 @@ describe('JSON', () => {
           default: 'value',
         },
       },
+      overrideAccess: true,
     })
 
     await page.goto(url.edit(createdDoc.id))

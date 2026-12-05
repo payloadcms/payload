@@ -9,7 +9,9 @@ import type {
 
 import { Types } from 'mongoose'
 import { APIError, escapeRegExp, getFieldByPath, getLocalizedPaths } from 'payload'
+import { getNestedRelationshipReadConstraint } from 'payload/internal'
 import {
+  getDateOnlyComparison,
   hasManyRelationshipOperatorSet,
   isNestedRelationshipQuery,
   validOperatorSet,
@@ -123,6 +125,53 @@ export async function buildSearchParam({
       path,
       payload,
     })
+  }
+
+  if (
+    operator === 'contains' &&
+    paths.length === 1 &&
+    field.type === 'join' &&
+    typeof field.collection === 'string' &&
+    isNestedRelationshipQuery(val)
+  ) {
+    return buildJoinContainsSearchParam({
+      field,
+      locale,
+      nestedWhere: val,
+      payload,
+    })
+  }
+
+  if (
+    (operator === 'contains' || operator === 'like' || operator === 'not_like') &&
+    (isNestedRelationshipQuery(val) ||
+      (Array.isArray(val) && val.some((entry) => isNestedRelationshipQuery(entry))))
+  ) {
+    throw new APIError(`Invalid value for "${operator}" on path "${path}": expected a string.`, 400)
+  }
+
+  const dateOnlyComparison =
+    paths.length === 1
+      ? getDateOnlyComparison({
+          config: payload.config,
+          field,
+          operator,
+          value: val,
+        })
+      : undefined
+
+  if (dateOnlyComparison && path) {
+    const range = Object.fromEntries(
+      dateOnlyComparison.constraints.map((constraint) => [
+        operatorMap[constraint.operator],
+        constraint.value,
+      ]),
+    )
+
+    return {
+      path,
+      value: dateOnlyComparison.isNegated ? { $not: range } : range,
+    }
   }
 
   if (path) {
@@ -514,9 +563,27 @@ async function buildHasManyRelationshipSearchParam({
         }
       }
 
+      const readConstraint = getNestedRelationshipReadConstraint(nestedWhere)
+
+      // Related documents the caller cannot read must not affect the result, so they count as
+      // matching. Only the read constraint is inverted; the caller's query is never inverted.
+      const readableRelatedDocumentsQuery = readConstraint
+        ? await RelatedModel.buildQuery({
+            locale: pathLocale ?? locale,
+            payload,
+            where: readConstraint,
+          })
+        : undefined
+
       // MongoDB rejects `$near` and `$text` when they are inverted with `$nor`. Check the parent
       // instead: none of its IDs may fall outside the matching IDs.
-      const matchingRelatedDocumentIDs = await findRelatedDocumentIDs(matchingRelatedDocumentsQuery)
+      const matchingRelatedDocumentIDs = await findRelatedDocumentIDs(
+        readableRelatedDocumentsQuery
+          ? {
+              $or: [matchingRelatedDocumentsQuery, { $nor: [readableRelatedDocumentsQuery] }],
+            }
+          : matchingRelatedDocumentsQuery,
+      )
 
       return {
         path,
@@ -532,5 +599,65 @@ async function buildHasManyRelationshipSearchParam({
         value: { $nin: matchingRelatedDocumentIDs },
       }
     }
+  }
+}
+
+/**
+ * Builds a MongoDB condition for a `contains` query nested on a join field.
+ *
+ * Finds documents in the joined collection that match the nested query, then follows the join's
+ * `on` relationship to collect the parent IDs those documents point back to. Because the nested
+ * query resolves against a single joined document, the user's filter and any injected access
+ * constraint must be satisfied by the same document.
+ */
+async function buildJoinContainsSearchParam({
+  field,
+  locale,
+  nestedWhere,
+  payload,
+}: {
+  field: FlattenedField
+  locale?: string
+  nestedWhere: unknown
+  payload: Payload
+}): Promise<SearchParam | undefined> {
+  if (
+    field.type !== 'join' ||
+    typeof field.collection !== 'string' ||
+    !isNestedRelationshipQuery(nestedWhere)
+  ) {
+    return undefined
+  }
+
+  const { collectionConfig, Model: JoinedModel } = getCollection({
+    adapter: payload.db as MongooseAdapter,
+    collectionSlug: field.collection,
+  })
+
+  const relationshipField = getFieldByPath({
+    fields: collectionConfig.flattenedFields,
+    path: field.on,
+  })
+
+  if (!relationshipField) {
+    throw new APIError('Relationship field was not found')
+  }
+
+  let joinPath = relationshipField.localizedPath
+  if (relationshipField.pathHasLocalized && payload.config.localization) {
+    joinPath = joinPath.replace('<locale>', locale || payload.config.localization.defaultLocale)
+  }
+
+  const subQuery = await JoinedModel.buildQuery({
+    locale,
+    payload,
+    where: nestedWhere,
+  })
+
+  const parentIDs = await JoinedModel.distinct(joinPath, subQuery)
+
+  return {
+    path: '_id',
+    value: { $in: parentIDs },
   }
 }

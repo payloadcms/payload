@@ -73,6 +73,7 @@ export const syncDocAsSearchIndex = async ({
         id,
         collection,
         locale: syncLocale,
+        overrideAccess: true,
         req,
         // Include trashed documents when the document being synced is trashed
         trash: isTrashDocument,
@@ -117,6 +118,7 @@ export const syncDocAsSearchIndex = async ({
         },
         depth: 0,
         locale: syncLocale,
+        overrideAccess: true,
         req,
       })
     }
@@ -128,6 +130,7 @@ export const syncDocAsSearchIndex = async ({
           collection: searchSlug,
           depth: 0,
           locale: syncLocale,
+          overrideAccess: true,
           req,
           where: {
             'doc.relationTo': {
@@ -154,6 +157,7 @@ export const syncDocAsSearchIndex = async ({
             await payload.delete({
               collection: searchSlug,
               depth: 0,
+              overrideAccess: true,
               req,
               where: { id: { in: duplicativeDocIDs } },
             })
@@ -177,6 +181,7 @@ export const syncDocAsSearchIndex = async ({
                 id: searchDocID,
                 collection: searchSlug,
                 depth: 0,
+                overrideAccess: true,
                 req,
               })
             } catch (err: unknown) {
@@ -198,6 +203,7 @@ export const syncDocAsSearchIndex = async ({
                   },
                   depth: 0,
                   locale: syncLocale,
+                  overrideAccess: true,
                   req,
                 })
               } catch (err: unknown) {
@@ -208,15 +214,12 @@ export const syncDocAsSearchIndex = async ({
             if (deleteDrafts && status === 'draft') {
               // Check to see if there's a published version of the doc
               // We don't want to remove the search doc if there is a published version but a new draft has been created
-              const {
-                docs: [docWithPublish],
-              } = await payload.find({
+              const docWithPublish = await payload.findOne({
                 collection,
                 depth: 0,
                 draft: false,
-                limit: 1,
                 locale: syncLocale,
-                pagination: false,
+                overrideAccess: true,
                 req,
                 where: {
                   and: [
@@ -241,6 +244,7 @@ export const syncDocAsSearchIndex = async ({
                     id: searchDocID,
                     collection: searchSlug,
                     depth: 0,
+                    overrideAccess: true,
                     req,
                   })
                 } catch (err: unknown) {
@@ -259,6 +263,7 @@ export const syncDocAsSearchIndex = async ({
               },
               depth: 0,
               locale: syncLocale,
+              overrideAccess: true,
               req,
             })
           } catch (err: unknown) {

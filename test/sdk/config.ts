@@ -28,11 +28,22 @@ export default buildConfigWithDefaults({
         upload: { staticDir: path.resolve(dirname, './media') },
         versions: false,
       },
+      {
+        slug: 'text-ids',
+        access: { create: () => true, delete: () => true, read: () => true, update: () => true },
+        fields: [
+          { name: 'id', type: 'text' },
+          { name: 'shortText', type: 'text', maxLength: 5 },
+        ],
+      },
     ],
     globals: [
       {
         slug: 'global',
-        fields: [{ name: 'text', type: 'text' }],
+        fields: [
+          { name: 'text', type: 'text' },
+          { name: 'shortText', type: 'text', maxLength: 5 },
+        ],
         versions: true,
       },
     ],
@@ -52,6 +63,7 @@ export default buildConfigWithDefaults({
         email: devUser.email,
         password: devUser.password,
       },
+      overrideAccess: true,
     })
   },
 })

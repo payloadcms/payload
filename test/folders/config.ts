@@ -40,7 +40,6 @@ export default buildConfigWithDefaults({
             },
           },
           collectionSpecific: { fieldName: 'folderType' },
-          joinField: { name: 'documentsAndFolders' },
           parentFieldName: 'folder',
         },
         versions: false,
@@ -72,6 +71,7 @@ export default buildConfigWithDefaults({
         email: devUser.email,
         password: devUser.password,
       },
+      overrideAccess: true,
     })
     await seed(payload)
   },

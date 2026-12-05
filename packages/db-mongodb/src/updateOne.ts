@@ -45,6 +45,8 @@ export const updateOne: UpdateOne = async function updateOne(
   const $addToSet: Record<string, { $each: any[] } | any> = {}
   const $pull: Record<string, { $in: any[] } | any> = {}
 
+  const updatedAtWasProvided = typeof data.updatedAt !== 'undefined'
+
   transform({
     $addToSet,
     $inc,
@@ -70,8 +72,45 @@ export const updateOne: UpdateOne = async function updateOne(
   if (Object.keys($pull).length) {
     updateOps.$pull = $pull
   }
+
+  // Mongoose timestamps are disabled below, so an upsert that inserts would get no createdAt.
+  // $setOnInsert only applies on insert, so a matched document keeps its createdAt.
+  if (collectionConfig.timestamps !== false && optionsArgs.upsert) {
+    const dataHasCreatedAt =
+      typeof data.createdAt !== 'undefined' ||
+      Object.entries(data).some(
+        ([operator, value]) =>
+          operator.startsWith('$') &&
+          typeof value === 'object' &&
+          value !== null &&
+          'createdAt' in value &&
+          (value.createdAt !== undefined || (operator !== '$set' && operator !== '$setOnInsert')),
+      )
+
+    if (!dataHasCreatedAt) {
+      updateOps.$setOnInsert = {
+        createdAt: updatedAtWasProvided ? new Date().toISOString() : data.updatedAt,
+      }
+    }
+  }
   if (Object.keys(updateOps).length) {
-    updateOps.$set = updateData
+    // Raw operators passed in data (e.g. `$inc`, `$unset`) must stay at the top level,
+    // Mongoose drops them when they're nested in `$set`
+    const $set: Record<string, unknown> = {}
+
+    for (const [key, value] of Object.entries(updateData)) {
+      if (key.startsWith('$')) {
+        updateOps[key] =
+          key === '$setOnInsert' ? { ...value, ...updateOps[key] } : { ...updateOps[key], ...value }
+      } else {
+        $set[key] = value
+      }
+    }
+
+    if (Object.keys($set).length) {
+      updateOps.$set = { ...updateOps.$set, ...$set }
+    }
+
     updateData = updateOps
   }
 
@@ -85,12 +124,12 @@ export const updateOne: UpdateOne = async function updateOne(
   const findOptions: QueryOptions = {
     ...baseOptions,
     lean: true,
-    new: true,
     projection: buildProjectionFromSelect({
       adapter: this,
       fields: collectionConfig.flattenedFields,
       select,
     }),
+    returnDocument: 'after',
   }
 
   try {

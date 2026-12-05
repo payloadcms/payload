@@ -26,7 +26,6 @@ import { getSelectMenu } from '../../../../../__helpers/e2e/selectInput.js'
 import { AdminUrlUtil } from '../../../../../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../../../../../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../../../../../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../../../../../__helpers/shared/rest.js'
 import { initPage } from '../../../../../__setup/e2e/initPage.js'
 import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../../../../../playwright.config.js'
 import { lexicalCustomCellSlug, lexicalFieldsSlug, richTextFieldsSlug } from '../../../../slugs.js'
@@ -39,7 +38,6 @@ const dirname = path.resolve(currentFolder, '../../../../')
 const { beforeAll, beforeEach, describe } = test
 
 let payload: PayloadTestSDK<Config>
-let client: RESTClient
 let page: Page
 let context: BrowserContext
 let serverURL: string
@@ -91,12 +89,6 @@ describe('lexicalMain', () => {
     await reInitializeDB({
       serverURL,
     })
-
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: 'rich-text-fields', serverURL })
-    await client.login()
   })
 
   test('should not warn about unsaved changes when navigating to lexical editor with blocks node and then leaving the page without actually changing anything', async () => {
@@ -312,7 +304,7 @@ describe('lexicalMain', () => {
     await expect(richTextField).toBeVisible()
     await richTextField.click() // Use click, because focus does not work
     await page.keyboard.type('some text')
-    const spanInEditor = richTextField.locator('span').first()
+    const spanInEditor = richTextField.locator('[data-lexical-text="true"]').first()
     await expect(spanInEditor).toHaveText('some text')
     await saveDocAndAssert(page)
     await page.locator('#clear-lexical-lexicalSimple').click()
@@ -327,7 +319,7 @@ describe('lexicalMain', () => {
     await expect(richTextField).toBeVisible()
     await richTextField.click() // Use click, because focus does not work
     await page.keyboard.type('some text')
-    const spanInEditor = richTextField.locator('span').first()
+    const spanInEditor = richTextField.locator('[data-lexical-text="true"]').first()
     await expect(spanInEditor).toHaveText('some text')
     await saveDocAndAssert(page)
     await page.locator('#clear-lexical-lexicalSimple').click()
@@ -523,7 +515,7 @@ describe('lexicalMain', () => {
     await expect(richTextField.locator('.LexicalEditorTheme__block')).toHaveCount(10)
     await expect(page.locator('.shimmer-effect')).toHaveCount(0)
 
-    const lastParagraph = richTextField.locator('p').last()
+    const lastParagraph = richTextField.locator('.ContentEditable__root > p').last()
     await lastParagraph.scrollIntoViewIfNeeded()
     await expect(lastParagraph).toBeVisible()
 
@@ -602,7 +594,7 @@ describe('lexicalMain', () => {
     await expect(richTextField.locator('.LexicalEditorTheme__block')).toHaveCount(10)
     await expect(page.locator('.shimmer-effect')).toHaveCount(0)
 
-    const lastParagraph = richTextField.locator('p').last()
+    const lastParagraph = richTextField.locator('.ContentEditable__root > p').last()
     await lastParagraph.scrollIntoViewIfNeeded()
     await expect(lastParagraph).toBeVisible()
 
@@ -709,7 +701,7 @@ describe('lexicalMain', () => {
       await navigateToLexicalFields(true, 'lexical-relationship-fields')
       const richTextField = page.locator('.rich-text-lexical').nth(0)
 
-      const lastParagraph = richTextField.locator('p').last()
+      const lastParagraph = richTextField.locator('.ContentEditable__root > p').last()
       await lastParagraph.scrollIntoViewIfNeeded()
       await expect(lastParagraph).toBeVisible()
 
@@ -735,7 +727,7 @@ describe('lexicalMain', () => {
       await navigateToLexicalFields(true, 'lexical-relationship-fields')
       const richTextField = page.locator('.rich-text-lexical').nth(0)
 
-      const lastParagraph = richTextField.locator('p').last()
+      const lastParagraph = richTextField.locator('.ContentEditable__root > p').last()
       await lastParagraph.scrollIntoViewIfNeeded()
       await expect(lastParagraph).toBeVisible()
 
@@ -1046,7 +1038,7 @@ describe('lexicalMain', () => {
     await expect(linkDrawer).toBeVisible()
     await wait(500)
 
-    const urlInput = linkDrawer.locator('#field-url').first()
+    const urlInput = linkDrawer.locator('input[name="url"]').first()
     // Click on the input to focus it
     await urlInput.click()
     // should be https:// value
@@ -1281,7 +1273,7 @@ describe('lexicalMain', () => {
     const linkDrawer = page.locator('dialog[id^=drawer_1_lexical-rich-text-link-]').first() // IDs starting with drawer_1_lexical-rich-text-link- (there's some other symbol after the underscore)
     await expect(linkDrawer).toBeVisible()
 
-    const urlInput = linkDrawer.locator('#field-url').first()
+    const urlInput = linkDrawer.locator('input[name="url"]').first()
 
     await expect(urlInput).toBeVisible()
   })
@@ -1306,7 +1298,7 @@ describe('lexicalMain', () => {
     const linkDrawer = page.locator('dialog[id^=drawer_1_lexical-rich-text-link-]').first()
     await expect(linkDrawer).toBeVisible()
 
-    const blockTextInput = linkDrawer.locator('#field-blocks__0__text').first()
+    const blockTextInput = linkDrawer.locator('input[name="blocks.0.text"]').first()
 
     await expect(blockTextInput).toBeVisible()
     await expect(blockTextInput).toBeEditable()
@@ -1462,7 +1454,7 @@ describe('lexicalMain', () => {
     await page.getByLabel('Title*').click()
     const docTitle = 'Indent and Text-align'
     await page.getByLabel('Title*').fill(docTitle)
-    await page.getByRole('paragraph').nth(1).click()
+    await page.locator('[data-field-path="lexicalCustomFields"] [contenteditable="true"]').click()
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     const pastedHTML = `<p style='text-align: center;'>paragraph centered</p><h1 style='text-align: right;'>Heading right</h1><p>paragraph without indent</p><p style='padding-inline-start: 40px;'>paragraph indent 1</p><h2 style='padding-inline-start: 80px;'>heading indent 2</h2><blockquote style='padding-inline-start: 120px;'>quote indent 3</blockquote>`
     await page.evaluate(
@@ -1568,7 +1560,7 @@ describe('lexicalMain', () => {
     await richTextField.locator('.slash-menu-popup button').getByText('My Block').click()
 
     await expect(richTextField.locator('.LexicalEditorTheme__block')).toHaveCount(1)
-    await richTextField.locator('#field-someTextRequired').first().fill('test')
+    await richTextField.locator('input[name="someTextRequired"]').first().fill('test')
 
     await saveDocAndAssert(page)
 
@@ -1747,14 +1739,16 @@ describe('lexicalMain', () => {
       .first()
     await uploadNode.click()
     await expectInsideSelectedDecorator(uploadNode)
+    await page.keyboard.press('Backspace')
+    await expect(uploadNode).toBeHidden()
 
     const textNode = page.getByText('Upload Node:', { exact: true })
     await textNode.click()
     await expect(decoratorLocator).toBeHidden()
 
-    const closeTagInMultiSelect = page
-      .getByRole('button', { name: 'payload.jpg Edit payload.jpg' })
-      .getByLabel('Remove')
+    const closeTagInMultiSelect = page.getByRole('button', {
+      name: /^Remove payload\.jpg/,
+    })
     await closeTagInMultiSelect.click()
     await expect(decoratorLocator).toBeHidden()
 
@@ -1771,13 +1765,10 @@ describe('lexicalMain', () => {
 
     const labelInsideCollapsableBody2 = page.getByText('Text2')
     await labelInsideCollapsableBody2.click()
-    await expectInsideSelectedDecorator(labelInsideCollapsableBody2)
+    await expect(page.getByRole('textbox', { name: 'Text2', exact: true })).toBeFocused()
+    await expect(decoratorLocator).toBeHidden()
 
-    // TEST DELETE!
-    await page.keyboard.press('Backspace')
-    await expect(labelInsideCollapsableBody2).toBeHidden()
-
-    const monacoLabel = page.locator('label').getByText('Code')
+    const monacoLabel = page.locator('.field-label').getByText('Code', { exact: true })
     await monacoLabel.click()
     await expectInsideSelectedDecorator(monacoLabel)
 
@@ -1859,6 +1850,11 @@ describe('lexicalMain', () => {
     await page.keyboard.press('ArrowUp')
     await selectedNthDecorator(0)
     await page.keyboard.press('ArrowUp')
+    await expect(selectedDecorator).toBeHidden()
+    await expect
+      .poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.textContent))
+      .toBe('Upload Node:')
+    await page.keyboard.press('ArrowDown')
     await selectedNthDecorator(0)
 
     // TODO: It would be nice to add tests with lists and nested lists
@@ -1891,6 +1887,7 @@ describe('lexicalMain', () => {
         },
         title: 'Test Custom Cell',
       },
+      overrideAccess: true,
     })
 
     const url = new AdminUrlUtil(serverURL, lexicalCustomCellSlug)

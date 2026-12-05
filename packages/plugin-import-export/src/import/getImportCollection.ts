@@ -44,6 +44,8 @@ export const getImportCollection = ({
           collectionSlugs,
         },
       },
+      // Files here are data, not media, so a table suits them better than a grid of thumbnails.
+      defaultDocumentLayout: 'table',
       disableCopyToLocale: true,
       group: false,
       useAsTitle: 'filename',
@@ -155,6 +157,7 @@ export const getImportCollection = ({
           mimetype: fileMimetype,
         },
         format: fileMimetype === 'text/csv' ? 'csv' : 'json',
+        importDoc: doc,
         importMode: doc.importMode || 'create',
         matchField: doc.matchField,
         maxLimit,
@@ -354,6 +357,7 @@ export const getImportCollection = ({
 
       await req.payload.jobs.queue({
         input,
+        overrideAccess: true,
         task: 'createCollectionImport',
       })
     } catch (err) {

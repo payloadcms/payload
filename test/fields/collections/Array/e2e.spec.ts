@@ -19,7 +19,6 @@ import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { assertToastErrors } from '../../../__helpers/shared/assertToastErrors.js'
 import { reInitializeDB } from '../../../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../../../__helpers/shared/rest.js'
 import { ensureCompilationIsDone } from '../../../__setup/e2e/ensureCompilationIsDone.js'
 import { initPage } from '../../../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
@@ -31,7 +30,6 @@ const dirname = path.resolve(currentFolder, '../../')
 const { beforeAll, beforeEach, describe } = test
 
 let payload: PayloadTestSDK<Config>
-let client: RESTClient
 let page: Page
 let serverURL: string
 // If we want to make this run in parallel: test.describe.configure({ mode: 'parallel' })
@@ -50,12 +48,6 @@ describe('Array', () => {
     await reInitializeDB({
       serverURL,
     })
-
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: 'users', serverURL })
-    await client.login()
 
     await ensureCompilationIsDone({ page, serverURL })
   })
@@ -336,6 +328,7 @@ describe('Array', () => {
         ],
         title: 'for test 1',
       },
+      overrideAccess: true,
     })
 
     await payload.create({
@@ -348,6 +341,7 @@ describe('Array', () => {
         ],
         title: 'for test 2',
       },
+      overrideAccess: true,
     })
 
     await payload.create({
@@ -366,6 +360,7 @@ describe('Array', () => {
         ],
         title: 'for test 3',
       },
+      overrideAccess: true,
     })
 
     const bulkText = 'Bulk update text'
@@ -485,7 +480,7 @@ describe('Array', () => {
       )
       await arrayFieldPopupBtn.click()
       const disabledCopyBtn = page.locator(
-        '.popup__content div.popup-button-list__disabled:has-text("Copy Field")',
+        '.popup__content button.popup-button-list__disabled:has-text("Copy Field")',
       )
       await expect(disabledCopyBtn).toBeVisible()
     })
@@ -502,7 +497,7 @@ describe('Array', () => {
       await expect(popupBtn).toBeVisible()
       await popupBtn.click()
       const disabledPasteBtn = page.locator(
-        '.popup__content div.popup-button-list__disabled:has-text("Paste Field")',
+        '.popup__content button.popup-button-list__disabled:has-text("Paste Field")',
       )
       await expect(disabledPasteBtn).toBeVisible()
     })
@@ -519,21 +514,21 @@ describe('Array', () => {
       await expect(popupBtn).toBeVisible()
       await popupBtn.click()
       const disabledPasteBtn = page.locator(
-        '.popup__content div.popup-button-list__disabled:has-text("Paste Field")',
+        '.popup__content button.popup-button-list__disabled:has-text("Paste Field")',
       )
       await expect(disabledPasteBtn).toBeVisible()
     })
 
     test('should disable paste when the clipboard is empty', async () => {
       await page.goto(url.create)
-      await page.evaluate(() => localStorage.removeItem('_payloadClipboard'))
+      await page.localStorage.removeItem('_payloadClipboard')
 
       const fieldPopupBtn = page
         .locator('#field-items .popup.clipboard-action__popup button.popup-button')
         .first()
       await fieldPopupBtn.click()
       await expect(
-        page.locator('.popup__content div.popup-button-list__disabled:has-text("Paste Field")'),
+        page.locator('.popup__content button.popup-button-list__disabled:has-text("Paste Field")'),
       ).toBeVisible()
       await page.keyboard.press('Escape')
 
@@ -542,23 +537,23 @@ describe('Array', () => {
         .first()
       await rowPopupBtn.click()
       await expect(
-        page.locator('.popup__content div.popup-button-list__disabled:has-text("Replace Row")'),
+        page.locator('.popup__content button.popup-button-list__disabled:has-text("Replace Row")'),
       ).toBeVisible()
       await expect(
-        page.locator('.popup__content div.popup-button-list__disabled:has-text("Paste Below")'),
+        page.locator('.popup__content button.popup-button-list__disabled:has-text("Paste Below")'),
       ).toBeVisible()
     })
 
     test('should enable paste after copying a compatible field', async () => {
       await page.goto(url.create)
-      await page.evaluate(() => localStorage.removeItem('_payloadClipboard'))
+      await page.localStorage.removeItem('_payloadClipboard')
 
       const fieldPopupBtn = page
         .locator('#field-items .popup.clipboard-action__popup button.popup-button')
         .first()
       await fieldPopupBtn.click()
       await expect(
-        page.locator('.popup__content div.popup-button-list__disabled:has-text("Paste Field")'),
+        page.locator('.popup__content button.popup-button-list__disabled:has-text("Paste Field")'),
       ).toBeVisible()
       await page.keyboard.press('Escape')
 
@@ -837,7 +832,7 @@ describe('Array', () => {
 
     test('should disable paste on a nested array row when the clipboard is empty', async () => {
       await page.goto(url.create)
-      await page.evaluate(() => localStorage.removeItem('_payloadClipboard'))
+      await page.localStorage.removeItem('_payloadClipboard')
 
       await addArrayRow(page, { fieldName: 'items__0__subArray' })
 
@@ -846,7 +841,7 @@ describe('Array', () => {
         .first()
       await rowPopupBtn.click()
       await expect(
-        page.locator('.popup__content div.popup-button-list__disabled:has-text("Replace Row")'),
+        page.locator('.popup__content button.popup-button-list__disabled:has-text("Replace Row")'),
       ).toBeVisible()
     })
 

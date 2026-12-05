@@ -22,7 +22,7 @@
  *  - specify locales to show
  */
 
-import type { BrowserContext, Dialog, Page } from '@playwright/test'
+import type { BrowserContext, Dialog, Locator, Page } from '@playwright/test'
 import type { TypeWithID } from 'payload'
 
 import { expect, test } from '@playwright/test'
@@ -65,6 +65,8 @@ import {
   autosaveWithDraftButtonGlobal,
   autosaveWithDraftButtonSlug,
   autosaveWithDraftValidateSlug,
+  autosaveWithoutLocalizationGlobalSlug,
+  autosaveWithVirtualSlug,
   customIDSlug,
   diffCollectionSlug,
   disablePublishGlobalSlug,
@@ -81,6 +83,7 @@ import {
   localizedCollectionSlug,
   localizedGlobalSlug,
   postCollectionSlug,
+  restoreAccessCollectionSlug,
   simpleDraftGlobalSlug,
   textCollectionSlug,
   versionCollectionSlug,
@@ -104,6 +107,7 @@ describe('Versions', () => {
   let autosaveURL: AdminUrlUtil
   let autosaveWithDraftButtonURL: AdminUrlUtil
   let autosaveWithDraftValidateURL: AdminUrlUtil
+  let autosaveWithVirtualURL: AdminUrlUtil
   let draftWithValidateURL: AdminUrlUtil
   let draftWithChangeHookURL: AdminUrlUtil
   let disablePublishURL: AdminUrlUtil
@@ -140,12 +144,293 @@ describe('Versions', () => {
     await ensureCompilationIsDone({ page, serverURL })
   })
 
+  describe('Restore historical content', () => {
+    for (const entity of ['collection'] as Array<'collection' | 'global'>) {
+      for (const historicalStatus of ['draft', 'published', 'mixed'] as const) {
+        test(`should restore a historical ${historicalStatus} localized ${entity} as drafts without changing live content`, async () => {
+          const field = entity === 'collection' ? 'text' : 'title'
+          const slug = entity === 'collection' ? localizedCollectionSlug : localizedGlobalSlug
+          const enStatus = historicalStatus === 'published' ? 'published' : 'draft'
+          let id: number | string = ''
+
+          if (entity === 'collection') {
+            const doc = await payload.create({
+              collection: localizedCollectionSlug,
+              data: { _status: enStatus, text: 'Historical en' },
+              draft: enStatus === 'draft',
+              locale: 'en',
+              overrideAccess: true,
+            })
+
+            id = doc.id
+          } else {
+            await updateLocalizedContent({
+              apiURL: formatAdminURL({
+                apiRoute: '/api',
+                path: `/globals/${localizedGlobalSlug}`,
+                serverURL,
+              }),
+              entity,
+              page,
+              data: { _status: enStatus, title: 'Historical en' },
+              draft: enStatus === 'draft',
+              locale: 'en',
+            })
+          }
+
+          const entityPath: `/${string}` =
+            entity === 'collection' ? `/${slug}/${id}` : `/globals/${slug}`
+          const apiURL = formatAdminURL({ apiRoute: '/api', path: entityPath, serverURL })
+          const editorURL = formatAdminURL({
+            adminRoute: '/admin',
+            path: entity === 'collection' ? `/collections/${slug}/${id}` : `/globals/${slug}`,
+            serverURL,
+          })
+
+          for (const locale of ['de', 'es'] as const) {
+            const status = historicalStatus === 'draft' ? 'draft' : 'published'
+
+            await updateLocalizedContent({
+              apiURL,
+              data: { _status: status, [field]: `Historical ${locale}` },
+              draft: status === 'draft',
+              entity,
+              locale,
+              page,
+            })
+          }
+
+          const versionsURL = formatAdminURL({
+            apiRoute: '/api',
+            path: entity === 'collection' ? `/${slug}/versions` : `/globals/${slug}/versions`,
+            serverURL,
+          })
+          const versionsResponse = await page.request.get(versionsURL, {
+            params: {
+              limit: 1,
+              locale: 'all',
+              sort: '-updatedAt',
+              ...(entity === 'collection' ? { 'where[parent][equals]': String(id) } : {}),
+            },
+          })
+
+          await expect(versionsResponse).toBeOK()
+
+          const { docs } = await versionsResponse.json()
+          const version = docs[0]
+
+          expect(version.version._status).toEqual({
+            de: historicalStatus === 'draft' ? 'draft' : 'published',
+            en: enStatus,
+            es: historicalStatus === 'draft' ? 'draft' : 'published',
+          })
+
+          for (const locale of ['en', 'de', 'es'] as const) {
+            await updateLocalizedContent({
+              apiURL,
+              data: { _status: 'published', [field]: `Current ${locale}` },
+              entity,
+              locale,
+              page,
+            })
+          }
+
+          await updateLocalizedContent({
+            apiURL,
+            data: { _status: 'draft' },
+            entity,
+            locale: 'es',
+            page,
+          })
+
+          const publishedResponse = await page.request.get(apiURL, {
+            params: { draft: false, locale: 'all' },
+          })
+
+          await expect(publishedResponse).toBeOK()
+
+          const publishedBefore = await publishedResponse.json()
+
+          expect(publishedBefore._status).toEqual({ de: 'published', en: 'published', es: 'draft' })
+
+          await page.goto(`${editorURL}/versions/${version.id}`)
+
+          const restore = page.getByRole('button', { name: 'Restore as draft', exact: true })
+
+          await expect(restore).toBeVisible()
+          await expect(page.locator('.restore-version button')).toHaveCount(1)
+          await restore.click()
+
+          const dialog = page.getByRole('dialog', { name: 'Restore as draft', exact: true })
+
+          await expect(dialog).toContainText('across all locales')
+          await expect(dialog).toContainText('Published content will remain unchanged')
+          await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
+          await page.waitForURL(editorURL)
+          await expect(page.locator(`#field-${field}`)).toHaveValue('Historical en')
+
+          const restoredResponse = await page.request.get(apiURL, {
+            params: { draft: true, locale: 'all' },
+          })
+
+          await expect(restoredResponse).toBeOK()
+
+          const restoredDraft = await restoredResponse.json()
+          const liveResponse = await page.request.get(apiURL, {
+            params: { draft: false, locale: 'all' },
+          })
+
+          await expect(liveResponse).toBeOK()
+          expect(restoredDraft[field]).toEqual({
+            de: 'Historical de',
+            en: 'Historical en',
+            es: 'Historical es',
+          })
+          expect(restoredDraft._status).toEqual({ de: 'draft', en: 'draft', es: 'draft' })
+          expect(await liveResponse.json()).toEqual(publishedBefore)
+
+          if (historicalStatus === 'published') {
+            await waitForFormReady(page)
+            await saveDocAndAssert(page)
+
+            const publishedLocaleResponse = await page.request.get(apiURL, {
+              params: { draft: false, locale: 'en' },
+            })
+            const publishedLocale = await publishedLocaleResponse.json()
+
+            expect(publishedLocale[field]).toBe('Historical en')
+            expect(publishedLocale._status).toBe('published')
+          }
+        })
+      }
+    }
+
+    test('should restore a historical published scalar collection as a draft', async () => {
+      const doc = await payload.create({
+        collection: restoreAccessCollectionSlug,
+        data: { _status: 'published', title: 'Historical' },
+        overrideAccess: true,
+      })
+      const { docs } = await payload.findVersions({
+        collection: restoreAccessCollectionSlug,
+        limit: 1,
+        sort: '-updatedAt',
+        overrideAccess: true,
+        where: { parent: { equals: doc.id } },
+      })
+
+      await payload.update({
+        id: doc.id,
+        collection: restoreAccessCollectionSlug,
+        data: { _status: 'published', title: 'Current' },
+        overrideAccess: true,
+      })
+
+      const editorURL = `${serverURL}/admin/collections/${restoreAccessCollectionSlug}/${doc.id}`
+
+      await page.goto(`${editorURL}/versions/${docs[0]!.id}`)
+      await page.getByRole('button', { name: 'Restore as draft', exact: true }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
+      await page.waitForURL(editorURL)
+      await expect(page.locator('#field-title')).toHaveValue('Historical')
+
+      const live = await page.request.get(
+        `${serverURL}/api/${restoreAccessCollectionSlug}/${doc.id}`,
+      )
+      const published = await live.json()
+
+      expect(published.title).toBe('Current')
+      expect(published._status).toBe('published')
+    })
+
+    for (const historicalStatus of ['draft', 'published'] as const) {
+      test(`should restore a historical ${historicalStatus} scalar global as a draft`, async () => {
+        const apiURL = `${serverURL}/api/globals/${simpleDraftGlobalSlug}`
+        const editorURL = `${serverURL}/admin/globals/${simpleDraftGlobalSlug}`
+
+        await updateLocalizedContent({
+          apiURL,
+          data: { _status: historicalStatus, title: 'Historical' },
+          draft: historicalStatus === 'draft',
+          entity: 'global',
+          locale: 'en',
+          page,
+        })
+
+        const versionsResponse = await page.request.get(`${apiURL}/versions`, {
+          params: { limit: 1, sort: '-updatedAt' },
+        })
+        const { docs } = await versionsResponse.json()
+
+        await updateLocalizedContent({
+          apiURL,
+          data: { _status: 'published', title: 'Current' },
+          entity: 'global',
+          locale: 'en',
+          page,
+        })
+
+        await page.goto(`${editorURL}/versions/${docs[0].id}`)
+        await page.getByRole('button', { name: 'Restore as draft', exact: true }).click()
+
+        const dialog = page.getByRole('dialog', { name: 'Restore as draft', exact: true })
+
+        await expect(dialog).not.toContainText('across all locales')
+        await expect(dialog).toContainText('Published content will remain unchanged')
+        await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
+        await page.waitForURL(editorURL)
+        await expect(page.locator('#field-title')).toHaveValue('Historical')
+
+        const live = await page.request.get(apiURL)
+        const published = await live.json()
+
+        expect(published.title).toBe('Current')
+        expect(published._status).toBe('published')
+      })
+    }
+
+    test('should directly restore a version when drafts are disabled', async () => {
+      const doc = await payload.create({
+        collection: customIDSlug,
+        data: { id: 'restore-without-drafts', title: 'Historical' },
+        overrideAccess: true,
+      })
+      const { docs } = await payload.findVersions({
+        collection: customIDSlug,
+        limit: 1,
+        sort: '-updatedAt',
+        overrideAccess: true,
+        where: { parent: { equals: doc.id } },
+      })
+
+      await payload.update({
+        id: doc.id,
+        collection: customIDSlug,
+        data: { title: 'Current' },
+        overrideAccess: true,
+      })
+
+      const editorURL = `${serverURL}/admin/collections/${customIDSlug}/${doc.id}`
+
+      await page.goto(`${editorURL}/versions/${docs[0]!.id}`)
+      await page.getByRole('button', { name: 'Restore this version', exact: true }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
+      await page.waitForURL(editorURL)
+      await expect(page.locator('#field-title')).toHaveValue('Historical')
+
+      const response = await page.request.get(`${serverURL}/api/${customIDSlug}/${doc.id}`)
+
+      expect((await response.json()).title).toBe('Historical')
+    })
+  })
+
   describe('draft collections', () => {
     beforeAll(() => {
       url = new AdminUrlUtil(serverURL, draftCollectionSlug)
       autosaveURL = new AdminUrlUtil(serverURL, autosaveCollectionSlug)
       autosaveWithDraftButtonURL = new AdminUrlUtil(serverURL, autosaveWithDraftButtonSlug)
       autosaveWithDraftValidateURL = new AdminUrlUtil(serverURL, autosaveWithDraftValidateSlug)
+      autosaveWithVirtualURL = new AdminUrlUtil(serverURL, autosaveWithVirtualSlug)
       disablePublishURL = new AdminUrlUtil(serverURL, disablePublishSlug)
       customIDURL = new AdminUrlUtil(serverURL, customIDSlug)
       postURL = new AdminUrlUtil(serverURL, postCollectionSlug)
@@ -163,6 +448,7 @@ describe('Versions', () => {
           description: 'This is published',
           title: 'Published Document',
         },
+        overrideAccess: true,
       })
 
       // Navigate to the document
@@ -250,8 +536,9 @@ describe('Versions', () => {
         '.relationship-add-new__add-button.doc-drawer__toggler',
       )
       await addNewButton.click()
-      const titleField = page.locator('#field-title')
-      const descriptionField = page.locator('#field-description')
+      const drawer = page.locator('.doc-drawer')
+      const titleField = drawer.getByRole('textbox', { name: /^Title\b/ })
+      const descriptionField = drawer.getByRole('textbox', { name: /^Description\b/ })
       await titleField.fill('test')
       await descriptionField.fill('test')
 
@@ -279,6 +566,53 @@ describe('Versions', () => {
       await expect(page.locator('.app-header .collection-versions-button')).toHaveCount(1)
     })
 
+    test('should restore a draft without changing the published document', async () => {
+      const doc = await payload.create({
+        collection: restoreAccessCollectionSlug,
+        data: { _status: 'draft', title: 'Historical' },
+        draft: true,
+        overrideAccess: true,
+      })
+      const { docs } = await payload.findVersions({
+        collection: restoreAccessCollectionSlug,
+        limit: 1,
+        overrideAccess: true,
+        sort: '-updatedAt',
+        where: { parent: { equals: doc.id } },
+      })
+
+      await payload.update({
+        id: doc.id,
+        collection: restoreAccessCollectionSlug,
+        data: { _status: 'published', title: 'Current' },
+        overrideAccess: true,
+      })
+
+      const restoreURL = new AdminUrlUtil(serverURL, restoreAccessCollectionSlug)
+      const editorURL = restoreURL.edit(doc.id)
+      const apiURL = formatAdminURL({
+        apiRoute: '/api',
+        path: `/${restoreAccessCollectionSlug}/${doc.id}`,
+        serverURL,
+      })
+
+      await page.goto(restoreURL.version(doc.id, docs[0]!.id))
+      await page.getByRole('button', { name: 'Restore as draft', exact: true }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
+      await page.waitForURL(editorURL)
+      await expect(page.locator('#field-title')).toHaveValue('Historical')
+
+      const draftResponse = await page.request.get(apiURL, { params: { draft: true } })
+
+      await expect(draftResponse).toBeOK()
+      expect(await draftResponse.json()).toMatchObject({ _status: 'draft', title: 'Historical' })
+
+      const liveResponse = await page.request.get(apiURL, { params: { draft: false } })
+
+      await expect(liveResponse).toBeOK()
+      expect(await liveResponse.json()).toMatchObject({ _status: 'published', title: 'Current' })
+    })
+
     test('should restore version with correct data', async () => {
       await page.goto(url.create)
       await waitForFormReady(page)
@@ -293,7 +627,7 @@ describe('Versions', () => {
       const versionID = await row2.locator('.cell-id').textContent()
       await page.goto(`${savedDocURL}/versions/${versionID}`)
       await expect(page.locator('.render-field-diffs').first()).toBeVisible()
-      await page.locator('.restore-version__restore-as-draft-button').click()
+      await page.getByRole('button', { name: 'Restore as draft', exact: true }).click()
       await page.locator('button:has-text("Confirm")').click()
       await page.waitForURL(savedDocURL)
       await expect(page.locator('#field-title')).toHaveValue('v1')
@@ -316,8 +650,7 @@ describe('Versions', () => {
       const versionID = await row2.locator('.cell-id').textContent()
       await page.goto(`${savedDocURL}/versions/${versionID}`)
       await expect(page.locator('.render-field-diffs').first()).toBeVisible()
-      await page.locator('.restore-version .popup__trigger-wrap button').click()
-      await page.getByRole('button', { name: 'Restore as draft' }).click()
+      await page.getByRole('button', { name: 'Restore as draft', exact: true }).click()
       await page.locator('button:has-text("Confirm")').click()
       await page.waitForURL(savedDocURL)
 
@@ -364,6 +697,7 @@ describe('Versions', () => {
           _status: 'draft',
         },
         draft: false,
+        overrideAccess: true,
       })
 
       await page.goto(`${url.edit(publishedDoc.id)}/versions`)
@@ -401,6 +735,7 @@ describe('Versions', () => {
         data: {
           title: 'initial title',
         },
+        overrideAccess: true,
       })
 
       const global = new AdminUrlUtil(serverURL, draftWithMaxGlobalSlug)
@@ -454,6 +789,7 @@ describe('Versions', () => {
           description: 'post description',
           title: 'post title',
         },
+        overrideAccess: true,
       })
 
       await page.goto(postURL.edit(postID))
@@ -479,7 +815,10 @@ describe('Versions', () => {
 
       const drawer = page.locator('[id^=doc-drawer_autosave-posts_1_]')
       await expect(drawer).toBeVisible()
-      await expect(drawer.locator('.id-label')).toBeVisible()
+      await expect(drawer.getByRole('heading', { level: 3 }).getByRole('link')).toHaveAttribute(
+        'href',
+        new RegExp(`/${autosaveCollectionSlug}/[^/]+$`),
+      )
     })
 
     test('collection - autosave - should redirect from create to edit URL after first save', async () => {
@@ -507,6 +846,7 @@ describe('Versions', () => {
           description: 'post description',
           title: 'post title',
         },
+        overrideAccess: true,
       })
 
       const { id: docID } = await payload.create({
@@ -516,6 +856,7 @@ describe('Versions', () => {
           relationship: postID,
           title: 'autosave title',
         },
+        overrideAccess: true,
       })
 
       await page.goto(autosaveURL.edit(docID))
@@ -546,6 +887,145 @@ describe('Versions', () => {
       )
     })
 
+    test('collection - autosave - should not re-autosave when virtual fields change in the response', async () => {
+      // Virtual fields are recomputed by `afterRead` on every autosave response and merged back
+      // into form state. They must not be mistaken for user edits and trigger another autosave.
+      const { id: docID } = await payload.create({
+        collection: autosaveWithVirtualSlug,
+        data: {
+          array: [{ title: 'array title' }],
+          title: 'title',
+        },
+      })
+
+      await page.goto(autosaveWithVirtualURL.edit(docID))
+
+      await expect(page.locator('#field-titleDerived')).toHaveValue('derived:title')
+
+      const autosaveRequestURL = formatAdminURL({
+        apiRoute: '/api',
+        path: `/${autosaveWithVirtualSlug}/${docID}?autosave=true&depth=0&draft=true&fallback-locale=null&locale=en`,
+        serverURL,
+      })
+
+      // The double autosave only surfaces on the second edit, once the virtual value from the
+      // previous response has been merged into form state
+      await assertNetworkRequests(
+        page,
+        autosaveRequestURL,
+        async () => {
+          await page.locator('#field-title').fill('first change')
+        },
+        {
+          allowedNumberOfRequests: 1,
+        },
+      )
+
+      await expect(page.locator('#field-titleDerived')).toHaveValue('derived:first change')
+
+      await assertNetworkRequests(
+        page,
+        autosaveRequestURL,
+        async () => {
+          await page.locator('#field-title').fill('second change')
+        },
+        {
+          allowedNumberOfRequests: 1,
+        },
+      )
+
+      await expect(page.locator('#field-titleDerived')).toHaveValue('derived:second change')
+    })
+
+    test('collection - autosave - should not re-autosave when nested virtual fields change in the response', async () => {
+      const { id: docID } = await payload.create({
+        collection: autosaveWithVirtualSlug,
+        data: {
+          array: [{ title: 'array title' }],
+          title: 'title',
+        },
+      })
+
+      await page.goto(autosaveWithVirtualURL.edit(docID))
+
+      const nestedTitle = page.locator('#field-array__0__title')
+      await expect(nestedTitle).toHaveValue('array title')
+
+      const autosaveRequestURL = formatAdminURL({
+        apiRoute: '/api',
+        path: `/${autosaveWithVirtualSlug}/${docID}?autosave=true&depth=0&draft=true&fallback-locale=null&locale=en`,
+        serverURL,
+      })
+
+      await assertNetworkRequests(
+        page,
+        autosaveRequestURL,
+        async () => {
+          await nestedTitle.fill('first change')
+        },
+        {
+          allowedNumberOfRequests: 1,
+        },
+      )
+
+      await assertNetworkRequests(
+        page,
+        autosaveRequestURL,
+        async () => {
+          await nestedTitle.fill('second change')
+        },
+        {
+          allowedNumberOfRequests: 1,
+        },
+      )
+
+      await expect(page.locator('#field-array__0__titleDerived')).toHaveValue(
+        'derived:second change',
+      )
+    })
+
+    test('collection - autosave - should save edits to writable virtual fields', async () => {
+      const { id: docID } = await payload.create({
+        collection: autosaveWithVirtualSlug,
+        data: {
+          title: 'original title',
+        },
+      })
+
+      await page.goto(autosaveWithVirtualURL.edit(docID))
+
+      await expect(page.locator('#field-titleDerived')).toHaveValue('derived:original title')
+
+      const autosaveRequestURL = formatAdminURL({
+        apiRoute: '/api',
+        path: `/${autosaveWithVirtualSlug}/${docID}?autosave=true&depth=0&draft=true&fallback-locale=null&locale=en`,
+        serverURL,
+      })
+
+      await assertNetworkRequests(
+        page,
+        autosaveRequestURL,
+        async () => {
+          await page.locator('#field-editableTitle').fill('title from virtual input')
+        },
+        {
+          allowedNumberOfRequests: 1,
+        },
+      )
+
+      await expect(page.locator('#field-title')).toHaveValue('title from virtual input')
+
+      const { docs } = await payload.find({
+        collection: autosaveWithVirtualSlug,
+        draft: true,
+        where: {
+          id: { equals: docID },
+        },
+      })
+
+      expect(docs[0]?.title).toBe('title from virtual input')
+    })
+
     test('collection - should show "save as draft" button when showSaveDraftButton is true', async () => {
       await page.goto(autosaveWithDraftButtonURL.create)
       await expect(page.locator('#action-save-draft')).toBeVisible()
@@ -561,6 +1041,7 @@ describe('Versions', () => {
       const { totalDocs: initialDocsCount } = await payload.find({
         collection: autosaveCollectionSlug,
         draft: true,
+        overrideAccess: true,
       })
 
       await page.goto(autosaveURL.create)
@@ -571,6 +1052,7 @@ describe('Versions', () => {
       const { totalDocs: updatedDocsCount } = await payload.find({
         collection: autosaveCollectionSlug,
         draft: true,
+        overrideAccess: true,
       })
 
       await expect(() => {
@@ -589,6 +1071,7 @@ describe('Versions', () => {
       const { totalDocs: latestDocsCount } = await payload.find({
         collection: autosaveCollectionSlug,
         draft: true,
+        overrideAccess: true,
       })
 
       await expect(() => {
@@ -694,7 +1177,10 @@ describe('Versions', () => {
       await expect
         .poll(
           async () =>
-            await page.locator('.doc-tab[aria-label="Versions"] .pill-version-count').textContent(),
+            await page
+              .getByRole('link', { name: /^Versions\b/ })
+              .locator('.pill-version-count')
+              .textContent(),
           { timeout: POLL_TOPASS_TIMEOUT },
         )
         .toEqual('2')
@@ -778,6 +1264,7 @@ describe('Versions', () => {
           _status: 'draft',
           title: 'draft title',
         },
+        overrideAccess: true,
       })
 
       await page.goto(disablePublishURL.edit(String(draftDoc.id)))
@@ -816,6 +1303,7 @@ describe('Versions', () => {
           _status: 'published',
           title: 'title',
         },
+        overrideAccess: true,
       })
       await page.goto(errorOnUnpublishURL.edit(String(publishedDoc.id)))
       await openDocControls(page)
@@ -833,17 +1321,19 @@ describe('Versions', () => {
           _status: 'published',
           title: 'Test Custom Unpublish',
         },
+        overrideAccess: true,
       })
 
       const customUnpublishURL = new AdminUrlUtil(serverURL, draftWithCustomUnpublishSlug)
       await page.goto(customUnpublishURL.edit(String(publishedDoc.id)))
 
       await openDocControls(page)
-      await expect(page.getByRole('button', { name: 'Custom Unpublish' })).toBeVisible()
+      await expect(page.getByRole('menuitem', { name: 'Custom Unpublish' })).toBeVisible()
 
       await payload.delete({
         id: publishedDoc.id,
         collection: draftWithCustomUnpublishSlug,
+        overrideAccess: true,
       })
     })
 
@@ -854,6 +1344,7 @@ describe('Versions', () => {
           description: 'This collection has drafts disabled',
           title: 'No Drafts Doc',
         },
+        overrideAccess: true,
       })
 
       await page.goto(versionURL.edit(String(doc.id)))
@@ -864,6 +1355,7 @@ describe('Versions', () => {
       await payload.delete({
         id: doc.id,
         collection: versionCollectionSlug,
+        overrideAccess: true,
       })
     })
 
@@ -875,6 +1367,7 @@ describe('Versions', () => {
           description: 'description',
           title: 'unpublish version count test',
         },
+        overrideAccess: true,
       })
 
       await page.goto(url.edit(publishedDoc.id))
@@ -893,6 +1386,7 @@ describe('Versions', () => {
       await payload.delete({
         id: publishedDoc.id,
         collection: draftCollectionSlug,
+        overrideAccess: true,
       })
     })
 
@@ -904,6 +1398,7 @@ describe('Versions', () => {
           title: 'some title',
         },
         draft: true,
+        overrideAccess: true,
       })
 
       await page.goto(postURL.create)
@@ -929,6 +1424,7 @@ describe('Versions', () => {
           title: 'some title',
         },
         draft: true,
+        overrideAccess: true,
       })
 
       await page.goto(url.edit(createdDoc.id))
@@ -975,6 +1471,7 @@ describe('Versions', () => {
           title: 'initial title',
         },
         draft: true,
+        overrideAccess: true,
       })
 
       const collection = new AdminUrlUtil(serverURL, draftWithMaxCollectionSlug)
@@ -1154,6 +1651,7 @@ describe('Versions', () => {
           alt: 'Original image',
         },
         filePath: path.resolve(dirname, './image.jpg'),
+        overrideAccess: true,
       })
 
       await page.goto(uploadURL.edit(publishedDoc.id))
@@ -1176,11 +1674,82 @@ describe('Versions', () => {
       await expect(async () => {
         const { docs } = await payload.find({
           collection: draftWithUploadCollectionSlug,
+          overrideAccess: true,
           where: { id: { equals: publishedDoc.id } },
         })
         expect(docs[0]!._status).toStrictEqual('published')
         expect(docs[0]!.filename).toStrictEqual(publishedDoc.filename)
       }).toPass({ timeout: POLL_TOPASS_TIMEOUT })
+    })
+
+    test('should show a cropped image after saving a draft', async () => {
+      const publishedDoc = await payload.create({
+        collection: draftWithUploadCollectionSlug,
+        data: { _status: 'published', alt: 'Original image' },
+        filePath: path.resolve(dirname, './image.jpg'),
+        overrideAccess: true,
+      })
+
+      await page.goto(uploadURL.edit(publishedDoc.id))
+      await waitForFormReady(page)
+      await page.locator('button[aria-label="Edit Image"]').click()
+      await page.locator('input[name="cropWidth"]').fill('800')
+      await page.locator('input[name="cropHeight"]').fill('800')
+      await page.locator('button:has-text("Apply Changes")').click()
+      await saveDocAndAssert(page, '#action-save-draft')
+
+      const { docs: drafts } = await payload.find({
+        collection: draftWithUploadCollectionSlug,
+        draft: true,
+        overrideAccess: true,
+        where: { id: { equals: publishedDoc.id } },
+      })
+      const draft = drafts[0]!
+
+      expect(draft.filename).not.toBe(publishedDoc.filename)
+      expect(draft.url).not.toBe(publishedDoc.original?.url)
+      expect(draft.width).toBe(800)
+      expect(draft.height).toBe(800)
+      await expect(page.locator('.file-preview__info-meta')).toContainText('800 × 800')
+      await expect(page.locator('.file-preview img')).toHaveJSProperty('naturalWidth', 800)
+
+      const { docs: published } = await payload.find({
+        collection: draftWithUploadCollectionSlug,
+        overrideAccess: true,
+        where: { id: { equals: publishedDoc.id } },
+      })
+      expect(published[0]!.filename).toBe(publishedDoc.filename)
+    })
+
+    test('should publish a cropped image', async () => {
+      const publishedDoc = await payload.create({
+        collection: draftWithUploadCollectionSlug,
+        data: { _status: 'published', alt: 'Original image' },
+        filePath: path.resolve(dirname, './image.jpg'),
+        overrideAccess: true,
+      })
+
+      await page.goto(uploadURL.edit(publishedDoc.id))
+      await waitForFormReady(page)
+      await page.locator('button[aria-label="Edit Image"]').click()
+      await page.locator('input[name="cropWidth"]').fill('800')
+      await page.locator('input[name="cropHeight"]').fill('800')
+      await page.locator('button:has-text("Apply Changes")').click()
+      await saveDocAndAssert(page, '#action-save')
+
+      const { docs: published } = await payload.find({
+        collection: draftWithUploadCollectionSlug,
+        overrideAccess: true,
+        where: { id: { equals: publishedDoc.id } },
+      })
+      const cropped = published[0]!
+
+      expect(cropped.filename).not.toBe(publishedDoc.filename)
+      expect(cropped.url).not.toBe(publishedDoc.original?.url)
+      expect(cropped.width).toBe(800)
+      expect(cropped.height).toBe(800)
+      await expect(page.locator('.file-preview__info-meta')).toContainText('800 × 800')
+      await expect(page.locator('.file-preview img')).toHaveJSProperty('naturalWidth', 800)
     })
 
     test('should create a draft version with the new file without altering the published doc', async () => {
@@ -1191,6 +1760,7 @@ describe('Versions', () => {
           alt: 'Original image',
         },
         filePath: path.resolve(dirname, './image.jpg'),
+        overrideAccess: true,
       })
 
       await page.goto(uploadURL.edit(publishedDoc.id))
@@ -1210,6 +1780,7 @@ describe('Versions', () => {
         const { docs: draftDocs } = await payload.find({
           collection: draftWithUploadCollectionSlug,
           draft: true,
+          overrideAccess: true,
           where: { id: { equals: publishedDoc.id } },
         })
         expect(draftDocs[0]!._status).toStrictEqual('draft')
@@ -1217,6 +1788,7 @@ describe('Versions', () => {
 
         const { docs: mainDocs } = await payload.find({
           collection: draftWithUploadCollectionSlug,
+          overrideAccess: true,
           where: { id: { equals: publishedDoc.id } },
         })
         expect(mainDocs[0]!.filename).toStrictEqual(publishedDoc.filename)
@@ -1231,6 +1803,7 @@ describe('Versions', () => {
           alt: 'Original image',
         },
         filePath: path.resolve(dirname, './image.jpg'),
+        overrideAccess: true,
       })
 
       await page.goto(uploadURL.edit(publishedDoc.id))
@@ -1252,12 +1825,14 @@ describe('Versions', () => {
         const { docs: draftDocs } = await payload.find({
           collection: draftWithUploadCollectionSlug,
           draft: true,
+          overrideAccess: true,
           where: { id: { equals: duplicatedDocID } },
         })
         expect(draftDocs[0]!._status).toStrictEqual('draft')
 
         const { docs: mainDocs } = await payload.find({
           collection: draftWithUploadCollectionSlug,
+          overrideAccess: true,
           where: { id: { equals: duplicatedDocID } },
         })
         expect(mainDocs[0]!._status).toStrictEqual('draft')
@@ -1297,6 +1872,7 @@ describe('Versions', () => {
         data: {
           title: 'initial title',
         },
+        overrideAccess: true,
       })
 
       const global = new AdminUrlUtil(serverURL, draftWithMaxGlobalSlug)
@@ -1361,6 +1937,42 @@ describe('Versions', () => {
       await expect(page.locator('#field-title')).toHaveValue('global title')
     })
 
+    test('should show changed status and published actions after autosaving and reloading a global', async () => {
+      await payload.updateGlobal({
+        slug: autosaveWithoutLocalizationGlobalSlug,
+        data: { _status: 'published', title: 'published global' },
+      })
+
+      const url = new AdminUrlUtil(serverURL, autosaveWithoutLocalizationGlobalSlug)
+
+      await page.goto(url.global(autosaveWithoutLocalizationGlobalSlug))
+      await waitForFormReady(page)
+      await expect(page.locator('.doc-controls__status .status__value')).toHaveText('Published')
+
+      const autosaved = page.waitForResponse((response) => {
+        const responseURL = new URL(response.url())
+
+        return (
+          response.request().method() === 'POST' &&
+          responseURL.pathname.endsWith(`/globals/${autosaveWithoutLocalizationGlobalSlug}`) &&
+          responseURL.searchParams.get('autosave') === 'true' &&
+          response.ok()
+        )
+      })
+
+      await page.locator('#field-title').fill('autosaved draft')
+      await autosaved
+      await page.reload()
+
+      await expect(page.locator('#field-title')).toHaveValue('autosaved draft')
+      await expect(page.locator('.doc-controls__status .status__value')).toHaveText('Changed')
+      await expect(
+        page.getByRole('button', { name: 'Revert to published', exact: true }),
+      ).toBeVisible()
+      await openDocControls(page)
+      await expect(page.getByRole('menuitem', { name: 'Unpublish', exact: true })).toBeVisible()
+    })
+
     test('globals — should hide publish button when access control prevents update', async () => {
       const url = new AdminUrlUtil(serverURL, disablePublishGlobalSlug)
       await page.goto(url.global(disablePublishGlobalSlug))
@@ -1387,6 +1999,7 @@ describe('Versions', () => {
       await payload.updateGlobal({
         slug: simpleDraftGlobalSlug,
         data: { _status: 'published', title: 'published global' },
+        overrideAccess: true,
       })
 
       const globalURL = new AdminUrlUtil(serverURL, simpleDraftGlobalSlug)
@@ -1400,6 +2013,7 @@ describe('Versions', () => {
       await payload.updateGlobal({
         slug: simpleDraftGlobalSlug,
         data: { _status: 'published', title: 'published global' },
+        overrideAccess: true,
       })
 
       const globalURL = new AdminUrlUtil(serverURL, simpleDraftGlobalSlug)
@@ -1418,6 +2032,7 @@ describe('Versions', () => {
       await payload.updateGlobal({
         slug: simpleDraftGlobalSlug,
         data: { _status: 'published', title: 'unpublish version count test' },
+        overrideAccess: true,
       })
 
       const globalURL = new AdminUrlUtil(serverURL, simpleDraftGlobalSlug)
@@ -1442,6 +2057,7 @@ describe('Versions', () => {
           _status: 'published',
           title: 'published global',
         },
+        overrideAccess: true,
       })
 
       const url = new AdminUrlUtil(serverURL, disablePublishGlobalSlug)
@@ -1457,12 +2073,14 @@ describe('Versions', () => {
         data: {
           title: 'initial title',
         },
+        overrideAccess: true,
       })
       await payload.updateGlobal({
         slug: draftGlobalSlug,
         data: {
           title: 'initial title 2',
         },
+        overrideAccess: true,
       })
 
       const url = new AdminUrlUtil(serverURL, draftGlobalSlug)
@@ -1586,15 +2204,14 @@ describe('Versions', () => {
 
       await page.locator('.date-time-picker input').click()
 
-      const popper = page.locator('.react-datepicker-popper')
+      const drawer = page.locator('dialog[id^="schedule-publish-"]')
+      const popper = drawer.locator('.react-datepicker-popper')
       await expect(popper).toBeVisible()
 
-      const portalInfo = await popper.evaluate((el) => ({
-        isInsideDrawerScroll: el.closest('.drawer__content-children') !== null,
-        isInsidePortal: el.closest('#date-time-picker-portal') !== null,
-      }))
-      expect(portalInfo.isInsideDrawerScroll).toBe(false)
-      expect(portalInfo.isInsidePortal).toBe(true)
+      const isInsideDrawerScroll = await popper.evaluate(
+        (el) => el.closest('.drawer__content-children') !== null,
+      )
+      expect(isInsideDrawerScroll).toBe(false)
 
       await expect(popper).toBeInViewport()
     })
@@ -1624,6 +2241,7 @@ describe('Versions', () => {
           description: 'new description',
           title: 'new post',
         },
+        overrideAccess: true,
       })
 
       await localPage.goto(
@@ -1662,6 +2280,7 @@ describe('Versions', () => {
         docs: [createdJob],
       } = await payload.find({
         collection: 'payload-jobs',
+        overrideAccess: true,
         where: {
           'input.doc.value': {
             equals: String(post.id),
@@ -1710,7 +2329,7 @@ describe('Versions', () => {
       url = new AdminUrlUtil(serverURL, localizedCollectionSlug)
     })
 
-    test('should show publish individual locale dropdown', async () => {
+    test('should show publish all locales dropdown', async () => {
       await page.goto(url.create)
       const publishOptions = page.locator('.doc-controls__controls .popup')
 
@@ -1719,12 +2338,9 @@ describe('Versions', () => {
 
     test('should show option to publish current locale', async () => {
       await page.goto(url.create)
-      const publishOptions = page.locator('.doc-controls__controls .popup')
-      await publishOptions.click()
+      const publishButton = page.locator('#action-save')
 
-      const publishLocaleContent = page.locator('.popup__content')
-
-      await expect(publishLocaleContent).toContainText('English')
+      await expect(publishButton).toContainText('English')
     })
 
     test('should publish specific locale', async () => {
@@ -1744,12 +2360,9 @@ describe('Versions', () => {
       await changeLocale(page, 'en')
       await textField.fill('english published')
 
-      const publishOptions = page.locator('#action-save-popup')
-      await publishOptions.click()
-
-      const publishLocaleButton = page.locator('#publish-locale')
-      await expect(publishLocaleButton).toContainText('English')
-      await publishLocaleButton.click()
+      const publishButton = page.locator('#action-save')
+      await expect(publishButton).toContainText('English')
+      await publishButton.click()
 
       await wait(500)
 
@@ -1766,6 +2379,7 @@ describe('Versions', () => {
       const data = await payload.find({
         collection: localizedCollectionSlug,
         locale: '*',
+        overrideAccess: true,
         where: {
           id: { equals: id },
         },
@@ -1807,6 +2421,7 @@ describe('Versions', () => {
         },
         draft: true,
         locale: 'en',
+        overrideAccess: true,
       })
 
       // Step 3: Publish specific locale (English) via API
@@ -1825,6 +2440,7 @@ describe('Versions', () => {
         },
         draft: false,
         locale: 'en',
+        overrideAccess: true,
       })
 
       // Step 4: Verify blocks survived with metadata intact
@@ -1835,6 +2451,7 @@ describe('Versions', () => {
       // Step 5: Verify via find (reload from DB)
       const data = await payload.find({
         collection: localizedCollectionSlug,
+        overrideAccess: true,
         where: {
           id: { equals: id },
         },
@@ -2047,9 +2664,15 @@ describe('Versions', () => {
       await titleField.fill('')
       await waitForAutoSaveToRunAndComplete(page, 'error')
 
+      // The previous autosave's indicator can still be showing, so wait for the save itself.
+      const autosaved = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          response.url().includes('autosave=true') &&
+          response.ok(),
+      )
       await titleField.fill('New title')
-
-      await waitForAutoSaveToRunAndComplete(page)
+      await autosaved
 
       await page.reload()
 
@@ -2102,8 +2725,15 @@ describe('Versions', () => {
       await expect(page.locator('#field-title')).toHaveValue('')
 
       // Now has updated data
+      // The previous autosave's indicator can still be showing, so wait for the save itself.
+      const autosaved = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          response.url().includes('autosave=true') &&
+          response.ok(),
+      )
       await titleField.fill('New title')
-      await waitForAutoSaveToRunAndComplete(page)
+      await autosaved
       await expect(page.locator('#field-title')).toHaveValue('New title')
 
       await page.reload()
@@ -2166,6 +2796,7 @@ describe('Versions', () => {
           description: 'some description',
           title: 'This is a test',
         },
+        overrideAccess: true,
       })
 
       const url = new AdminUrlUtil(serverURL, postsCollectionSlug)
@@ -2179,7 +2810,7 @@ describe('Versions', () => {
         '#field-relationToAutosaves .relationship--single-value__drawer-toggler',
       )
 
-      const titleField = page.locator('#field-title')
+      const titleField = page.locator('[id^=doc-drawer_autosave-posts_1_] input[name="title"]')
 
       await titleField.fill('')
 
@@ -2229,7 +2860,7 @@ describe('Versions', () => {
       url = new AdminUrlUtil(serverURL, localizedGlobalSlug)
     })
 
-    test('should show publish individual locale dropdown', async () => {
+    test('should show publish all locales dropdown', async () => {
       await page.goto(url.global(localizedGlobalSlug))
       const publishOptions = page.locator('.doc-controls__controls .popup')
 
@@ -2238,12 +2869,9 @@ describe('Versions', () => {
 
     test('should show option to publish current locale', async () => {
       await page.goto(url.global(localizedGlobalSlug))
-      const publishOptions = page.locator('.doc-controls__controls .popup')
-      await publishOptions.click()
+      const publishButton = page.locator('#action-save')
 
-      const publishLocaleContent = page.locator('.popup__content')
-
-      await expect(publishLocaleContent).toContainText('English')
+      await expect(publishButton).toContainText('English')
     })
   })
 
@@ -2267,6 +2895,7 @@ describe('Versions', () => {
           title: 'new post',
         },
         depth: 0,
+        overrideAccess: true,
       })
 
       postID = newPost.id
@@ -2287,12 +2916,14 @@ describe('Versions', () => {
         },
         depth: 0,
         draft: true,
+        overrideAccess: true,
       })
 
       const versions = await payload.findVersions({
         collection: draftCollectionSlug,
         depth: 0,
         limit: 2,
+        overrideAccess: true,
         where: {
           parent: { equals: postID },
         },
@@ -2306,6 +2937,7 @@ describe('Versions', () => {
           collection: diffCollectionSlug,
           depth: 0,
           limit: 1,
+          overrideAccess: true,
         })
       ).docs[0] as Diff
 
@@ -2316,6 +2948,7 @@ describe('Versions', () => {
           collection: diffCollectionSlug,
           depth: 0,
           limit: 1,
+          overrideAccess: true,
           where: {
             parent: { equals: diffID },
           },
@@ -2525,6 +3158,7 @@ describe('Versions', () => {
             return block
           }),
         },
+        overrideAccess: true,
       })
 
       const latestVersionDiff = (
@@ -2535,15 +3169,17 @@ describe('Versions', () => {
           where: {
             parent: { equals: diffID },
           },
+          overrideAccess: true,
         })
       ).docs[0] as Diff
 
       await navigateToDiffVersionView(latestVersionDiff.id)
 
       const sourceField = page.locator('[data-field-path="blocks.1.textInRowInCollapsibleBlock"]')
-      await expect(sourceField.locator('.html-diff__diff-old')).toHaveText(
-        'textInRowInCollapsibleBlock2',
-      )
+      await expectDiffContent({
+        locator: sourceField.locator('.html-diff__diff-old'),
+        text: 'textInRowInCollapsibleBlock2',
+      })
 
       const replacementField = page.locator(
         '[data-field-path="blocks.1.textInRowInUnnamedTab2InBlock"]',
@@ -2696,7 +3332,7 @@ describe('Versions', () => {
 
       const number = page.locator('[data-field-path="number"]')
 
-      await expect(number.locator('.html-diff__diff-old')).toHaveText('1')
+      await expectDiffContent({ locator: number.locator('.html-diff__diff-old'), text: '1' })
       await expect(number.locator('.html-diff__diff-new')).toHaveText('2')
     })
 
@@ -2705,7 +3341,10 @@ describe('Versions', () => {
 
       const point = page.locator('[data-field-path="point"]')
 
-      await expect(point.locator('.html-diff__diff-old')).toHaveText('[\n 1,\n 2\n]')
+      await expectDiffContent({
+        locator: point.locator('.html-diff__diff-old'),
+        text: '[\n 1,\n 2\n]',
+      })
       await expect(point.locator('.html-diff__diff-new')).toHaveText('[\n 1,\n 3\n]')
     })
 
@@ -2714,7 +3353,7 @@ describe('Versions', () => {
 
       const radio = page.locator('[data-field-path="radio"]')
 
-      await expect(radio.locator('.html-diff__diff-old')).toHaveText('Option 1')
+      await expectDiffContent({ locator: radio.locator('.html-diff__diff-old'), text: 'Option 1' })
       await expect(radio.locator('.html-diff__diff-new')).toHaveText('Option 2')
     })
 
@@ -2727,12 +3366,14 @@ describe('Versions', () => {
         collection: 'draft-posts',
         depth: 0,
         limit: 3,
+        overrideAccess: true,
         sort: 'createdAt',
       })
 
-      await expect(
-        relationship.locator('.html-diff__diff-old .relationship-diff__info'),
-      ).toHaveText(String(draftDocs?.docs?.[1]?.title))
+      await expectDiffContent({
+        locator: relationship.locator('.html-diff__diff-old .relationship-diff__info'),
+        text: String(draftDocs?.docs?.[1]?.title),
+      })
       await expect(
         relationship.locator('.html-diff__diff-new .relationship-diff__info'),
       ).toHaveText(String(draftDocs?.docs?.[2]?.title))
@@ -2749,6 +3390,29 @@ describe('Versions', () => {
       ).toHaveText('dev@payloadcms.com')
     })
 
+    test('should respect read access for relationship labels', async () => {
+      await navigateToDiffVersionView()
+
+      const {
+        docs: [otherUserDoc],
+      } = await payload.find({
+        collection: 'text',
+        depth: 0,
+        overrideAccess: true,
+        where: { text: { equals: 'Document 3' } },
+      })
+
+      const constrainedRelationship = page.locator('[data-field-path="constrainedRelationship"]')
+
+      await expectDiffContent({
+        locator: constrainedRelationship.locator('.html-diff__diff-old .relationship-diff__info'),
+        text: `Untitled - ID: ${otherUserDoc?.id}`,
+      })
+      await expect(
+        constrainedRelationship.locator('.html-diff__diff-new .relationship-diff__info'),
+      ).toHaveText('Document 2')
+    })
+
     test('correctly renders diff for richtext fields', async () => {
       await navigateToDiffVersionView()
 
@@ -2758,13 +3422,28 @@ describe('Versions', () => {
       const newDiff = richtext.locator('.html-diff__diff-new')
 
       const oldHTML =
-        `Fugiat <span data-match-type="delete">essein</span> dolor aleiqua <span data-match-type="delete">cillum</span> proident ad cillum excepteur mollit reprehenderit mollit commodo. Pariatur incididunt non exercitation est mollit nisi <span data-match-type="delete">laboredeleteofficia</span> cupidatat amet commodo commodo proident occaecat.
+        `Fugiat <del data-match-type="delete"><span class="sr-only">Deleted: </span>essein</del> dolor aleiqua <del data-match-type="delete"><span class="sr-only">Deleted: </span>cillum</del> proident ad cillum excepteur mollit reprehenderit mollit commodo. Pariatur incididunt non exercitation est mollit nisi <del data-match-type="delete"><span class="sr-only">Deleted: </span>laboredeleteofficia</del> cupidatat amet commodo commodo proident occaecat.
       `.trim()
       const newHTML =
         `Fugiat <span data-match-type="create">esse new in</span> dolor aleiqua <span data-match-type="create">gillum</span> proident ad cillum excepteur mollit reprehenderit mollit commodo. Pariatur incididunt non exercitation est mollit nisi <span data-match-type="create">labore officia</span> cupidatat amet commodo commodo proident occaecat.`.trim()
 
       expect(await oldDiff.locator('p').first().innerHTML()).toEqual(oldHTML)
       expect(await newDiff.locator('p').first().innerHTML()).toEqual(newHTML)
+    })
+
+    test('should respect relationship read access in rich text diffs', async () => {
+      await navigateToDiffVersionView()
+
+      const richtext = page.locator('[data-field-path="richtextWithConstrainedRelationship"]')
+      const oldRelationshipInfo = richtext.locator(
+        '.html-diff__diff-old .lexical-relationship-diff__info',
+      )
+      const newRelationshipInfo = richtext.locator(
+        '.html-diff__diff-new .lexical-relationship-diff__info',
+      )
+
+      await expect(oldRelationshipInfo).not.toHaveText('Document 3')
+      await expect(newRelationshipInfo).toHaveText('Document 2')
     })
 
     test('correctly renders diff for richtext fields with custom Diff component', async () => {
@@ -2810,7 +3489,7 @@ describe('Versions', () => {
 
       const select = page.locator('[data-field-path="select"]')
 
-      await expect(select.locator('.html-diff__diff-old')).toHaveText('Option 1')
+      await expectDiffContent({ locator: select.locator('.html-diff__diff-old'), text: 'Option 1' })
       await expect(select.locator('.html-diff__diff-new')).toHaveText('Option 2')
     })
 
@@ -2861,12 +3540,14 @@ describe('Versions', () => {
         collection: 'media',
         depth: 0,
         limit: 2,
+        overrideAccess: true,
         sort: 'createdAt',
       })
 
-      await expect(upload.locator('.html-diff__diff-old .upload-diff__info')).toHaveText(
-        String(uploadDocs?.docs?.[0]?.filename),
-      )
+      await expectDiffContent({
+        locator: upload.locator('.html-diff__diff-old .upload-diff__info'),
+        text: String(uploadDocs?.docs?.[0]?.filename),
+      })
       await expect(upload.locator('.html-diff__diff-new .upload-diff__info')).toHaveText(
         String(uploadDocs?.docs?.[1]?.filename),
       )
@@ -2903,6 +3584,8 @@ describe('Versions', () => {
     test('correctly renders diff for relationship fields with deleted relation', async () => {
       await payload.delete({
         collection: 'draft-posts',
+        overrideAccess: true,
+        where: { id: { exists: true } },
       })
 
       await navigateToDiffVersionView()
@@ -2923,6 +3606,8 @@ describe('Versions', () => {
     test('correctly renders diff for upload fields with deleted upload', async () => {
       await payload.delete({
         collection: 'media',
+        overrideAccess: true,
+        where: { id: { exists: true } },
       })
 
       await navigateToDiffVersionView()
@@ -2952,6 +3637,7 @@ describe('Versions', () => {
             }),
           ],
         },
+        overrideAccess: true,
       })
 
       const latestVersionDiff = (
@@ -2959,6 +3645,7 @@ describe('Versions', () => {
           collection: diffCollectionSlug,
           depth: 0,
           limit: 1,
+          overrideAccess: true,
           where: {
             parent: { equals: diffID },
           },
@@ -2975,9 +3662,10 @@ describe('Versions', () => {
 
       const blockDiff = page.locator('[data-field-path="blocks.1.textInRowInCollapsibleBlock"]')
 
-      await expect(blockDiff.locator('.html-diff__diff-old')).toHaveText(
-        'textInRowInCollapsibleBlock2',
-      )
+      await expectDiffContent({
+        locator: blockDiff.locator('.html-diff__diff-old'),
+        text: 'textInRowInCollapsibleBlock2',
+      })
       await expect(blockDiff.locator('.html-diff__diff-new')).toHaveText(
         'textInRowInCollapsibleBlock3',
       )
@@ -3004,6 +3692,7 @@ describe('Versions', () => {
         data: {
           array: newArray,
         },
+        overrideAccess: true,
       })
 
       await payload.update({
@@ -3020,6 +3709,7 @@ describe('Versions', () => {
             return arrayItem
           }),
         },
+        overrideAccess: true,
       })
 
       const latestVersionDiff = (
@@ -3027,6 +3717,7 @@ describe('Versions', () => {
           collection: diffCollectionSlug,
           depth: 0,
           limit: 1,
+          overrideAccess: true,
           where: {
             parent: { equals: diffID },
           },
@@ -3053,6 +3744,7 @@ describe('Versions', () => {
         data: {
           text: 'Test text document',
         },
+        overrideAccess: true,
       })
 
       await payload.update({
@@ -3080,6 +3772,7 @@ describe('Versions', () => {
             },
           ],
         },
+        overrideAccess: true,
       })
 
       // Swap the order of the blocks
@@ -3108,6 +3801,7 @@ describe('Versions', () => {
             },
           ],
         },
+        overrideAccess: true,
       })
 
       const latestVersionDiff = (
@@ -3115,6 +3809,7 @@ describe('Versions', () => {
           collection: diffCollectionSlug,
           depth: 0,
           limit: 1,
+          overrideAccess: true,
           where: {
             parent: { equals: diffID },
           },
@@ -3136,6 +3831,7 @@ describe('Versions', () => {
           _status: 'published',
           text: '<b>bold</b> & "quotes"',
         },
+        overrideAccess: true,
       })
 
       // Update to create a version
@@ -3146,6 +3842,7 @@ describe('Versions', () => {
           _status: 'published',
           text: '<script>alert(1)</script>',
         },
+        overrideAccess: true,
       })
 
       const versionDiff = (
@@ -3153,6 +3850,7 @@ describe('Versions', () => {
           collection: diffCollectionSlug,
           depth: 0,
           limit: 1,
+          overrideAccess: true,
           where: {
             parent: { equals: doc.id },
           },
@@ -3171,11 +3869,14 @@ describe('Versions', () => {
       const text = page.locator('[data-field-path="text"]')
 
       // Verify that HTML characters are rendered as literal text, not interpreted as HTML
-      await expect(text.locator('.html-diff__diff-old')).toHaveText('<b>bold</b> & "quotes"')
+      await expectDiffContent({
+        locator: text.locator('.html-diff__diff-old'),
+        text: '<b>bold</b> & "quotes"',
+      })
       await expect(text.locator('.html-diff__diff-new')).toHaveText('<script>alert(1)</script>')
 
       // Cleanup
-      await payload.delete({ id: doc.id, collection: diffCollectionSlug })
+      await payload.delete({ id: doc.id, collection: diffCollectionSlug, overrideAccess: true })
     })
 
     test('correctly renders JSON fields containing HTML special characters', async () => {
@@ -3186,6 +3887,7 @@ describe('Versions', () => {
           _status: 'published',
           json: { html: '<div class="test">&amp;</div>' },
         },
+        overrideAccess: true,
       })
 
       // Update to create a version
@@ -3196,6 +3898,7 @@ describe('Versions', () => {
           _status: 'published',
           json: { html: '<span onclick="alert(1)">click</span>' },
         },
+        overrideAccess: true,
       })
 
       const versionDiff = (
@@ -3203,6 +3906,7 @@ describe('Versions', () => {
           collection: diffCollectionSlug,
           depth: 0,
           limit: 1,
+          overrideAccess: true,
           where: {
             parent: { equals: doc.id },
           },
@@ -3221,13 +3925,69 @@ describe('Versions', () => {
       const json = page.locator('[data-field-path="json"]')
 
       // Verify that JSON with HTML characters renders the literal text
-      await expect(json.locator('.html-diff__diff-old')).toContainText('"<div class=\\"test\\">')
+      await expectDiffContent({
+        locator: json.locator('.html-diff__diff-old'),
+        text: '"<div class=\\"test\\">',
+        shouldContain: true,
+      })
       await expect(json.locator('.html-diff__diff-new')).toContainText(
         '"<span onclick=\\"alert(1)\\">',
       )
 
       // Cleanup
-      await payload.delete({ id: doc.id, collection: diffCollectionSlug })
+      await payload.delete({ id: doc.id, collection: diffCollectionSlug, overrideAccess: true })
     })
   })
 })
+
+async function updateLocalizedContent({
+  apiURL,
+  data,
+  draft = false,
+  entity,
+  locale,
+  page,
+}: {
+  apiURL: string
+  data: Record<string, unknown>
+  draft?: boolean
+  entity: 'collection' | 'global'
+  locale: string
+  page: Page
+}): Promise<void> {
+  const response = await page.request.fetch(apiURL, {
+    data,
+    method: entity === 'collection' ? 'PATCH' : 'POST',
+    params: { draft, locale },
+  })
+
+  await expect(response).toBeOK()
+}
+
+/** Compare source content separately from the removal cues verified by the accessibility regressions. */
+async function expectDiffContent({
+  locator,
+  shouldContain = false,
+  text,
+}: {
+  locator: Locator
+  shouldContain?: boolean
+  text: string
+}) {
+  await expect(locator).toBeVisible()
+  const expected = text.replace(/\s+/g, ' ').trim()
+
+  const readContent = () =>
+    locator.evaluate((element) => {
+      const copy = element.cloneNode(true) as HTMLElement
+
+      copy.querySelectorAll('.sr-only').forEach((cue) => cue.remove())
+      return (copy.textContent || '').replace(/\s+/g, ' ').trim()
+    })
+
+  if (shouldContain) {
+    await expect.poll(readContent).toContain(expected)
+  } else {
+    await expect.poll(readContent).toBe(expected)
+  }
+}

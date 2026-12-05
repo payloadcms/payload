@@ -13,31 +13,29 @@ export type FilterEnabledRelationshipCollectionsOptions = {
   enabledCollections?: readonly string[]
   /** When `true`, only upload-enabled collections; when `false`, only non-upload ones. */
   uploads: boolean
-  /**
-   * Slugs the current user can see, supplied by the client at runtime.
-   * Server-side type generation passes `undefined` to skip the check.
-   */
-  visibleSlugs?: readonly string[]
 }
+
+/**
+ * The filter that decides which collections `filterEnabledRelationshipCollections` returns, without
+ * the collections themselves. Empty arrays mean no filter, like they do there.
+ */
+export const getCollectionFilterHashKey = ({
+  disabledCollections,
+  enabledCollections,
+}: Omit<FilterEnabledRelationshipCollectionsOptions, 'uploads'>) => ({
+  disabledCollections: disabledCollections?.length ? [...disabledCollections].sort() : undefined,
+  enabledCollections: enabledCollections?.length ? [...enabledCollections].sort() : undefined,
+})
 
 export const filterEnabledRelationshipCollections = <TCollection extends CollectionLike>(
   collections: readonly TCollection[],
-  {
-    disabledCollections,
-    enabledCollections,
-    uploads,
-    visibleSlugs,
-  }: FilterEnabledRelationshipCollectionsOptions,
+  { disabledCollections, enabledCollections, uploads }: FilterEnabledRelationshipCollectionsOptions,
 ): TCollection[] => {
   const whitelistSet = enabledCollections?.length ? new Set(enabledCollections) : null
   const blacklistSet = disabledCollections?.length ? new Set(disabledCollections) : null
 
   return collections.filter((collection) => {
     const { slug, admin, upload } = collection
-
-    if (visibleSlugs && !visibleSlugs.includes(slug)) {
-      return false
-    }
 
     if (uploads) {
       if (!admin?.enableRichTextRelationship || !upload) {

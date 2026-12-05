@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'path'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
-import { APIError, type SanitizedConfig } from 'payload'
+import { type Payload, APIError, type SanitizedConfig } from 'payload'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { AfterOperationCollection } from './collections/AfterOperation/index.js'
@@ -26,6 +26,8 @@ import TransformHooks from './collections/Transform/index.js'
 import Users, { seedHooksUsers } from './collections/Users/index.js'
 import { ValueCollection } from './collections/Value/index.js'
 import { DataHooksGlobal } from './globals/Data/index.js'
+
+export const afterInitPayloads: Payload[] = []
 
 export const HooksConfig: Promise<SanitizedConfig> = buildConfigWithDefaults({
   suite: 'hooks',
@@ -67,6 +69,11 @@ export const HooksConfig: Promise<SanitizedConfig> = buildConfigWithDefaults({
     globals: [DataHooksGlobal],
     hooks: {
       afterError: [() => console.log('Running afterError hook')],
+      afterInit: [
+        ({ payload }) => {
+          afterInitPayloads.push(payload)
+        },
+      ],
     },
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
@@ -87,6 +94,7 @@ export const HooksConfig: Promise<SanitizedConfig> = buildConfigWithDefaults({
         fieldBeforeChange: false,
         fieldBeforeValidate: false,
       },
+      overrideAccess: true,
     })
   },
 })

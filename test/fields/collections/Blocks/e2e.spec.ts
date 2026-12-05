@@ -17,6 +17,9 @@ import path from 'path'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
+import type { PayloadTestSDK } from '../../../__helpers/shared/sdk/index.js'
+import type { Config } from '../../payload-types.js'
+
 import { assertNetworkRequests } from '../../../__helpers/e2e/assertNetworkRequests.js'
 import {
   saveDocAndAssert,
@@ -26,7 +29,6 @@ import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { assertToastErrors } from '../../../__helpers/shared/assertToastErrors.js'
 import { reInitializeDB } from '../../../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../../../__helpers/shared/rest.js'
 import { ensureCompilationIsDone } from '../../../__setup/e2e/ensureCompilationIsDone.js'
 import { initPage } from '../../../__setup/e2e/initPage.js'
 import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
@@ -37,7 +39,7 @@ const dirname = path.resolve(currentFolder, '../../')
 
 const { beforeAll, beforeEach, describe } = test
 
-let client: RESTClient
+let payload: PayloadTestSDK<Config>
 let page: Page
 let serverURL: string
 let context: BrowserContext
@@ -47,7 +49,7 @@ let context: BrowserContext
 describe('Block fields', () => {
   beforeAll(async ({ browser }, testInfo) => {
     testInfo.setTimeout(TEST_TIMEOUT_LONG)
-    ;({ serverURL } = await initPayloadE2ENoConfig({
+    ;({ payload, serverURL } = await initPayloadE2ENoConfig<Config>({
       dirname,
     }))
 
@@ -64,12 +66,6 @@ describe('Block fields', () => {
     await reInitializeDB({
       serverURL,
     })
-
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: 'users', serverURL })
-    await client.login()
 
     await ensureCompilationIsDone({ page, serverURL })
   })
@@ -505,7 +501,7 @@ describe('Block fields', () => {
       )
       await popupBtn.click()
       const disabledCopyBtn = page.locator(
-        '.popup__content div.popup-button-list__disabled:has-text("Copy Field")',
+        '.popup__content button.popup-button-list__disabled:has-text("Copy Field")',
       )
       await expect(disabledCopyBtn).toBeVisible()
     })
@@ -522,7 +518,7 @@ describe('Block fields', () => {
       await expect(popupBtn).toBeVisible()
       await popupBtn.click()
       const disabledPasteBtn = page.locator(
-        '.popup__content div.popup-button-list__disabled:has-text("Paste Field")',
+        '.popup__content button.popup-button-list__disabled:has-text("Paste Field")',
       )
       await expect(disabledPasteBtn).toBeVisible()
     })
@@ -539,21 +535,21 @@ describe('Block fields', () => {
       await expect(popupBtn).toBeVisible()
       await popupBtn.click()
       const disabledPasteBtn = page.locator(
-        '.popup__content div.popup-button-list__disabled:has-text("Paste Field")',
+        '.popup__content button.popup-button-list__disabled:has-text("Paste Field")',
       )
       await expect(disabledPasteBtn).toBeVisible()
     })
 
     test('should disable paste when the clipboard is empty', async () => {
       await page.goto(url.create)
-      await page.evaluate(() => localStorage.removeItem('_payloadClipboard'))
+      await page.localStorage.removeItem('_payloadClipboard')
 
       const fieldPopupBtn = page
         .locator('#field-blocks .popup.clipboard-action__popup button.popup-button')
         .first()
       await fieldPopupBtn.click()
       await expect(
-        page.locator('.popup__content div.popup-button-list__disabled:has-text("Paste Field")'),
+        page.locator('.popup__content button.popup-button-list__disabled:has-text("Paste Field")'),
       ).toBeVisible()
       await page.keyboard.press('Escape')
 
@@ -562,23 +558,23 @@ describe('Block fields', () => {
         .first()
       await rowPopupBtn.click()
       await expect(
-        page.locator('.popup__content div.popup-button-list__disabled:has-text("Replace Row")'),
+        page.locator('.popup__content button.popup-button-list__disabled:has-text("Replace Row")'),
       ).toBeVisible()
       await expect(
-        page.locator('.popup__content div.popup-button-list__disabled:has-text("Paste Below")'),
+        page.locator('.popup__content button.popup-button-list__disabled:has-text("Paste Below")'),
       ).toBeVisible()
     })
 
     test('should enable paste after copying a compatible field', async () => {
       await page.goto(url.create)
-      await page.evaluate(() => localStorage.removeItem('_payloadClipboard'))
+      await page.localStorage.removeItem('_payloadClipboard')
 
       const fieldPopupBtn = page
         .locator('#field-blocks .popup.clipboard-action__popup button.popup-button')
         .first()
       await fieldPopupBtn.click()
       await expect(
-        page.locator('.popup__content div.popup-button-list__disabled:has-text("Paste Field")'),
+        page.locator('.popup__content button.popup-button-list__disabled:has-text("Paste Field")'),
       ).toBeVisible()
       await page.keyboard.press('Escape')
 
@@ -850,14 +846,14 @@ describe('Block fields', () => {
 
     test('should disable paste on a nested block row when the clipboard is empty', async () => {
       await page.goto(url.create)
-      await page.evaluate(() => localStorage.removeItem('_payloadClipboard'))
+      await page.localStorage.removeItem('_payloadClipboard')
 
       const rowPopupBtn = page
         .locator('#blocks-2-subBlocks-row-0 .collapsible__actions button.array-actions__button')
         .first()
       await rowPopupBtn.click()
       await expect(
-        page.locator('.popup__content div.popup-button-list__disabled:has-text("Replace Row")'),
+        page.locator('.popup__content button.popup-button-list__disabled:has-text("Replace Row")'),
       ).toBeVisible()
     })
 
@@ -934,6 +930,90 @@ describe('Block fields', () => {
   })
 
   describe('conditional blocks', () => {
+    const createdIDs: string[] = []
+
+    test.afterEach(async () => {
+      for (const id of createdIDs) {
+        await payload.delete({ collection: 'block-fields', id, overrideAccess: true })
+      }
+      createdIDs.length = 0
+    })
+
+    test('should retain block type when a block condition becomes true within a block reference', async () => {
+      await page.goto(url.create)
+
+      const configuration = page.locator('#field-configuration')
+      const conditionalBlock = page.locator('#field-configuration__0__testBlocks')
+
+      await expect(configuration.locator('.blocks-field__row').first()).toBeVisible()
+      await expect(conditionalBlock).toBeHidden()
+
+      await page.locator('label[for=field-showConditionalFields]').click()
+
+      await expect(conditionalBlock).toBeVisible()
+      await expect(conditionalBlock.locator('.blocks-field__row')).toHaveCount(1)
+
+      await saveDocAndAssert(page)
+
+      const id = page.url().split('/').pop()!
+      createdIDs.push(id)
+
+      const doc = await payload.findByID({ collection: 'block-fields', id, overrideAccess: true })
+
+      expect(doc.configuration).toMatchObject([
+        { blockType: 'conditionalReference', testBlocks: [{ blockType: 'testBlock' }] },
+      ])
+    })
+
+    test('should keep the block type when a referenced blocks field in a group becomes visible', async () => {
+      await page.goto(url.create)
+
+      const conditionalConfiguration = page.locator(
+        '#field-conditionalGroup__conditionalConfiguration',
+      )
+
+      await expect(conditionalConfiguration).toBeHidden()
+      await page.locator('label[for=field-showConditionalFields]').click()
+      await expect(conditionalConfiguration).toBeVisible()
+
+      await page.locator('#field-enabledBlocks').fill('blockOne')
+      await expect(page.locator('#conditionalGroup-conditionalConfiguration-row-0')).toBeVisible()
+
+      await saveDocAndAssert(page)
+
+      const id = page.url().split('/').pop()!
+      createdIDs.push(id)
+
+      const doc = await payload.findByID({ collection: 'block-fields', id, overrideAccess: true })
+
+      expect(doc.conditionalGroup?.conditionalConfiguration).toMatchObject([
+        { blockType: 'conditionalReference' },
+      ])
+    })
+
+    test('should retain a default inline block type when a top-level condition becomes true', async () => {
+      await page.goto(url.create)
+
+      const testBlocks = page.locator('#field-testBlocks')
+
+      await expect(testBlocks).toBeHidden()
+      await page.locator('label[for=field-showInlineBlocks]').click()
+      await expect(testBlocks).toBeVisible()
+      await expect(testBlocks.locator('.blocks-field__row')).toHaveCount(1)
+
+      await page.locator('#field-enabledBlocks').fill('blockOne')
+      await expect(testBlocks.locator('.blocks-field__row')).toHaveCount(1)
+
+      await saveDocAndAssert(page)
+
+      const id = page.url().split('/').pop()!
+      createdIDs.push(id)
+
+      const doc = await payload.findByID({ collection: 'block-fields', id, overrideAccess: true })
+
+      expect(doc.testBlocks).toMatchObject([{ blockType: 'testBlock' }])
+    })
+
     test('ensure static filterOptions are respected', async () => {
       await page.goto(url.create)
       const addButton = page.locator(

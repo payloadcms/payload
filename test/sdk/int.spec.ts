@@ -1,8 +1,9 @@
 import { PayloadSDKError } from '@payloadcms/sdk'
 import { randomUUID } from 'crypto'
+import { readFile } from 'node:fs/promises'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import type { Post } from './payload-types.js'
 
@@ -21,18 +22,28 @@ const testUserCredentials = {
   password: '123456',
 }
 
-test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
-  test.beforeEach(async ({ payload }) => {
-    post = await payload.create({ collection: 'posts', data: { number: 1, number2: 3 } })
+test.suite('@payloadcms/sdk', { config: './config.ts', resetBetweenTests: false }, () => {
+  test.beforeAll(async ({ payloadInstance: payload }) => {
+    post = await payload.create({
+      collection: 'posts',
+      data: { number: 1, number2: 3 },
+      overrideAccess: true,
+    })
     postTrash = await payload.create({
       collection: 'posts',
       data: { deletedAt: new Date().toISOString(), text: 'fixture-trash' },
+      overrideAccess: true,
     })
     await payload.create({
       collection: 'users',
       data: { ...testUserCredentials },
+      overrideAccess: true,
     })
-    await payload.updateGlobal({ slug: 'global', data: { text: 'some-global' } })
+    await payload.updateGlobal({
+      slug: 'global',
+      data: { text: 'some-global' },
+      overrideAccess: true,
+    })
   })
 
   test('should execute find', async ({ payload, sdk }) => {
@@ -42,14 +53,14 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
 
     const ids = []
     for (let i = 0; i < 40; i++) {
-      const post = await payload.create({ collection: 'posts', data: {} })
+      const post = await payload.create({ collection: 'posts', data: {}, overrideAccess: true })
       ids.push(post.id)
     }
 
     const resultPaginationFalse = await sdk.find({ collection: 'posts', pagination: false })
     expect(resultPaginationFalse.docs).toHaveLength(41)
     expect(resultPaginationFalse.totalDocs).toBe(41)
-    await payload.delete({ collection: 'posts', where: { id: { in: ids } } })
+    await payload.delete({ collection: 'posts', overrideAccess: true, where: { id: { in: ids } } })
   })
 
   test('should return no docs for an empty array in `in` condition', async ({ sdk }) => {
@@ -90,36 +101,189 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
   })
 
   test('should execute findByID', async ({ sdk }) => {
-    const result = await sdk.findByID({ collection: 'posts', id: post.id })
+    const result = await sdk.findByID({ id: post.id, collection: 'posts' })
 
     expect(result.id).toBe(post.id)
   })
 
   test('should execute findByID with trash', async ({ sdk }) => {
     expect(
-      await sdk.findByID({ collection: 'posts', id: postTrash.id, disableErrors: true }),
+      await sdk.findByID({ id: postTrash.id, collection: 'posts', disableErrors: true }),
     ).toBeNull()
-    expect((await sdk.findByID({ collection: 'posts', id: postTrash.id, trash: true })).id).toEqual(
+    expect((await sdk.findByID({ id: postTrash.id, collection: 'posts', trash: true })).id).toEqual(
       postTrash.id,
     )
   })
 
+  test('should execute findByID with fallbackLocale: false', async ({ payload, sdk }) => {
+    const localizedPost = await payload.create({
+      collection: 'posts',
+      data: { localizedText: 'english' },
+      locale: 'en',
+      overrideAccess: true,
+    })
+
+    const withFallback = await sdk.findByID({
+      id: localizedPost.id,
+      collection: 'posts',
+      locale: 'es',
+    })
+    const withoutFallback = await sdk.findByID({
+      id: localizedPost.id,
+      collection: 'posts',
+      fallbackLocale: false,
+      locale: 'es',
+    })
+
+    await payload.delete({ id: localizedPost.id, collection: 'posts', overrideAccess: true })
+
+    expect(withFallback.localizedText).toBe('english')
+    expect(withoutFallback.localizedText).toBeUndefined()
+  })
+
   test('should execute findByID with disableErrors: true', async ({ sdk }) => {
     const result = await sdk.findByID({
-      disableErrors: true,
-      collection: 'posts',
       id: typeof post.id === 'string' ? randomUUID() : 999,
+      collection: 'posts',
+      disableErrors: true,
     })
 
     expect(result).toBeNull()
   })
 
+  test.describe('findOne', () => {
+    test.afterEach(async ({ payload }) => {
+      await payload.delete({
+        collection: 'posts',
+        overrideAccess: true,
+        where: { text: { contains: 'sdk-find-one' } },
+      })
+    })
+
+    test('should execute findOne', async ({ payload, sdk }) => {
+      await payload.create({
+        collection: 'posts',
+        data: { number: 1, text: 'sdk-find-one-match' },
+        overrideAccess: true,
+      })
+      await payload.create({
+        collection: 'posts',
+        data: { number: 3, text: 'sdk-find-one-match' },
+        overrideAccess: true,
+      })
+      await payload.create({
+        collection: 'posts',
+        data: { number: 5, text: 'sdk-find-one-other' },
+        overrideAccess: true,
+      })
+
+      const result = await sdk.findOne({
+        collection: 'posts',
+        sort: '-number',
+        where: { text: { equals: 'sdk-find-one-match' } },
+      })
+
+      expect(result?.number).toBe(3)
+    })
+
+    test('should execute findOne and return null when nothing matches', async ({ sdk }) => {
+      const result = await sdk.findOne({
+        collection: 'posts',
+        where: { text: { equals: 'sdk-find-one-missing' } },
+      })
+
+      expect(result).toBeNull()
+    })
+
+    test('should execute findOne with limit 1 and no count query', async ({ payload, sdk }) => {
+      const findSpy = vi.spyOn(payload.db, 'find')
+      const countSpy = vi.spyOn(payload.db, 'count')
+
+      await sdk.findOne({ collection: 'posts' })
+
+      const findArgs = findSpy.mock.calls.find(([args]) => args.collection === 'posts')?.[0]
+      const countCalls = countSpy.mock.calls.length
+
+      findSpy.mockRestore()
+      countSpy.mockRestore()
+
+      expect(findArgs).toMatchObject({ limit: 1, pagination: false })
+      expect(countCalls).toBe(0)
+    })
+
+    test('should execute findOne with unique when one document matches', async ({
+      payload,
+      sdk,
+    }) => {
+      await payload.create({
+        collection: 'posts',
+        data: { text: 'sdk-find-one-only' },
+        overrideAccess: true,
+      })
+
+      const result = await sdk.findOne({
+        collection: 'posts',
+        unique: true,
+        where: { text: { equals: 'sdk-find-one-only' } },
+      })
+
+      expect(result?.text).toBe('sdk-find-one-only')
+    })
+
+    test('should throw from findOne with unique when more than one document matches', async ({
+      payload,
+      sdk,
+    }) => {
+      for (let i = 0; i < 2; i++) {
+        await payload.create({
+          collection: 'posts',
+          data: { text: 'sdk-find-one-duplicate' },
+          overrideAccess: true,
+        })
+      }
+
+      await expect(
+        sdk.findOne({
+          collection: 'posts',
+          unique: true,
+          where: { text: { equals: 'sdk-find-one-duplicate' } },
+        }),
+      ).rejects.toThrow('Expected at most one document in the "posts" collection')
+    })
+
+    test('should return null from findOne with unique and disableErrors when more than one document matches', async ({
+      payload,
+      sdk,
+    }) => {
+      for (let i = 0; i < 2; i++) {
+        await payload.create({
+          collection: 'posts',
+          data: { text: 'sdk-find-one-duplicate' },
+          overrideAccess: true,
+        })
+      }
+
+      const result = await sdk.findOne({
+        collection: 'posts',
+        disableErrors: true,
+        unique: true,
+        where: { text: { equals: 'sdk-find-one-duplicate' } },
+      })
+
+      expect(result).toBeNull()
+    })
+  })
+
   test('should execute findVersionByID', async ({ payload, sdk }) => {
     const {
       docs: [version],
-    } = await payload.findVersions({ collection: 'posts', where: { parent: { equals: post.id } } })
+    } = await payload.findVersions({
+      collection: 'posts',
+      overrideAccess: true,
+      where: { parent: { equals: post.id } },
+    })
 
-    const result = await sdk.findVersionByID({ collection: 'posts', id: version.id })
+    const result = await sdk.findVersionByID({ id: version.id, collection: 'posts' })
 
     expect(result.id).toBe(version.id)
   })
@@ -129,15 +293,16 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
       docs: [trashVersion],
     } = await payload.findVersions({
       collection: 'posts',
+      overrideAccess: true,
       trash: true,
       where: { parent: { equals: postTrash.id } },
     })
 
     expect(
-      await sdk.findVersionByID({ collection: 'posts', id: trashVersion.id, disableErrors: true }),
+      await sdk.findVersionByID({ id: trashVersion.id, collection: 'posts', disableErrors: true }),
     ).toBeNull()
     expect(
-      (await sdk.findVersionByID({ collection: 'posts', id: trashVersion.id, trash: true })).id,
+      (await sdk.findVersionByID({ id: trashVersion.id, collection: 'posts', trash: true })).id,
     ).toBe(trashVersion.id)
   })
 
@@ -150,7 +315,7 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
   test('should execute create with file', async ({ sdk }) => {
     const filePath = path.join(dirname, './image.jpg')
     const { file, handle } = await createStreamableFile(filePath)
-    const res = await sdk.create({ collection: 'media', file, data: {} })
+    const res = await sdk.create({ collection: 'media', data: {}, file })
     expect(res.id).toBeTruthy()
     await handle.close()
   })
@@ -175,8 +340,8 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
 
   test('should execute update (by ID)', async ({ sdk }) => {
     const result = await sdk.update({
-      collection: 'posts',
       id: post.id,
+      collection: 'posts',
       data: { text: 'updated-text' },
     })
 
@@ -185,8 +350,8 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
 
   test('should execute update (by ID) with trash', async ({ sdk }) => {
     const result = await sdk.update({
-      collection: 'posts',
       id: postTrash.id,
+      collection: 'posts',
       data: { text: 'updated-trash-by-id' },
       trash: true,
     })
@@ -197,8 +362,8 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
   test('should execute update (bulk)', async ({ sdk }) => {
     const result = await sdk.update({
       collection: 'posts',
-      where: { id: { equals: post.id } },
       data: { text: 'updated-text-bulk' },
+      where: { id: { equals: post.id } },
     })
 
     expect(result.docs[0].text).toBe('updated-text-bulk')
@@ -207,22 +372,27 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
   test('should execute update (bulk) with trash', async ({ sdk }) => {
     const result = await sdk.update({
       collection: 'posts',
-      where: { id: { equals: postTrash.id } },
       data: { text: 'updated-trash-bulk' },
       trash: true,
+      where: { id: { equals: postTrash.id } },
     })
 
     expect(result.docs[0].text).toBe('updated-trash-bulk')
   })
 
   test('should execute delete (by ID)', async ({ payload, sdk }) => {
-    const post = await payload.create({ collection: 'posts', data: {} })
+    const post = await payload.create({ collection: 'posts', data: {}, overrideAccess: true })
 
     const result = await sdk.delete({ id: post.id, collection: 'posts' })
 
     expect(result.id).toBe(post.id)
     expect(
-      await payload.findByID({ collection: 'posts', id: post.id, disableErrors: true }),
+      await payload.findByID({
+        id: post.id,
+        collection: 'posts',
+        disableErrors: true,
+        overrideAccess: true,
+      }),
     ).toBeNull()
   })
 
@@ -230,28 +400,35 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
     const trashed = await payload.create({
       collection: 'posts',
       data: { deletedAt: new Date().toISOString() },
+      overrideAccess: true,
     })
 
-    await sdk.delete({ collection: 'posts', id: trashed.id, trash: true })
+    await sdk.delete({ id: trashed.id, collection: 'posts', trash: true })
 
     expect(
       await payload.findByID({
+        id: trashed.id,
         collection: 'posts',
         disableErrors: true,
-        id: trashed.id,
+        overrideAccess: true,
         trash: true,
       }),
     ).toBeNull()
   })
 
   test('should execute delete (bulk)', async ({ payload, sdk }) => {
-    const post = await payload.create({ collection: 'posts', data: {} })
+    const post = await payload.create({ collection: 'posts', data: {}, overrideAccess: true })
 
-    const result = await sdk.delete({ where: { id: { equals: post.id } }, collection: 'posts' })
+    const result = await sdk.delete({ collection: 'posts', where: { id: { equals: post.id } } })
 
     expect(result.docs[0].id).toBe(post.id)
     expect(
-      await payload.findByID({ collection: 'posts', id: post.id, disableErrors: true }),
+      await payload.findByID({
+        id: post.id,
+        collection: 'posts',
+        disableErrors: true,
+        overrideAccess: true,
+      }),
     ).toBeNull()
   })
 
@@ -259,10 +436,12 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
     const trashedA = await payload.create({
       collection: 'posts',
       data: { deletedAt: new Date().toISOString(), text: 'bulk-perma-a' },
+      overrideAccess: true,
     })
     const trashedB = await payload.create({
       collection: 'posts',
       data: { deletedAt: new Date().toISOString(), text: 'bulk-perma-b' },
+      overrideAccess: true,
     })
 
     await sdk.delete({
@@ -273,39 +452,58 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
 
     expect(
       await payload.findByID({
+        id: trashedA.id,
         collection: 'posts',
         disableErrors: true,
-        id: trashedA.id,
+        overrideAccess: true,
         trash: true,
       }),
     ).toBeNull()
     expect(
       await payload.findByID({
+        id: trashedB.id,
         collection: 'posts',
         disableErrors: true,
-        id: trashedB.id,
+        overrideAccess: true,
         trash: true,
       }),
     ).toBeNull()
   })
 
   test('should execute restoreVersion', async ({ payload, sdk }) => {
-    const post = await payload.create({ collection: 'posts', data: { text: 'old' } })
+    const post = await payload.create({
+      collection: 'posts',
+      data: { text: 'old' },
+      overrideAccess: true,
+    })
 
     const {
       docs: [currentVersion],
-    } = await payload.findVersions({ collection: 'posts', where: { parent: { equals: post.id } } })
+    } = await payload.findVersions({
+      collection: 'posts',
+      overrideAccess: true,
+      where: { parent: { equals: post.id } },
+    })
 
-    await payload.update({ collection: 'posts', id: post.id, data: { text: 'new' } })
+    await payload.update({
+      id: post.id,
+      collection: 'posts',
+      data: { text: 'new' },
+      overrideAccess: true,
+    })
 
     const result = await sdk.restoreVersion({
-      collection: 'posts',
       id: currentVersion.id,
+      collection: 'posts',
     })
 
     expect(result.text).toBe('old')
 
-    const resultDB = await payload.findByID({ collection: 'posts', id: post.id })
+    const resultDB = await payload.findByID({
+      id: post.id,
+      collection: 'posts',
+      overrideAccess: true,
+    })
 
     expect(resultDB.text).toBe('old')
   })
@@ -328,6 +526,7 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
       docs: [version],
     } = await payload.findGlobalVersions({
       slug: 'global',
+      overrideAccess: true,
     })
 
     const result = await sdk.findGlobalVersionByID({ id: version.id, slug: 'global' })
@@ -341,24 +540,25 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
   })
 
   test('should execute restoreGlobalVersion', async ({ payload, sdk }) => {
-    await payload.updateGlobal({ slug: 'global', data: { text: 'old' } })
+    await payload.updateGlobal({ slug: 'global', data: { text: 'old' }, overrideAccess: true })
 
     const {
       docs: [currentVersion],
     } = await payload.findGlobalVersions({
       slug: 'global',
+      overrideAccess: true,
     })
 
-    await payload.updateGlobal({ slug: 'global', data: { text: 'new' } })
+    await payload.updateGlobal({ slug: 'global', data: { text: 'new' }, overrideAccess: true })
 
-    const { version: result } = await sdk.restoreGlobalVersion({
-      slug: 'global',
+    const result = await sdk.restoreGlobalVersion({
       id: currentVersion.id,
+      slug: 'global',
     })
 
     expect(result.text).toBe('old')
 
-    const resultDB = await payload.findGlobal({ slug: 'global' })
+    const resultDB = await payload.findGlobal({ slug: 'global', overrideAccess: true })
 
     expect(resultDB.text).toBe('old')
   })
@@ -404,6 +604,7 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
     const user = await payload.create({
       collection: 'users',
       data: { email: 'new@payloadcms.com', password: 'HOW TO rEmeMber this password' },
+      overrideAccess: true,
     })
 
     const resForgotPassword = await sdk.forgotPassword({
@@ -414,9 +615,10 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
     expect(resForgotPassword.message).toBeTruthy()
 
     const afterForgotPassword = await payload.findByID({
-      showHiddenFields: true,
-      collection: 'users',
       id: user.id,
+      collection: 'users',
+      overrideAccess: true,
+      showHiddenFields: true,
     })
 
     expect(afterForgotPassword.resetPasswordToken).toBeTruthy()
@@ -438,6 +640,188 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
     expect(email).toBe(user.email)
   })
 
+  test('should execute logout', async ({ sdk }) => {
+    const { token } = await sdk.login({
+      collection: 'users',
+      data: { email: testUserCredentials.email, password: testUserCredentials.password },
+    })
+    const withToken = { headers: { Authorization: `JWT ${token}`, DisableAutologin: 'true' } }
+
+    expect((await sdk.me({ collection: 'users' }, withToken)).user.email).toBe(
+      testUserCredentials.email,
+    )
+
+    const res = await sdk.logout({ collection: 'users' }, withToken)
+
+    expect(res.message).toBeTruthy()
+    expect((await sdk.me({ collection: 'users' }, withToken)).user).toBeNull()
+  })
+
+  test('should execute logout with allSessions', async ({ sdk }) => {
+    const login = () =>
+      sdk.login({
+        collection: 'users',
+        data: { email: testUserCredentials.email, password: testUserCredentials.password },
+      })
+    const first = await login()
+    const second = await login()
+    const withToken = (token?: string) => ({
+      headers: { Authorization: `JWT ${token}`, DisableAutologin: 'true' },
+    })
+
+    await sdk.logout({ allSessions: true, collection: 'users' }, withToken(first.token))
+
+    expect((await sdk.me({ collection: 'users' }, withToken(second.token))).user).toBeNull()
+  })
+
+  test('should execute unlock', async ({ payload, sdk }) => {
+    const credentials = { email: 'locked@payloadcms.com', password: 'correct-password' }
+    const user = await payload.create({
+      collection: 'users',
+      data: credentials,
+      overrideAccess: true,
+    })
+
+    try {
+      // maxLoginAttempts is 2 for this collection
+      for (let i = 0; i < 2; i++) {
+        await expect(
+          sdk.login({ collection: 'users', data: { ...credentials, password: 'wrong' } }),
+        ).rejects.toBeInstanceOf(PayloadSDKError)
+      }
+      await expect(sdk.login({ collection: 'users', data: credentials })).rejects.toBeInstanceOf(
+        PayloadSDKError,
+      )
+
+      const res = await sdk.unlock({ collection: 'users', data: { email: credentials.email } })
+
+      expect(res.message).toBeTruthy()
+      expect((await sdk.login({ collection: 'users', data: credentials })).user.email).toBe(
+        credentials.email,
+      )
+    } finally {
+      await payload.delete({ id: user.id, collection: 'users', overrideAccess: true })
+    }
+  })
+
+  test('should execute access', async ({ sdk }) => {
+    const res = await sdk.access()
+
+    expect(res.canAccessAdmin).toBe(true)
+    expect(res.collections?.posts?.read).toBe(true)
+    expect(res.globals?.global?.update).toBe(true)
+  })
+
+  test('should execute docAccess', async ({ sdk }) => {
+    const byID = await sdk.docAccess({ id: post.id, collection: 'posts' })
+
+    expect(byID.update).toBe(true)
+    expect(byID.delete).toBe(true)
+
+    const forCreate = await sdk.docAccess({ collection: 'posts' })
+
+    expect(forCreate.create).toBe(true)
+  })
+
+  test('should execute docAccessGlobal', async ({ sdk }) => {
+    const res = await sdk.docAccessGlobal({ slug: 'global' })
+
+    expect(res.read).toBe(true)
+    expect(res.update).toBe(true)
+  })
+
+  test('should execute validate', async ({ sdk }) => {
+    expect(await sdk.validate({ collection: 'posts', data: { shortText: 'ok' } })).toStrictEqual({
+      errors: [],
+      valid: true,
+    })
+
+    const invalid = await sdk.validate({ collection: 'posts', data: { shortText: 'too long' } })
+
+    expect(invalid.valid).toBe(false)
+    expect(invalid.errors.map((error) => error.path)).toStrictEqual(['shortText'])
+  })
+
+  test('should execute validate (by ID)', async ({ sdk }) => {
+    const res = await sdk.validate({
+      id: post.id,
+      collection: 'posts',
+      data: { shortText: 'too long' },
+    })
+
+    expect(res.valid).toBe(false)
+    expect(res.errors.map((error) => error.path)).toStrictEqual(['shortText'])
+  })
+
+  test('should execute validate with several locales', async ({ sdk }) => {
+    const res = await sdk.validate({
+      collection: 'posts',
+      data: { shortText: 'ok' },
+      locale: ['en', 'es'],
+    })
+
+    expect(res.valid).toBe(true)
+  })
+
+  test('should execute validateGlobal', async ({ sdk }) => {
+    expect((await sdk.validateGlobal({ slug: 'global', data: { shortText: 'ok' } })).valid).toBe(
+      true,
+    )
+
+    const invalid = await sdk.validateGlobal({ slug: 'global', data: { shortText: 'too long' } })
+
+    expect(invalid.valid).toBe(false)
+    expect(invalid.errors.map((error) => error.path)).toStrictEqual(['shortText'])
+  })
+
+  test('should execute duplicate', async ({ payload, sdk }) => {
+    const copy = await sdk.duplicate({ id: post.id, collection: 'posts', data: { text: 'copy' } })
+
+    try {
+      expect(copy.id).not.toBe(post.id)
+      expect(copy.number).toBe(post.number)
+      expect(copy.text).toBe('copy')
+    } finally {
+      await payload.delete({ id: copy.id, collection: 'posts', overrideAccess: true })
+    }
+  })
+
+  test('should execute renameFile', async ({ payload, sdk }) => {
+    const file = new File([await readFile(path.join(dirname, './image.jpg'))], 'to-rename.jpg', {
+      type: 'image/jpeg',
+    })
+    const media = await sdk.create({ collection: 'media', data: {}, file })
+
+    try {
+      const renamed = await sdk.renameFile({
+        id: media.id,
+        collection: 'media',
+        filename: 'renamed.jpg',
+      })
+
+      expect(renamed.filename).toBe('renamed.jpg')
+      expect((await payload.findByID({ id: media.id, collection: 'media' })).filename).toBe(
+        'renamed.jpg',
+      )
+    } finally {
+      await payload.delete({ id: media.id, collection: 'media', overrideAccess: true })
+    }
+  })
+
+  test('should encode text IDs as one path segment', async ({ payload, sdk }) => {
+    const id = 'chapter/intro#1'
+    await payload.create({ collection: 'text-ids', data: { id }, overrideAccess: true })
+
+    try {
+      expect((await sdk.docAccess({ id, collection: 'text-ids' })).update).toBe(true)
+      expect(
+        (await sdk.validate({ id, collection: 'text-ids', data: { shortText: 'too long' } })).valid,
+      ).toBe(false)
+    } finally {
+      await payload.delete({ id, collection: 'text-ids', overrideAccess: true })
+    }
+  })
+
   test.describe('Error Handling', () => {
     test.afterEach(async ({ payload }) => {
       await payload.db.deleteMany({ collection: 'emails', where: { id: { exists: true } } })
@@ -452,6 +836,7 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
       await payload.create({
         collection: emailsSlug,
         data: { email: testEmail },
+        overrideAccess: true,
       })
 
       let thrownError: null | PayloadSDKError = null
@@ -482,8 +867,8 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
 
       try {
         await sdk.findByID({
-          collection: 'posts',
           id: invalidId,
+          collection: 'posts',
         })
       } catch (err) {
         thrownError = err as PayloadSDKError
@@ -499,9 +884,9 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
       const invalidId = typeof post.id === 'string' ? randomUUID() : 999999
 
       const result = await sdk.findByID({
-        disableErrors: true,
-        collection: 'posts',
         id: invalidId,
+        collection: 'posts',
+        disableErrors: true,
       })
 
       expect(result).toBeNull()
@@ -515,17 +900,19 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
       await payload.create({
         collection: emailsSlug,
         data: { email: testEmail },
+        overrideAccess: true,
       })
 
       const doc2 = await payload.create({
         collection: emailsSlug,
         data: { email: testEmail2 },
+        overrideAccess: true,
       })
 
       try {
         await sdk.update({
-          collection: emailsSlug,
           id: doc2.id,
+          collection: emailsSlug,
           data: { email: testEmail },
         })
       } catch (err) {
@@ -544,8 +931,8 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
 
       try {
         await sdk.delete({
-          collection: 'posts',
           id: invalidId,
+          collection: 'posts',
         })
       } catch (err) {
         thrownError = err as PayloadSDKError
@@ -562,8 +949,8 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
 
       try {
         await sdk.findByID({
-          collection: 'posts',
           id: invalidId,
+          collection: 'posts',
         })
       } catch (err) {
         thrownError = err as PayloadSDKError
@@ -580,6 +967,7 @@ test.suite({ config: './config.ts' })('@payloadcms/sdk', () => {
       await payload.create({
         collection: emailsSlug,
         data: { email: testEmail },
+        overrideAccess: true,
       })
 
       let thrownError: null | PayloadSDKError = null

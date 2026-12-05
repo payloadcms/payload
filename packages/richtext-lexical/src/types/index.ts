@@ -11,8 +11,8 @@ import type {
   ClientField,
   DefaultServerCellComponentProps,
   LabelFunction,
+  MarkdownRichTextAdapter,
   PayloadComponent,
-  RichTextAdapter,
   RichTextField,
   RichTextFieldClient,
   RichTextFieldClientProps,
@@ -387,8 +387,9 @@ export type LexicalEditorNodeMap<
   >
 } & {
   blocks?: {
-    [K in (Extract<TNodes, { type: 'block' }> &
-      SerializedBlockNode)['fields']['blockType']]?: NodeMapBlockValue<
+    [
+      K in (Extract<TNodes, { type: 'block' }> & SerializedBlockNode)['fields']['blockType']
+    ]?: NodeMapBlockValue<
       Extract<
         Extract<TNodes, { type: 'block' }> & SerializedBlockNode,
         { fields: { blockType: K } }
@@ -396,8 +397,10 @@ export type LexicalEditorNodeMap<
     >
   }
   inlineBlocks?: {
-    [K in (Extract<TNodes, { type: 'inlineBlock' }> &
-      SerializedInlineBlockNode)['fields']['blockType']]?: NodeMapInlineBlockValue<
+    [
+      K in (Extract<TNodes, { type: 'inlineBlock' }> &
+        SerializedInlineBlockNode)['fields']['blockType']
+    ]?: NodeMapInlineBlockValue<
       Extract<
         Extract<TNodes, { type: 'inlineBlock' }> & SerializedInlineBlockNode,
         { fields: { blockType: K } }
@@ -461,12 +464,17 @@ export type LexicalEditorViewMap<
   }
 }
 
-/**
- * @todo rename to LexicalEditorArgs in 4.0, since these are arguments for the lexicalEditor function
- */
-export type LexicalEditorProps = {
+export type LexicalEditorArgs = {
   admin?: LexicalFieldAdminProps
   features?: FeaturesInput
+  /**
+   * Names the generated type for this editor's nodes, instead of a content hash like
+   * `LexicalNodes_AC598A10`. The name doesn't change when the editor or the rest of the config
+   * changes. Editors can share a name if they generate the same type.
+   *
+   * @see https://payloadcms.com/docs/rich-text/overview#naming-the-generated-type
+   */
+  interfaceName?: string
   lexical?: LexicalEditorConfig
   /**
    * A path to a LexicalEditorViewMap, which can be used to render the editor in different ways.
@@ -482,7 +490,7 @@ export type LexicalEditorProps = {
 export type LexicalRichTextAdapter = {
   editorConfig: SanitizedServerEditorConfig
   features: FeatureProviderServer<any, any, any>[]
-} & RichTextAdapter<SerializedEditorState, AdapterProps>
+} & MarkdownRichTextAdapter<SerializedEditorState, AdapterProps>
 
 export type LexicalRichTextAdapterProvider =
   /**

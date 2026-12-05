@@ -19,7 +19,6 @@ import { waitForAutoSaveToRunAndComplete } from '../__helpers/e2e/waitForAutoSav
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../__helpers/shared/rest.js'
 import { initPage } from '../__setup/e2e/initPage.js'
 import { EXPECT_TIMEOUT, TEST_TIMEOUT_LONG } from '../playwright.config.js'
 import {
@@ -36,7 +35,6 @@ const dirname = path.dirname(filename)
 
 let payload: PayloadTestSDK<Config>
 let serverURL: string
-let client: RESTClient
 
 const { beforeAll, beforeEach, describe } = test
 
@@ -75,12 +73,6 @@ describe('Join Field', () => {
       serverURL,
     })
 
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: postsSlug, serverURL })
-    await client.login()
-
     const { docs } = await payload.find({
       collection: categoriesSlug,
       where: {
@@ -88,6 +80,7 @@ describe('Join Field', () => {
           equals: 'example',
         },
       },
+      overrideAccess: true,
     })
 
     if (!docs[0]) {
@@ -96,7 +89,12 @@ describe('Join Field', () => {
 
     ;({ id: categoryID } = docs[0])
 
-    const folder = await payload.find({ collection: 'folders', depth: 0, sort: 'createdAt' })
+    const folder = await payload.find({
+      collection: 'folders',
+      depth: 0,
+      sort: 'createdAt',
+      overrideAccess: true,
+    })
     rootParentID = folder.docs[0]!.id
   })
 
@@ -127,6 +125,7 @@ describe('Join Field', () => {
     const result = await payload.find({
       collection: categoriesSlug,
       limit: 1,
+      overrideAccess: true,
     })
     const category = result.docs[0]
 
@@ -141,6 +140,7 @@ describe('Join Field', () => {
         category: category.id,
         title: 'a',
       },
+      overrideAccess: true,
     })
 
     await payload.create({
@@ -149,6 +149,7 @@ describe('Join Field', () => {
         category: category.id,
         title: 'b',
       },
+      overrideAccess: true,
     })
 
     await payload.create({
@@ -157,6 +158,7 @@ describe('Join Field', () => {
         category: category.id,
         title: 'z',
       },
+      overrideAccess: true,
     })
 
     await navigateToDoc(page, categoriesURL)
@@ -181,7 +183,7 @@ describe('Join Field', () => {
 
     const drawer = page.locator('[id^=doc-drawer_hidden-posts_1_]')
     await expect(drawer).toBeVisible()
-    const titleField = drawer.locator('#field-title')
+    const titleField = drawer.locator('input[name="title"]')
     await expect(titleField).toBeVisible()
     await titleField.fill('Test Hidden Post')
 
@@ -267,7 +269,11 @@ describe('Join Field', () => {
     const toggler = actionColumn.locator('button.drawer-link__doc-drawer-toggler')
     await toggler.click()
 
-    const drawer = page.locator('[id^=doc-drawer_undefined]')
+    await expect(page.locator('[id^=doc-drawer_undefined]')).toBeHidden()
+
+    const drawer = page.getByRole('dialog', { name: 'Editing Post', exact: true })
+    await expect(drawer.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect(drawer).toBeHidden()
   })
 
@@ -387,7 +393,7 @@ describe('Join Field', () => {
     await expect(categoryField).toBeVisible({ timeout: EXPECT_TIMEOUT * 5 })
     const categoryValue = categoryField.locator('.relationship--single-value__text')
     await expect(categoryValue).toHaveText('example')
-    const titleField = drawer.locator('#field-title')
+    const titleField = drawer.locator('input[name="title"]')
     await expect(titleField).toBeVisible()
     await titleField.fill('Test Post 4')
 
@@ -431,7 +437,7 @@ describe('Join Field', () => {
     await expect(categoryField).toBeVisible({ timeout: EXPECT_TIMEOUT * 5 })
     await expect(categoryField.locator('.relationship--single-value__text')).toHaveText('example')
 
-    const titleField = drawer.locator('#field-title')
+    const titleField = drawer.locator('input[name="title"]')
     await expect(titleField).toBeVisible()
     await titleField.fill(newTitle)
 
@@ -472,7 +478,7 @@ describe('Join Field', () => {
     await expect(categoryField).toBeVisible({ timeout: EXPECT_TIMEOUT * 5 })
     await expect(categoryField.locator('.relationship--single-value__text')).toHaveText('example')
 
-    const titleField = createDrawer.locator('#field-title')
+    const titleField = createDrawer.locator('input[name="title"]')
     await expect(titleField).toBeVisible()
     await titleField.fill(title)
 
@@ -523,6 +529,7 @@ describe('Join Field', () => {
         category: categoryID as string,
         title,
       },
+      overrideAccess: true,
     })
 
     await page.goto(categoriesURL.edit(categoryID))
@@ -577,6 +584,7 @@ describe('Join Field', () => {
         title,
         category: categoryID as string,
       },
+      overrideAccess: true,
     })
 
     await page.goto(categoriesURL.edit(categoryID))
@@ -613,7 +621,7 @@ describe('Join Field', () => {
     await editButton.click()
     const drawer = page.locator('[id^=doc-drawer_posts_1_]')
     await expect(drawer).toBeVisible()
-    const titleField = drawer.locator('#field-title')
+    const titleField = drawer.locator('input[name="title"]')
     await expect(titleField).toBeVisible()
 
     const updatedTitle = 'Test Post 1 (Updated)'
@@ -632,6 +640,7 @@ describe('Join Field', () => {
       data: {
         title: 'Test Category (With Versions)',
       },
+      overrideAccess: true,
     })
 
     await payload.create({
@@ -640,6 +649,7 @@ describe('Join Field', () => {
         categoryVersion: categoryVersionsDoc.id,
         title: 'Test Post',
       },
+      overrideAccess: true,
     })
 
     await page.goto(categoriesVersionsURL.edit(categoryVersionsDoc.id))
@@ -655,7 +665,7 @@ describe('Join Field', () => {
     await editButton.click()
     const drawer = page.locator('[id^=doc-drawer_versions_1_]')
     await expect(drawer).toBeVisible()
-    const titleField = drawer.locator('#field-title')
+    const titleField = drawer.locator('input[name="title"]')
     await expect(titleField).toBeVisible()
 
     const updatedTitle = 'Test Post (Updated)'
@@ -712,7 +722,7 @@ describe('Join Field', () => {
     await joinField.locator('.relationship-table__add-new').click()
     const drawer = page.locator('[id^=doc-drawer_posts_1_]')
     await expect(drawer).toBeVisible()
-    const titleField = drawer.locator('#field-title')
+    const titleField = drawer.locator('input[name="title"]')
     await expect(titleField).toBeVisible()
     await titleField.fill('Test polymorphic Post')
     await expect(drawer.locator('#field-polymorphic')).toContainText('example')
@@ -729,7 +739,7 @@ describe('Join Field', () => {
     await joinField.locator('.relationship-table__add-new').click()
     const drawer = page.locator('[id^=doc-drawer_posts_1_]')
     await expect(drawer).toBeVisible()
-    const titleField = drawer.locator('#field-title')
+    const titleField = drawer.locator('input[name="title"]')
     await expect(titleField).toBeVisible()
     await titleField.fill('Test polymorphic Post')
     await expect(drawer.locator('#field-polymorphics')).toContainText('example')
@@ -746,7 +756,7 @@ describe('Join Field', () => {
     await joinField.locator('.relationship-table__add-new').click()
     const drawer = page.locator('[id^=doc-drawer_posts_1_]')
     await expect(drawer).toBeVisible()
-    const titleField = drawer.locator('#field-title')
+    const titleField = drawer.locator('input[name="title"]')
     await expect(titleField).toBeVisible()
     await titleField.fill('Test polymorphic Post')
     await expect(drawer.locator('#field-localizedPolymorphic')).toContainText('example')
@@ -763,7 +773,7 @@ describe('Join Field', () => {
     await joinField.locator('.relationship-table__add-new').click()
     const drawer = page.locator('[id^=doc-drawer_posts_1_]')
     await expect(drawer).toBeVisible()
-    const titleField = drawer.locator('#field-title')
+    const titleField = drawer.locator('input[name="title"]')
     await expect(titleField).toBeVisible()
     await titleField.fill('Test polymorphic Post')
     await expect(drawer.locator('#field-localizedPolymorphics')).toContainText('example')
@@ -800,7 +810,7 @@ describe('Join Field', () => {
     await expect(uploadField).toBeVisible()
     const uploadValue = uploadField.locator('.upload-relationship-details img')
     await expect(uploadValue).toBeVisible()
-    const titleField = drawer.locator('#field-title')
+    const titleField = drawer.locator('input[name="title"]')
     await expect(titleField).toBeVisible()
     await titleField.fill('Edited title for upload')
     await drawer.locator('button[id="action-save"]').click()
@@ -823,10 +833,18 @@ describe('Join Field', () => {
     await expect(joinField.locator('.cell-canRead')).not.toContainText('false')
   })
 
+  test('should hide the add new button when create access is denied', async () => {
+    await navigateToDoc(page, categoriesJoinRestrictedURL)
+    const joinField = page.locator('#field-collectionRestrictedJoin.field-type.join')
+    await expect(joinField.locator('.relationship-table table')).toBeVisible()
+    await expect(joinField.locator('.relationship-table__add-new')).toHaveCount(0)
+  })
+
   test('should render join field with array of collections', async () => {
     await page.goto(foldersURL.edit(rootParentID))
-    const joinField = page.locator('#field-children.field-type.join')
+    const joinField = page.locator('#field-_h_contents.field-type.join')
     await expect(joinField).toBeVisible()
+    await expect(joinField.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible()
 
     await expect(
       joinField.locator('.relationship-table tbody .row-1 .cell-collection .pill__label'),
@@ -843,7 +861,7 @@ describe('Join Field', () => {
 
   test('should create a new document from join field with array of collections', async () => {
     await page.goto(foldersURL.edit(rootParentID))
-    const joinField = page.locator('#field-children.field-type.join')
+    const joinField = page.locator('#field-_h_contents.field-type.join')
     await expect(joinField).toBeVisible()
     await expect(joinField.locator('.relationship-table table')).toBeVisible()
 
@@ -855,20 +873,20 @@ describe('Join Field', () => {
     )
     await expect(pageOption).toHaveText('Example Page')
     await pageOption.click()
-    await page.locator('.drawer__content input#field-title').fill('Some new page')
+    await page.locator('.drawer__content input[name="title"]').fill('Some new page')
     await page.locator('.drawer__content #action-save').click()
 
     await expect(
       joinField.locator('.relationship-table tbody .row-1 .cell-collection .pill__label'),
     ).toHaveText('Example Page')
 
-    await expect(
-      joinField.locator('.relationship-table tbody .row-1 .cell-title .drawer-link__cell'),
-    ).toHaveText('Some new page')
+    const createdRow = joinField.getByRole('row', { name: /Example Page.*Some new page/ })
+    await expect(createdRow.getByRole('cell', { name: 'Some new page', exact: true })).toBeVisible()
+    await expect(createdRow.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   })
 
   test('should render create-first-user with when users collection has a join field and hide it', async () => {
-    await payload.delete({ collection: 'users', where: {} })
+    await payload.delete({ collection: 'users', where: {}, overrideAccess: true })
     const url = new AdminUrlUtil(serverURL, 'users')
     await page.goto(url.admin + '/create-first-user')
     await expect(page.locator('.field-type.join')).toBeHidden()
@@ -905,6 +923,7 @@ describe('Join Field', () => {
       data: {
         title: 'Category Versions',
       },
+      overrideAccess: true,
     })
 
     const versionDoc = await payload.create({
@@ -913,6 +932,7 @@ describe('Join Field', () => {
         categoryVersion: categoryVersionsDoc.id,
         title: 'Version 1',
       },
+      overrideAccess: true,
     })
 
     await payload.update({
@@ -922,6 +942,7 @@ describe('Join Field', () => {
         title: 'Version 1 - Draft',
       },
       draft: true,
+      overrideAccess: true,
     })
 
     await page.goto(categoriesVersionsURL.edit(categoryVersionsDoc.id))

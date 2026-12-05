@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
 
+import { WriteInput } from './collections/WriteInput/index.js'
 import { seed } from './seed.js'
 import {
   customIDsSlug,
@@ -36,6 +37,7 @@ export const getConfig: () => Partial<Config> = () => ({
     },
   },
   collections: [
+    WriteInput,
     {
       slug: 'noTimeStamps',
       fields: [
@@ -50,6 +52,20 @@ export const getConfig: () => Partial<Config> = () => ({
     {
       slug: 'categories',
       fields: [
+        {
+          name: '_status',
+          type: 'select',
+          options: [
+            {
+              label: 'Draft',
+              value: 'draft',
+            },
+            {
+              label: 'Published',
+              value: 'published',
+            },
+          ],
+        },
         {
           name: 'title',
           type: 'text',
@@ -97,6 +113,9 @@ export const getConfig: () => Partial<Config> = () => ({
     },
     {
       slug: 'simple',
+      // Disabled: authorship adds a `_rels` field that defeats the single-call `RETURNING`
+      // fast path this collection's postgres-logs benchmark measures.
+      authorship: false,
       fields: [
         {
           name: 'text',
@@ -108,6 +127,29 @@ export const getConfig: () => Partial<Config> = () => ({
         },
       ],
       versions: false,
+    },
+    {
+      slug: 'draft-with-array',
+      fields: [
+        {
+          name: 'items',
+          type: 'array',
+          fields: Array.from({ length: 8 }, (_, i) => ({
+            name: `text${i + 1}`,
+            type: 'text' as const,
+          })),
+        },
+        {
+          name: 'itemsWithDefaults',
+          type: 'array',
+          fields: Array.from({ length: 8 }, (_, i) => ({
+            name: `text${i + 1}`,
+            type: 'text' as const,
+            defaultValue: `default${i + 1}`,
+          })),
+        },
+      ],
+      versions: { drafts: true },
     },
     {
       slug: 'simple-localized',
@@ -136,6 +178,9 @@ export const getConfig: () => Partial<Config> = () => ({
     },
     {
       slug: postsSlug,
+      // Disabled: authorship's createdBy/updatedBy FK-link to a real user, which breaks
+      // the postgres-logs benchmark counts and the transaction tests that use a synthetic user.
+      authorship: false,
       fields: [
         {
           name: 'title',
@@ -238,6 +283,12 @@ export const getConfig: () => Partial<Config> = () => ({
             {
               slug: 'block-third',
               fields: [
+                {
+                  name: 'virtualBlocks',
+                  type: 'blocks',
+                  blocks: [{ slug: 'virtual-block', fields: [] }],
+                  virtual: true,
+                },
                 {
                   name: 'nested',
                   type: 'blocks',
@@ -1068,6 +1119,99 @@ export const getConfig: () => Partial<Config> = () => ({
         },
       ],
       versions: false,
+    },
+    {
+      slug: 'reserved-field-names',
+      fields: [
+        {
+          name: 'locales',
+          type: 'array',
+          fields: [
+            {
+              name: 'value',
+              type: 'text',
+            },
+          ],
+        },
+        {
+          name: 'numbers',
+          type: 'array',
+          fields: [
+            {
+              name: 'drawPosition',
+              type: 'number',
+            },
+          ],
+        },
+        {
+          name: 'texts',
+          type: 'array',
+          fields: [
+            {
+              name: 'value',
+              type: 'text',
+            },
+          ],
+        },
+        {
+          name: 'rels',
+          type: 'array',
+          fields: [
+            {
+              name: 'value',
+              type: 'text',
+            },
+          ],
+        },
+      ],
+      versions: false,
+    },
+    {
+      // `numbers` clashes with the `_numbers` table of `scores`, and its usual replacement name is
+      // taken by the `numbersField` array, so it needs another one.
+      slug: 'reserved-field-name-clashes',
+      fields: [
+        {
+          name: 'localizedScores',
+          type: 'array',
+          fields: [
+            {
+              name: 'values',
+              type: 'number',
+              hasMany: true,
+              localized: true,
+            },
+          ],
+        },
+        {
+          name: 'numbers',
+          type: 'array',
+          fields: [
+            {
+              name: 'drawPosition',
+              type: 'number',
+            },
+          ],
+        },
+        {
+          name: 'numbersField',
+          type: 'array',
+          fields: [
+            {
+              name: 'label',
+              type: 'text',
+            },
+          ],
+        },
+        {
+          name: 'scores',
+          type: 'number',
+          hasMany: true,
+        },
+      ],
+      versions: {
+        drafts: true,
+      },
     },
     {
       slug: 'virtual-linked-tenants',

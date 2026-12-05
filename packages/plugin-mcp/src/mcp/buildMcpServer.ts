@@ -15,7 +15,7 @@ import type {
 } from '../types.js'
 
 import { getLogger } from '../utils/getLogger.js'
-import { toStandardSchema } from '../utils/toStandardSchema.js'
+import { toOutputSchema, toStandardSchema } from '../utils/toStandardSchema.js'
 
 /**
  * Serving-entry-agnostic core: registers every authorized MCP item onto a fresh
@@ -25,7 +25,7 @@ import { toStandardSchema } from '../utils/toStandardSchema.js'
  *
  * `req` is the request context handlers see. For HTTP it's the live
  * `PayloadRequest` derived from the incoming HTTP request; for stdio it's a
- * synthesized one built via `createLocalReq`.
+ * synthesized one built via `createPayloadRequest`.
  */
 export const buildMcpServer = ({
   authorizedMCP,
@@ -159,6 +159,9 @@ export const buildMcpServer = ({
               annotations: item.tool.annotations,
               description: item.tool.description,
               inputSchema: toStandardSchema(inputSchema),
+              outputSchema: item.tool.output
+                ? toOutputSchema({ schema: item.tool.output })
+                : undefined,
             },
             async (input: unknown, ctx: ServerContext) =>
               callEntityTool({ input, item, serverContext: ctx }),
@@ -216,6 +219,7 @@ export const buildMcpServer = ({
               annotations: tool.annotations,
               description: tool.description,
               inputSchema: tool.input ? toStandardSchema(tool.input) : undefined,
+              outputSchema: tool.output ? toOutputSchema({ schema: tool.output }) : undefined,
             },
             async (input: unknown, ctx: ServerContext) => {
               const toolInput = (input ?? {}) as Record<string, unknown>
@@ -250,7 +254,7 @@ const withSlugInput = ({ input }: { input?: ToolInputSchema }): ToolInputSchema 
   const slugSchema = z.string().check(z.describe(description))
 
   if (!input) {
-    return strictObject({ slug: slugSchema }) as unknown as ToolInputSchema
+    return strictObject({ slug: slugSchema })
   }
 
   if (typeof input === 'object' && input !== null && '~standard' in input) {
@@ -261,7 +265,7 @@ const withSlugInput = ({ input }: { input?: ToolInputSchema }): ToolInputSchema 
       return input
     }
 
-    return addSlugToJSONSchema({ description, schema: schema as JsonSchemaType })
+    return addSlugToJSONSchema({ description, schema })
   }
 
   return addSlugToJSONSchema({ description, schema: input })
