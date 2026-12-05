@@ -2673,18 +2673,29 @@ describe('database', () => {
         })
         trackCreatedDoc(postsSlug, postTwo.id)
 
-        const req = {
-          payload,
-          user,
-        } as unknown as PayloadRequest
+        // Each find starts its own transaction, so both pagination paths run as its first command
+        const findInNewTransaction = async (
+          find: (req: PayloadRequest) => Promise<PaginatedDocs<unknown>>,
+        ) => {
+          const req = {
+            payload,
+            user,
+          } as unknown as PayloadRequest
 
-        await initTransaction(req)
+          await initTransaction(req)
 
-        let aggregatePaginatedResult!: PaginatedDocs<unknown>
-        let modelPaginatedResult!: PaginatedDocs<unknown>
+          try {
+            const result = await find(req)
+            await commitTransaction(req)
+            return result
+          } catch (error) {
+            await killTransaction(req)
+            throw error
+          }
+        }
 
-        try {
-          modelPaginatedResult = await payload.find({
+        const modelPaginatedResult = await findInNewTransaction((req) =>
+          payload.find({
             collection: 'simple',
             limit: 1,
             page: 1,
@@ -2694,9 +2705,11 @@ describe('database', () => {
                 contains: uniqueTitle,
               },
             },
-          })
+          }),
+        )
 
-          aggregatePaginatedResult = await payload.find({
+        const aggregatePaginatedResult = await findInNewTransaction((req) =>
+          payload.find({
             collection: postsSlug,
             limit: 1,
             page: 1,
@@ -2707,13 +2720,8 @@ describe('database', () => {
                 contains: uniqueTitle,
               },
             },
-          })
-
-          await commitTransaction(req)
-        } catch (error) {
-          await killTransaction(req)
-          throw error
-        }
+          }),
+        )
 
         expect(modelPaginatedResult.totalDocs).toBe(2)
         expect(modelPaginatedResult.docs).toHaveLength(1)
