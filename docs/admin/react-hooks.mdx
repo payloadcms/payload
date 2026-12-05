@@ -771,6 +771,34 @@ const CustomComponent: React.FC = () => {
 }
 ```
 
+## useTabsField
+
+The `useTabsField` hook reads or sets which tab a `tabs` field shows. Pass the `path` of the `tabs` field. Call it from any component inside the same form, even before the `tabs` field mounts, for example right before opening a drawer that renders it.
+
+| Property           | Description                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| **`activeTab`**    | The tab that was last set, as a tab name or index. Starts from the user's saved preference, `undefined` if none.     |
+| **`setActiveTab`** | Sets the active tab by tab `name` (named tabs) or by index, for this form. Only tab clicks are saved to preferences. |
+
+**Example:**
+
+```tsx
+'use client'
+import React from 'react'
+
+import { useTabsField } from '@payloadcms/ui'
+
+const CustomComponent: React.FC = () => {
+  const { setActiveTab } = useTabsField({ path: 'content.blocks.0._index-1' })
+
+  return (
+    <button onClick={() => setActiveTab('rule')} type="button">
+      Edit rule
+    </button>
+  )
+}
+```
+
 ## useDocumentInfo
 
 The `useDocumentInfo` hook provides information about the current document being edited, including the following:
