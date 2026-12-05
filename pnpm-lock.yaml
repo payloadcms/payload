@@ -346,8 +346,8 @@ importers:
         specifier: 8.24.10
         version: 8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
       mongoose-paginate-v2:
-        specifier: 1.9.4
-        version: 1.9.4(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2))
+        specifier: 1.9.5
+        version: 1.9.5(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2))
       prompts:
         specifier: 2.4.2
         version: 2.4.2
@@ -12562,8 +12562,8 @@ packages:
     peerDependencies:
       mongoose: '>=5.11.10'
 
-  mongoose-paginate-v2@1.9.4:
-    resolution: {integrity: sha512-0LOsVEQmjrbJKVDi/IvFEhIezmuRjUE4loGgslv57j9nK/NMC+mbKT0QnaPSPpib4lByKVBcy3VbDa1TvlHZjA==}
+  mongoose-paginate-v2@1.9.5:
+    resolution: {integrity: sha512-sgPbV0G7SfdW1XdEuNMokzJOT85GNx786itp6UiNmDvKGyxMSHbeyn4tMZBseOmGu2uOo5ByVgfjhaxkOBY71A==}
     engines: {node: '>=4.0.0'}
 
   mongoose@8.22.1:
@@ -26661,7 +26661,7 @@ snapshots:
       mongoose: 8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
       mpath: 0.8.4
 
-  mongoose-paginate-v2@1.9.4(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)):
+  mongoose-paginate-v2@1.9.5(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)):
     dependencies:
       mongoose-lean-virtuals: 1.1.1(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2))
     transitivePeerDependencies:
