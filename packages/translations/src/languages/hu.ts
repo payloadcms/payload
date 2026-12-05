@@ -420,6 +420,7 @@ export const huTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Oldalsáv elrejtése',
     import: 'Behozatal',
     increment: 'Növelés',
+    insert: 'Beszúrás',
     isEditing: 'szerkeszt',
     item: 'Tétel',
     items: 'tételek',

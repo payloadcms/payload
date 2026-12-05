@@ -420,6 +420,7 @@ export const esTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Ocultar barra lateral',
     import: 'Importar',
     increment: 'Incrementar',
+    insert: 'Insertar',
     isEditing: 'está editando',
     item: 'Artículo',
     items: 'artículos',

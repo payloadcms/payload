@@ -417,6 +417,7 @@ export const caTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Amaga la barra lateral',
     import: 'Importar',
     increment: 'Increment',
+    insert: 'Insereix',
     isEditing: 'esta editant',
     item: 'Element',
     items: 'articles',

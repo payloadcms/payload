@@ -404,6 +404,7 @@ export const arTranslations: DefaultTranslationsObject = {
     hideSidebar: 'إخفاء الشريط الجانبي',
     import: 'استيراد',
     increment: 'زيادة',
+    insert: 'إدراج',
     isEditing: 'يحرر',
     item: 'عنصر',
     items: 'عناصر',
