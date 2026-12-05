@@ -59,6 +59,12 @@ function generateMatrix(config: IntTestConfig): Matrix {
 
   for (const database of config.databases) {
     const totalShards = config.shardsByDatabase?.[database] ?? config.shards
+
+    // 0 would skip this database without an error, and a fraction breaks `vitest --shard`
+    if (!Number.isInteger(totalShards) || totalShards < 1) {
+      throw new Error(`"${database}" needs a positive whole number of shards, got ${totalShards}`)
+    }
+
     const exclude = limitedFiles
       .filter(({ databases }) => !databases.includes(database))
       .map(({ glob }) => glob)
