@@ -29,7 +29,7 @@
       width: var(--spacer-4);
     }
 
-    &__icon {
+    .icon--x {
       display: block;
       position: relative;
     }
