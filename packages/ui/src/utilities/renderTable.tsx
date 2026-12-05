@@ -17,7 +17,7 @@ import type {
 } from 'payload'
 
 import { getTranslation, type I18nClient } from '@payloadcms/translations'
-import { fieldAffectsData, fieldIsHiddenOrDisabled } from 'payload/shared'
+import { fieldAffectsData, fieldIsHiddenOrFullyDisabled } from 'payload/shared'
 import React from 'react'
 
 import type { BuildColumnStateArgs } from '../providers/TableColumns/buildColumnState/index.js'
@@ -50,7 +50,7 @@ export const renderFilters = (
 ): Map<string, React.ReactNode> =>
   fields.reduce(
     (acc, field) => {
-      if (fieldIsHiddenOrDisabled(field)) {
+      if (fieldIsHiddenOrFullyDisabled(field)) {
         return acc
       }
 

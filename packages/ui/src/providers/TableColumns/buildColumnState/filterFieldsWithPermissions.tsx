@@ -7,13 +7,13 @@ import type {
 
 import {
   fieldAffectsData,
-  fieldIsHiddenOrDisabled,
+  fieldIsHiddenOrFullyDisabled,
   fieldIsID,
   isFieldDisabled,
 } from 'payload/shared'
 
 const shouldSkipField = (field: ClientField | Field): boolean =>
-  (field.type !== 'ui' && fieldIsHiddenOrDisabled(field) && !fieldIsID(field)) ||
+  (field.type !== 'ui' && fieldIsHiddenOrFullyDisabled(field) && !fieldIsID(field)) ||
   isFieldDisabled(field, 'column')
 
 export const filterFieldsWithPermissions = <T extends ClientField | Field = ClientField>({

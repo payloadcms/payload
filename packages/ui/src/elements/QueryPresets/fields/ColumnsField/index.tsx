@@ -1,7 +1,12 @@
 'use client'
 import type { ClientField, Column, ColumnPreference, JSONFieldClientProps } from 'payload'
 
-import { fieldIsHiddenOrDisabled, fieldIsID, flattenTopLevelFields } from 'payload/shared'
+import {
+  fieldIsHiddenOrFullyDisabled,
+  fieldIsID,
+  flattenTopLevelFields,
+  isFieldDisabled,
+} from 'payload/shared'
 import React, { useMemo } from 'react'
 
 import { FieldLabel } from '../../../../fields/FieldLabel/index.js'
@@ -83,7 +88,10 @@ export const QueryPresetsColumnField: React.FC<JSONFieldClientProps> = ({
     const activeColumnsIndices: number[] = []
 
     return sortedFieldMap.reduce<Column[]>((acc, field, colIndex) => {
-      if (fieldIsHiddenOrDisabled(field) && !fieldIsID(field)) {
+      if (
+        (fieldIsHiddenOrFullyDisabled(field) && !fieldIsID(field)) ||
+        isFieldDisabled(field, 'column')
+      ) {
         return acc
       }
 
