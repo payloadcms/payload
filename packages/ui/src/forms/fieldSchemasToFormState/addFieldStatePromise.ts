@@ -33,6 +33,7 @@ import {
 
 import type { RenderFieldMethod } from './types.js'
 
+import { resolveRestoredTabIndex } from '../../fields/Tabs/resolveRestoredTabIndex.js'
 import { resolveFilterOptions } from '../../utilities/resolveFilterOptions.js'
 import { isRowCollapsed } from './isRowCollapsed.js'
 import { iterateFields } from './iterateFields.js'
@@ -970,7 +971,15 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
     })
   } else if (field.type === 'tabs') {
     if (!filter || filter(args)) {
+      const activeTab =
+        previousFormState?.[path]?.activeTab ??
+        resolveRestoredTabIndex({
+          storedTabIndex: preferences?.fields?.[path]?.tabIndex,
+          tabCount: field.tabs.length,
+        })
+
       state[path] = {
+        ...(activeTab !== undefined && { activeTab }),
         disableFormData: true,
       }
     }
