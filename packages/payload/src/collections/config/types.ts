@@ -233,6 +233,12 @@ export type AfterChangeHook<T extends TypeWithID = any> = (args: {
    */
   overrideAccess?: boolean
   previousDoc: T
+  /**
+   * The published document before changes were applied, when the collection has drafts.
+   * `previousDoc` is the latest version, which is a pending draft if one exists. `undefined` on
+   * create and when the document was not published.
+   */
+  previousPublishedDoc?: T
   req: PayloadRequest
   /** Resolved field selection for the operation's response. */
   select?: SelectType
