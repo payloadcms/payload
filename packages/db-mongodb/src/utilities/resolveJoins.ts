@@ -1,11 +1,6 @@
 import type { JoinQuery, SanitizedJoins, Where } from 'payload'
 
-import {
-  appendVersionToQueryKey,
-  buildVersionCollectionFields,
-  combineQueries,
-  getQueryDraftsSort,
-} from 'payload'
+import { appendVersionToQueryKey, buildVersionCollectionFields, combineQueries } from 'payload'
 import { fieldShouldBeLocalized } from 'payload/shared'
 
 import type { MongooseAdapter } from '../index.js'
@@ -22,6 +17,7 @@ export type ResolveJoinsArgs = {
   collectionSlug: string
   /** Array of documents to resolve joins for */
   docs: Record<string, unknown>[]
+  draftsEnabled?: boolean
   /** Join query specifications (which joins to resolve and how) */
   joins?: JoinQuery
   /** Optional locale for localized queries */
@@ -41,10 +37,11 @@ export async function resolveJoins({
   adapter,
   collectionSlug,
   docs,
+  draftsEnabled: readDraftChildren,
   joins,
   locale,
   projection,
-  versions = false,
+  versions: parentIsVersion = false,
 }: ResolveJoinsArgs): Promise<void> {
   // Early return if no joins are specified or no documents to process
   if (!joins || docs.length === 0) {
@@ -119,9 +116,10 @@ export async function resolveJoins({
         return null
       }
 
-      const useDrafts = versions && Boolean(targetConfig.versions?.drafts)
+      const readLatestChildVersion =
+        (readDraftChildren || parentIsVersion) && Boolean(targetConfig.versions?.drafts)
       let JoinModel
-      if (useDrafts) {
+      if (readLatestChildVersion) {
         JoinModel = adapter.versions[targetConfig.slug]
       } else {
         JoinModel = adapter.collections[targetConfig.slug]
@@ -132,14 +130,16 @@ export async function resolveJoins({
       }
 
       // Extract all parent document IDs to use in the join query
-      const parentIDs = docs.map((d) => (versions ? (d.parent ?? d._id ?? d.id) : (d._id ?? d.id)))
+      const parentIDs = docs.map((d) =>
+        parentIsVersion ? (d.parent ?? d._id ?? d.id) : (d._id ?? d.id),
+      )
 
       let whereQuery: Record<string, unknown> = joinQuery.where || {}
 
       if (isPolymorphicJoin) {
         const condition = resolveWhereForCollection({
           collectionSlug: joinCollectionSlug,
-          fieldNames: new Set(targetConfig.flattenedFields.map(({ name }) => name)),
+          flattenedFields: targetConfig.flattenedFields,
           usesObjectIDs: !adapter.payload.collections[joinCollectionSlug]?.customIDType,
           where: joinQuery.where || {},
         })
@@ -157,7 +157,7 @@ export async function resolveJoins({
         }
       }
 
-      whereQuery = useDrafts
+      whereQuery = readLatestChildVersion
         ? await JoinModel.buildQuery({
             locale,
             payload: adapter.payload,
@@ -181,9 +181,7 @@ export async function resolveJoins({
       if (effectiveLocale && typeof localizationConfig === 'object' && localizationConfig) {
         const pathSegments = joinDef.field.on.split('.')
         const transformedSegments: string[] = []
-        const fields = useDrafts
-          ? buildVersionCollectionFields(adapter.payload.config, targetConfig, true)
-          : targetConfig.flattenedFields
+        const fields = targetConfig.flattenedFields
 
         for (let i = 0; i < pathSegments.length; i++) {
           const segment = pathSegments[i]!
@@ -200,7 +198,7 @@ export async function resolveJoins({
       }
 
       // Add version prefix for draft queries
-      if (useDrafts) {
+      if (readLatestChildVersion) {
         dbFieldName = `version.${dbFieldName}`
       }
 
@@ -222,26 +220,39 @@ export async function resolveJoins({
         whereQuery = { ...whereQuery, ...parentRestriction }
       }
 
-      // Build the sort parameters for the query
-      const fields = useDrafts
-        ? buildVersionCollectionFields(adapter.payload.config, targetConfig, true)
-        : targetConfig.flattenedFields
+      // buildSortParam appends a fallback, so preserve caller and configured sort arrays.
+      let requestedSort = joinQuery.sort || joinDef.field.defaultSort || targetConfig.defaultSort
 
-      const sort = buildSortParam({
+      if (Array.isArray(requestedSort)) {
+        requestedSort = [...requestedSort]
+      }
+
+      // Resolve document fields and fallback sorting before translating to the version schema.
+      const documentSort = buildSortParam({
         adapter,
         config: adapter.payload.config,
-        fields,
+        fields: targetConfig.flattenedFields,
         locale,
-        sort: useDrafts
-          ? getQueryDraftsSort({
-              collectionConfig: targetConfig,
-              sort: joinQuery.sort || joinDef.field.defaultSort || targetConfig.defaultSort,
-            })
-          : joinQuery.sort || joinDef.field.defaultSort || targetConfig.defaultSort,
+        sort: requestedSort,
         timestamps: true,
       })
 
-      const projection = buildJoinProjection(dbFieldName, useDrafts, sort)
+      let sort = documentSort
+
+      if (readLatestChildVersion) {
+        sort = {}
+
+        for (const [path, direction] of Object.entries(documentSort)) {
+          if (path === '_id') {
+            sort.parent = direction
+            continue
+          }
+
+          sort[`version.${path}`] = direction
+        }
+      }
+
+      const projection = buildJoinProjection(dbFieldName, readLatestChildVersion, sort)
 
       const [results, dbCount] = await Promise.all([
         JoinModel.find(whereQuery, projection, {
@@ -254,7 +265,7 @@ export async function resolveJoins({
       transform({
         adapter,
         data: results,
-        fields: useDrafts
+        fields: readLatestChildVersion
           ? buildVersionCollectionFields(adapter.payload.config, targetConfig, false)
           : targetConfig.fields,
         operation: 'read',
@@ -265,9 +276,17 @@ export async function resolveJoins({
         collectionSlug: joinCollectionSlug,
         count: dbCount,
         dbFieldName,
+        readLatestChildVersion,
         results,
-        sort,
-        useDrafts,
+        sort: Object.fromEntries(
+          Object.entries(documentSort).map(([path, direction]) => {
+            if (path === '_id') {
+              return ['id', direction]
+            }
+
+            return [path, direction]
+          }),
+        ),
       }
     })
 
@@ -288,13 +307,17 @@ export async function resolveJoins({
         continue
       }
 
-      const { collectionSlug, count, dbFieldName, results, sort, useDrafts } = collectionResult
+      const { collectionSlug, count, dbFieldName, readLatestChildVersion, results, sort } =
+        collectionResult
 
       countFromDatabase += count
 
       for (const result of results) {
-        if (useDrafts) {
+        let document: Record<string, unknown> = result
+
+        if (readLatestChildVersion) {
           result.id = result.parent
+          document = result.version as Record<string, unknown>
         }
 
         const parentValues = getByPathWithArrays(result, dbFieldName) as (
@@ -331,7 +354,8 @@ export async function resolveJoins({
 
           // Always store the ObjectID reference in polymorphic format
           grouped[parentKey].docs.push({
-            ...result,
+            ...document,
+            id: result.id,
             __joinData: joinData,
           })
         }
@@ -342,8 +366,11 @@ export async function resolveJoins({
       results.docs.sort((a, b) => {
         for (const [fieldName, sortOrder] of Object.entries(results.sort)) {
           const sort = sortOrder === 'asc' ? 1 : -1
-          const aValue = a[fieldName] as Date | number | string
-          const bValue = b[fieldName] as Date | number | string
+          const aValue = getJoinSortValue({ ascending: sort === 1, doc: a, path: fieldName })
+          const bValue = getJoinSortValue({ ascending: sort === 1, doc: b, path: fieldName })
+          if (aValue === undefined || bValue === undefined) {
+            continue
+          }
           if (aValue < bValue) {
             return -1 * sort
           }
@@ -405,7 +432,9 @@ export async function resolveJoins({
 
     // Attach the joined data to each parent document
     for (const doc of docs) {
-      const id = (versions ? (doc.parent ?? doc._id ?? doc.id) : (doc._id ?? doc.id)) as string
+      const id = (
+        parentIsVersion ? (doc.parent ?? doc._id ?? doc.id) : (doc._id ?? doc.id)
+      ) as string
       const children = grouped[id]?.docs || []
       const totalDocs = isPolymorphicJoin ? children.length : countFromDatabase
 
@@ -433,7 +462,7 @@ export async function resolveJoins({
       // This handles nested join paths like "user.posts" by creating intermediate objects
       const segments = localizedJoinPath.split('.')
       let ref: Record<string, unknown>
-      if (versions) {
+      if (parentIsVersion) {
         if (!doc.version) {
           doc.version = {}
         }
@@ -462,7 +491,7 @@ type SanitizedJoin = SanitizedJoins[string][number]
  */
 function buildJoinProjection(
   baseFieldName: string,
-  useDrafts: boolean,
+  readLatestChildVersion: boolean,
   sort: Record<string, string>,
 ): Record<string, 1> {
   const projection: Record<string, 1> = {
@@ -470,7 +499,7 @@ function buildJoinProjection(
     [baseFieldName]: 1,
   }
 
-  if (useDrafts) {
+  if (readLatestChildVersion) {
     projection.parent = 1
   }
 
@@ -479,6 +508,33 @@ function buildJoinProjection(
   }
 
   return projection
+}
+
+/** MongoDB sorts arrays by their minimum ascending or maximum descending value. */
+function getJoinSortValue({
+  ascending,
+  doc,
+  path,
+}: {
+  ascending: boolean
+  doc: unknown
+  path: string
+}): Date | number | string | undefined {
+  const values = getByPathWithArrays(doc, path) as (Date | number | string)[]
+  let sortValue = values[0]
+
+  for (const value of values) {
+    if (sortValue === undefined) {
+      sortValue = value
+      continue
+    }
+
+    if ((ascending && value < sortValue) || (!ascending && value > sortValue)) {
+      sortValue = value
+    }
+  }
+
+  return sortValue
 }
 
 /**

@@ -4,6 +4,7 @@ import {
   combineWhereConstraints,
   DEFAULT_HIERARCHY_TREE_LIMIT,
   formatAdminURL,
+  HIERARCHY_CONTENTS_FIELD,
 } from 'payload/shared'
 import * as qs from 'qs-esm'
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
@@ -89,7 +90,13 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
       const whereWithBaseFilter = combineWhereConstraints([parentWhere, baseFilter])
 
       const queryString = qs.stringify(
-        { limit: treeLimit, page, sort: useAsTitle, where: whereWithBaseFilter },
+        {
+          joins: { [HIERARCHY_CONTENTS_FIELD]: false },
+          limit: treeLimit,
+          page,
+          sort: useAsTitle,
+          where: whereWithBaseFilter,
+        },
         { addQueryPrefix: true },
       )
 
