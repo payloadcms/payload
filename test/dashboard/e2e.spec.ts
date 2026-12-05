@@ -1735,7 +1735,10 @@ describe('Dashboard', () => {
 
     await titleInput.fill('Test Title')
 
+    await drawer.getByRole('tab', { name: 'Details' }).click()
     const descriptionInput = drawer.locator('textarea[name="description"]')
+    await expect(descriptionInput).toBeVisible()
+    expect(await page.pageErrors()).toEqual([])
     await descriptionInput.fill('short')
     await page.waitForTimeout(500)
     await drawer.getByRole('button', { name: 'Save Changes' }).click()

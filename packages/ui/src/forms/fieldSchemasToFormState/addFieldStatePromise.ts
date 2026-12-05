@@ -982,7 +982,11 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
     })
   } else if (field.type === 'tabs') {
     if (!filter || filter(args)) {
+      const activeTab =
+        previousFormState?.[path]?.activeTab ?? preferences?.fields?.[path]?.tabIndex
+
       state[path] = {
+        ...(activeTab !== undefined && { activeTab }),
         disableFormData: true,
       }
     }
