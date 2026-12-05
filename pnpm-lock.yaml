@@ -131,8 +131,8 @@ importers:
         specifier: 16.4.7
         version: 16.4.7
       drizzle-kit:
-        specifier: 1.0.0-rc.5
-        version: 1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7))
+        specifier: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315
+        version: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7))
       drizzle-orm:
         specifier: 1.0.0-rc.5
         version: 1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7)
@@ -380,8 +380,8 @@ importers:
         specifier: 2.15.0
         version: 2.15.0
       drizzle-kit:
-        specifier: 1.0.0-rc.5
-        version: 1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7))
+        specifier: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315
+        version: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7))
       drizzle-orm:
         specifier: 1.0.0-rc.5
         version: 1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7)
@@ -448,8 +448,8 @@ importers:
         specifier: 2.15.0
         version: 2.15.0
       drizzle-kit:
-        specifier: 1.0.0-rc.5
-        version: 1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7))
+        specifier: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315
+        version: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7))
       drizzle-orm:
         specifier: 1.0.0-rc.5
         version: 1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7)
@@ -491,8 +491,8 @@ importers:
         specifier: 2.15.0
         version: 2.15.0
       drizzle-kit:
-        specifier: 1.0.0-rc.5
-        version: 1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7))
+        specifier: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315
+        version: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7))
       drizzle-orm:
         specifier: 1.0.0-rc.5
         version: 1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7)
@@ -528,8 +528,8 @@ importers:
         specifier: 2.15.0
         version: 2.15.0
       drizzle-kit:
-        specifier: 1.0.0-rc.5
-        version: 1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7))
+        specifier: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315
+        version: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7))
       drizzle-orm:
         specifier: 1.0.0-rc.5
         version: 1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7)
@@ -2530,8 +2530,8 @@ importers:
         specifier: 16.4.7
         version: 16.4.7
       drizzle-kit:
-        specifier: 1.0.0-rc.5
-        version: 1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.9.1)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7))
+        specifier: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315
+        version: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.9.1)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7))
       drizzle-orm:
         specifier: 1.0.0-rc.5
         version: 1.0.0-rc.5(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.9.1)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7)
@@ -9998,13 +9998,18 @@ packages:
     resolution: {integrity: sha512-47qPchRCykZC03FhkYAhrvwU4xDBFIj1QPqaarj6mdM/hgUzfPHcpkHJOn3mJAufFeeAxAzeGsr5X0M4k6fLZQ==}
     engines: {node: '>=12'}
 
-  drizzle-kit@1.0.0-rc.5:
-    resolution: {integrity: sha512-8glQN7iFK3e1aOIoRit1NtslcsqE/rnlqNw/1jUC5Ph4RFVh/E5Jricxd6Nu2ugj2HlFZlZ6O4006AwqJ9e24g==}
+  drizzle-kit@https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315:
+    resolution: {integrity: sha512-GPfaQSHTn/fq8K9z/dFUUFQOv6Su7XzL9gNEGwlngh6qzymAJ9rytDuOs5hAmp1VY3Yb6mTrhNnqQpHyQnfFDw==, tarball: https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315}
+    version: 0.0.0-preview-ee63315
+    engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
       drizzle-orm: '>=1.0.0-rc.5'
+      oxc-parser: ^0.157.0
     peerDependenciesMeta:
       drizzle-orm:
+        optional: true
+      oxc-parser:
         optional: true
 
   drizzle-orm@1.0.0-rc.5:
@@ -23518,11 +23523,11 @@ snapshots:
 
   dotenv@16.4.7: {}
 
-  drizzle-kit@1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.9.1)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7)):
+  drizzle-kit@https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.9.1)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7)):
     optionalDependencies:
       drizzle-orm: 1.0.0-rc.5(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.9.1)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7)
 
-  drizzle-kit@1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7)):
+  drizzle-kit@https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7)):
     optionalDependencies:
       drizzle-orm: 1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)(zod@4.6.7)
 
