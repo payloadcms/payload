@@ -2868,6 +2868,49 @@ describe('Fields', () => {
       expect(docWithIDs.group.subGroup.arrayWithinGroup[0].id).toBeDefined()
     })
 
+    it('should match the same documents with all: [null] as with equals: null through nested arrays', async () => {
+      const subArrayRow = { text: 'all-null', textInRow: 'all-null', textTwo: 'all-null' }
+
+      // The first row's empty `subArray` holds no value, as `equals: null` sees it.
+      const emptyNestedArray = await payload.create({
+        collection,
+        data: {
+          items: [
+            { subArray: [], text: 'all-null' },
+            { subArray: [subArrayRow], text: 'all-null' },
+          ],
+        },
+      })
+
+      const filled = await payload.create({
+        collection,
+        data: {
+          items: [{ subArray: [subArrayRow], text: 'all-null' }],
+        },
+      })
+
+      const findIDs = async (operator: 'all' | 'equals') => {
+        const { docs } = await payload.find({
+          collection,
+          pagination: false,
+          where: {
+            'items.subArray.text': operator === 'all' ? { all: [null] } : { equals: null },
+          },
+        })
+
+        return docs.map(({ id }) => id).sort()
+      }
+
+      // MongoDB's `equals: null` doesn't match an empty nested array while the SQL adapters' does,
+      // so only the agreement between the two operators is checked.
+      const allIDs = await findIDs('all')
+
+      expect(allIDs).toEqual(await findIDs('equals'))
+
+      await payload.delete({ id: emptyNestedArray.id, collection })
+      await payload.delete({ id: filled.id, collection })
+    })
+
     it('should create with defaultValue', () => {
       expect(doc.items).toMatchObject(arrayDefaultValue)
       expect(doc.localized).toMatchObject(arrayDefaultValue)

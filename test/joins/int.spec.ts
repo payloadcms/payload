@@ -3432,6 +3432,63 @@ describe('Joins Field', () => {
       expect(response.status).toBe(400)
     })
   })
+  describe('all operator', () => {
+    const createAllFixture = async () => {
+      const create = (data: Record<string, unknown>) =>
+        payload.create({ collection: categoriesSlug, data })
+
+      const [news, sports] = await Promise.all([
+        create({ name: 'all news' }),
+        create({ name: 'all sports' }),
+      ])
+
+      return { create, news, sports }
+    }
+
+    it('should query a join field with all through one joined document', async () => {
+      const { create, news, sports } = await createAllFixture()
+      const [splitAcrossPosts, heldByOnePost] = await Promise.all([
+        create({ name: 'all split' }),
+        create({ name: 'all held' }),
+      ])
+
+      const posts = await Promise.all(
+        [
+          { categories: [news.id], category: splitAcrossPosts.id },
+          { categories: [sports.id], category: splitAcrossPosts.id },
+          { categories: [news.id, sports.id], category: heldByOnePost.id },
+        ].map((data) =>
+          payload.create({
+            collection: postsSlug,
+            data: { ...data, title: 'all' },
+          }),
+        ),
+      )
+
+      // One joined post must hold every category, as MongoDB runs `$all` inside the joined
+      // collection.
+      const { docs } = await payload.find({
+        collection: categoriesSlug,
+        depth: 0,
+        pagination: false,
+        where: {
+          'relatedPosts.categories': {
+            all: [news.id, sports.id],
+          },
+        },
+      })
+
+      expect(docs.map(({ id }) => id)).toEqual([heldByOnePost.id])
+
+      for (const { id } of posts) {
+        await payload.delete({ id, collection: postsSlug })
+      }
+
+      for (const { id } of [news, sports, splitAcrossPosts, heldByOnePost]) {
+        await payload.delete({ id, collection: categoriesSlug })
+      }
+    })
+  })
 })
 
 async function createPost(overrides?: Partial<Post>, locale?: Config['locale']) {

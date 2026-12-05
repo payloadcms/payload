@@ -810,6 +810,81 @@ describe('Relationships', () => {
           expect(multiple.docs).toHaveLength(0)
         })
 
+        it('should match the same documents with all: [null] through a hasOne relationship as with equals: null', async () => {
+          const movie = await payload.create({
+            collection: 'movies',
+            data: { name: 'All null' },
+          })
+
+          await payload.create({
+            collection: 'directors',
+            data: {},
+          })
+          await payload.create({
+            collection: 'directors',
+            data: { movie: movie.id },
+          })
+
+          const findIDs = async (operator: 'all' | 'equals') => {
+            const { docs } = await payload.find({
+              collection: 'directors',
+              depth: 0,
+              pagination: false,
+              where: {
+                'movie.name': operator === 'all' ? { all: [null] } : { equals: null },
+              },
+            })
+
+            return docs.map(({ id }) => id).sort()
+          }
+
+          // MongoDB's `equals: null` doesn't match a missing relationship while the SQL adapters'
+          // does, so only the agreement between the two operators is checked.
+          const allIDs = await findIDs('all')
+
+          expect(allIDs).toEqual(await findIDs('equals'))
+        })
+
+        it('should read related documents in the path locale with all like with equals', async () => {
+          const director = await payload.create({
+            collection: 'directors',
+            data: { localized: 'All English' },
+            locale: 'en',
+          })
+
+          await payload.update({
+            id: director.id,
+            collection: 'directors',
+            data: { localized: 'All Deutsch' },
+            locale: 'de',
+          })
+
+          await payload.create({
+            collection: 'blocks',
+            data: {
+              blocks: [{ blockType: 'some', directors: [director.id] }],
+            },
+            locale: 'de',
+          })
+
+          // The relationship is read in `de`, and so is the related document.
+          const findIDs = async (operator: 'all' | 'equals') => {
+            const { docs } = await payload.find({
+              collection: 'blocks',
+              depth: 0,
+              locale: 'en',
+              where: {
+                'blocks.directors.de.localized':
+                  operator === 'all' ? { all: ['All Deutsch'] } : { equals: 'All Deutsch' },
+              },
+            })
+
+            return docs.map(({ id }) => id).sort()
+          }
+
+          expect(await findIDs('all')).toEqual(await findIDs('equals'))
+        })
+
         it('should query using "in" by hasMany relationship field', async () => {
           const tree1 = await payload.create({
             collection: treeSlug,
