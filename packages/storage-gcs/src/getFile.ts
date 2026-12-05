@@ -6,6 +6,7 @@ import {
   buildStoragePathData,
   getFilePrefix as getDocPrefix,
 } from '@payloadcms/plugin-cloud-storage/utilities'
+import { APIError } from 'payload'
 import { getRangeRequestInfo, isXmlMimeType, uploadContentSecurityPolicy } from 'payload/internal'
 
 interface GetFileArgs {
@@ -159,6 +160,10 @@ export async function getFile({
       status: rangeResult.status,
     })
   } catch (err: unknown) {
+    // Client errors (e.g. invalid filename) keep their status via the endpoint error handler
+    if (err instanceof APIError && err.status < 500) {
+      throw err
+    }
     if (err instanceof ApiError && err.code === 404) {
       return new Response(null, { status: 404, statusText: 'Not Found' })
     }
