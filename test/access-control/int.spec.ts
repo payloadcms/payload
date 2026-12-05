@@ -1701,6 +1701,55 @@ describe('Access Control', () => {
         expect(visibleResult.docs[0].id).toBe(postReference.id)
       })
 
+      it('should apply related collection access constraints to an all query on a join field', async () => {
+        const postReference = await payload.create({
+          collection: postReferencesSlug,
+          data: {},
+        })
+
+        createdPostReferenceIDs.push(postReference.id)
+
+        const archivedPost = await payload.create({
+          collection: slug,
+          data: {
+            reference: postReference.id,
+            title: 'archived',
+          },
+        })
+
+        const publicPost = await payload.create({
+          collection: slug,
+          data: {
+            reference: postReference.id,
+            title: 'public',
+          },
+        })
+
+        createdPostIDs.push(archivedPost.id, publicPost.id)
+
+        const where = {
+          id: { equals: postReference.id },
+          'joinedPosts.title': { all: ['archived'] },
+        }
+
+        const visible = await payload.find({
+          collection: postReferencesSlug,
+          where,
+        })
+
+        // The public post passes the read constraint and the archived post the `all` query, so a
+        // reference only stays hidden when both are tested on the same joined post.
+        const hiddenResponse = await restClient.GET(`/${postReferencesSlug}`, {
+          auth: false,
+          query: { where },
+        })
+        const hiddenResult = await hiddenResponse.json()
+
+        expect(visible.docs.map(({ id }) => id)).toEqual([postReference.id])
+        expect(hiddenResponse.status).toBe(200)
+        expect(hiddenResult.docs).toHaveLength(0)
+      })
+
       it('should apply related collection access constraints to hasMany join field queries', async () => {
         const postReference = await payload.create({
           collection: postReferencesSlug,
