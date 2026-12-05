@@ -74,7 +74,16 @@ export function UnpublishManyDrawerContent(props: UnpublishManyDrawerContentProp
       whereConstraints.push(queryWithSearch)
     }
 
-    if (!selectAll) {
+    if (selectAll) {
+      // Match the current filter/search, or default to all docs
+      whereConstraints.push(
+        (parseSearchParams(searchParams)?.where as Where) || {
+          id: {
+            not_equals: '',
+          },
+        },
+      )
+    } else {
       // If we're not selecting all, we need to select specific docs
       whereConstraints.push({
         id: {
