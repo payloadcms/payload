@@ -443,6 +443,11 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
       const sanitizedBlock = block
 
       if (sanitizedBlock._sanitized === true) {
+        // A nested block of an earlier block is already sanitized at this point,
+        // but it still has to be registered in config.blocks
+        if (!config.blocks.some((existing) => existing.slug === sanitizedBlock.slug)) {
+          config.blocks.push(flattenBlock({ block }))
+        }
         continue
       }
       sanitizedBlock._sanitized = true
