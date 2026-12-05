@@ -177,7 +177,7 @@ const editorState: TypedEditorState<
 > = {
   root: {
     type: 'root',
-    direction: 'ltr',
+    direction: null,
     format: '',
     indent: 0,
     version: 1,
@@ -194,7 +194,7 @@ const editorState: TypedEditorState<
             version: 1,
           },
         ],
-        direction: 'ltr',
+        direction: null,
         format: '',
         indent: 0,
         type: 'paragraph',
@@ -214,7 +214,7 @@ import type { DefaultTypedEditorState } from '@payloadcms/richtext-lexical'
 const editorState: DefaultTypedEditorState = {
   root: {
     type: 'root',
-    direction: 'ltr',
+    direction: null,
     format: '',
     indent: 0,
     version: 1,
@@ -231,7 +231,7 @@ const editorState: DefaultTypedEditorState = {
             version: 1,
           },
         ],
-        direction: 'ltr',
+        direction: null,
         format: '',
         indent: 0,
         type: 'paragraph',
@@ -273,6 +273,21 @@ import { convertLexicalToHTML } from '@payloadcms/richtext-lexical/html'
 
 const html = convertLexicalToHTML({ data: post.richText })
 ```
+
+### Naming the generated type
+
+Each editor's nodes get a generated type with a hash of the editor's configuration in its name, like `LexicalNodes_AC598A10`. Editors with the same configuration share it, but the name changes whenever the configuration changes, for example when you add a feature. To give it a name that doesn't change, set `interfaceName` on the editor:
+
+```ts
+const simpleEditor = lexicalEditor({
+  features: ({ defaultFeatures }) => defaultFeatures,
+  interfaceName: 'SimpleEditorNodes',
+})
+```
+
+Every field that uses this editor is then typed as `LexicalRichText<SimpleEditorNodes>`, so you can import `SimpleEditorNodes` from your generated types, for example for a component that renders content from several collections.
+
+The same [naming rules](../typescript/generating-types#naming-collisions) as for fields apply. Editors can share an `interfaceName` if they generate the same type, and type generation throws if they don't. Editors that generate the same type under different names keep both names, but the second one is generated as an alias of the first (`type PageNodes = PostNodes`), so the type is only written once. With [input types](../typescript/generating-types#input-and-output-types) enabled, an editor whose type for writing differs from its type for reading also gets a `SimpleEditorNodesInput` type.
 
 ### Building editor state
 
