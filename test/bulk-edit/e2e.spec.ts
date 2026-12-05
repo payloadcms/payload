@@ -194,6 +194,55 @@ test.describe('Bulk Edit', () => {
     )
   })
 
+  test('should unpublish selected posts when only their newer drafts match the list filter', async () => {
+    await deleteAllPosts()
+
+    const posts = await Promise.all([
+      createPost({ _status: 'published', title: 'Published title 1' }),
+      createPost({ _status: 'published', title: 'Published title 2' }),
+    ])
+
+    await Promise.all(
+      posts.map((post, index) =>
+        payload.update({
+          id: post.id,
+          collection: postsSlug,
+          data: { title: `Draft only ${index + 1}` },
+          draft: true,
+        }),
+      ),
+    )
+
+    await page.goto(postsUrl.list)
+    // Wait until page has limit in the url, to ensure it is fully loaded
+    await expect.poll(() => page.url(), { timeout: POLL_TOPASS_TIMEOUT }).toContain('limit=')
+
+    await addListFilter({
+      fieldLabel: 'Title',
+      operatorLabel: 'contains',
+      page,
+      value: 'Draft only',
+    })
+    await expect(page.locator('.table table > tbody > tr')).toHaveCount(2)
+
+    await selectTableRow(page, 'Draft only 1')
+    await selectTableRow(page, 'Draft only 2')
+
+    await page.locator('.list-selection__button[aria-label="Unpublish"]').click()
+    await page.locator('#unpublish-posts #confirm-action').click()
+
+    await expect(page.locator('.payload-toast-container .toast-success')).toContainText(
+      'Updated 2 Posts successfully.',
+    )
+
+    const { docs } = await payload.find({
+      collection: postsSlug,
+      where: { id: { in: posts.map(({ id }) => id) } },
+    })
+
+    expect(docs.map(({ _status }) => _status)).toEqual(['draft', 'draft'])
+  })
+
   test('should update many', async () => {
     await deleteAllPosts()
 
