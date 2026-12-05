@@ -560,6 +560,38 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
       expect(regenerated).toBe('own-slug')
     })
 
+    test('should filter by a slug field in a GraphQL where query', async ({
+      payload,
+      restClient,
+    }) => {
+      const hit = await payload.create({
+        collection: 'slug-fields',
+        data: { title: 'GraphQL Hit' },
+        overrideAccess: true,
+      })
+      const miss = await payload.create({
+        collection: 'slug-fields',
+        data: { title: 'GraphQL Miss' },
+        overrideAccess: true,
+      })
+      created.push(hit.id, miss.id)
+
+      const query = `query {
+        SlugFields(where: { slug: { equals: "graphql-hit" } }) {
+          docs {
+            id
+            slug
+          }
+        }
+      }`
+
+      const response = await restClient.GRAPHQL_POST({ body: JSON.stringify({ query }) })
+      const result = await response.json()
+
+      expect(result.errors).toBeUndefined()
+      expect(result.data.SlugFields.docs).toEqual([{ id: hit.id, slug: 'graphql-hit' }])
+    })
+
     test.describe('autosave drafts', () => {
       const created: (number | string)[] = []
 
