@@ -285,6 +285,10 @@ export const multiTenantPlugin = definePlugin<MultiTenantPluginConfig>({
          */
         collection = {
           ...collection,
+          custom: {
+            ...collection.custom,
+            '@payloadcms/plugin-multi-tenant': { tenantFieldName, tenantsCollectionSlug },
+          },
           fields: addFilterOptionsToFields({
             blockReferencesWithFilters,
             fields: collection.fields,

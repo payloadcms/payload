@@ -20,6 +20,10 @@ import { validateSortQuery } from '../../database/queryValidation/validateSortQu
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError } from '../../errors/index.js'
 import { type CollectionSlug, type FindOptions } from '../../index.js'
+import {
+  getUnconfirmedReferenceIDs,
+  referenceConfirmationCode,
+} from '../../references/confirmation.js'
 import { copyTempFileForDocument } from '../../uploads/copyTempFileForDocument.js'
 import { createSharedClientUploadDownload } from '../../uploads/createSharedClientUploadDownload.js'
 import { runCloudFileUpdate } from '../../uploads/fileVersioning/cloudStorage.js'
@@ -66,6 +70,7 @@ import { updateDocument } from './utilities/update.js'
 export type Arguments<TSlug extends CollectionSlug> = {
   autosave?: boolean
   collection: Collection
+  confirmReferenceIDs?: (number | string)[]
   data: DeepPartial<RequiredDataFromCollectionSlug<TSlug>>
   depth?: number
   disableTransaction?: boolean
@@ -332,6 +337,27 @@ export const updateOperation = async <
       : null
 
     const errors: BulkOperationResult<TSlug, TSelect>['errors'] = []
+    if (isTrashAttempt && collectionConfig.references) {
+      const warned = await getUnconfirmedReferenceIDs({
+        collection: collectionConfig,
+        confirmedIDs: args.confirmReferenceIDs,
+        ids: docs.map(({ id }) => id),
+        req,
+      })
+      docs = docs.filter(({ id }) => {
+        if (!warned.has(id)) {
+          return true
+        }
+        errors.push({
+          id,
+          code: referenceConfirmationCode,
+          isPublic: true,
+          message: req.t('general:referenceWarning'),
+        })
+        return false
+      })
+    }
+
     const sharedClientUploadDownload = createSharedClientUploadDownload()
 
     const processDocument = async (incomingDoc: (typeof docs)[number]) => {

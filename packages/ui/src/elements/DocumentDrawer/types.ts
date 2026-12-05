@@ -28,6 +28,17 @@ export type DocumentDrawerProps = {
 } & Pick<DocumentDrawerContextProps, 'onDelete' | 'onDuplicate' | 'onSave'> &
   Pick<DrawerProps, 'Header'>
 
+export type EntityDocumentDrawerProps = {
+  /** Scroll to the containing field once the editor has rendered. */
+  readonly initialField?: string
+} & (
+  | ({ collectionSlug?: never; globalSlug: string; id?: never } & Omit<
+      DocumentDrawerProps,
+      'collectionSlug' | 'id'
+    >)
+  | ({ globalSlug?: never } & DocumentDrawerProps)
+)
+
 export type DocumentTogglerProps = {
   readonly buttonStyle?:
     | 'dashed'

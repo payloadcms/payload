@@ -468,6 +468,8 @@ export type AccessArgs<TData = any> = {
    * `data` is null when a list is requested
    */
   data?: TData
+  /** Indexed incoming uses, supplied to delete access for a single tracked target. */
+  hasReferences?: boolean
   /** ID of the resource being accessed */
   id?: DefaultDocumentIDType
   /** If true, the request is for a static file */
@@ -1961,12 +1963,20 @@ export type EditConfigWithRoot = {
   api?: never
   default?: never
   livePreview?: never
+  references?: never
   root: DefaultDocumentViewConfig
   version?: never
   versions?: never
 }
 
-type KnownEditKeys = 'api' | 'default' | 'livePreview' | 'root' | 'version' | 'versions'
+type KnownEditKeys =
+  | 'api'
+  | 'default'
+  | 'livePreview'
+  | 'references'
+  | 'root'
+  | 'version'
+  | 'versions'
 
 /**
  * Replace or modify individual nested routes, or add new ones:
@@ -1989,6 +1999,7 @@ export type EditConfigWithoutRoot = {
   api?: DefaultDocumentViewConfig
   default?: DefaultDocumentViewConfig
   livePreview?: DefaultDocumentViewConfig
+  references?: DefaultDocumentViewConfig
   root?: never
   version?: DefaultDocumentViewConfig
   versions?: DefaultDocumentViewConfig

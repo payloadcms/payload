@@ -40,6 +40,7 @@ import {
   updateOne,
   updateVersion,
   upsert,
+  writeReferenceRows,
 } from '@payloadcms/drizzle'
 import {
   columnToCodeConverter,
@@ -213,6 +214,7 @@ export function sqliteD1Adapter(args: Args): DatabaseAdapterObj<SQLiteD1Adapter>
       updateOne,
       updateVersion,
       upsert,
+      writeReferenceRows,
     })
 
     adapter.blocksToJsonMigrator = createBlocksToJsonMigrator({

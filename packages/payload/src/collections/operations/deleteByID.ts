@@ -13,6 +13,14 @@ import { combineQueries } from '../../database/combineQueries.js'
 import { Forbidden, NotFound } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
+import {
+  hasIndexedReferences,
+  requireReferenceConfirmation,
+} from '../../references/confirmation.js'
+import {
+  synchronizeDeletedReferenceTarget,
+  synchronizeReferences,
+} from '../../references/synchronize.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
 import {
   collectStoredFiles,
@@ -40,6 +48,7 @@ import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
 
 export type Arguments<TSlug extends CollectionSlug, TSelect extends SelectType> = {
   collection: Collection
+  confirmReferences?: boolean
   depth?: number
   disableTransaction?: boolean
   id: number | string
@@ -101,9 +110,12 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
     // Access
     // /////////////////////////////////////
 
+    const hasReferences = collectionConfig.references
+      ? await hasIndexedReferences({ id, collection: collectionConfig, req })
+      : undefined
     const accessResults = !overrideAccess
       ? await executeAccess(
-          { id, slug: collectionConfig.slug, req },
+          { id, slug: collectionConfig.slug, hasReferences, req },
           collectionConfig.access.delete,
         )
       : true
@@ -139,6 +151,10 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
     // /////////////////////////////////////
     // beforeDelete - Collection
     // /////////////////////////////////////
+
+    if (hasReferences !== undefined) {
+      await requireReferenceConfirmation({ confirmed: args.confirmReferences, hasReferences, req })
+    }
 
     if (collectionConfig.hooks?.beforeDelete?.length) {
       for (const hook of collectionConfig.hooks.beforeDelete) {
@@ -232,6 +248,18 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
       req,
       select,
       where: { id: { equals: id } },
+    })
+
+    await synchronizeReferences({
+      req,
+      sourceID: id,
+      sourceSlug: collectionConfig.slug,
+      sourceType: 'collection',
+    })
+    await synchronizeDeletedReferenceTarget({
+      req,
+      sourceID: id,
+      sourceSlug: collectionConfig.slug,
     })
 
     if (collectionConfig.upload) {

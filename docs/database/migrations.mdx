@@ -266,6 +266,14 @@ This will require that your build pipeline can connect to your database, and it 
 
 If it fails, the deployment will be rejected. But now, with your build script set up to run your migrations, you will be all set! Next time you deploy, your CI will execute the required migrations for you, and your database will be caught up with the shape that your Payload Config requires.
 
+## Enabling reference tracking
+
+When a collection enables `references: true`, Payload adds the internal `payload-references` collection to the configuration. For SQL databases, generate and apply the site's schema migration before deploying the enabled application. For MongoDB, ensure the configured collection and indexes have been created. Existing source documents keep their stored format.
+
+Once all application instances are running the enabled configuration, run `pnpm payload references:reindex`. This indexes current content in batches. Existing sites can repeat the command after an interruption. To include the backfill in a migration transaction, call `await payload.reindexReferences({ req })` with the migration request and check the returned `failed` count. Scope the operation with `collections` or `globals` to rebuild selected sources. A successful full run marks the current configuration complete. After changing the tracked fields, run the full command again. Until it succeeds, deletion may ask for confirmation even when a document has no indexed uses.
+
+Written with AI
+
 ## Running migrations in production
 
 In certain cases, you might want to run migrations at runtime when the server starts. Running them during build time may be impossible due to not having access to your database connection while building or similar reasoning.

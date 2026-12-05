@@ -328,6 +328,7 @@ export const plTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Spowoduje to usunięcie istniejących indeksów i ponowne zaindeksowanie dokumentów we wszystkich kolekcjach.',
     confirmRestoration: 'Potwierdź przywrócenie',
+    continueAnyway: 'Mimo to kontynuuj',
     copied: 'Skopiowano',
     copy: 'Skopiuj',
     copyField: 'Kopiuj pole',
@@ -463,6 +464,7 @@ export const plTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Nie wyświetlono w tabeli',
     noUpcomingEventsScheduled: 'Nie zaplanowano żadnych nadchodzących wydarzeń.',
     noValue: 'Brak wartości',
+    noVisibleReferences: 'Brak widocznych dla Ciebie miejsc użycia.',
     of: 'z',
     only: 'Tylko',
     open: 'Otwórz',
@@ -485,6 +487,14 @@ export const plTranslations: DefaultTranslationsObject = {
     presets: 'Ustawienia wstępne',
     previous: 'Poprzedni',
     previousPage: 'Poprzednia strona tabeli',
+    referenceIndexIncomplete:
+      'Do czasu zakończenia indeksowania odwołań niektóre miejsca użycia mogą być niewidoczne.',
+    referenceLocations_one: '{{count}} miejsce',
+    referenceLocations_other: 'Liczba miejsc: {{count}}',
+    references: 'Odwołania',
+    referenceSafeSubset: 'Kontynuuj z dokumentami, które nie wymagają potwierdzenia',
+    referenceWarning:
+      'Ta czynność może wpłynąć na treści korzystające z tego dokumentu. Przed kontynuowaniem sprawdź miejsca użycia.',
     reindex: 'Ponowne indeksowanie',
     reindexingAll: 'Ponowne indeksowanie wszystkich {{collections}}.',
     reloadDocument: 'Przeładuj dokument',
@@ -577,6 +587,7 @@ export const plTranslations: DefaultTranslationsObject = {
     value: 'Wartość',
     viewing: 'Podgląd',
     viewReadOnly: 'Widok tylko do odczytu',
+    viewUses: 'Pokaż miejsca użycia',
     welcome: 'Witaj',
     where: 'Gdzie',
     yes: 'Tak',

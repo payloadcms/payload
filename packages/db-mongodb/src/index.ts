@@ -63,6 +63,7 @@ import { updateMany } from './updateMany.js'
 import { updateOne } from './updateOne.js'
 import { updateVersion } from './updateVersion.js'
 import { upsert } from './upsert.js'
+import { writeReferenceRows } from './writeReferenceRows.js'
 
 export type { MigrateDownArgs, MigrateUpArgs } from './types.js'
 
@@ -338,6 +339,7 @@ export function mongooseAdapter({
       useBigIntForNumberIDs,
       useJoinAggregations,
       usePipelineInSortLookup,
+      writeReferenceRows,
     })
   }
 

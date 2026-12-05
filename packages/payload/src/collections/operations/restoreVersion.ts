@@ -17,6 +17,7 @@ import { afterChange } from '../../fields/hooks/afterChange/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { beforeChange } from '../../fields/hooks/beforeChange/index.js'
 import { beforeValidate } from '../../fields/hooks/beforeValidate/index.js'
+import { synchronizeReferences } from '../../references/synchronize.js'
 import { hideCloudStorageState } from '../../uploads/fileVersioning/cloudStorage.js'
 import {
   abortFileOperationScope,
@@ -378,6 +379,13 @@ export const restoreVersionOperation = async <
           write: writeRestoredVersion,
         })
       : await writeRestoredVersion(versionToRestoreWithLocales)
+
+    await synchronizeReferences({
+      req,
+      sourceID: parentDocID,
+      sourceSlug: collectionConfig.slug,
+      sourceType: 'collection',
+    })
 
     // /////////////////////////////////////
     // afterRead - Fields

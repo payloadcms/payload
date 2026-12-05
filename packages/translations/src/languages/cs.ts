@@ -325,6 +325,7 @@ export const csTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Tímto budou odstraněny stávající indexy a dokumenty ve všech kolekcích budou znovu zaindexovány.',
     confirmRestoration: 'Potvrdit obnovení',
+    continueAnyway: 'Přesto pokračovat',
     copied: 'Zkopírováno',
     copy: 'Kopírovat',
     copyField: 'Kopírovat pole',
@@ -459,6 +460,7 @@ export const csTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Není zobrazeno v tabulce',
     noUpcomingEventsScheduled: 'Žádné nadcházející události nejsou naplánovány.',
     noValue: 'Žádná hodnota',
+    noVisibleReferences: 'Nejsou pro vás viditelná žádná použití.',
     of: 'z',
     only: 'Pouze',
     open: 'Otevřít',
@@ -481,6 +483,14 @@ export const csTranslations: DefaultTranslationsObject = {
     presets: 'Předvolby',
     previous: 'Předchozí',
     previousPage: 'Předchozí stránka tabulky',
+    referenceIndexIncomplete:
+      'Dokud nebude indexování odkazů dokončeno, mohou některá místa použití chybět.',
+    referenceLocations_one: '{{count}} umístění',
+    referenceLocations_other: 'Počet umístění: {{count}}',
+    references: 'Odkazy',
+    referenceSafeSubset: 'Pokračovat s dokumenty, které nevyžadují potvrzení',
+    referenceWarning:
+      'Tato akce může ovlivnit obsah, který tento dokument používá. Než budete pokračovat, zkontrolujte jeho použití.',
     reindex: 'Přeindexovat',
     reindexingAll: 'Přeindexování všech {{collections}}.',
     reloadDocument: 'Obnovit dokument',
@@ -574,6 +584,7 @@ export const csTranslations: DefaultTranslationsObject = {
     value: 'Hodnota',
     viewing: 'Prohlížení',
     viewReadOnly: 'Zobrazit pouze pro čtení',
+    viewUses: 'Zobrazit použití',
     welcome: 'Vítejte',
     where: 'Kde',
     yes: 'Ano',

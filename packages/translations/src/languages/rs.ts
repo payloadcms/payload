@@ -328,6 +328,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Ovo će ukloniti postojeće indekse i ponovo indeksirati dokumente u svim kolekcijama.',
     confirmRestoration: 'Potvrdite obnovu',
+    continueAnyway: 'Ипак настави',
     copied: 'Копирано',
     copy: 'Копирај',
     copyField: 'Копирај поље',
@@ -462,6 +463,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Nije prikazano u tabeli',
     noUpcomingEventsScheduled: 'Nema zakazanih predstojećih događaja.',
     noValue: 'Без вредности',
+    noVisibleReferences: 'Ниједно место употребе вам није видљиво.',
     of: 'Од',
     only: 'Samo',
     open: 'Отвори',
@@ -484,6 +486,14 @@ export const rsTranslations: DefaultTranslationsObject = {
     presets: 'Unapred podešene vrednosti',
     previous: 'Prethodni',
     previousPage: 'Претходна страница табеле',
+    referenceIndexIncomplete:
+      'Нека места употребе можда неће бити приказана док се индексирање референци не заврши.',
+    referenceLocations_one: '{{count}} локација',
+    referenceLocations_other: 'Број локација: {{count}}',
+    references: 'Референце',
+    referenceSafeSubset: 'Настави са документима који не захтевају потврду',
+    referenceWarning:
+      'Ова радња може да утиче на садржај који користи овај документ. Пре него што наставите, прегледајте места употребе.',
     reindex: 'Реиндексирај',
     reindexingAll: 'Ponovno indeksiranje svih {{collections}}.',
     reloadDocument: 'Ponovo učitaj dokument',
@@ -576,6 +586,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     value: 'Вредност',
     viewing: 'Pregled',
     viewReadOnly: 'Прегледај само за читање',
+    viewUses: 'Прикажи места употребе',
     welcome: 'Добродошли',
     where: 'Gde',
     yes: 'Да',
