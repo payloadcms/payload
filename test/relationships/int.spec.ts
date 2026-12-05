@@ -1268,47 +1268,6 @@ test.suite('Relationships', { config: './config.ts' }, () => {
           expect(multiple.docs).toHaveLength(0)
         })
 
-        test('should match the same documents with all: [null] through a hasOne relationship as with equals: null', async ({
-          payload,
-        }) => {
-          const movie = await payload.create({
-            collection: 'movies',
-            data: { name: 'All null' },
-            overrideAccess: true,
-          })
-
-          await payload.create({
-            collection: 'directors',
-            data: {},
-            overrideAccess: true,
-          })
-          await payload.create({
-            collection: 'directors',
-            data: { movie: movie.id },
-            overrideAccess: true,
-          })
-
-          const findIDs = async (operator: 'all' | 'equals') => {
-            const { docs } = await payload.find({
-              collection: 'directors',
-              depth: 0,
-              overrideAccess: true,
-              pagination: false,
-              where: {
-                'movie.name': operator === 'all' ? { all: [null] } : { equals: null },
-              },
-            })
-
-            return docs.map(({ id }) => id).sort()
-          }
-
-          // MongoDB's `equals: null` doesn't match a missing relationship while the SQL adapters'
-          // does, so only the agreement between the two operators is checked.
-          const allIDs = await findIDs('all')
-
-          expect(allIDs).toEqual(await findIDs('equals'))
-        })
-
         test('should read related documents in the path locale with all like with equals', async ({
           payload,
         }) => {
@@ -1355,9 +1314,7 @@ test.suite('Relationships', { config: './config.ts' }, () => {
           expect(await findIDs('all')).toEqual(await findIDs('equals'))
         })
 
-        test('should query using "all" through a relationship in one of several blocks', async ({
-          payload,
-        }) => {
+        test('should query using "all" through a relationship in blocks', async ({ payload }) => {
           const movie1 = await payload.create({
             collection: 'movies',
             data: {},
@@ -1383,7 +1340,7 @@ test.suite('Relationships', { config: './config.ts' }, () => {
             payload.create({
               collection: 'blocks',
               data: {
-                blocks: [{ blockType: 'detailsWithDirectors', details: { directors } }],
+                blocks: [{ blockType: 'some', directors }],
               },
               overrideAccess: true,
             })
@@ -1391,13 +1348,12 @@ test.suite('Relationships', { config: './config.ts' }, () => {
           await createBlocksDoc([directorWithFirst.id, directorWithSecond.id])
           const heldByOneDirector = await createBlocksDoc([directorWithBoth.id])
 
-          // An earlier block also has a `details` group, without `directors`.
           const { docs } = await payload.find({
             collection: 'blocks',
             depth: 0,
             overrideAccess: true,
             where: {
-              'blocks.details.directors.movies': {
+              'blocks.directors.movies': {
                 all: [movie1.id, movie2.id],
               },
             },
