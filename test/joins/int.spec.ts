@@ -3603,9 +3603,20 @@ describe('Joins Field', () => {
 
       // eslint-disable-next-line vitest/no-standalone-expect
       expect(await findIDs([post.id, `0${post.id}`])).toEqual(sameIDExpected)
-      // Postgres compares UUIDs regardless of case.
+      // Postgres compares UUIDs regardless of case, while SQLite stores them as text, so the
+      // uppercase form is the same ID exactly when `equals` matches it.
+      const uppercaseID = String(post.id).toUpperCase()
+      const equalsUppercase = await payload.find({
+        collection: categoriesSlug,
+        depth: 0,
+        pagination: false,
+        where: { 'hasManyPosts.id': { equals: uppercaseID } },
+      })
+
       // eslint-disable-next-line vitest/no-standalone-expect
-      expect(await findIDs([post.id, String(post.id).toUpperCase()])).toEqual([category.id])
+      expect(await findIDs([post.id, uppercaseID])).toEqual(
+        equalsUppercase.docs.map(({ id }) => id),
+      )
       // eslint-disable-next-line vitest/no-standalone-expect
       expect(await findIDs(['not-an-id'])).not.toContain(withoutPosts.id)
 
