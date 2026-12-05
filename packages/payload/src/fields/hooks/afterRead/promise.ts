@@ -13,6 +13,7 @@ import type { Block, Field, TabAsField } from '../../config/types.js'
 import type { AfterReadArgs } from './index.js'
 
 import { MissingEditorProp } from '../../../errors/index.js'
+import { flattenTopLevelFields } from '../../../utilities/flattenTopLevelFields.js'
 import { getBlockSelect } from '../../../utilities/getBlockSelect.js'
 import { stripUnselectedFields } from '../../../utilities/stripUnselectedFields.js'
 import { fieldAffectsData, fieldShouldBeLocalized, tabHasName } from '../../config/types.js'
@@ -70,6 +71,38 @@ type Args = {
   triggerAccessControl?: boolean
   triggerHooks?: boolean
 } & Required<Pick<AfterReadArgs<JsonObject>, 'flattenLocales'>>
+
+/**
+ * A localized group/tab is stored as `{ [locale]: fields }`. With `flattenLocales: false` the
+ * value may instead already be flattened (e.g. live preview merges data that was flattened
+ * client-side), in which case its keys are child field names.
+ *
+ * Only treat it as flattened when no key is a configured locale and at least one key is a child
+ * field. A locale map can hold keys of removed locales, and those must stay on the per-locale
+ * path so child access control and hooks still run.
+ */
+const isLocaleKeyedValue = (value: unknown, fields: Field[], req: PayloadRequest): boolean => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return true
+  }
+
+  const localeCodes = req.payload.config.localization
+    ? req.payload.config.localization.localeCodes
+    : undefined
+
+  if (!localeCodes) {
+    return true
+  }
+
+  const keys = Object.keys(value)
+
+  return (
+    keys.some((key) => localeCodes.includes(key)) ||
+    !flattenTopLevelFields(fields).some(
+      (child) => 'name' in child && typeof child.name === 'string' && keys.includes(child.name),
+    )
+  )
+}
 
 // This function is responsible for the following actions, in order:
 // - Remove hidden fields from response
@@ -689,7 +722,11 @@ export const promise = async ({
             ? (select?.[field.name] as SelectType)
             : undefined
 
-        if (shouldLocalizeField && !shouldHoistLocalizedValue) {
+        if (
+          shouldLocalizeField &&
+          !shouldHoistLocalizedValue &&
+          isLocaleKeyedValue(siblingDoc[field.name], field.fields, req)
+        ) {
           Object.values(siblingDoc[field.name] || {}).forEach((localizedData) => {
             traverseFields({
               blockData,
@@ -898,7 +935,11 @@ export const promise = async ({
           typeof select?.[field.name] === 'object'
             ? (select?.[field.name] as SelectType)
             : undefined
-        if (shouldLocalizeField && !shouldHoistLocalizedValue) {
+        if (
+          shouldLocalizeField &&
+          !shouldHoistLocalizedValue &&
+          isLocaleKeyedValue(siblingDoc[field.name], field.fields, req)
+        ) {
           Object.values(siblingDoc[field.name] || {}).forEach((localizedData) => {
             traverseFields({
               blockData,
