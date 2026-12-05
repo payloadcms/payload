@@ -1,11 +1,9 @@
 import type { ClientSession } from 'mongoose'
 import type { PayloadRequest } from 'payload'
 
-import { APIError } from 'payload'
-
 import type { MongooseAdapter } from '../index.js'
 
-import { getSession } from './getSession.js'
+import { bindToTransaction, getSession } from './getSession.js'
 
 /** The operation that is starting a transaction, or `true` once the transaction has started */
 const transactionStarts = new WeakMap<ClientSession, Promise<unknown> | true>()
@@ -30,31 +28,32 @@ const waitForTransactionStart = <
     args: { req?: Partial<PayloadRequest> } | undefined,
   ) {
     // `args` is whatever the adapter was called with, which is what `operation` takes
-    const runOperation = () => operation.call(this, args as never)
-    const session = await getSession(this, args?.req)
+    const runOperation = (operationArgs = args) => operation.call(this, operationArgs as never)
+    const req = args?.req
+    const session = req && (await getSession(this, req))
 
-    if (!session) {
+    if (!req || !session) {
       return runOperation()
     }
 
+    let waited = false
     let start = transactionStarts.get(session)
 
     while (start instanceof Promise) {
+      waited = true
       await start.catch(() => undefined)
-
-      // If the operation before this one failed, its caller may have ended the transaction
-      if ((await getSession(this, args?.req)) !== session) {
-        throw new APIError('The transaction ended before this operation could run.')
-      }
-
       start = transactionStarts.get(session)
     }
 
+    // If the operation before this one failed, its caller can end the transaction at any point
+    // while this one runs. This one must then fail too, instead of running without it.
+    const operationArgs = waited ? { ...args, req: bindToTransaction(req) } : args
+
     if (start) {
-      return runOperation()
+      return runOperation(operationArgs)
     }
 
-    const result = runOperation()
+    const result = runOperation(operationArgs)
     transactionStarts.set(session, result)
 
     try {
