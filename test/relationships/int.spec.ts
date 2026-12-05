@@ -1268,6 +1268,144 @@ test.suite('Relationships', { config: './config.ts' }, () => {
           expect(multiple.docs).toHaveLength(0)
         })
 
+        test('should match the same documents with all: [null] through a hasOne relationship as with equals: null', async ({
+          payload,
+        }) => {
+          const movie = await payload.create({
+            collection: 'movies',
+            data: { name: 'All null' },
+            overrideAccess: true,
+          })
+
+          await payload.create({
+            collection: 'directors',
+            data: {},
+            overrideAccess: true,
+          })
+          await payload.create({
+            collection: 'directors',
+            data: { movie: movie.id },
+            overrideAccess: true,
+          })
+
+          const findIDs = async (operator: 'all' | 'equals') => {
+            const { docs } = await payload.find({
+              collection: 'directors',
+              depth: 0,
+              overrideAccess: true,
+              pagination: false,
+              where: {
+                'movie.name': operator === 'all' ? { all: [null] } : { equals: null },
+              },
+            })
+
+            return docs.map(({ id }) => id).sort()
+          }
+
+          // MongoDB's `equals: null` doesn't match a missing relationship while the SQL adapters'
+          // does, so only the agreement between the two operators is checked.
+          const allIDs = await findIDs('all')
+
+          expect(allIDs).toEqual(await findIDs('equals'))
+        })
+
+        test('should read related documents in the path locale with all like with equals', async ({
+          payload,
+        }) => {
+          const director = await payload.create({
+            collection: 'directors',
+            data: { localized: 'All English' },
+            locale: 'en',
+            overrideAccess: true,
+          })
+
+          await payload.update({
+            id: director.id,
+            collection: 'directors',
+            data: { localized: 'All Deutsch' },
+            locale: 'de',
+            overrideAccess: true,
+          })
+
+          await payload.create({
+            collection: 'blocks',
+            data: {
+              blocks: [{ blockType: 'some', directors: [director.id] }],
+            },
+            locale: 'de',
+            overrideAccess: true,
+          })
+
+          // The relationship is read in `de`, and so is the related document.
+          const findIDs = async (operator: 'all' | 'equals') => {
+            const { docs } = await payload.find({
+              collection: 'blocks',
+              depth: 0,
+              locale: 'en',
+              overrideAccess: true,
+              where: {
+                'blocks.directors.de.localized':
+                  operator === 'all' ? { all: ['All Deutsch'] } : { equals: 'All Deutsch' },
+              },
+            })
+
+            return docs.map(({ id }) => id).sort()
+          }
+
+          expect(await findIDs('all')).toEqual(await findIDs('equals'))
+        })
+
+        test('should query using "all" through a relationship in one of several blocks', async ({
+          payload,
+        }) => {
+          const movie1 = await payload.create({
+            collection: 'movies',
+            data: {},
+            overrideAccess: true,
+          })
+          const movie2 = await payload.create({
+            collection: 'movies',
+            data: {},
+            overrideAccess: true,
+          })
+
+          const [directorWithFirst, directorWithSecond, directorWithBoth] = await Promise.all(
+            [[movie1.id], [movie2.id], [movie1.id, movie2.id]].map((movies) =>
+              payload.create({
+                collection: 'directors',
+                data: { movies },
+                overrideAccess: true,
+              }),
+            ),
+          )
+
+          const createBlocksDoc = (directors: (number | string)[]) =>
+            payload.create({
+              collection: 'blocks',
+              data: {
+                blocks: [{ blockType: 'detailsWithDirectors', details: { directors } }],
+              },
+              overrideAccess: true,
+            })
+
+          await createBlocksDoc([directorWithFirst.id, directorWithSecond.id])
+          const heldByOneDirector = await createBlocksDoc([directorWithBoth.id])
+
+          // An earlier block also has a `details` group, without `directors`.
+          const { docs } = await payload.find({
+            collection: 'blocks',
+            depth: 0,
+            overrideAccess: true,
+            where: {
+              'blocks.details.directors.movies': {
+                all: [movie1.id, movie2.id],
+              },
+            },
+          })
+
+          expect(docs.map(({ id }) => id)).toEqual([heldByOneDirector.id])
+        })
+
         test('should query using "in" by hasMany relationship field', async ({ payload }) => {
           const tree1 = await payload.create({
             collection: treeSlug,
