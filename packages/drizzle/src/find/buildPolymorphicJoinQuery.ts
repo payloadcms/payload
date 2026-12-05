@@ -235,13 +235,20 @@ export const buildPolymorphicJoinQuery = ({
   })
   const sortField = getSortField({ adapter, collections, sort })
   const sortOrder = sortField.startsWith('-') ? desc : asc
-  const sortPath = sortField.replace('-', '').split('.').join('_')
+  const sortFieldPath = sortField.replace('-', '')
+  const sortPath = sortFieldPath.split('.').join('_')
+  const readsAllLocales = !locale || locale === 'all'
   const wherePlan: PolymorphicJoinWherePlan = where
-    ? createPolymorphicJoinWherePlan({ adapter, collections, where })
+    ? createPolymorphicJoinWherePlan({
+        adapter,
+        collections,
+        readDraftChildren: draftsEnabled || versions,
+        where,
+      })
     : new Map()
   let unionQuery: null | SQLiteSelect = null
 
-  for (const collectionTable of collectionTables) {
+  for (const [index, collectionTable] of collectionTables.entries()) {
     const {
       arrayJoins,
       collection,
@@ -252,15 +259,43 @@ export const buildPolymorphicJoinQuery = ({
       table,
     } = collectionTable
 
-    const versionSortColumnName = sortPath === 'id' ? 'parent' : `version_${sortPath}`
+    const sortFieldAtPath = getFieldByPath({
+      fields: adapter.payload.collections[collection].config.flattenedFields,
+      path: sortFieldPath,
+    })
+    const hasLocalizedSort = Boolean(sortFieldAtPath?.pathHasLocalized)
+    const hasLocalizedWhere = [...wherePlan.values()].some((pathPlan) => {
+      const collectionField = pathPlan.fieldsByCollection.get(collection)
+
+      return collectionField?.type === 'scalar' && collectionField.isLocalized
+    })
+    const needsLocaleRows = hasLocalizedSort || hasLocalizedWhere
+    const localesTable = adapter.tables[`${getTableName(table)}${adapter.localesSuffix}`]
+    const idColumn = shouldUseVersionTable ? table['parent'] : table['id']
+    const sortTable = hasLocalizedSort ? localesTable : table
+    const versionSortColumnName = `version_${sortPath}`
     const sortColumnName = shouldUseVersionTable ? versionSortColumnName : sortPath
-    const sortColumn = table[sortColumnName]
-    // Return the document ID so the join resolver can load a versioned target by its parent.
+    let sortColumn = sortTable?.[sortColumnName]
+
+    if (sortFieldPath === 'id') {
+      sortColumn = idColumn
+    }
+
+    const shouldCollapseLocaleRows = needsLocaleRows && readsAllLocales
+    // A shared sort value lets DISTINCT collapse translations of the same document.
+    const sortValue =
+      shouldCollapseLocaleRows && hasLocalizedSort && sortColumn
+        ? sql`first_value(${sortColumn}) over (
+            partition by ${parentColumn}, ${table['id']}
+            order by ${sortOrder(sortColumn)} nulls last
+          )`
+        : (sortColumn ?? null)
+    // Return document IDs so versioned targets can be populated by their parent.
     const selectFields = {
-      id: sql`${shouldUseVersionTable ? table['parent'] : table['id']}`.as('id'),
+      id: sql`${idColumn}`.as('id'),
       parent: sql`${parentColumn}`.as('parent'),
       relationTo: sql`${collection}`.as('relationTo'),
-      sortPath: sql`${sortColumn ?? null}`.as('sortPath'),
+      sortValue: sql`${sortValue}`.as('sortValue'),
     }
     const collectionWhere =
       where && Object.keys(where).length > 0
@@ -274,15 +309,22 @@ export const buildPolymorphicJoinQuery = ({
             wherePlan,
           })
         : undefined
-    const hasLocalizedWhere = [...wherePlan.values()].some((pathPlan) => {
-      const collectionField = pathPlan.fieldsByCollection.get(collection)
+    let whereConstraint: SQL | undefined
 
-      return collectionField?.type === 'scalar' && collectionField.isLocalized
-    })
+    if (collectionWhere === false) {
+      // `relationTo` rules this collection out, but the union needs at least one branch.
+      if (unionQuery !== null || index < collectionTables.length - 1) {
+        continue
+      }
+
+      whereConstraint = sql.raw('false')
+    } else if (collectionWhere !== true) {
+      whereConstraint = collectionWhere
+    }
+
     // Multiple relationship rows can match one target; count and page the document once.
     const shouldDeduplicate =
-      Boolean(relationshipTable || arrayJoins?.length) ||
-      (hasLocalizedWhere && (!locale || locale === 'all'))
+      Boolean(relationshipTable || arrayJoins?.length) || shouldCollapseLocaleRows
     let collectionQuery = (
       shouldDeduplicate ? db.selectDistinct(selectFields) : db.select(selectFields)
     )
@@ -297,9 +339,7 @@ export const buildPolymorphicJoinQuery = ({
       collectionQuery = collectionQuery.innerJoin(arrayTable, condition)
     }
 
-    if (hasLocalizedWhere) {
-      const localesTable = adapter.tables[`${getTableName(table)}${adapter.localesSuffix}`]
-
+    if (needsLocaleRows) {
       collectionQuery = collectionQuery.leftJoin(
         localesTable,
         and(
@@ -310,9 +350,9 @@ export const buildPolymorphicJoinQuery = ({
     }
 
     // Older versions may contain the same relationship; exclude them before counting and paging.
-    if (collectionWhere || shouldUseVersionTable) {
+    if (whereConstraint || shouldUseVersionTable) {
       collectionQuery = collectionQuery.where(
-        and(collectionWhere, shouldUseVersionTable ? eq(table['latest'], true) : undefined),
+        and(whereConstraint, shouldUseVersionTable ? eq(table['latest'], true) : undefined),
       )
     }
 
@@ -360,7 +400,7 @@ export const buildPolymorphicJoinQuery = ({
     FROM (
       SELECT * FROM ${sql`${unionQuery.as(sortedUnionAlias)}`}
       WHERE ${parentWhere}
-      order by ${sortOrder(sql`"sortPath"`)}, ${asc(sql`"relationTo"`)}, ${asc(sql`"id"`)}${limitOffsetSQL}
+      order by ${sortOrder(sql`"sortValue"`)}, ${asc(sql`"relationTo"`)}, ${asc(sql`"id"`)}${limitOffsetSQL}
     ) AS ${sql.raw(`"${subQueryAlias}"`)}
   )`.as(columnName)
 

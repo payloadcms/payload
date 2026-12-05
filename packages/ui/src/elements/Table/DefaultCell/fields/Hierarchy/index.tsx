@@ -48,7 +48,10 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
   const prevCellDataRef = useRef<typeof cellDataFromProps>(undefined)
   const { i18n, t } = useTranslation()
 
-  const isAboveViewport = canUseDOM ? entry?.boundingClientRect?.top < window.innerHeight : false
+  const isAboveViewport =
+    canUseDOM && entry
+      ? entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight
+      : false
 
   // Get the hierarchy collection config
   const hierarchyCollectionSlug = typeof relationTo === 'string' ? relationTo : undefined
