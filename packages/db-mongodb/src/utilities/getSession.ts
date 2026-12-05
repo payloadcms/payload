@@ -1,7 +1,22 @@
 import type { ClientSession } from 'mongoose'
 import type { PayloadRequest } from 'payload'
 
+import { APIError, isolateObjectProperty } from 'payload'
+
 import type { MongooseAdapter } from '../index.js'
+
+/** Requests from `bindToTransaction` */
+const boundRequests = new WeakSet<Partial<PayloadRequest>>()
+
+/**
+ * Returns a copy of `req` that can't fall back to running without its transaction: once the
+ * transaction has ended, `getSession` throws for it instead of returning `undefined`.
+ */
+export const bindToTransaction = (req: Partial<PayloadRequest>): Partial<PayloadRequest> => {
+  const boundReq = isolateObjectProperty(req, 'transactionID')
+  boundRequests.add(boundReq)
+  return boundReq
+}
 
 /**
  * returns the session belonging to the transaction of the req.session if exists
@@ -23,6 +38,10 @@ export async function getSession(
 
   if (transactionID) {
     const session = db.sessions[transactionID]
+
+    if (boundRequests.has(req) && !session?.inTransaction()) {
+      throw new APIError('The transaction ended before this operation could run.')
+    }
 
     // Defensive check for race conditions where:
     // 1. Session was retrieved from db.sessions
