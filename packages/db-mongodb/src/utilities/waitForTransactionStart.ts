@@ -3,7 +3,7 @@ import type { PayloadRequest } from 'payload'
 
 import type { MongooseAdapter } from '../index.js'
 
-import { bindToTransaction } from './getSession.js'
+import { bindToTransaction, getSession } from './getSession.js'
 
 /** The operation that is starting a transaction, or `true` once the transaction has started */
 const transactionStarts = new WeakMap<ClientSession, Promise<unknown> | true>()
@@ -54,6 +54,10 @@ const waitForTransactionStart = <
         await start.catch(() => undefined)
         start = transactionStarts.get(session)
       }
+
+      // Throws if the transaction has ended meanwhile, so waiters fail right away instead of each
+      // running its operation first, one after another
+      await getSession(this, boundReq)
 
       const boundArgs = { ...args, req: boundReq }
 
