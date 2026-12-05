@@ -9,11 +9,19 @@ import type { MongooseAdapter } from '../index.js'
 const boundRequests = new WeakSet<Partial<PayloadRequest>>()
 
 /**
- * Returns a copy of `req` that can't fall back to running without its transaction: once the
- * transaction has ended, `getSession` throws for it instead of returning `undefined`.
+ * Returns a copy of `req` bound to the transaction `transactionID`. Once that transaction has
+ * ended, `getSession` throws for the copy instead of returning `undefined`, even if the
+ * transaction ID has been removed from `req` by then.
  */
-export const bindToTransaction = (req: Partial<PayloadRequest>): Partial<PayloadRequest> => {
+export const bindToTransaction = ({
+  req,
+  transactionID,
+}: {
+  req: Partial<PayloadRequest>
+  transactionID: number | string
+}): Partial<PayloadRequest> => {
   const boundReq = isolateObjectProperty(req, 'transactionID')
+  boundReq.transactionID = transactionID
   boundRequests.add(boundReq)
   return boundReq
 }
