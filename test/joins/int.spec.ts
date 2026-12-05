@@ -4217,6 +4217,8 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
         const sameIDExpected = typeof post.id === 'number' ? [category.id] : []
 
         expect(await findIDs([post.id, `0${post.id}`])).toEqual(sameIDExpected)
+        // Postgres compares UUIDs regardless of case.
+        expect(await findIDs([post.id, String(post.id).toUpperCase()])).toEqual([category.id])
         expect(await findIDs(['not-an-id'])).not.toContain(withoutPosts.id)
 
         await payload.delete({ collection: postsSlug, id: post.id, overrideAccess: true })
