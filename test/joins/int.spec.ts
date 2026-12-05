@@ -4135,6 +4135,50 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
       }
     })
 
+    test('should query a localized join with an explicit locale with all like with equals', async ({
+      payload,
+    }) => {
+      const category = await payload.create({
+        collection: categoriesSlug,
+        data: { name: 'all localized join' },
+        overrideAccess: true,
+      })
+
+      // `hasManyPostsLocalized` joins through the posts' localized `categoriesLocalized`.
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { categoriesLocalized: [category.id], title: 'all localized join' },
+        locale: 'es',
+        overrideAccess: true,
+      })
+
+      const findIDs = async (operator: 'all' | 'equals') => {
+        const { docs } = await payload.find({
+          collection: categoriesSlug,
+          depth: 0,
+          overrideAccess: true,
+          pagination: false,
+          where: {
+            'hasManyPostsLocalized.es.title':
+              operator === 'all'
+                ? { all: ['all localized join'] }
+                : { equals: 'all localized join' },
+          },
+        })
+
+        return docs.map(({ id }) => id)
+      }
+
+      // MongoDB's `equals` doesn't match through an explicit locale on a join while the SQL
+      // adapters' does, so only the agreement between the two operators is checked.
+      const allIDs = await findIDs('all')
+
+      expect(allIDs).toEqual(await findIDs('equals'))
+
+      await payload.delete({ collection: postsSlug, id: post.id, overrideAccess: true })
+      await payload.delete({ collection: categoriesSlug, id: category.id, overrideAccess: true })
+    })
+
     test('should query the ID of a joined document with all', async ({ payload }) => {
       const category = await payload.create({
         collection: categoriesSlug,

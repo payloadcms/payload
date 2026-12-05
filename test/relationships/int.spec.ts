@@ -1076,49 +1076,53 @@ test.suite('Relationships', { config: './config.ts' }, () => {
           },
         )
 
-        test('should query using "all" by hasMany relationship field', async ({ payload }) => {
-          const movie1 = await payload.create({
-            collection: 'movies',
-            overrideAccess: true,
-            data: {},
-          })
-          const movie2 = await payload.create({
-            collection: 'movies',
-            overrideAccess: true,
-            data: {},
-          })
+        test.options(
+          'should query using "all" by hasMany relationship field',
+          { db: 'all' },
+          async ({ payload }) => {
+            const movie1 = await payload.create({
+              collection: 'movies',
+              data: {},
+              overrideAccess: true,
+            })
+            const movie2 = await payload.create({
+              collection: 'movies',
+              data: {},
+              overrideAccess: true,
+            })
 
-          await payload.create({
-            collection: 'directors',
-            overrideAccess: true,
-            data: {
-              name: 'Quentin Tarantino',
-              movies: [movie2.id, movie1.id],
-            },
-          })
-
-          await payload.create({
-            collection: 'directors',
-            overrideAccess: true,
-            data: {
-              name: 'Quentin Tarantino',
-              movies: [movie2.id],
-            },
-          })
-
-          const query1 = await payload.find({
-            collection: 'directors',
-            overrideAccess: true,
-            depth: 0,
-            where: {
-              movies: {
-                all: [movie1.id],
+            await payload.create({
+              collection: 'directors',
+              data: {
+                name: 'Quentin Tarantino',
+                movies: [movie2.id, movie1.id],
               },
-            },
-          })
+              overrideAccess: true,
+            })
 
-          expect(query1.totalDocs).toStrictEqual(1)
-        })
+            await payload.create({
+              collection: 'directors',
+              data: {
+                name: 'Quentin Tarantino',
+                movies: [movie2.id],
+              },
+              overrideAccess: true,
+            })
+
+            const query1 = await payload.find({
+              collection: 'directors',
+              depth: 0,
+              where: {
+                movies: {
+                  all: [movie1.id],
+                },
+              },
+              overrideAccess: true,
+            })
+
+            expect(query1.totalDocs).toStrictEqual(1)
+          },
+        )
 
         test('should query using "all" with multiple values by hasMany relationship field', async ({
           payload,
@@ -2805,42 +2809,43 @@ test.suite('Relationships', { config: './config.ts' }, () => {
       expect(queryTwo.docs).toHaveLength(1)
     })
 
-    test('should allow REST all querying on polymorphic relationships', async ({
-      payload,
-      restClient,
-    }) => {
-      const movie = await payload.create({
-        collection: 'movies',
-        overrideAccess: true,
-        data: {
-          name: 'Pulp Fiction 2',
-        },
-      })
-      await payload.create({
-        collection: polymorphicRelationshipsSlug,
-        overrideAccess: true,
-        data: {
-          polymorphic: {
-            relationTo: 'movies',
-            value: movie.id,
+    test.options(
+      'should allow REST all querying on polymorphic relationships',
+      { db: 'all' },
+      async ({ payload, restClient }) => {
+        const movie = await payload.create({
+          collection: 'movies',
+          data: {
+            name: 'Pulp Fiction 2',
           },
-        },
-      })
-
-      const queryOne = await restClient
-        .GET(`/${polymorphicRelationshipsSlug}`, {
-          query: {
-            where: {
-              'polymorphic.value': {
-                all: [movie.id],
-              },
+          overrideAccess: true,
+        })
+        await payload.create({
+          collection: polymorphicRelationshipsSlug,
+          data: {
+            polymorphic: {
+              relationTo: 'movies',
+              value: movie.id,
             },
           },
+          overrideAccess: true,
         })
-        .then((res) => res.json())
 
-      expect(queryOne.docs).toHaveLength(1)
-    })
+        const queryOne = await restClient
+          .GET(`/${polymorphicRelationshipsSlug}`, {
+            query: {
+              where: {
+                'polymorphic.value': {
+                  all: [movie.id],
+                },
+              },
+            },
+          })
+          .then((res) => res.json())
+
+        expect(queryOne.docs).toHaveLength(1)
+      },
+    )
 
     test('should match nothing when an all value on a polymorphic relationship is not an ID', async ({
       payload,
