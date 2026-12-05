@@ -35,8 +35,10 @@
     @include mid-break {
       .row__fields {
         // A grid stacks the fields but keeps the row-gap; fields in a row have no bottom margin.
-        // Unlike a column flexbox, it ignores the flex-basis that `admin.width` sets.
+        // Unlike a column flexbox, it ignores the flex-basis that `admin.width` sets. The column's
+        // minimum of 0 keeps wide content, such as a long label, from widening the row.
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         margin-left: 0;
         margin-right: 0;
         width: 100%;
