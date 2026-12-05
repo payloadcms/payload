@@ -794,7 +794,54 @@ describe('Fields', () => {
             },
           },
         }),
-      ).rejects.toThrow()
+        // Every adapter names the path in its error. An adapter without `all` support throws a
+        // `TypeError` that doesn't.
+      ).rejects.toThrow(/hasMany/)
+    })
+
+    it('should match the same documents with all: [null] as with equals: null', async () => {
+      const empty = await payload.create({
+        collection: 'text-fields',
+        data: {
+          text: 'required',
+        },
+        locale: 'en',
+      })
+
+      const filled = await payload.create({
+        collection: 'text-fields',
+        data: {
+          hasMany: ['all-null-value'],
+          localizedText: 'all-null-value',
+          text: 'required',
+        },
+        locale: 'en',
+      })
+
+      // A hasMany field stores its values as rows, and a localized field one row per locale.
+      for (const path of ['hasMany', 'localizedText']) {
+        const findIDs = async (operator: 'all' | 'equals') => {
+          const { docs } = await payload.find({
+            collection: 'text-fields',
+            locale: 'en',
+            pagination: false,
+            where: {
+              [path]: operator === 'all' ? { all: [null] } : { equals: null },
+            },
+          })
+
+          return docs.map(({ id }) => id).sort()
+        }
+
+        const allIDs = await findIDs('all')
+
+        expect(allIDs).toEqual(await findIDs('equals'))
+        expect(allIDs).toContain(empty.id)
+        expect(allIDs).not.toContain(filled.id)
+      }
+
+      await payload.delete({ id: empty.id, collection: 'text-fields' })
+      await payload.delete({ id: filled.id, collection: 'text-fields' })
     })
 
     it('should query multiple hasMany fields', async () => {

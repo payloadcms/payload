@@ -776,9 +776,9 @@ function buildNoRowMatchesCondition({
  * Resolves `where` against the rows its path reaches from the document the outer query is
  * considering, such as array rows or hasMany values.
  *
- * Returns the condition and, when the path reaches rows, a correlated subquery that selects the
- * matching rows. A path stored on the document itself reaches no rows, so only the condition is
- * returned.
+ * Returns the condition and, when the path reaches rows, the joins that reach them and a
+ * correlated subquery that selects the matching rows. A path stored on the document itself
+ * reaches no rows, so only the condition is returned.
  */
 function buildMatchingRows({
   adapter,
@@ -798,7 +798,7 @@ function buildMatchingRows({
   parentIsLocalized: boolean
   tableName: string
   where: Where
-}): { condition: SQL | undefined; rows?: SQLWrapper } {
+}): { condition: SQL | undefined; joins?: BuildQueryJoinAliases; rows?: SQLWrapper } {
   const rowJoins: BuildQueryJoinAliases = []
 
   const condition = parseParams({
@@ -820,6 +820,7 @@ function buildMatchingRows({
 
   return {
     condition,
+    joins: rowJoins,
     rows: buildRowsSubquery({ adapter, joins: rowJoins, where: condition }),
   }
 }
@@ -983,7 +984,7 @@ function buildAllCondition({
   }
 
   const valueConditions = values.map((item) => {
-    const { condition, rows } = buildMatchingRows({
+    const { condition, joins, rows } = buildMatchingRows({
       adapter,
       aliasTable,
       context,
@@ -999,7 +1000,17 @@ function buildAllCondition({
       return sql`false`
     }
 
-    return rows ? exists(rows) : condition
+    if (!rows) {
+      return condition
+    }
+
+    // `equals: null` also matches a document with no rows on the path, such as an empty hasMany
+    // field or a missing locale, so a null value matches it too.
+    if (item === null) {
+      return or(exists(rows), notExists(buildRowsSubquery({ adapter, joins, where: undefined })))
+    }
+
+    return exists(rows)
   })
 
   return and(...valueConditions)
