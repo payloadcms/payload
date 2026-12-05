@@ -118,20 +118,18 @@ test.suite(
     })
 
     test('should not change anything when the same schema is pushed again', async () => {
-      const adapter = payload.db as unknown as DrizzleAdapter & { schemaName?: string }
+      const adapter = payload.db as unknown as { schemaName?: string } & DrizzleAdapter
 
       const { pushSchema } = await adapter.requireDrizzleKit()
 
-      const result = (await pushSchema(
-        adapter.schema,
-        adapter.drizzle,
-        adapter.schemaName ? [adapter.schemaName] : undefined,
-      )) as { statementsToExecute: string[] }
+      const result = await pushSchema(adapter.schema, adapter.drizzle, {
+        schemas: [adapter.schemaName || 'public'],
+      })
 
       // Only this suite's tables. The default `users` collection has an unrelated
       // `login_attempts` default that push always re-applies.
-      const statements = result.statementsToExecute.filter((statement) =>
-        /"(p|authors)(_[^"]*)?"/.test(statement),
+      const statements = result.sqlStatements.filter((statement) =>
+        /"(?:p|authors)(?:_[^"]*)?"/.test(statement),
       )
 
       expect(statements).toEqual([])
