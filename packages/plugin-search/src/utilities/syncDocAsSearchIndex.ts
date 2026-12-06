@@ -214,16 +214,12 @@ export const syncDocAsSearchIndex = async ({
             if (deleteDrafts && status === 'draft') {
               // Check to see if there's a published version of the doc
               // We don't want to remove the search doc if there is a published version but a new draft has been created
-              const {
-                docs: [docWithPublish],
-              } = await payload.find({
+              const docWithPublish = await payload.findOne({
                 collection,
                 depth: 0,
                 draft: false,
-                limit: 1,
                 locale: syncLocale,
                 overrideAccess: true,
-                pagination: false,
                 req,
                 where: {
                   and: [

@@ -1,6 +1,7 @@
 import type {
   ClientCollectionConfig,
   ClientUploadSession,
+  OnUploadProgress,
   UploadInstructions,
   UploadSegmentRequest,
   UploadSessionSaveOptions,
@@ -11,6 +12,8 @@ import {
   formatAdminURL,
   uploadRequiresServerValidation,
 } from 'payload/shared'
+
+import { uploadRequest } from './uploadRequest.js'
 
 const SESSIONS_PATH = '/payload-upload-sessions'
 const BASE_RETRY_DELAY_MS = 500
@@ -51,11 +54,6 @@ export type UploadSessionIntentData = {
   draft?: boolean
   /** Locale and upload edits of the save, which a normal save sends in its query string. */
   options?: UploadSessionSaveOptions
-}
-
-export type UploadSessionProgress = {
-  loaded: number
-  total: number
 }
 
 type SessionRequestArgs = {
@@ -117,7 +115,7 @@ export const uploadWithSession = async ({
   collectionSlug: string
   docPrefix?: string
   file: File
-  onProgress?: (progress: UploadSessionProgress) => void
+  onProgress?: OnUploadProgress
   /** Called with the session the upload uses, before any bytes are sent. */
   onSession?: (session: ClientUploadSession) => void
   retries?: number
@@ -267,7 +265,7 @@ export const resumeUploadSession = async ({
   signal,
 }: {
   file: File
-  onProgress?: (progress: UploadSessionProgress) => void
+  onProgress?: OnUploadProgress
   retries?: number
   session: ClientUploadSession
   signal?: AbortSignal
@@ -284,6 +282,23 @@ export const resumeUploadSession = async ({
   const segments = new Map(session.transfer.segments.map((segment) => [segment.number, segment]))
   let concurrency = session.transfer.concurrency
   let stalledWindows = 0
+  // A retried segment starts its bytes again, so the reported total keeps its highest value.
+  let reportedBytes: number | undefined
+  // Set once this attempt fails. The other parts stop then: otherwise they keep uploading next to
+  // a retry, and a late progress update would replace the retry offer the caller shows.
+  let hasFailed = false
+  const reportProgress = ({ loaded }: { loaded: number }) => {
+    if (hasFailed) {
+      return
+    }
+
+    const nextBytes = Math.min(file.size, Math.max(reportedBytes ?? 0, loaded))
+
+    if (reportedBytes === undefined || nextBytes > reportedBytes) {
+      reportedBytes = nextBytes
+      onProgress?.({ loadedBytes: nextBytes, totalBytes: file.size })
+    }
+  }
 
   while (true) {
     const { requests, session: currentSession } = await requestSession<{
@@ -297,18 +312,26 @@ export const resumeUploadSession = async ({
     }, 0)
 
     if (!requests.length) {
-      onProgress?.({
-        loaded: currentSession.isStorageComplete ? file.size : confirmedBytes,
-        total: file.size,
-      })
+      reportProgress({ loaded: currentSession.isStorageComplete ? file.size : confirmedBytes })
       break
     }
 
     let windowBytes = 0
     const queue = [...requests]
+    const { controller: windowController, unlink: unlinkWindowSignal } =
+      createLinkedAbortController({ signal })
+    /** Bytes sent so far of each segment still uploading, so progress moves within a segment. */
+    const inFlightBytes = new Map<number, number>()
+    const reportWindowProgress = () =>
+      reportProgress({
+        loaded:
+          confirmedBytes +
+          windowBytes +
+          [...inFlightBytes.values()].reduce((total, bytes) => total + bytes, 0),
+      })
 
     const sendNext = async (): Promise<void> => {
-      const request = queue.shift()
+      const request = hasFailed ? undefined : queue.shift()
 
       if (!request) {
         return
@@ -317,10 +340,25 @@ export const resumeUploadSession = async ({
       const segment = segments.get(request.number)
       const result = await sendSegment({
         body: file.slice(segment.start, segment.end),
+        onBytesSent: (bytes) => {
+          inFlightBytes.set(request.number, bytes)
+          reportWindowProgress()
+        },
         request,
         retries,
-        signal,
+        signal: windowController.signal,
       })
+        .catch((err: unknown) => {
+          // The first failure is the one this attempt reports. The parts it cancels end quietly.
+          if (hasFailed) {
+            return 'cancelled' as const
+          }
+
+          hasFailed = true
+          windowController.abort()
+          throw err
+        })
+        .finally(() => inFlightBytes.delete(request.number))
 
       if (result === 'throttled') {
         concurrency = Math.max(1, Math.floor(concurrency / 2))
@@ -328,7 +366,7 @@ export const resumeUploadSession = async ({
 
       if (result === 'sent') {
         windowBytes += segment.end - segment.start
-        onProgress?.({ loaded: confirmedBytes + windowBytes, total: file.size })
+        reportWindowProgress()
       }
 
       // Expired or throttled segments are picked up again by the next instructions request.
@@ -337,7 +375,11 @@ export const resumeUploadSession = async ({
       }
     }
 
-    await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, sendNext))
+    try {
+      await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, sendNext))
+    } finally {
+      unlinkWindowSignal()
+    }
 
     // A window where nothing was accepted (e.g. a CORS or permission problem) must not loop forever.
     stalledWindows = windowBytes ? 0 : stalledWindows + 1
@@ -394,14 +436,17 @@ export const cancelUploadSession = async ({
 /**
  * Sends one segment, retrying transient failures with exponential backoff and jitter. Expired
  * instructions and throttling end the attempt early so the caller can request fresh URLs.
+ * `onBytesSent` reports the bytes of this segment sent so far, starting again on a retry.
  */
 const sendSegment = async ({
   body,
+  onBytesSent,
   request,
   retries,
   signal,
 }: {
   body: Blob
+  onBytesSent?: (bytes: number) => void
   request: UploadSegmentRequest
   retries: number
   signal?: AbortSignal
@@ -410,11 +455,13 @@ const sendSegment = async ({
     let response: Response | undefined
 
     try {
-      response = await fetch(request.url, {
+      response = await uploadRequest({
         body,
         headers: request.headers,
         method: request.method,
+        onProgress: onBytesSent ? ({ loadedBytes }) => onBytesSent(loadedBytes) : undefined,
         signal,
+        url: request.url,
       })
     } catch (err) {
       // Network failure: retried below.
@@ -497,6 +544,26 @@ const wait = ({ ms, signal }: { ms: number; signal?: AbortSignal }) =>
       { once: true },
     )
   })
+
+/**
+ * Returns a controller that also aborts when `signal` does, and a function that stops following
+ * `signal`. `AbortSignal.any` does the same but needs Safari 17.4.
+ */
+const createLinkedAbortController = ({ signal }: { signal?: AbortSignal }) => {
+  const controller = new AbortController()
+  const abort = () => controller.abort(signal?.reason)
+
+  if (signal?.aborted) {
+    abort()
+  } else {
+    signal?.addEventListener('abort', abort, { once: true })
+  }
+
+  return {
+    controller,
+    unlink: () => signal?.removeEventListener('abort', abort),
+  }
+}
 
 /** Exponential backoff with jitter. */
 const getRetryDelay = ({ attempt }: { attempt: number }) =>
