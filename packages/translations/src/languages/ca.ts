@@ -529,6 +529,7 @@ export const caTranslations: DefaultTranslationsObject = {
     settings: 'Configuració',
     showAllLabel: 'Mostra totes {{label}}',
     showHelpTooltips: 'Mostra els consells d’orientació',
+    showingCurrentOfTotal: 'Mostrant {{current}} de {{total}}',
     shownInTable: 'Mostrat en taula',
     showSidebar: 'Mostra la barra lateral',
     skipToContent: 'Salta al contingut',

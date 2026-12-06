@@ -525,6 +525,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     settings: '設定',
     showAllLabel: 'すべての{{label}}を表示する',
     showHelpTooltips: '操作のヒントを表示',
+    showingCurrentOfTotal: '{{total}}件中{{current}}件を表示',
     shownInTable: '表に表示',
     showSidebar: 'サイドバーを表示',
     skipToContent: 'コンテンツへスキップ',

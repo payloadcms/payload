@@ -527,6 +527,7 @@ export const idTranslations: DefaultTranslationsObject = {
     settings: 'Pengaturan',
     showAllLabel: 'Tampilkan semua {{label}}',
     showHelpTooltips: 'Tampilkan tips panduan',
+    showingCurrentOfTotal: 'Menampilkan {{current}} dari {{total}}',
     shownInTable: 'Ditampilkan dalam tabel',
     showSidebar: 'Tampilkan bilah samping',
     skipToContent: 'Lewati ke konten',

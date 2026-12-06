@@ -505,6 +505,7 @@ export const thTranslations: DefaultTranslationsObject = {
     settings: 'การตั้งค่า',
     showAllLabel: 'แสดง {{label}} ทั้งหมด',
     showHelpTooltips: 'แสดงเคล็ดลับคำแนะนำ',
+    showingCurrentOfTotal: 'แสดง {{current}} จาก {{total}}',
     shownInTable: 'แสดงในตาราง',
     showSidebar: 'แสดงแถบด้านข้าง',
     skipToContent: 'ข้ามไปยังเนื้อหา',

@@ -528,6 +528,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     settings: 'Настройки',
     showAllLabel: 'Показать все {{label}}',
     showHelpTooltips: 'Показывать советы по использованию',
+    showingCurrentOfTotal: 'Показано {{current}} из {{total}}',
     shownInTable: 'Показано в таблице',
     showSidebar: 'Показать боковую панель',
     skipToContent: 'Перейти к содержимому',
