@@ -284,7 +284,8 @@ export const resumeUploadSession = async ({
   let stalledWindows = 0
   // A retried segment starts its bytes again, so the reported total keeps its highest value.
   let reportedBytes: number | undefined
-  // Segments still sending when another fails keep reporting bytes after the upload has failed.
+  // Set once this attempt fails. The other parts stop then: otherwise they keep uploading next to
+  // a retry, and a late progress update would replace the retry offer the caller shows.
   let hasFailed = false
   const reportProgress = ({ loaded }: { loaded: number }) => {
     if (hasFailed) {
@@ -317,6 +318,8 @@ export const resumeUploadSession = async ({
 
     let windowBytes = 0
     const queue = [...requests]
+    const { controller: windowController, unlink: unlinkWindowSignal } =
+      createLinkedAbortController({ signal })
     /** Bytes sent so far of each segment still uploading, so progress moves within a segment. */
     const inFlightBytes = new Map<number, number>()
     const reportWindowProgress = () =>
@@ -328,7 +331,7 @@ export const resumeUploadSession = async ({
       })
 
     const sendNext = async (): Promise<void> => {
-      const request = queue.shift()
+      const request = hasFailed ? undefined : queue.shift()
 
       if (!request) {
         return
@@ -343,8 +346,19 @@ export const resumeUploadSession = async ({
         },
         request,
         retries,
-        signal,
-      }).finally(() => inFlightBytes.delete(request.number))
+        signal: windowController.signal,
+      })
+        .catch((err: unknown) => {
+          // The first failure is the one this attempt reports. The parts it cancels end quietly.
+          if (hasFailed) {
+            return 'cancelled' as const
+          }
+
+          hasFailed = true
+          windowController.abort()
+          throw err
+        })
+        .finally(() => inFlightBytes.delete(request.number))
 
       if (result === 'throttled') {
         concurrency = Math.max(1, Math.floor(concurrency / 2))
@@ -361,12 +375,11 @@ export const resumeUploadSession = async ({
       }
     }
 
-    await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, sendNext)).catch(
-      (err: unknown) => {
-        hasFailed = true
-        throw err
-      },
-    )
+    try {
+      await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, sendNext))
+    } finally {
+      unlinkWindowSignal()
+    }
 
     // A window where nothing was accepted (e.g. a CORS or permission problem) must not loop forever.
     stalledWindows = windowBytes ? 0 : stalledWindows + 1
@@ -531,6 +544,26 @@ const wait = ({ ms, signal }: { ms: number; signal?: AbortSignal }) =>
       { once: true },
     )
   })
+
+/**
+ * Returns a controller that also aborts when `signal` does, and a function that stops following
+ * `signal`. `AbortSignal.any` does the same but needs Safari 17.4.
+ */
+const createLinkedAbortController = ({ signal }: { signal?: AbortSignal }) => {
+  const controller = new AbortController()
+  const abort = () => controller.abort(signal?.reason)
+
+  if (signal?.aborted) {
+    abort()
+  } else {
+    signal?.addEventListener('abort', abort, { once: true })
+  }
+
+  return {
+    controller,
+    unlink: () => signal?.removeEventListener('abort', abort),
+  }
+}
 
 /** Exponential backoff with jitter. */
 const getRetryDelay = ({ attempt }: { attempt: number }) =>
