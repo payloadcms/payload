@@ -841,10 +841,10 @@ test.suite('@payloadcms/plugin-multi-tenant', suiteOptions, () => {
     })
 
     test('should use the configured tenant field for an autosave draft', async ({ payload }) => {
-      const find = vi
-        .spyOn(payload, 'find')
-        .mockResolvedValueOnce({ docs: [{ id: tenantA, name: 'First tenant' }] } as never)
-        .mockResolvedValueOnce({ docs: [] } as never)
+      vi.spyOn(payload, 'find').mockResolvedValueOnce({
+        docs: [{ id: tenantA, name: 'First tenant' }],
+      } as never)
+      const findOne = vi.spyOn(payload, 'findOne').mockResolvedValueOnce(null)
       const create = vi.spyOn(payload, 'create').mockResolvedValue({ id: 42 } as never)
 
       const route = await getGlobalViewRedirect({
@@ -870,7 +870,7 @@ test.suite('@payloadcms/plugin-multi-tenant', suiteOptions, () => {
           user: expect.objectContaining({ id: member.id }),
         }),
       )
-      expect(find).toHaveBeenCalledWith(
+      expect(findOne).toHaveBeenCalledWith(
         expect.objectContaining({
           collection: autosaveGlobalSlug,
           overrideAccess: false,

@@ -1484,7 +1484,8 @@ const toShape = (schema: unknown, isProperties = false): unknown => {
   return result
 }
 
-const isSameShape = (a: JSONSchema4, b: JSONSchema4): boolean =>
+/** Whether two schemas generate the same type. */
+export const isSameShape = (a: JSONSchema4, b: JSONSchema4): boolean =>
   JSON.stringify(toShape(a)) === JSON.stringify(toShape(b))
 
 const blockMetadataKeys = new Set(['blockName', 'id'])
@@ -1553,6 +1554,45 @@ const claimInterfaceName = (
   if (!isSameShape(existing, schema)) {
     throw interfaceNameCollisionError(interfaceName)
   }
+}
+
+/**
+ * Registers a top-level definition under an explicit `interfaceName` and returns the name to
+ * `$ref`, with the same rules as a field's `interfaceName`: registering the same shape again reuses
+ * it, and a different shape throws. The `input` variant shares the output definition when they're
+ * identical, and is registered as `<interfaceName>Input` otherwise.
+ *
+ * `getSchema` receives the final name, for schemas that reference themselves.
+ */
+export function registerExplicitInterface({
+  getSchema,
+  interfaceName,
+  interfaceNameDefinitions,
+  variant,
+}: {
+  getSchema: (name: string) => JSONSchema4
+  interfaceName: string
+  interfaceNameDefinitions: Map<string, JSONSchema4>
+  variant: SchemaVariant
+}): string {
+  if (variant === 'input') {
+    const outputDef = interfaceNameDefinitions.get(interfaceName)
+    if (outputDef && isSameShape(outputDef, getSchema(interfaceName))) {
+      return interfaceName
+    }
+    const inputName = `${interfaceName}Input`
+    claimInterfaceName(interfaceNameDefinitions, inputName, getSchema(inputName), interfaceName)
+    markExplicitInterfaceName(interfaceNameDefinitions, inputName)
+    return inputName
+  }
+  claimInterfaceName(
+    interfaceNameDefinitions,
+    interfaceName,
+    getSchema(interfaceName),
+    interfaceName,
+  )
+  markExplicitInterfaceName(interfaceNameDefinitions, interfaceName)
+  return interfaceName
 }
 
 /**

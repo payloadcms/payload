@@ -243,7 +243,16 @@ function getPayloadDiagnostics(
 
       const resolved = resolveModulePath(ts, modulePath, sourceFile.fileName, program, baseDir)
 
+      // In the object form, `path` and `exportName` describe the same component. Report each
+      // problem once: a bad module on the `path` literal, a bad export on the `exportName` literal.
+      const ownsModuleError = context.type !== 'exportName'
+      const ownsExportError = !(context.type === 'path' && context.exportNameValue)
+
       if (!resolved) {
+        if (!ownsModuleError) {
+          ts.forEachChild(node, visit)
+          return
+        }
         diagnostics.push({
           category: ts.DiagnosticCategory.Error,
           code: 71001,
@@ -252,7 +261,7 @@ function getPayloadDiagnostics(
           messageText: `Cannot find module '${modulePath}'. Ensure the file exists and the path is correct.`,
           start: node.getStart() + 1,
         })
-      } else {
+      } else if (ownsExportError) {
         const exports = getModuleExports(resolved, program)
         if (!exports.includes(exportName)) {
           let message = `Module '${modulePath}' has no exported member '${exportName}'.`

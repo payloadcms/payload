@@ -113,8 +113,15 @@ test.suite('create-payload-app', {}, () => {
       }
 
       // Create a new Next.js project with default options
-      console.log(`Running: ${nextCreateCommands[nextCmdKey]} in ${projectDir}`)
-      const [cmd, ...args] = nextCreateCommands[nextCmdKey].split(' ')
+      let createCommand = nextCreateCommands[nextCmdKey]
+      if (nextCmdKey.endsWith('Canary')) {
+        // The generator can publish ahead of next itself. Use the version whose runtime
+        // is available, rather than letting create-next-app@canary request an unpublished next.
+        const { stdout } = await execa('npm', ['view', 'next@canary', 'version'])
+        createCommand = createCommand.replace('next-app@canary', `next-app@${stdout.trim()}`)
+      }
+      console.log(`Running: ${createCommand} in ${projectDir}`)
+      const [cmd, ...args] = createCommand.split(' ')
       console.log(`Running: ${cmd} ${args.join(' ')}`)
       const { exitCode, stderr } = await execa(cmd as string, [...args], {
         cwd: projectDir,
