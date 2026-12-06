@@ -224,9 +224,21 @@ export const uploadSessionSegment = async ({
     throw new APIError('Segment size does not match the upload plan.', 400)
   }
 
-  const { etag } = await bucket
-    .resumeMultipartUpload(token.storageFilePath, token.uploadId)
-    .uploadPart(token.number, body)
+  let etag: string
+
+  try {
+    ;({ etag } = await bucket
+      .resumeMultipartUpload(token.storageFilePath, token.uploadId)
+      .uploadPart(token.number, body))
+  } catch (err) {
+    // The upload was completed or aborted after this URL was signed. The browser then asks for
+    // fresh segment URLs, which core refuses for a session that is no longer active.
+    if (isNoSuchUploadError(err)) {
+      throw new Forbidden(req.t)
+    }
+
+    throw err
+  }
 
   // Written after the part, so a marker always names an ETag R2 holds.
   await bucket.put(token.markerKey, '', {
@@ -235,6 +247,10 @@ export const uploadSessionSegment = async ({
 
   return Response.json({ number: token.number })
 }
+
+/** R2 error 10024 (`NoSuchUpload`). The binding only reports the code in the message. */
+const isNoSuchUploadError = (err: unknown): boolean =>
+  err instanceof Error && err.message.includes('(10024)')
 
 const getMarkersPrefix = ({ object }: { object: ReservedObject }): string =>
   `${getUploadStagingPath({ object })}/`
