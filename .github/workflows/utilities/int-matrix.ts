@@ -25,7 +25,7 @@ export interface IntTestConfig {
 
 interface MatrixEntry {
   database: string
-  /** Space-separated globs this database excludes */
+  /** `vitest --exclude` flags for the files this database skips */
   exclude: string
   shard: number
   'total-shards': number
@@ -40,8 +40,9 @@ function generateMatrix(config: IntTestConfig): Matrix {
   const limitedFiles = config.limitedFiles ?? []
 
   for (const { databases, glob } of limitedFiles) {
-    if (/\s/.test(glob)) {
-      throw new Error(`Glob "${glob}" can't contain whitespace`)
+    // The workflow pastes the glob into a shell command inside single quotes
+    if (glob.includes("'")) {
+      throw new Error(`Glob "${glob}" can't contain a single quote`)
     }
 
     for (const database of databases) {
@@ -67,7 +68,8 @@ function generateMatrix(config: IntTestConfig): Matrix {
 
     const exclude = limitedFiles
       .filter(({ databases }) => !databases.includes(database))
-      .map(({ glob }) => glob)
+      // Quoted so the shell passes the glob to vitest instead of expanding it
+      .map(({ glob }) => `--exclude='${glob}'`)
       .join(' ')
 
     for (let shard = 1; shard <= totalShards; shard++) {
