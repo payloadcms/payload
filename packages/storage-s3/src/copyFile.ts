@@ -1,4 +1,4 @@
-import type { S3 } from '@aws-sdk/client-s3'
+import type { CompletedPart, S3 } from '@aws-sdk/client-s3'
 import type { PayloadRequest } from 'payload'
 
 type CopyS3FileArgs = {
@@ -40,17 +40,23 @@ export const copyS3File = async ({
 
   try {
     if (size <= singleCopyLimit) {
-      const copied = await client.copyObject({
-        ACL: acl,
-        Bucket: bucket,
-        CopySource: copySource,
-        CopySourceIfMatch: source.ETag,
-        IfNoneMatch: '*',
-        Key: to,
-        MetadataDirective: 'COPY',
-        ServerSideEncryption: source.ServerSideEncryption,
-        SSEKMSKeyId: source.SSEKMSKeyId,
-        TaggingDirective: 'COPY',
+      const copied = await writeIfAbsent({
+        bucket,
+        client,
+        key: to,
+        write: (ifNoneMatch) =>
+          client.copyObject({
+            ACL: acl,
+            Bucket: bucket,
+            CopySource: copySource,
+            CopySourceIfMatch: source.ETag,
+            IfNoneMatch: ifNoneMatch,
+            Key: to,
+            MetadataDirective: 'COPY',
+            ServerSideEncryption: source.ServerSideEncryption,
+            SSEKMSKeyId: source.SSEKMSKeyId,
+            TaggingDirective: 'COPY',
+          }),
       })
       hasCopied = true
       destinationETag = copied.CopyObjectResult?.ETag
@@ -87,7 +93,7 @@ export const copyS3File = async ({
       }
 
       try {
-        const parts = []
+        const parts: CompletedPart[] = []
 
         for (let partNumber = 1, start = 0; start < size; start += partSize, partNumber++) {
           const end = Math.min(start + partSize, size) - 1
@@ -108,12 +114,19 @@ export const copyS3File = async ({
           parts.push({ ETag: part.CopyPartResult.ETag, PartNumber: partNumber })
         }
 
-        const copied = await client.completeMultipartUpload({
-          Bucket: bucket,
-          IfNoneMatch: '*',
-          Key: to,
-          MultipartUpload: { Parts: parts },
-          UploadId: upload.UploadId,
+        const uploadId = upload.UploadId
+        const copied = await writeIfAbsent({
+          bucket,
+          client,
+          key: to,
+          write: (ifNoneMatch) =>
+            client.completeMultipartUpload({
+              Bucket: bucket,
+              IfNoneMatch: ifNoneMatch,
+              Key: to,
+              MultipartUpload: { Parts: parts },
+              UploadId: uploadId,
+            }),
         })
         hasCopied = true
         destinationETag = copied.ETag
@@ -158,3 +171,52 @@ export const copyS3File = async ({
     throw err
   }
 }
+
+/**
+ * Writes with `If-None-Match: *` so an occupied destination is never replaced. Some S3-compatible
+ * providers, such as Backblaze B2, answer 501 NotImplemented to that header on copies. For those,
+ * the destination is checked before an unconditional write, which cannot rule out a concurrent
+ * write to the same key the way the conditional header does.
+ */
+const writeIfAbsent = async <T>({
+  bucket,
+  client,
+  key,
+  write,
+}: {
+  bucket: string
+  client: S3
+  key: string
+  write: (ifNoneMatch: '*' | undefined) => Promise<T>
+}): Promise<T> => {
+  try {
+    return await write('*')
+  } catch (err) {
+    if (!isNotImplemented({ err })) {
+      throw err
+    }
+  }
+
+  try {
+    await client.headObject({ Bucket: bucket, Key: key })
+  } catch (err) {
+    if (isNotFound({ err })) {
+      return write(undefined)
+    }
+    throw err
+  }
+
+  throw new Error(`Storage copy destination already exists: ${key}`)
+}
+
+const isNotImplemented = ({ err }: { err: unknown }): boolean =>
+  typeof err === 'object' &&
+  err !== null &&
+  (('name' in err && err.name === 'NotImplemented') ||
+    ('$metadata' in err &&
+      typeof err.$metadata === 'object' &&
+      err.$metadata !== null &&
+      (err.$metadata as { httpStatusCode?: number }).httpStatusCode === 501))
+
+const isNotFound = ({ err }: { err: unknown }): boolean =>
+  typeof err === 'object' && err !== null && 'name' in err && err.name === 'NotFound'
