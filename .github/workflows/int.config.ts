@@ -27,4 +27,9 @@ createIntConfig({
     { glob: 'test/cli/**', databases: ['mongodb', 'postgres', 'sqlite'] },
   ],
   shards: 3,
+  shardsByDatabase: {
+    // Every D1 query goes through the workerd binding, so the same files take almost twice as
+    // long as on SQLite.
+    d1: 5,
+  },
 })
