@@ -118,9 +118,8 @@ export const ensureSafeCollectionsChange =
         if (typeof currentParentDocID === 'string' || typeof currentParentDocID === 'number') {
           // Check each collection being removed for dependent documents
           for (const collectionSlug of newCollections) {
-            const result = await req.payload.find({
+            const dependentDoc = await req.payload.findOne({
               collection: collectionSlug,
-              limit: 1,
               overrideAccess: true,
               req,
               where: {
@@ -128,7 +127,7 @@ export const ensureSafeCollectionsChange =
               },
             })
 
-            if (result.totalDocs > 0) {
+            if (dependentDoc) {
               dependentCollection = collectionSlug
               break
             }
@@ -148,9 +147,8 @@ export const ensureSafeCollectionsChange =
               )
             }
 
-            const childFoldersResult = await req.payload.find({
+            const childFolder = await req.payload.findOne({
               collection: foldersSlug,
-              limit: 1,
               overrideAccess: true,
               req,
               where: {
@@ -161,7 +159,7 @@ export const ensureSafeCollectionsChange =
               },
             })
 
-            if (childFoldersResult.totalDocs > 0) {
+            if (childFolder) {
               dependentCollection = foldersSlug
             }
           }
