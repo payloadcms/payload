@@ -151,7 +151,7 @@ export const ListQueryProvider: React.FC<ListQueryProps> = ({
     if (window.location.search !== search) {
       setQuery(newQuery)
       // Important: do not use router.replace here to avoid re-rendering.
-      window.history.replaceState(null, '', search)
+      window.history.replaceState(window.history.state, '', search)
     }
   })
 
