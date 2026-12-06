@@ -607,6 +607,70 @@ test.suite('localizeStatus migration', { config: './localizeStatus.config.ts' },
         expect(v6.find((r) => r._locale === 'es')._status).toBe('published')
         expect(v6.find((r) => r._locale === 'de')._status).toBe('published')
       })
+
+      test('should preserve draft status for locale omitted from latest published version', async ({
+        payload,
+      }) => {
+        const db = payload.db
+
+        const articleResult = await db.drizzle.execute(sql`
+          INSERT INTO test_migration_articles (_status, created_at, updated_at)
+          VALUES ('published', NOW(), NOW())
+          RETURNING id
+        `)
+        const parentId = articleResult.rows[0].id
+
+        for (const locale of ['en', 'es', 'de']) {
+          await db.drizzle.execute(sql`
+            INSERT INTO test_migration_articles_locales (_locale, _parent_id, title)
+            VALUES (${locale}, ${parentId}, ${`Title ${locale}`})
+          `)
+        }
+
+        // V1: older published version in 'en' only, with 'de' and 'es' rows (draft)
+        const v1Result = await db.drizzle.execute(sql`
+          INSERT INTO _test_migration_articles_v (parent_id, version__status, published_locale, created_at, updated_at)
+          VALUES (${parentId}, 'published', 'en', NOW(), NOW())
+          RETURNING id
+        `)
+        for (const locale of ['en', 'es', 'de']) {
+          await db.drizzle.execute(sql`
+            INSERT INTO _test_migration_articles_v_locales (_locale, _parent_id)
+            VALUES (${locale}, ${v1Result.rows[0].id})
+          `)
+        }
+
+        // V2: latest published version in 'en' only, omitting 'de' and 'es' rows
+        const v2Result = await db.drizzle.execute(sql`
+          INSERT INTO _test_migration_articles_v (parent_id, version__status, published_locale, created_at, updated_at)
+          VALUES (${parentId}, 'published', 'en', NOW() + INTERVAL '1 seconds', NOW() + INTERVAL '1 seconds')
+          RETURNING id
+        `)
+        await db.drizzle.execute(sql`
+          INSERT INTO _test_migration_articles_v_locales (_locale, _parent_id)
+          VALUES ('en', ${v2Result.rows[0].id})
+        `)
+
+        await migratePostgresLocalizeStatus({
+          collectionSlug: 'testMigrationArticles',
+          db,
+          payload,
+          sql,
+        })
+
+        const afterMain = await db.drizzle.execute(sql`
+          SELECT _locale, _status
+          FROM test_migration_articles_locales
+          WHERE _parent_id = ${parentId}
+          ORDER BY _locale ASC
+        `)
+
+        expect(Object.fromEntries(afterMain.rows.map((r: any) => [r._locale, r._status]))).toEqual({
+          de: 'draft',
+          en: 'published',
+          es: 'draft',
+        })
+      })
     })
 
     test.describe('Scenario 5: Skip collections without versions', () => {
@@ -642,6 +706,94 @@ test.suite('localizeStatus migration', { config: './localizeStatus.config.ts' },
       `)
 
         expect(tableExists.rows[0].exists).toBe(false)
+      })
+    })
+
+    test.describe('Scenario 6: Global migration preserves published status', () => {
+      test('should preserve draft status for locale omitted from latest published global version', async ({
+        payload,
+      }) => {
+        const db = payload.db
+
+        await db.drizzle.execute(
+          sql`ALTER TABLE _test_migration_global_v ADD COLUMN IF NOT EXISTS version__status TEXT DEFAULT 'draft'`,
+        )
+        await db.drizzle.execute(
+          sql`ALTER TABLE _test_migration_global_v ADD COLUMN IF NOT EXISTS snapshot BOOLEAN`,
+        )
+        await db.drizzle.execute(
+          sql`ALTER TABLE _test_migration_global_v_locales DROP COLUMN IF EXISTS version__status`,
+        )
+        await db.drizzle.execute(
+          sql`ALTER TABLE test_migration_global ADD COLUMN IF NOT EXISTS _status TEXT DEFAULT 'draft'`,
+        )
+        await db.drizzle.execute(
+          sql`ALTER TABLE test_migration_global_locales DROP COLUMN IF EXISTS _status`,
+        )
+        await db.drizzle.execute(sql`DELETE FROM _test_migration_global_v_locales`)
+        await db.drizzle.execute(sql`DELETE FROM _test_migration_global_v`)
+        await db.drizzle.execute(sql`DELETE FROM test_migration_global_locales`)
+        await db.drizzle.execute(sql`DELETE FROM test_migration_global`)
+
+        const globalResult = await db.drizzle.execute(sql`
+          INSERT INTO test_migration_global (_status, created_at, updated_at)
+          VALUES ('published', NOW(), NOW())
+          RETURNING id
+        `)
+        const globalId = globalResult.rows[0].id
+
+        for (const locale of ['en', 'es', 'de']) {
+          await db.drizzle.execute(sql`
+            INSERT INTO test_migration_global_locales (_locale, _parent_id, title)
+            VALUES (${locale}, ${globalId}, ${`Global ${locale}`})
+          `)
+        }
+
+        // V1: older published version in 'en' only, with 'de' and 'es' rows (draft)
+        const v1Result = await db.drizzle.execute(sql`
+          INSERT INTO _test_migration_global_v (version__status, published_locale, created_at, updated_at)
+          VALUES ('published', 'en', NOW(), NOW())
+          RETURNING id
+        `)
+        for (const locale of ['en', 'es', 'de']) {
+          await db.drizzle.execute(sql`
+            INSERT INTO _test_migration_global_v_locales (_locale, _parent_id)
+            VALUES (${locale}, ${v1Result.rows[0].id})
+          `)
+        }
+
+        // V2: latest published version in 'en' only, omitting 'de' and 'es' rows
+        const v2Result = await db.drizzle.execute(sql`
+          INSERT INTO _test_migration_global_v (version__status, published_locale, created_at, updated_at)
+          VALUES ('published', 'en', NOW() + INTERVAL '1 seconds', NOW() + INTERVAL '1 seconds')
+          RETURNING id
+        `)
+        await db.drizzle.execute(sql`
+          INSERT INTO _test_migration_global_v_locales (_locale, _parent_id)
+          VALUES ('en', ${v2Result.rows[0].id})
+        `)
+
+        await migratePostgresLocalizeStatus({
+          db,
+          globalSlug: 'testMigrationGlobal',
+          payload,
+          sql,
+        })
+
+        const afterGlobal = await db.drizzle.execute(sql`
+          SELECT _locale, _status
+          FROM test_migration_global_locales
+          WHERE _parent_id = ${globalId}
+          ORDER BY _locale ASC
+        `)
+
+        expect(
+          Object.fromEntries(afterGlobal.rows.map((r: any) => [r._locale, r._status])),
+        ).toEqual({
+          de: 'draft',
+          en: 'published',
+          es: 'draft',
+        })
       })
     })
   })
@@ -973,6 +1125,505 @@ test.suite('localizeStatus migration', { config: './localizeStatus.config.ts' },
       })
     })
 
+    test.describe('Scenario 4: Preserve published main document status when newer draft exists', () => {
+      test('should not unpublish main document when latest version is a newer draft on SQLite', async ({
+        payload,
+      }) => {
+        const drizzle = payload.db.drizzle
+
+        await drizzle.run(drizzleSql.raw(`DELETE FROM _test_migration_articles_v`))
+        await drizzle.run(drizzleSql.raw(`DELETE FROM _test_migration_articles_v_locales`))
+        await drizzle.run(drizzleSql.raw(`DELETE FROM test_migration_articles`))
+        await drizzle.run(drizzleSql.raw(`DELETE FROM test_migration_articles_locales`))
+
+        const insertArticle = async (
+          mainStatus: 'draft' | 'published',
+          versions: Array<{
+            publishedLocale: null | string
+            seconds: number
+            status: 'draft' | 'published'
+          }>,
+        ) => {
+          const articleResult = (await drizzle.all(
+            drizzleSql.raw(
+              `INSERT INTO test_migration_articles (_status, created_at, updated_at) VALUES ('${mainStatus}', datetime('now'), datetime('now')) RETURNING id`,
+            ),
+          )) as any[]
+          const parentId = articleResult[0].id
+
+          for (const locale of ['en', 'es', 'de']) {
+            await drizzle.run(
+              drizzleSql.raw(
+                `INSERT INTO test_migration_articles_locales (_locale, _parent_id, title) VALUES ('${locale}', ${parentId}, 'Title ${locale}')`,
+              ),
+            )
+          }
+
+          for (const v of versions) {
+            const publishedLocaleValue =
+              v.publishedLocale === null ? 'NULL' : `'${v.publishedLocale}'`
+            const versionRes = (await drizzle.all(
+              drizzleSql.raw(
+                `INSERT INTO _test_migration_articles_v (parent_id, version__status, published_locale, created_at, updated_at) VALUES (${parentId}, '${v.status}', ${publishedLocaleValue}, datetime('now', '+${v.seconds} seconds'), datetime('now', '+${v.seconds} seconds')) RETURNING id`,
+              ),
+            )) as any[]
+            const versionId = versionRes[0]?.id
+
+            for (const locale of ['en', 'es', 'de']) {
+              await drizzle.run(
+                drizzleSql.raw(
+                  `INSERT INTO _test_migration_articles_v_locales (_locale, _parent_id) VALUES ('${locale}', ${versionId})`,
+                ),
+              )
+            }
+          }
+
+          return parentId
+        }
+
+        // 1. Published globally, then a newer draft saved (main doc stays 'published')
+        const publishedThenDraftId = await insertArticle('published', [
+          { publishedLocale: null, seconds: 0, status: 'published' },
+          { publishedLocale: null, seconds: 1, status: 'draft' },
+        ])
+
+        // 2. Published only 'en', then a newer draft saved (main doc stays 'published')
+        const publishedEnThenDraftId = await insertArticle('published', [
+          { publishedLocale: 'en', seconds: 0, status: 'published' },
+          { publishedLocale: null, seconds: 1, status: 'draft' },
+        ])
+
+        // 3. Published in 'en' and 'de', then a newer draft saved (main doc stays 'published')
+        const publishedEnDeThenDraftId = await insertArticle('published', [
+          { publishedLocale: 'en', seconds: 0, status: 'published' },
+          { publishedLocale: 'de', seconds: 1, status: 'published' },
+          { publishedLocale: null, seconds: 2, status: 'draft' },
+        ])
+
+        // 4. Published main doc whose published version was pruned (only draft version retained)
+        const publishedPrunedId = await insertArticle('published', [
+          { publishedLocale: null, seconds: 0, status: 'draft' },
+        ])
+
+        // 5. Unpublished draft document (main doc is 'draft')
+        const draftOnlyId = await insertArticle('draft', [
+          { publishedLocale: null, seconds: 0, status: 'draft' },
+        ])
+
+        await migrateSqliteLocalizeStatus({
+          collectionSlug: 'testMigrationArticles',
+          db: drizzle,
+          payload,
+        })
+
+        const getMainStatuses = async (id: number) => {
+          const rows = (await drizzle.all(
+            drizzleSql.raw(
+              `SELECT _locale, _status FROM test_migration_articles_locales WHERE _parent_id = ${id} ORDER BY _locale ASC`,
+            ),
+          )) as Array<{ _locale: string; _status: string }>
+          return Object.fromEntries(rows.map((r) => [r._locale, r._status]))
+        }
+
+        expect(await getMainStatuses(publishedThenDraftId)).toEqual({
+          de: 'published',
+          en: 'published',
+          es: 'published',
+        })
+        expect(await getMainStatuses(publishedEnThenDraftId)).toEqual({
+          de: 'draft',
+          en: 'published',
+          es: 'draft',
+        })
+        expect(await getMainStatuses(publishedEnDeThenDraftId)).toEqual({
+          de: 'published',
+          en: 'published',
+          es: 'draft',
+        })
+        expect(await getMainStatuses(publishedPrunedId)).toEqual({
+          de: 'published',
+          en: 'published',
+          es: 'published',
+        })
+        expect(await getMainStatuses(draftOnlyId)).toEqual({
+          de: 'draft',
+          en: 'draft',
+          es: 'draft',
+        })
+      })
+
+      test('should preserve draft status for locales missing from older published version on SQLite', async ({
+        payload,
+      }) => {
+        const drizzle = payload.db.drizzle
+
+        await drizzle.run(drizzleSql.raw(`DELETE FROM _test_migration_articles_v`))
+        await drizzle.run(drizzleSql.raw(`DELETE FROM _test_migration_articles_v_locales`))
+        await drizzle.run(drizzleSql.raw(`DELETE FROM test_migration_articles`))
+        await drizzle.run(drizzleSql.raw(`DELETE FROM test_migration_articles_locales`))
+
+        const articleRes = (await drizzle.all(
+          drizzleSql.raw(
+            `INSERT INTO test_migration_articles (_status, created_at, updated_at) VALUES ('published', datetime('now'), datetime('now')) RETURNING id`,
+          ),
+        )) as any[]
+        const parentId = articleRes[0].id
+
+        for (const locale of ['en', 'es', 'de']) {
+          await drizzle.run(
+            drizzleSql.raw(
+              `INSERT INTO test_migration_articles_locales (_locale, _parent_id, title) VALUES ('${locale}', ${parentId}, 'Title ${locale}')`,
+            ),
+          )
+        }
+
+        // V1: published in 'en' only (no 'de' or 'es' locale rows in V1)
+        const v1Res = (await drizzle.all(
+          drizzleSql.raw(
+            `INSERT INTO _test_migration_articles_v (parent_id, version__status, published_locale, created_at, updated_at) VALUES (${parentId}, 'published', 'en', datetime('now', '+0 seconds'), datetime('now', '+0 seconds')) RETURNING id`,
+          ),
+        )) as any[]
+        await drizzle.run(
+          drizzleSql.raw(
+            `INSERT INTO _test_migration_articles_v_locales (_locale, _parent_id) VALUES ('en', ${v1Res[0].id})`,
+          ),
+        )
+
+        // V2: newer draft with 'en', 'es', and 'de' locale rows
+        const v2Res = (await drizzle.all(
+          drizzleSql.raw(
+            `INSERT INTO _test_migration_articles_v (parent_id, version__status, published_locale, created_at, updated_at) VALUES (${parentId}, 'draft', NULL, datetime('now', '+1 seconds'), datetime('now', '+1 seconds')) RETURNING id`,
+          ),
+        )) as any[]
+        for (const locale of ['en', 'es', 'de']) {
+          await drizzle.run(
+            drizzleSql.raw(
+              `INSERT INTO _test_migration_articles_v_locales (_locale, _parent_id) VALUES ('${locale}', ${v2Res[0].id})`,
+            ),
+          )
+        }
+
+        await migrateSqliteLocalizeStatus({
+          collectionSlug: 'testMigrationArticles',
+          db: drizzle,
+          payload,
+        })
+
+        const rows = (await drizzle.all(
+          drizzleSql.raw(
+            `SELECT _locale, _status FROM test_migration_articles_locales WHERE _parent_id = ${parentId} ORDER BY _locale ASC`,
+          ),
+        )) as Array<{ _locale: string; _status: string }>
+
+        expect(Object.fromEntries(rows.map((r) => [r._locale, r._status]))).toEqual({
+          de: 'draft',
+          en: 'published',
+          es: 'draft',
+        })
+      })
+
+      test('should preserve draft status for locale omitted from latest published version on SQLite', async ({
+        payload,
+      }) => {
+        const drizzle = payload.db.drizzle
+
+        await drizzle.run(drizzleSql.raw(`DELETE FROM _test_migration_articles_v`))
+        await drizzle.run(drizzleSql.raw(`DELETE FROM _test_migration_articles_v_locales`))
+        await drizzle.run(drizzleSql.raw(`DELETE FROM test_migration_articles`))
+        await drizzle.run(drizzleSql.raw(`DELETE FROM test_migration_articles_locales`))
+
+        const articleRes = (await drizzle.all(
+          drizzleSql.raw(
+            `INSERT INTO test_migration_articles (_status, created_at, updated_at) VALUES ('published', datetime('now'), datetime('now')) RETURNING id`,
+          ),
+        )) as any[]
+        const parentId = articleRes[0].id
+
+        for (const locale of ['en', 'es', 'de']) {
+          await drizzle.run(
+            drizzleSql.raw(
+              `INSERT INTO test_migration_articles_locales (_locale, _parent_id, title) VALUES ('${locale}', ${parentId}, 'Title ${locale}')`,
+            ),
+          )
+        }
+
+        // V1: older published version in 'en' only, with 'de' and 'es' rows (draft)
+        const v1Res = (await drizzle.all(
+          drizzleSql.raw(
+            `INSERT INTO _test_migration_articles_v (parent_id, version__status, published_locale, created_at, updated_at) VALUES (${parentId}, 'published', 'en', datetime('now', '+0 seconds'), datetime('now', '+0 seconds')) RETURNING id`,
+          ),
+        )) as any[]
+        for (const locale of ['en', 'es', 'de']) {
+          await drizzle.run(
+            drizzleSql.raw(
+              `INSERT INTO _test_migration_articles_v_locales (_locale, _parent_id) VALUES ('${locale}', ${v1Res[0].id})`,
+            ),
+          )
+        }
+
+        // V2: latest published version in 'en' only, omitting 'de' and 'es' rows
+        const v2Res = (await drizzle.all(
+          drizzleSql.raw(
+            `INSERT INTO _test_migration_articles_v (parent_id, version__status, published_locale, created_at, updated_at) VALUES (${parentId}, 'published', 'en', datetime('now', '+1 seconds'), datetime('now', '+1 seconds')) RETURNING id`,
+          ),
+        )) as any[]
+        await drizzle.run(
+          drizzleSql.raw(
+            `INSERT INTO _test_migration_articles_v_locales (_locale, _parent_id) VALUES ('en', ${v2Res[0].id})`,
+          ),
+        )
+
+        await migrateSqliteLocalizeStatus({
+          collectionSlug: 'testMigrationArticles',
+          db: drizzle,
+          payload,
+        })
+
+        const rows = (await drizzle.all(
+          drizzleSql.raw(
+            `SELECT _locale, _status FROM test_migration_articles_locales WHERE _parent_id = ${parentId} ORDER BY _locale ASC`,
+          ),
+        )) as Array<{ _locale: string; _status: string }>
+
+        expect(Object.fromEntries(rows.map((r) => [r._locale, r._status]))).toEqual({
+          de: 'draft',
+          en: 'published',
+          es: 'draft',
+        })
+      })
+    })
+
+    test.describe('Scenario 5: Global migration preserves published status on SQLite', () => {
+      test('should preserve global published status across draft, locale-specific, pruned, and draft-only cases', async ({
+        payload,
+      }) => {
+        const drizzle = payload.db.drizzle
+
+        const resetGlobalTables = async () => {
+          await addColumnIfMissing(
+            { payload },
+            '_test_migration_global_v',
+            'version__status',
+            `version__status TEXT DEFAULT 'draft'`,
+          )
+          await addColumnIfMissing(
+            { payload },
+            '_test_migration_global_v',
+            'snapshot',
+            `snapshot INTEGER`,
+          )
+          await dropColumnIfExists(
+            { payload },
+            '_test_migration_global_v_locales',
+            'version__status',
+          )
+          await addColumnIfMissing(
+            { payload },
+            'test_migration_global',
+            '_status',
+            `_status TEXT DEFAULT 'draft'`,
+          )
+          await dropColumnIfExists({ payload }, 'test_migration_global_locales', '_status')
+          await drizzle.run(drizzleSql.raw(`DELETE FROM _test_migration_global_v_locales`))
+          await drizzle.run(drizzleSql.raw(`DELETE FROM _test_migration_global_v`))
+          await drizzle.run(drizzleSql.raw(`DELETE FROM test_migration_global_locales`))
+          await drizzle.run(drizzleSql.raw(`DELETE FROM test_migration_global`))
+        }
+
+        const runGlobalCase = async (
+          mainStatus: 'draft' | 'published',
+          versions: Array<{
+            publishedLocale: null | string
+            seconds: number
+            status: 'draft' | 'published'
+          }>,
+        ) => {
+          await resetGlobalTables()
+
+          const globalRes = (await drizzle.all(
+            drizzleSql.raw(
+              `INSERT INTO test_migration_global (_status, created_at, updated_at) VALUES ('${mainStatus}', datetime('now'), datetime('now')) RETURNING id`,
+            ),
+          )) as any[]
+          const globalId = globalRes[0].id
+
+          for (const locale of ['en', 'es', 'de']) {
+            await drizzle.run(
+              drizzleSql.raw(
+                `INSERT INTO test_migration_global_locales (_locale, _parent_id, title) VALUES ('${locale}', ${globalId}, 'Global ${locale}')`,
+              ),
+            )
+          }
+
+          for (const v of versions) {
+            const publishedLocaleValue =
+              v.publishedLocale === null ? 'NULL' : `'${v.publishedLocale}'`
+            const versionRes = (await drizzle.all(
+              drizzleSql.raw(
+                `INSERT INTO _test_migration_global_v (version__status, published_locale, created_at, updated_at) VALUES ('${v.status}', ${publishedLocaleValue}, datetime('now', '+${v.seconds} seconds'), datetime('now', '+${v.seconds} seconds')) RETURNING id`,
+              ),
+            )) as any[]
+            const versionId = versionRes[0]?.id
+
+            for (const locale of ['en', 'es', 'de']) {
+              await drizzle.run(
+                drizzleSql.raw(
+                  `INSERT INTO _test_migration_global_v_locales (_locale, _parent_id) VALUES ('${locale}', ${versionId})`,
+                ),
+              )
+            }
+          }
+
+          await migrateSqliteLocalizeStatus({
+            db: drizzle,
+            globalSlug: 'testMigrationGlobal',
+            payload,
+          })
+
+          const rows = (await drizzle.all(
+            drizzleSql.raw(
+              `SELECT _locale, _status FROM test_migration_global_locales WHERE _parent_id = ${globalId} ORDER BY _locale ASC`,
+            ),
+          )) as Array<{ _locale: string; _status: string }>
+          return Object.fromEntries(rows.map((r) => [r._locale, r._status]))
+        }
+
+        // 1. Published global followed by newer draft
+        expect(
+          await runGlobalCase('published', [
+            { publishedLocale: null, seconds: 0, status: 'published' },
+            { publishedLocale: null, seconds: 1, status: 'draft' },
+          ]),
+        ).toEqual({ de: 'published', en: 'published', es: 'published' })
+
+        // 2. Locale-specific ('en') published global followed by newer draft
+        expect(
+          await runGlobalCase('published', [
+            { publishedLocale: 'en', seconds: 0, status: 'published' },
+            { publishedLocale: null, seconds: 1, status: 'draft' },
+          ]),
+        ).toEqual({ de: 'draft', en: 'published', es: 'draft' })
+
+        // 3. Published global with pruned published history (only draft version retained)
+        expect(
+          await runGlobalCase('published', [
+            { publishedLocale: null, seconds: 0, status: 'draft' },
+          ]),
+        ).toEqual({ de: 'published', en: 'published', es: 'published' })
+
+        // 4. Draft-only global
+        expect(
+          await runGlobalCase('draft', [{ publishedLocale: null, seconds: 0, status: 'draft' }]),
+        ).toEqual({ de: 'draft', en: 'draft', es: 'draft' })
+
+        // 5. Published in V1 (en only, de absent from V1), then draft in V2 (en + de)
+        await resetGlobalTables()
+        const partialGlobalRes = (await drizzle.all(
+          drizzleSql.raw(
+            `INSERT INTO test_migration_global (_status, created_at, updated_at) VALUES ('published', datetime('now'), datetime('now')) RETURNING id`,
+          ),
+        )) as any[]
+        const partialGlobalId = partialGlobalRes[0].id
+        for (const locale of ['en', 'es', 'de']) {
+          await drizzle.run(
+            drizzleSql.raw(
+              `INSERT INTO test_migration_global_locales (_locale, _parent_id, title) VALUES ('${locale}', ${partialGlobalId}, 'Global ${locale}')`,
+            ),
+          )
+        }
+        const gv1Res = (await drizzle.all(
+          drizzleSql.raw(
+            `INSERT INTO _test_migration_global_v (version__status, published_locale, created_at, updated_at) VALUES ('published', 'en', datetime('now', '+0 seconds'), datetime('now', '+0 seconds')) RETURNING id`,
+          ),
+        )) as any[]
+        await drizzle.run(
+          drizzleSql.raw(
+            `INSERT INTO _test_migration_global_v_locales (_locale, _parent_id) VALUES ('en', ${gv1Res[0].id})`,
+          ),
+        )
+        const gv2Res = (await drizzle.all(
+          drizzleSql.raw(
+            `INSERT INTO _test_migration_global_v (version__status, published_locale, created_at, updated_at) VALUES ('draft', NULL, datetime('now', '+1 seconds'), datetime('now', '+1 seconds')) RETURNING id`,
+          ),
+        )) as any[]
+        for (const locale of ['en', 'es', 'de']) {
+          await drizzle.run(
+            drizzleSql.raw(
+              `INSERT INTO _test_migration_global_v_locales (_locale, _parent_id) VALUES ('${locale}', ${gv2Res[0].id})`,
+            ),
+          )
+        }
+        await migrateSqliteLocalizeStatus({
+          db: drizzle,
+          globalSlug: 'testMigrationGlobal',
+          payload,
+        })
+        const partialGlobalRows = (await drizzle.all(
+          drizzleSql.raw(
+            `SELECT _locale, _status FROM test_migration_global_locales WHERE _parent_id = ${partialGlobalId} ORDER BY _locale ASC`,
+          ),
+        )) as Array<{ _locale: string; _status: string }>
+        expect(Object.fromEntries(partialGlobalRows.map((r) => [r._locale, r._status]))).toEqual({
+          de: 'draft',
+          en: 'published',
+          es: 'draft',
+        })
+
+        // 6. Older published in V1 (en=published, de/es=draft), latest published in V2 (en=published, de/es omitted)
+        await resetGlobalTables()
+        const omittedGlobalRes = (await drizzle.all(
+          drizzleSql.raw(
+            `INSERT INTO test_migration_global (_status, created_at, updated_at) VALUES ('published', datetime('now'), datetime('now')) RETURNING id`,
+          ),
+        )) as any[]
+        const omittedGlobalId = omittedGlobalRes[0].id
+        for (const locale of ['en', 'es', 'de']) {
+          await drizzle.run(
+            drizzleSql.raw(
+              `INSERT INTO test_migration_global_locales (_locale, _parent_id, title) VALUES ('${locale}', ${omittedGlobalId}, 'Global ${locale}')`,
+            ),
+          )
+        }
+        const ogv1Res = (await drizzle.all(
+          drizzleSql.raw(
+            `INSERT INTO _test_migration_global_v (version__status, published_locale, created_at, updated_at) VALUES ('published', 'en', datetime('now', '+0 seconds'), datetime('now', '+0 seconds')) RETURNING id`,
+          ),
+        )) as any[]
+        for (const locale of ['en', 'es', 'de']) {
+          await drizzle.run(
+            drizzleSql.raw(
+              `INSERT INTO _test_migration_global_v_locales (_locale, _parent_id) VALUES ('${locale}', ${ogv1Res[0].id})`,
+            ),
+          )
+        }
+        const ogv2Res = (await drizzle.all(
+          drizzleSql.raw(
+            `INSERT INTO _test_migration_global_v (version__status, published_locale, created_at, updated_at) VALUES ('published', 'en', datetime('now', '+1 seconds'), datetime('now', '+1 seconds')) RETURNING id`,
+          ),
+        )) as any[]
+        await drizzle.run(
+          drizzleSql.raw(
+            `INSERT INTO _test_migration_global_v_locales (_locale, _parent_id) VALUES ('en', ${ogv2Res[0].id})`,
+          ),
+        )
+        await migrateSqliteLocalizeStatus({
+          db: drizzle,
+          globalSlug: 'testMigrationGlobal',
+          payload,
+        })
+        const omittedGlobalRows = (await drizzle.all(
+          drizzleSql.raw(
+            `SELECT _locale, _status FROM test_migration_global_locales WHERE _parent_id = ${omittedGlobalId} ORDER BY _locale ASC`,
+          ),
+        )) as Array<{ _locale: string; _status: string }>
+        expect(Object.fromEntries(omittedGlobalRows.map((r) => [r._locale, r._status]))).toEqual({
+          de: 'draft',
+          en: 'published',
+          es: 'draft',
+        })
+      })
+    })
+
     test.describe('Scenario 4: Skip collections without versions', () => {
       test('should skip migration for collections without versions enabled on SQLite', async ({
         payload,
@@ -1136,6 +1787,143 @@ test.suite('localizeStatus migration', { config: './localizeStatus.config.ts' },
         expect(latestVersion.version._status.en).toBe('published')
         expect(latestVersion.version._status.es).toBe('draft')
         expect(latestVersion.version._status.de).toBe('draft')
+      })
+
+      test('should preserve published main document status when newer draft exists', async ({
+        payload,
+      }) => {
+        const db = payload.db as any
+        const connection = db.connection
+        const versionsCollection =
+          db.versions?.testMigrationArticles?.collection?.name ?? '_testmigrationarticles_versions'
+        const mainCollection =
+          db.collections?.testMigrationArticles?.collection?.name ?? 'testmigrationarticles'
+
+        const { insertedId: articleId } = await connection.collection(mainCollection).insertOne({
+          _status: 'published',
+          createdAt: new Date(),
+          title: { en: 'Published Article', es: 'Articulo Publicado' },
+          updatedAt: new Date(),
+        })
+
+        const t0 = new Date(Date.now() - 2000)
+        const t1 = new Date(Date.now() - 1000)
+
+        await connection.collection(versionsCollection).insertOne({
+          createdAt: t0,
+          parent: articleId,
+          publishedLocale: 'en',
+          updatedAt: t0,
+          version: {
+            _status: 'published',
+            title: { en: 'Published Article' },
+          },
+        })
+
+        await connection.collection(versionsCollection).insertOne({
+          createdAt: t1,
+          latest: true,
+          parent: articleId,
+          updatedAt: t1,
+          version: {
+            _status: 'draft',
+            title: { en: 'Draft Edit' },
+          },
+        })
+
+        await localizeStatus({
+          collectionSlug: 'testMigrationArticles',
+          payload,
+        })
+
+        const migratedDoc = await connection.collection(mainCollection).findOne({ _id: articleId })
+        expect(migratedDoc?._status).toEqual({
+          de: 'draft',
+          en: 'published',
+          es: 'draft',
+        })
+
+        const migratedVersions = await connection
+          .collection(versionsCollection)
+          .find({ parent: articleId })
+          .sort({ createdAt: 1 })
+          .toArray()
+        expect(migratedVersions).toHaveLength(2)
+        expect(migratedVersions[0]?.version?._status).toEqual({
+          de: 'draft',
+          en: 'published',
+          es: 'draft',
+        })
+        expect(migratedVersions[1]?.version?._status).toEqual({
+          de: 'draft',
+          en: 'draft',
+          es: 'draft',
+        })
+      })
+
+      test('should throw before modifying versions when filterAvailableLocales returns empty and allow retry', async ({
+        payload,
+      }) => {
+        const connection = (payload.db as any).connection
+        const versionsCollection = '_testmigrationarticles_versions'
+        const mainCollection = 'testmigrationarticles'
+
+        await connection.collection(versionsCollection).deleteMany({})
+        await connection.collection(mainCollection).deleteMany({})
+
+        const { insertedId: articleId } = await connection.collection(mainCollection).insertOne({
+          _status: 'published',
+          createdAt: new Date(),
+          title: { en: 'Retry Article' },
+          updatedAt: new Date(),
+        })
+
+        await connection.collection(versionsCollection).insertOne({
+          createdAt: new Date(),
+          latest: true,
+          parent: articleId,
+          updatedAt: new Date(),
+          version: {
+            _status: 'published',
+            title: { en: 'Retry Article' },
+          },
+        })
+
+        const localization = payload.config.localization as NonNullable<
+          typeof payload.config.localization
+        >
+        const originalFilter = localization.filterAvailableLocales
+        localization.filterAvailableLocales = () => Promise.resolve([])
+
+        try {
+          await expect(
+            localizeStatus({
+              collectionSlug: 'testMigrationArticles',
+              payload,
+            }),
+          ).rejects.toThrow(/no available locales/i)
+
+          // Version document must remain untouched (string _status) so retry is not skipped
+          const untouchedVersion = await connection
+            .collection(versionsCollection)
+            .findOne({ parent: articleId })
+          expect(typeof untouchedVersion?.version?._status).toBe('string')
+        } finally {
+          localization.filterAvailableLocales = originalFilter
+        }
+
+        // Retry with valid locales should now migrate both versions and main doc
+        await localizeStatus({
+          collectionSlug: 'testMigrationArticles',
+          payload,
+        })
+
+        const migratedDoc = await connection.collection(mainCollection).findOne({ _id: articleId })
+        expect(migratedDoc?._status).toEqual({
+          de: 'published',
+          en: 'published',
+          es: 'published',
+        })
       })
     })
   })
