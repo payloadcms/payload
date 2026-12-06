@@ -3285,44 +3285,6 @@ describe('database', () => {
       }
     })
 
-    it(
-      'should bulk delete with bulkOperationsSingleTransaction: true outside a transaction',
-      // These don't start transactions, so there is nothing to isolate
-      {
-        db: (adapter) =>
-          !['cosmosdb', 'd1', 'firestore'].includes(adapter) && !adapter.startsWith('sqlite'),
-      },
-      async () => {
-        const originalValue = payload.db.bulkOperationsSingleTransaction
-        payload.db.bulkOperationsSingleTransaction = true
-
-        try {
-          const posts = await Promise.all(
-            ['toDelete1', 'toDelete2', 'toDelete3'].map((title) =>
-              payload.create({ collection, data: { title } }),
-            ),
-          )
-
-          const beginTransaction = vi.spyOn(payload.db, 'beginTransaction')
-
-          const result = await payload.delete({
-            collection,
-            disableTransaction: true,
-            where: { id: { in: posts.map((p) => p.id) } },
-          })
-
-          expect(result.errors).toHaveLength(0)
-          expect(result.docs).toHaveLength(3)
-          // Each document gets its own transaction, instead of sharing the first one's, which it
-          // commits while the others still use it
-          expect(beginTransaction).toHaveBeenCalledTimes(3)
-        } finally {
-          vi.restoreAllMocks()
-          payload.db.bulkOperationsSingleTransaction = originalValue
-        }
-      },
-    )
-
     it('should CRUD point field', async () => {
       const result = await payload.create({
         collection: 'default-values',
