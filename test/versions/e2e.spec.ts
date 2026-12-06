@@ -1963,12 +1963,14 @@ describe('Versions', () => {
       await expect(page.locator('#schedule-publish')).toBeHidden()
 
       // save draft then try to schedule publish
-      await saveDocAndAssert(page)
+      await saveDocAndAssert(page, '#action-save-draft')
+      await page.reload()
       await page.locator('#action-save-popup').click()
       await page.locator('#schedule-publish').click()
 
       // drawer should open
       await expect(page.locator('.schedule-publish__drawer-header')).toBeVisible()
+      await expect(page.getByRole('radio', { name: 'Publish', exact: true })).toBeChecked()
       // nothing in scheduled
       await expect(page.locator('.drawer__content')).toContainText('No upcoming events scheduled.')
 
