@@ -67,6 +67,7 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    'update-shapes': UpdateShape;
     posts: Post;
     point: Point;
     relation: Relation;
@@ -86,6 +87,7 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
+    'update-shapes': UpdateShapesSelect<false> | UpdateShapesSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
     point: PointSelect<false> | PointSelect<true>;
     relation: RelationSelect<false> | RelationSelect<true>;
@@ -110,6 +112,9 @@ export interface Config {
   globals: {};
   globalsSelect: {};
   locale: null;
+  widgets: {
+    collections: CollectionsWidget;
+  };
   user: User;
   jobs: {
     tasks: unknown;
@@ -136,12 +141,64 @@ export interface UserAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "update-shapes".
+ */
+export interface UpdateShape {
+  id: string;
+  items?:
+    | {
+        publicField?: string | null;
+        restrictedField?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  content?:
+    | {
+        publicField?: string | null;
+        restrictedField?: string | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'update-shape-block';
+      }[]
+    | null;
+  number?: number | null;
+  numbers?: number[] | null;
+  relations?: (string | Relation)[] | null;
+  polymorphicRelations?:
+    | (
+        | {
+            relationTo: 'relation';
+            value: string | Relation;
+          }
+        | {
+            relationTo: 'posts';
+            value: string | Post;
+          }
+      )[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "relation".
+ */
+export interface Relation {
+  id: string;
+  name?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "posts".
  */
 export interface Post {
   id: string;
   title?: string | null;
   description?: string | null;
+  managedValue?: string | null;
   number?: number | null;
   fakeLocalization?: string | null;
   relationField?: (string | null) | Relation;
@@ -175,16 +232,6 @@ export interface Post {
       };
     };
   };
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "relation".
- */
-export interface Relation {
-  id: string;
-  name?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -319,6 +366,7 @@ export interface User {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -338,6 +386,10 @@ export interface User {
 export interface PayloadLockedDocument {
   id: string;
   document?:
+    | ({
+        relationTo: 'update-shapes';
+        value: string | UpdateShape;
+      } | null)
     | ({
         relationTo: 'posts';
         value: string | Post;
@@ -430,11 +482,44 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "update-shapes_select".
+ */
+export interface UpdateShapesSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        publicField?: T;
+        restrictedField?: T;
+        id?: T;
+      };
+  content?:
+    | T
+    | {
+        'update-shape-block'?:
+          | T
+          | {
+              publicField?: T;
+              restrictedField?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  number?: T;
+  numbers?: T;
+  relations?: T;
+  polymorphicRelations?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "posts_select".
  */
 export interface PostsSelect<T extends boolean = true> {
   title?: T;
   description?: T;
+  managedValue?: T;
   number?: T;
   fakeLocalization?: T;
   relationField?: T;
@@ -577,6 +662,7 @@ export interface UsersSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:
@@ -618,6 +704,16 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "collections_widget".
+ */
+export interface CollectionsWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
