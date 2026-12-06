@@ -49,6 +49,10 @@ test.suite('Dev config reload', { db: (adapter) => adapter === 'mongodb' }, () =
         readyPath: '/api/config-marker',
         suite: suiteName,
         timeout: DEV_SERVER_START_TIMEOUT - 30000,
+        // Next.js only tells HMR clients about server changes in compiled app pages, not route
+        // handlers, so Payload can't hear a config edit until the admin has compiled. TanStack
+        // Start reloads from API requests alone, so it runs without the warmup.
+        warmupPaths: framework === 'next' ? ['/admin'] : [],
       })
     }, DEV_SERVER_START_TIMEOUT)
 
@@ -61,7 +65,7 @@ test.suite('Dev config reload', { db: (adapter) => adapter === 'mongodb' }, () =
     }, DEV_SERVER_START_TIMEOUT)
 
     test(
-      'should serve the updated config before an admin request',
+      'should serve the updated config after the config changes',
       async () => {
         const nextConfigMarker = `updated-${Date.now()}`
 
