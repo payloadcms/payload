@@ -351,12 +351,14 @@ jobs:
           matrix=$(node .github/workflows/int.config.ts)
           echo "matrix=$matrix" >> $GITHUB_OUTPUT
 
+  # Doesn't wait for `build`: int tests run from source, since package exports point at `src`.
+  # The one suite that needs built packages runs in `tests-create-payload-app`.
   tests-int:
     permissions:
       actions: read
       contents: read
     runs-on: ubuntu-26.04
-    needs: [changes, build, int-matrix]
+    needs: [changes, int-matrix]
     if: needs.changes.outputs.needs_tests == 'true'
     name: int-${{ matrix.database }}${{ matrix.total-shards > 1 && format(' ({0}/{1})', matrix.shard, matrix.total-shards) || '' }}
     timeout-minutes: 45
@@ -375,8 +377,6 @@ jobs:
 
       - name: Node setup
         uses: ./.github/actions/setup
-        with:
-          restore-build: true
 
       - name: Configure Redis
         run: |
