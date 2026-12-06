@@ -95,33 +95,30 @@ export const getVersions = async ({
       if (doc?._status === 'published') {
         publishedDoc = doc
       } else {
-        publishedDoc = (
-          await payload.find({
-            collection: collectionConfig.slug,
-            depth: 0,
-            limit: 1,
-            locale: locale || undefined,
-            pagination: false,
-            select: {
-              updatedAt: true,
-            },
-            user,
-            where: {
-              and: [
-                {
-                  _status: {
-                    equals: 'published',
-                  },
+        publishedDoc = await payload.findOne({
+          collection: collectionConfig.slug,
+          depth: 0,
+          locale: locale || undefined,
+          overrideAccess: true,
+          select: {
+            updatedAt: true,
+          },
+          user,
+          where: {
+            and: [
+              {
+                _status: {
+                  equals: 'published',
                 },
-                {
-                  id: {
-                    equals: id,
-                  },
+              },
+              {
+                id: {
+                  equals: id,
                 },
-              ],
-            },
-          })
-        )?.docs?.[0]
+              },
+            ],
+          },
+        })
       }
 
       if (publishedDoc) {
@@ -144,6 +141,7 @@ export const getVersions = async ({
           depth: 0,
           limit: 1,
           locale,
+          overrideAccess: true,
           select: {
             autosave: true,
           },
@@ -164,6 +162,7 @@ export const getVersions = async ({
         ;({ totalDocs: unpublishedVersionCount } = await payload.countVersions({
           collection: collectionConfig.slug,
           locale,
+          overrideAccess: true,
           user,
           where: combineQueries(
             {
@@ -204,6 +203,7 @@ export const getVersions = async ({
     ;({ totalDocs: versionCount } = await payload.countVersions({
       collection: collectionConfig.slug,
       locale,
+      overrideAccess: true,
       user,
       where: combineQueries(
         countVersionsWhere,
@@ -222,7 +222,9 @@ export const getVersions = async ({
           slug: globalConfig.slug,
           depth: 0,
           locale,
+          overrideAccess: true,
           select: {
+            _status: true,
             updatedAt: true,
           },
           user,
@@ -238,6 +240,7 @@ export const getVersions = async ({
           slug: globalConfig.slug,
           limit: 1,
           locale,
+          overrideAccess: true,
           select: {
             autosave: true,
           },
@@ -257,6 +260,7 @@ export const getVersions = async ({
         ;({ totalDocs: unpublishedVersionCount } = await payload.countGlobalVersions({
           global: globalConfig.slug,
           locale,
+          overrideAccess: true,
           user,
           where: combineQueries(
             {
@@ -282,6 +286,7 @@ export const getVersions = async ({
     ;({ totalDocs: versionCount } = await payload.countGlobalVersions({
       global: globalConfig.slug,
       locale,
+      overrideAccess: true,
       user,
     }))
   }

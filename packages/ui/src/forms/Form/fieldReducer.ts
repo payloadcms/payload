@@ -1,16 +1,17 @@
 'use client'
-import type { FormField, FormState, Row } from 'payload'
+import type { FormState, Row } from 'payload'
 
-import ObjectIdImport from 'bson-objectid'
 import { dequal } from 'dequal/lite' // lite: no need for Map and Set support
-import { deepCopyObjectSimpleWithoutReactComponents } from 'payload/shared'
+import {
+  deepCopyObjectSimpleWithoutReactComponents,
+  generateObjectIdHex,
+  isValidObjectIdHex,
+} from 'payload/shared'
 
 import type { FieldAction } from './types.js'
 
 import { mergeServerFormState } from './mergeServerFormState.js'
 import { flattenRows, separateRows } from './rows.js'
-
-const ObjectId = 'default' in ObjectIdImport ? ObjectIdImport.default : ObjectIdImport
 
 /**
  * Reducer which modifies the form field state (all the current data of the fields in the form). When called using dispatch, it will return a new state object.
@@ -26,7 +27,7 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
       const withNewRow = [...(state[path]?.rows || [])]
 
       const newRow: Row = {
-        id: (subFieldState?.id?.value as string) || new ObjectId().toHexString(),
+        id: (subFieldState?.id?.value as string) || generateObjectIdHex(),
         isLoading: true,
       }
 
@@ -60,7 +61,6 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
         },
         [path]: {
           ...state[path],
-          disableFormData: true,
           rows: withNewRow,
           value: siblingRows.length,
         },
@@ -146,7 +146,7 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
 
       const newRow = deepCopyObjectSimpleWithoutReactComponents(newRows[rowIndex])
 
-      const newRowID = new ObjectId().toHexString()
+      const newRowID = generateObjectIdHex()
 
       if (newRow.id) {
         newRow.id = newRowID
@@ -171,9 +171,9 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
       for (const key of Object.keys(newRowState).filter((key) => key.endsWith('.id'))) {
         const idState = newRowState[key]
 
-        const newNestedFieldID = new ObjectId().toHexString()
+        const newNestedFieldID = generateObjectIdHex()
 
-        if (idState && typeof idState.value === 'string' && ObjectId.isValid(idState.value)) {
+        if (idState && typeof idState.value === 'string' && isValidObjectIdHex(idState.value)) {
           newRowState[key].value = newNestedFieldID
           newRowState[key].initialValue = newNestedFieldID
 
@@ -207,7 +207,6 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
         ...flattenRows(path, rows),
         [path]: {
           ...state[path],
-          disableFormData: true,
           rows: newRows,
           value: rows.length,
         },
@@ -279,7 +278,6 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
         ...remainingFields,
         [path]: {
           ...state[path],
-          disableFormData: rows.length > 0,
           rows: rowsMetadata,
           value: rows.length,
         },
@@ -297,7 +295,7 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
 
       const rowsMetadata = [...(state[path]?.rows || [])]
       rowsMetadata[rowIndex] = {
-        id: new ObjectId().toHexString(),
+        id: generateObjectIdHex(),
         blockType: blockType || undefined,
         collapsed: false,
       }
@@ -318,7 +316,6 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
         ...flattenRows(path, siblingRows),
         [path]: {
           ...state[path],
-          disableFormData: true,
           rows: rowsMetadata,
           value: siblingRows.length,
         },
@@ -356,17 +353,15 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
         return newState
       }
 
-      // TODO: Remove this in 4.0 - this is a temporary fix to prevent a breaking change
-      if (action.sanitize) {
-        for (const field of Object.values(action.state)) {
-          if (field.valid !== false) {
-            field.valid = true
-          }
-          if (field.passesCondition !== false) {
-            field.passesCondition = true
-          }
+      for (const field of Object.values(action.state)) {
+        if (field.valid !== false) {
+          field.valid = true
+        }
+        if (field.passesCondition !== false) {
+          field.passesCondition = true
         }
       }
+
       // If we're not optimizing, just set the state to the new state
       return action.state
     }
@@ -398,49 +393,31 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
     }
 
     case 'UPDATE': {
-      const newField = Object.entries(action).reduce(
-        (field, [key, value]) => {
-          if (
-            [
-              'disableFormData',
-              'errorMessage',
-              'initialValue',
-              'rows',
-              'valid',
-              'validate',
-              'value',
-            ].includes(key)
-          ) {
-            return {
-              ...field,
-              [key]: value,
-              ...(key === 'value' ? { isModified: true } : {}),
-            }
+      const newField = Object.entries(action).reduce((field, [key, value]) => {
+        if (
+          [
+            'disableFormData',
+            'errorMessage',
+            'initialValue',
+            'rows',
+            'valid',
+            'validate',
+            'value',
+          ].includes(key)
+        ) {
+          return {
+            ...field,
+            [key]: value,
           }
+        }
 
-          return field
-        },
-        state?.[action.path] || ({} as FormField),
-      )
+        return field
+      }, state?.[action.path] || {})
 
-      const newState = {
+      return {
         ...state,
         [action.path]: newField,
       }
-
-      // reset `isModified` in all other fields
-      // Use destructuring instead of delete to avoid mutating field objects
-      // shared with the previous state (shallow copy shares references)
-      if ('value' in action) {
-        for (const [path, field] of Object.entries(newState)) {
-          if (path !== action.path && 'isModified' in field) {
-            const { isModified: _, ...fieldWithoutIsModified } = field
-            newState[path] = fieldWithoutIsModified as typeof field
-          }
-        }
-      }
-
-      return newState
     }
 
     case 'UPDATE_MANY': {

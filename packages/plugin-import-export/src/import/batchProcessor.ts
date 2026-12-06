@@ -1,8 +1,8 @@
 import type { PayloadRequest, User } from 'payload'
 
-import { isolateObjectProperty } from 'payload'
+import { getDataLoader, isolateObjectProperty } from 'payload'
 
-import type { ImportAfterHook, ImportBeforeHook, ImportResult } from '../types.js'
+import type { ImportAfterHook, ImportBeforeHook, ImportDoc, ImportResult } from '../types.js'
 import type { ImportMode } from './createImport.js'
 
 import {
@@ -56,6 +56,7 @@ export interface ImportProcessOptions {
     after?: ImportAfterHook
     before?: ImportBeforeHook
   }
+  importDoc: ImportDoc
   importMode: ImportMode
   matchField?: string
   /** Raw parsed rows before unflattening — used as originalData in hooks */
@@ -164,13 +165,15 @@ async function processImportBatch({
     failed: [],
     successful: [],
   }
-  // Create a request proxy that isolates the transactionID property, then clear it.
-  // This is critical because if a nested operation fails (e.g., Forbidden due to access control),
-  // Payload's error handling calls killTransaction(req), which would kill the parent's transaction
-  // if we shared the same transaction. By isolating and clearing transactionID, each nested
-  // operation either uses no transaction or starts its own, independent of the parent.
-  const req = isolateObjectProperty(reqFromArgs, 'transactionID')
+  // Isolate + clear `transactionID` so a failing nested op (e.g. Forbidden) kills its own
+  // transaction, not the parent's, on `killTransaction`.
+  // Also isolate `payloadDataLoader`: the shared loader mutates the parent's `req.transactionID`
+  // while batching relationship population (`batchAndLoadDocs`), so populating a nested doc's
+  // relationship (e.g. authorship `createdBy`/`updatedBy`) would leak the nested transaction onto
+  // the parent. A fresh loader keeps each request's transaction isolated.
+  const req = isolateObjectProperty(reqFromArgs, ['payloadDataLoader', 'transactionID'])
   req.transactionID = undefined
+  req.payloadDataLoader = getDataLoader(req)
 
   const collectionEntry = req.payload.collections[collectionSlug]
 
@@ -197,7 +200,7 @@ async function processImportBatch({
 
     try {
       let savedDocument: Record<string, unknown> | undefined
-      let existingDocResult: { docs: Array<Record<string, unknown>> } | undefined
+      let matchedDoc: null | Record<string, unknown> = null
 
       if (importMode === 'create') {
         const createData = { ...document }
@@ -307,10 +310,9 @@ async function processImportBatch({
         const isValidObjectIdFormat = /^[0-9a-f]{24}$/i.test(matchValueStr)
 
         try {
-          existingDocResult = await req.payload.find({
+          matchedDoc = await req.payload.findOne({
             collection: collectionSlug,
             depth: 0,
-            limit: 1,
             overrideAccess: false,
             req,
             user,
@@ -323,7 +325,7 @@ async function processImportBatch({
         } catch (error) {
           // MongoDB may throw for invalid ObjectID format - handle gracefully for upsert
           if (isMatchingById && importMode === 'upsert' && !isValidObjectIdFormat) {
-            existingDocResult = { docs: [] }
+            matchedDoc = null
           } else if (isMatchingById && importMode === 'update' && !isValidObjectIdFormat) {
             throw new Error(`Invalid ID format for update: ${matchValueStr}`)
           } else {
@@ -331,11 +333,8 @@ async function processImportBatch({
           }
         }
 
-        if (existingDocResult.docs.length > 0) {
-          const existingDoc = existingDocResult.docs[0]
-          if (!existingDoc) {
-            throw new Error(`Document not found`)
-          }
+        if (matchedDoc) {
+          const existingDoc = matchedDoc
 
           // Debug: log what we found
           if (req.payload.config.debug) {
@@ -561,7 +560,7 @@ async function processImportBatch({
         } else if (importMode === 'update') {
           operation = 'updated'
         } else if (importMode === 'upsert') {
-          if (existingDocResult && existingDocResult.docs.length > 0) {
+          if (matchedDoc) {
             operation = 'updated'
           } else {
             operation = 'created'
@@ -616,6 +615,7 @@ export function createImportBatchProcessor(options: ImportBatchProcessorOptions 
       docs: documents,
       format = 'csv',
       hooks,
+      importDoc,
       importMode,
       matchField,
       originalDocs: originalDocs,
@@ -647,14 +647,15 @@ export function createImportBatchProcessor(options: ImportBatchProcessorOptions 
 
       const batchToProcess: Record<string, unknown>[] =
         hooks?.before && currentBatch.length > 0
-          ? ((await hooks.before({
+          ? await hooks.before({
               batchNumber,
-              data: currentBatch as Parameters<ImportBeforeHook>[0]['data'],
+              data: currentBatch,
               format,
+              importDoc,
               originalData: originalBatch,
               req,
               totalBatches,
-            })) as Record<string, unknown>[])
+            })
           : currentBatch
 
       const batchResult = await processImportBatch({
@@ -708,6 +709,7 @@ export function createImportBatchProcessor(options: ImportBatchProcessorOptions 
         await hooks.after({
           batchNumber,
           format,
+          importDoc,
           originalData: originalBatch,
           req,
           result: batchHookResult,

@@ -5,26 +5,34 @@ import chalk from 'chalk'
 import figures from 'figures'
 import path from 'path'
 
-import type { CliArgs } from './types.js'
+import type {
+  CliArgs,
+  NextAppDetails,
+  TanStackAppDetails,
+  TanStackDetectionResult,
+} from './types.js'
 
 import { configurePayloadConfig } from './lib/configure-payload-config.js'
 import { createProject } from './lib/create-project.js'
 import { parseExample } from './lib/examples.js'
 import { generateSecret } from './lib/generate-secret.js'
 import { getPackageManager } from './lib/get-package-manager.js'
-import { getNextAppDetails, initNext } from './lib/init-next.js'
+import { getNextAppDetails, initNext, minimumNextVersion } from './lib/init-next.js'
+import { initTanStack } from './lib/init-tanstack.js'
 import { manageEnvFiles } from './lib/manage-env-files.js'
 import { parseProjectName } from './lib/parse-project-name.js'
 import { parseTemplate } from './lib/parse-template.js'
 import { selectDb } from './lib/select-db.js'
+import { getTanStackAppDetails } from './lib/tanstack/detect.js'
 import { getValidTemplates, validateTemplate } from './lib/templates.js'
-import { updatePayloadInProject } from './lib/update-payload-in-project.js'
+import { hasPayloadDependency, upgradeProject } from './lib/upgrade-project.js'
 import { debug, error, info } from './utils/log.js'
 import {
   feedbackOutro,
   helpMessage,
   moveMessage,
   successfulNextInit,
+  successfulTanStackInit,
   successMessage,
 } from './utils/messages.js'
 import {
@@ -39,7 +47,6 @@ export class Main {
     // @ts-expect-error bad typings
     this.args = arg(
       {
-        '--agent': String,
         '--branch': String,
         '--db': String,
         '--db-accept-recommended': Boolean,
@@ -48,7 +55,7 @@ export class Main {
         '--help': Boolean,
         '--local-template': String,
         '--name': String,
-        '--payload-version': String, // Install a specific Payload version or npm dist-tag (e.g. 3.40.0 or canary; default: canary)
+        '--payload-version': String, // Install a specific Payload version or npm dist-tag (e.g. 3.40.0 or beta; default: this CLI's own dist-tag)
         '--secret': String,
         '--template': String,
 
@@ -87,17 +94,19 @@ export class Main {
   async init(): Promise<void> {
     try {
       const debugFlag = this.args['--debug']
+      const hasCreationArgs = Boolean(
+        this.args['--name'] ||
+        this.args._[0] ||
+        this.args['--template'] ||
+        this.args['--example'] ||
+        this.args['--local-template'] ||
+        this.args['--local-example'],
+      )
 
       // Set DEBUG env var for logger utility
       if (debugFlag) {
         process.env.DEBUG = 'true'
       }
-
-      const LATEST_VERSION = await resolvePackageVersion({
-        debug: debugFlag,
-        packageName: 'payload',
-        versionOrTag: this.args['--payload-version'] ?? DEFAULT_PAYLOAD_VERSION_TAG,
-      })
 
       if (this.args['--help']) {
         helpMessage()
@@ -109,61 +118,83 @@ export class Main {
       p.intro(chalk.bgCyan(chalk.black(' create-payload-app ')))
       p.note("Welcome to Payload. Let's create a project!")
 
-      // Detect if inside Next.js project
+      const tanStackDetection = await getTanStackAppDetails({ projectDir: process.cwd() })
       const nextAppDetails = await getNextAppDetails(process.cwd())
-      const {
-        hasTopLevelLayout,
-        isPayloadInstalled,
-        isSupportedNextVersion,
-        nextAppDir,
-        nextConfigPath,
-        nextVersion,
-      } = nextAppDetails
+      const isCreatingProject =
+        hasCreationArgs && hasPayloadDependency({ projectDir: process.cwd() })
+      const appFramework = isCreatingProject
+        ? { kind: 'none' as const }
+        : resolveAppFramework({ nextAppDetails, tanStackDetection })
 
-      if (nextConfigPath && !isSupportedNextVersion) {
+      if (appFramework.kind === 'ambiguous') {
         p.log.warn(
-          `Next.js v${nextVersion} is unsupported. Next.js >= 15 is required to use Payload.`,
+          'Both Next.js and TanStack project markers were detected. Remove one framework before installing Payload.',
+        )
+        p.outro(feedbackOutro())
+        return
+      }
+
+      if (appFramework.kind === 'unsupported-tanstack') {
+        p.log.warn(appFramework.reason)
+        p.outro(feedbackOutro())
+        return
+      }
+
+      const existingProjectDir =
+        appFramework.kind === 'next'
+          ? path.dirname(appFramework.appDetails.nextConfigPath!)
+          : appFramework.kind === 'tanstack'
+            ? appFramework.appDetails.projectDir
+            : process.cwd()
+      if (!isCreatingProject && hasPayloadDependency({ projectDir: existingProjectDir })) {
+        await upgradeProject({
+          cliArgs: this.args,
+          nextAppDetails: appFramework.kind === 'next' ? appFramework.appDetails : undefined,
+          projectDir: existingProjectDir,
+          tanStackAppDetails:
+            appFramework.kind === 'tanstack' ? appFramework.appDetails : undefined,
+        })
+        p.outro(feedbackOutro())
+        return
+      }
+
+      if (appFramework.kind === 'next' && !appFramework.appDetails.isSupportedNextVersion) {
+        p.log.warn(
+          `Next.js v${appFramework.appDetails.nextVersion} is unsupported. Next.js >= ${minimumNextVersion.major}.${minimumNextVersion.minor} is required to use Payload.`,
         )
         p.outro(feedbackOutro())
         process.exit(0)
       }
 
-      // Upgrade Payload in existing project
-      if (isPayloadInstalled && nextConfigPath) {
-        p.log.warn(`Payload installation detected in current project.`)
-        const shouldUpdate = await p.confirm({
-          initialValue: false,
-          message: chalk.bold(`Upgrade Payload in this project?`),
-        })
+      const LATEST_VERSION = await resolvePackageVersion({
+        debug: debugFlag,
+        packageName: 'payload',
+        versionOrTag: this.args['--payload-version'] ?? DEFAULT_PAYLOAD_VERSION_TAG,
+      })
 
-        if (!p.isCancel(shouldUpdate) && shouldUpdate) {
-          const { message, success: updateSuccess } = await updatePayloadInProject(
-            nextAppDetails,
-            this.args['--payload-version'] ?? DEFAULT_PAYLOAD_VERSION_TAG,
-          )
-          if (updateSuccess) {
-            info(message)
-          } else {
-            error(message)
-          }
-        }
-
-        p.outro(feedbackOutro())
-        process.exit(0)
-      }
-
-      if (nextConfigPath) {
-        this.args['--name'] = slugify(path.basename(path.dirname(nextConfigPath)))
+      if (appFramework.kind === 'next') {
+        this.args['--name'] = slugify(
+          path.basename(path.dirname(appFramework.appDetails.nextConfigPath!)),
+        )
+      } else if (appFramework.kind === 'tanstack') {
+        this.args['--name'] = slugify(path.basename(appFramework.appDetails.projectDir))
       }
 
       const projectName = await parseProjectName(this.args)
-      const projectDir = nextConfigPath
-        ? path.dirname(nextConfigPath)
-        : path.resolve(process.cwd(), slugify(projectName))
+      let projectDir: string
+      if (appFramework.kind === 'next') {
+        projectDir = path.dirname(appFramework.appDetails.nextConfigPath!)
+      } else if (appFramework.kind === 'tanstack') {
+        projectDir = appFramework.appDetails.projectDir
+      } else {
+        projectDir = path.resolve(process.cwd(), slugify(projectName))
+      }
 
       const packageManager = await getPackageManager({ cliArgs: this.args, projectDir })
 
-      if (nextConfigPath) {
+      if (appFramework.kind === 'next') {
+        const { hasTopLevelLayout, nextAppDir } = appFramework.appDetails
+
         p.log.step(
           chalk.bold(`${chalk.bgBlack(` ${figures.triangleUp} Next.js `)} project detected!`),
         )
@@ -189,7 +220,7 @@ export class Main {
         const result = await initNext({
           ...this.args,
           dbType: dbDetails.type,
-          nextAppDetails,
+          nextAppDetails: appFramework.appDetails,
           packageManager,
           projectDir,
         })
@@ -216,6 +247,60 @@ export class Main {
 
         info('Payload project successfully initialized!')
         p.note(successfulNextInit(), chalk.bgGreen(chalk.black(' Documentation ')))
+        p.outro(feedbackOutro())
+        return
+      }
+
+      if (appFramework.kind === 'tanstack') {
+        const frameworkName =
+          appFramework.appDetails.kind === 'start' ? 'TanStack Start' : 'TanStack Router'
+        p.log.step(chalk.bold(`${chalk.bgBlack(` ${frameworkName} `)} project detected!`))
+
+        const proceed = await p.confirm({
+          initialValue: true,
+          message: chalk.bold(
+            appFramework.appDetails.kind === 'start'
+              ? 'Install Payload in this TanStack Start project?'
+              : 'Convert this project to TanStack Start and install Payload?',
+          ),
+        })
+        if (p.isCancel(proceed) || !proceed) {
+          p.outro(feedbackOutro())
+          process.exit(0)
+        }
+
+        const dbDetails = await selectDb(this.args, projectName)
+        const result = await initTanStack({
+          ...this.args,
+          appDetails: appFramework.appDetails,
+          dbType: dbDetails.type,
+          packageManager,
+          projectDir,
+        })
+
+        if (result.success === false) {
+          p.log.error(result.reason)
+          p.outro(feedbackOutro())
+          process.exit(1)
+        }
+
+        await configurePayloadConfig({
+          dbType: dbDetails.type,
+          projectDirOrConfigPath: {
+            payloadConfigPath: result.payloadConfigPath,
+          },
+        })
+
+        await manageEnvFiles({
+          cliArgs: this.args,
+          databaseType: dbDetails.type,
+          databaseUri: dbDetails.dbUri,
+          payloadSecret: generateSecret(),
+          projectDir,
+        })
+
+        info('Payload project successfully initialized!')
+        p.note(successfulTanStackInit(), chalk.bgGreen(chalk.black(' TanStack Start initialized ')))
         p.outro(feedbackOutro())
         return
       }
@@ -297,6 +382,40 @@ export class Main {
       p.outro(feedbackOutro())
     } catch (err: unknown) {
       error(err instanceof Error ? err.message : 'An error occurred')
+      process.exitCode = 1
     }
   }
+}
+
+type AppFramework =
+  | { appDetails: NextAppDetails; kind: 'next' }
+  | { appDetails: TanStackAppDetails; kind: 'tanstack' }
+  | { kind: 'ambiguous' }
+  | { kind: 'none' }
+  | { kind: 'unsupported-tanstack'; reason: string }
+
+export function resolveAppFramework({
+  nextAppDetails,
+  tanStackDetection,
+}: {
+  nextAppDetails: NextAppDetails
+  tanStackDetection: TanStackDetectionResult
+}): AppFramework {
+  if (nextAppDetails.nextConfigPath && tanStackDetection.detected) {
+    return { kind: 'ambiguous' }
+  }
+
+  if (nextAppDetails.nextConfigPath) {
+    return { appDetails: nextAppDetails, kind: 'next' }
+  }
+
+  if (!tanStackDetection.detected) {
+    return { kind: 'none' }
+  }
+
+  if (!tanStackDetection.compatible) {
+    return { kind: 'unsupported-tanstack', reason: tanStackDetection.reason }
+  }
+
+  return { appDetails: tanStackDetection.details, kind: 'tanstack' }
 }

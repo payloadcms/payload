@@ -1,14 +1,12 @@
 import { expect, type Page } from '@playwright/test'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { formatAdminURL } from 'payload/shared'
 
-import {
-  ensureCompilationIsDone,
-  installTanStackHydrationGotoWait,
-} from '../__helpers/e2e/helpers.js'
 import { currentFramework, test } from '../__helpers/e2e/playwright.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
+import { initPage } from '../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../playwright.config.js'
 import { postsSlug } from './collections/Posts.js'
 
@@ -27,10 +25,7 @@ describe('Admin routing', () => {
     postsURL = new AdminUrlUtil(serverURL, postsSlug)
 
     const context = await browser.newContext()
-    page = await context.newPage()
-
-    installTanStackHydrationGotoWait(page)
-    await ensureCompilationIsDone({ page, serverURL })
+    ;({ page } = await initPage({ context, serverURL }))
   })
 
   describe('Route transitions', () => {
@@ -150,6 +145,15 @@ describe('Admin routing', () => {
       },
     )
 
+    test('should return a completion promise for synchronous transition callbacks', async () => {
+      await page.goto(postsURL.create)
+      await page.getByRole('button', { name: 'Run synchronous transition' }).press('Enter')
+      await expect(page.getByRole('status', { name: 'Transition result' })).toHaveText(
+        'Transition complete',
+      )
+      await expect(page.locator('.progress-bar')).toBeHidden()
+    })
+
     test('should show route progress during navigation', async () => {
       await page.goto(postsURL.admin)
       await expect(page.locator('.progress-bar')).toBeHidden()
@@ -201,5 +205,27 @@ describe('Admin routing', () => {
         await expect(page.locator('.progress-bar')).toBeHidden()
       },
     )
+  })
+
+  describe('API routes', () => {
+    test('should serve GraphQL queries', async () => {
+      const response = await page.request.post(
+        formatAdminURL({ apiRoute: '/api', path: '/graphql', serverURL }),
+        { data: { query: '{ __typename }' } },
+      )
+
+      expect(response.status()).toBe(200)
+      await expect(response.json()).resolves.toEqual({ data: { __typename: 'Query' } })
+    })
+
+    test('should serve the GraphQL Playground', async () => {
+      const response = await page.request.get(
+        formatAdminURL({ apiRoute: '/api', path: '/graphql-playground', serverURL }),
+      )
+
+      expect(response.status()).toBe(200)
+      expect(response.headers()['content-type']).toContain('text/html')
+      await expect(response.text()).resolves.toContain('GraphQL Playground')
+    })
   })
 })

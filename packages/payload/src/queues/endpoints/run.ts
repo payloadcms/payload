@@ -1,6 +1,8 @@
 import type { Endpoint } from '../../config/types.js'
 import type { SanitizedJobsConfig } from '../config/types/index.js'
 
+import { defaultAccess } from '../../auth/defaultAccess.js'
+import { stripUserOnCrossSiteNavigation } from '../../auth/stripUserOnCrossSiteNavigation.js'
 import { runJobs, type RunJobsArgs } from '../operations/runJobs/index.js'
 
 /**
@@ -21,7 +23,9 @@ export const runJobsEndpoint: Endpoint = {
       )
     }
 
-    const accessFn = jobsConfig.access?.run ?? (() => true)
+    stripUserOnCrossSiteNavigation(req)
+
+    const accessFn = jobsConfig.access?.run ?? defaultAccess
 
     const hasAccess = await accessFn({ req })
 

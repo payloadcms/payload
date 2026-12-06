@@ -1,18 +1,16 @@
 'use client'
-import type {
-  Option,
-  OptionObject,
-  SelectFieldClientComponent,
-  SelectFieldClientProps,
-} from 'payload'
+import type { Option, OptionObject, SelectFieldClientProps } from 'payload'
 
 import React, { useCallback, useMemo } from 'react'
 
 import type { ReactSelectAdapterProps } from '../../elements/ReactSelect/types.js'
 import type { SelectInputProps } from './Input.js'
 
+import { useForm } from '../../forms/Form/context.js'
 import { useField } from '../../forms/useField/index.js'
 import { withCondition } from '../../forms/withCondition/index.js'
+import { useEditDepth } from '../../providers/EditDepth/index.js'
+import { generateFieldID } from '../../utilities/generateFieldID.js'
 import { mergeFieldStyles } from '../mergeFieldStyles.js'
 import { SelectInput } from './Input.js'
 
@@ -28,18 +26,12 @@ export const formatOptions = (options: Option[]): OptionObject[] =>
     } as OptionObject
   })
 
-const SelectFieldComponent: SelectFieldClientComponent = (props) => {
+const SelectFieldComponent: React.FC<SelectFieldClientProps> = (props) => {
   const {
     field,
     field: {
       name,
-      admin: {
-        className,
-        description,
-        isClearable = true,
-        isSortable = true,
-        placeholder,
-      } = {} as SelectFieldClientProps['field']['admin'],
+      admin: { className, description, isClearable = true, isSortable = true, placeholder } = {},
       hasMany = false,
       label,
       localized,
@@ -100,6 +92,11 @@ const SelectFieldComponent: SelectFieldClientComponent = (props) => {
     [readOnly, disabled, hasMany, setValue, onChangeFromProps],
   )
 
+  const { uuid } = useForm()
+  const editDepth = useEditDepth()
+  const inputID = generateFieldID(path, editDepth, uuid, 'input')
+  const errorID = showError ? generateFieldID(path, editDepth, uuid, 'field-error') : undefined
+
   const styles = useMemo(() => mergeFieldStyles(field), [field])
 
   return (
@@ -110,6 +107,7 @@ const SelectFieldComponent: SelectFieldClientComponent = (props) => {
       Description={Description}
       description={description}
       Error={Error}
+      errorID={errorID}
       filterOption={
         selectFilterOptions
           ? ({ label, value }, search) =>
@@ -119,6 +117,7 @@ const SelectFieldComponent: SelectFieldClientComponent = (props) => {
           : undefined
       }
       hasMany={hasMany}
+      inputId={inputID}
       isClearable={isClearable}
       isSortable={isSortable}
       Label={Label}

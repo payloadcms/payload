@@ -14,6 +14,10 @@ import './index.css'
 
 import React from 'react'
 
+import type { UserMenuSettingsGroup } from '../../elements/UserMenu/SettingsMenu/index.js'
+
+import { DefaultNav } from '../../elements/Nav/index.js'
+import { RenderServerComponent } from '../../elements/RenderServerComponent/index.js'
 /* eslint-disable payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary */
 import {
   ActionsProvider,
@@ -24,10 +28,6 @@ import {
   DefaultTemplateWrapper as Wrapper,
 } from '../../exports/client/index.js'
 /* eslint-enable payload/no-imports-from-exports-dir */
-import type { UserMenuSettingsGroup } from '../../elements/UserMenu/SettingsMenu/index.js'
-
-import { DefaultNav } from '../../elements/Nav/index.js'
-import { RenderServerComponent } from '../../elements/RenderServerComponent/index.js'
 
 const baseClass = 'template-default'
 
@@ -180,7 +180,26 @@ export const DefaultTemplate: React.FC<DefaultTemplateProps> = ({
     Component: CustomNav,
     Fallback: DefaultNav,
     importMap: payload.importMap,
-    serverProps,
+    serverProps: {
+      ...serverProps,
+      CustomAvatar:
+        avatar !== 'gravatar' && avatar !== 'default'
+          ? RenderServerComponent({
+              Component: avatar.Component,
+              importMap: payload.importMap,
+              serverProps,
+            })
+          : undefined,
+      CustomLogoutButton: components?.logout?.Button
+        ? RenderServerComponent({
+            clientProps,
+            Component: components.logout.Button,
+            importMap: payload.importMap,
+            serverProps,
+          })
+        : undefined,
+      settingsItemGroups,
+    },
   })
 
   return (
@@ -198,28 +217,8 @@ export const DefaultTemplate: React.FC<DefaultTemplateProps> = ({
             <Wrapper baseClass={baseClass} className={className}>
               {NavComponent}
               <div className={`${baseClass}__wrap`}>
-                <AppHeader
-                  CustomAvatar={
-                    avatar !== 'gravatar' && avatar !== 'default'
-                      ? RenderServerComponent({
-                          Component: avatar.Component,
-                          importMap: payload.importMap,
-                          serverProps,
-                        })
-                      : undefined
-                  }
-                  CustomLogoutButton={
-                    components?.logout?.Button
-                      ? RenderServerComponent({
-                          clientProps,
-                          Component: components.logout.Button,
-                          importMap: payload.importMap,
-                          serverProps,
-                        })
-                      : undefined
-                  }
-                  settingsItemGroups={settingsItemGroups}
-                />
+                <AppHeader />
+                <span className="sr-only" id="payload-main-content" tabIndex={-1} />
                 {children}
               </div>
             </Wrapper>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useModal } from '@faceless-ui/modal'
-import { reduceFieldsToValues } from 'payload/shared'
+import { getDataFromFormState } from 'payload/shared'
 import React from 'react'
 
 import { PlusIcon } from '../../../icons/Plus/index.js'
@@ -14,6 +14,7 @@ import { DialogHeader } from '../../Dialog/DialogHeader/index.js'
 import { DialogModal } from '../../Dialog/DialogModal/index.js'
 import { DialogTitle } from '../../Dialog/DialogTitle/index.js'
 import { ErrorPill } from '../../ErrorPill/index.js'
+import { LoadingOverlay } from '../../Loading/index.js'
 import { ActionsBar } from '../ActionsBar/index.js'
 import { AddFilesView } from '../AddFilesView/index.js'
 import { discardBulkUploadModalSlug, DiscardWithoutSaving } from '../DiscardWithoutSaving/index.js'
@@ -44,6 +45,7 @@ export function AddingFilesView({ modalSlug }: Props) {
     hasSavePermission,
     hasSubmitted,
     isInitializing,
+    isUploading,
     resetUploadEdits,
     totalErrorCount,
     updateUploadEdits,
@@ -57,8 +59,11 @@ export function AddingFilesView({ modalSlug }: Props) {
 
   const handleAddFiles = React.useCallback(
     (filelist: FileList) => {
-      void addFiles(filelist)
-      closeModal(addMoreFilesModalSlug)
+      void addFiles(filelist).then((didAddFiles) => {
+        if (didAddFiles) {
+          closeModal(addMoreFilesModalSlug)
+        }
+      })
     },
     [addFiles, closeModal],
   )
@@ -83,7 +88,7 @@ export function AddingFilesView({ modalSlug }: Props) {
             </div>
           }
         >
-          {canAddMoreFiles ? (
+          {canAddMoreFiles && !isInitializing ? (
             <Button
               buttonStyle="secondary"
               icon={<PlusIcon size={24} />}
@@ -101,7 +106,7 @@ export function AddingFilesView({ modalSlug }: Props) {
           <FileSidebar />
 
           <div className={`${baseClass}__editView`}>
-            {activeForm ? (
+            {activeForm && !isInitializing ? (
               <DocumentInfoProvider
                 collectionSlug={collectionSlug}
                 currentEditor={user}
@@ -110,10 +115,10 @@ export function AddingFilesView({ modalSlug }: Props) {
                 hasPublishPermission={hasPublishPermission}
                 hasSavePermission={hasSavePermission}
                 id={null}
-                initialData={reduceFieldsToValues(activeForm.formState, true)}
+                initialData={getDataFromFormState(activeForm.formState, true)}
                 initialState={activeForm.formState}
                 isLocked={false}
-                key={`${activeIndex}-${forms.length}`}
+                key={`${collectionSlug}-${activeIndex}-${forms.length}`}
                 lastUpdateTime={0}
                 mostRecentVersionIsAutosaved={false}
                 unpublishedVersionCount={0}
@@ -133,8 +138,15 @@ export function AddingFilesView({ modalSlug }: Props) {
 
         <ActionsBar />
 
+        {/* Inside the dialog, so the upload progress toast, which moves into it, stays on top. */}
+        {isUploading && <LoadingOverlay animationDuration="250ms" overlayType="fullscreen" show />}
+
         {/* Nested Modals */}
-        <AddFilesView modalSlug={addMoreFilesModalSlug} onDrop={handleAddFiles} />
+        <AddFilesView
+          acceptMimeTypes={collectionConfig?.upload?.mimeTypes?.join(', ')}
+          modalSlug={addMoreFilesModalSlug}
+          onDrop={handleAddFiles}
+        />
         <DiscardWithoutSaving />
       </DialogModal>
     </>

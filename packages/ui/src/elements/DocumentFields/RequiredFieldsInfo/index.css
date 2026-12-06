@@ -1,0 +1,15 @@
+@layer payload-default {
+  .required-fields-info {
+    display: flex;
+    align-items: center;
+    gap: var(--spacer-1);
+    margin: 0;
+    margin-block-end: var(--spacer-4);
+    text-align: start;
+  }
+
+  .required-fields-info__icon {
+    display: flex;
+    flex-shrink: 0;
+  }
+}

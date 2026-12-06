@@ -38,18 +38,15 @@ export const handleDeleted: HandleDeleted = async (args) => {
     }
 
     try {
-      const payloadQuery = await payload.find({
+      const foundDoc = (await payload.findOne({
         collection: collectionSlug,
-        limit: 1,
-        pagination: false,
+        overrideAccess: true,
         where: {
           stripeID: {
             equals: stripeID,
           },
         },
-      })
-
-      const foundDoc = payloadQuery.docs[0] as any
+      })) as any
 
       if (!foundDoc) {
         if (logs) {
@@ -69,6 +66,7 @@ export const handleDeleted: HandleDeleted = async (args) => {
           payload.delete({
             id: foundDoc.id,
             collection: collectionSlug,
+            overrideAccess: true,
           })
 
           // NOTE: the `afterDelete` hook will trigger, which will attempt to delete the document from Stripe and safely error out

@@ -18,7 +18,7 @@ export const canAccessAdmin = async ({ req }: { req: PayloadRequest }) => {
     const adminAccessFn = req.payload.collections[incomingUserSlug]?.config.access?.admin
 
     if (adminAccessFn) {
-      const canAccess = await adminAccessFn({ req })
+      const canAccess = await adminAccessFn({ slug: incomingUserSlug, req })
 
       if (!canAccess) {
         throw new UnauthorizedError()
@@ -28,15 +28,14 @@ export const canAccessAdmin = async ({ req }: { req: PayloadRequest }) => {
       throw new UnauthorizedError()
     }
   } else {
-    const hasUsers = await req.payload.find({
+    const existingUser = await req.payload.findOne({
       collection: adminUserSlug,
       depth: 0,
-      limit: 1,
-      pagination: false,
+      overrideAccess: true,
     })
 
     // If there are users, we should not allow access because of `/create-first-user`
-    if (hasUsers.docs.length) {
+    if (existingUser) {
       throw new UnauthorizedError()
     }
   }

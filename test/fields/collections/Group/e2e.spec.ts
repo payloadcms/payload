@@ -7,17 +7,15 @@ import { fileURLToPath } from 'url'
 import type { PayloadTestSDK } from '../../../__helpers/shared/sdk/index.js'
 import type { Config } from '../../payload-types.js'
 
-import {
-  ensureCompilationIsDone,
-  initPageConsoleErrorCatch,
-} from '../../../__helpers/e2e/helpers.js'
 import { runAxeScan } from '../../../__helpers/e2e/runAxeScan.js'
+import { openDocDrawer } from '../../../__helpers/e2e/toggleDocDrawer.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../../../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../../../__helpers/shared/rest.js'
+import { ensureCompilationIsDone } from '../../../__setup/e2e/ensureCompilationIsDone.js'
+import { initPage } from '../../../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
-import { groupFieldsSlug } from '../../slugs.js'
+import { groupFieldsSlug, relationshipFieldsSlug } from '../../slugs.js'
 import { namedGroupDoc } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -27,7 +25,6 @@ const dirname = path.resolve(currentFolder, '../../')
 const { beforeAll, beforeEach, describe } = test
 
 let payload: PayloadTestSDK<Config>
-let client: RESTClient
 let page: Page
 let serverURL: string
 // If we want to make this run in parallel: test.describe.configure({ mode: 'parallel' })
@@ -36,7 +33,6 @@ let url: AdminUrlUtil
 describe('Group', () => {
   beforeAll(async ({ browser }, testInfo) => {
     testInfo.setTimeout(TEST_TIMEOUT_LONG)
-    process.env.SEED_IN_CONFIG_ONINIT = 'false' // Makes it so the payload config onInit seed is not run. Otherwise, the seed would be run unnecessarily twice for the initial test run - once for beforeEach and once for onInit
     ;({ payload, serverURL } = await initPayloadE2ENoConfig<Config>({
       dirname,
       // prebuild,
@@ -44,23 +40,13 @@ describe('Group', () => {
     url = new AdminUrlUtil(serverURL, groupFieldsSlug)
 
     const context = await browser.newContext()
-    page = await context.newPage()
-    initPageConsoleErrorCatch(page)
-
-    await ensureCompilationIsDone({ page, serverURL })
+    ;({ page } = await initPage({ context, serverURL }))
   })
 
   beforeEach(async () => {
     await reInitializeDB({
       serverURL,
-      snapshotKey: 'fieldsTest',
-      uploadsDir: path.resolve(dirname, './collections/Upload/uploads'),
     })
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: 'users', serverURL })
-    await client.login()
     await ensureCompilationIsDone({ page, serverURL })
   })
 
@@ -139,15 +125,50 @@ describe('Group', () => {
     })
   })
 
+  test('should render fields of groups below the fold in a document drawer', async () => {
+    const {
+      docs: [relatedDoc],
+    } = await payload.find({ collection: groupFieldsSlug, limit: 1 })
+    const {
+      docs: [relationshipDoc],
+    } = await payload.find({ collection: relationshipFieldsSlug, limit: 1 })
+    await payload.update({
+      collection: relationshipFieldsSlug,
+      id: relationshipDoc!.id,
+      data: { relationToGroup: relatedDoc!.id },
+    })
+
+    await page.goto(new AdminUrlUtil(serverURL, relationshipFieldsSlug).edit(relationshipDoc!.id))
+    await openDocDrawer({
+      page,
+      selector: '#field-relationToGroup button.relationship--single-value__drawer-toggler',
+    })
+
+    // These groups sit below the visible area of the drawer, which is not scrolled
+    const drawer = page.locator('[id^=doc-drawer_group-fields_1_]')
+    const unnamedGroupField = drawer.locator('input[name="insideUnnamedGroup"]')
+    const nestedGroupField = drawer.locator(
+      'input[name="deeplyNestedGroup.insideNestedUnnamedGroup"]',
+    )
+
+    await expect(unnamedGroupField).toHaveValue(namedGroupDoc.insideUnnamedGroup ?? '')
+    await expect(nestedGroupField).toHaveValue(
+      namedGroupDoc.deeplyNestedGroup?.insideNestedUnnamedGroup ?? '',
+    )
+
+    await nestedGroupField.fill('nested text in drawer')
+    await expect(nestedGroupField).toHaveValue('nested text in drawer')
+  })
+
   describe.skip('A11y', () => {
     test.fixme('Edit view should have no accessibility violations', async ({}, testInfo) => {
       await page.goto(url.create)
       await page.locator('#field-group__text').waitFor()
 
       const scanResults = await runAxeScan({
+        include: ['.collection-edit__main'],
         page,
         testInfo,
-        include: ['.collection-edit__main'],
       })
 
       expect(scanResults.violations.length).toBe(0)

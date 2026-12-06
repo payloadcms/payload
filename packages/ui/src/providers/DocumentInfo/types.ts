@@ -8,12 +8,22 @@ import type {
   SanitizedCollectionConfig,
   SanitizedDocumentPermissions,
   SanitizedGlobalConfig,
+  UploadTransferProgress,
   User,
 } from 'payload'
 
 import React from 'react'
 
 import type { GetDocPermissions } from './useGetDocPermissions.js'
+
+/**
+ * Progress of the file upload in the current save. Processing is shown while `status` is
+ * `uploading` and all bytes are sent.
+ * @experimental
+ */
+export type SaveUploadProgress = {
+  status: 'failed' | 'success' | 'uploading'
+} & UploadTransferProgress
 
 export type DocumentInfoProps = {
   readonly action?: string
@@ -72,12 +82,9 @@ export type DocumentInfoContext = {
   hasScheduledPublish: boolean
   incrementVersionCount: () => void
   isInitializing: boolean
+  /** `true` once a form-state request finds the document was changed by someone else since it loaded. */
+  isStale: boolean
   preferencesKey?: string
-  /**
-   * @deprecated This property is deprecated and will be removed in v4.
-   * Use `data` instead.
-   */
-  savedDocumentData?: Data
   setCurrentEditor?: React.Dispatch<React.SetStateAction<User>>
   setData: (data: Data) => void
   setDocFieldPreferences: (
@@ -87,18 +94,22 @@ export type DocumentInfoContext = {
   setDocumentIsLocked?: React.Dispatch<React.SetStateAction<boolean>>
   setHasPublishedDoc: React.Dispatch<React.SetStateAction<boolean>>
   setHasScheduledPublish: React.Dispatch<React.SetStateAction<boolean>>
+  setIsStale: React.Dispatch<React.SetStateAction<boolean>>
   setLastUpdateTime: React.Dispatch<React.SetStateAction<number>>
   setMostRecentVersionIsAutosaved: React.Dispatch<React.SetStateAction<boolean>>
   setUnpublishedVersionCount: React.Dispatch<React.SetStateAction<number>>
+  /** @internal Set by Payload while a save uploads a file. */
+  setUploadProgress?: React.Dispatch<React.SetStateAction<SaveUploadProgress | undefined>>
   setUploadStatus?: (status: 'failed' | 'idle' | 'uploading') => void
   unlockDocument: (docID: number | string, slug: string) => Promise<void>
   unpublishedVersionCount: number
   updateDocumentEditor: (docID: number | string, slug: string, user: User) => Promise<void>
   /**
-   * @deprecated This property is deprecated and will be removed in v4.
-   * Use `setData` instead.
+   * Progress of the file upload in the current save. Undefined until a save uploads a file.
+   * @experimental
    */
-  updateSavedDocumentData: (data: Data) => void
+  uploadProgress?: SaveUploadProgress
+  /** `uploading` while a save uploads a file. */
   uploadStatus?: 'failed' | 'idle' | 'uploading'
   versionCount: number
 } & DocumentInfoProps

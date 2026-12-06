@@ -1,6 +1,4 @@
 'use client'
-import type { ChangeEvent } from 'react'
-
 import { getTranslation } from '@payloadcms/translations'
 import React, { useState } from 'react'
 
@@ -19,6 +17,7 @@ const baseClass = 'password'
 
 export const PasswordInput: React.FC<PasswordInputProps> = (props) => {
   const {
+    id: idFromProps,
     AfterInput,
     autoComplete = 'off',
     BeforeInput,
@@ -26,6 +25,7 @@ export const PasswordInput: React.FC<PasswordInputProps> = (props) => {
     description,
     Description,
     Error,
+    errorID: errorIDFromProps,
     inputRef,
     Label,
     label,
@@ -45,6 +45,11 @@ export const PasswordInput: React.FC<PasswordInputProps> = (props) => {
   } = props
 
   const { i18n, t } = useTranslation()
+  const inputID = idFromProps ?? `field-${path.replace(/\./g, '__')}`
+  const errorID = showError
+    ? (errorIDFromProps ?? `field-error-${path.replace(/\./g, '__')}`)
+    : undefined
+
   const [showPassword, setShowPassword] = useState(false)
 
   return (
@@ -67,25 +72,35 @@ export const PasswordInput: React.FC<PasswordInputProps> = (props) => {
       <RenderCustomComponent
         CustomComponent={Label}
         Fallback={
-          <FieldLabel label={label} localized={localized} path={path} required={required} />
+          <FieldLabel
+            hasRequiredAccessibleState
+            htmlFor={inputID}
+            label={label}
+            localized={localized}
+            path={path}
+            required={required}
+          />
         }
       />
       <div className={`${fieldBaseClass}__wrap`}>
         <RenderCustomComponent
           CustomComponent={Error}
-          Fallback={<FieldError path={path} showError={showError} />}
+          Fallback={<FieldError id={errorID} path={path} showError={showError} />}
         />
         <div className="password__input-wrap">
           {BeforeInput}
           <input
+            aria-describedby={errorID}
+            aria-invalid={showError || undefined}
             aria-label={getTranslation(label, i18n)}
+            aria-required={required || undefined}
             autoComplete={autoComplete}
             className="form-input"
             data-rtl={rtl}
             disabled={readOnly}
-            id={`field-${path.replace(/\./g, '__')}`}
+            id={inputID}
             name={path}
-            onChange={onChange as (e: ChangeEvent<HTMLInputElement>) => void}
+            onChange={onChange}
             onKeyDown={onKeyDown}
             placeholder={getTranslation(placeholder, i18n)}
             ref={inputRef}

@@ -10,8 +10,8 @@ import type { JSX } from 'react'
 
 import { DecoratorBlockNode } from '@lexical/react/LexicalDecoratorBlockNode.js'
 import { addClassNamesToElement } from '@lexical/utils'
-import ObjectID from 'bson-objectid'
 import { $applyNodeReplacement } from 'lexical'
+import { generateObjectIdHex } from 'payload/shared'
 
 import type { Internal_UploadData, SerializedUploadNode, UploadData } from '../schema.js'
 
@@ -55,14 +55,6 @@ export class UploadServerNode extends DecoratorBlockNode {
   }
 
   static override importJSON(serializedNode: SerializedUploadNode): UploadServerNode {
-    if (serializedNode.version === 1 && (serializedNode?.value as unknown as { id: string })?.id) {
-      serializedNode.value = (serializedNode.value as unknown as { id: string }).id
-    }
-    if (serializedNode.version === 2 && !serializedNode?.id) {
-      serializedNode.id = new ObjectID.default().toHexString()
-      serializedNode.version = 3
-    }
-
     const importedData: Internal_UploadData = {
       id: serializedNode.id,
       fields: serializedNode.fields,
@@ -110,7 +102,6 @@ export class UploadServerNode extends DecoratorBlockNode {
       ...super.exportJSON(),
       ...this.getData(),
       type: 'upload',
-      version: 3,
     }
   }
 
@@ -134,7 +125,7 @@ export function $createUploadServerNode({
   data: Omit<UploadData, 'id'> & Partial<Pick<UploadData, 'id'>>
 }): UploadServerNode {
   if (!data?.id) {
-    data.id = new ObjectID.default().toHexString()
+    data.id = generateObjectIdHex()
   }
   return $applyNodeReplacement(new UploadServerNode({ data: data as UploadData }))
 }

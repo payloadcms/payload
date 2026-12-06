@@ -5,15 +5,16 @@ import dotenv from 'dotenv'
 import * as path from 'path'
 import { fileURLToPath } from 'url'
 
+import { exactText, gotoAndWaitForForm, saveDocAndAssert } from '../../__helpers/e2e/helpers.js'
 import {
-  ensureCompilationIsDone,
-  exactText,
-  gotoAndWaitForForm,
-  saveDocAndAssert,
-} from '../../__helpers/e2e/helpers.js'
+  expectUploadProgressSequence,
+  recordToastHistory,
+  throttleUploads,
+} from '../../__helpers/e2e/uploadProgress.js'
 import { AdminUrlUtil } from '../../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../../__helpers/shared/initPayloadE2ENoConfig.js'
-import { TEST_TIMEOUT_LONG } from '../../playwright.config.js'
+import { ensureCompilationIsDone } from '../../__setup/e2e/ensureCompilationIsDone.js'
+import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../../playwright.config.js'
 import { mediaSlug } from '../shared.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -61,8 +62,48 @@ test.describe('storage-s3 client uploads E2E', () => {
     await saveDocAndAssert(page)
   })
 
+  test('should show upload progress while the file is sent to S3', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+    await gotoAndWaitForForm(page, mediaURL.create)
+    await page.setInputFiles(
+      'input[type="file"]',
+      path.resolve(dirname, '../../uploads/ios-image.jpeg'),
+    )
+    await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
+
+    const getToastHistory = await recordToastHistory({ page })
+    // 1.1 MB at 200 KB/s takes several seconds to send.
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    // Throttle only the transfer to storage; the document request that follows is not slowed.
+    try {
+      await page.click('#action-save')
+      // The recorded history, not the live toast: a fast save can replace the processing toast
+      // between two checks of the page.
+      await expect
+        .poll(
+          async () =>
+            (await getToastHistory()).some((text) =>
+              text.includes('Processing and saving ios-image.jpeg'),
+            ),
+          { timeout: POLL_TOPASS_TIMEOUT },
+        )
+        .toBe(true)
+    } finally {
+      await stopThrottling()
+    }
+
+    await expect(page.locator('.payload-toast-container')).toContainText('successfully', {
+      timeout: POLL_TOPASS_TIMEOUT,
+    })
+
+    expectUploadProgressSequence({
+      fileName: 'ios-image.jpeg',
+      history: await getToastHistory(),
+    })
+  })
+
   test('should upload file directly to S3, not through the Payload server', async ({ browser }) => {
-    test.skip(process.env.PAYLOAD_FRAMEWORK === 'tanstack-start', 'TanStack: known post-hydration RSC view remount detaches the view mid-interaction (see framework adapter notes); re-enable when the TanStack RSC hydration is fixed.')
     const context = await browser.newContext()
     const testPage = await context.newPage()
 
@@ -104,7 +145,6 @@ test.describe('storage-s3 client uploads E2E', () => {
   test('should bulk upload multiple files directly to S3, not through Payload', async ({
     browser,
   }) => {
-    test.skip(process.env.PAYLOAD_FRAMEWORK === 'tanstack-start', 'TanStack: known post-hydration RSC view remount detaches the view mid-interaction (see framework adapter notes); re-enable when the TanStack RSC hydration is fixed.')
     const context = await browser.newContext()
     const testPage = await context.newPage()
 
@@ -163,7 +203,6 @@ test.describe('storage-s3 client uploads E2E', () => {
   test('should bulk upload files from the list view directly to S3, not through Payload', async ({
     browser,
   }) => {
-    test.skip(process.env.PAYLOAD_FRAMEWORK === 'tanstack-start', 'TanStack: known post-hydration RSC view remount detaches the view mid-interaction (see framework adapter notes); re-enable when the TanStack RSC hydration is fixed.')
     const context = await browser.newContext()
     const testPage = await context.newPage()
 
