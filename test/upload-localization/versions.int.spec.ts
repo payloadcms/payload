@@ -56,6 +56,54 @@ async function temporaryStorage({ payload, slug }: { payload: Payload; slug: Col
 test.suite('Localized upload versions', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('returns the saved autosave when its file cleanup query fails without a transaction', async ({
+    payload,
+  }) => {
+    const collection = 'localized-drafts'
+    const doc = await payload.create({
+      collection,
+      data: { _status: 'published' },
+      file: await imageFile({ name: 'published', red: 11 }),
+    })
+    const save = async (name: string) =>
+      payload.update({
+        collection,
+        id: doc.id,
+        locale: 'fr',
+        autosave: true,
+        draft: true,
+        disableTransaction: true,
+        data: { caption: name },
+        file: await imageFile({ name, red: 34 }),
+      })
+    await save('first-autosave')
+    const find = payload.db.find.bind(payload.db)
+    let failedCleanup = false
+    const spy = vi.spyOn(payload.db, 'find').mockImplementation((args) => {
+      if (
+        !failedCleanup &&
+        args.collection === collection &&
+        args.limit === 100 &&
+        JSON.stringify(args.where).includes('first-autosave')
+      ) {
+        failedCleanup = true
+        return Promise.reject(new Error('cleanup unavailable'))
+      }
+      return find(args)
+    })
+    try {
+      await expect(save('second-autosave')).resolves.toMatchObject({ caption: 'second-autosave' })
+      expect(failedCleanup).toBe(true)
+      const saved = await payload.findByID({ collection, id: doc.id, locale: 'fr', draft: true })
+      expect(saved.caption).toBe('second-autosave')
+      expect(await readdir(payload.collections[collection].config.upload.staticDir!)).toContain(
+        saved.filename,
+      )
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   test('preserves the caller locale after a Local API file restore', async ({ payload }) => {
     const doc = await payload.create({
       collection,

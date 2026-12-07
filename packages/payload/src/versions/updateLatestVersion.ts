@@ -8,6 +8,7 @@ import {
   scheduleUnreferencedFileCleanup,
 } from '../uploads/fileVersioning/cleanup.js'
 import { getStoredFileIdentity } from '../uploads/fileVersioning/storedFiles.js'
+import { hasActiveTransaction } from '../utilities/initTransaction.js'
 
 type Args<TData extends JsonObject> = {
   collection?: SanitizedCollectionConfig
@@ -110,14 +111,24 @@ export async function updateLatestVersion<TData extends JsonObject>({
   if (updated) {
     // Autosave and unpublish replace a snapshot in place, outside normal version pruning.
     if (collection?.upload?.localized && req) {
-      const previous = await collectStoredFiles({ collection, doc: latestVersion.version, req })
-      const next = await collectStoredFiles({ collection, doc: versionData, req })
-      const retained = new Set(next.map(getStoredFileIdentity))
-      await scheduleUnreferencedFileCleanup({
-        candidates: previous.filter((file) => !retained.has(getStoredFileIdentity(file))),
-        collection,
-        req,
-      })
+      try {
+        const previous = await collectStoredFiles({ collection, doc: latestVersion.version, req })
+        const next = await collectStoredFiles({ collection, doc: versionData, req })
+        const retained = new Set(next.map(getStoredFileIdentity))
+        await scheduleUnreferencedFileCleanup({
+          candidates: previous.filter((file) => !retained.has(getStoredFileIdentity(file))),
+          collection,
+          req,
+        })
+      } catch (err) {
+        if (await hasActiveTransaction({ req })) {
+          throw err
+        }
+        payload.logger.error({
+          err,
+          msg: `Saved version ${latestVersion.id} in ${collection.slug}, but could not check its previous files for cleanup.`,
+        })
+      }
     }
     return updated
   }
