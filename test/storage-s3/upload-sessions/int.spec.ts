@@ -1098,6 +1098,91 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
     expect(Uploads ?? []).toHaveLength(0)
   })
 
+  test('should keep storage pending while an adapter commits in steps', async ({
+    payload,
+    restClient,
+  }) => {
+    const { restore, seenProgress } = commitInSteps({ payload, steps: 2 })
+
+    try {
+      const session = await createSession({ restClient })
+
+      await uploadAllSegments({ restClient, session })
+
+      for (const step of [1, 2]) {
+        const pending = await restClient.POST(`${sessionsPath}/${session.id}/storage`)
+
+        expect(pending.status).toBe(202)
+        expect(await pending.json()).toMatchObject({ pending: true, session: { id: session.id } })
+        expect(seenProgress).toHaveLength(step)
+      }
+
+      const stored = await restClient.POST(`${sessionsPath}/${session.id}/storage`)
+
+      expect(stored.status).toBe(200)
+      // Each call got the progress the previous one returned.
+      expect(seenProgress).toEqual([undefined, 1, 2])
+    } finally {
+      restore()
+    }
+  })
+
+  test('should save the document once an adapter that commits in steps is done', async ({
+    payload,
+    restClient,
+  }) => {
+    const { restore } = commitInSteps({ payload, steps: 1 })
+
+    try {
+      const session = await createSession({ restClient })
+
+      await uploadAllSegments({ restClient, session })
+
+      const body = JSON.stringify({ data: { title: 'In steps' } })
+      const pending = await restClient.POST(`${sessionsPath}/${session.id}/complete`, { body })
+
+      expect(pending.status).toBe(202)
+
+      const saved = await restClient.POST(`${sessionsPath}/${session.id}/complete`, { body })
+
+      expect(saved.status).toBe(200)
+      expect((await saved.json()).doc).toMatchObject({ title: 'In steps' })
+    } finally {
+      restore()
+    }
+  })
+
+  test('should finish a browser upload while an adapter commits in steps', async ({
+    payload,
+    restClient,
+  }) => {
+    const { restore } = commitInSteps({ payload, steps: 2 })
+
+    try {
+      const file = new File([fileBytes], 'steps.mp4', {
+        type: 'video/mp4',
+        lastModified: 1_700_000_000_000,
+      })
+
+      const uploadedFile = await withBrowserFetch({
+        onStoragePut: () => {},
+        restClient,
+        run: () =>
+          uploadWithSession({ apiRoute: '/api', collectionSlug: videosSlug, file, serverURL: '' }),
+      })
+
+      const response = await createWithFileReference({
+        file: uploadedFile,
+        restClient,
+        title: 'Browser in steps',
+      })
+
+      expect(response.status).toBe(201)
+    } finally {
+      restore()
+    }
+  })
+
   test('should not schedule a late staging cleanup for an adapter without one', async ({
     payload,
     restClient,
@@ -1602,5 +1687,40 @@ const addCleanupStaging = ({ payload }: { payload: Payload }) => {
     restore: () => {
       delete segmented.cleanupStaging
     },
+  }
+}
+
+/**
+ * Makes the S3 collection's `complete` return progress `steps` times before committing, as an
+ * adapter that copies parts within a time limit would. `seenProgress` records the step each call
+ * received from core.
+ */
+const commitInSteps = ({ payload, steps }: { payload: Payload; steps: number }) => {
+  const segmented = payload.collections[videosSlug]?.config.upload?.uploadInstructions?.segmented
+
+  if (!segmented) {
+    throw new Error(`${videosSlug} has no upload sessions.`)
+  }
+
+  const { complete } = segmented
+  const seenProgress: (number | undefined)[] = []
+
+  segmented.complete = (args) => {
+    const { step, ...providerState } = args.providerState as { step?: number }
+
+    seenProgress.push(step)
+
+    if ((step ?? 0) < steps) {
+      return Promise.resolve({ providerState: { ...providerState, step: (step ?? 0) + 1 } })
+    }
+
+    return complete({ ...args, providerState })
+  }
+
+  return {
+    restore: () => {
+      segmented.complete = complete
+    },
+    seenProgress,
   }
 }
