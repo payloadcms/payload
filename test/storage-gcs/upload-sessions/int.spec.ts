@@ -211,9 +211,8 @@ test.suite('@payloadcms/storage-gcs upload sessions', { config: './config.ts' },
     const { docs } = await restClient.GET(sessionsPath).then((res) => res.json())
     const interrupted = docs[0] as ClientUploadSession
     const { session: reconciled } = await getInstructions({ restClient, session: interrupted })
-    const missingCount = interrupted.transfer.segments.length - reconciled.completedSegments.length
 
-    expect(missingCount).toBeGreaterThan(0)
+    expect(reconciled.completedSegments).toEqual([1, 2])
 
     const resumedPuts: string[] = []
 
@@ -224,8 +223,8 @@ test.suite('@payloadcms/storage-gcs upload sessions', { config: './config.ts' },
         resumeUploadSession({ apiRoute: '/api', file, serverURL: '', session: interrupted }),
     })
 
-    // As many sends as missing segments, and the create below needs all of them stored.
-    expect(resumedPuts).toHaveLength(missingCount)
+    // Staged parts end in their zero-padded segment number.
+    expect(resumedPuts.map((url) => Number(new URL(url).pathname.slice(-5)))).toEqual([3])
 
     const response = await createWithFileReference({
       file: uploadedFile,
