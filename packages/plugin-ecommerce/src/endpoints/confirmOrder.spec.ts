@@ -19,11 +19,11 @@ type ConfirmArgs = Parameters<
 
 type State = {
   cart: Record<string, unknown>
-  untracked?: boolean
   inventoryUpdates: Array<{ collection: string; id: unknown; quantity: number }>
   order?: Record<string, unknown>
   reverseOrders?: Record<string, unknown>[]
   transaction: Record<string, unknown>
+  untrackedIDs?: unknown[]
 }
 
 const createHarness = ({
@@ -75,7 +75,7 @@ const createHarness = ({
     }
 
     if (collection === 'products' || collection === 'variants') {
-      return { id, inventory: state.untracked ? null : 10 }
+      return { id, inventory: state.untrackedIDs?.includes(id) ? null : 10 }
     }
 
     return null
@@ -357,14 +357,32 @@ describe('confirmOrderHandler', () => {
     expect(payloadUtilities.commitTransaction).toHaveBeenCalledWith(harness.req)
   })
 
-  it('should not decrement inventory for untracked products', async () => {
-    const harness = createHarness({ adapter: coreAdapter })
-    harness.state.untracked = true
+  it('should skip untracked items and still decrement later tracked items', async () => {
+    const harness = createHarness({
+      adapter: coreAdapter,
+      transaction: {
+        amount: 1000,
+        currency: 'USD',
+        id: 'txn-123',
+        items: [
+          { product: 'product-123', quantity: 1, variant: 'variant-untracked' },
+          { product: 'product-123', quantity: 2 },
+        ],
+        order: null,
+        status: 'pending',
+      },
+    })
+    harness.state.untrackedIDs = ['variant-untracked']
 
     const { response } = await runHandler(harness)
 
     expect(response.status).toBe(200)
-    expect(harness.state.inventoryUpdates).toHaveLength(0)
+    expect(harness.findByID).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'variants', id: 'variant-untracked' }),
+    )
+    expect(harness.state.inventoryUpdates).toEqual([
+      { collection: 'products', id: 'product-123', quantity: -2 },
+    ])
   })
 
   it('should reject an adapter response for a different transaction than it finalized', async () => {
