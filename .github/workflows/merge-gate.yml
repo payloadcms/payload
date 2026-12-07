@@ -177,8 +177,13 @@ jobs:
           github-token: ${{ steps.app-token.outputs.token }}
           retries: 3
           script: |
+            // TODO: set to false to start approving PRs, once shadow mode shows Codex doesn't approve
+            // public API changes
+            const IS_SHADOW_MODE = true
+
             const GATE_WORKFLOW_PATH = '.github/workflows/merge-gate.yml'
             const NEEDS_APPROVAL_MARKER = '<!-- merge-gate:needs-approval -->'
+            const SHADOW_MARKER = '<!-- merge-gate:shadow -->'
 
             const { owner, repo } = context.repo
             const pull_number = context.payload.pull_request.number
@@ -200,6 +205,11 @@ jobs:
             } catch (err) {
               await dismissBotApprovals('The public API check failed. Re-run merge-gate.')
               core.setFailed(`Public API check failed: ${err.message}`)
+              return
+            }
+
+            if (IS_SHADOW_MODE) {
+              await postShadowComment(verdict)
               return
             }
 
@@ -275,6 +285,28 @@ jobs:
               }
 
               return { needsApproval, reason: reason.slice(0, 1000) }
+            }
+
+            async function postShadowComment({ needsApproval, reason }) {
+              const outcome = needsApproval
+                ? 'would require a maintainer approval'
+                : 'would approve this PR'
+              const body = `${SHADOW_MARKER}\nShadow mode: merge-gate ${outcome}. ${reason}`
+
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: pull_number,
+              })
+              const existing = comments.find(
+                (comment) => comment.user?.login === botLogin && comment.body?.includes(SHADOW_MARKER),
+              )
+              if (existing) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body })
+              } else {
+                await github.rest.issues.createComment({ owner, repo, issue_number: pull_number, body })
+              }
+              core.info(`Shadow mode, ${outcome}: ${reason}`)
             }
 
             async function dismissBotApprovals(message) {
