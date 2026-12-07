@@ -77,6 +77,7 @@ describe('planUploadRebuild', () => {
       canApplyAtRequest: false,
       collectionSlug: 'media',
       hasCropOrResizeEdit: false,
+      hasFocalPointEdit: false,
       isDuplicating: false,
       isExternalSource: false,
       hasCropOrFocalPointEdit: false,

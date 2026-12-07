@@ -6,15 +6,30 @@ import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { ContractMedia } from './collections/ContractMedia/index.js'
 import { ConvertedVariantMedia } from './collections/ConvertedVariantMedia/index.js'
+import { HookVariantMedia } from './collections/HookVariantMedia/index.js'
+import { NoLocalStorageHookVariantMedia } from './collections/NoLocalStorageHookVariantMedia/index.js'
 import { OutsideFitMedia } from './collections/OutsideFitMedia/index.js'
 import { RequestVariantsMedia } from './collections/RequestVariantsMedia/index.js'
 import { ResizePreviewMedia } from './collections/ResizePreviewMedia/index.js'
 import { SeveralOwnersMedia } from './collections/SeveralOwnersMedia/index.js'
 import { TransformerMedia } from './collections/TransformerMedia/index.js'
 import { VariantMedia } from './collections/VariantMedia/index.js'
+import { VersionedHookVariantMedia } from './collections/VersionedHookVariantMedia/index.js'
 import { contractTransformers } from './contractFixtures.js'
 import {
+  blurTransformer,
+  framesTransformer,
+  posterTransformer,
+  recordingImageStage,
+  recordingVideoOnlyStage,
+  squarePosterTransformer,
+  stageAndHookOwnerTransformer,
+  svgStampStage,
+  svgThumbnailTransformer,
+} from './hookVariantFixtures.js'
+import {
   convertedVariantMediaSlug,
+  hookVariantMediaSlug,
   outsideFitMediaSlug,
   resizePreviewMediaSlug,
   severalOwnersMediaSlug,
@@ -48,6 +63,9 @@ export default buildConfigWithDefaults({
       RequestVariantsMedia,
       SeveralOwnersMedia,
       ContractMedia,
+      HookVariantMedia,
+      VersionedHookVariantMedia,
+      NoLocalStorageHookVariantMedia,
     ],
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
@@ -76,6 +94,26 @@ export default buildConfigWithDefaults({
             },
           },
         }),
+        sharpTransformer({
+          slug: 'sharp-hook-media',
+          collections: {
+            [hookVariantMediaSlug]: {
+              variants: [
+                { name: 'thumbnail', height: 100, width: 100 },
+                { name: 'card', height: 300, width: 300 },
+              ],
+            },
+          },
+        }),
+        posterTransformer,
+        squarePosterTransformer,
+        blurTransformer,
+        framesTransformer,
+        stageAndHookOwnerTransformer,
+        svgThumbnailTransformer,
+        svgStampStage,
+        recordingImageStage,
+        recordingVideoOnlyStage,
         requestVariantsTransformer,
         ...testTransformers,
         ...contractTransformers,
