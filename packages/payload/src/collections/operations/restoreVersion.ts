@@ -32,6 +32,7 @@ import {
 import { isolateRestoreRequest, runFileRestore } from '../../uploads/fileVersioning/restore.js'
 import {
   completeFileData,
+  coreFileFields,
   getExactFileDocument,
   getFileFieldNames,
   getFileLocales,
@@ -474,7 +475,7 @@ export const restoreVersionOperation = async <
     result._status = draftArg ? 'draft' : result._status
     const writeRestoredVersion = async (restored: JsonObject) => {
       if (collectionConfig.upload?.localized) {
-        for (const name of getFileFieldNames(collectionConfig)) {
+        for (const name of coreFileFields) {
           result[name] = restored[name] ?? null
         }
       } else if (collectionConfig.upload) {

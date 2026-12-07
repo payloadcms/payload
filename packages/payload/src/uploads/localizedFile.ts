@@ -5,7 +5,7 @@ import type { JsonObject, PayloadRequest, SelectType } from '../types/index.js'
 import { APIError } from '../errors/APIError.js'
 import { getSelectMode } from '../utilities/getSelectMode.js'
 
-const coreFileFields = [
+export const coreFileFields = [
   '_objectKey',
   '_stored',
   '_transforms',

@@ -56,6 +56,34 @@ async function temporaryStorage({ payload, slug }: { payload: Payload; slug: Col
 test.suite('Localized upload versions', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('persists custom file metadata processed by restore hooks', async ({ payload }) => {
+    const collection = 'localized-restore-media'
+    const doc = await payload.create({
+      collection,
+      data: { credit: 'Original' },
+      file: await imageFile({ name: 'metadata', red: 60 }),
+    })
+    const {
+      docs: [revision],
+    } = await payload.findVersions({ collection, where: { parent: { equals: doc.id } } })
+    const field = payload.collections[collection].config.flattenedFields.find(
+      (field) => field.name === 'credit',
+    )
+    if (field?.type !== 'text') {
+      throw new Error('Missing credit field')
+    }
+    const hooks = field.hooks
+    try {
+      field.hooks = { ...hooks, beforeChange: [({ value }) => String(value).toUpperCase()] }
+      await payload.restoreVersion({ collection, id: String(revision!.id), locale: 'en' })
+      expect((await payload.findByID({ collection, id: doc.id, locale: 'en' })).credit).toBe(
+        'ORIGINAL',
+      )
+    } finally {
+      field.hooks = hooks
+    }
+  })
+
   test('returns selected file metadata from a full restore', async ({ payload }) => {
     const doc = await payload.create({
       collection,
