@@ -111,8 +111,9 @@ function mapPayloadEmailToResendEmail(
     // Optional
     attachments: mapAttachments(message.attachments),
     headers: mapHeaders(message.headers),
-    html: message.html?.toString() || '',
-    text: message.text?.toString() || '',
+    // Omit what wasn't given: an empty `text` stops Resend from generating the plain-text version
+    html: message.html?.toString(),
+    text: message.text?.toString(),
   }
 }
 
@@ -178,6 +179,8 @@ function mapAttachments(
     if (attachment.path && !attachment.content) {
       const path = typeof attachment.path === 'string' ? attachment.path : attachment.path.href
       return {
+        content_id: attachment.cid,
+        content_type: attachment.contentType,
         filename: attachment.filename,
         path,
       }
@@ -186,6 +189,8 @@ function mapAttachments(
     if (typeof attachment.content === 'string') {
       return {
         content: attachment.content,
+        content_id: attachment.cid,
+        content_type: attachment.contentType,
         filename: attachment.filename,
       }
     }
@@ -193,6 +198,8 @@ function mapAttachments(
     if (attachment.content instanceof Buffer) {
       return {
         content: attachment.content,
+        content_id: attachment.cid,
+        content_type: attachment.contentType,
         filename: attachment.filename,
       }
     }
@@ -300,6 +307,10 @@ type ResendSendEmailOptions = {
 type Attachment = {
   /** Content of an attached file. */
   content?: Buffer | string
+  /** Content ID of an inline image, referenced in the HTML as `cid:<content_id>` */
+  content_id?: string
+  /** Content type of the attached file, derived from the filename when not set */
+  content_type?: string
   /** Name of attached file. */
   filename?: false | string | undefined
   /** Path where the attachment file is hosted */
