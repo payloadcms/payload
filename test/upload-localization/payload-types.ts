@@ -163,6 +163,7 @@ export interface Config {
     'localized-drafts': LocalizedDraft;
     'localized-prefix-media': LocalizedPrefixMedia;
     'localized-shared-index': LocalizedSharedIndex;
+    'localized-cloud-variants': LocalizedCloudVariant;
     'shared-media': SharedMedia;
     'payload-kv': PayloadKv;
     users: User;
@@ -181,6 +182,7 @@ export interface Config {
     'localized-drafts': LocalizedDraftsSelect<false> | LocalizedDraftsSelect<true>;
     'localized-prefix-media': LocalizedPrefixMediaSelect<false> | LocalizedPrefixMediaSelect<true>;
     'localized-shared-index': LocalizedSharedIndexSelect<false> | LocalizedSharedIndexSelect<true>;
+    'localized-cloud-variants': LocalizedCloudVariantsSelect<false> | LocalizedCloudVariantsSelect<true>;
     'shared-media': SharedMediaSelect<false> | SharedMediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
@@ -572,6 +574,61 @@ export interface LocalizedSharedIndex {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-cloud-variants".
+ */
+export interface LocalizedCloudVariant {
+  id: number;
+  caption?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+  variants?: {
+    card?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "shared-media".
  */
 export interface SharedMedia {
@@ -661,6 +718,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'localized-shared-index';
         value: number | LocalizedSharedIndex;
+      } | null)
+    | ({
+        relationTo: 'localized-cloud-variants';
+        value: number | LocalizedCloudVariant;
       } | null)
     | ({
         relationTo: 'shared-media';
@@ -1022,6 +1083,60 @@ export interface LocalizedSharedIndexSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-cloud-variants_select".
+ */
+export interface LocalizedCloudVariantsSelect<T extends boolean = true> {
+  caption?: T;
+  prefix?: T;
+  _objectKey?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+  variants?:
+    | T
+    | {
+        card?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "shared-media_select".
  */
 export interface SharedMediaSelect<T extends boolean = true> {
@@ -1186,6 +1301,7 @@ export interface CollectionQueryWidget {
       | 'localized-drafts'
       | 'localized-prefix-media'
       | 'localized-shared-index'
+      | 'localized-cloud-variants'
       | 'shared-media'
       | 'users';
     where?:
@@ -1218,6 +1334,7 @@ export interface ActivityWidget {
           | 'localized-drafts'
           | 'localized-prefix-media'
           | 'localized-shared-index'
+          | 'localized-cloud-variants'
           | 'shared-media'
           | 'users'
         )[]
@@ -1239,6 +1356,7 @@ export interface UploadDropzoneWidget {
           | 'localized-drafts'
           | 'localized-prefix-media'
           | 'localized-shared-index'
+          | 'localized-cloud-variants'
           | 'shared-media'
         )[]
       | null;

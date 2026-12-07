@@ -89,13 +89,21 @@ export default buildConfigWithDefaults({
       },
       {
         ...media,
+        slug: 'localized-cloud-variants',
+        upload: { localized: true, disableLocalStorage: true },
+      },
+      {
+        ...media,
         slug: 'shared-media',
         upload: { staticDir: path.resolve(dirname, 'shared-media') },
       },
     ],
     plugins: [
       cloudStoragePlugin({
-        collections: { 'localized-prefix-media': { adapter: versionedCloudAdapter } },
+        collections: {
+          'localized-prefix-media': { adapter: versionedCloudAdapter },
+          'localized-cloud-variants': { adapter: versionedCloudAdapter },
+        },
       }),
     ],
     localization: {
@@ -111,6 +119,7 @@ export default buildConfigWithDefaults({
       transformers: [
         sharpTransformer({
           collections: {
+            'localized-cloud-variants': { variants: [{ name: 'card', height: 32, width: 32 }] },
             'localized-media': { variants: [{ name: 'card', height: 32, width: 32 }] },
             'localized-restore-media': { variants: [{ name: 'card', height: 32, width: 32 }] },
             'localized-drafts': { variants: [{ name: 'card', height: 32, width: 32 }] },

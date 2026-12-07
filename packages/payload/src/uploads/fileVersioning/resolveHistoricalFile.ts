@@ -72,21 +72,22 @@ export const resolveHistoricalFile = async ({
             locale,
           })
           const matches = getUploadFileObjects({ doc: version }).some(
-            ({ value }) =>
-              value.filename === filename &&
-              (prefix === undefined || (value.prefix ?? '') === prefix),
+            ({ value }) => value.filename === filename,
           )
           if (matches) {
-            req = requestForFileLocale({ locale, req })
+            const localeReq = requestForFileLocale({ locale, req })
             historical = await resolveVersionFile({
               collection,
               filename,
               isOriginal,
               prefix,
-              req,
+              req: localeReq,
               row: { ...matched, version },
             })
-            break
+            if (historical) {
+              req = localeReq
+              break
+            }
           }
         }
       } else {

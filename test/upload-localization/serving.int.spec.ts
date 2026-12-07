@@ -9,6 +9,7 @@ import { expect, vi } from 'vitest'
 // eslint-disable-next-line payload/no-relative-monorepo-imports -- Exercise the server action used by the Admin drawer.
 import { copyDataFromLocale } from '../../packages/ui/src/utilities/copyDataFromLocale.js'
 import { test } from '../__helpers/int/vitest.js'
+import { versionedCloudFiles } from '../plugin-cloud-storage/versionedCloudStorage.js'
 import { isolateTestStorage } from './isolateTestStorage.js'
 
 const collection = 'localized-media'
@@ -17,6 +18,53 @@ const secondImage = path.resolve(import.meta.dirname, '../uploads/test-image.png
 
 test.suite('Localized upload file endpoints', { config: './config.ts' }, () => {
   isolateTestStorage()
+
+  test('serves a legacy cloud variant with the prefix inherited from its historical file', async ({
+    payload,
+    restClient,
+  }) => {
+    const collection = 'localized-cloud-variants'
+    const filename = 'legacy-main.png',
+      prefix = 'photos',
+      small = 'legacy-card.png'
+    const url = (name: string) => '/api/' + collection + '/file/' + name
+    const bytes = await readFile(image)
+    const data = {
+      prefix,
+      filename: { fr: filename },
+      filesize: { fr: bytes.length },
+      mimeType: { fr: 'image/png' },
+      url: { fr: url(filename) },
+      variants: {
+        fr: {
+          card: {
+            filename: small,
+            filesize: bytes.length,
+            mimeType: 'image/png',
+            height: 32,
+            width: 32,
+            url: url(small),
+          },
+        },
+      },
+    }
+    const doc = await payload.db.create({ collection, data })
+    const version = await payload.db.createVersion({
+      collectionSlug: collection,
+      parent: doc.id,
+      versionData: data,
+    })
+    versionedCloudFiles.set(prefix + '/' + small, bytes)
+    try {
+      const response = await restClient.GET(
+        '/' + collection + '/file/' + small + '?version=' + version.id + '&prefix=' + prefix,
+      )
+      expect(response.status).toBe(200)
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes)
+    } finally {
+      versionedCloudFiles.delete(prefix + '/' + small)
+    }
+  })
 
   test('serves the current public metadata after planning a stored variant', async ({
     payload,
