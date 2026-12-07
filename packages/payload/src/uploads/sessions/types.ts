@@ -81,6 +81,9 @@ export type SegmentedUploadCapability = {
    *
    * Only needed when a segment URL can still write after that cleanup, like signed URLs for staged
    * objects. A part sent to a completed or aborted multipart upload is refused, so S3 leaves this out.
+   *
+   * Core can call it again after a call that already removed everything, so it must succeed when
+   * there are no staged segments left.
    */
   cleanupStaging?: (args: {
     object: ReservedObject
