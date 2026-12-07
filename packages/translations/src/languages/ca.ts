@@ -648,6 +648,11 @@ export const caTranslations: DefaultTranslationsObject = {
     addFile: 'Afegir fitxer',
     addFiles: 'Afegir fitxers',
     bulkUpload: 'Carregar arxius massius',
+    bulkUploadFailed: "No s'han pogut carregar {{count}} {{label}}.",
+    bulkUploadPartiallySucceeded:
+      "S'han carregat {{count}} de {{total}} {{label}}. Corregiu la resta i torneu a desar.",
+    bulkUploadPosition: '{{current}} de {{total}}',
+    bulkUploadSucceeded: "S'han carregat {{count}} {{label}}.",
     cancelUpload: 'Cancel·la la càrrega',
     copyLinkToFile: "Copia l'enllaç al fitxer",
     copyURL: 'Copia l’URL',
@@ -683,6 +688,7 @@ export const caTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Enganxa des del porta-retalls',
     pasteURL: "Enganxa l'URL",
     previewSizes: 'Mides de la vista prèvia',
+    processingAndSavingFile: 'Processant i desant {{filename}}…',
     renameFile: 'Canviar el nom del fitxer',
     replaceFile: 'Reemplaça fitxer',
     resumingFile: 'Reprenent {{filename}}',
@@ -775,6 +781,8 @@ export const caTranslations: DefaultTranslationsObject = {
     draft: 'Borrador',
     draftHasPublishedVersion: 'Esborrany (té versió publicada)',
     draftSavedSuccessfully: 'Borrador desat amb èxit.',
+    duplicateScheduledEvent:
+      'Aquest esdeveniment ja està programat per a aquesta hora. Trieu una altra hora o suprimiu l’esdeveniment existent.',
     lastSavedAgo: 'Desat fa {{distance}}',
     modifiedOnly: 'Només modificat',
     moreVersions: 'Més versions...',

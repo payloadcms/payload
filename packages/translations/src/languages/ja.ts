@@ -643,6 +643,11 @@ export const jaTranslations: DefaultTranslationsObject = {
     addFile: 'ファイルを追加',
     addFiles: 'ファイルを追加する',
     bulkUpload: '一括アップロード',
+    bulkUploadFailed: '{{count}} 件の{{label}}をアップロードできませんでした。',
+    bulkUploadPartiallySucceeded:
+      '{{total}} 件中 {{count}} 件の{{label}}をアップロードしました。残りを修正して再度保存してください。',
+    bulkUploadPosition: '{{total}} 件中 {{current}} 件目',
+    bulkUploadSucceeded: '{{count}} 件の{{label}}をアップロードしました。',
     cancelUpload: 'アップロードをキャンセル',
     copyLinkToFile: 'ファイルへのリンクをコピー',
     copyURL: 'URLをコピー',
@@ -677,6 +682,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'クリップボードから貼り付け',
     pasteURL: 'URLを貼り付け',
     previewSizes: 'プレビューサイズ',
+    processingAndSavingFile: '{{filename}} を処理して保存中…',
     renameFile: 'ファイル名を変更',
     replaceFile: 'ファイルを差し替える',
     resumingFile: '{{filename}} を再開しています',
@@ -768,6 +774,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     draft: 'ドラフト',
     draftHasPublishedVersion: 'ドラフト（公開版が存在する）',
     draftSavedSuccessfully: '下書きは正常に保存されました。',
+    duplicateScheduledEvent:
+      'このイベントはすでにこの日時に予定されています。別の日時を選択するか、既存のイベントを削除してください。',
     lastSavedAgo: '{{distance}}前に保存されました',
     modifiedOnly: '変更済みのみ',
     moreVersions: 'さらに多くのバージョン...',

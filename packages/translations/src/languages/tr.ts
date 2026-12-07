@@ -650,6 +650,11 @@ export const trTranslations: DefaultTranslationsObject = {
     addFile: 'Dosya ekle',
     addFiles: 'Dosya Ekle',
     bulkUpload: 'Toplu Yükleme',
+    bulkUploadFailed: '{{count}} {{label}} yüklenemedi.',
+    bulkUploadPartiallySucceeded:
+      '{{total}} {{label}} içinden {{count}} tanesi yüklendi. Kalanları düzeltip yeniden kaydedin.',
+    bulkUploadPosition: '{{current}} / {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} yüklendi.',
     cancelUpload: 'Yüklemeyi iptal et',
     copyLinkToFile: 'Dosyanın bağlantısını kopyala',
     copyURL: 'URL’yi kopyala',
@@ -685,6 +690,7 @@ export const trTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Panodan yapıştır',
     pasteURL: 'URL yapıştır',
     previewSizes: 'Önizleme Boyutları',
+    processingAndSavingFile: '{{filename}} işleniyor ve kaydediliyor…',
     renameFile: 'Dosyayı yeniden adlandır',
     replaceFile: 'Dosyayı değiştir',
     resumingFile: '{{filename}} sürdürülüyor',
@@ -773,6 +779,8 @@ export const trTranslations: DefaultTranslationsObject = {
     draft: 'Taslak',
     draftHasPublishedVersion: 'Taslak (yayınlanmış versiyonu var)',
     draftSavedSuccessfully: 'Taslak başarıyla kaydedildi.',
+    duplicateScheduledEvent:
+      'Bu etkinlik zaten bu saat için planlanmış. Farklı bir saat seçin veya mevcut etkinliği silin.',
     lastSavedAgo: '{{distance}} önce kaydedildi',
     modifiedOnly: 'Yalnızca değiştirilmiş',
     moreVersions: 'Daha fazla versiyon...',

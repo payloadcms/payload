@@ -4406,6 +4406,207 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(current.title).toBe('current')
       })
 
+      test('should reject updates when the latest draft does not match access but the main document does', async ({
+        payload,
+      }) => {
+        await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { _status: 'published', title: 'unlocked' },
+          overrideAccess: true,
+        })
+        await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { title: 'locked draft' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        await expect(
+          payload.updateGlobal({
+            slug: restoreAccessGlobalSlug,
+            data: { title: 'updated' },
+            draft: true,
+            overrideAccess: false,
+            user,
+          }),
+        ).rejects.toThrow(Forbidden)
+
+        const current = await payload.findGlobal({
+          slug: restoreAccessGlobalSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+
+        expect(current.title).toBe('locked draft')
+      })
+
+      test('should publish when both the latest draft and main document match update access', async ({
+        payload,
+      }) => {
+        await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { _status: 'published', title: 'unlocked' },
+          overrideAccess: true,
+        })
+
+        await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { title: 'unlocked' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        const published = await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { _status: 'published', title: 'published with access' },
+          overrideAccess: false,
+          user,
+        })
+
+        expect(published.title).toBe('published with access')
+        expect(published._status).toBe('published')
+      })
+
+      test('should reject publishing an accessible draft when the main document fails update access', async ({
+        payload,
+      }) => {
+        await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { _status: 'published', title: 'locked main document' },
+          overrideAccess: true,
+        })
+
+        await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { title: 'unlocked' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        // Editing the accessible draft is allowed even though the main document is locked.
+        const draft = await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { title: 'unlocked' },
+          draft: true,
+          overrideAccess: false,
+          user,
+        })
+
+        expect(draft.title).toBe('unlocked')
+
+        const versionsBefore = await payload.findGlobalVersions({
+          slug: restoreAccessGlobalSlug,
+          overrideAccess: true,
+        })
+
+        await expect(
+          payload.updateGlobal({
+            slug: restoreAccessGlobalSlug,
+            data: { _status: 'published', title: 'published by restricted user' },
+            overrideAccess: false,
+            user,
+          }),
+        ).rejects.toThrow(Forbidden)
+
+        const mainDocument = await payload.findGlobal({
+          slug: restoreAccessGlobalSlug,
+          overrideAccess: true,
+        })
+        const latestDraft = await payload.findGlobal({
+          slug: restoreAccessGlobalSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+        const versionsAfter = await payload.findGlobalVersions({
+          slug: restoreAccessGlobalSlug,
+          overrideAccess: true,
+        })
+
+        expect(mainDocument.title).toBe('locked main document')
+        expect(mainDocument._status).toBe('published')
+        expect(latestDraft.title).toBe('unlocked')
+        expect(latestDraft._status).toBe('draft')
+        expect(versionsAfter.totalDocs).toBe(versionsBefore.totalDocs)
+      })
+
+      test('should reject an id-based access constraint without treating the id as a parent', async ({
+        payload,
+      }) => {
+        await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { _status: 'published', title: 'id access main document' },
+          overrideAccess: true,
+        })
+
+        const mainDocument = await payload.db.findGlobal({ slug: restoreAccessGlobalSlug })
+
+        expect(mainDocument.id).toBeDefined()
+
+        await payload.updateGlobal({
+          slug: restoreAccessGlobalSlug,
+          data: { title: 'unlocked' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        const { docs: versions } = await payload.findGlobalVersions({
+          slug: restoreAccessGlobalSlug,
+          limit: 1,
+          overrideAccess: true,
+          where: { latest: { equals: true } },
+        })
+
+        // Global drafts have no stable document ID. Neither the main document's ID
+        // nor the version row's ID may grant access to the draft.
+        const nonmatchingID =
+          typeof mainDocument.id === 'number' ? mainDocument.id + 1 : '000000000000000000000000'
+
+        for (const id of [mainDocument.id, versions[0]!.id, nonmatchingID]) {
+          await expect(
+            payload.updateGlobal({
+              slug: restoreAccessGlobalSlug,
+              context: {
+                restoreAccessGlobalID: id,
+                restoreAccessMode: 'idConstraint',
+              },
+              data: { title: 'id access updated' },
+              draft: true,
+              overrideAccess: false,
+              user,
+            }),
+          ).rejects.toThrow(Forbidden)
+        }
+      })
+
+      test('should allow a matching id constraint on a non-versioned global', async ({
+        payload,
+      }) => {
+        await payload.updateGlobal({
+          slug: restoreAccessNoVersionsGlobalSlug,
+          data: { title: 'locked' },
+          overrideAccess: true,
+        })
+
+        const mainDocument = await payload.db.findGlobal({
+          slug: restoreAccessNoVersionsGlobalSlug,
+        })
+
+        expect(mainDocument.id).toBeDefined()
+
+        const updated = await payload.updateGlobal({
+          slug: restoreAccessNoVersionsGlobalSlug,
+          context: {
+            restoreAccessGlobalID: mainDocument.id,
+            restoreAccessMode: 'idConstraint',
+          },
+          data: { title: 'updated by id' },
+          overrideAccess: false,
+          user,
+        })
+
+        expect(updated.title).toBe('updated by id')
+      })
+
       test('should reject non-versioned global updates outside the access constraint', async ({
         payload,
       }) => {
@@ -5913,6 +6114,236 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
           collectionSlugs: ['payload-jobs', draftCollectionSlug],
           payload,
         })
+      })
+
+      test.for(['collection', 'global'] as const)(
+        'should only load pending scheduled events for the requested %s',
+        async (target, { payload }) => {
+          const req = await createPayloadRequest({ payload, user })
+          const date = new Date(Date.now() + 60_000)
+          const args = {
+            type: 'publish' as const,
+            date,
+            ...(target === 'collection'
+              ? { doc: { relationTo: draftCollectionSlug, value: draftDoc.id } }
+              : { global: draftGlobalSlug }),
+            req,
+          }
+
+          await schedulePublishHandler(args)
+          await payload.jobs.queue({
+            overrideAccess: true,
+            task: 'schedulePublish',
+            waitUntil: date,
+            input: {
+              type: 'publish',
+              doc: { relationTo: draftCollectionSlug, value: 'unrelated' },
+            },
+          })
+          await payload.jobs.queue({
+            overrideAccess: true,
+            task: 'schedulePublish',
+            waitUntil: date,
+            input:
+              target === 'collection'
+                ? { type: 'publish', global: draftGlobalSlug }
+                : {
+                    type: 'publish',
+                    doc: { relationTo: draftCollectionSlug, value: String(draftDoc.id) },
+                  },
+          })
+          const find = vi.spyOn(payload.db, 'find')
+
+          try {
+            await expect(schedulePublishHandler(args)).resolves.toHaveProperty(
+              'error',
+              req.i18n.t('version:duplicateScheduledEvent'),
+            )
+            const index = find.mock.calls.findIndex(([args]) => args.collection === 'payload-jobs')
+            const result = await find.mock.results[index].value
+
+            expect(result.docs).toHaveLength(1)
+            expect(result.docs[0]).not.toHaveProperty('waitUntil', date.toISOString())
+          } finally {
+            find.mockRestore()
+          }
+        },
+      )
+
+      test('should return a translated error when scheduling fails', async ({ payload }) => {
+        const req = await createPayloadRequest({ payload, user })
+        const queue = vi
+          .spyOn(payload.jobs, 'queue')
+          .mockRejectedValueOnce(new Error('queue unavailable'))
+
+        try {
+          await expect(
+            schedulePublishHandler({
+              type: 'publish',
+              date: new Date(Date.now() + 60_000),
+              doc: { relationTo: draftCollectionSlug, value: draftDoc.id },
+              req,
+            }),
+          ).resolves.toHaveProperty('error', req.i18n.t('error:unspecific'))
+        } finally {
+          queue.mockRestore()
+        }
+      })
+
+      test.for(['collection', 'global'] as const)(
+        'should reject duplicate scheduled events for a %s',
+        async (target, { payload }) => {
+          const req = await createPayloadRequest({ payload, user })
+          const date = new Date(Date.now() + 60_000)
+          const args = {
+            type: 'publish' as const,
+            date,
+            ...(target === 'collection'
+              ? { doc: { relationTo: draftCollectionSlug, value: draftDoc.id } }
+              : { global: draftGlobalSlug }),
+            req,
+          }
+
+          await expect(schedulePublishHandler(args)).resolves.not.toHaveProperty('error')
+          const result = await schedulePublishHandler({
+            ...args,
+            ...(target === 'collection'
+              ? { doc: { relationTo: draftCollectionSlug, value: String(draftDoc.id) } }
+              : {}),
+            timezone: 'Europe/London',
+          })
+
+          expect(result).toHaveProperty('error', req.i18n.t('version:duplicateScheduledEvent'))
+          const jobs = await payload.find({
+            collection: 'payload-jobs',
+            overrideAccess: true,
+            where: { taskSlug: { equals: 'schedulePublish' } },
+          })
+
+          expect(jobs.totalDocs).toBe(1)
+        },
+      )
+
+      test.for(['time', 'action', 'locale', 'document', 'global'] as const)(
+        'should allow scheduled events with a different %s',
+        async (difference, { payload }) => {
+          const req = await createPayloadRequest({ payload, user })
+          const date = new Date(Date.now() + 60_000)
+          const args = {
+            type: 'publish' as const,
+            date,
+            doc: { relationTo: draftCollectionSlug, value: draftDoc.id },
+            req,
+          }
+          const otherDoc =
+            difference === 'document'
+              ? await payload.create({
+                  collection: draftCollectionSlug,
+                  data: { title: 'another scheduled document', description: 'another document' },
+                  overrideAccess: true,
+                })
+              : undefined
+
+          await expect(schedulePublishHandler(args)).resolves.not.toHaveProperty('error')
+          await expect(
+            schedulePublishHandler({
+              ...args,
+              ...(difference === 'time' ? { date: new Date(date.getTime() + 60_000) } : {}),
+              ...(difference === 'action' ? { type: 'unpublish' as const } : {}),
+              ...(difference === 'locale' ? { localeToPublish: 'en' } : {}),
+              ...(difference === 'document'
+                ? { doc: { relationTo: draftCollectionSlug, value: otherDoc!.id } }
+                : {}),
+              ...(difference === 'global' ? { doc: undefined, global: draftGlobalSlug } : {}),
+            }),
+          ).resolves.not.toHaveProperty('error')
+          const jobs = await payload.find({
+            collection: 'payload-jobs',
+            overrideAccess: true,
+            where: { taskSlug: { equals: 'schedulePublish' } },
+          })
+
+          expect(jobs.totalDocs).toBe(2)
+        },
+      )
+
+      test.for(['completed', 'failed'] as const)(
+        'should allow rescheduling after a previous event has %s',
+        async (state, { payload }) => {
+          const req = await createPayloadRequest({ payload, user })
+          const date = new Date(Date.now() + 60_000)
+          const args = {
+            type: 'publish' as const,
+            date,
+            doc: { relationTo: draftCollectionSlug, value: draftDoc.id },
+            req,
+          }
+
+          await schedulePublishHandler(args)
+          await payload.update({
+            collection: 'payload-jobs',
+            overrideAccess: true,
+            data:
+              state === 'completed'
+                ? { completedAt: new Date().toISOString() }
+                : { hasError: true },
+            where: { taskSlug: { equals: 'schedulePublish' } },
+          })
+          await expect(schedulePublishHandler(args)).resolves.not.toHaveProperty('error')
+          const jobs = await payload.find({
+            collection: 'payload-jobs',
+            overrideAccess: true,
+            where: { taskSlug: { equals: 'schedulePublish' } },
+          })
+
+          expect(jobs.totalDocs).toBe(2)
+        },
+      )
+
+      test('should recognize default publish and all-locales events as duplicates', async ({
+        payload,
+      }) => {
+        const req = await createPayloadRequest({ payload, user })
+        const date = new Date(Date.now() + 60_000)
+
+        await payload.db.create({
+          collection: 'payload-jobs',
+          data: {
+            taskSlug: 'schedulePublish',
+            waitUntil: date.toISOString(),
+            input: {
+              doc: { relationTo: draftCollectionSlug, value: String(draftDoc.id) },
+              locale: 'all',
+            },
+          },
+        })
+        const result = await schedulePublishHandler({
+          type: 'publish',
+          date,
+          doc: { relationTo: draftCollectionSlug, value: draftDoc.id },
+          req,
+        })
+
+        expect(result).toHaveProperty('error', req.i18n.t('version:duplicateScheduledEvent'))
+      })
+
+      test('should compare scheduled input values without SQL JSON query restrictions', async ({
+        payload,
+      }) => {
+        const req = await createPayloadRequest({ payload, user })
+        const args = {
+          type: 'publish' as const,
+          date: new Date(Date.now() + 60_000),
+          doc: { relationTo: draftCollectionSlug, value: draftDoc.id },
+          localeToPublish: 'café',
+          req,
+        }
+
+        await expect(schedulePublishHandler(args)).resolves.not.toHaveProperty('error')
+        await expect(schedulePublishHandler(args)).resolves.toHaveProperty(
+          'error',
+          req.i18n.t('version:duplicateScheduledEvent'),
+        )
       })
 
       test('should create using schedule-publish', async ({ payload }) => {

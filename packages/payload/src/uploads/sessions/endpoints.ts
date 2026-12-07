@@ -1,9 +1,16 @@
+import * as z from 'zod/mini'
+
 import type { Endpoint } from '../../config/types.js'
 import type { PayloadRequest } from '../../types/index.js'
-import type { CreateUploadSessionArgs } from './operations.js'
-import type { UploadSessionSaveOptions } from './types.js'
+import type { UploadEdits } from '../types.js'
 
 import { APIError } from '../../errors/index.js'
+import {
+  dataSchema,
+  draftSchema,
+  localeSchema,
+  publishAllLocalesSchema,
+} from '../../utilities/sharedInputSchemas.js'
 import {
   cancelUploadSession,
   clearUploadSessionIntent,
@@ -24,28 +31,13 @@ import {
 export const uploadSessionEndpoints: Endpoint[] = [
   {
     handler: async (req) => {
-      const body = parseCreateUploadSessionBody({ body: await readJSONBody({ req }) })
+      const body = await parseBody({
+        message: 'Invalid upload session request.',
+        req,
+        schema: createBodySchema,
+      })
 
-      if (!body) {
-        throw new APIError('Invalid upload session request.', 400)
-      }
-
-      return Response.json(
-        await createUploadSession({
-          collectionSlug: body.collectionSlug,
-          docPrefix: body.docPrefix,
-          file: {
-            filename: body.file.filename,
-            lastModified: body.file.lastModified,
-            mimeType: body.file.mimeType,
-            size: body.file.size,
-          },
-          operation: body.operation,
-          req,
-          targetID: body.targetID,
-        }),
-        { status: 201 },
-      )
+      return Response.json(await createUploadSession({ ...body, req }), { status: 201 })
     },
     method: 'post',
     path: '/',
@@ -75,23 +67,14 @@ export const uploadSessionEndpoints: Endpoint[] = [
   },
   {
     handler: async (req) => {
-      const body = parseDocumentDataBody({
-        body: await readJSONBody({ req }),
-        isDataRequired: true,
+      const body = await parseBody({
+        message: 'Invalid upload session intent request.',
+        req,
+        schema: intentBodySchema,
       })
 
-      if (!body?.data) {
-        throw new APIError('Invalid upload session intent request.', 400)
-      }
-
       return Response.json(
-        await setUploadSessionIntent({
-          id: getSessionID({ req }),
-          data: body.data,
-          draft: body.draft,
-          options: body.options,
-          req,
-        }),
+        await setUploadSessionIntent({ ...body, id: getSessionID({ req }), req }),
       )
     },
     // POST, not PUT: older generated Next.js route files do not export a PUT handler.
@@ -107,24 +90,14 @@ export const uploadSessionEndpoints: Endpoint[] = [
   {
     handler: async (req) => {
       // The body is optional: without `data` the stored intent is used.
-      const body = parseDocumentDataBody({
-        body: await readJSONBody({ isOptional: true, req }),
-        isDataRequired: false,
+      const body = await parseBody({
+        isOptional: true,
+        message: 'Invalid upload session completion request.',
+        req,
+        schema: completeBodySchema,
       })
 
-      if (!body) {
-        throw new APIError('Invalid upload session completion request.', 400)
-      }
-
-      return Response.json(
-        await completeUploadSession({
-          id: getSessionID({ req }),
-          data: body.data,
-          draft: body.draft,
-          options: body.options,
-          req,
-        }),
-      )
+      return Response.json(await completeUploadSession({ ...body, id: getSessionID({ req }), req }))
     },
     method: 'post',
     path: '/:id/complete',
@@ -171,116 +144,56 @@ const readJSONBody = async ({
   }
 }
 
-type CreateUploadSessionBody = Omit<CreateUploadSessionArgs, 'req'>
+const createBodySchema = z.object({
+  collectionSlug: z.string(),
+  docPrefix: z.optional(z.string()),
+  file: z.object({
+    filename: z.string(),
+    lastModified: z.optional(z.int()),
+    mimeType: z.string(),
+    size: z.int().check(z.positive()),
+  }),
+  operation: z.enum(['create', 'update']),
+  targetID: z.optional(z.string()),
+})
 
-/** Returns the validated create request body, or null when the shape is invalid. */
-const parseCreateUploadSessionBody = ({
-  body,
+/** Request options of the original save; see `UploadSessionSaveOptions`. */
+const saveOptionsSchema = z.object({
+  fallbackLocale: z.optional(z.string()),
+  locale: localeSchema,
+  publishAllLocales: publishAllLocalesSchema,
+  uploadEdits: z.optional(
+    z.custom<UploadEdits>(
+      (value) => typeof value === 'object' && value !== null && !Array.isArray(value),
+    ),
+  ),
+})
+
+const completeBodySchema = z.object({
+  data: z.optional(dataSchema),
+  draft: draftSchema,
+  options: z.optional(saveOptionsSchema),
+})
+
+const intentBodySchema = z.extend(completeBodySchema, { data: dataSchema })
+
+/** Reads the JSON body and validates it, answering 400 with `message` when the shape is invalid. */
+const parseBody = async <TSchema extends z.ZodMiniType>({
+  isOptional,
+  message,
+  req,
+  schema,
 }: {
-  body: unknown
-}): CreateUploadSessionBody | null => {
-  if (typeof body !== 'object' || body === null) {
-    return null
+  isOptional?: boolean
+  message: string
+  req: PayloadRequest
+  schema: TSchema
+}): Promise<z.output<TSchema>> => {
+  const result = z.safeParse(schema, await readJSONBody({ isOptional, req }))
+
+  if (!result.success) {
+    throw new APIError(message, 400)
   }
 
-  const { collectionSlug, docPrefix, file, operation, targetID } = body as Record<string, unknown>
-
-  if (
-    typeof collectionSlug !== 'string' ||
-    (operation !== 'create' && operation !== 'update') ||
-    (docPrefix !== undefined && typeof docPrefix !== 'string') ||
-    (targetID !== undefined && typeof targetID !== 'string') ||
-    typeof file !== 'object' ||
-    file === null
-  ) {
-    return null
-  }
-
-  const { filename, lastModified, mimeType, size } = file as Record<string, unknown>
-
-  if (
-    typeof filename !== 'string' ||
-    typeof mimeType !== 'string' ||
-    typeof size !== 'number' ||
-    !Number.isSafeInteger(size) ||
-    size <= 0 ||
-    (lastModified !== undefined &&
-      (typeof lastModified !== 'number' || !Number.isSafeInteger(lastModified)))
-  ) {
-    return null
-  }
-
-  return {
-    collectionSlug,
-    docPrefix,
-    file: { filename, lastModified, mimeType, size },
-    operation,
-    targetID,
-  }
-}
-
-/** Returns the validated document data body, or null when the shape is invalid. */
-const parseDocumentDataBody = ({
-  body,
-  isDataRequired,
-}: {
-  body: unknown
-  isDataRequired: boolean
-}): {
-  data?: Record<string, unknown>
-  draft?: boolean
-  options?: UploadSessionSaveOptions
-} | null => {
-  if (typeof body !== 'object' || body === null) {
-    return null
-  }
-
-  const { data, draft, options } = body as Record<string, unknown>
-  const isDataValid =
-    data === undefined
-      ? !isDataRequired
-      : typeof data === 'object' && data !== null && !Array.isArray(data)
-
-  if (!isDataValid || (draft !== undefined && typeof draft !== 'boolean')) {
-    return null
-  }
-
-  if (options === undefined) {
-    return { data: data as Record<string, unknown> | undefined, draft }
-  }
-
-  const parsedOptions = parseSaveOptions({ options })
-
-  return parsedOptions
-    ? { data: data as Record<string, unknown> | undefined, draft, options: parsedOptions }
-    : null
-}
-
-/** Returns the validated save options, or null when the shape is invalid. */
-const parseSaveOptions = ({ options }: { options: unknown }): null | UploadSessionSaveOptions => {
-  if (typeof options !== 'object' || options === null || Array.isArray(options)) {
-    return null
-  }
-
-  const { fallbackLocale, locale, publishAllLocales, uploadEdits } = options as Record<
-    string,
-    unknown
-  >
-
-  if (
-    (locale !== undefined && typeof locale !== 'string') ||
-    (fallbackLocale !== undefined && typeof fallbackLocale !== 'string') ||
-    (publishAllLocales !== undefined && typeof publishAllLocales !== 'boolean') ||
-    (uploadEdits !== undefined &&
-      (typeof uploadEdits !== 'object' || uploadEdits === null || Array.isArray(uploadEdits)))
-  ) {
-    return null
-  }
-
-  return {
-    fallbackLocale,
-    locale,
-    publishAllLocales,
-    uploadEdits: uploadEdits as UploadSessionSaveOptions['uploadEdits'],
-  }
+  return result.data
 }

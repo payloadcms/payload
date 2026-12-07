@@ -651,6 +651,11 @@ export const itTranslations: DefaultTranslationsObject = {
     addFile: 'Aggiungi file',
     addFiles: 'Aggiungi File',
     bulkUpload: 'Caricamento in Blocco',
+    bulkUploadFailed: 'Impossibile caricare {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Caricati {{count}} di {{total}} {{label}}. Correggi gli altri e salva di nuovo.',
+    bulkUploadPosition: '{{current}} di {{total}}',
+    bulkUploadSucceeded: 'Caricati {{count}} {{label}}.',
     cancelUpload: 'Annulla caricamento',
     copyLinkToFile: 'Copia link al file',
     copyURL: 'Copia URL',
@@ -686,6 +691,7 @@ export const itTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Incolla dagli appunti',
     pasteURL: 'Incolla URL',
     previewSizes: 'Anteprime Dimensioni',
+    processingAndSavingFile: 'Elaborazione e salvataggio di {{filename}}…',
     renameFile: 'Rinomina file',
     replaceFile: 'Sostituisci file',
     resumingFile: 'Ripresa di {{filename}}',
@@ -779,6 +785,8 @@ export const itTranslations: DefaultTranslationsObject = {
     draft: 'Bozza',
     draftHasPublishedVersion: 'Bozza (ha una versione pubblicata)',
     draftSavedSuccessfully: 'Bozza salvata con successo.',
+    duplicateScheduledEvent:
+      'Questo evento è già programmato per questo orario. Scegli un altro orario o elimina l’evento esistente.',
     lastSavedAgo: 'Salvato {{distance}} fa',
     modifiedOnly: 'Modificato solo',
     moreVersions: 'Altre versioni...',

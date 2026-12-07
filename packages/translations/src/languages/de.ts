@@ -659,6 +659,11 @@ export const deTranslations: DefaultTranslationsObject = {
     addFile: 'Datei hinzufügen',
     addFiles: 'Dateien hinzufügen',
     bulkUpload: 'Mehrere Dateien hochladen',
+    bulkUploadFailed: '{{count}} {{label}} konnten nicht hochgeladen werden.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} von {{total}} {{label}} hochgeladen. Korrigiere die übrigen und speichere erneut.',
+    bulkUploadPosition: '{{current}} von {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} hochgeladen.',
     cancelUpload: 'Upload abbrechen',
     copyLinkToFile: 'Link zum Datei kopieren',
     copyURL: 'URL kopieren',
@@ -694,6 +699,7 @@ export const deTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Aus der Zwischenablage einfügen',
     pasteURL: 'URL einfügen',
     previewSizes: 'Bildgrößen anzeigen',
+    processingAndSavingFile: '{{filename}} wird verarbeitet und gespeichert…',
     renameFile: 'Datei umbenennen',
     replaceFile: 'Datei ersetzen',
     resumingFile: '{{filename}} wird fortgesetzt',
@@ -787,6 +793,8 @@ export const deTranslations: DefaultTranslationsObject = {
     draft: 'Entwurf',
     draftHasPublishedVersion: 'Entwurf (hat veröffentlichte Version)',
     draftSavedSuccessfully: 'Entwurf erfolgreich gespeichert.',
+    duplicateScheduledEvent:
+      'Dieses Ereignis ist bereits für diesen Zeitpunkt geplant. Wählen Sie einen anderen Zeitpunkt oder löschen Sie das vorhandene Ereignis.',
     lastSavedAgo: 'Vor {{distance}} gespeichert',
     modifiedOnly: 'Nur modifiziert',
     moreVersions: 'Mehr Versionen...',

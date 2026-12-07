@@ -381,7 +381,7 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
         resumeUploadSession({
           apiRoute: '/api',
           file,
-          onProgress: ({ loaded }) => progress.push(loaded),
+          onProgress: ({ loadedBytes }) => progress.push(loadedBytes),
           serverURL: '',
           session: interrupted,
         }),
@@ -831,7 +831,7 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
             },
             providerState: { uploadId: `stuck-${i}` },
           },
-          transfer: { concurrency: 1, segments: [], strategy: 'segmented' },
+          transfer: { concurrency: 1, segments: [] },
           updatedAt: now,
         },
       })
@@ -1000,14 +1000,43 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
     expect(completion.status).toBe(400)
   })
 
-  test('should reject invalid save options', async ({ restClient }) => {
+  test('should reject malformed request bodies', async ({ restClient }) => {
     const session = await createSession({ restClient })
+    const validCreateBody = createBody({})
+    const cases = [
+      ...[
+        { ...validCreateBody, operation: 'delete' },
+        { ...validCreateBody, file: undefined },
+        { ...validCreateBody, file: { ...validCreateBody.file, size: 0 } },
+        { ...validCreateBody, file: { ...validCreateBody.file, lastModified: 1.5 } },
+      ].map((body) => ({ body, message: 'Invalid upload session request.', path: sessionsPath })),
+      ...[
+        {},
+        { data: [] },
+        { data: {}, draft: 'yes' },
+        { data: {}, options: { locale: 1 } },
+        { data: {}, options: { uploadEdits: [] } },
+      ].map((body) => ({
+        body,
+        message: 'Invalid upload session intent request.',
+        path: `${sessionsPath}/${session.id}/intent`,
+      })),
+      ...[[], { data: 'title' }, { draft: 'yes' }].map((body) => ({
+        body,
+        message: 'Invalid upload session completion request.',
+        path: `${sessionsPath}/${session.id}/complete`,
+      })),
+    ]
+    const results: { body: unknown; message?: string; status: number }[] = []
 
-    const response = await restClient.POST(`${sessionsPath}/${session.id}/intent`, {
-      body: JSON.stringify({ data: {}, options: { locale: 1 } }),
-    })
+    for (const { body, path } of cases) {
+      const response = await restClient.POST(path, { body: JSON.stringify(body) })
+      const { errors } = await response.json<{ errors: { message: string }[] }>()
 
-    expect(response.status).toBe(400)
+      results.push({ body, message: errors[0]?.message, status: response.status })
+    }
+
+    expect(results).toEqual(cases.map(({ body, message }) => ({ body, message, status: 400 })))
   })
 
   test('should complete a session whose object was kept as the original of a transformed file', async ({

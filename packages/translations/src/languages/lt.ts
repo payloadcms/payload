@@ -648,6 +648,11 @@ export const ltTranslations: DefaultTranslationsObject = {
     addFile: 'Pridėti failą',
     addFiles: 'Pridėti failus',
     bulkUpload: 'Masinis įkėlimas',
+    bulkUploadFailed: 'Nepavyko įkelti {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Įkelta {{count}} iš {{total}} {{label}}. Pataisykite likusius ir išsaugokite dar kartą.',
+    bulkUploadPosition: '{{current}} iš {{total}}',
+    bulkUploadSucceeded: 'Įkelta {{count}} {{label}}.',
     cancelUpload: 'Atšaukti įkėlimą',
     copyLinkToFile: 'Kopijuoti nuorodą į failą',
     copyURL: 'Kopijuoti URL',
@@ -683,6 +688,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Įklijuokite iš iškarpinės',
     pasteURL: 'Įklijuokite URL',
     previewSizes: 'Peržiūros dydžiai',
+    processingAndSavingFile: 'Apdorojamas ir išsaugomas {{filename}}…',
     renameFile: 'Pervadinti failą',
     replaceFile: 'Pakeisti failą',
     resumingFile: 'Tęsiamas {{filename}}',
@@ -775,6 +781,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     draft: 'Projektas',
     draftHasPublishedVersion: 'Juodraštis (turi publikuotą versiją)',
     draftSavedSuccessfully: 'Juosmuo sėkmingai išsaugotas.',
+    duplicateScheduledEvent:
+      'Šis įvykis jau suplanuotas šiam laikui. Pasirinkite kitą laiką arba ištrinkite esamą įvykį.',
     lastSavedAgo: 'Išsaugota prieš {{distance}}',
     modifiedOnly: 'Tik modifikuotas',
     moreVersions: 'Daugiau versijų...',

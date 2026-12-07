@@ -644,6 +644,11 @@ export const viTranslations: DefaultTranslationsObject = {
     addFile: 'Thêm tập tin',
     addFiles: 'Thêm tệp',
     bulkUpload: 'Tải lên số lượng lớn',
+    bulkUploadFailed: 'Không thể tải lên {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Đã tải lên {{count}}/{{total}} {{label}}. Hãy sửa các mục còn lại và lưu lại.',
+    bulkUploadPosition: '{{current}}/{{total}}',
+    bulkUploadSucceeded: 'Đã tải lên {{count}} {{label}}.',
     cancelUpload: 'Hủy tải lên',
     copyLinkToFile: 'Sao chép liên kết đến tệp',
     copyURL: 'Sao chép URL',
@@ -679,6 +684,7 @@ export const viTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Dán từ khay nhớ tạm',
     pasteURL: 'Dán URL',
     previewSizes: 'Kích cỡ xem trước',
+    processingAndSavingFile: 'Đang xử lý và lưu {{filename}}…',
     renameFile: 'Đổi tên tệp',
     replaceFile: 'Thay thế tệp',
     resumingFile: 'Đang tiếp tục {{filename}}',
@@ -767,6 +773,8 @@ export const viTranslations: DefaultTranslationsObject = {
     draft: 'Bản nháp',
     draftHasPublishedVersion: 'Bản nháp (có phiên bản đã xuất bản)',
     draftSavedSuccessfully: 'Bản nháp đã được lưu thành công.',
+    duplicateScheduledEvent:
+      'Sự kiện này đã được lên lịch vào thời điểm này. Hãy chọn thời điểm khác hoặc xóa sự kiện hiện có.',
     lastSavedAgo: 'Đã lưu {{distance}} trước',
     modifiedOnly: 'Chỉ được sửa đổi',
     moreVersions: 'Thêm phiên bản...',

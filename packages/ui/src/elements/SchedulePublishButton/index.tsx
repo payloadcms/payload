@@ -18,6 +18,7 @@ export const SchedulePublishButton: React.FC<{ disabled?: boolean }> = ({ disabl
     id,
     collectionSlug,
     globalSlug,
+    hasPublishedDoc,
     hasPublishPermission,
     hasScheduledPublish,
     setHasScheduledPublish,
@@ -80,7 +81,7 @@ export const SchedulePublishButton: React.FC<{ disabled?: boolean }> = ({ disabl
       </span>
       {isModalOpen(drawerSlug) && (
         <ScheduleDrawer
-          defaultType={!hasNewerVersions ? 'unpublish' : 'publish'}
+          defaultType={hasPublishedDoc && !hasNewerVersions ? 'unpublish' : 'publish'}
           onUpcomingChange={setHasScheduledPublish}
           schedulePublishConfig={
             scheduledPublishEnabled &&

@@ -641,6 +641,11 @@ export const isTranslations: DefaultTranslationsObject = {
     addFile: 'Bæta við skrá',
     addFiles: 'Bæta við skrám',
     bulkUpload: 'Magn upphal',
+    bulkUploadFailed: 'Mistókst að hlaða upp {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Hlóð upp {{count}} af {{total}} {{label}}. Lagaðu hin og vistaðu aftur.',
+    bulkUploadPosition: '{{current}} af {{total}}',
+    bulkUploadSucceeded: 'Hlóð upp {{count}} {{label}}.',
     cancelUpload: 'Hætta við upphleðslu',
     copyLinkToFile: 'Afrita hlekk á skrá',
     copyURL: 'Afrita URL',
@@ -676,6 +681,7 @@ export const isTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Líma af klippispjaldi',
     pasteURL: 'Líma vefslóð',
     previewSizes: 'Forskoðunarstærðir',
+    processingAndSavingFile: 'Vinn úr og vista {{filename}}…',
     renameFile: 'Endurnefna skrá',
     replaceFile: 'Skipta út skrá',
     resumingFile: 'Held áfram með {{filename}}',
@@ -765,6 +771,8 @@ export const isTranslations: DefaultTranslationsObject = {
     draft: 'Drög',
     draftHasPublishedVersion: 'Drög (hafa birt útgáfu)',
     draftSavedSuccessfully: 'Drög vistuð með góðum árangri.',
+    duplicateScheduledEvent:
+      'Þessi viðburður er þegar áætlaður á þessum tíma. Veldu annan tíma eða eyddu núverandi viðburði.',
     lastSavedAgo: 'Vistað {{distance}} síðan',
     modifiedOnly: 'Aðeins breytt',
     moreVersions: 'Fleiri útgáfur...',
