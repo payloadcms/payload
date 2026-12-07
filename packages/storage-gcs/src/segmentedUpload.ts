@@ -145,9 +145,10 @@ export const createSegmentedUpload = ({
         }),
       )
 
-      // Segments are signed offline, so check the bucket up front: a missing bucket or missing
-      // access would otherwise only surface after the browser started sending segments. Listing
-      // needs no bucket-level permission, unlike reading the bucket's metadata.
+      // Signing segment URLs never touches the bucket (it is local with a private key, or an IAM
+      // `signBlob` call with other credentials), so check the bucket up front: a missing bucket or
+      // missing access would otherwise only surface after the browser started sending segments.
+      // Listing needs no bucket-level permission, unlike reading the bucket's metadata.
       await withPermanentStorageErrors({
         getPermanentStatus: getClientErrorStatus,
         getReason: getErrorReason,
@@ -170,6 +171,8 @@ export const createSegmentedUpload = ({
       maximumSegmentSize: 5 * GiB,
       // Composing has no minimum source size.
       minimumSegmentSize: 1,
+      // One compose request takes 32 sources, so 32 MiB parts compose up to 1 GiB at once.
+      recommendedSegmentSize: 32 * MiB,
       segmentSizeGranularity: 1,
     },
 
@@ -253,9 +256,12 @@ const composeParts = async ({
       concurrency: REQUEST_CONCURRENCY,
       items: groups.map((group, index) => ({ group, index })),
       mapper: async ({ group, index }) => {
+        // Create-only, which is safe with names unique per attempt. The SDK also retries a compose
+        // only when it has a generation precondition.
         const [composed, response] = await bucket.combine(
           group,
           `${getPartsPrefix({ object })}composed-${attempt}-${round}-${index + 1}`,
+          { ifGenerationMatch: 0 },
         )
 
         // `combine` leaves the returned file's metadata unset. Pin the generation it wrote, so a
