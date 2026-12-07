@@ -2617,8 +2617,8 @@ describe('Versions', () => {
         collection: draftCollectionSlug,
         depth: 0,
         data: {
-          description: 'new description',
           title: 'new post',
+          description: 'new description',
         },
       })
 
@@ -2630,6 +2630,8 @@ describe('Versions', () => {
         draft: true,
         depth: 0,
         data: {
+          title: 'current draft post title',
+          description: 'draft description',
           blocksField: [
             {
               blockName: 'block1',
@@ -2637,8 +2639,6 @@ describe('Versions', () => {
               text: 'block text',
             },
           ],
-          description: 'draft description',
-          title: 'current draft post title',
         },
       })
 
@@ -3450,21 +3450,21 @@ describe('Versions', () => {
           blocks: [
             {
               blockType: 'SingleRelationshipBlock',
+              title: 'Single Block',
               relatedItem: {
                 relationTo: textCollectionSlug,
                 value: textDoc.id,
               },
-              title: 'Single Block',
             },
             {
               blockType: 'ManyRelationshipBlock',
+              title: 'Many Block',
               relatedItem: [
                 {
                   relationTo: textCollectionSlug,
                   value: textDoc.id,
                 },
               ],
-              title: 'Many Block',
             },
           ],
         },
@@ -3478,21 +3478,21 @@ describe('Versions', () => {
           blocks: [
             {
               blockType: 'ManyRelationshipBlock',
+              title: 'Many Block',
               relatedItem: [
                 {
                   relationTo: textCollectionSlug,
                   value: textDoc.id,
                 },
               ],
-              title: 'Many Block',
             },
             {
               blockType: 'SingleRelationshipBlock',
+              title: 'Single Block',
               relatedItem: {
                 relationTo: textCollectionSlug,
                 value: textDoc.id,
               },
-              title: 'Single Block',
             },
           ],
         },
