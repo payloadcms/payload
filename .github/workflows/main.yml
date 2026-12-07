@@ -399,7 +399,7 @@ jobs:
         run: pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} ${{ matrix.exclude }}
 
   # Scaffolds Next.js and TanStack Start apps and installs the packed Payload packages into them.
-  # It doesn't use the database, so it runs here once instead of on every `tests-int` database.
+  # Packing needs `build` output, which `tests-int` doesn't wait for, so it runs here instead.
   tests-create-payload-app:
     permissions:
       actions: read
