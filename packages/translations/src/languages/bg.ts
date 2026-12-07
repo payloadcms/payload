@@ -656,6 +656,8 @@ export const bgTranslations: DefaultTranslationsObject = {
     cropBottom: 'Долен манипулатор за изрязване',
     cropBottomLeft: 'Долен ляв манипулатор за изрязване',
     cropBottomRight: 'Долен десен манипулатор за изрязване',
+    cropLargerThanImage:
+      'Областта на изрязване е по-голяма от изображението. Областта на изрязване е {{cropWidth}} × {{cropHeight}} пиксела, а изображението е {{imageWidth}} × {{imageHeight}} пиксела.',
     cropLeft: 'Ляв манипулатор за изрязване',
     cropRight: 'Десен манипулатор за изрязване',
     cropToolDescription:
@@ -667,6 +669,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Дръпни и пусни файл',
     dragAndDropHere: 'или дръпни и пусни файла тук',
     editImage: 'Редактирай изображение',
+    file: 'Файл',
     fileName: 'Име на файла',
     fileSize: 'Големина на файла',
     filesToUpload: 'Файлове за качване',
@@ -695,6 +698,16 @@ export const bgTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Задай фокусна точка',
     sizes: 'Големини',
     sizesFor: 'Размери за {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Нито един конфигуриран преобразувател не прилага този ключ при качване. {{owners}} създава вариантите {{mimeType}} на "{{collection}}" при заявка, а оригиналният файл не се съхранява.',
+    transformKeyNeedsStoredOriginal_other:
+      'Нито един конфигуриран преобразувател не прилага този ключ при качване. {{owners}} създават вариантите {{mimeType}} на "{{collection}}" при заявка, а оригиналният файл не се съхранява.',
+    transformKeyNotAppliedAtRequest_one:
+      'Нито един конфигуриран преобразувател не прилага този ключ при качване. {{owners}} създава вариантите {{mimeType}} на "{{collection}}" при заявка, но не прилага този ключ по време на заявката.',
+    transformKeyNotAppliedAtRequest_other:
+      'Нито един конфигуриран преобразувател не прилага този ключ при качване. {{owners}} създават вариантите {{mimeType}} на "{{collection}}" при заявка, но не прилагат този ключ по време на заявката.',
+    transformKeySkippedByCompleteStage:
+      'Преобразувателят "{{completedTransformer}}" върна complete, затова преобразувателят "{{skippedTransformer}}", който прилага този ключ, не беше изпълнен.',
     uploadFileMismatch: 'Избраният файл не съвпада с прекъснатото качване.',
     uploadingFile: 'Качване на {{filename}}',
     uploadingFileProgress: 'Качване на {{filename}}: {{percent}}%',

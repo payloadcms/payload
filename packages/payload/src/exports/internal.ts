@@ -29,6 +29,7 @@ export { getFileFromUploadInstructions } from '../uploads/getFileFromUploadInstr
 export { isXmlMimeType } from '../uploads/getFileTypeIdentity.js'
 export { getRangeRequestInfo } from '../uploads/getRangeRequestInfo.js'
 export { getSafeFileName, incrementName } from '../uploads/getSafeFilename.js'
+export { getVariantOwners } from '../uploads/getVariantOwners.js'
 export { isOriginalFileRequest } from '../uploads/isOriginalFileRequest.js'
 export { isRequestTimeFile } from '../uploads/isRequestTimeFile.js'
 export { parseRangeHeader } from '../uploads/parseRangeHeader.js'
@@ -46,18 +47,13 @@ export {
   UPLOAD_STAGING_PREFIX,
   withPermanentStorageErrors,
 } from '../uploads/sessions/storageHelpers.js'
+export { createFileSource } from '../uploads/transformers/createFileSource.js'
 export {
+  getFileSourceFile,
   getUploadFilePath,
-  getUploadTransformerInternal,
   setUploadFilePath,
-  uploadTransformerInternal,
-} from '../uploads/transformers/uploadTransformerBridge.js'
-export type {
-  TransformerWithInternalBridge,
-  UploadTransformation,
-  UploadTransformerInternal,
-  UploadTransformTask,
-} from '../uploads/transformers/uploadTransformerBridge.js'
+} from '../uploads/transformers/uploadFilePath.js'
+export { canBuildAtRequest } from '../uploads/transformState/planUpload.js'
 export { uploadContentSecurityPolicy } from '../uploads/uploadContentSecurityPolicy.js'
 export {
   batchProcessing,

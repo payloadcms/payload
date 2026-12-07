@@ -652,6 +652,8 @@ export const csTranslations: DefaultTranslationsObject = {
     cropBottom: 'Dolní úchyt ořezu',
     cropBottomLeft: 'Levý dolní úchyt ořezu',
     cropBottomRight: 'Pravý dolní úchyt ořezu',
+    cropLargerThanImage:
+      'Oblast ořezu je větší než obrázek. Oblast ořezu má {{cropWidth}} × {{cropHeight}} pixelů a obrázek má {{imageWidth}} × {{imageHeight}} pixelů.',
     cropLeft: 'Levý úchyt ořezu',
     cropRight: 'Pravý úchyt ořezu',
     cropToolDescription:
@@ -663,6 +665,7 @@ export const csTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Přetáhněte soubor',
     dragAndDropHere: 'nebo sem přetáhněte soubor',
     editImage: 'Upravit obrázek',
+    file: 'Soubor',
     fileName: 'Název souboru',
     fileSize: 'Velikost souboru',
     filesToUpload: 'Soubory k nahrání',
@@ -691,6 +694,16 @@ export const csTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Nastavit středobod',
     sizes: 'Velikosti',
     sizesFor: 'Velikosti pro {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužívá. {{owners}} vytváří varianty {{mimeType}} kolekce "{{collection}}" na vyžádání a původní soubor se neukládá.',
+    transformKeyNeedsStoredOriginal_other:
+      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužívá. {{owners}} vytvářejí varianty {{mimeType}} kolekce "{{collection}}" na vyžádání a původní soubor se neukládá.',
+    transformKeyNotAppliedAtRequest_one:
+      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužívá. {{owners}} vytváří varianty {{mimeType}} kolekce "{{collection}}" na vyžádání, ale tento klíč v době požadavku nepoužívá.',
+    transformKeyNotAppliedAtRequest_other:
+      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužívá. {{owners}} vytvářejí varianty {{mimeType}} kolekce "{{collection}}" na vyžádání, ale tento klíč v době požadavku nepoužívají.',
+    transformKeySkippedByCompleteStage:
+      'Transformátor "{{completedTransformer}}" vrátil complete, takže transformátor "{{skippedTransformer}}", který tento klíč používá, nebyl spuštěn.',
     uploadFileMismatch: 'Vybraný soubor neodpovídá přerušenému nahrávání.',
     uploadingFile: 'Nahrávání {{filename}}',
     uploadingFileProgress: 'Nahrávání {{filename}}: {{percent}} %',
