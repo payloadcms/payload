@@ -2,7 +2,7 @@ import type { SanitizedCollectionConfig, TypeWithID } from '../collections/confi
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 
 import { NotFound } from '../errors/index.js'
-import { hasDraftsEnabled, hasVersionsEnabled } from '../utilities/getVersionsConfig.js'
+import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { appendVersionToQueryKey } from '../versions/drafts/appendVersionToQueryKey.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
@@ -29,6 +29,7 @@ export async function reparentHierarchyChildren({
     req: allLocalesReq,
   }
   const childWhere = { [parentFieldName]: { equals: removedDocumentID } }
+  const hasDrafts = hasDraftsEnabled(collection)
   const storedChildren = await req.payload.db.find<HierarchyDocument>({
     ...allLocalesQuery,
     joins: false,
@@ -36,15 +37,17 @@ export async function reparentHierarchyChildren({
     pagination: false,
     where: childWhere,
   })
-  const versionsWithRemovedParent = hasVersionsEnabled(collection)
+  const latestVersionsWithRemovedParent = hasDrafts
     ? await req.payload.db.findVersions<HierarchyDocument>({
         ...allLocalesQuery,
         limit: 0,
         pagination: false,
-        where: appendVersionToQueryKey(childWhere),
+        where: {
+          and: [appendVersionToQueryKey(childWhere), { latest: { equals: true } }],
+        },
       })
     : null
-  if (!storedChildren.docs.length && !versionsWithRemovedParent?.docs.length) {
+  if (!storedChildren.docs.length && !latestVersionsWithRemovedParent?.docs.length) {
     return
   }
 
@@ -56,7 +59,7 @@ export async function reparentHierarchyChildren({
   }
 
   const latestParentVersion =
-    hasDraftsEnabled(collection) && versionsWithRemovedParent?.docs.length
+    hasDrafts && latestVersionsWithRemovedParent?.docs.length
       ? await getLatestCollectionVersion<HierarchyDocument>({
           id: removedDocumentID,
           config: collection,
@@ -66,8 +69,8 @@ export async function reparentHierarchyChildren({
         })
       : undefined
 
-  // The parent relationship is structural. Repair stored and version snapshots before the
-  // removed parent disappears, without saving content or changing publication status.
+  // Repair the active parent links before the removed parent disappears without changing
+  // content, publication status, or historical versions.
   for (const child of storedChildren.docs) {
     await req.payload.db.updateOne({
       id: child.id,
@@ -82,7 +85,7 @@ export async function reparentHierarchyChildren({
     })
   }
 
-  for (const version of versionsWithRemovedParent?.docs ?? []) {
+  for (const version of latestVersionsWithRemovedParent?.docs ?? []) {
     const status = version.version._status
     const hasDraftStatus =
       status === 'draft' ||

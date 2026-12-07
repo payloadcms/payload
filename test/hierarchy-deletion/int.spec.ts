@@ -158,7 +158,7 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
     ).toBe(destination.id)
   })
 
-  test('should repair versions when a hierarchy collection does not use drafts', async ({
+  test('should reparent the stored child on trash without changing versions when drafts are disabled', async ({
     payload,
   }) => {
     const root = await payload.create({ collection: articlesSlug, data: { title: 'Root' } })
@@ -183,17 +183,16 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
         where: { parent: { equals: child.id } },
       })
     const versionsBefore = (await findChildVersions()).docs
+    expect(versionsBefore.length).toBeGreaterThan(1)
 
-    await payload.delete({ id: parent.id, collection: articlesSlug })
+    await payload.update({
+      id: parent.id,
+      collection: articlesSlug,
+      data: { deletedAt: new Date().toISOString() },
+    })
 
     const versionsAfter = (await findChildVersions()).docs
-    expect(versionsAfter).toHaveLength(versionsBefore.length)
-    for (const versionBefore of versionsBefore) {
-      expect(versionsAfter.find(({ id }) => id === versionBefore.id)).toEqual({
-        ...versionBefore,
-        version: { ...versionBefore.version, ancestor: root.id },
-      })
-    }
+    expect(versionsAfter).toEqual(versionsBefore)
     expect(
       (await payload.findByID({ id: child.id, collection: articlesSlug, depth: 0 })).ancestor,
     ).toBe(root.id)
@@ -612,18 +611,21 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
       })
       expect(versionsAfter).toHaveLength(versionsBefore.length)
       for (const versionBefore of versionsBefore) {
-        const status = versionBefore.version._status
-        const isDraft =
-          status === 'draft' ||
-          (status !== null && typeof status === 'object' && Object.values(status).includes('draft'))
-
-        expect(versionsAfter.find(({ id }) => id === versionBefore.id)).toEqual({
-          ...versionBefore,
-          version: {
-            ...versionBefore.version,
-            parent: isDraft ? draftRoot.id : root.id,
-          },
+        const versionAfter = versionsAfter.find(({ id }) => id === versionBefore.id)
+        expect(versionAfter).toMatchObject({
+          id: versionBefore.id,
+          updatedAt: versionBefore.updatedAt,
         })
+        expect(versionAfter?.latest).toBe(versionBefore.latest)
+        expect({ ...versionAfter?.version, parent: undefined }).toEqual({
+          ...versionBefore.version,
+          parent: undefined,
+        })
+        if (versionBefore.latest) {
+          expect(versionAfter?.version.parent).toBe(draftRoot.id)
+        } else if (operation === 'trash') {
+          expect(versionAfter?.version.parent).toBe(versionBefore.version.parent)
+        }
       }
       expect(
         (
