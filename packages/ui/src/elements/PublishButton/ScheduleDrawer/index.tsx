@@ -277,14 +277,14 @@ export const ScheduleDrawer: React.FC<Props> = ({ slug, schedulePublishConfig })
       slug={slug}
     >
       <Gutter className={`${baseClass}__scheduler`}>
-        <FieldLabel label={t('version:type')} required />
+        <FieldLabel label={t('version:scheduleAs')} required />
         <ul className={`${baseClass}__type`}>
           <li>
             <Radio
               id={`${slug}-type`}
               isSelected={type === 'publish'}
               onChange={() => setType('publish')}
-              option={{ label: t('version:publish'), value: 'publish' }}
+              option={{ label: t('version:published'), value: 'publish' }}
               path={`${slug}-type`}
               readOnly={processing}
             />
@@ -294,7 +294,7 @@ export const ScheduleDrawer: React.FC<Props> = ({ slug, schedulePublishConfig })
               id={`${slug}-type`}
               isSelected={type === 'unpublish'}
               onChange={() => setType('unpublish')}
-              option={{ label: t('version:unpublish'), value: 'unpublish' }}
+              option={{ label: t('version:draft'), value: 'unpublish' }}
               path={`${slug}-type`}
               readOnly={processing}
             />
