@@ -86,6 +86,7 @@ export type LexicalNodes_B58BE913 =
       | 'autosave-posts'
       | 'conditions'
       | 'draft-posts'
+      | 'stale-data-posts'
       | 'payload-kv'
       | 'users'
       | 'payload-locked-documents'
@@ -121,6 +122,7 @@ export interface Config {
     'autosave-posts': AutosavePost;
     conditions: Condition;
     'draft-posts': DraftPost;
+    'stale-data-posts': StaleDataPost;
     'payload-kv': PayloadKv;
     users: User;
     'payload-locked-documents': PayloadLockedDocument;
@@ -135,6 +137,7 @@ export interface Config {
     'autosave-posts': AutosavePostsSelect<false> | AutosavePostsSelect<true>;
     conditions: ConditionsSelect<false> | ConditionsSelect<true>;
     'draft-posts': DraftPostsSelect<false> | DraftPostsSelect<true>;
+    'stale-data-posts': StaleDataPostsSelect<false> | StaleDataPostsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -146,8 +149,12 @@ export interface Config {
     defaultIDType: string;
   };
   fallbackLocale: null;
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    'stale-data-global': StaleDataGlobal;
+  };
+  globalsSelect: {
+    'stale-data-global': StaleDataGlobalSelect<false> | StaleDataGlobalSelect<true>;
+  };
   locale: null;
   widgets: {
     welcome: WelcomeWidget;
@@ -449,6 +456,24 @@ export interface DraftPost {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stale-data-posts".
+ */
+export interface StaleDataPost {
+  id: string;
+  title?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -490,6 +515,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'draft-posts';
         value: string | DraftPost;
+      } | null)
+    | ({
+        relationTo: 'stale-data-posts';
+        value: string | StaleDataPost;
       } | null)
     | ({
         relationTo: 'users';
@@ -756,6 +785,17 @@ export interface DraftPostsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stale-data-posts_select".
+ */
+export interface StaleDataPostsSelect<T extends boolean = true> {
+  title?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -842,6 +882,36 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stale-data-global".
+ */
+export interface StaleDataGlobal {
+  id: string;
+  title?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stale-data-global_select".
+ */
+export interface StaleDataGlobalSelect<T extends boolean = true> {
+  title?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "welcome_widget".
  */
 export interface WelcomeWidget {
@@ -868,7 +938,13 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection:
-      'autosave-reorder-corruption' | 'posts' | 'autosave-posts' | 'conditions' | 'draft-posts' | 'users';
+      | 'autosave-reorder-corruption'
+      | 'posts'
+      | 'autosave-posts'
+      | 'conditions'
+      | 'draft-posts'
+      | 'stale-data-posts'
+      | 'users';
     where?:
       | {
           [k: string]: unknown;
@@ -891,7 +967,16 @@ export interface CollectionQueryWidget {
 export interface ActivityWidget {
   data?: {
     excludedCollections?:
-      ('autosave-reorder-corruption' | 'posts' | 'autosave-posts' | 'conditions' | 'draft-posts' | 'users')[] | null;
+      | (
+          | 'autosave-reorder-corruption'
+          | 'posts'
+          | 'autosave-posts'
+          | 'conditions'
+          | 'draft-posts'
+          | 'stale-data-posts'
+          | 'users'
+        )[]
+      | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

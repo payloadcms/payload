@@ -25,6 +25,7 @@ import { autosavePostsSlug } from './collections/Autosave/index.js'
 import { NonDirtyFieldUpdater } from './collections/Autosave/NonDirtyFieldUpdater.js'
 import { conditionsSlug } from './collections/Conditions/index.js'
 import { postsSlug } from './collections/Posts/index.js'
+import { staleDataGlobalSlug, staleDataPostsSlug } from './slugs.js'
 
 let user: User
 
@@ -1964,6 +1965,122 @@ test.suite('Form State', { config: './config.ts', resetBetweenTests: false }, ()
     expect(state.selectWithAsyncFilterOptions?.selectFilterOptions).toStrictEqual(['allowed'])
 
     await payload.delete({ id: postData.id, collection: postsSlug, overrideAccess: true })
+  })
+
+  test('should forward req to collection read access during stale data check', async ({
+    payload,
+  }) => {
+    const created = await payload.create({
+      collection: staleDataPostsSlug,
+      data: {
+        title: 'Initial',
+      },
+      overrideAccess: true,
+    })
+
+    const originalUpdatedAt = created.updatedAt
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    const updated = await payload.update({
+      id: created.id,
+      collection: staleDataPostsSlug,
+      data: {
+        title: 'Updated',
+      },
+      overrideAccess: true,
+    })
+
+    expect(updated.updatedAt).not.toBe(originalUpdatedAt)
+
+    const req = await createPayloadRequest({
+      payload,
+      req: {
+        headers: new Headers({
+          cookie: 'stale-check=allowed',
+        }),
+      },
+      user,
+    })
+
+    const { staleDataState } = await buildFormState({
+      id: created.id,
+      checkForStaleData: true,
+      collectionSlug: staleDataPostsSlug,
+      data: created,
+      docPermissions: undefined,
+      docPreferences: {
+        fields: {},
+      },
+      mockRSCs: true,
+      operation: 'update',
+      originalUpdatedAt,
+      renderAllFields: false,
+      req,
+      schemaPath: staleDataPostsSlug,
+    })
+
+    expect(staleDataState).toStrictEqual({
+      currentUpdatedAt: updated.updatedAt,
+      isStale: true,
+    })
+
+    await payload.delete({ id: created.id, collection: staleDataPostsSlug, overrideAccess: true })
+  })
+
+  test('should forward req to global read access during stale data check', async ({ payload }) => {
+    const initial = await payload.updateGlobal({
+      slug: staleDataGlobalSlug,
+      data: {
+        title: 'Initial',
+      },
+      overrideAccess: true,
+    })
+
+    const originalUpdatedAt = initial.updatedAt
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    const updated = await payload.updateGlobal({
+      slug: staleDataGlobalSlug,
+      data: {
+        title: 'Updated',
+      },
+      overrideAccess: true,
+    })
+
+    expect(updated.updatedAt).not.toBe(originalUpdatedAt)
+
+    const req = await createPayloadRequest({
+      payload,
+      req: {
+        headers: new Headers({
+          cookie: 'stale-check=allowed',
+        }),
+      },
+      user,
+    })
+
+    const { staleDataState } = await buildFormState({
+      checkForStaleData: true,
+      data: initial,
+      docPermissions: undefined,
+      docPreferences: {
+        fields: {},
+      },
+      globalSlug: staleDataGlobalSlug,
+      mockRSCs: true,
+      operation: 'update',
+      originalUpdatedAt,
+      renderAllFields: false,
+      req,
+      schemaPath: staleDataGlobalSlug,
+    })
+
+    expect(staleDataState).toStrictEqual({
+      currentUpdatedAt: updated.updatedAt,
+      isStale: true,
+    })
   })
 })
 
