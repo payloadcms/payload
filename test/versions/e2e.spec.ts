@@ -1970,7 +1970,7 @@ describe('Versions', () => {
 
       // drawer should open
       await expect(page.locator('.schedule-publish__drawer-header')).toBeVisible()
-      await expect(page.getByRole('radio', { name: 'Publish', exact: true })).toBeChecked()
+      await expect(page.getByRole('radio', { name: 'Published', exact: true })).toBeChecked()
       // nothing in scheduled
       await expect(page.locator('.drawer__content')).toContainText('No upcoming events scheduled.')
 
@@ -2000,7 +2000,7 @@ describe('Versions', () => {
       await page.locator('#schedule-publish').click()
 
       await expect(page.locator('.schedule-publish__drawer-header')).toBeVisible()
-      await expect(page.getByRole('radio', { name: 'Publish', exact: true })).toBeChecked()
+      await expect(page.getByRole('radio', { name: 'Published', exact: true })).toBeChecked()
     })
 
     test('schedule publish config is respected', async () => {
@@ -2617,8 +2617,8 @@ describe('Versions', () => {
         collection: draftCollectionSlug,
         depth: 0,
         data: {
-          title: 'new post',
           description: 'new description',
+          title: 'new post',
         },
       })
 
@@ -2630,8 +2630,6 @@ describe('Versions', () => {
         draft: true,
         depth: 0,
         data: {
-          title: 'current draft post title',
-          description: 'draft description',
           blocksField: [
             {
               blockName: 'block1',
@@ -2639,6 +2637,8 @@ describe('Versions', () => {
               text: 'block text',
             },
           ],
+          description: 'draft description',
+          title: 'current draft post title',
         },
       })
 
@@ -3450,21 +3450,21 @@ describe('Versions', () => {
           blocks: [
             {
               blockType: 'SingleRelationshipBlock',
-              title: 'Single Block',
               relatedItem: {
                 relationTo: textCollectionSlug,
                 value: textDoc.id,
               },
+              title: 'Single Block',
             },
             {
               blockType: 'ManyRelationshipBlock',
-              title: 'Many Block',
               relatedItem: [
                 {
                   relationTo: textCollectionSlug,
                   value: textDoc.id,
                 },
               ],
+              title: 'Many Block',
             },
           ],
         },
@@ -3478,21 +3478,21 @@ describe('Versions', () => {
           blocks: [
             {
               blockType: 'ManyRelationshipBlock',
-              title: 'Many Block',
               relatedItem: [
                 {
                   relationTo: textCollectionSlug,
                   value: textDoc.id,
                 },
               ],
+              title: 'Many Block',
             },
             {
               blockType: 'SingleRelationshipBlock',
-              title: 'Single Block',
               relatedItem: {
                 relationTo: textCollectionSlug,
                 value: textDoc.id,
               },
+              title: 'Single Block',
             },
           ],
         },

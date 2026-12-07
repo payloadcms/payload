@@ -630,6 +630,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Върни се до публикуваното',
     revertUnsuccessful: 'Връщане неуспешно. Не е намерена предишно публикувана версия.',
     saveDraft: 'Запази чернова',
+    scheduleAs: 'Насрочи като',
     scheduledSuccessfully: 'Успешно насрочено.',
     schedulePublish: 'Планирано публикуване',
     selectLocales: 'Избери локализации за показване',
