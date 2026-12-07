@@ -12,6 +12,12 @@ const pdf = path.resolve(import.meta.dirname, '../uploads/test-pdf.pdf')
 test.suite('Localized uploads', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('returns selected file metadata after deleting by ID', async ({ payload }) => {
+    const doc = await payload.create({ collection, data: {}, filePath: image })
+    const deleted = await payload.delete({ collection, id: doc.id, select: { mimeType: true } })
+    expect(deleted).toEqual({ id: doc.id, mimeType: 'image/png' })
+  })
+
   test('preserves other fields when excluding file or version properties', async ({ payload }) => {
     const doc = await payload.create({ collection, data: { caption: 'Keep me' }, filePath: image })
     const select = { url: false } as const
