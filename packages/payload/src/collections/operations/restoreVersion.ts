@@ -237,7 +237,7 @@ export const restoreVersionOperation = async <
         ...getFileLocales({ collection, doc: prevDocWithLocales }),
       ])
       const latestDraft =
-        draftArg && collection.versions.drafts
+        draftArg && collection.versions?.drafts
           ? (
               await payload.db.findVersions({
                 collection: collection.slug,

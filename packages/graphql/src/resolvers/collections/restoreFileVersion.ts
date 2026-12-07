@@ -1,5 +1,5 @@
 import type { GraphQLResolveInfo } from 'graphql'
-import type { Collection } from 'payload'
+import type { Collection, TypedLocale } from 'payload'
 
 import { restoreFileVersionOperation } from 'payload'
 
@@ -11,7 +11,7 @@ export const restoreFileVersionResolver =
   (collection: Collection) =>
   (
     _: unknown,
-    args: { id: number | string; locale: string },
+    args: { id: number | string; locale: TypedLocale },
     context: Context,
     info: GraphQLResolveInfo,
   ) =>

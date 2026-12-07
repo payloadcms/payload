@@ -49,7 +49,11 @@ test.suite('Localized upload file endpoints', { config: './config.ts' }, () => {
       },
     }
     const doc = await payload.db.create({ collection, data })
+    const now = new Date().toISOString()
     const version = await payload.db.createVersion({
+      autosave: false,
+      createdAt: now,
+      updatedAt: now,
       collectionSlug: collection,
       parent: doc.id,
       versionData: data,
@@ -57,7 +61,7 @@ test.suite('Localized upload file endpoints', { config: './config.ts' }, () => {
     versionedCloudFiles.set(prefix + '/' + small, bytes)
     try {
       const response = await restClient.GET(
-        '/' + collection + '/file/' + small + '?version=' + version.id + '&prefix=' + prefix,
+        `/${collection}/file/${small}?version=${version.id}&prefix=${prefix}`,
       )
       expect(response.status).toBe(200)
       expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes)
@@ -82,7 +86,9 @@ test.suite('Localized upload file endpoints', { config: './config.ts' }, () => {
     const transformers = payload.config.upload.transformers
     try {
       config.access.read = () => ({ id: { equals: doc.id } })
-      config.upload.handlers = [(_req, { doc }) => new Response(String(doc.caption))]
+      config.upload.handlers = [
+        (_req, { doc }) => new Response(String('caption' in doc ? doc.caption : '')),
+      ]
       let updated = false
       payload.config.upload.transformers = [
         {
@@ -95,7 +101,7 @@ test.suite('Localized upload file endpoints', { config: './config.ts' }, () => {
             }
             return false
           },
-          handleRequest: () => ({}),
+          handleRequest: () => Promise.resolve({ status: 'continue' }),
         },
       ]
       const response = await restClient.GET(`/${collection}/file/${doc.variants!.card!.filename!}`)

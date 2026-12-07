@@ -115,6 +115,7 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
     if (!row) {
       throw new NotFound(req.t)
     }
+    const parentID = row.parent
     const selected = await withLegacyCloudUploadFileData({
       collection,
       doc: getExactFileDocument({ collection, doc: row.version, locale }),
@@ -124,16 +125,16 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
     const fileData = (file: JsonObject) => completeFileData({ collection, file })
     const draft = hasDraftsEnabled(collection)
     const data = { ...fileData(selected), ...(draft && { _status: 'draft' }) }
-    const accessArgs = { id: row.parent, slug: collection.slug, data, req }
+    const accessArgs = { id: parentID, slug: collection.slug, data, req }
     const read = overrideAccess || (await executeAccess(accessArgs, collection.access.read))
     const update = overrideAccess || (await executeAccess(accessArgs, collection.access.update))
     const query = {
       collection: collection.slug,
       locale,
       req,
-      where: combineQueries(combineQueries({ id: { equals: row.parent } }, read), update),
+      where: combineQueries(combineQueries({ id: { equals: parentID } }, read), update),
     }
-    await reserveUploadDocument({ id: row.parent, collection, req })
+    await reserveUploadDocument({ id: parentID, collection, req })
     const parent = await db.findOne<JsonObject & TypeWithID>(query)
     if (!parent) {
       throw typeof read === 'object' || typeof update === 'object'
@@ -153,7 +154,7 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
         locale,
         pagination: false,
         req,
-        where: { and: [{ parent: { equals: row.parent } }, { latest: { equals: true } }] },
+        where: { and: [{ parent: { equals: parentID } }, { latest: { equals: true } }] },
       })
       if (latest) {
         if (typeof update === 'object' || typeof read === 'object') {
@@ -173,7 +174,7 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
             throw new Forbidden(req.t)
           }
         }
-        current = { ...latest.version, id: row.parent }
+        current = { ...latest.version, id: parentID }
       }
     }
     if (collection.trash && current.deletedAt) {
@@ -185,7 +186,7 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
         ({ name }) => fieldNames.has(name) || (draft && name === '_status'),
       )
       await assertFileFieldAccess({
-        id: row.parent,
+        id: parentID,
         collection,
         data,
         doc: currentFile,
@@ -195,7 +196,7 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
         siblingData: data,
       })
       await assertFileFieldAccess({
-        id: row.parent,
+        id: parentID,
         collection,
         data: selected,
         doc: selected,
@@ -224,7 +225,7 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
       select: resolveSelect({ config: collection.select, operation: 'restoreVersion', req }),
     })
     const result = await runScalarFileRestore({
-      id: row.parent,
+      id: parentID,
       collection,
       current: currentFile,
       destinationPrefix: currentFile.prefix ?? '',
@@ -232,7 +233,7 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
       selected,
       write: (file) =>
         updateDocument({
-          id: row.parent,
+          id: parentID,
           autosave: false,
           collectionConfig: collection,
           config,

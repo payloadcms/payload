@@ -52,7 +52,7 @@ test.suite('Localized filename allocation', { config: './config.ts' }, () => {
     const validate = field.validate
     const hooks = config.hooks.afterChange
     try {
-      field.validate = (value) => (value === 'invalid' ? 'Invalid caption' : true)
+      field.validate = (value: unknown) => (value === 'invalid' ? 'Invalid caption' : true)
       config.hooks.afterChange = [
         ...(hooks ?? []),
         async ({ doc, req }) => {

@@ -15,7 +15,7 @@ export function fileMutationRequest({
 }: {
   context: Context
   info: GraphQLResolveInfo
-  locale?: string
+  locale?: PayloadRequest['locale']
 }): PayloadRequest {
   const req = isolateObjectProperty(context.req, [
     'locale',

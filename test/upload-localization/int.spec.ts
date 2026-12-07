@@ -1,3 +1,5 @@
+import type { SelectType } from 'payload'
+
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, vi } from 'vitest'
@@ -147,7 +149,7 @@ test.suite('Localized uploads', { config: './config.ts' }, () => {
     const result = await payload.findByID({
       collection,
       id: doc.id,
-      data: doc,
+      data: { ...doc },
       draft: true,
       select: { caption: true, url: true, mimeType: true },
     })
@@ -169,7 +171,8 @@ test.suite('Localized uploads', { config: './config.ts' }, () => {
       expect.soft(result).toMatchObject({ caption: 'Keep me', filename: doc.filename })
       expect.soft(result).not.toHaveProperty('url')
     }
-    for (const versionSelect of [{ parent: false }, { version: { url: false } }] as const) {
+    const projections: SelectType[] = [{ parent: false }, { version: { url: false } }]
+    for (const versionSelect of projections) {
       const versions = await payload.findVersions({
         collection,
         overrideAccess: false,

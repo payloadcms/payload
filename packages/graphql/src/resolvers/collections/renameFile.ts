@@ -1,5 +1,5 @@
 import type { GraphQLResolveInfo } from 'graphql'
-import type { Collection } from 'payload'
+import type { Collection, TypedLocale } from 'payload'
 
 import { renameFileOperation } from 'payload'
 
@@ -11,7 +11,7 @@ export const renameFileResolver =
   (collection: Collection) =>
   async (
     _: unknown,
-    args: { draft?: boolean; filename: string; id: number | string; locale?: string },
+    args: { draft?: boolean; filename: string; id: number | string; locale?: TypedLocale },
     context: Context,
     info: GraphQLResolveInfo,
   ) => {
