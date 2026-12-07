@@ -356,7 +356,7 @@ jobs:
       actions: read
       contents: read
     runs-on: ubuntu-26.04
-    needs: [changes, build, int-matrix]
+    needs: [changes, build, int-matrix, probe-next-canary]
     if: needs.changes.outputs.needs_tests == 'true'
     name: int-${{ matrix.database }}${{ matrix.total-shards > 1 && format(' ({0}/{1})', matrix.shard, matrix.total-shards) || '' }}
     timeout-minutes: 45
@@ -396,37 +396,12 @@ jobs:
           MONGODB_URL: ${{ steps.db.outputs.MONGODB_URL }}
           MONGODB_ATLAS_URL: ${{ steps.db.outputs.MONGODB_ATLAS_URL }}
         # `matrix.exclude` skips files limited to other databases by `limitedFiles` in int.config.ts
-        run: pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} ${{ matrix.exclude }}
-
-  # Scaffolds Next.js and TanStack Start apps and installs the packed Payload packages into them.
-  # It doesn't use the database, so it runs here once instead of on every `tests-int` database.
-  tests-create-payload-app:
-    permissions:
-      actions: read
-      contents: read
-    runs-on: ubuntu-26.04
-    needs: [changes, build, probe-next-canary]
-    if: needs.changes.outputs.needs_tests == 'true'
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-
-      - name: Node setup
-        uses: ./.github/actions/setup
-        with:
-          restore-build: true
-
-      - name: create-payload-app Tests
-        env:
-          NODE_OPTIONS: ${{ env.NODE_HEAP_HIGH }}
-          # The int setup checks that the database is reachable. SQLite is a file, so no service is needed.
-          PAYLOAD_DATABASE: sqlite
         run: |
           if [ "${{ needs.probe-next-canary.outputs.healthy }}" = "false" ]; then
             echo "::warning::Next.js canary publish is incomplete on npm (next@${{ needs.probe-next-canary.outputs.next_version }}); skipping Canary tests for this run."
-            pnpm test:int test/create-payload-app -t '^(?!.*Canary).*$'
+            pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} ${{ matrix.exclude }} -t '^(?!.*Canary).*$'
           else
-            pnpm test:int test/create-payload-app
+            pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} ${{ matrix.exclude }}
           fi
 
   # Generate the E2E test matrix from TypeScript config
@@ -1094,7 +1069,6 @@ jobs:
         build-and-test-templates,
         tests-unit,
         tests-int,
-        tests-create-payload-app,
         e2e-prep,
         tests-e2e,
         tests-a11y,
