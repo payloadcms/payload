@@ -54,6 +54,8 @@ const runCLI = async ({ isJSON }: { isJSON: boolean }): Promise<boolean> => {
         write: (output) => process.stdout.write(output, () => resolve()),
       }),
     )
+    // The config may have passed work to `waitUntil` while it loaded
+    await waitForPendingWork()
     return true
   }
 
