@@ -1,42 +1,43 @@
-import type { JsonObject } from '../types/index.js'
+import type { JsonObject, Where } from '../types/index.js'
 import type { BranchMergeValidationCandidate } from './validation.js'
 
-/** One new map per preflight pass, shared by authorization and candidate preparation. */
-export type MergeValidationSources = Map<string, JsonObject>
+type SourceKey = Pick<BranchMergeValidationCandidate, 'changeID' | 'draft' | 'locale' | 'operation'>
+type AuthorizedSource = { source?: JsonObject; where?: Where }
 
-// Keep trusted target data out of the public replacement-validator candidate shape.
-const sourcesByCandidate = new WeakMap<BranchMergeValidationCandidate, JsonObject>()
+const maxCachedSources = 32
 
-export const getMergeValidationSourceKey = ({
-  changeID,
-  draft,
-  locale,
-  operation,
-}: Pick<BranchMergeValidationCandidate, 'changeID' | 'draft' | 'locale' | 'operation'>): string =>
-  JSON.stringify([changeID, operation, draft, locale ?? null])
+/** Access checks finish before content validation. Preserve access conditions on every reread. */
+export class MergeValidationSources {
+  private readonly entries = new Map<string, AuthorizedSource>()
+  private remainingDocuments: number
 
-export const attachMergeValidationSources = ({
-  candidates,
-  sources,
-}: {
-  candidates: BranchMergeValidationCandidate[]
-  sources?: MergeValidationSources
-}): BranchMergeValidationCandidate[] => {
-  if (sources) {
-    for (const candidate of candidates) {
-      const source = sources.get(getMergeValidationSourceKey(candidate))
-
-      if (source) {
-        sourcesByCandidate.set(candidate, source)
-      }
-    }
+  constructor({ cacheDocuments }: { cacheDocuments: boolean }) {
+    this.remainingDocuments = cacheDocuments ? maxCachedSources : 0
   }
 
-  return candidates
-}
+  private key({ changeID, draft, locale, operation }: SourceKey): string {
+    return JSON.stringify([changeID, operation, draft, locale ?? null])
+  }
 
-export const getMergeValidationSource = ({
-  candidate,
-}: {
-  candidate: BranchMergeValidationCandidate
-}): JsonObject | undefined => sourcesByCandidate.get(candidate)
+  read(candidate: BranchMergeValidationCandidate): AuthorizedSource | undefined {
+    if (!this.entries.size) {
+      return
+    }
+    const key = this.key(candidate)
+    const entry = this.entries.get(key)
+    if (entry?.source) {
+      // Only the built-in validator caches documents. It consumes each candidate once.
+      this.entries.delete(key)
+    }
+    return entry
+  }
+
+  remember({ key, source, where }: { key: SourceKey; source: JsonObject; where?: Where }): void {
+    if (this.remainingDocuments > 0) {
+      this.remainingDocuments--
+      this.entries.set(this.key(key), { source, where })
+    } else if (where) {
+      this.entries.set(this.key(key), { where })
+    }
+  }
+}

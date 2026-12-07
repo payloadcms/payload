@@ -5,7 +5,6 @@ import type { MergeValidationSources } from './mergeValidationSources.js'
 import { executeAccess } from '../auth/executeAccess.js'
 import { hasWhereAccessResult } from '../auth/types.js'
 import { getAccessOperationRequest } from '../utilities/getAccessOperationRequest.js'
-import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
 import { getLatestGlobalVersion } from '../versions/getLatestGlobalVersion.js'
@@ -21,7 +20,6 @@ import {
   readBranchGlobalWrite,
   resolveGlobalMergeWrites,
 } from './globalMergeWrites.js'
-import { getMergeValidationSourceKey } from './mergeValidationSources.js'
 import { readLocalizedBranchWrite } from './readLocalizedBranchWrite.js'
 import { isolateBranchState } from './resolveBranch.js'
 import { stripBranchMergeData, stripBranchMergeGlobalData } from './stripBranchMergeData.js'
@@ -259,18 +257,6 @@ export const runMergePreflight = async ({
         }
       }
 
-      if (operation !== 'delete') {
-        validationSources?.set(
-          getMergeValidationSourceKey({
-            changeID: resolved.change.id,
-            draft: item.write.draft,
-            locale: proposed.locale,
-            operation,
-          }),
-          currentDoc,
-        )
-      }
-
       if (
         proposed.data &&
         operation !== 'delete' &&
@@ -286,6 +272,19 @@ export const runMergePreflight = async ({
       ) {
         deny()
         break
+      }
+
+      if (operation !== 'delete' && operation !== 'create') {
+        validationSources?.remember({
+          key: {
+            changeID: resolved.change.id,
+            draft: item.write.draft,
+            locale: proposed.locale,
+            operation,
+          },
+          source: currentDoc,
+          where: hasWhereAccessResult(result) ? result : undefined,
+        })
       }
     }
   }
@@ -380,7 +379,7 @@ const getProposedWrites = async ({
 }
 
 const withLocale = ({ locale, req }: { locale: string; req: PayloadRequest }): PayloadRequest => {
-  const isolated = isolateObjectProperty(isolateBranchState({ req }), ['locale'])
+  const isolated = isolateBranchState({ req })
 
   isolated.locale = locale
 
@@ -451,14 +450,15 @@ export const runGlobalMergePreflight = async ({
           break
         }
 
+        const accessWhere = hasWhereAccessResult(result) ? result : undefined
         const previousData = previousDataByLocale.get(locale)
         let currentGlobal: Record<string, unknown>
 
         if (previousData) {
           currentGlobal = previousData
 
-          if (hasWhereAccessResult(result)) {
-            if (whereReferencesBranchMetadata(result)) {
+          if (accessWhere) {
+            if (whereReferencesBranchMetadata(accessWhere)) {
               hasAccess = false
               break
             }
@@ -469,7 +469,7 @@ export const runGlobalMergePreflight = async ({
               locale,
               req: localeReq,
               where: {
-                and: [result, { [branchField]: { equals: branch } }],
+                and: [accessWhere, { [branchField]: { equals: branch } }],
               },
             })
 
@@ -479,22 +479,22 @@ export const runGlobalMergePreflight = async ({
             }
           }
         } else {
-          const { global, globalExists } = await getLatestGlobalVersion({
+          const { global, globalExists, latestVersionExists } = await getLatestGlobalVersion({
             slug: globalSlug,
             config: globalConfig,
             locale,
             payload,
-            published: !write.draft,
             req: localeReq,
+            requirePublishedAccess: !write.draft,
             storageWhere: { [branchField]: { equals: MAIN_BRANCH } },
-            where: hasWhereAccessResult(result) ? result : undefined!,
+            where: accessWhere,
           })
 
           currentGlobal = (global as null | Record<string, unknown>) ?? {}
 
           if (
-            hasWhereAccessResult(result) &&
-            globalExists &&
+            accessWhere &&
+            (globalExists || latestVersionExists) &&
             Object.keys(currentGlobal).length === 0
           ) {
             hasAccess = false
@@ -516,17 +516,17 @@ export const runGlobalMergePreflight = async ({
           break
         }
 
-        // Always share current-main source, never a speculative preceding candidate.
         if (!previousData) {
-          validationSources?.set(
-            getMergeValidationSourceKey({
+          validationSources?.remember({
+            key: {
               changeID: change.id as number | string,
               draft: write.draft,
               locale,
               operation: 'update',
-            }),
-            currentGlobal,
-          )
+            },
+            source: currentGlobal,
+            where: accessWhere,
+          })
         }
 
         previousDataByLocale.set(locale, data)

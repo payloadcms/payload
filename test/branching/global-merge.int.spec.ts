@@ -1,7 +1,7 @@
 import type { Payload } from 'payload'
 
 import { createPayloadRequest } from 'payload'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 
@@ -264,8 +264,90 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
     })
 
     test.afterEach(async () => {
+      hookSpy.branchValidation = undefined
       hookSpy.homepageGlobalAccessWrites = undefined
+      hookSpy.mainMergeGlobalOriginalHeroTitles = undefined
       await cleanBranchState()
+    })
+
+    test('should use the latest main draft as the original document when validating a global publish', async () => {
+      await payload.updateGlobal({
+        slug: homepageGlobalSlug,
+        data: { heroTitle: 'newer main draft' },
+        draft: true,
+      })
+      await payload.updateGlobal({
+        slug: homepageGlobalSlug,
+        branch,
+        data: { _status: 'published', heroTitle: 'branch publish' },
+      })
+
+      for (const overrideAccess of [false, true]) {
+        hookSpy.mainMergeGlobalOriginalHeroTitles = []
+
+        const preview = await payload.branches.merge({ branch, dryRun: true, overrideAccess })
+
+        expect(preview.canMerge).toBe(true)
+        expect(hookSpy.mainMergeGlobalOriginalHeroTitles).toEqual([
+          'newer main draft',
+          'newer main draft',
+        ])
+      }
+    })
+
+    test('should check the latest main version against update access before running custom validation', async () => {
+      await payload.updateGlobal({
+        slug: homepageGlobalSlug,
+        data: { _status: 'published', heroTitle: 'unlocked global' },
+      })
+      await payload.updateGlobal({
+        slug: homepageGlobalSlug,
+        data: { heroTitle: 'unlocked global', localizedTitle: 'main draft' },
+        draft: true,
+      })
+      await payload.updateGlobal({
+        slug: homepageGlobalSlug,
+        branch,
+        data: { _status: 'published', heroTitle: 'requires unlocked global' },
+      })
+
+      const latest = await payload.findGlobalVersions({
+        slug: homepageGlobalSlug,
+        limit: 1,
+        where: { latest: { equals: true } },
+      })
+      const findGlobalVersions = vi.spyOn(payload.db, 'findGlobalVersions')
+      const versionAccessChecks: unknown[] = []
+
+      hookSpy.branchValidation = ({ candidates }) => {
+        if (candidates.length) {
+          versionAccessChecks.push(...findGlobalVersions.mock.calls.map(([args]) => args.where))
+        }
+        return { errors: [], valid: true }
+      }
+
+      try {
+        const preview = await payload.branches.merge({
+          branch,
+          dryRun: true,
+          overrideAccess: false,
+        })
+
+        expect(preview.canMerge).toBe(true)
+        expect(versionAccessChecks).toContainEqual({
+          and: [
+            {
+              and: [
+                { 'version.heroTitle': { equals: 'unlocked global' } },
+                { id: { equals: latest.docs[0]!.id } },
+              ],
+            },
+            { _branch: { equals: 'main' } },
+          ],
+        })
+      } finally {
+        findGlobalVersions.mockRestore()
+      }
     })
 
     test('should record and discard a draft-only global change', async () => {

@@ -4,11 +4,9 @@ import type { BranchMergeValidationCandidate, Payload, PayloadRequest } from 'pa
 import { createPayloadRequest, defaultBranchMergeValidation } from 'payload'
 import { expect, vi } from 'vitest'
 
-import type { MergeValidationSources } from '../../packages/payload/src/branching/mergeValidationSources.js'
-
-import { resolveEffectiveOperations } from '../../packages/payload/src/branching/effectiveOperations.js'
+import { MergeValidationSources } from '../../packages/payload/src/branching/mergeValidationSources.js'
 import { runMergePreflight } from '../../packages/payload/src/branching/preflight.js'
-import { prepareBranchMergeValidationCandidates } from '../../packages/payload/src/branching/validation.js'
+import { validatePendingMerge } from '../../packages/payload/src/branching/validation.js'
 import { test } from '../__helpers/int/vitest.js'
 import {
   nativeDraftValidationSlug,
@@ -16,7 +14,7 @@ import {
   nativeValidationGlobalSlug,
   nativeValidationSlug,
 } from './native-validation.config.js'
-import { branchChangesSlug, branchesSlug } from './shared.js'
+import { branchesSlug } from './shared.js'
 import { createTrustedPayload } from './trustedPayload.js'
 
 const branch = 'Native validation'
@@ -268,6 +266,27 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
     ).toBe(0)
   })
 
+  test('should validate in the candidate locale without evaluating unused request context', async ({
+    payload,
+  }) => {
+    const req = await createPayloadRequest({
+      context: {
+        recordNativeLifecycle: true,
+        get unused() {
+          throw new Error('Unused validation context was evaluated')
+        },
+      },
+      locale: 'en',
+      payload,
+    })
+
+    const result = await validate({ candidate: { locale: 'fr' }, payload, req })
+
+    expect(result.valid).toBe(true)
+    expect(nativeLifecycleEvents).toContainEqual(expect.objectContaining({ locale: 'fr' }))
+    expect(req.locale).toBe('en')
+  })
+
   test('should reject nested writes using the validation request', async ({ payload }) => {
     const req = await createPayloadRequest({ payload, context: { tryValidationWrite: true } })
 
@@ -321,6 +340,41 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
     expect((await validate({ candidate: {}, payload, req })).valid).toBe(true)
   })
 
+  test('should validate the first change before loading content for the next change', async ({
+    payload,
+  }) => {
+    const trusted = createTrustedPayload(payload)
+    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    const data = { ...validData, link: { type: 'custom' as const, url: 'https://example.com' } }
+    await trusted.create({ branch, collection: nativeValidationSlug, data })
+    const second = await trusted.create({ branch, collection: nativeValidationSlug, data })
+    const findOne = vi.spyOn(payload.db, 'findOne')
+    const hooks = payload.collections[nativeValidationSlug]!.config.hooks.beforeValidate
+    const readsBeforeValidation: boolean[] = []
+    const previousHooks = [...hooks]
+    hooks.push(({ operation }) => {
+      if (operation === 'validate') {
+        readsBeforeValidation.push(
+          findOne.mock.calls.some(
+            ([args]) =>
+              args.branch === branch &&
+              !Array.isArray(args.where?.id) &&
+              args.where?.id?.equals === second.id,
+          ),
+        )
+      }
+    })
+    try {
+      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      expect(preview.canMerge).toBe(true)
+      expect(readsBeforeValidation[0]).toBe(false)
+      expect(readsBeforeValidation).toContain(true)
+    } finally {
+      hooks.splice(0, hooks.length, ...previousHooks)
+      findOne.mockRestore()
+    }
+  })
+
   test('should reuse authorized target sources during prepared-candidate validation', async ({
     payload,
   }) => {
@@ -344,25 +398,28 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
     ] as never
     const req = await createPayloadRequest({ payload })
     const originalLocale = req.locale
-    const validationSources: MergeValidationSources = new Map()
+    const validationSources = new MergeValidationSources({ cacheDocuments: true })
     const blocked = await runMergePreflight({ payload, pending, req, validationSources })
-    const candidates = await prepareBranchMergeValidationCandidates({
-      payload,
-      pending,
-      pendingGlobals: [],
-      req,
-      validationSources,
-    })
     const findOne = vi.spyOn(payload.db, 'findOne')
 
     try {
-      const result = await defaultBranchMergeValidation({ branch, candidates, req, target: 'main' })
+      const result = await validatePendingMerge({
+        branch,
+        payload,
+        pending,
+        pendingGlobals: [],
+        req,
+        validationSources,
+      })
 
       expect(blocked).toEqual([])
       expect(req.locale).toBe(originalLocale)
       expect(result).toEqual({ valid: true, errors: [] })
-      expect(findOne).not.toHaveBeenCalled()
-      expect(candidates[0]).not.toHaveProperty('sourceData')
+      expect(
+        findOne.mock.calls.filter(
+          ([args]) => args.branch === false && args.collection === nativeValidationSlug,
+        ),
+      ).toHaveLength(0)
     } finally {
       findOne.mockRestore()
     }
@@ -409,26 +466,18 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
       payload,
       context: { recordNativeLifecycle: true, decorateOriginalTitle: true },
     })
-    const changes = await trusted.find({
-      collection: branchChangesSlug,
-      pagination: false,
-      where: { branch: { equals: branch } },
-    })
-    const pending = await resolveEffectiveOperations({
-      branch,
-      changes: changes.docs,
-      payload,
-      req,
-    })
-    const candidates = await prepareBranchMergeValidationCandidates({
-      payload,
-      pending,
-      pendingGlobals: [],
-      req,
-    })
-    const result = await defaultBranchMergeValidation({ branch, candidates, req, target: 'main' })
-
-    expect(result.valid).toBe(true)
+    const originalValidate = payload.config.branching.validate
+    payload.config.branching.validate = (args) =>
+      defaultBranchMergeValidation({
+        ...args,
+        candidates: args.candidates.map((candidate) => ({ ...candidate })),
+      })
+    try {
+      const result = await trusted.branches.merge({ branch, dryRun: true, req })
+      expect(result.canMerge).toBe(true)
+    } finally {
+      payload.config.branching.validate = originalValidate
+    }
     expect(nativeLifecycleEvents).toEqual([
       expect.objectContaining({
         operation: 'validate',
