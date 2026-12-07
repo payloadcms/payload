@@ -46,6 +46,12 @@ const MAXIMUM_BUFFERED_SEGMENT_BYTES = 64 * MiB
 /** Segment bytes this isolate holds in memory right now. */
 let bufferedSegmentBytes = 0
 
+/** How long a segment body may send nothing before the request is dropped and its memory freed. */
+const SEGMENT_IDLE_TIMEOUT_MS = 30_000
+
+/** The segment bytes one request has reserved from `bufferedSegmentBytes`. */
+type SegmentReservation = { bytes: number }
+
 type Args = {
   access?: UploadInstructionsAccess
   bucket: R2Bucket
@@ -243,33 +249,40 @@ export const uploadSessionSegment = async ({
 }): Promise<Response> => {
   const token = verifySegmentToken({ req, signedToken })
 
-  // A 503 makes the browser back off and send the segment again with fresh URLs.
-  if (bufferedSegmentBytes + token.size > MAXIMUM_BUFFERED_SEGMENT_BYTES) {
-    throw new APIError('Too many segments are uploading at once. Try again shortly.', 503)
-  }
+  // Refused early while the isolate is already full; the bytes are reserved once they arrive.
+  assertSegmentBudget({ size: token.size })
 
-  bufferedSegmentBytes += token.size
+  const reservation: SegmentReservation = { bytes: 0 }
 
   try {
-    await storeSegment({ bucket, req, token })
+    await storeSegment({ bucket, req, reservation, token })
   } finally {
-    bufferedSegmentBytes -= token.size
+    bufferedSegmentBytes -= reservation.bytes
   }
 
   return Response.json({ number: token.number })
+}
+
+/** A 503 makes the browser back off and send the segment again with fresh URLs. */
+const assertSegmentBudget = ({ size }: { size: number }): void => {
+  if (bufferedSegmentBytes + size > MAXIMUM_BUFFERED_SEGMENT_BYTES) {
+    throw new APIError('Too many segments are uploading at once. Try again shortly.', 503)
+  }
 }
 
 /** Uploads a segment's body as its part, then records the part's ETag on its marker. */
 const storeSegment = async ({
   bucket,
   req,
+  reservation,
   token,
 }: {
   bucket: R2Bucket
   req: PayloadRequest
+  reservation: SegmentReservation
   token: SegmentToken
 }): Promise<void> => {
-  const body = await readSegmentBody({ req, size: token.size })
+  const body = await readSegmentBody({ req, reservation, size: token.size })
 
   // A part sent again gets a new ETag. Removing the old marker first means a replacement whose
   // marker write fails leaves the part missing, so it is sent again, instead of recorded with an
@@ -302,13 +315,17 @@ const SEGMENT_SIZE_MISMATCH = 'Segment size does not match the upload plan.'
 
 /**
  * Reads a segment body of exactly `size` bytes. A longer body is refused as soon as it passes
- * `size`, so a request without `Content-Length` cannot fill the Worker's memory first.
+ * `size`, so a request without `Content-Length` cannot fill the Worker's memory first. Memory is
+ * reserved and allocated when the first bytes arrive, so a request whose body never starts holds
+ * none, and a body that sends nothing for `SEGMENT_IDLE_TIMEOUT_MS` is dropped.
  */
 const readSegmentBody = async ({
   req,
+  reservation,
   size,
 }: {
   req: PayloadRequest
+  reservation: SegmentReservation
   size: number
 }): Promise<Uint8Array> => {
   const declaredSize = req.headers.get('content-length')
@@ -317,34 +334,67 @@ const readSegmentBody = async ({
     throw new APIError(SEGMENT_SIZE_MISMATCH, 400)
   }
 
-  const body = new Uint8Array(size)
   const reader = (req as Request).body?.getReader()
+  let body: Uint8Array | undefined
   let received = 0
 
   if (reader) {
-    for (;;) {
-      const { done, value } = await reader.read()
+    try {
+      for (;;) {
+        const { done, value } = await readWithIdleTimeout({ reader })
 
-      if (done) {
-        break
+        if (done) {
+          break
+        }
+
+        if (received + value.byteLength > size) {
+          throw new APIError(SEGMENT_SIZE_MISMATCH, 400)
+        }
+
+        if (!body) {
+          assertSegmentBudget({ size })
+          bufferedSegmentBytes += size
+          reservation.bytes = size
+          body = new Uint8Array(size)
+        }
+
+        body.set(value, received)
+        received += value.byteLength
       }
+    } catch (err) {
+      await reader.cancel().catch(() => {})
 
-      if (received + value.byteLength > size) {
-        await reader.cancel()
-
-        throw new APIError(SEGMENT_SIZE_MISMATCH, 400)
-      }
-
-      body.set(value, received)
-      received += value.byteLength
+      throw err
     }
   }
 
-  if (received !== size) {
+  if (!body || received !== size) {
     throw new APIError(SEGMENT_SIZE_MISMATCH, 400)
   }
 
   return body
+}
+
+/** Reads the next chunk, or fails with a 408 when none arrives within `SEGMENT_IDLE_TIMEOUT_MS`. */
+const readWithIdleTimeout = async ({
+  reader,
+}: {
+  reader: ReadableStreamDefaultReader<Uint8Array>
+}): ReturnType<ReadableStreamDefaultReader<Uint8Array>['read']> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new APIError('The segment body stopped arriving.', 408)),
+      SEGMENT_IDLE_TIMEOUT_MS,
+    )
+  })
+
+  try {
+    return await Promise.race([reader.read(), timeout])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 const isR2Error = ({ code, err }: { code: number; err: unknown }): boolean =>
