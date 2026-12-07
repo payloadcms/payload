@@ -49,6 +49,13 @@ const Users: CollectionConfig = {
     },
   ],
   hooks: {
+    beforeValidate: [
+      ({ context, draft }) => {
+        if (Array.isArray(context.resetPasswordDraftCalls)) {
+          context.resetPasswordDraftCalls.push(draft)
+        }
+      },
+    ],
     me: [meHook],
     refresh: [refreshHook],
     afterLogin: [afterLoginHook],
