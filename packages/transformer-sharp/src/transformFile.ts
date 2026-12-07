@@ -159,8 +159,11 @@ async function transformCrop({
   }
 
   if (resizeOptions && !resizeOptions.withoutEnlargement) {
+    // Without an extract above, the file still has its EXIF orientation. On a turned file this
+    // does nothing.
     const sharpFile = await createSharpFromFile({ file: croppedFile, sharpDependency })
     const { data: resizedBuffer } = await sharpFile
+      .rotate()
       .resize({
         fit: resizeOptions.fit || 'cover',
         height: resizeOptions.height,
