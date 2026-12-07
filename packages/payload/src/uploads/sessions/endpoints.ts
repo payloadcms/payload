@@ -202,4 +202,4 @@ const parseBody = async <TSchema extends z.ZodMiniType>({
 
 /** A 202 while the provider is still committing the upload in steps, so the browser calls again. */
 const toCompletionResponse = (result: object): Response =>
-  Response.json(result, { status: 'pending' in result ? 202 : 200 })
+  Response.json(result, { status: 'committing' in result ? 202 : 200 })
