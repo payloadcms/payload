@@ -61,7 +61,7 @@ export const uploadSessionEndpoints: Endpoint[] = [
   },
   {
     handler: async (req) =>
-      Response.json(await completeUploadSessionStorage({ id: getSessionID({ req }), req })),
+      toCompletionResponse(await completeUploadSessionStorage({ id: getSessionID({ req }), req })),
     method: 'post',
     path: '/:id/storage',
   },
@@ -97,7 +97,9 @@ export const uploadSessionEndpoints: Endpoint[] = [
         schema: completeBodySchema,
       })
 
-      return Response.json(await completeUploadSession({ ...body, id: getSessionID({ req }), req }))
+      return toCompletionResponse(
+        await completeUploadSession({ ...body, id: getSessionID({ req }), req }),
+      )
     },
     method: 'post',
     path: '/:id/complete',
@@ -197,3 +199,7 @@ const parseBody = async <TSchema extends z.ZodMiniType>({
 
   return result.data
 }
+
+/** A 202 while the provider is still committing the upload in steps, so the browser calls again. */
+const toCompletionResponse = (result: object): Response =>
+  Response.json(result, { status: 'pending' in result ? 202 : 200 })

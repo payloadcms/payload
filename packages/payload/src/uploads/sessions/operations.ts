@@ -15,6 +15,7 @@ import type {
   UploadSessionDoc,
   UploadSessionError,
   UploadSessionOperation,
+  UploadSessionPendingResult,
   UploadSessionSaveOptions,
 } from './types.js'
 
@@ -302,7 +303,9 @@ export const completeUploadSessionStorage = async ({
 }: {
   id: string
   req: PayloadRequest
-}): Promise<{ file: UploadInstructions['file']; session: ClientUploadSession }> => {
+}): Promise<
+  { file: UploadInstructions['file']; session: ClientUploadSession } | UploadSessionPendingResult
+> => {
   let session = await findOwnedSession({ id, req })
 
   assertResumable({ session })
@@ -316,6 +319,10 @@ export const completeUploadSessionStorage = async ({
       session = await commitStorage({ req, session })
     } finally {
       session = await updateSession({ data: { finalizingUntil: null }, req, session })
+    }
+
+    if (!session.storageCompletedAt) {
+      return { pending: true, session: toClientSession({ session }) }
     }
   }
 
@@ -410,7 +417,9 @@ export const completeUploadSession = async ({
   id: string
   options?: UploadSessionSaveOptions
   req: PayloadRequest
-}): Promise<{ doc: Record<string, unknown>; session: ClientUploadSession }> => {
+}): Promise<
+  { doc: Record<string, unknown>; session: ClientUploadSession } | UploadSessionPendingResult
+> => {
   let session = await findOwnedSession({ id, req })
 
   const { data, draft, options } = dataArg
@@ -438,6 +447,10 @@ export const completeUploadSession = async ({
 
   try {
     session = await commitStorage({ req, session })
+
+    if (!session.storageCompletedAt) {
+      return { pending: true, session: toClientSession({ session }) }
+    }
 
     // A previous attempt may have created the document and crashed before recording it.
     const claimedDocument = await findDocumentByObjectKey({ req, session })
@@ -959,12 +972,23 @@ const commitStorage = async ({
     )
   }
 
-  const { size } = await segmented.complete({
+  const result = await segmented.complete({
     object,
     providerState,
     req,
     segments: reconciled,
   })
+
+  // The adapter needs another call to commit. Its progress is kept for that call.
+  if (!('size' in result)) {
+    return updateSession({
+      data: { storage: { ...session.storage, providerState: result.providerState } },
+      req,
+      session,
+    })
+  }
+
+  const { size } = result
 
   if (size !== session.file.size) {
     await updateSession({
