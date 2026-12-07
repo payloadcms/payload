@@ -570,46 +570,57 @@ test.suite('@payloadcms/storage-azure clientUploads', { config: './config.ts' },
       expect(await listClientUploadTempFiles()).toEqual(before)
     })
 
-    test('creates a document from a client-uploaded image via the real Azure handler', async ({
-      restClient,
-    }) => {
-      const file = readFileSync(path.resolve(dirname, '../../uploads/2mb.jpg'))
-      expect(file.length).toBe(2_215_474)
+    // Sharp has nothing to do for a saved focal point alone, so it declines, and the whole file is
+    // not downloaded.
+    test.for([
+      { name: 'no saved transforms', transforms: undefined },
+      { name: 'only a saved focal point', transforms: { focalPoint: { x: 20, y: 80 } } },
+    ])(
+      'creates a document from a client-uploaded image with $name via the real Azure handler, reading only its header',
+      async ({ transforms }, { restClient }) => {
+        const file = readFileSync(path.resolve(dirname, '../../uploads/2mb.jpg'))
+        expect(file.length).toBe(2_215_474)
 
-      const form = await stageAzureClientUpload({
-        collectionSlug: mediaHeaderOnlySlug,
-        file,
-        filename: 'header-only-tripwire.jpg',
-        mimeType: 'image/jpeg',
-        restClient,
-      })
+        const form = await stageAzureClientUpload({
+          collectionSlug: mediaHeaderOnlySlug,
+          file,
+          filename: 'header-only-tripwire.jpg',
+          mimeType: 'image/jpeg',
+          restClient,
+        })
 
-      const getPropertiesSpy = vi.spyOn(BlockBlobClient.prototype, 'getProperties')
-      const downloadSpy = vi.spyOn(BlockBlobClient.prototype, 'download')
+        if (transforms) {
+          form.append('_payload', JSON.stringify({ _transforms: transforms }))
+        }
 
-      try {
-        const createRes = await restClient.POST(`/${mediaHeaderOnlySlug}`, { body: form })
-        expect(createRes.status).toBe(201)
+        const getPropertiesSpy = vi.spyOn(BlockBlobClient.prototype, 'getProperties')
+        const downloadSpy = vi.spyOn(BlockBlobClient.prototype, 'download')
 
-        const { doc } = await createRes.json()
-        createdIds.push(doc.id)
+        try {
+          const createRes = await restClient.POST(`/${mediaHeaderOnlySlug}`, { body: form })
+          expect(createRes.status).toBe(201)
 
-        expect(doc.width).toBe(9000)
-        expect(doc.height).toBe(9000)
-        expect(doc.filesize).toBe(2_215_474)
-        expect(doc.mimeType).toBe('image/jpeg')
+          const { doc } = await createRes.json()
+          createdIds.push(doc.id)
 
-        expect(getPropertiesSpy).toHaveBeenCalledTimes(1)
-        expect(downloadSpy).toHaveBeenCalledTimes(1)
+          expect(doc.width).toBe(9000)
+          expect(doc.height).toBe(9000)
+          expect(doc.filesize).toBe(2_215_474)
+          expect(doc.mimeType).toBe('image/jpeg')
 
-        const [offset, count] = downloadSpy.mock.calls[0]!
-        expect(offset).toBe(0)
-        expect(count).toBe(1024 * 1024)
-      } finally {
-        getPropertiesSpy.mockRestore()
-        downloadSpy.mockRestore()
-      }
-    })
+          expect(doc).toMatchObject(transforms ? { _transforms: transforms } : {})
+          expect(getPropertiesSpy).toHaveBeenCalledTimes(1)
+          expect(downloadSpy).toHaveBeenCalledTimes(1)
+
+          const [offset, count] = downloadSpy.mock.calls[0]!
+          expect(offset).toBe(0)
+          expect(count).toBe(1024 * 1024)
+        } finally {
+          getPropertiesSpy.mockRestore()
+          downloadSpy.mockRestore()
+        }
+      },
+    )
 
     test('should fetch the whole client-uploaded image when Sharp applies a saved crop', async ({
       restClient,

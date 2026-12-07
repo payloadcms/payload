@@ -14,7 +14,6 @@ import { FileUploadError } from '../../errors/index.js'
 import { deepCopyObject } from '../../utilities/deepCopyObject.js'
 import { getRangeRequestInfo } from '../getRangeRequestInfo.js'
 import { generateFileData } from './index.js'
-import { uploadTransformerInternal } from '../transformers/uploadTransformerBridge.js'
 
 vi.mock('../../utilities/deepCopyObject.js', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../utilities/deepCopyObject.js')>()
@@ -774,12 +773,11 @@ describe('generateFileData - _transforms claims', () => {
   }
   // A client upload that arrived with only its header.
   const headerOnlyFile = { data: PNG_SIGNATURE, mimetype: 'image/png', name: 'photo.png' }
-  const stage = (canTransform: UploadTransformer['canTransform'], internal = {}) => ({
+  const stage = (canTransform: UploadTransformer['canTransform']) => ({
     slug: 'stage',
     canTransform,
     mimeTypes: ['image/*'],
     transformFile: vi.fn(),
-    ...internal,
   })
   const claim = (keys: string[]) => () => ({ canTransform: true, handledTransformKeys: keys })
   const fetchFullClientUpload = vi.fn()
@@ -832,22 +830,6 @@ describe('generateFileData - _transforms claims', () => {
     const { data } = await run({ data: { focalX: 20, focalY: 80 }, originalDoc: croppedDoc })
 
     expect(data).toMatchObject({ _transforms: { crop, focalPoint }, focalX: 20, focalY: 80 })
-  })
-
-  it('should not download a header-only client upload for a focal point alone', async () => {
-    const transformUpload = vi.fn()
-    const sharp = stage(claim(['crop', 'focalPoint']), {
-      [uploadTransformerInternal]: { transformUpload },
-    })
-
-    await run({
-      data: { _transforms: { focalPoint } },
-      file: headerOnlyFile,
-      transformers: [sharp],
-    })
-
-    expect(fetchFullClientUpload).not.toHaveBeenCalled()
-    expect(transformUpload).not.toHaveBeenCalled()
   })
 
   it('should log a canTransform error during rebuild planning and throw a FileUploadError', async () => {

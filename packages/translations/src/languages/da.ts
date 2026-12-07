@@ -655,6 +655,8 @@ export const daTranslations: DefaultTranslationsObject = {
     cropBottom: 'Nederste beskæringshåndtag',
     cropBottomLeft: 'Nederste venstre beskæringshåndtag',
     cropBottomRight: 'Nederste højre beskæringshåndtag',
+    cropLargerThanImage:
+      'Beskæringsområdet er større end billedet. Beskæringsområdet er {{cropWidth}} × {{cropHeight}} pixels, og billedet er {{imageWidth}} × {{imageHeight}} pixels.',
     cropLeft: 'Venstre beskæringshåndtag',
     cropRight: 'Højre beskæringshåndtag',
     cropToolDescription:
@@ -694,6 +696,16 @@ export const daTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Indstil fokuspunkt',
     sizes: 'Størrelse',
     sizesFor: 'Størrelse for {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} opretter {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, og den originale fil gemmes ikke.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} opretter {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, og den originale fil gemmes ikke.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} opretter {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, men anvender ikke denne nøgle på tidspunktet for forespørgslen.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} opretter {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, men anvender ikke denne nøgle på tidspunktet for forespørgslen.',
+    transformKeySkippedByCompleteStage:
+      'Transformeren "{{completedTransformer}}" returnerede complete, så transformeren "{{skippedTransformer}}", som anvender denne nøgle, blev ikke kørt.',
     uploadFileMismatch: 'Den valgte fil matcher ikke den afbrudte upload.',
     uploadingFile: 'Uploader {{filename}}',
     uploadingFileProgress: 'Uploader {{filename}}: {{percent}}%',

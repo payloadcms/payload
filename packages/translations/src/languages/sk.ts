@@ -652,6 +652,8 @@ export const skTranslations: DefaultTranslationsObject = {
     cropBottom: 'Dolná rukoväť orezania',
     cropBottomLeft: 'Ľavá dolná rukoväť orezania',
     cropBottomRight: 'Pravá dolná rukoväť orezania',
+    cropLargerThanImage:
+      'Oblasť orezania je väčšia ako obrázok. Oblasť orezania má {{cropWidth}} × {{cropHeight}} pixelov a obrázok má {{imageWidth}} × {{imageHeight}} pixelov.',
     cropLeft: 'Ľavá rukoväť orezania',
     cropRight: 'Pravá rukoväť orezania',
     cropToolDescription:
@@ -691,6 +693,16 @@ export const skTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Nastaviť stredobod',
     sizes: 'Veľkosti',
     sizesFor: 'Veľkosti pre {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužíva. {{owners}} vytvára varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie a pôvodný súbor sa neukladá.',
+    transformKeyNeedsStoredOriginal_other:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužíva. {{owners}} vytvárajú varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie a pôvodný súbor sa neukladá.',
+    transformKeyNotAppliedAtRequest_one:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužíva. {{owners}} vytvára varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie, ale tento kľúč v čase požiadavky nepoužíva.',
+    transformKeyNotAppliedAtRequest_other:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužíva. {{owners}} vytvárajú varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie, ale tento kľúč v čase požiadavky nepoužívajú.',
+    transformKeySkippedByCompleteStage:
+      'Transformátor "{{completedTransformer}}" vrátil complete, takže transformátor "{{skippedTransformer}}", ktorý tento kľúč používa, nebol spustený.',
     uploadFileMismatch: 'Vybraný súbor nezodpovedá prerušenému nahrávaniu.',
     uploadingFile: 'Nahráva sa {{filename}}',
     uploadingFileProgress: 'Nahráva sa {{filename}}: {{percent}} %',

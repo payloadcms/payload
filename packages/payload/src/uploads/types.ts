@@ -124,7 +124,8 @@ export type UploadVariantRegistration = {
    * - A change to one of them rebuilds the file, also for `focalPoint` or a custom key, which do
    *   not change the main file.
    * - When an update with no new file rebuilds the file and none of these keys changed, the
-   *   stored variant is kept, and its hook is not called.
+   *   stored variant is kept, and its hook is not called. A change to a key that a later stage
+   *   claims when it runs on the variant makes the variant again.
    *
    * This is not a claim: another transformer can use or claim the same key, and a key that
    * changes the file still needs a stage that applies it.

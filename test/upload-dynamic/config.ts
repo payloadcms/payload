@@ -14,8 +14,8 @@ import { publicCloudMediaSlug, versionedCloudMediaSlug } from './shared.js'
 import {
   declinedArchiveTransformer,
   requestCropTransformer,
-  uploadBridgeTransformer,
   uploadCropTransformer,
+  uploadStageTransformer,
 } from './transformers.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -56,7 +56,7 @@ export default buildConfigWithDefaults({
     upload: {
       transformers: [
         uploadCropTransformer,
-        uploadBridgeTransformer,
+        uploadStageTransformer,
         requestCropTransformer,
         declinedArchiveTransformer,
       ],

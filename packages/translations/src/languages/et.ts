@@ -651,6 +651,8 @@ export const etTranslations: DefaultTranslationsObject = {
     cropBottom: 'Alumine kärpimispide',
     cropBottomLeft: 'Alumine vasak kärpimispide',
     cropBottomRight: 'Alumine parem kärpimispide',
+    cropLargerThanImage:
+      'Kärpeala on pildist suurem. Kärpeala on {{cropWidth}} × {{cropHeight}} pikslit ja pilt on {{imageWidth}} × {{imageHeight}} pikslit.',
     cropLeft: 'Vasak kärpimispide',
     cropRight: 'Parem kärpimispide',
     cropToolDescription:
@@ -689,6 +691,16 @@ export const etTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Määra fookuspunkt',
     sizes: 'Suurused',
     sizesFor: 'Suurused {{label}} jaoks',
+    transformKeyNeedsStoredOriginal_one:
+      'Ükski seadistatud muundur ei rakenda seda võtit üleslaadimisel. {{owners}} loob kogu "{{collection}}" {{mimeType}}-variandid päringu korral ja algset faili ei salvestata.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ükski seadistatud muundur ei rakenda seda võtit üleslaadimisel. {{owners}} loovad kogu "{{collection}}" {{mimeType}}-variandid päringu korral ja algset faili ei salvestata.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ükski seadistatud muundur ei rakenda seda võtit üleslaadimisel. {{owners}} loob kogu "{{collection}}" {{mimeType}}-variandid päringu korral, kuid ei rakenda seda võtit päringu ajal.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ükski seadistatud muundur ei rakenda seda võtit üleslaadimisel. {{owners}} loovad kogu "{{collection}}" {{mimeType}}-variandid päringu korral, kuid ei rakenda seda võtit päringu ajal.',
+    transformKeySkippedByCompleteStage:
+      'Muundur "{{completedTransformer}}" tagastas complete, seega muundurit "{{skippedTransformer}}", mis seda võtit rakendab, ei käivitatud.',
     uploadFileMismatch: 'Valitud fail ei vasta katkestatud üleslaadimisele.',
     uploadingFile: 'Laaditakse üles {{filename}}',
     uploadingFileProgress: 'Laaditakse üles {{filename}}: {{percent}}%',

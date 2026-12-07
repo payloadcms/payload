@@ -637,6 +637,8 @@ export const heTranslations: DefaultTranslationsObject = {
     cropBottom: 'ידית חיתוך תחתונה',
     cropBottomLeft: 'ידית חיתוך שמאלית תחתונה',
     cropBottomRight: 'ידית חיתוך ימנית תחתונה',
+    cropLargerThanImage:
+      'אזור החיתוך גדול מהתמונה. אזור החיתוך הוא {{cropWidth}} × {{cropHeight}} פיקסלים, והתמונה היא {{imageWidth}} × {{imageHeight}} פיקסלים.',
     cropLeft: 'ידית חיתוך שמאלית',
     cropRight: 'ידית חיתוך ימנית',
     cropToolDescription: 'גרור את הפינות של האזור שנבחר, צייר אזור חדש או התאם את הערכים למטה.',
@@ -674,6 +676,16 @@ export const heTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'הגדר נקודת מיקוד',
     sizes: 'גדלים',
     sizesFor: 'גדלים עבור {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'אף ממיר מוגדר אינו מחיל מפתח זה בעת ההעלאה. {{owners}} יוצר את הווריאנטים של {{mimeType}} עבור "{{collection}}" בעת בקשה, והקובץ המקורי אינו נשמר.',
+    transformKeyNeedsStoredOriginal_other:
+      'אף ממיר מוגדר אינו מחיל מפתח זה בעת ההעלאה. {{owners}} יוצרים את הווריאנטים של {{mimeType}} עבור "{{collection}}" בעת בקשה, והקובץ המקורי אינו נשמר.',
+    transformKeyNotAppliedAtRequest_one:
+      'אף ממיר מוגדר אינו מחיל מפתח זה בעת ההעלאה. {{owners}} יוצר את הווריאנטים של {{mimeType}} עבור "{{collection}}" בעת בקשה, אך אינו מחיל מפתח זה בזמן הבקשה.',
+    transformKeyNotAppliedAtRequest_other:
+      'אף ממיר מוגדר אינו מחיל מפתח זה בעת ההעלאה. {{owners}} יוצרים את הווריאנטים של {{mimeType}} עבור "{{collection}}" בעת בקשה, אך אינם מחילים מפתח זה בזמן הבקשה.',
+    transformKeySkippedByCompleteStage:
+      'הממיר "{{completedTransformer}}" החזיר complete, ולכן הממיר "{{skippedTransformer}}", שמחיל מפתח זה, לא הופעל.',
     uploadFileMismatch: 'הקובץ שנבחר אינו תואם להעלאה שנקטעה.',
     uploadingFile: 'מעלה את {{filename}}',
     uploadingFileProgress: 'מעלה את {{filename}}: {{percent}}%',

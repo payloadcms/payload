@@ -65,6 +65,9 @@ export async function planSourceRebuild({
     canApplyAtRequest:
       source.type === 'retainedOriginal' ||
       (source.type === 'duplicatedOriginal' && canStoreOriginal),
+    // A rebuild from the retained original reads the same original, and the stored files stay
+    // because an original is kept, so a variant whose keys did not change can be kept too.
+    canKeepStoredVariants: source.type === 'retainedOriginal',
     collectionSlug,
     documentID,
     // Not `uploadEdits`: a focal point change copies the saved crop into it, so the crop is
@@ -82,9 +85,7 @@ export async function planSourceRebuild({
     previousTransforms,
     req,
     storedMimeType,
-    // A rebuild from the retained original reads the same original, and the stored files stay
-    // because an original is kept, so a variant whose keys did not change can be kept too.
-    storedVariants: source.type === 'retainedOriginal' ? storedVariants : undefined,
+    storedVariants,
   }).catch((err: unknown) => {
     throw toFileUploadError({ err, req })
   })

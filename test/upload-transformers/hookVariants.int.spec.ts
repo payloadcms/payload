@@ -13,8 +13,10 @@ import {
   recordedPosterOptions,
   recordedPosterSignals,
   recordedSquarePosterFocalPoints,
+  recordedStageVariantNames,
   recordedSvgThumbnailReads,
   recordedVideoOnlyStageFileTypes,
+  recordedWatermarkRuns,
   resetHookVariantRecords,
   stageOwnerCanTransformCalls,
   svgStamp,
@@ -22,7 +24,9 @@ import {
 } from './hookVariantFixtures.js'
 import {
   hookVariantMediaSlug,
+  imageHookMediaSlug,
   noLocalStorageHookVariantMediaSlug,
+  variantMediaSlug,
   versionedHookVariantMediaSlug,
 } from './shared.js'
 
@@ -755,5 +759,85 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     } finally {
       loggedError.mockRestore()
     }
+  })
+
+  test('should give a later stage no variant name for the main file and the name in each variant run', async ({
+    payload,
+  }) => {
+    await payload.create({
+      collection: hookVariantMediaSlug,
+      data: {},
+      file: await getFileByPath(videoPath),
+      overrideAccess: true,
+    })
+
+    // The video main file, then the `poster` owner's thumbnail, then the `blur` owner's blurhash.
+    expect(recordedStageVariantNames).toEqual([undefined, 'thumbnail', 'blurhash'])
+  })
+
+  test('should run a stage listed before Sharp on each variant after Sharp makes it', async ({
+    payload,
+  }) => {
+    await payload.create({
+      collection: variantMediaSlug,
+      context: { isWatermarkStageEnabled: true },
+      data: {},
+      file: await getFileByPath(imagePath),
+      overrideAccess: true,
+    })
+
+    // The main file at the original's size, then the 100 x 100 thumbnail that Sharp made. The stage
+    // returned no options, so it gets none in either run.
+    expect(recordedWatermarkRuns).toEqual([
+      { height: 1600, options: undefined, type: 'image/png', width: 1600 },
+      { height: 100, options: undefined, type: 'image/png', width: 100 },
+    ])
+  })
+
+  test('should fail the upload when a stage returns complete before the Sharp stage that applies the saved crop', async ({
+    payload,
+  }) => {
+    await expect(
+      payload.create({
+        collection: variantMediaSlug,
+        context: { isWatermarkStageComplete: true, isWatermarkStageEnabled: true },
+        data: { _transforms: { crop: { height: 20, width: 30, x: 0, y: 0 } } },
+        file: await getFileByPath(imagePath),
+        overrideAccess: true,
+      }),
+    ).rejects.toMatchObject({
+      data: {
+        errors: [
+          expect.objectContaining({
+            message:
+              'The "watermark-stage" transformer returned complete, so the "sharp-variants" transformer, which applies this key, did not run.',
+            path: '_transforms.crop',
+          }),
+        ],
+      },
+      status: 400,
+    })
+  })
+
+  test("should run an image hook owner next to the first Sharp instance, and not crop the owner's variant with Sharp", async ({
+    payload,
+  }) => {
+    // No Sharp instance lists the collection, so the first one runs on it. The saved crop gives it
+    // work.
+    const doc = await payload.create({
+      collection: imageHookMediaSlug,
+      data: { _transforms: { crop: { height: 20, width: 30, x: 0, y: 0 } } },
+      file: await getFileByPath(imagePath),
+      overrideAccess: true,
+    })
+
+    // `image-blurhash` makes a 1600 x 1600 PNG. Sharp's main-file stage runs on it as a later
+    // stage, and leaves it as it is, because the crop belongs to the main file.
+    expect(doc).toMatchObject({ height: 20, width: 30 })
+    expect(doc.variants?.blurhash).toMatchObject({
+      filename: expect.any(String),
+      height: 1600,
+      width: 1600,
+    })
   })
 })

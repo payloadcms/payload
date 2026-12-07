@@ -3,11 +3,15 @@ import type { FileSource, TransformVariantResult, UploadTransformer } from 'payl
 import fs from 'fs/promises'
 import path from 'path'
 import { registerUploadVariants } from 'payload'
+import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
 import {
+  convertedVariantMediaSlug,
   hookVariantMediaSlug,
+  imageHookMediaSlug,
   noLocalStorageHookVariantMediaSlug,
+  variantMediaSlug,
   versionedHookVariantMediaSlug,
 } from './shared.js'
 
@@ -24,6 +28,12 @@ export const recordedImageStageOptions: unknown[] = []
 /** The MIME type of each file the video-only recording stage saw, in order. */
 export const recordedVideoOnlyStageFileTypes: string[] = []
 
+/**
+ * The `variantName` of each run of the two recording stages, in order. `undefined` is the main
+ * file.
+ */
+export const recordedStageVariantNames: (string | undefined)[] = []
+
 /** The `options` each `poster` hook call got, in order. */
 export const recordedPosterOptions: unknown[] = []
 
@@ -39,6 +49,14 @@ export const recordedSvgThumbnailReads: { originalSource: string; source: string
 /** How many times the `stage-owner` transformer's `canTransform` ran for an upload. */
 export const stageOwnerCanTransformCalls = { count: 0 }
 
+/** The size and `options` of each file the watermark stage got, in order. */
+export const recordedWatermarkRuns: {
+  height?: number
+  options: unknown
+  type: string
+  width?: number
+}[] = []
+
 /**
  * The variant files of each `no-local-storage-hook-variant-media` upload, by file name, as a
  * storage adapter stores them. A later file with the same name replaces the earlier one.
@@ -52,11 +70,13 @@ export const resetHookVariantRecords = (): void => {
   recordedImageStageFileTypes.length = 0
   recordedImageStageOptions.length = 0
   recordedVideoOnlyStageFileTypes.length = 0
+  recordedStageVariantNames.length = 0
   recordedPosterOptions.length = 0
   recordedPosterSignals.length = 0
   recordedSquarePosterFocalPoints.length = 0
   recordedSvgThumbnailReads.length = 0
   stageOwnerCanTransformCalls.count = 0
+  recordedWatermarkRuns.length = 0
   noLocalStorageStoredFiles.clear()
 }
 
@@ -360,9 +380,10 @@ export const recordingImageStage: UploadTransformer = {
     isHookVariantMedia(args) && args.doc.imageStageBehaviour !== 'ineligible'
       ? { canTransform: true, options: { watermark: args.mimeType } }
       : false,
-  transformFile: ({ file, options }) => {
+  transformFile: ({ file, options, variantName }) => {
     recordedImageStageFileTypes.push(file.type)
     recordedImageStageOptions.push(options)
+    recordedStageVariantNames.push(variantName)
     return Promise.resolve({ status: 'continue' })
   },
 }
@@ -372,8 +393,50 @@ export const recordingVideoOnlyStage: UploadTransformer = {
   slug: 'recording-video-only-stage',
   mimeTypes: ['video/mp4'],
   canTransform: isHookVariantMedia,
-  transformFile: ({ file }) => {
+  transformFile: ({ file, variantName }) => {
     recordedVideoOnlyStageFileTypes.push(file.type)
+    recordedStageVariantNames.push(variantName)
     return Promise.resolve({ status: 'continue' })
   },
+}
+
+/**
+ * Stands in for a stage that draws a watermark. It is listed before every Sharp instance, runs
+ * only when a test sets `context.isWatermarkStageEnabled`, and records the size and type of each
+ * file. When
+ * a test also sets `context.isWatermarkStageComplete`, it returns `complete`, so no later stage
+ * runs.
+ */
+export const watermarkStage: UploadTransformer = {
+  slug: 'watermark-stage',
+  mimeTypes: ['image/*'],
+  canTransform: ({ collectionSlug, req }) =>
+    [convertedVariantMediaSlug, variantMediaSlug].includes(collectionSlug) &&
+    req.context?.isWatermarkStageEnabled === true,
+  transformFile: async ({ file, options, req }) => {
+    const { height, width } = await sharp(Buffer.from(await file.arrayBuffer())).metadata()
+    recordedWatermarkRuns.push({ height, options, type: file.type, width })
+
+    return req.context?.isWatermarkStageComplete === true
+      ? { file, status: 'complete' }
+      : { status: 'continue' }
+  },
+}
+
+/** Makes `blurhash` for PNGs on `image-hook-media`, a collection that no Sharp instance lists. */
+export const imageBlurhashTransformer: UploadTransformer = {
+  slug: 'image-blurhash',
+  mimeTypes: ['image/png'],
+  init: (config) =>
+    registerUploadVariants({
+      collections: { [imageHookMediaSlug]: { variants: [{ name: 'blurhash' }] } },
+      config,
+      transformerSlug: 'image-blurhash',
+    }),
+  transformVariant: async () => ({
+    file: await readFixturePng(),
+    height: 1600,
+    status: 'complete',
+    width: 1600,
+  }),
 }
