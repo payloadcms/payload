@@ -410,12 +410,18 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
   }
 
   // 5. Assemble the result.
+  const submitted: Document = args.submittedUpdate ?? data
+  const fileMetadata = Object.fromEntries(
+    (collection.upload.fileSpecificFields ?? []).flatMap((name) =>
+      submitted && Object.hasOwn(submitted, name) ? [[name, submitted[name]]] : [],
+    ),
+  )
   return assemble({
     data: {
       ...incomingFileData,
       ...output.fileData,
       ...(collection.upload.localized && newFile
-        ? completeFileData({ collection, file: output.fileData })
+        ? completeFileData({ collection, file: { ...fileMetadata, ...output.fileData } })
         : {}),
       ...draftStatus,
     },

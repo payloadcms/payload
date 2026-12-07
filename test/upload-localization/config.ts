@@ -32,10 +32,12 @@ export default buildConfigWithDefaults({
       {
         ...media,
         slug: 'localized-restore-media',
+        fields: [...media.fields, { name: 'credit', type: 'text' }],
         select: ({ operation }) => (operation === 'restoreVersion' ? { caption: true } : undefined),
         upload: {
           localized: true,
           mimeTypes: ['image/png'],
+          fileSpecificFields: ['credit'],
           staticDir: path.resolve(dirname, 'restore-media'),
         },
       },

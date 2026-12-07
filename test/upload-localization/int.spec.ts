@@ -12,6 +12,16 @@ const pdf = path.resolve(import.meta.dirname, '../uploads/test-pdf.pdf')
 test.suite('Localized uploads', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('writes custom metadata supplied with a localized file', async ({ payload }) => {
+    const collection = 'localized-restore-media'
+    const doc = await payload.create({ collection, data: { credit: 'First' }, filePath: image })
+    const replace = (data: { credit?: string }) =>
+      payload.update({ collection, id: doc.id, data, filePath: image })
+    expect(doc.credit).toBe('First')
+    expect((await replace({ credit: 'Second' })).credit).toBe('Second')
+    expect((await replace({})).credit ?? null).toBeNull()
+  })
+
   test('keeps the copied file metadata when duplicating with document overrides', async ({
     payload,
   }) => {

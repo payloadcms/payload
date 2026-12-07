@@ -327,6 +327,7 @@ export interface User {
 export interface LocalizedRestoreMedia {
   id: number;
   caption?: string | null;
+  credit?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -754,6 +755,7 @@ export interface LocalizedMediaSelect<T extends boolean = true> {
  */
 export interface LocalizedRestoreMediaSelect<T extends boolean = true> {
   caption?: T;
+  credit?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1253,6 +1255,6 @@ export interface LexicalRichText<TNode> {
 
 
 declare module 'payload' {
-  // @ts-ignore
+  // @ts-ignore 
   export interface GeneratedTypes extends Config {}
 }
