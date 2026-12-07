@@ -288,6 +288,113 @@ test.suite(
       })
     })
 
+    test.options(
+      'should preserve external references with non-ASCII table names when refusing conversion',
+      { db: (adapter) => adapter.startsWith('sqlite') || adapter === 'd1' },
+      async ({ payload }) => {
+        await withV3Database({
+          payload,
+          run: async ({ adapter, query, table, upgrade }) => {
+            const documentID =
+              adapter.idType === 'uuid' || adapter.idType === 'uuidv7'
+                ? '019b3534-0000-7000-8000-000000000001'
+                : 1
+            // U+212A lowercases to ASCII k in JavaScript, but remains distinct in SQLite.
+            const audit = table({ name: 'row_id_storage_blocKs_content' })
+            const rows = table({ name: 'row_id_storage_items' })
+
+            await query({
+              statement: sql`CREATE TABLE ${audit} (id INTEGER PRIMARY KEY, row_id TEXT REFERENCES ROW_ID_STORAGE_ITEMS(id) ON DELETE CASCADE)`,
+            })
+            await query({
+              statement: sql`INSERT INTO ${table({ name: 'row_id_storage' })} (id) VALUES (${documentID})`,
+            })
+            await query({
+              statement: sql`INSERT INTO ${rows} (_order, _parent_id, id, label) VALUES (1, ${documentID}, 'public-id', 'Original')`,
+            })
+            await query({ statement: sql`INSERT INTO ${audit} VALUES (7, 'public-id')` })
+
+            await expect(upgrade()).rejects.toThrow(
+              'table "row_id_storage_blocKs_content" references "ROW_ID_STORAGE_ITEMS" but is outside the migration plan',
+            )
+            expect(await query({ statement: sql`SELECT id, row_id FROM ${audit}` })).toEqual([
+              { id: 7, row_id: 'public-id' },
+            ])
+            expect(await query({ statement: sql`SELECT id, label FROM ${rows}` })).toEqual([
+              { id: 'public-id', label: 'Original' },
+            ])
+          },
+        })
+      },
+    )
+
+    test.options(
+      'should keep non-ASCII foreign-key targets distinct from planned tables',
+      { db: (adapter) => adapter.startsWith('sqlite') || adapter === 'd1' },
+      async ({ payload }) => {
+        await withV3Database({
+          payload,
+          run: async ({ query, table, upgrade }) => {
+            const external = table({ name: 'row_id_storage_blocKs_content' })
+            const audit = table({ name: 'row_id_migration_external_audit' })
+
+            await query({ statement: sql`CREATE TABLE ${external} (id TEXT PRIMARY KEY)` })
+            await query({
+              statement: sql`CREATE TABLE ${audit} (row_id TEXT REFERENCES ${external}(id))`,
+            })
+            await query({ statement: sql`INSERT INTO ${external} VALUES ('external-id')` })
+            await query({ statement: sql`INSERT INTO ${audit} VALUES ('external-id')` })
+            await upgrade()
+
+            expect(await query({ statement: sql`SELECT id FROM ${external}` })).toEqual([
+              { id: 'external-id' },
+            ])
+            expect(await query({ statement: sql`SELECT row_id FROM ${audit}` })).toEqual([
+              { row_id: 'external-id' },
+            ])
+          },
+        })
+      },
+    )
+
+    test.options(
+      'should preserve planned references with ASCII case variants in live table names',
+      { db: (adapter) => adapter.startsWith('sqlite') || adapter === 'd1' },
+      async ({ payload }) => {
+        await withV3Database({
+          payload,
+          referenceTable: 'snapshot',
+          run: async ({ adapter, query, table, upgrade }) => {
+            const documentID =
+              adapter.idType === 'uuid' || adapter.idType === 'uuidv7'
+                ? '019b3534-0000-7000-8000-000000000001'
+                : 1
+            const rows = table({ name: 'row_id_storage_items' })
+            const audit = table({ name: rowIDMigrationAuditTable })
+
+            await query({
+              statement: sql`INSERT INTO ${table({ name: 'row_id_storage' })} (id) VALUES (${documentID})`,
+            })
+            await query({
+              statement: sql`INSERT INTO ${rows} (_order, _parent_id, id, label) VALUES (1, ${documentID}, 'public-id', 'Original')`,
+            })
+            await query({ statement: sql`INSERT INTO ${audit} VALUES (7, 'public-id')` })
+            await query({ statement: sql`ALTER TABLE ${audit} RENAME TO row_id_audit_temporary` })
+            await query({
+              statement: sql`ALTER TABLE row_id_audit_temporary RENAME TO ROW_ID_MIGRATION_AUDIT`,
+            })
+            await upgrade()
+
+            expect(
+              await query({
+                statement: sql`SELECT audit.id, rows._uuid FROM ${audit} AS audit JOIN ${rows} AS rows ON audit.row_id = rows.id`,
+              }),
+            ).toEqual([{ id: 7, _uuid: 'public-id' }])
+          },
+        })
+      },
+    )
+
     test('should migrate empty v3 array and block tables', async ({ payload }) => {
       await withV3Database({
         payload,
