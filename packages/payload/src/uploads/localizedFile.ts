@@ -143,6 +143,12 @@ export function getFileReadSelect({
     return select
   }
   const include = getSelectMode(select) === 'include'
+  if (
+    typeof collection.upload.adminThumbnail === 'function' &&
+    (include ? select.thumbnailURL : select.thumbnailURL !== false)
+  ) {
+    return undefined
+  }
   const fields = getFileFieldNames(collection)
   if (include) {
     const selected = collection.flattenedFields.filter(

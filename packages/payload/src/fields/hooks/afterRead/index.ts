@@ -9,7 +9,7 @@ import {
   getFileFieldNames,
   getFileLocales,
 } from '../../../uploads/localizedFile.js'
-import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
+import { flattenDataByLocale } from '../../../utilities/flattenDataByLocale.js'
 import { getSelectMode } from '../../../utilities/getSelectMode.js'
 import { isolateObjectProperty } from '../../../utilities/isolateObjectProperty.js'
 import { traverseFields } from './traverseFields.js'
@@ -136,12 +136,13 @@ async function readFields<T extends JsonObject>(
     fileReq.locale = fileLocale
     const names = getFileFieldNames(collection)
     // Projection and access checks mutate the response. File hooks still need the full source.
-    const source = { ...incomingDoc }
-    for (const name of names) {
-      if (typeof source[name] === 'object' && source[name] !== null) {
-        Object.assign(source, { [name]: deepCopyObjectSimple(source[name]) })
-      }
-    }
+    const source = flattenDataByLocale({
+      configBlockReferences: req.payload.config.blocks,
+      docWithLocales: incomingDoc,
+      fallbackLocale,
+      fields: collection.fields.filter((field) => !('name' in field && names.has(field.name))),
+      locale: fileLocale,
+    })
     fileView = { names, req: fileReq, source }
   }
 

@@ -12,6 +12,37 @@ const pdf = path.resolve(import.meta.dirname, '../uploads/test-pdf.pdf')
 test.suite('Localized uploads', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('passes ordinary localized values to the thumbnail callback', async ({ payload }) => {
+    const collection = 'localized-unversioned'
+    const upload = payload.collections[collection].config.upload
+    const original = upload.adminThumbnail
+    try {
+      upload.adminThumbnail = ({ doc }) =>
+        typeof doc.caption === 'string' ? '/thumb/' + doc.caption : null
+      const doc = await payload.create({
+        collection,
+        data: { caption: 'English' },
+        filePath: image,
+        locale: 'en',
+      })
+      await payload.update({
+        collection,
+        id: doc.id,
+        data: { caption: 'French' },
+        filePath: pdf,
+        locale: 'fr',
+      })
+      const read = { collection, id: doc.id, select: { thumbnailURL: true } } as const
+      expect((await payload.findByID({ ...read, locale: 'fr' })).thumbnailURL).toBe('/thumb/French')
+      expect((await payload.findByID({ ...read, locale: 'all' })).thumbnailURL).toEqual({
+        en: '/thumb/English',
+        fr: '/thumb/French',
+      })
+    } finally {
+      upload.adminThumbnail = original
+    }
+  })
+
   test('writes custom metadata supplied with a localized file', async ({ payload }) => {
     const collection = 'localized-restore-media'
     const doc = await payload.create({ collection, data: { credit: 'First' }, filePath: image })
