@@ -20,7 +20,7 @@ import { executeAccess } from '../../auth/executeAccess.js'
 import { sendVerificationEmail } from '../../auth/sendVerificationEmail.js'
 import { registerLocalStrategy } from '../../auth/strategies/local/register.js'
 import { getDuplicateDocumentData } from '../../duplicateDocument/index.js'
-import { APIError, ValidationError } from '../../errors/index.js'
+import { APIError, MissingFile, ValidationError } from '../../errors/index.js'
 import { fillEmptyLocalizedSlugs } from '../../fields/baseFields/slug/fillEmptyLocalizedSlugs.js'
 import { afterChange } from '../../fields/hooks/afterChange/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
@@ -272,12 +272,20 @@ export const createOperation = async <
 
     const duplicateFiles = isDuplicating && collectionConfig.upload.localized
     if (duplicateFiles) {
-      requireFileLocale({ collection: collectionConfig, req })
-      const copies = new Map<string, () => Promise<JsonObject>>()
-      for (const fileLocale of getFileLocales({
+      const activeLocale = requireFileLocale({ collection: collectionConfig, req })
+      const fileLocales = getFileLocales({
         collection: collectionConfig,
         doc: duplicatedFromDocWithLocales,
-      })) {
+      })
+      if (
+        !isSavingDraft &&
+        collectionConfig.upload.filesRequiredOnCreate !== false &&
+        !fileLocales.includes(activeLocale)
+      ) {
+        throw new MissingFile(req.t)
+      }
+      const copies = new Map<string, () => Promise<JsonObject>>()
+      for (const fileLocale of fileLocales) {
         copies.set(
           fileLocale,
           await prepareLocalizedFileCopy({

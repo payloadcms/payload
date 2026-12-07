@@ -12,6 +12,20 @@ const pdf = path.resolve(import.meta.dirname, '../uploads/test-pdf.pdf')
 test.suite('Localized uploads', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('requires a file when publishing a duplicate of a fileless draft', async ({ payload }) => {
+    const collection = 'localized-drafts'
+    const draft = await payload.create({ collection, data: {}, draft: true, locale: 'en' })
+    await expect(
+      payload.duplicate({
+        collection,
+        id: draft.id,
+        locale: 'en',
+        draft: false,
+        data: { _status: 'published' },
+      }),
+    ).rejects.toMatchObject({ status: 400, name: 'MissingFile' })
+  })
+
   test('resolves file metadata when a draft replaces supplied data', async ({ payload }) => {
     const collection = 'localized-drafts'
     const doc = await payload.create({
