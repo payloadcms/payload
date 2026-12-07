@@ -34,7 +34,6 @@ import { buildUpcomingColumns } from './buildUpcomingColumns.js'
 const baseClass = 'schedule-publish'
 
 type Props = {
-  defaultType?: PublishType
   onUpcomingChange?: (hasUpcoming: boolean) => void
   schedulePublishConfig?: SchedulePublish
   slug: string
@@ -47,7 +46,6 @@ const defaultLocaleOption = {
 
 export const ScheduleDrawer: React.FC<Props> = ({
   slug,
-  defaultType,
   onUpcomingChange,
   schedulePublishConfig,
 }) => {
@@ -64,7 +62,7 @@ export const ScheduleDrawer: React.FC<Props> = ({
   const { title } = useDocumentTitle()
   const { i18n, t } = useTranslation()
   const { getUpcomingScheduledPublish, schedulePublish } = useServerFunctions()
-  const [type, setType] = React.useState<PublishType>(defaultType || 'publish')
+  const [type, setType] = React.useState<PublishType>('publish')
   const [date, setDate] = React.useState<Date>()
   // Render can't read the current time, so keep it in state and refresh it when the date or
   // timezone changes
