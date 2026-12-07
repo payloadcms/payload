@@ -271,6 +271,58 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
     ).toBe(destination.id)
   })
 
+  test('should leave live children in place when only a draft is marked deleted', async ({
+    payload,
+  }) => {
+    const parent = await payload.create({
+      collection: localizedPagesSlug,
+      data: { _status: 'published', title: 'Parent' },
+    })
+    const child = await payload.create({
+      collection: localizedPagesSlug,
+      data: { _status: 'published', parent: parent.id, title: 'Child' },
+    })
+
+    await payload.update({
+      id: parent.id,
+      collection: localizedPagesSlug,
+      data: { deletedAt: new Date().toISOString() },
+      draft: true,
+    })
+
+    const liveParent = await payload.findByID({
+      id: parent.id,
+      collection: localizedPagesSlug,
+      trash: true,
+    })
+    const liveChild = await payload.findByID({
+      id: child.id,
+      collection: localizedPagesSlug,
+      depth: 0,
+    })
+    expect(liveParent.deletedAt).toBeFalsy()
+    expect(liveChild.parent).toBe(parent.id)
+
+    await payload.update({
+      id: parent.id,
+      collection: localizedPagesSlug,
+      data: { deletedAt: new Date().toISOString() },
+    })
+
+    const trashedParent = await payload.findByID({
+      id: parent.id,
+      collection: localizedPagesSlug,
+      trash: true,
+    })
+    const reparentedChild = await payload.findByID({
+      id: child.id,
+      collection: localizedPagesSlug,
+      depth: 0,
+    })
+    expect(trashedParent.deletedAt).toBeTruthy()
+    expect(reparentedChild.parent).toBeNull()
+  })
+
   test('should reparent the stored child on trash without changing versions when drafts are disabled', async ({
     payload,
   }) => {

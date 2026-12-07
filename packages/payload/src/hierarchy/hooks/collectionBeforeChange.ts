@@ -27,8 +27,14 @@ type Args = {
 
 export const hierarchyCollectionBeforeChange =
   ({ parentFieldName }: Args): CollectionBeforeChangeHook =>
-  async ({ collection, data, operation, originalDoc, req }) => {
-    if (collection.trash && operation === 'update' && data.deletedAt && !originalDoc?.deletedAt) {
+  async ({ collection, data, draft, operation, originalDoc, req }) => {
+    if (
+      collection.trash &&
+      operation === 'update' &&
+      !draft &&
+      data.deletedAt &&
+      !originalDoc?.deletedAt
+    ) {
       await reparentHierarchyChildren({
         id: originalDoc.id,
         collection,

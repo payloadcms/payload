@@ -728,6 +728,8 @@ Hierarchy maintains parent-child relationships through a simple `parent` field:
 
 Deleting or trashing a hierarchy document preserves its children. Payload repairs parent relationships in the stored document and, when drafts are enabled, the latest version snapshot, using the published and draft parent chains independently. Older versions are left untouched. After a permanent delete, a historical parent relationship may read as `null` because the referenced document no longer exists. The repair leaves content, localized publication status, and version timestamps unchanged. Restoring the deleted document does not move its children back.
 
+Saving `deletedAt` in a draft version alone does not change the live hierarchy. The repair runs when the main document is trashed or deleted.
+
 This structural repair does not run the children's update hooks or create new child versions. It maintains hierarchy links even when the caller cannot edit a child's parent field. Access to delete or trash the selected parent is still required.
 
 Documents assigned to a hierarchy item through a relationship field are preserved when that item is deleted or trashed. Payload clears a single relationship to the removed item, or removes only that item from a multi-value relationship. Other assignments remain in place. As with child parent links, Payload repairs the stored document and latest version independently without running the assigned document's update hooks.
