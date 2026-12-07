@@ -227,6 +227,7 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
       id: row.parent,
       collection,
       current: currentFile,
+      destinationPrefix: currentFile.prefix ?? '',
       req,
       selected,
       write: (file) =>

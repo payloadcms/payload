@@ -55,6 +55,36 @@ const getStoredFiles = async ({
 }
 
 test.suite('versioned cloud storage', { config: './config.ts' }, () => {
+  test('restores a historical file into the current shared prefix', async ({ payload }) => {
+    const collection = 'localized-cloud'
+    const doc = await payload.create({
+      collection,
+      data: { prefix: 'before' },
+      filePath: firstFile,
+      locale: 'en',
+    })
+    const {
+      docs: [revision],
+    } = await payload.findVersions({ collection, where: { parent: { equals: doc.id } } })
+    await payload.update({
+      collection,
+      id: doc.id,
+      data: { prefix: 'after' },
+      filePath: secondFile,
+      locale: 'en',
+    })
+    const restored = await payload.restoreFileVersion({
+      collection,
+      id: revision!.id,
+      locale: 'en',
+    })
+    expect(restored.prefix).toBe('after')
+    expect(
+      versionedCloudFiles.get(
+        path.posix.join(restored.prefix!, restored._objectKey!, restored.filename!),
+      ),
+    ).toEqual(await readFile(firstFile))
+  })
   test('copies every localized representation into the duplicate prefix', async ({ payload }) => {
     const collection = 'localized-cloud'
     const source = await payload.create({
