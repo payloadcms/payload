@@ -1,4 +1,9 @@
-import type { ClientUploadSession, UploadInstructions, UploadSegmentRequest } from 'payload'
+import type {
+  ClientUploadSession,
+  Payload,
+  UploadInstructions,
+  UploadSegmentRequest,
+} from 'payload'
 
 import { uploadSessionsCollectionSlug } from 'payload/internal'
 import { expect } from 'vitest'
@@ -290,3 +295,27 @@ export const withBrowserFetch = async <T>({
     globalThis.fetch = originalFetch
   }
 }
+
+/** When the sweep runs the session's late staging cleanup, or `null` when none is scheduled. */
+export const getStagingCleanupDueAt = async ({
+  id,
+  payload,
+}: {
+  id: number | string
+  payload: Payload
+}): Promise<null | string> => {
+  const doc = await payload.db.findOne<{ stagingCleanupDueAt?: null | string }>({
+    collection: uploadSessionsCollectionSlug,
+    where: { id: { equals: id } },
+  })
+
+  return doc?.stagingCleanupDueAt ?? null
+}
+
+/** Makes the session's late staging cleanup due, so the next sweep runs it. */
+export const makeStagingCleanupDue = ({ id, payload }: { id: number | string; payload: Payload }) =>
+  payload.db.updateOne({
+    id,
+    collection: uploadSessionsCollectionSlug,
+    data: { stagingCleanupDueAt: new Date(Date.now() - 1000).toISOString() },
+  })

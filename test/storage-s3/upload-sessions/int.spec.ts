@@ -21,7 +21,12 @@ import {
   uploadWithSession,
 } from '../../../packages/ui/src/utilities/uploadWithSession.js'
 /* eslint-enable payload/no-relative-monorepo-imports */
-import { createUploadSessionHelpers, withBrowserFetch } from '../../__helpers/int/uploadSessions.js'
+import {
+  createUploadSessionHelpers,
+  getStagingCleanupDueAt,
+  makeStagingCleanupDue,
+  withBrowserFetch,
+} from '../../__helpers/int/uploadSessions.js'
 import { test } from '../../__helpers/int/vitest.js'
 import { RESTClient as RESTClientClass } from '../../__helpers/shared/RESTClient.js'
 import { regularUser } from '../../credentials.js'
@@ -1599,25 +1604,3 @@ const addCleanupStaging = ({ payload }: { payload: Payload }) => {
     },
   }
 }
-
-const getStagingCleanupDueAt = async ({
-  id,
-  payload,
-}: {
-  id: number | string
-  payload: Payload
-}): Promise<null | string> => {
-  const doc = await payload.db.findOne<{ stagingCleanupDueAt?: null | string }>({
-    collection: uploadSessionsCollectionSlug,
-    where: { id: { equals: id } },
-  })
-
-  return doc?.stagingCleanupDueAt ?? null
-}
-
-const makeStagingCleanupDue = ({ id, payload }: { id: number | string; payload: Payload }) =>
-  payload.db.updateOne({
-    id,
-    collection: uploadSessionsCollectionSlug,
-    data: { stagingCleanupDueAt: new Date(Date.now() - 1000).toISOString() },
-  })
