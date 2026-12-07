@@ -648,6 +648,8 @@ export const taTranslations: DefaultTranslationsObject = {
     cropBottom: 'செதுக்கலின் கீழ் கைப்பிடி',
     cropBottomLeft: 'செதுக்கலின் கீழ் இடது கைப்பிடி',
     cropBottomRight: 'செதுக்கலின் கீழ் வலது கைப்பிடி',
+    cropLargerThanImage:
+      'வெட்டும் பகுதி படத்தை விடப் பெரியது. வெட்டும் பகுதி {{cropWidth}} × {{cropHeight}} பிக்சல்கள், படம் {{imageWidth}} × {{imageHeight}} பிக்சல்கள்.',
     cropLeft: 'செதுக்கலின் இடது கைப்பிடி',
     cropRight: 'செதுக்கலின் வலது கைப்பிடி',
     cropToolDescription:
@@ -659,6 +661,7 @@ export const taTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'கோப்பை இழுத்து விடுக',
     dragAndDropHere: 'அல்லது கோப்பை இங்கே இழுத்து விடுக',
     editImage: 'படத்தை திருத்துக',
+    file: 'கோப்பு',
     fileName: 'கோப்புப் பெயர்',
     fileSize: 'கோப்பின் அளவு',
     filesToUpload: 'பதிவேற்ற வேண்டிய கோப்புகள்',
@@ -687,6 +690,16 @@ export const taTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'கவனப்புள்ளியை அமைக்கவும்',
     sizes: 'அளவுகள்',
     sizesFor: '{{label}} க்கான அளவுகள்',
+    transformKeyNeedsStoredOriginal_one:
+      'பதிவேற்றத்தின்போது இந்த விசையைப் பயன்படுத்தும் கட்டமைக்கப்பட்ட மாற்றி எதுவும் இல்லை. {{owners}} "{{collection}}" இன் {{mimeType}} மாறுபாடுகளைக் கோரிக்கையின்போது உருவாக்குகிறது, மேலும் அசல் கோப்பு சேமிக்கப்படுவதில்லை.',
+    transformKeyNeedsStoredOriginal_other:
+      'பதிவேற்றத்தின்போது இந்த விசையைப் பயன்படுத்தும் கட்டமைக்கப்பட்ட மாற்றி எதுவும் இல்லை. {{owners}} "{{collection}}" இன் {{mimeType}} மாறுபாடுகளைக் கோரிக்கையின்போது உருவாக்குகின்றன, மேலும் அசல் கோப்பு சேமிக்கப்படுவதில்லை.',
+    transformKeyNotAppliedAtRequest_one:
+      'பதிவேற்றத்தின்போது இந்த விசையைப் பயன்படுத்தும் கட்டமைக்கப்பட்ட மாற்றி எதுவும் இல்லை. {{owners}} "{{collection}}" இன் {{mimeType}} மாறுபாடுகளைக் கோரிக்கையின்போது உருவாக்குகிறது, ஆனால் கோரிக்கை நேரத்தில் இந்த விசையைப் பயன்படுத்துவதில்லை.',
+    transformKeyNotAppliedAtRequest_other:
+      'பதிவேற்றத்தின்போது இந்த விசையைப் பயன்படுத்தும் கட்டமைக்கப்பட்ட மாற்றி எதுவும் இல்லை. {{owners}} "{{collection}}" இன் {{mimeType}} மாறுபாடுகளைக் கோரிக்கையின்போது உருவாக்குகின்றன, ஆனால் கோரிக்கை நேரத்தில் இந்த விசையைப் பயன்படுத்துவதில்லை.',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" மாற்றி complete ஐத் திருப்பியது, எனவே இந்த விசையைப் பயன்படுத்தும் "{{skippedTransformer}}" மாற்றி இயங்கவில்லை.',
     uploadFileMismatch: 'தேர்ந்தெடுத்த கோப்பு தடைபட்ட பதிவேற்றத்துடன் பொருந்தவில்லை.',
     uploadingFile: '{{filename}} பதிவேற்றப்படுகிறது',
     uploadingFileProgress: '{{filename}} பதிவேற்றப்படுகிறது: {{percent}}%',
