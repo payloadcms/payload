@@ -734,11 +734,14 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
           ...versionBefore.version,
           parent: undefined,
         })
-        if (versionBefore.latest) {
-          expect(versionAfter?.version.parent).toBe(draftRoot.id)
-        } else if (operation === 'trash') {
-          expect(versionAfter?.version.parent).toBe(versionBefore.version.parent)
-        }
+      }
+      for (const versionBefore of versionsBefore.filter(
+        ({ latest }) => latest || operation === 'trash',
+      )) {
+        const versionAfter = versionsAfter.find(({ id }) => id === versionBefore.id)
+        expect(versionAfter?.version.parent).toBe(
+          versionBefore.latest ? draftRoot.id : versionBefore.version.parent,
+        )
       }
       expect(
         (
