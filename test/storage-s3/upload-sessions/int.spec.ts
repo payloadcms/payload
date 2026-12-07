@@ -1141,7 +1141,10 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
         const pending = await restClient.POST(`${sessionsPath}/${session.id}/storage`)
 
         expect(pending.status).toBe(202)
-        expect(await pending.json()).toMatchObject({ pending: true, session: { id: session.id } })
+        expect(await pending.json()).toMatchObject({
+          committing: true,
+          session: { id: session.id },
+        })
         expect(seenProgress).toHaveLength(step)
       }
 
@@ -1306,6 +1309,37 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
       await restClient.GET(sessionsPath)
 
       expect(cleanupStaging).toHaveBeenCalledTimes(2)
+      expect(await getStagingCleanupDueAt({ id: session.id, payload })).toBeNull()
+    } finally {
+      restore()
+    }
+  })
+
+  test('should stop retrying a late staging cleanup after five failed attempts', async ({
+    payload,
+    restClient,
+  }) => {
+    const { cleanupStaging, restore } = addCleanupStaging({ payload })
+
+    try {
+      const session = await createSession({ restClient })
+
+      await uploadAllSegments({ restClient, session })
+      await complete({ data: { title: 'Failing cleanup' }, restClient, session })
+
+      cleanupStaging.mockRejectedValue(new Error('Storage is unavailable'))
+
+      for (let attempt = 1; attempt <= 4; attempt++) {
+        await makeStagingCleanupDue({ id: session.id, payload })
+        await restClient.GET(sessionsPath)
+      }
+
+      expect(await getStagingCleanupDueAt({ id: session.id, payload })).not.toBeNull()
+
+      await makeStagingCleanupDue({ id: session.id, payload })
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).toHaveBeenCalledTimes(5)
       expect(await getStagingCleanupDueAt({ id: session.id, payload })).toBeNull()
     } finally {
       restore()

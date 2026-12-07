@@ -55,14 +55,14 @@ export type ReservedObject = {
  */
 export type ProviderState = Record<string, unknown>
 
+/** The committed object's size, or progress for core to store before `complete` runs again. */
+export type SegmentedUploadCompleteResult = { providerState: ProviderState } | { size: number }
+
 /**
  * Optional storage-adapter capability for native multipart or resumable uploads. Every method
  * runs on the server after core has authenticated the request and verified session ownership
  * and collection access.
  */
-/** The committed object's size, or progress for core to store before `complete` runs again. */
-export type SegmentedUploadCompleteResult = { providerState: ProviderState } | { size: number }
-
 export type SegmentedUploadCapability = {
   abort: (args: {
     object: ReservedObject
@@ -94,7 +94,9 @@ export type SegmentedUploadCapability = {
    * finish any cleanup.
    *
    * When committing takes more than one request can do, return progress as `providerState`
-   * instead. Core stores it, and the browser calls again until the size comes back.
+   * instead. Core stores it, and the browser calls again until the size comes back. Keep every
+   * staged segment until then: core reconciles before each call and refuses to continue while one
+   * is missing, and a call may have to start the commit over.
    */
   complete: (args: {
     object: ReservedObject
@@ -199,6 +201,8 @@ export type UploadSessionDoc = {
   reservationKey: string
   /** The filename this session's object key uses, held until the session ends. */
   reservedFilename?: null | string
+  /** Late staging cleanups started since the last one was scheduled. */
+  stagingCleanupAttempts?: null | number
   /** When to run the adapter's `cleanupStaging` once more, after the session's segment URLs expire. */
   stagingCleanupDueAt?: null | string
   status: UploadSessionStatus
@@ -236,13 +240,13 @@ export type UploadSessionIntent = {
   submittedAt: string
 }
 
-/** The browser-safe projection. Storage state and provider credentials are never included. */
 /**
  * Returned with a 202 while the provider is still committing the upload in steps. Call the same
  * endpoint again to continue.
  */
-export type UploadSessionPendingResult = { pending: true; session: ClientUploadSession }
+export type UploadSessionCommittingResult = { committing: true; session: ClientUploadSession }
 
+/** The browser-safe projection. Storage state and provider credentials are never included. */
 export type ClientUploadSession = {
   completedSegments: number[]
   file: UploadSessionDoc['file']
