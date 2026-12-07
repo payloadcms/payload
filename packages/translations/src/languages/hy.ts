@@ -648,6 +648,11 @@ export const hyTranslations: DefaultTranslationsObject = {
     addFile: 'Ավելացնել ֆայլ',
     addFiles: 'Ավելացնել ֆայլեր',
     bulkUpload: 'Զանգվածային վերբեռնում',
+    bulkUploadFailed: 'Չհաջողվեց վերբեռնել {{count}} {{label}}։',
+    bulkUploadPartiallySucceeded:
+      'Վերբեռնվել է {{count}}՝ {{total}} {{label}}-ից։ Ուղղեք մնացածը և նորից պահպանեք։',
+    bulkUploadPosition: '{{current}}՝ {{total}}-ից',
+    bulkUploadSucceeded: 'Վերբեռնվել է {{count}} {{label}}։',
     cancelUpload: 'Չեղարկել վերբեռնումը',
     copyLinkToFile: 'Պատճենել հղումը ֆայլին',
     copyURL: 'Պատճենել URL-ը',
@@ -683,6 +688,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Տեղադրել սեղմատախտակից',
     pasteURL: 'Տեղադրել URL',
     previewSizes: 'Նախադիտման չափեր',
+    processingAndSavingFile: '{{filename}}-ի մշակում և պահպանում…',
     renameFile: 'Վերանվանել ֆայլը',
     replaceFile: 'Փոխարինել ֆայլը',
     resumingFile: '{{filename}}-ի վերսկսում',
@@ -779,6 +785,8 @@ export const hyTranslations: DefaultTranslationsObject = {
     draft: 'Սևագիր',
     draftHasPublishedVersion: 'Սրաց (ունի հրատարակված տարբերակ)',
     draftSavedSuccessfully: 'Սևագիրը հաջողությամբ պահպանվել է։',
+    duplicateScheduledEvent:
+      'Այս իրադարձությունն արդեն նախատեսված է այս ժամին։ Ընտրեք այլ ժամ կամ ջնջեք առկա իրադարձությունը։',
     lastSavedAgo: 'Պահպանվել է {{distance}} առաջ',
     modifiedOnly: 'Միայն փոփոխված',
     moreVersions: 'Ավելի շատ տարբերակներ...',

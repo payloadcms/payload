@@ -639,6 +639,11 @@ export const etTranslations: DefaultTranslationsObject = {
     addFile: 'Lisa fail',
     addFiles: 'Lisa failid',
     bulkUpload: 'Massiüleslaadimine',
+    bulkUploadFailed: '{{count}} {{label}} üleslaadimine ebaõnnestus.',
+    bulkUploadPartiallySucceeded:
+      'Üles laaditud {{count}}/{{total}} {{label}}. Paranda ülejäänud ja salvesta uuesti.',
+    bulkUploadPosition: '{{current}}/{{total}}',
+    bulkUploadSucceeded: 'Üles laaditud {{count}} {{label}}.',
     cancelUpload: 'Tühista üleslaadimine',
     copyLinkToFile: 'Kopeeri faili link',
     copyURL: 'Kopeeri URL',
@@ -673,6 +678,7 @@ export const etTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Kleebi lõikelaualt',
     pasteURL: 'Kleebi URL',
     previewSizes: 'Eelvaate suurused',
+    processingAndSavingFile: '{{filename}} töödeldakse ja salvestatakse…',
     renameFile: 'Faili ümbernimetamine',
     replaceFile: 'Asendage fail',
     resumingFile: 'Jätkatakse faili {{filename}}',
@@ -762,6 +768,8 @@ export const etTranslations: DefaultTranslationsObject = {
     draft: 'Mustand',
     draftHasPublishedVersion: 'Mustand (on avaldatud versioon)',
     draftSavedSuccessfully: 'Mustand edukalt salvestatud.',
+    duplicateScheduledEvent:
+      'See sündmus on sellele ajale juba ajastatud. Valige teine aeg või kustutage olemasolev sündmus.',
     lastSavedAgo: 'Salvestatud {{distance}} tagasi',
     modifiedOnly: 'Muudetud ainult',
     moreVersions: 'Rohkem versioone...',

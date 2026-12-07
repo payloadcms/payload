@@ -649,6 +649,11 @@ export const ruTranslations: DefaultTranslationsObject = {
     addFile: 'Добавить файл',
     addFiles: 'Добавить файлы',
     bulkUpload: 'Массовая загрузка',
+    bulkUploadFailed: 'Не удалось загрузить {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Загружено {{count}} из {{total}} {{label}}. Исправьте остальные и сохраните снова.',
+    bulkUploadPosition: '{{current}} из {{total}}',
+    bulkUploadSucceeded: 'Загружено {{count}} {{label}}.',
     cancelUpload: 'Отменить загрузку',
     copyLinkToFile: 'Скопировать ссылку на файл',
     copyURL: 'Скопировать URL',
@@ -684,6 +689,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Вставить из буфера обмена',
     pasteURL: 'Вставить URL',
     previewSizes: 'Предварительный просмотр размеров',
+    processingAndSavingFile: 'Обработка и сохранение {{filename}}…',
     renameFile: 'Переименовать файл',
     replaceFile: 'Заменить файл',
     resumingFile: 'Возобновление {{filename}}',
@@ -773,6 +779,8 @@ export const ruTranslations: DefaultTranslationsObject = {
     draft: 'Черновик',
     draftHasPublishedVersion: 'Черновик (имеет опубликованную версию)',
     draftSavedSuccessfully: 'Черновик успешно сохранен.',
+    duplicateScheduledEvent:
+      'Это событие уже запланировано на это время. Выберите другое время или удалите существующее событие.',
     lastSavedAgo: 'Сохранено {{distance}} назад',
     modifiedOnly: 'Модифицирован только',
     moreVersions: 'Больше версий...',

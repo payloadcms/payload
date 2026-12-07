@@ -643,6 +643,11 @@ export const hrTranslations: DefaultTranslationsObject = {
     addFile: 'Dodaj datoteku',
     addFiles: 'Dodaj datoteke',
     bulkUpload: 'Masovno dodavanje',
+    bulkUploadFailed: 'Prijenos {{count}} {{label}} nije uspio.',
+    bulkUploadPartiallySucceeded:
+      'Preneseno {{count}} od {{total}} {{label}}. Ispravite ostale i ponovno spremite.',
+    bulkUploadPosition: '{{current}} od {{total}}',
+    bulkUploadSucceeded: 'Preneseno {{count}} {{label}}.',
     cancelUpload: 'Otkaži prijenos',
     copyLinkToFile: 'Kopirajte poveznicu na datoteku',
     copyURL: 'Kopirajte URL',
@@ -678,6 +683,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Zalijepi iz međuspremnika',
     pasteURL: 'Zalijepi URL',
     previewSizes: 'Veličine pregleda',
+    processingAndSavingFile: 'Obrada i spremanje datoteke {{filename}}…',
     renameFile: 'Preimenujte datoteku',
     replaceFile: 'Zamijenite datoteku',
     resumingFile: 'Nastavljanje {{filename}}',
@@ -766,6 +772,8 @@ export const hrTranslations: DefaultTranslationsObject = {
     draft: 'Nacrt',
     draftHasPublishedVersion: 'Nacrt (ima objavljenu verziju)',
     draftSavedSuccessfully: 'Nacrt uspješno spremljen.',
+    duplicateScheduledEvent:
+      'Ovaj je događaj već zakazan za ovo vrijeme. Odaberite drugo vrijeme ili izbrišite postojeći događaj.',
     lastSavedAgo: 'Spremljeno prije {{distance}}',
     modifiedOnly: 'Samo modificirano',
     moreVersions: 'Više verzija...',

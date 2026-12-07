@@ -642,6 +642,11 @@ export const rsTranslations: DefaultTranslationsObject = {
     addFile: 'Додај датотеку',
     addFiles: 'Dodaj datoteke',
     bulkUpload: 'Masovno otpremanje',
+    bulkUploadFailed: 'Отпремање {{count}} {{label}} није успело.',
+    bulkUploadPartiallySucceeded:
+      'Отпремљено {{count}} од {{total}} {{label}}. Исправите остале и поново сачувајте.',
+    bulkUploadPosition: '{{current}} од {{total}}',
+    bulkUploadSucceeded: 'Отпремљено {{count}} {{label}}.',
     cancelUpload: 'Откажи отпремање',
     copyLinkToFile: 'Kopiraj vezu ka fajlu',
     copyURL: 'Копирај URL',
@@ -677,6 +682,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Налепи из клипборда',
     pasteURL: 'Налепи URL',
     previewSizes: 'Величине прегледа',
+    processingAndSavingFile: 'Обрада и чување датотеке {{filename}}…',
     renameFile: 'Преименујте фајл',
     replaceFile: 'Замените датотеку',
     resumingFile: 'Наставља се {{filename}}',
@@ -764,6 +770,8 @@ export const rsTranslations: DefaultTranslationsObject = {
     draft: 'Нацрт',
     draftHasPublishedVersion: 'Nacrt (ima objavljenu verziju)',
     draftSavedSuccessfully: 'Нацрт успешно сачуван.',
+    duplicateScheduledEvent:
+      'Овај догађај је већ заказан за ово време. Изаберите друго време или избришите постојећи догађај.',
     lastSavedAgo: 'Сачувано пре {{distance}}',
     modifiedOnly: 'Samo izmenjen',
     moreVersions: 'Više verzija...',

@@ -652,6 +652,11 @@ export const nlTranslations: DefaultTranslationsObject = {
     addFile: 'Bestand toevoegen',
     addFiles: 'Bestanden toevoegen',
     bulkUpload: 'Bulk Upload',
+    bulkUploadFailed: 'Uploaden van {{count}} {{label}} mislukt.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} van {{total}} {{label}} geüpload. Corrigeer de rest en sla opnieuw op.',
+    bulkUploadPosition: '{{current}} van {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} geüpload.',
     cancelUpload: 'Upload annuleren',
     copyLinkToFile: 'Kopieer link naar bestand',
     copyURL: 'Kopieer URL',
@@ -687,6 +692,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Plakken vanuit klembord',
     pasteURL: 'URL plakken',
     previewSizes: 'Voorbeeldgroottes',
+    processingAndSavingFile: '{{filename}} verwerken en opslaan…',
     renameFile: 'Bestand hernoemen',
     replaceFile: 'Bestand vervangen',
     resumingFile: '{{filename}} hervatten',
@@ -781,6 +787,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     draft: 'Concept',
     draftHasPublishedVersion: 'Concept (heeft gepubliceerde versie)',
     draftSavedSuccessfully: 'Concept succesvol bewaard.',
+    duplicateScheduledEvent:
+      'Deze gebeurtenis is al gepland voor dit tijdstip. Kies een ander tijdstip of verwijder de bestaande gebeurtenis.',
     lastSavedAgo: 'Opgeslagen {{distance}} geleden',
     modifiedOnly: 'Alleen gewijzigd',
     moreVersions: 'Meer versies...',

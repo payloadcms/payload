@@ -645,6 +645,11 @@ export const svTranslations: DefaultTranslationsObject = {
     addFile: 'Lägg till fil',
     addFiles: 'Lägg till filer',
     bulkUpload: 'Massuppladdning',
+    bulkUploadFailed: 'Det gick inte att ladda upp {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Laddade upp {{count}} av {{total}} {{label}}. Åtgärda resten och spara igen.',
+    bulkUploadPosition: '{{current}} av {{total}}',
+    bulkUploadSucceeded: 'Laddade upp {{count}} {{label}}.',
     cancelUpload: 'Avbryt uppladdning',
     copyLinkToFile: 'Kopiera länk till fil',
     copyURL: 'Kopiera URL',
@@ -680,6 +685,7 @@ export const svTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Klistra in från urklipp',
     pasteURL: 'Klistra in URL',
     previewSizes: 'Förhandsgranska storlekar',
+    processingAndSavingFile: 'Bearbetar och sparar {{filename}}…',
     renameFile: 'Byt namn på fil',
     replaceFile: 'Ersätt fil',
     resumingFile: 'Återupptar {{filename}}',
@@ -770,6 +776,8 @@ export const svTranslations: DefaultTranslationsObject = {
     draft: 'Utkast',
     draftHasPublishedVersion: 'Utkast (har publicerad version)',
     draftSavedSuccessfully: 'Utkastet sparades',
+    duplicateScheduledEvent:
+      'Den här händelsen är redan schemalagd för den här tiden. Välj en annan tid eller ta bort den befintliga händelsen.',
     lastSavedAgo: 'Sparad för {{distance}} sedan',
     modifiedOnly: 'Endast ändringar',
     moreVersions: 'Fler versioner...',
