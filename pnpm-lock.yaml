@@ -384,7 +384,7 @@ importers:
         version: 0.31.7(supports-color@10.2.2)
       drizzle-orm:
         specifier: 0.45.2
-        version: 0.45.2(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)
+        version: 0.45.2(@cloudflare/workers-types@5.20260716.1)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0)
       prompts:
         specifier: 2.4.2
         version: 2.4.2
@@ -396,8 +396,8 @@ importers:
         version: 14.0.0
     devDependencies:
       '@cloudflare/workers-types':
-        specifier: 4.20260218.0
-        version: 4.20260218.0
+        specifier: 5.20260716.1
+        version: 5.20260716.1
       '@types/pg':
         specifier: 8.20.0
         version: 8.20.0
@@ -23874,17 +23874,6 @@ snapshots:
       esbuild-register: 3.6.0(esbuild@0.25.12)(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
-
-  drizzle-orm@0.45.2(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.10.0)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0):
-    optionalDependencies:
-      '@cloudflare/workers-types': 4.20260218.0
-      '@libsql/client': 0.14.0(bufferutil@4.2.0)
-      '@opentelemetry/api': 1.10.0
-      '@types/better-sqlite3': 7.6.13
-      '@types/pg': 8.20.0
-      '@vercel/postgres': 0.10.0
-      better-sqlite3: 11.10.0
-      pg: 8.20.0
 
   drizzle-orm@0.45.2(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.14.0(bufferutil@4.2.0))(@opentelemetry/api@1.9.1)(@types/better-sqlite3@7.6.13)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(better-sqlite3@11.10.0)(pg@8.20.0):
     optionalDependencies:
