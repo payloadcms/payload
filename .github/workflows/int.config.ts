@@ -19,8 +19,6 @@ createIntConfig({
     'd1',
   ],
   limitedFiles: [
-    // Doesn't use the database. The `tests-create-payload-app` job runs it once.
-    { glob: 'test/create-payload-app/**', databases: [] },
     // Spawns a CLI process per test, which takes about 3 minutes per database. Its
     // database-specific tests split by adapter family (`db: 'mongo'` and `db: 'drizzle'`),
     // so one database per family covers them.
