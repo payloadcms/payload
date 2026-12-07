@@ -2385,7 +2385,7 @@ describe('Uploads', () => {
       await expect(page.locator('tbody .cell-filename', { hasText: 'list-drop' })).toBeVisible()
     })
 
-    test('should show the drop message while files are dragged over the list view', async () => {
+    test('should show the drag state while files are dragged over the list view', async () => {
       await page.goto(uploadsTwo.list)
 
       const dropzone = page.locator('.list-file-dropzone')
@@ -2398,7 +2398,6 @@ describe('Uploads', () => {
       })
 
       await expect(dropzone).toHaveClass(/dragging/)
-      await expect(dropzone.getByText('Drag and drop a file')).toBeVisible()
     })
 
     test('should surround only the list items and not the list controls', async () => {
@@ -2412,7 +2411,7 @@ describe('Uploads', () => {
       await expect(dropzone.locator('.list-header')).toHaveCount(0)
     })
 
-    test('should keep the drop message while a real file drag moves over the list', async () => {
+    test('should keep the drag state while a real file drag moves over the list', async () => {
       await page.goto(bulkUploadsURL.list)
 
       const dropzone = page.locator('.list-file-dropzone')
@@ -2440,7 +2439,7 @@ describe('Uploads', () => {
       }
     })
 
-    test('should not show the drop message when content that is not a file is dragged', async () => {
+    test('should not show the drag state when content that is not a file is dragged', async () => {
       await page.goto(uploadsTwo.list)
 
       const dropzone = page.locator('.list-file-dropzone')
@@ -2475,40 +2474,6 @@ describe('Uploads', () => {
       await expect(page.locator('.list-header')).toBeVisible()
 
       await expect(page.locator('.list-file-dropzone')).toHaveCount(0)
-    })
-
-    test('should keep the drop message above the page controls on a narrow screen', async () => {
-      const originalViewport = page.viewportSize()
-
-      await page.setViewportSize({ width: 390, height: 420 })
-
-      try {
-        await page.goto(mediaURL.list)
-
-        // With a row selected, the page controls show the selection actions and grow taller
-        await page.locator('tbody .select-row__checkbox').first().click()
-        await expect(page.locator('.page-controls .list-selection')).toBeVisible()
-
-        const dropzone = page.locator('.list-file-dropzone')
-        await waitForDropzoneToHandleDrags({ locator: dropzone })
-        await dispatchDragEvent({
-          files: [{ name: 'dropped.png', type: 'image/png' }],
-          locator: dropzone,
-          type: 'dragenter',
-        })
-
-        const message = dropzone.getByText('Drag and drop a file')
-        await expect(message).toBeVisible()
-        const messageBox = await message.boundingBox()
-        const dropzoneBox = await dropzone.boundingBox()
-        const pageControlsBox = await page.locator('.page-controls').boundingBox()
-
-        // The list must reach under the page controls, so the message sticks above them
-        expect(dropzoneBox.y + dropzoneBox.height).toBeGreaterThan(pageControlsBox.y)
-        expect(messageBox.y + messageBox.height).toBeLessThanOrEqual(pageControlsBox.y)
-      } finally {
-        await page.setViewportSize(originalViewport)
-      }
     })
   })
 

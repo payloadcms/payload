@@ -57,9 +57,6 @@ export function ListFileDropzone({
       onChange={onDrop}
     >
       {children}
-      <div className={`${baseClass}__message-anchor`}>
-        <p className={`${baseClass}__message`}>{t('upload:dragAndDrop')}</p>
-      </div>
     </Dropzone>
   )
 }

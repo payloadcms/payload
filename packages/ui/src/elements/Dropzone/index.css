@@ -23,10 +23,6 @@
       outline-offset: calc(-2 * var(--accessibility-outline-offset));
     }
 
-    &.dragging {
-      background: var(--color-bg-brand-tertiary);
-    }
-
     /* Outline dropzones can hold other dropzones, which must still get the drag */
     &.dragging:not(.dropzone--style-outline) * {
       pointer-events: none;
@@ -41,6 +37,11 @@
       padding-block: var(--spacer-3);
     }
 
+    /* The drag border replaces the dashed border */
+    &.dropzone--style-default.dragging {
+      border-color: transparent;
+    }
+
     &.dropzone--style-none,
     &.dropzone--style-outline {
       all: unset;
@@ -51,12 +52,12 @@
     }
 
     /* Stops the line's z-index from covering sticky headers and footers outside the dropzone */
-    &.dropzone--style-outline.dragging {
+    &.dragging:not(.dropzone--style-none) {
       isolation: isolate;
     }
 
     /* Not an `outline`: positioned content, such as a file preview, paints over an outline */
-    &.dropzone--style-outline.dragging::after {
+    &.dragging:not(.dropzone--style-none)::after {
       content: '';
       position: absolute;
       inset: 0;
