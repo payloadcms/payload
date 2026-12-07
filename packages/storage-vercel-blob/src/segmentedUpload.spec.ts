@@ -169,6 +169,27 @@ describe('Vercel Blob segmented uploads', () => {
     expect(mocks.uploadPart.mock.calls.length).toBeLessThanOrEqual(4)
   })
 
+  it('should start a new multipart upload when Vercel Blob no longer knows the stored one', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(Buffer.alloc(5))),
+    )
+    mocks.uploadPart.mockRejectedValue(new BlobNotFoundError())
+
+    const result = await createCapability().complete({
+      object,
+      providerState: {
+        ...providerState,
+        completion: { key: 'gone-key', parts: [], uploadId: 'gone-id' },
+      },
+      req,
+      segments: [{ number: 1, size: 5 }],
+    })
+
+    expect(result).toEqual({ providerState })
+    expect(mocks.createMultipartUpload).not.toHaveBeenCalled()
+  })
+
   it('should assemble staged parts in order, then remove them', async () => {
     const parts = { 1: Buffer.alloc(5, 1), 2: Buffer.alloc(2, 2) }
 

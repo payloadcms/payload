@@ -2192,7 +2192,7 @@ Each segment is uploaded as a temporary object under `payload-upload-sessions/` 
 
 #### Vercel Blob
 
-Each segment goes straight to Vercel Blob as a temporary blob under `payload-upload-sessions/`, with a client token scoped to that blob. Completing the upload copies the segments into the final blob with a multipart upload and deletes them, so very large files need a function `maxDuration` long enough for that copy.
+Each segment goes straight to Vercel Blob as a temporary blob under `payload-upload-sessions/`, with a client token scoped to that blob. Completing the upload copies the segments into the final blob with a multipart upload, about 10 seconds per request, then deletes them. No configuration changes.
 
 ### The Uploadthing storage adapter has been removed
 

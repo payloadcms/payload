@@ -42,6 +42,12 @@ const STAGING_CACHE_CONTROL_MAX_AGE = 60
 /** Staged parts the server reads and uploads at once while assembling the final blob. */
 const COMPLETION_CONCURRENCY = 4
 
+/**
+ * How long one completion request copies staged parts before it stops and the browser calls
+ * again. Well under any function time limit, so a large file is assembled over several requests.
+ */
+const COMPLETION_STEP_MS = 10_000
+
 const DELETE_BATCH_SIZE = 100
 
 type Args = {
@@ -54,7 +60,18 @@ type Args = {
   useCompositePrefixes?: boolean
 }
 
-type VercelBlobProviderState = { contentType: string }
+/** The final blob's multipart upload and the parts copied into it so far. */
+type CompletionProgress = {
+  key: string
+  parts: { etag: string; partNumber: number }[]
+  uploadId: string
+}
+
+type VercelBlobProviderState = {
+  /** Kept between completion requests, so each one carries on where the last one stopped. */
+  completion?: CompletionProgress
+  contentType: string
+}
 
 /**
  * Vercel Blob uploads for durable upload sessions. The browser uploads each segment straight to
@@ -119,36 +136,73 @@ export const createSegmentedUpload = ({
         return { size: existingSize }
       }
 
-      const { contentType } = providerState as VercelBlobProviderState
+      const state = providerState as VercelBlobProviderState
       const blobOptions = {
         access: blobAccess,
         addRandomSuffix: false,
         allowOverwrite: false,
         cacheControlMaxAge,
-        contentType,
+        contentType: state.contentType,
         token,
       }
 
-      const { key, uploadId } = await createMultipartUpload(finalPath, blobOptions)
-      const sortedSegments = [...segments].sort((a, b) => a.number - b.number)
+      const completion: CompletionProgress = state.completion ?? {
+        ...(await createMultipartUpload(finalPath, blobOptions)),
+        parts: [],
+      }
+      const copied = new Set(completion.parts.map(({ partNumber }) => partNumber))
+      const stopAt = performance.now() + COMPLETION_STEP_MS
+      let started = 0
 
-      const parts = await mapWithConcurrency({
-        concurrency: COMPLETION_CONCURRENCY,
-        items: sortedSegments,
-        mapper: async ({ number, size }) => {
-          const body = await readStagedPart({ baseUrl, number, object, size })
+      try {
+        const parts = await mapWithConcurrency({
+          concurrency: COMPLETION_CONCURRENCY,
+          items: [...segments]
+            .filter(({ number }) => !copied.has(number))
+            .sort((a, b) => a.number - b.number),
+          mapper: async ({ number, size }) => {
+            // Every request copies at least one part, so completion always moves forward.
+            if (started > 0 && performance.now() >= stopAt) {
+              return null
+            }
 
-          return uploadPart(finalPath, body, {
-            access: blobAccess,
-            key,
-            partNumber: number,
-            token,
-            uploadId,
-          })
-        },
-      })
+            started++
 
-      await completeMultipartUpload(finalPath, parts, { ...blobOptions, key, uploadId })
+            const body = await readStagedPart({ baseUrl, number, object, size })
+
+            return uploadPart(finalPath, body, {
+              access: blobAccess,
+              key: completion.key,
+              partNumber: number,
+              token,
+              uploadId: completion.uploadId,
+            })
+          },
+        })
+
+        completion.parts.push(...parts.filter((part) => part !== null))
+
+        if (completion.parts.length < segments.length) {
+          return { providerState: { ...state, completion } satisfies VercelBlobProviderState }
+        }
+
+        await completeMultipartUpload(
+          finalPath,
+          [...completion.parts].sort((a, b) => a.partNumber - b.partNumber),
+          { ...blobOptions, key: completion.key, uploadId: completion.uploadId },
+        )
+      } catch (err) {
+        // Vercel Blob no longer knows the multipart upload, e.g. after a long pause. The next
+        // request starts a new one.
+        if (state.completion && isBlobError({ err, errorClass: BlobNotFoundError })) {
+          return {
+            providerState: { contentType: state.contentType } satisfies VercelBlobProviderState,
+          }
+        }
+
+        throw err
+      }
+
       await deleteStagedParts({ object })
 
       const size = await getSize({ pathname: finalPath, token })

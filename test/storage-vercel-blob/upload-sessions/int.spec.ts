@@ -4,7 +4,7 @@ import type { ClientUploadSession, UploadInstructions } from 'payload'
 import { del, head, list, put } from '@vercel/blob'
 import { randomBytes } from 'node:crypto'
 import { UPLOAD_STAGING_PREFIX, uploadSessionsCollectionSlug } from 'payload/internal'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 /* eslint-disable payload/no-relative-monorepo-imports -- Exercise the real browser uploader, which is not exported. */
 import {
@@ -91,6 +91,37 @@ test.suite('@payloadcms/storage-vercel-blob upload sessions', { config: './confi
     const { doc } = await complete({ data: { title: 'Reserved characters' }, restClient, session })
 
     expect(doc.filesize).toBe(fileBytes.length)
+  })
+
+  test('should assemble a large upload over several completion requests', async ({
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+
+    await uploadAllSegments({ restClient, session })
+
+    // Each completion request runs out of time after its first part.
+    let now = 0
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 60_000))
+
+    try {
+      for (let request = 1; request < session.transfer.segments.length; request++) {
+        const pending = await restClient.POST(`${sessionsPath}/${session.id}/storage`)
+
+        expect(pending.status).toBe(202)
+      }
+
+      const stored = await restClient.POST(`${sessionsPath}/${session.id}/storage`)
+
+      expect(stored.status).toBe(200)
+    } finally {
+      clock.mockRestore()
+    }
+
+    const { doc } = await complete({ data: { title: 'In steps' }, restClient, session })
+    const download = await restClient.GET(`/${videosSlug}/file/${doc.filename}`)
+
+    expect(Buffer.from(await download.arrayBuffer()).equals(fileBytes)).toBe(true)
   })
 
   test('should only return missing segments after an interruption', async ({ restClient }) => {
