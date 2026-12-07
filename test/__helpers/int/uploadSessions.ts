@@ -202,11 +202,13 @@ export const createUploadSessionHelpers = ({
 /**
  * Runs the browser uploader against the test server: requests to `/api` go to the in-process
  * Payload handler and segment uploads go straight to storage, unless the adapter sends them to a
- * Payload endpoint. `onStoragePut` is called for every segment that was uploaded. Returns only
- * once every request it sent has settled, then restores `fetch`.
+ * Payload endpoint. `onSegmentRequest` is called for every segment send, before it goes out, and
+ * `onStoragePut` for every segment that was accepted. Returns only once every request it sent has
+ * settled, then restores `fetch`.
  */
 export const withBrowserFetch = async <T>({
   failSegment,
+  onSegmentRequest,
   onStoragePut,
   restClient,
   run,
@@ -217,7 +219,8 @@ export const withBrowserFetch = async <T>({
    * reported once the requests sent before it have settled, so they are stored either way.
    */
   failSegment?: (args: { index: number }) => boolean
-  onStoragePut: (url: string) => void
+  onSegmentRequest?: (url: string) => void
+  onStoragePut?: (url: string) => void
   restClient: RESTClient
   run: () => Promise<T>
 }): Promise<T> => {
@@ -229,7 +232,13 @@ export const withBrowserFetch = async <T>({
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
 
     // The uploader sends each segment as a slice of the file; session requests send JSON.
-    if (init.body instanceof Blob && failSegment?.({ index: segmentIndex++ })) {
+    const isSegment = init.body instanceof Blob
+
+    if (isSegment) {
+      onSegmentRequest?.(url)
+    }
+
+    if (isSegment && failSegment?.({ index: segmentIndex++ })) {
       // `pending` holds only the requests sent before this one: it is added after `send` returns.
       await Promise.allSettled(pending)
 
@@ -253,8 +262,8 @@ export const withBrowserFetch = async <T>({
       response = await originalFetch(input, init)
     }
 
-    if (init.body instanceof Blob && response.ok) {
-      onStoragePut(url)
+    if (isSegment && response.ok) {
+      onStoragePut?.(url)
     }
 
     return response

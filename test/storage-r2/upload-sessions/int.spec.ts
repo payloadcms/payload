@@ -357,7 +357,6 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
     await withBrowserFetch({
       // The connection drops before the last segment is sent.
       failSegment: ({ index }) => index === 2,
-      onStoragePut: () => {},
       restClient,
       run: async () => {
         await expect(
@@ -380,16 +379,17 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
 
     expect(reconciled.completedSegments).toEqual([1, 2])
 
-    const resumedPuts: string[] = []
+    // Recorded before each send goes out, so a resend that storage refused counts too.
+    const resumedSends: string[] = []
 
     const uploadedFile = await withBrowserFetch({
-      onStoragePut: (url) => resumedPuts.push(url),
+      onSegmentRequest: (url) => resumedSends.push(url),
       restClient,
       run: () =>
         resumeUploadSession({ apiRoute: '/api', file, serverURL: '', session: interrupted }),
     })
 
-    expect(resumedPuts.map((url) => getSegmentNumber({ url }))).toEqual([3])
+    expect(resumedSends.map((url) => getSegmentNumber({ url }))).toEqual([3])
 
     const response = await createWithFileReference({
       file: uploadedFile,
