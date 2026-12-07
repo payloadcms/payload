@@ -32,8 +32,6 @@ import {
   withPermanentStorageErrors,
 } from 'payload/internal'
 
-import { buildBlobUrl } from './generateURL.js'
-
 const MiB = 1024 * 1024
 
 /** The REST API version `@vercel/blob` sends. Browser requests skip the SDK, so they send it themselves. */
@@ -301,9 +299,13 @@ const readStagedPart = async ({
   object: ReservedObject
   size: number
 }): Promise<Buffer> => {
-  const response = await fetch(buildBlobUrl(baseUrl, getStagedPartPath({ number, object })), {
-    cache: 'no-store',
-  })
+  // Every component is encoded: the filename is a folder of the staged path, and a `#` or `?` in it
+  // would otherwise end the URL's path.
+  const encodedPath = getStagedPartPath({ number, object })
+    .split('/')
+    .map((component) => encodeURIComponent(component))
+    .join('/')
+  const response = await fetch(`${baseUrl}/${encodedPath}`, { cache: 'no-store' })
 
   if (!response.ok) {
     throw new Error(`Vercel Blob staged part ${number} is not readable (${response.status}).`)

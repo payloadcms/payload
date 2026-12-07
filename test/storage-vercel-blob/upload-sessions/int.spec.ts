@@ -70,6 +70,25 @@ test.suite('@payloadcms/storage-vercel-blob upload sessions', { config: './confi
     expect((await head(blob!.url)).contentType).toBe('video/mp4')
   })
 
+  test('should complete a file whose name has characters reserved in URLs', async ({
+    restClient,
+  }) => {
+    // The filename is a folder of each staged part's path, so `#` must not end the URL there.
+    const response = await restClient.POST(sessionsPath, {
+      body: JSON.stringify(createBody({ filename: 'clip#1.mp4' })),
+    })
+
+    expect(response.status).toBe(201)
+
+    const session = (await response.json()) as ClientUploadSession
+
+    await uploadAllSegments({ restClient, session })
+
+    const { doc } = await complete({ data: { title: 'Reserved characters' }, restClient, session })
+
+    expect(doc.filesize).toBe(fileBytes.length)
+  })
+
   test('should only return missing segments after an interruption', async ({ restClient }) => {
     const session = await createSession({ restClient })
     const { requests } = await getInstructions({ restClient, session })
