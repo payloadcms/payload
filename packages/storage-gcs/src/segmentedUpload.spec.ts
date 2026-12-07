@@ -243,6 +243,10 @@ describe('GCS segmented uploads', () => {
 
     expect(result).toEqual({ size: 70 })
     expect(bucket.combine.mock.calls.map(([sources]) => sources.length)).toEqual([32, 32, 6, 3])
+    // Every compose is create-only, which also lets the SDK retry it.
+    expect(bucket.combine.mock.calls.map(([, , options]) => options)).toEqual(
+      Array.from({ length: 4 }, () => ({ ifGenerationMatch: 0 })),
+    )
     expect(bucket.combine.mock.calls[0]![0].map(({ name }) => name)).toEqual(
       Array.from({ length: 32 }, (_, i) => partPath(i + 1)),
     )
