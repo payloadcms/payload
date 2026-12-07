@@ -183,7 +183,8 @@ jobs:
 
             const GATE_WORKFLOW_PATH = '.github/workflows/merge-gate.yml'
             const NEEDS_APPROVAL_MARKER = '<!-- merge-gate:needs-approval -->'
-            const SHADOW_MARKER = '<!-- merge-gate:shadow -->'
+            const SHADOW_APPROVE_LABEL = 'merge-gate: would approve'
+            const SHADOW_NEEDS_APPROVAL_LABEL = 'merge-gate: needs approval'
 
             const { owner, repo } = context.repo
             const pull_number = context.payload.pull_request.number
@@ -203,13 +204,22 @@ jobs:
             try {
               verdict = await getVerdict()
             } catch (err) {
-              await dismissBotApprovals('The public API check failed. Re-run merge-gate.')
+              if (IS_SHADOW_MODE) {
+                await setShadowLabel(null)
+              } else {
+                await dismissBotApprovals('The public API check failed. Re-run merge-gate.')
+              }
               core.setFailed(`Public API check failed: ${err.message}`)
               return
             }
 
             if (IS_SHADOW_MODE) {
-              await postShadowComment(verdict)
+              await setShadowLabel(
+                verdict.needsApproval ? SHADOW_NEEDS_APPROVAL_LABEL : SHADOW_APPROVE_LABEL,
+              )
+              core.notice(
+                `Shadow mode, ${verdict.needsApproval ? 'needs approval' : 'would approve'}: ${verdict.reason}`,
+              )
               return
             }
 
@@ -287,26 +297,22 @@ jobs:
               return { needsApproval, reason: reason.slice(0, 1000) }
             }
 
-            async function postShadowComment({ needsApproval, reason }) {
-              const outcome = needsApproval
-                ? 'would require a maintainer approval'
-                : 'would approve this PR'
-              const body = `${SHADOW_MARKER}\nShadow mode: merge-gate ${outcome}. ${reason}`
-
-              const comments = await github.paginate(github.rest.issues.listComments, {
-                owner,
-                repo,
-                issue_number: pull_number,
-              })
-              const existing = comments.find(
-                (comment) => comment.user?.login === botLogin && comment.body?.includes(SHADOW_MARKER),
-              )
-              if (existing) {
-                await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body })
-              } else {
-                await github.rest.issues.createComment({ owner, repo, issue_number: pull_number, body })
+            // Pass null to remove both labels, so a failed check doesn't leave an earlier verdict
+            async function setShadowLabel(label) {
+              const currentLabels = pullRequest.labels.map(({ name }) => name)
+              for (const name of [SHADOW_APPROVE_LABEL, SHADOW_NEEDS_APPROVAL_LABEL]) {
+                if (name !== label && currentLabels.includes(name)) {
+                  await github.rest.issues.removeLabel({ owner, repo, issue_number: pull_number, name })
+                }
               }
-              core.info(`Shadow mode, ${outcome}: ${reason}`)
+              if (label && !currentLabels.includes(label)) {
+                await github.rest.issues.addLabels({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  labels: [label],
+                })
+              }
             }
 
             async function dismissBotApprovals(message) {
