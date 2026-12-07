@@ -655,6 +655,8 @@ export const plTranslations: DefaultTranslationsObject = {
     cropBottom: 'Dolny uchwyt kadrowania',
     cropBottomLeft: 'Lewy dolny uchwyt kadrowania',
     cropBottomRight: 'Prawy dolny uchwyt kadrowania',
+    cropLargerThanImage:
+      'Obszar kadrowania jest większy niż obraz. Obszar kadrowania ma {{cropWidth}} × {{cropHeight}} pikseli, a obraz ma {{imageWidth}} × {{imageHeight}} pikseli.',
     cropLeft: 'Lewy uchwyt kadrowania',
     cropRight: 'Prawy uchwyt kadrowania',
     cropToolDescription:
@@ -695,6 +697,16 @@ export const plTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Ustawić punkt ogniskowy',
     sizes: 'Rozmiary',
     sizesFor: 'Rozmiary dla {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Żaden skonfigurowany transformator nie stosuje tego klucza podczas przesyłania. {{owners}} tworzy warianty {{mimeType}} kolekcji "{{collection}}" na żądanie, a oryginalny plik nie jest przechowywany.',
+    transformKeyNeedsStoredOriginal_other:
+      'Żaden skonfigurowany transformator nie stosuje tego klucza podczas przesyłania. {{owners}} tworzą warianty {{mimeType}} kolekcji "{{collection}}" na żądanie, a oryginalny plik nie jest przechowywany.',
+    transformKeyNotAppliedAtRequest_one:
+      'Żaden skonfigurowany transformator nie stosuje tego klucza podczas przesyłania. {{owners}} tworzy warianty {{mimeType}} kolekcji "{{collection}}" na żądanie, ale nie stosuje tego klucza w momencie żądania.',
+    transformKeyNotAppliedAtRequest_other:
+      'Żaden skonfigurowany transformator nie stosuje tego klucza podczas przesyłania. {{owners}} tworzą warianty {{mimeType}} kolekcji "{{collection}}" na żądanie, ale nie stosują tego klucza w momencie żądania.',
+    transformKeySkippedByCompleteStage:
+      'Transformator "{{completedTransformer}}" zwrócił complete, więc transformator "{{skippedTransformer}}", który stosuje ten klucz, nie został uruchomiony.',
     uploadFileMismatch: 'Wybrany plik nie pasuje do przerwanego przesyłania.',
     uploadingFile: 'Przesyłanie {{filename}}',
     uploadingFileProgress: 'Przesyłanie {{filename}}: {{percent}}%',

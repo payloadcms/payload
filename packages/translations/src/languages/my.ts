@@ -642,6 +642,8 @@ export const myTranslations: DefaultTranslationsObject = {
     cropBottom: 'ဖြတ်တောက်မှု အောက်လက်ကိုင်',
     cropBottomLeft: 'ဖြတ်တောက်မှု အောက်ဘယ်လက်ကိုင်',
     cropBottomRight: 'ဖြတ်တောက်မှု အောက်ညာလက်ကိုင်',
+    cropLargerThanImage:
+      'ဖြတ်ယူထားသောအပိုင်းသည် ပုံထက်ကြီးနေသည်။ ဖြတ်ယူထားသောအပိုင်းသည် {{cropWidth}} × {{cropHeight}} pixel ဖြစ်ပြီး ပုံသည် {{imageWidth}} × {{imageHeight}} pixel ဖြစ်သည်။',
     cropLeft: 'ဖြတ်တောက်မှု ဘယ်လက်ကိုင်',
     cropRight: 'ဖြတ်တောက်မှု ညာလက်ကိုင်',
     cropToolDescription: 'ရွေးထားသည့်ဧရိယာတွင်မွေးလျှက်မှုများကိုဆွဲပြီး, အသစ်တည်ပြီးသို့မဟုတ်အောက်ပါတ',
@@ -680,6 +682,16 @@ export const myTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'အစေခံဖောက်ရေစနစ်ကိုသတ်မှတ်ပါ',
     sizes: 'အရွယ်အစားများ',
     sizesFor: '{{label}} အတွက် အရွယ်အစားများ',
+    transformKeyNeedsStoredOriginal_one:
+      'အပ်လုဒ်လုပ်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} သည် "{{collection}}" ၏ {{mimeType}} မူကွဲများကို တောင်းဆိုချိန်တွင် ဖန်တီးပြီး မူရင်းဖိုင်ကို သိမ်းဆည်းမထားပါ။',
+    transformKeyNeedsStoredOriginal_other:
+      'အပ်လုဒ်လုပ်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} တို့သည် "{{collection}}" ၏ {{mimeType}} မူကွဲများကို တောင်းဆိုချိန်တွင် ဖန်တီးပြီး မူရင်းဖိုင်ကို သိမ်းဆည်းမထားပါ။',
+    transformKeyNotAppliedAtRequest_one:
+      'အပ်လုဒ်လုပ်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} သည် "{{collection}}" ၏ {{mimeType}} မူကွဲများကို တောင်းဆိုချိန်တွင် ဖန်တီးသော်လည်း တောင်းဆိုချိန်တွင် ဤ key ကို အသုံးမချပါ။',
+    transformKeyNotAppliedAtRequest_other:
+      'အပ်လုဒ်လုပ်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} တို့သည် "{{collection}}" ၏ {{mimeType}} မူကွဲများကို တောင်းဆိုချိန်တွင် ဖန်တီးသော်လည်း တောင်းဆိုချိန်တွင် ဤ key ကို အသုံးမချပါ။',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" transformer သည် complete ကို ပြန်ပေးသောကြောင့် ဤ key ကို အသုံးချသည့် "{{skippedTransformer}}" transformer ကို မလုပ်ဆောင်ခဲ့ပါ။',
     uploadFileMismatch: 'ရွေးချယ်ထားသော ဖိုင်သည် ကြားဖြတ်ခံရသော အပ်လုဒ်နှင့် မကိုက်ညီပါ။',
     uploadingFile: '{{filename}} ကို အပ်လုဒ်လုပ်နေသည်',
     uploadingFileProgress: '{{filename}} ကို အပ်လုဒ်လုပ်နေသည်: {{percent}}%',

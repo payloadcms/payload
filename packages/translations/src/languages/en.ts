@@ -655,6 +655,8 @@ export const enTranslations = {
     cropBottom: 'Bottom crop handle',
     cropBottomLeft: 'Bottom-left crop handle',
     cropBottomRight: 'Bottom-right crop handle',
+    cropLargerThanImage:
+      'The crop is larger than the image. The crop is {{cropWidth}} × {{cropHeight}} pixels, and the image is {{imageWidth}} × {{imageHeight}} pixels.',
     cropLeft: 'Left crop handle',
     cropRight: 'Right crop handle',
     cropToolDescription:
@@ -696,6 +698,16 @@ export const enTranslations = {
     setFocalPoint: 'Set focal point',
     sizes: 'Sizes',
     sizesFor: 'Sizes for {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'No configured transformer applies this key at upload. {{owners}} builds the {{mimeType}} variants of "{{collection}}" on request, and the original file is not stored.',
+    transformKeyNeedsStoredOriginal_other:
+      'No configured transformer applies this key at upload. {{owners}} build the {{mimeType}} variants of "{{collection}}" on request, and the original file is not stored.',
+    transformKeyNotAppliedAtRequest_one:
+      'No configured transformer applies this key at upload. {{owners}} builds the {{mimeType}} variants of "{{collection}}" on request, but does not apply this key at request time.',
+    transformKeyNotAppliedAtRequest_other:
+      'No configured transformer applies this key at upload. {{owners}} build the {{mimeType}} variants of "{{collection}}" on request, but do not apply this key at request time.',
+    transformKeySkippedByCompleteStage:
+      'The "{{completedTransformer}}" transformer returned complete, so the "{{skippedTransformer}}" transformer, which applies this key, did not run.',
     uploadFileMismatch: 'The selected file does not match the interrupted upload.',
     uploadingFile: 'Uploading {{filename}}',
     uploadingFileProgress: 'Uploading {{filename}}: {{percent}}%',

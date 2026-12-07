@@ -52,6 +52,17 @@ export type CanTransformArgs = {
    */
   purpose?: 'persisted-default' | 'request-override'
   req: PayloadRequest
+  /**
+   * @experimental This argument can change in a minor release while variant conversions are
+   * designed.
+   *
+   * The variant whose run core plans. Set on upload when core plans the stages that run on a
+   * variant after its owner's `transformVariant` returns it, with the same value that
+   * `TransformFileArgs.variantName` gets. `undefined` for the main file, and not set on request.
+   * A stage that applies only main-file keys, such as a crop, returns `false` when it is set. A
+   * stage that runs on a variant and claims a key makes a change to that key make the variant again.
+   */
+  variantName?: string
 }
 
 /**
@@ -102,6 +113,14 @@ export type TransformFileArgs<TOptions = unknown> = {
   req: PayloadRequest
   /** The current pipeline file: the upload, or the file that the previous stage returned. */
   source: FileSource
+  /**
+   * The variant this run finishes. Set when core runs this stage on a variant that its owner made
+   * with `transformVariant`; `undefined` for the main file. The variant's owner decides whether
+   * main-file keys such as `crop` apply to its variants (Sharp makes its sizes from the uncropped
+   * original). A stage that applies them returns `false` from `canTransform` when
+   * `CanTransformArgs.variantName` is set, so it does not run on variants or claim keys for them.
+   */
+  variantName?: string
 }
 
 export type TransformFileResult =
@@ -115,7 +134,7 @@ export type TransformFileResult =
     }
 
 /**
- * @experimental This API can change in a minor release until `transformer-sharp` uses it.
+ * @experimental This API can change in a minor release while variant conversions are designed.
  */
 export type TransformVariantArgs<TOptions = unknown> = {
   collectionSlug: string
@@ -150,7 +169,7 @@ export type TransformVariantArgs<TOptions = unknown> = {
 }
 
 /**
- * @experimental This API can change in a minor release until `transformer-sharp` uses it.
+ * @experimental This API can change in a minor release while variant conversions are designed.
  *
  * - `complete`: core runs the other eligible stages on `file`, then stores it as the variant.
  * - `skip`: the variant is saved as `null`, and the upload still succeeds. Use it for an expected

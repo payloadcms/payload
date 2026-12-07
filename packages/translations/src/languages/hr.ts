@@ -655,6 +655,8 @@ export const hrTranslations: DefaultTranslationsObject = {
     cropBottom: 'Donja ručica za obrezivanje',
     cropBottomLeft: 'Donja lijeva ručica za obrezivanje',
     cropBottomRight: 'Donja desna ručica za obrezivanje',
+    cropLargerThanImage:
+      'Područje obrezivanja veće je od slike. Područje obrezivanja ima {{cropWidth}} × {{cropHeight}} piksela, a slika ima {{imageWidth}} × {{imageHeight}} piksela.',
     cropLeft: 'Lijeva ručica za obrezivanje',
     cropRight: 'Desna ručica za obrezivanje',
     cropToolDescription:
@@ -695,6 +697,16 @@ export const hrTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Postavi fokusnu točku',
     sizes: 'Veličine',
     sizesFor: 'Veličine za {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Nijedan konfigurirani transformator ne primjenjuje ovaj ključ pri prijenosu. {{owners}} izrađuje {{mimeType}} varijante zbirke "{{collection}}" na zahtjev, a izvorna se datoteka ne pohranjuje.',
+    transformKeyNeedsStoredOriginal_other:
+      'Nijedan konfigurirani transformator ne primjenjuje ovaj ključ pri prijenosu. {{owners}} izrađuju {{mimeType}} varijante zbirke "{{collection}}" na zahtjev, a izvorna se datoteka ne pohranjuje.',
+    transformKeyNotAppliedAtRequest_one:
+      'Nijedan konfigurirani transformator ne primjenjuje ovaj ključ pri prijenosu. {{owners}} izrađuje {{mimeType}} varijante zbirke "{{collection}}" na zahtjev, ali ne primjenjuje ovaj ključ u trenutku zahtjeva.',
+    transformKeyNotAppliedAtRequest_other:
+      'Nijedan konfigurirani transformator ne primjenjuje ovaj ključ pri prijenosu. {{owners}} izrađuju {{mimeType}} varijante zbirke "{{collection}}" na zahtjev, ali ne primjenjuju ovaj ključ u trenutku zahtjeva.',
+    transformKeySkippedByCompleteStage:
+      'Transformator "{{completedTransformer}}" vratio je complete, pa transformator "{{skippedTransformer}}", koji primjenjuje ovaj ključ, nije pokrenut.',
     uploadFileMismatch: 'Odabrana datoteka ne odgovara prekinutom prijenosu.',
     uploadingFile: 'Prijenos datoteke {{filename}}',
     uploadingFileProgress: 'Prijenos datoteke {{filename}}: {{percent}} %',

@@ -664,6 +664,8 @@ export const esTranslations: DefaultTranslationsObject = {
     cropBottom: 'Controlador de recorte inferior',
     cropBottomLeft: 'Controlador de recorte inferior izquierdo',
     cropBottomRight: 'Controlador de recorte inferior derecho',
+    cropLargerThanImage:
+      'El área de recorte es más grande que la imagen. El área de recorte mide {{cropWidth}} × {{cropHeight}} píxeles y la imagen mide {{imageWidth}} × {{imageHeight}} píxeles.',
     cropLeft: 'Controlador de recorte izquierdo',
     cropRight: 'Controlador de recorte derecho',
     cropToolDescription:
@@ -704,6 +706,16 @@ export const esTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Establecer punto focal',
     sizes: 'Tamaños',
     sizesFor: 'Tamaños para {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ningún transformador configurado aplica esta clave durante la carga. {{owners}} genera las variantes {{mimeType}} de "{{collection}}" a petición, y el archivo original no se almacena.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ningún transformador configurado aplica esta clave durante la carga. {{owners}} generan las variantes {{mimeType}} de "{{collection}}" a petición, y el archivo original no se almacena.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ningún transformador configurado aplica esta clave durante la carga. {{owners}} genera las variantes {{mimeType}} de "{{collection}}" a petición, pero no aplica esta clave en el momento de la solicitud.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ningún transformador configurado aplica esta clave durante la carga. {{owners}} generan las variantes {{mimeType}} de "{{collection}}" a petición, pero no aplican esta clave en el momento de la solicitud.',
+    transformKeySkippedByCompleteStage:
+      'El transformador "{{completedTransformer}}" devolvió complete, por lo que el transformador "{{skippedTransformer}}", que aplica esta clave, no se ejecutó.',
     uploadFileMismatch: 'El archivo seleccionado no coincide con la carga interrumpida.',
     uploadingFile: 'Cargando {{filename}}',
     uploadingFileProgress: 'Cargando {{filename}}: {{percent}} %',
