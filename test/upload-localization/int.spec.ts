@@ -12,6 +12,29 @@ const pdf = path.resolve(import.meta.dirname, '../uploads/test-pdf.pdf')
 test.suite('Localized uploads', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('preserves other fields when excluding file or version properties', async ({ payload }) => {
+    const doc = await payload.create({ collection, data: { caption: 'Keep me' }, filePath: image })
+    const select = { url: false } as const
+    const item = await payload.findByID({ collection, id: doc.id, select })
+    const list = await payload.find({ collection, select })
+    for (const result of [item, list.docs[0]]) {
+      expect.soft(result).toMatchObject({ caption: 'Keep me', filename: doc.filename })
+      expect.soft(result).not.toHaveProperty('url')
+    }
+    for (const versionSelect of [{ parent: false }, { version: { url: false } }] as const) {
+      const versions = await payload.findVersions({
+        collection,
+        overrideAccess: false,
+        select: versionSelect,
+      })
+      expect
+        .soft(versions.docs[0]?.version)
+        .toMatchObject({ caption: 'Keep me', filename: doc.filename })
+      const excludedPath = 'parent' in versionSelect ? 'parent' : 'version.url'
+      expect.soft(versions.docs[0]).not.toHaveProperty(excludedPath)
+    }
+  })
+
   for (const api of ['Local', 'REST', 'GraphQL'] as const) {
     test(`preserves recoverable history when an empty locale removal is retried through ${api}`, async ({
       payload,

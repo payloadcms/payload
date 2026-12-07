@@ -172,5 +172,5 @@ export function getFileReadSelect({
       }
     }
   }
-  return result
+  return Object.keys(result).length ? result : undefined
 }

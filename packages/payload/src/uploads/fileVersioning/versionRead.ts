@@ -22,7 +22,12 @@ export function getVersionFileSelect({
   const include = getSelectMode(select) === 'include'
   const expanded = { ...select }
   if (typeof select.version === 'object') {
-    expanded.version = getFileReadSelect({ collection, select: select.version })!
+    const fileSelect = getFileReadSelect({ collection, select: select.version })
+    if (fileSelect) {
+      expanded.version = fileSelect
+    } else {
+      delete expanded.version
+    }
   }
   if (!overrideAccess) {
     if (include) {
@@ -42,7 +47,7 @@ export function getVersionFileSelect({
       }
     }
   }
-  return expanded
+  return Object.keys(expanded).length ? expanded : undefined
 }
 
 export async function checkVersionFileAccess({
