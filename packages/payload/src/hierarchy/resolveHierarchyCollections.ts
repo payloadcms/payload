@@ -15,7 +15,6 @@ import { fieldAffectsData } from '../fields/config/types.js'
 import { extractID } from '../utilities/extractID.js'
 import { flattenAllFields } from '../utilities/flattenAllFields.js'
 import { getHierarchyFieldName, HIERARCHY_CONTENTS_FIELD } from './constants.js'
-import { hierarchyCollectionAfterDelete } from './hooks/collectionAfterDelete.js'
 import { injectHierarchyButton } from './injectHierarchyButton.js'
 
 /**
@@ -35,7 +34,6 @@ import { injectHierarchyButton } from './injectHierarchyButton.js'
  * - Adds `collectionSpecific` validation to ensure hierarchy items accept the document type
  * - Injects the `hierarchyType` select field when `collectionSpecific` is enabled
  * - Adds the contents join for hierarchies with related collections
- * - Adds `afterDelete` hook to clear hierarchy references when items are deleted
  * - Populates `relatedCollections` in the sanitized hierarchy config
  */
 export const resolveHierarchyCollections = (config: Config): void => {
@@ -156,14 +154,6 @@ export const resolveHierarchyCollections = (config: Config): void => {
     // Update hierarchy config with sanitized relatedCollections
     if (hierarchyConfig) {
       hierarchyConfig.relatedCollections = sanitizedRelatedCollections
-    }
-
-    // Add afterDelete hook to clear folder references from related documents
-    if (relatedSlugs.length > 0) {
-      injectAfterDeleteHook({
-        hierarchyCollection,
-        sanitizedRelatedCollections,
-      })
     }
 
     // Add sidebar tab for this hierarchy collection (unless explicitly disabled)
@@ -404,29 +394,6 @@ function injectJoinField({
   hierarchyCollection.flattenedFields = flattenAllFields({
     fields: hierarchyCollection.fields,
   })
-}
-
-/**
- * Injects afterDelete hook to clear hierarchy references from related documents.
- */
-function injectAfterDeleteHook({
-  hierarchyCollection,
-  sanitizedRelatedCollections,
-}: {
-  hierarchyCollection: CollectionConfig | SanitizedCollectionConfig
-  sanitizedRelatedCollections: Record<string, SanitizedHierarchyRelatedCollection>
-}): void {
-  // Build map of collection slugs to their field names
-  const relatedCollectionFieldMap: Record<string, string> = {}
-  for (const [slug, relatedConfig] of Object.entries(sanitizedRelatedCollections)) {
-    relatedCollectionFieldMap[slug] = relatedConfig.fieldName
-  }
-
-  hierarchyCollection.hooks = hierarchyCollection.hooks || {}
-  hierarchyCollection.hooks.afterDelete = [
-    ...(hierarchyCollection.hooks.afterDelete || []),
-    hierarchyCollectionAfterDelete({ relatedCollections: relatedCollectionFieldMap }),
-  ]
 }
 
 /**

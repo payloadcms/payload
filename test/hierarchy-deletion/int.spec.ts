@@ -47,9 +47,23 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
       test(`should preserve assigned content when ${action} a hierarchy item in ${collection}`, async ({
         payload,
       }) => {
-        const parent = await payload.create({ collection, data: { title: 'Parent' } })
+        const parentField = collection === foldersSlug ? folderFieldName : tagFieldName
+        const root = await payload.create({ collection, data: { title: 'Root' } })
+        const parent = await payload.create({
+          collection,
+          data: { [parentField]: root.id, title: 'Parent' },
+        })
+        const child = await payload.create({
+          collection,
+          data: { [parentField]: parent.id, title: 'Child' },
+        })
+        const otherTag =
+          collection === tagsSlug
+            ? await payload.create({ collection: tagsSlug, data: { title: 'Other tag' } })
+            : null
         const fieldName = collection === foldersSlug ? folderFieldName : tagFieldName
-        const assignment = collection === foldersSlug ? parent.id : [parent.id]
+        const otherTagIDs = otherTag ? [otherTag.id] : []
+        const assignment = collection === foldersSlug ? parent.id : [parent.id, ...otherTagIDs]
         const content = await payload.create({
           collection: contentSlug,
           data: { [fieldName]: assignment, title: 'Assigned content' },
@@ -71,11 +85,110 @@ test.suite('Reparenting hierarchy children on deletion', { config: './config.ts'
           depth: 0,
         })
         expect(retainedContent.title).toBe('Assigned content')
-        expect(retainedContent[fieldName]).toEqual(
-          operation === 'trash' ? assignment : collection === foldersSlug ? null : [],
+        expect(retainedContent[fieldName]).toEqual(collection === foldersSlug ? null : otherTagIDs)
+        expect((await payload.findByID({ id: child.id, collection, depth: 0 }))[parentField]).toBe(
+          root.id,
         )
       })
     }
+  }
+
+  for (const operation of ['delete', 'trash'] as const) {
+    test(`should clear live and draft assignments on ${operation} without changing content or status`, async ({
+      payload,
+    }) => {
+      const removedFolder = await payload.create({
+        collection: foldersSlug,
+        data: { title: 'Removed folder' },
+      })
+      const draftFolder = await payload.create({
+        collection: foldersSlug,
+        data: { title: 'Draft folder' },
+      })
+      const removedTag = await payload.create({
+        collection: tagsSlug,
+        data: { title: 'Removed tag' },
+      })
+      const retainedTag = await payload.create({
+        collection: tagsSlug,
+        data: { title: 'Retained tag' },
+      })
+      const page = await payload.create({
+        collection: localizedPagesSlug,
+        data: {
+          _status: 'published',
+          [folderFieldName]: removedFolder.id,
+          [tagFieldName]: [retainedTag.id],
+          title: 'Published title',
+        },
+      })
+
+      await payload.update({
+        id: page.id,
+        collection: localizedPagesSlug,
+        data: {
+          [folderFieldName]: draftFolder.id,
+          [tagFieldName]: [removedTag.id, retainedTag.id],
+          title: 'Draft title',
+        },
+        draft: true,
+        locale: 'es',
+      })
+
+      const versionsBefore = await payload.db.findVersions({
+        collection: localizedPagesSlug,
+        locale: 'all',
+        pagination: false,
+        where: { parent: { equals: page.id } },
+      })
+
+      if (operation === 'delete') {
+        await payload.delete({ id: removedFolder.id, collection: foldersSlug })
+        await payload.delete({ id: removedTag.id, collection: tagsSlug })
+      } else {
+        await payload.update({
+          id: removedFolder.id,
+          collection: foldersSlug,
+          data: { deletedAt: new Date().toISOString() },
+        })
+        await payload.update({
+          id: removedTag.id,
+          collection: tagsSlug,
+          data: { deletedAt: new Date().toISOString() },
+        })
+      }
+
+      const published = await payload.findByID({
+        id: page.id,
+        collection: localizedPagesSlug,
+        depth: 0,
+        locale: 'en',
+      })
+      const draft = await payload.findByID({
+        id: page.id,
+        collection: localizedPagesSlug,
+        depth: 0,
+        draft: true,
+        locale: 'es',
+      })
+      const versionsAfter = await payload.db.findVersions({
+        collection: localizedPagesSlug,
+        locale: 'all',
+        pagination: false,
+        where: { parent: { equals: page.id } },
+      })
+
+      expect(published[folderFieldName]).toBeNull()
+      expect(published[tagFieldName]).toEqual([retainedTag.id])
+      expect(published.title).toBe('Published title')
+      expect(draft[folderFieldName]).toBe(draftFolder.id)
+      expect(draft[tagFieldName]).toEqual([retainedTag.id])
+      expect(draft.title).toBe('Draft title')
+      expect(versionsAfter.docs).toHaveLength(versionsBefore.docs.length)
+      expect(versionsAfter.docs.find(({ latest }) => latest)?.version._status).toEqual(
+        versionsBefore.docs.find(({ latest }) => latest)?.version._status,
+      )
+    })
   }
 
   test('should reparent children to root when deleting a root document', async ({ payload }) => {

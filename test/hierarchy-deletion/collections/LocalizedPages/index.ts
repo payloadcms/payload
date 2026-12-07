@@ -1,12 +1,18 @@
 import type { CollectionConfig } from 'payload'
 
-import { localizedPagesSlug } from '../../shared.js'
+import { createFolderField, createTagField } from 'payload'
+
+import { foldersSlug, localizedPagesSlug, tagsSlug } from '../../shared.js'
 
 export const LocalizedPages: CollectionConfig = {
   slug: localizedPagesSlug,
   access: { create: () => true, delete: () => true, read: () => true, update: () => true },
   admin: { useAsTitle: 'title' },
-  fields: [{ name: 'title', type: 'text', localized: true }],
+  fields: [
+    { name: 'title', type: 'text', localized: true },
+    createFolderField({ relationTo: foldersSlug }),
+    createTagField({ relationTo: tagsSlug }),
+  ],
   hierarchy: { parentFieldName: 'parent' },
   trash: true,
   versions: { drafts: true },

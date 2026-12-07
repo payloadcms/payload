@@ -15,6 +15,7 @@ import type {
   PayloadRequest,
 } from '../../index.js'
 
+import { removeHierarchyAssignments } from '../removeHierarchyAssignments.js'
 import { reparentHierarchyChildren } from '../reparentHierarchyChildren.js'
 
 type Args = {
@@ -34,6 +35,7 @@ export const hierarchyCollectionBeforeChange =
         parentFieldName,
         req,
       })
+      await removeHierarchyAssignments({ id: originalDoc.id, collection, req })
     }
 
     // Determine the new parent ID

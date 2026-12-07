@@ -313,6 +313,8 @@ export interface DeletionLocalizedPage {
   id: string;
   parent?: (string | null) | DeletionLocalizedPage;
   title?: string | null;
+  '_h_deletion-folders'?: (string | null) | DeletionFolder;
+  '_h_deletion-tags'?: (string | DeletionTag)[] | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -560,6 +562,8 @@ export interface DeletionContentSelect<T extends boolean = true> {
 export interface DeletionLocalizedPagesSelect<T extends boolean = true> {
   parent?: T;
   title?: T;
+  '_h_deletion-folders'?: T;
+  '_h_deletion-tags'?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

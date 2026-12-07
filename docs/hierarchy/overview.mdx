@@ -730,6 +730,8 @@ Deleting or trashing a hierarchy document preserves its children. Payload repair
 
 This structural repair does not run the children's update hooks or create new child versions. It maintains hierarchy links even when the caller cannot edit a child's parent field. Access to delete or trash the selected parent is still required.
 
+Documents assigned to a hierarchy item through a relationship field are preserved when that item is deleted or trashed. Payload clears a single relationship to the removed item, or removes only that item from a multi-value relationship. Other assignments remain in place. As with child parent links, Payload repairs the stored document and latest version independently without running the assigned document's update hooks.
+
 **Example:**
 
 ```ts
