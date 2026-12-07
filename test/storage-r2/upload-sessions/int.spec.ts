@@ -193,51 +193,64 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
     const session = await createSession({ restClient })
     const { requests } = await getInstructions({ restClient, session })
     const request = requests[0]!
-    const path = request.url.slice('/api'.length) as `/${string}`
-    const heldBodies: ReadableStreamDefaultController<Uint8Array>[] = []
-    let released = false
 
-    // Twelve 5 MiB sends whose bodies never finish keep 60 MiB of the budget reserved. A body is
-    // only pulled once the endpoint reads it, after it reserved the segment's bytes.
-    const held = Array.from({ length: 12 }, () =>
-      restClient.POST(path, {
-        body: new ReadableStream<Uint8Array>(
-          {
-            pull: (controller) => {
-              if (released) {
-                controller.error(new Error('Released'))
-              } else {
-                heldBodies.push(controller)
-              }
-            },
-          },
-          { highWaterMark: 0 },
-        ),
-        duplex: 'half',
-      } as RequestInit),
-    )
+    // Twelve 5 MiB sends that stall after their first byte keep 60 MiB of the budget reserved.
+    const held = holdSegmentBodies({ count: 12, request, restClient, sentBytes: 1 })
 
     try {
-      await vi.waitFor(() => expect(heldBodies).toHaveLength(12))
+      await vi.waitFor(() => expect(held.stalled).toHaveLength(12))
 
       const throttled = await sendSegment({ request, restClient, session })
 
       expect(throttled.status).toBe(503)
     } finally {
-      // Frees the budget even when an assertion fails, so later tests are not throttled. A body
-      // pulled after this fails right away.
-      released = true
-
-      for (const controller of heldBodies) {
-        controller.error(new Error('Released'))
-      }
-
-      await Promise.allSettled(held)
+      // Frees the budget even when an assertion fails, so later tests are not throttled.
+      await held.release()
     }
 
     const accepted = await sendSegment({ request, restClient, session })
 
     expect(accepted.status).toBe(200)
+  })
+
+  test('should not reserve memory for a segment whose body has not started', async ({
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+    const { requests } = await getInstructions({ restClient, session })
+    const request = requests[0]!
+    // More than the budget would allow if headers alone reserved a segment's bytes.
+    const held = holdSegmentBodies({ count: 13, request, restClient, sentBytes: 0 })
+
+    try {
+      await vi.waitFor(() => expect(held.stalled).toHaveLength(13))
+
+      const accepted = await sendSegment({ request, restClient, session })
+
+      expect(accepted.status).toBe(200)
+    } finally {
+      await held.release()
+    }
+  })
+
+  test('should drop a segment body that stops arriving', async ({ restClient }) => {
+    const session = await createSession({ restClient })
+    const { requests } = await getInstructions({ restClient, session })
+    const request = requests[0]!
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+    const held = holdSegmentBodies({ count: 1, request, restClient, sentBytes: 1 })
+
+    try {
+      await vi.waitFor(() => expect(held.stalled).toHaveLength(1))
+      await vi.advanceTimersByTimeAsync(30_000)
+
+      expect((await held.responses[0]!).status).toBe(408)
+    } finally {
+      vi.useRealTimers()
+      await held.release()
+    }
   })
 
   test('should refuse an expired segment URL', async ({ restClient }) => {
@@ -551,6 +564,64 @@ const getSegmentNumber = ({ url }: { url: string }): number => {
 
   return (JSON.parse(Buffer.from(encodedToken!, 'base64url').toString()) as { number: number })
     .number
+}
+
+/**
+ * Sends `count` copies of a segment request whose bodies stall after `sentBytes` bytes until
+ * `release`. `stalled` gets a body's controller once the endpoint waits for more of it.
+ */
+const holdSegmentBodies = ({
+  count,
+  request,
+  restClient,
+  sentBytes,
+}: {
+  count: number
+  request: UploadSegmentRequest
+  restClient: RESTClient
+  sentBytes: number
+}) => {
+  const stalled: ReadableStreamDefaultController<Uint8Array>[] = []
+  let released = false
+
+  const responses = Array.from({ length: count }, () => {
+    let sent = false
+
+    return restClient.POST(
+      request.url.slice('/api'.length) as `/${string}`,
+      {
+        // Pulled only when the endpoint reads, so a stalled body means the endpoint is waiting.
+        body: new ReadableStream<Uint8Array>(
+          {
+            pull: (controller) => {
+              if (released) {
+                controller.error(new Error('Released'))
+              } else if (sentBytes && !sent) {
+                sent = true
+                controller.enqueue(new Uint8Array(sentBytes))
+              } else {
+                stalled.push(controller)
+              }
+            },
+          },
+          { highWaterMark: 0 },
+        ),
+        duplex: 'half',
+      } as RequestInit,
+    )
+  })
+
+  const release = () => {
+    released = true
+
+    for (const controller of stalled) {
+      controller.error(new Error('Released'))
+    }
+
+    return Promise.allSettled(responses)
+  }
+
+  return { release, responses, stalled }
 }
 
 /** Sends one segment and returns the response, for tests that expect a refusal. */
