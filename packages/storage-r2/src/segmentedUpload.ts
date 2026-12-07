@@ -112,6 +112,10 @@ export const createSegmentedUpload = ({
   authorize: ({ collectionSlug, req }) =>
     assertUploadInstructionsAccess({ access, collectionSlug, req }),
 
+  // Sends refuse to record a part once cleanup ran, but a Worker that stopped mid-send can still
+  // leave a pending marker behind. Core calls this again after the segment URLs expire.
+  cleanupStaging: ({ object }) => deleteMarkers({ bucket, object }),
+
   complete: async ({ object, providerState, segments }) => {
     // A retry after a lost response finds the upload already completed and only cleans up.
     if (!(await bucket.head(object.storageFilePath))) {
