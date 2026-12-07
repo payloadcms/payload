@@ -235,6 +235,7 @@ export interface Category {
   id: string;
   _h_categories?: (string | null) | Category;
   name: string;
+  description?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -245,6 +246,7 @@ export interface Category {
   } | null;
   updatedAt: string;
   createdAt: string;
+  _status?: ('draft' | 'published') | null;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
   _h_contents?: {
@@ -547,10 +549,12 @@ export interface PayloadLlmInstruction {
 export interface CategoriesSelect<T extends boolean = true> {
   _h_categories?: T;
   name?: T;
+  description?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
+  _status?: T;
   _h_slugPath?: T;
   _h_titlePath?: T;
   _h_contents?: T;

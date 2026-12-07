@@ -51,11 +51,13 @@ const SelectAdapter: React.FC<ReactSelectAdapterProps> = (props) => {
     isCreatable,
     isLoading,
     isSearchable = true,
+    isValidNewOption,
     menuPortalTarget: menuPortalTargetProp,
     menuPosition: menuPositionProp,
     noOptionsMessage = () => t('general:noOptions'),
     numberOnly = false,
     onChange,
+    onCreateOption,
     onMenuClose,
     onMenuOpen,
     options,
@@ -204,6 +206,42 @@ const SelectAdapter: React.FC<ReactSelectAdapterProps> = (props) => {
     return <ShimmerEffect height="var(--field-min-height-large)" />
   }
 
+  if (onCreateOption) {
+    const clearInput = () => {
+      setInputValue('')
+      props.onInputChange?.('')
+    }
+
+    return (
+      <div>
+        <CreatableSelect<Option, boolean, GroupBase<Option>>
+          {...props}
+          {...sharedSelectProps}
+          blurInputOnSelect={false}
+          formatCreateLabel={(input) => t('general:createNewLabel', { label: `“${input.trim()}”` })}
+          getOptionValue={getOptionValue}
+          inputValue={inputValue}
+          isValidNewOption={isValidNewOption}
+          onChange={(selected, meta) => {
+            if (meta.action === 'select-option') {
+              clearInput()
+            }
+            onChange?.(selected as Option | Option[])
+          }}
+          onCreateOption={(input) => onCreateOption(input.trim(), clearInput)}
+          onInputChange={(newValue, { action }) => {
+            if (action === 'input-change') {
+              setInputValue(newValue)
+              props.onInputChange?.(newValue)
+            }
+          }}
+          tabSelectsValue={false}
+          value={value}
+        />
+      </div>
+    )
+  }
+
   if (!isCreatable) {
     return (
       <div>
@@ -273,6 +311,7 @@ const SelectAdapter: React.FC<ReactSelectAdapterProps> = (props) => {
         {...props}
         {...sharedSelectProps}
         inputValue={inputValue}
+        onCreateOption={undefined}
         onInputChange={(newValue) => setInputValue(newValue)}
         onKeyDown={handleKeyDown}
         value={value}

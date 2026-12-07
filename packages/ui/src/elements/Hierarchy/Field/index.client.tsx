@@ -3,7 +3,10 @@
 import type { RelationshipFieldClientProps, ValueWithRelation } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
-import React, { Fragment, useCallback, useMemo } from 'react'
+import { flattenTopLevelFields, formatAdminURL } from 'payload/shared'
+import * as qs from 'qs-esm'
+import React, { Fragment, useCallback, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
 import type { Option, OptionGroup } from '../../../fields/Relationship/types.js'
 import type { SelectionWithPath } from '../Modal/types.js'
@@ -12,11 +15,15 @@ import { mergeFieldStyles } from '../../../fields/mergeFieldStyles.js'
 import { RelationshipInput } from '../../../fields/Relationship/Input.js'
 import { useField } from '../../../forms/useField/index.js'
 import { TagIcon } from '../../../icons/Tag/index.js'
+import { useAuth } from '../../../providers/Auth/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentInfo } from '../../../providers/DocumentInfo/index.js'
 import { useHierarchy } from '../../../providers/Hierarchy/index.js'
+import { useLocale } from '../../../providers/Locale/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
+import { sanitizeFilterOptionsQuery } from '../../../utilities/sanitizeFilterOptionsQuery.js'
 import { Button } from '../../Button/index.js'
+import { useDocumentDrawer } from '../../DocumentDrawer/index.js'
 import { useHierarchyModal } from '../Modal/useHierarchyModal.js'
 import { getHierarchyFilterOptions } from './getHierarchyFilterOptions.js'
 import './index.css'
@@ -33,7 +40,7 @@ export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props)
   const {
     field,
     field: {
-      admin: { className, description, isSortable = true, placeholder } = {},
+      admin: { allowCreate = true, className, description, isSortable = true, placeholder } = {},
       hasMany,
       label,
       localized,
@@ -46,9 +53,11 @@ export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props)
     validate,
   } = props
   const hierarchySlug = Array.isArray(relationToProp) ? relationToProp[0] : relationToProp
-  const { getEntityConfig } = useConfig()
+  const { config, getEntityConfig } = useConfig()
+  const locale = useLocale()?.code
+  const { permissions } = useAuth()
   const { collectionSlug: documentCollectionSlug } = useDocumentInfo()
-  const { baseFilter } = useHierarchy()
+  const { baseFilter, refreshTree } = useHierarchy()
   const { i18n, t } = useTranslation()
   const collectionConfig = getEntityConfig({ collectionSlug: hierarchySlug })
   const hierarchyConfig =
@@ -119,6 +128,117 @@ export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props)
     hierarchyCollectionSlug: hierarchySlug,
     Icon,
   })
+  const titleFieldName = useMemo(() => {
+    const useAsTitle = collectionConfig?.admin?.useAsTitle
+    const titleField = flattenTopLevelFields(collectionConfig?.fields).find(
+      (field) => 'name' in field && field.name === useAsTitle,
+    )
+
+    if (titleField?.type === 'textarea' || (titleField?.type === 'text' && !titleField.hasMany)) {
+      return useAsTitle
+    }
+  }, [collectionConfig])
+  const canCreateFromInput = Boolean(
+    allowCreate &&
+    titleFieldName &&
+    !isReadOnly &&
+    permissions?.collections?.[hierarchySlug]?.create &&
+    hierarchyFilterOptions?.[hierarchySlug] !== false,
+  )
+  const maxRows = field.maxRows
+  const clearTagInput = useRef<() => void>(undefined)
+  const [tagName, setTagName] = useState('')
+  const [
+    CreateTagDrawer,
+    ,
+    { closeDrawer: closeCreateTagDrawer, openDrawer: openCreateTagDrawer },
+  ] = useDocumentDrawer({ collectionSlug: hierarchySlug })
+  const handleCreateTag = useCallback(
+    (name: string, clearInput: () => void) => {
+      clearTagInput.current = clearInput
+      setTagName(name)
+      openCreateTagDrawer()
+    },
+    [openCreateTagDrawer],
+  )
+  const handleTagSave = useCallback<
+    NonNullable<React.ComponentProps<typeof CreateTagDrawer>['onSave']>
+  >(
+    async ({ context, doc }) => {
+      if (doc?.id == null || context?.isAutosave) {
+        return
+      }
+
+      const filter = hierarchyFilterOptions?.[hierarchySlug]
+      if (canCreateFromInput && typeof filter === 'object' && filter) {
+        try {
+          const url = formatAdminURL({
+            apiRoute: config.routes.api,
+            path: `/${hierarchySlug}`,
+            serverURL: config.serverURL,
+          })
+          const response = await fetch(url, {
+            body: qs.stringify({
+              depth: 0,
+              draft: true,
+              limit: 1,
+              locale,
+              select: { id: true },
+              where: sanitizeFilterOptionsQuery({
+                and: [{ id: { equals: doc.id } }, structuredClone(filter)],
+              }),
+            }),
+            credentials: 'include',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'X-Payload-HTTP-Method-Override': 'GET',
+            },
+            method: 'POST',
+          })
+          if (!response.ok) {
+            toast.error(t('error:unspecific'))
+            return
+          }
+          const { docs } = await response.json()
+          if (!docs.some((option: { id: number | string }) => option.id === doc.id)) {
+            toast.error(t('validation:invalidSelection'))
+            refreshTree(hierarchySlug)
+            return
+          }
+        } catch {
+          toast.error(t('error:unspecific'))
+          return
+        }
+      }
+      if (canCreateFromInput) {
+        if (!hasMany) {
+          setValue(doc.id)
+        } else {
+          const ids = Array.isArray(value) ? value : []
+          if ((!maxRows || ids.length < maxRows) && !ids.includes(doc.id)) {
+            setValue([...ids, doc.id])
+          }
+        }
+      }
+      refreshTree(hierarchySlug)
+      clearTagInput.current?.()
+      closeCreateTagDrawer()
+    },
+    [
+      canCreateFromInput,
+      closeCreateTagDrawer,
+      config,
+      hierarchyFilterOptions,
+      locale,
+      t,
+      hasMany,
+      hierarchySlug,
+      maxRows,
+      refreshTree,
+      setValue,
+      value,
+    ],
+  )
   const handleModalSave = useCallback(
     ({
       closeModal,
@@ -212,6 +332,13 @@ export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props)
             initialSelections={initialSelections}
             onSave={handleModalSave}
           />
+          {titleFieldName && (
+            <CreateTagDrawer
+              initialData={{ [titleFieldName]: tagName }}
+              onSave={handleTagSave}
+              redirectAfterCreate={false}
+            />
+          )}
         </Fragment>
       }
       allowEdit={false}
@@ -228,6 +355,8 @@ export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props)
       label={label}
       localized={localized}
       maxResultsPerRequest={10}
+      maxRows={maxRows}
+      onCreateOption={canCreateFromInput ? handleCreateTag : undefined}
       path={path}
       placeholder={placeholder}
       readOnly={isReadOnly}

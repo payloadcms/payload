@@ -45,6 +45,7 @@ const PENDING_SUCCESS_TOAST_KEY = 'payload-pending-success-toast'
 export type OnSaveContext = {
   getDocPermissions?: boolean
   incrementVersionCount?: boolean
+  isAutosave?: boolean
 }
 
 // This component receives props only on _pages_

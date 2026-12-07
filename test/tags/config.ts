@@ -61,6 +61,7 @@ export const Categories: CollectionConfig = {
       type: 'text',
       required: true,
     },
+    { name: 'description', type: 'textarea' },
   ],
   labels: { plural: 'Categories', singular: 'Category' },
   tags: {
@@ -73,7 +74,7 @@ export const Categories: CollectionConfig = {
       },
     },
   },
-  versions: false,
+  versions: { drafts: { autosave: true } },
 }
 
 // Posts collection that references both tags (multi) and categories (single)

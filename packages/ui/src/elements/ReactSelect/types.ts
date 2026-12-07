@@ -123,12 +123,14 @@ export type ReactSelectAdapterProps = {
   isOptionSelected?: any
   isSearchable?: boolean
   isSortable?: boolean
+  isValidNewOption?: (inputValue: string) => boolean
   menuIsOpen?: boolean
   menuPortalTarget?: HTMLElement | null
   menuPosition?: 'absolute' | 'fixed'
   noOptionsMessage?: (obj: { inputValue: string }) => string
   numberOnly?: boolean
   onChange?: (value: Option | Option[]) => void
+  onCreateOption?: (inputValue: string, clearInput: () => void) => void
   onInputChange?: (val: string) => void
   onMenuClose?: () => void
   onMenuOpen?: () => void
