@@ -831,7 +831,7 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
             },
             providerState: { uploadId: `stuck-${i}` },
           },
-          transfer: { concurrency: 1, segments: [], strategy: 'segmented' },
+          transfer: { concurrency: 1, segments: [] },
           updatedAt: now,
         },
       })
