@@ -20,7 +20,7 @@ import {
 } from 'payload/internal'
 import { formatAdminURL } from 'payload/shared'
 
-import type { R2Bucket, R2UploadedPart } from './types.js'
+import type { R2Bucket, R2Object, R2UploadedPart } from './types.js'
 
 const MiB = 1024 * 1024
 
@@ -284,10 +284,9 @@ const storeSegment = async ({
 }): Promise<void> => {
   const body = await readSegmentBody({ req, reservation, size: token.size })
 
-  // A part sent again gets a new ETag. Removing the old marker first means a replacement whose
-  // marker write fails leaves the part missing, so it is sent again, instead of recorded with an
-  // ETag R2 no longer holds.
-  await bucket.delete(token.markerKey)
+  // A pending marker, with no ETag, replaces any earlier record of this part before the part
+  // changes. A send that does not finish leaves the part missing, so it is sent again.
+  const pending = (await bucket.put(token.markerKey, '')) as R2Object
 
   let etag: string
 
@@ -296,19 +295,28 @@ const storeSegment = async ({
       .resumeMultipartUpload(token.storageFilePath, token.uploadId)
       .uploadPart(token.number, body))
   } catch (err) {
-    // The upload was completed or aborted after this URL was signed. The browser then asks for
-    // fresh segment URLs, which core refuses for a session that is no longer active.
+    // The upload was completed or aborted after this URL was signed. Its cleanup may have run
+    // before the pending marker was written, so remove it here. The browser then asks for fresh
+    // segment URLs, which core refuses for a session that is no longer active.
     if (isR2Error({ code: R2_NO_SUCH_UPLOAD, err })) {
+      await bucket.delete(token.markerKey)
+
       throw new Forbidden(req.t)
     }
 
     throw err
   }
 
-  // Written after the part, so a marker always names an ETag R2 held when it was written.
-  await bucket.put(token.markerKey, '', {
+  // Recorded only while this send's pending marker is still there. Cleanup that ran meanwhile
+  // removed it, and a later send of the same part replaced it, so neither leaves a stale record.
+  const recorded = await bucket.put(token.markerKey, '', {
     customMetadata: { etag, size: String(token.size) },
+    onlyIf: { etagMatches: pending.etag },
   })
+
+  if (!recorded) {
+    throw new Forbidden(req.t)
+  }
 }
 
 const SEGMENT_SIZE_MISMATCH = 'Segment size does not match the upload plan.'
@@ -439,6 +447,31 @@ const listMarkers = async ({
   return markers
 }
 
+/** Every key under an upload's marker folder, recorded or pending. */
+const listMarkerFolder = async ({
+  bucket,
+  object,
+}: {
+  bucket: R2Bucket
+  object: ReservedObject
+}): Promise<string[]> => {
+  const keys: string[] = []
+  let cursor: string | undefined
+
+  do {
+    const page = (await bucket.list({ cursor, prefix: getMarkersPrefix({ object }) })) as {
+      cursor?: string
+      objects: { key: string }[]
+      truncated: boolean
+    }
+
+    keys.push(...page.objects.map(({ key }) => key))
+    cursor = page.truncated ? page.cursor : undefined
+  } while (cursor)
+
+  return keys
+}
+
 const deleteMarkers = async ({
   bucket,
   object,
@@ -446,9 +479,8 @@ const deleteMarkers = async ({
   bucket: R2Bucket
   object: ReservedObject
 }): Promise<void> => {
-  const keys = [...(await listMarkers({ bucket, object })).keys()].map((number) =>
-    getStagedPartPath({ number, object }),
-  )
+  // Every key in the folder, so pending markers without an ETag go too.
+  const keys = await listMarkerFolder({ bucket, object })
 
   // R2 deletes at most 1000 keys per call.
   const batches = Array.from({ length: Math.ceil(keys.length / 1000) }, (_, index) =>
