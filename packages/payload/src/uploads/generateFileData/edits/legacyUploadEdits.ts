@@ -376,17 +376,30 @@ export function getCropResetAndFocalPointChange({
     (uploadEdits.heightInPixels === undefined ||
       Number(uploadEdits.heightInPixels) === retainedOriginal.height),
   )
-  const hasFocalPointChange = Boolean(
+
+  return {
+    cropSize: isResettingCrop ? undefined : getCropSize({ edits: uploadEdits }),
+    hasFocalPointChange: isFocalPointEdit({ currentFileData, uploadEdits }),
+    isResettingCrop,
+  }
+}
+
+/**
+ * Whether the edits move the focal point away from the stored one. A focal point that
+ * `toPipelineEdits` copies next to a saved crop is the stored one, so it is not an edit.
+ */
+export function isFocalPointEdit({
+  currentFileData,
+  uploadEdits,
+}: {
+  currentFileData?: FileData
+  uploadEdits: undefined | UploadEdits
+}): boolean {
+  return Boolean(
     uploadEdits?.focalPoint &&
     (Number(uploadEdits.focalPoint.x) !== (currentFileData?.focalX ?? 50) ||
       Number(uploadEdits.focalPoint.y) !== (currentFileData?.focalY ?? 50)),
   )
-
-  return {
-    cropSize: isResettingCrop ? undefined : getCropSize({ edits: uploadEdits }),
-    hasFocalPointChange,
-    isResettingCrop,
-  }
 }
 
 /** A saved crop in pixels as the `uploadEdits` crop: percent, plus its output size in pixels. */

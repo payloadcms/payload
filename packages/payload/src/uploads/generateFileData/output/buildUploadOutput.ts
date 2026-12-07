@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto'
 
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { Document, PayloadRequest } from '../../../types/index.js'
-import type { FileData, FileToSave, FocalPoint, OriginalFileData } from '../../types.js'
+import type { UploadTransformer } from '../../transformers/types.js'
+import type { UploadTransformation } from '../../transformers/uploadTransformerBridge.js'
+import type { FileData, FileSize, FileToSave, FocalPoint, OriginalFileData } from '../../types.js'
 import type { UploadTransformerOutput } from '../runUploadTransformers.js'
 import type { UploadStorage } from '../utils/getUploadStorage.js'
 
@@ -14,7 +16,7 @@ import { canResizeImage } from '../../canResizeImage.js'
 import { getFileExtension, getSanitizedUploadFilename } from '../../getFileTypeIdentity.js'
 import { getImageSize } from '../../getImageSize.js'
 import { getSafeFileName, getUnplannedSafeFileName } from '../../getSafeFilename.js'
-import { getVariantOwners } from '../../getVariantOwners.js'
+import { getHookVariantOwners, getVariantOwner, getVariantOwners } from '../../getVariantOwners.js'
 import { isProcessableImage } from '../../isProcessableImage.js'
 import { isRequestTimeFile } from '../../isRequestTimeFile.js'
 import { getRequestTimeDefaultFileData, getRequestTimeVariants } from '../../requestTimeFileData.js'
@@ -30,11 +32,12 @@ type IncomingFile = NonNullable<PayloadRequest['file']>
  * 1. The main file: its name, type, size and dimensions.
  * 2. The original, when it can be stored.
  * 3. The main file to store. This also updates `req.file` or the temp file to the stored bytes.
- * 4. The sizes that the upload bridge built.
+ * 4. The variants that the upload bridge or the hook owners built, and the stored hook variants
+ *    that the rebuild keeps.
  * 5. The fields for files that request-time stages build.
  *
- * A crop reset that no stage changed reuses the retained original as the main file, and stores
- * nothing.
+ * A crop reset that no stage changed reuses the retained original as the main file. It stores
+ * only the variants of the hook owners, because a hook can read the crop.
  */
 export async function buildUploadOutput({
   collection,
@@ -90,6 +93,10 @@ export async function buildUploadOutput({
     storage
   const transformedMainFile = transformed?.transformedMainFile
   const sizeResults = transformed?.sizeResults ?? []
+  const keptVariants = getKeptVariants({
+    currentFileData,
+    keptVariantNames: transformed?.keptVariantNames ?? [],
+  })
   const reusedOriginal = isResettingCrop && !transformedMainFile ? retainedOriginal : undefined
   // Each new cloud version is stored in its own `_objectKey` folder, so the document's own files
   // cannot collide with it and the name can stay the same.
@@ -113,7 +120,23 @@ export async function buildUploadOutput({
     fileData.focalY = isNumber(focalPoint.value.y) ? Math.round(focalPoint.value.y) : 50
   }
 
-  if (reusedOriginal && !focalPoint.hasChange) {
+  const variantResults = [
+    ...sizeResults,
+    ...getUnmadeVariantResults({
+      bridgeSlug: transformed?.bridgeTransformer?.slug,
+      keptVariantNames: Object.keys(keptVariants),
+      mimeType: file.mimetype,
+      sizeResults,
+      transformers: req.payload.config.upload?.transformers ?? [],
+      upload: collection.upload,
+    }),
+  ]
+  // The upload bridge builds its sizes from the original without the crop, so a crop reset keeps
+  // the stored ones. Without the bridge, the variants are stored as for any other upload.
+  const isKeepingStoredVariants =
+    Boolean(transformed?.bridgeTransformer) || variantResults.length === 0
+
+  if (reusedOriginal && !focalPoint.hasChange && isKeepingStoredVariants) {
     return {
       fileData: getRetainedOriginalFileData({ currentFileData, retainedOriginal: reusedOriginal }),
       files: [],
@@ -235,7 +258,7 @@ export async function buildUploadOutput({
     }
   }
 
-  if (sizeResults.length > 0) {
+  if (variantResults.length > 0) {
     const sizes = await buildVariantOutputs({
       collection,
       currentFileData,
@@ -246,14 +269,19 @@ export async function buildUploadOutput({
       originalFilename: fileData.original?.filename,
       prefix,
       req,
+      reservedFilenames: Object.values(keptVariants).map(({ filename }) => filename),
       shouldStageCloudFiles,
-      sizeResults,
+      sizeResults: variantResults,
       storedPrefix: providerOriginal?.prefix ?? currentFileData?.prefix,
     })
 
     req.payloadUploadSizes = sizes.sizeBuffers
     fileData.variants = sizes.variants
     files.push(...sizes.files)
+  }
+
+  if (Object.keys(keptVariants).length > 0) {
+    fileData.variants = { ...fileData.variants, ...keptVariants }
   }
 
   if (isAppliedAtRequest && fileData.original) {
@@ -328,6 +356,70 @@ export async function buildUploadOutput({
   }
 
   return { fileData, files }
+}
+
+/**
+ * The stored entries of the hook variants that the rebuild keeps. Planning keeps only a variant
+ * that has a stored file.
+ */
+function getKeptVariants({
+  currentFileData,
+  keptVariantNames,
+}: {
+  currentFileData?: FileData
+  keptVariantNames: string[]
+}): Record<string, { filename: string } & FileSize> {
+  return Object.fromEntries(
+    keptVariantNames.flatMap((variantName) => {
+      const entry = currentFileData?.variants?.[variantName]
+
+      return typeof entry?.filename === 'string'
+        ? [[variantName, { ...entry, filename: entry.filename }]]
+        : []
+    }),
+  )
+}
+
+/**
+ * A result with no file for each collection variant that no owner made or kept for this upload,
+ * so each one is saved as null and no variant from an earlier file stays. A bridge saves the sizes
+ * it builds:
+ * - Without a bridge, every variant that was not made is null when the file's type has a hook
+ *   owner.
+ * - With a bridge, on a collection with several owners, every variant whose owner for this file
+ *   is not the bridge is null. A collection with one owner keeps its other entries.
+ */
+function getUnmadeVariantResults({
+  bridgeSlug,
+  keptVariantNames,
+  mimeType,
+  sizeResults,
+  transformers,
+  upload,
+}: {
+  /** The slug of the upload bridge that ran, if one did. */
+  bridgeSlug?: string
+  keptVariantNames: string[]
+  mimeType: string
+  sizeResults: UploadTransformation[]
+  transformers: UploadTransformer[]
+  upload: SanitizedCollectionConfig['upload']
+}): UploadTransformation[] {
+  const madePaths = new Set([
+    ...sizeResults.map(({ fieldPath }) => fieldPath),
+    ...keptVariantNames.map((variantName) => `variants.${variantName}`),
+  ])
+  const hasHookOwner = getHookVariantOwners({ mimeType, transformers, upload }).length > 0
+  const hasSeveralOwners = (upload.variantOwners?.length ?? 0) > 1
+  const isSavedAsNull = (variantName: string): boolean =>
+    bridgeSlug
+      ? hasSeveralOwners && getVariantOwner({ mimeType, upload, variantName })?.slug !== bridgeSlug
+      : hasHookOwner
+  const nullNames = (upload.variants ?? [])
+    .map(({ name }) => name)
+    .filter((name) => !madePaths.has(`variants.${name}`) && isSavedAsNull(name))
+
+  return nullNames.map((name) => ({ fieldPath: `variants.${name}` as const }))
 }
 
 /** The saved fields when the retained original becomes the main file again, as on a crop reset. */
