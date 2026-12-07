@@ -7,7 +7,10 @@ import { fileURLToPath } from 'node:url'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
-import { versionedCloudAdapter } from '../plugin-cloud-storage/versionedCloudStorage.js'
+import {
+  localizedCloudAdapter,
+  versionedCloudAdapter,
+} from '../plugin-cloud-storage/versionedCloudStorage.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -90,6 +93,7 @@ export default buildConfigWithDefaults({
       {
         ...media,
         slug: 'localized-cloud-variants',
+        fields: [...media.fields, { name: 'storageMarker', type: 'text' }],
         upload: { localized: true, disableLocalStorage: true },
       },
       {
@@ -102,7 +106,7 @@ export default buildConfigWithDefaults({
       cloudStoragePlugin({
         collections: {
           'localized-prefix-media': { adapter: versionedCloudAdapter },
-          'localized-cloud-variants': { adapter: versionedCloudAdapter },
+          'localized-cloud-variants': { adapter: localizedCloudAdapter },
         },
       }),
     ],

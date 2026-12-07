@@ -23,6 +23,38 @@ let payload: PayloadTestSDK<Config>
 let serverURL: string
 let url: AdminUrlUtil
 
+test('keeps a recovered French upload out of the English form', async ({ context }) => {
+  const { page } = await initPage({ context, serverURL })
+  const collection = 'localized-cloud-variants'
+  const sessions = '/api/payload-upload-sessions'
+  const filename = 'french-session.png'
+  const created = await page.request.post(serverURL + sessions + '?locale=fr', {
+    data: {
+      collectionSlug: collection,
+      operation: 'create',
+      file: { filename, mimeType: 'image/png', size: 32 },
+    },
+  })
+  expect(created.status()).toBe(201)
+  const { id } = await created.json()
+  try {
+    await payload.update({
+      collection: 'payload-upload-sessions',
+      id,
+      data: { storageCompletedAt: new Date().toISOString() },
+      overrideAccess: true,
+    })
+    const form = new AdminUrlUtil(serverURL, collection)
+    await page.goto(form.create + '?locale=fr&uploadSession=' + id)
+    await expect(page.getByRole('textbox', { name: 'File name' })).toHaveValue(filename)
+    await changeLocale(page, 'en')
+    await expect(page.getByRole('button', { name: 'Select a file', exact: true })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'File name' })).toHaveCount(0)
+  } finally {
+    await payload.delete({ collection: 'payload-upload-sessions', id, overrideAccess: true })
+  }
+})
+
 test.beforeAll(async () => {
   ;({ payload, serverURL } = await initPayloadE2ENoConfig<Config>({ dirname: import.meta.dirname }))
   url = new AdminUrlUtil(serverURL, collection)

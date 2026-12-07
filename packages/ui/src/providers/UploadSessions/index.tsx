@@ -40,6 +40,8 @@ export class UploadContinuesInBackgroundError extends Error {
 }
 
 type UploadEntry = {
+  /** Adopted from a link: the bytes are already in storage and not in this browser. */
+  adoptionKey?: string
   collectionSlug: UploadCollectionSlug
   controller: AbortController
   /** Rejects the waiting save when the form unmounts. */
@@ -52,8 +54,6 @@ type UploadEntry = {
   hasIntent: boolean
   /** Pending request that stores the intent. Never rejects; background completion waits for it. */
   intentRequest?: Promise<void>
-  /** Adopted from a link: the bytes are already in storage and not in this browser. */
-  isAdopted?: boolean
   isAttached: boolean
   /** Counted in `isSaveWaitingOnUpload` until the upload settles. */
   isCountedAsWaitingSave?: boolean
@@ -80,7 +80,7 @@ export type UploadSessionsContext = {
    * Attaches a form to a session whose storage is already complete, e.g. from a "finish saving"
    * link. Returns a placeholder file for the form's file field, or null if the session cannot be used.
    */
-  adopt: (args: { sessionID: string }) => Promise<File | null>
+  adopt: (args: { locale?: string; sessionID: string }) => Promise<File | null>
   /** Cancels the upload started for a file the form no longer holds. */
   cancel: (args: { file: File }) => void
   /** The form holding this file unmounted; the coordinator keeps the upload going. */
@@ -164,8 +164,8 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       entriesRef.current.delete(entry.formFile)
     }
 
-    if (entry.isAdopted && entry.sessionID) {
-      adoptionsRef.current.delete(entry.sessionID)
+    if (entry.adoptionKey) {
+      adoptionsRef.current.delete(entry.adoptionKey)
     }
   }, [])
   const [waitingSaveCount, setWaitingSaveCount] = useState(0)
@@ -599,7 +599,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
 
       // Storage holds the object under the prefix picked at start, so a file whose prefix changed
       // since then is uploaded again. Adopted uploads have no bytes here to send again.
-      if (docPrefix !== entry.startedDocPrefix && !entry.isAdopted) {
+      if (docPrefix !== entry.startedDocPrefix && !entry.adoptionKey) {
         const { collectionSlug, locale, targetID } = entry
 
         cancel({ file })
@@ -650,13 +650,22 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
   )
 
   const adoptSession = useCallback(
-    async ({ sessionID }: { sessionID: string }): Promise<File | null> => {
+    async ({
+      adoptionKey,
+      locale,
+      sessionID,
+    }: {
+      adoptionKey: string
+      locale?: string
+      sessionID: string
+    }): Promise<File | null> => {
       const ownerGeneration = ownerGenerationRef.current
       const session = await getUploadSession({ id: sessionID, ...requestArgs }).catch(() => null)
 
       if (
         ownerGeneration !== ownerGenerationRef.current ||
         !session?.isStorageComplete ||
+        (session.locale !== undefined && session.locale !== locale) ||
         session.status === 'completed'
       ) {
         return null
@@ -671,10 +680,10 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         detach: () => {},
         detached: new Promise<never>(() => {}),
         // Settled entries always mint a fresh reference when a save asks for one.
+        adoptionKey,
         file: new Promise<never>(() => {}),
         formFile: placeholder,
         hasIntent: session.hasIntent,
-        isAdopted: true,
         isAttached: true,
         isSettled: true,
         isWaitedOn: false,
@@ -691,19 +700,20 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
   )
 
   const adopt = useCallback<UploadSessionsContext['adopt']>(
-    ({ sessionID }) => {
-      const existing = adoptionsRef.current.get(sessionID)
+    ({ locale, sessionID }) => {
+      const adoptionKey = JSON.stringify([sessionID, locale])
+      const existing = adoptionsRef.current.get(adoptionKey)
 
       if (existing !== undefined) {
         return existing
       }
 
-      const adoption = adoptSession({ sessionID })
+      const adoption = adoptSession({ adoptionKey, locale, sessionID })
 
-      adoptionsRef.current.set(sessionID, adoption)
+      adoptionsRef.current.set(adoptionKey, adoption)
       void adoption.then((placeholder) => {
         if (!placeholder) {
-          adoptionsRef.current.delete(sessionID)
+          adoptionsRef.current.delete(adoptionKey)
         }
       })
 
@@ -721,7 +731,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       }
 
       // Mirrors `getUploadedFile`, which restarts or resumes these uploads before the save goes on.
-      const isRestartedForPrefix = docPrefix !== entry.startedDocPrefix && !entry.isAdopted
+      const isRestartedForPrefix = docPrefix !== entry.startedDocPrefix && !entry.adoptionKey
 
       return !entry.isSettled || entry.isFailed === true || isRestartedForPrefix
     },

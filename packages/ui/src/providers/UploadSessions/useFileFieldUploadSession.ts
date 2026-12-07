@@ -120,7 +120,7 @@ export const useFileFieldUploadSession = ({
     let isCancelled = false
     const selectionCount = selectionCountRef.current
 
-    void uploadSessions.adopt({ sessionID: adoptedSessionID }).then((placeholder) => {
+    void uploadSessions.adopt({ locale, sessionID: adoptedSessionID }).then((placeholder) => {
       if (!placeholder) {
         return
       }
@@ -147,7 +147,7 @@ export const useFileFieldUploadSession = ({
     return () => {
       isCancelled = true
     }
-  }, [adoptedSessionID, onAdopt, setSessionFile])
+  }, [adoptedSessionID, locale, onAdopt, setSessionFile])
 
   useEffect(() => {
     isUnmountedRef.current = false
