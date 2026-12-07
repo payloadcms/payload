@@ -820,6 +820,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Вернуться к опубликованному',
     revertUnsuccessful: 'Откат не удался. Ранее опубликованная версия не найдена.',
     saveDraft: 'Сохранить черновик',
+    scheduleAs: 'Запланировать как',
     scheduledSuccessfully: 'Успешно запланировано.',
     schedulePublish: 'Планирование публикации',
     selectLocales: 'Выберите локали для отображения',

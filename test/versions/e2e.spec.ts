@@ -2435,7 +2435,7 @@ describe('Versions', () => {
 
       // drawer should open
       await expect(page.locator('.drawer__header')).toBeVisible()
-      await expect(page.getByRole('radio', { name: 'Publish', exact: true })).toBeChecked()
+      await expect(page.getByRole('radio', { name: 'Published', exact: true })).toBeChecked()
       // nothing in scheduled
       await expect(page.locator('.drawer__content')).toContainText('No upcoming events scheduled.')
 
@@ -2463,7 +2463,7 @@ describe('Versions', () => {
       await page.locator('#schedule-publish-button').click()
 
       await expect(page.locator('.drawer__header')).toBeVisible()
-      await expect(page.getByRole('radio', { name: 'Publish', exact: true })).toBeChecked()
+      await expect(page.getByRole('radio', { name: 'Published', exact: true })).toBeChecked()
     })
 
     test('schedule publish config is respected', async () => {

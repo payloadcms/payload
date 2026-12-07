@@ -812,6 +812,7 @@ export const isTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Snúa til baka í útgefið',
     revertUnsuccessful: 'Endurheimt ekki hægt. Engin fyrri útgáfu fannst.',
     saveDraft: 'Vista drög',
+    scheduleAs: 'Tímasetja sem',
     scheduledSuccessfully: 'Áætlað.',
     schedulePublish: 'Áætla útgáfu',
     selectLocales: 'Veldu staðfærslur til að birta',

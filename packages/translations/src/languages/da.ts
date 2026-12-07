@@ -816,6 +816,7 @@ export const daTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Tilbagerul til offentliggjort',
     revertUnsuccessful: 'Gendan mislykkedes. Ingen tidligere offentliggjort version fundet.',
     saveDraft: 'Gem kladde',
+    scheduleAs: 'Planlæg som',
     scheduledSuccessfully: 'Planlagt med succes.',
     schedulePublish: 'Planlæg offentliggørelse',
     selectLocales: 'Vælg lokaliteter, der skal vises',

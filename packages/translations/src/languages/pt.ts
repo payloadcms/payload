@@ -822,6 +822,7 @@ export const ptTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Reversão não bem-sucedida. Nenhuma versão publicada anteriormente encontrada.',
     saveDraft: 'Salvar rascunho',
+    scheduleAs: 'Agendar como',
     scheduledSuccessfully: 'Agendado com sucesso.',
     schedulePublish: 'Agendar Publicação',
     selectLocales: 'Selecione as localizações para exibir',

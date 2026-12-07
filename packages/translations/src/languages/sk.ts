@@ -812,6 +812,7 @@ export const skTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Vrátenie neúspešné. Nebola nájdená žiadna predchádzajúca publikovaná verzia.',
     saveDraft: 'Uložiť návrh',
+    scheduleAs: 'Naplánovať ako',
     scheduledSuccessfully: 'Úspešne naplánované.',
     schedulePublish: 'Naplánovať publikovanie',
     selectLocales: 'Vybrať lokálne verzie na zobrazenie',

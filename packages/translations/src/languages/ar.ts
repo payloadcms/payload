@@ -796,6 +796,7 @@ export const arTranslations: DefaultTranslationsObject = {
     revertToPublished: 'الرّجوع للنسخة المنشورة',
     revertUnsuccessful: 'الرجوع غير ناجح. لم يتم العثور على نسخة منشورة سابقة.',
     saveDraft: 'حفظ المسودّة',
+    scheduleAs: 'جدولة كـ',
     scheduledSuccessfully: 'تم الجدولة بنجاح.',
     schedulePublish: 'جدول النشر',
     selectLocales: 'حدّد اللّغات المراد عرضها',

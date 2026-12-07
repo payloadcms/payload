@@ -809,6 +809,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     revertToPublished: 'প্রকাশিত সংস্করণে ফিরে যান',
     revertUnsuccessful: 'পূর্বাবস্থায় ফেরাঁ অসফল। কোনো পূর্বে প্রকাশিত সংস্করণ পাওয়া যায়নি।',
     saveDraft: 'খসড়া সংরক্ষণ করুন',
+    scheduleAs: 'হিসেবে নির্ধারণ করুন',
     scheduledSuccessfully: 'সফলভাবে নির্ধারিত হয়েছে।',
     schedulePublish: 'প্রকাশের সময়সূচী নির্ধারণ করুন',
     selectLocales: 'প্রদর্শনের জন্য লোকেল নির্বাচন করুন',

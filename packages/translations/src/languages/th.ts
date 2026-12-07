@@ -784,6 +784,7 @@ export const thTranslations: DefaultTranslationsObject = {
     revertToPublished: 'ย้อนกลับไปเวอร์ชันที่เผยแพร่อยู่',
     revertUnsuccessful: 'ย้อนกลับไม่สำเร็จ ไม่พบเวอร์ชันที่เผยแพร่ก่อนหน้านี้',
     saveDraft: 'บันทึกร่าง',
+    scheduleAs: 'กำหนดเวลาเป็น',
     scheduledSuccessfully: 'ได้ทำการจัดตารางเรียบร้อยแล้ว',
     schedulePublish: 'ตั้งเวลาเผยแพร่',
     selectLocales: 'เลือกภาษาที่ต้องการแสดง',

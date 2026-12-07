@@ -829,6 +829,7 @@ export const huTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Visszatérés a közzétetthez',
     revertUnsuccessful: 'Visszaállítás sikertelen. Nem található korábban közzétett verzió.',
     saveDraft: 'Piszkozat mentése',
+    scheduleAs: 'Ütemezés mint',
     scheduledSuccessfully: 'Sikeresen ütemezve.',
     schedulePublish: 'Közzététel ütemezése',
     selectLocales: 'Megjelenítendő nyelvek kiválasztása',

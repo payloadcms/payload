@@ -819,6 +819,7 @@ export const azTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Dərc edilmişə qayıt',
     revertUnsuccessful: 'Bərpa uğursuz oldu. Əvvəlki nəşr olunmuş versiya tapılmadı.',
     saveDraft: 'Qaralamayı yadda saxla',
+    scheduleAs: 'Bu kimi planlaşdır',
     scheduledSuccessfully: 'Uğurla cədvələ qoyuldu.',
     schedulePublish: 'Nəşr Cədvəli',
     selectLocales: 'Göstərmək üçün lokalları seçin',

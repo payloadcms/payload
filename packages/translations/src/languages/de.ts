@@ -835,6 +835,7 @@ export const deTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Zurücksetzen fehlgeschlagen. Keine zuvor veröffentlichte Version gefunden.',
     saveDraft: 'Entwurf speichern',
+    scheduleAs: 'Planen als',
     scheduledSuccessfully: 'Erfolgreich geplant.',
     schedulePublish: 'Veröffentlichungsplanung',
     selectLocales: 'Anzuzeigende Sprachen auswählen',
