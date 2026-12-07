@@ -173,6 +173,8 @@ beforeOperation: [
 The `req.file` object will have additional information about the file, such as mimeType and extension, and you also have full access to the file data itself.
 The filename from here will also be threaded to image sizes if they're enabled.
 
+A [client upload](./storage-adapters#upload-instructions), where the browser sends the file straight to storage, is an exception: `req.file` in collection hooks may not have the whole file. For a video or an ISO base media audio file (such as M4A) on a collection that sets `upload.mimeTypes`, Payload checks the file by byte ranges from storage. It downloads the file only when a transformer or the check needs the whole file, or when storage does not support byte ranges.
+
 ## Variants
 
 If you declare image sizes, Payload will automatically crop and resize your uploads to fit each of the sizes specified by your config.
@@ -328,6 +330,7 @@ await payload.update({
 - Uploading a new file clears `_transforms` and sets the focal point to the center, unless the same request sends new values. A `focalX` or `focalY` equal to the replaced file's value is not a new value.
 - `focalX` and `focalY` stay available and match `_transforms.focalPoint` when it is set. Writing either one updates both. When the two disagree in one request, `_transforms` is used. For a document saved before `_transforms` existed, the first write that saves `_transforms` copies its focal point into `_transforms.focalPoint`, unless it is the center.
 - The crop must fit inside the original. Invalid values return a validation error for `_transforms`.
+- The Admin Panel crop editor sends its crop in percent of the original, with the pixel size of the result as `widthInPixels` and `heightInPixels`. Payload saves the crop in pixels with that width and height. When the size does not fit at the crop's position, the crop moves left or up so it stays inside the original. A size larger than the original returns a validation error for `_transforms.crop` that gives both sizes. A crop that covers the whole original is not saved.
 - Keys other than the built-in ones are saved as they are, for use by your own transformers. The built-in keys `clip`, `encoding`, `flip`, `metadataPolicy`, `pageRange`, `posterFrame`, `resize` and `rotate` keep their built-in shapes; Sharp does not apply them yet, so a configured transformer must claim them.
 
 ## File Versioning

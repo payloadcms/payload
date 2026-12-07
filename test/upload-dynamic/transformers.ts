@@ -1,9 +1,7 @@
 import type { FileData, UploadTransformer } from 'payload'
-import type { TransformerWithInternalBridge } from 'payload/internal'
 import type { Sharp } from 'sharp'
 
 import { registerUploadVariants } from 'payload'
-import { uploadTransformerInternal } from 'payload/internal'
 import sharp from 'sharp'
 
 import {
@@ -180,18 +178,33 @@ export const uploadCropTransformer: UploadTransformer = {
 }
 
 /**
- * A bridge like Sharp's that claims no keys, when a test sets `context.isUploadBridgeEnabled`. It is
+ * A plain upload stage that claims no keys, when a test sets `context.isUploadStageEnabled`. It is
  * planned for the upload, but does not run when the saved keys are applied at request time.
  */
-export const uploadBridgeTransformer: TransformerWithInternalBridge & UploadTransformer = {
-  slug: 'upload-bridge',
+export const uploadStageTransformer: UploadTransformer = {
+  slug: 'upload-stage',
   canTransform: ({ collectionSlug, operation, req }) =>
     collectionSlug === dynamicMediaSlug &&
     operation === 'upload' &&
-    req.context?.isUploadBridgeEnabled === true,
+    req.context?.isUploadStageEnabled === true,
   mimeTypes: ['image/*'],
   transformFile: () => Promise.resolve({ status: 'continue' }),
-  [uploadTransformerInternal]: {
-    transformUpload: ({ file }) => Promise.resolve([{ fieldPath: 'filename', file }]),
-  },
+}
+
+/**
+ * Owns an `archive` size on the versioned collection for videos, and declines every request. A test
+ * points its ownership at images to check that a restore leaves out a size whose owner cannot build
+ * it, while `request-crop` still builds `card`.
+ */
+export const declinedArchiveTransformer: UploadTransformer = {
+  slug: 'declined-archive',
+  canTransform: () => false,
+  handleRequest: () => Promise.resolve({ status: 'continue' }),
+  init: (config) =>
+    registerUploadVariants({
+      collections: { [versionedDynamicMediaSlug]: { variants: [{ name: 'archive' }] } },
+      config,
+      transformerSlug: 'declined-archive',
+    }),
+  mimeTypes: ['video/*'],
 }
