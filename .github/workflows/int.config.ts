@@ -18,5 +18,9 @@ createIntConfig({
     'sqlite-uuidv7',
     'd1',
   ],
+  limitedFiles: [
+    // Doesn't use the database, so it only needs to run on one.
+    { glob: 'test/create-payload-app/**', databases: ['sqlite'] },
+  ],
   shards: 3,
 })
