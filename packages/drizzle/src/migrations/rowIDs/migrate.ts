@@ -331,13 +331,15 @@ async function assertNoExternalReferences({
   }
 
   if (plan.dialect === 'sqlite') {
-    const rebuiltTables = new Set(plan.tables.map(({ name }) => name.toLowerCase()))
+    // SQLite identifiers are case-insensitive only for ASCII letters.
+    const foldASCII = (name: string) => name.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
+    const rebuiltTables = new Set(plan.tables.map(({ name }) => foldASCII(name)))
     const tables = await db.all(sql`SELECT name FROM sqlite_master WHERE type = 'table'`)
 
     for (const table of tables) {
       const name = table.name as string
 
-      if (rebuiltTables.has(name.toLowerCase())) {
+      if (rebuiltTables.has(foldASCII(name))) {
         continue
       }
       const references = await db.all(sql`PRAGMA foreign_key_list(${sql.identifier(name)})`)
@@ -345,7 +347,7 @@ async function assertNoExternalReferences({
       for (const reference of references) {
         const target = reference.table as string
 
-        if (rebuiltTables.has(target.toLowerCase())) {
+        if (rebuiltTables.has(foldASCII(target))) {
           fail({ source: name, target })
         }
       }
