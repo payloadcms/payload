@@ -15,6 +15,7 @@ import { httpStatus } from '../../utilities/httpStatus.js'
 import { checkFileAccess } from '../checkFileAccess.js'
 import { retrieveFileResponse } from '../endpoints/getFile.js'
 import { fileSelectionParams } from '../fileSelectionParams.js'
+import { getVariantOwner, getVariantOwners } from '../getVariantOwners.js'
 import { isOriginalFileRequest } from '../isOriginalFileRequest.js'
 import { isRequestTimeFile } from '../isRequestTimeFile.js'
 import { planPersistedDefaultStages } from '../transformState/planPersistedDefaultStages.js'
@@ -358,7 +359,14 @@ async function planRequestPipeline({
         )
       }
 
-      plan = persistedDefaultBuild.plan
+      plan = requestedFile.variantName
+        ? withoutOtherVariantOwners({
+            mimeType: requestedFile.mimeType,
+            plan: persistedDefaultBuild.plan,
+            upload: collection.config.upload,
+            variantName: requestedFile.variantName,
+          })
+        : persistedDefaultBuild.plan
 
       if (
         isHistorical &&
@@ -368,7 +376,11 @@ async function planRequestPipeline({
         ) ||
           !areVariantsBuildableAtRequest({
             requestTimeBuild: persistedDefaultBuild,
-            variantsTransformerSlug: collection.config.upload.variantsTransformerSlug,
+            variantsOwnerSlug: getVariantOwner({
+              mimeType: requestedFile.mimeType,
+              upload: collection.config.upload,
+              variantName: requestedFile.variantName,
+            })?.slug,
           }))
       ) {
         throw new APIError(
@@ -394,6 +406,37 @@ async function planRequestPipeline({
   }
 
   return pipeline
+}
+
+/**
+ * Leaves out the owners of other variants for this MIME type, as they only build their own
+ * variants. An owner that applies a saved key still runs: the save checked the saved keys against
+ * every stage, so the requested variant must get them too.
+ */
+function withoutOtherVariantOwners({
+  mimeType,
+  plan,
+  upload,
+  variantName,
+}: {
+  mimeType: string
+  plan: PlannedTransformerPipeline
+  upload: Collection['config']['upload']
+  variantName: string
+}): PlannedTransformerPipeline {
+  const otherOwnerSlugs = new Set(
+    getVariantOwners({ mimeType, upload })
+      .filter(({ variantNames }) => !variantNames.includes(variantName))
+      .map(({ slug }) => slug),
+  )
+
+  return {
+    ...plan,
+    pipeline: plan.pipeline.filter(
+      (transformer) =>
+        !otherOwnerSlugs.has(transformer.slug) || Boolean(plan.claims.get(transformer)?.length),
+    ),
+  }
 }
 
 type AccessResult = { document?: ResolvedUploadDocument; isAllowed: true } | { isAllowed: false }

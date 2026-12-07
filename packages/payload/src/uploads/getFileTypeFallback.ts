@@ -1,4 +1,8 @@
-import { getFileExtension, getSanitizedUploadFilename } from './getFileTypeIdentity.js'
+import {
+  getFileExtension,
+  getMimeTypeEssence,
+  getSanitizedUploadFilename,
+} from './getFileTypeIdentity.js'
 
 type ReturnType = {
   ext: string
@@ -28,4 +32,17 @@ export const getFileTypeFallback = (path: string): ReturnType => {
     ext,
     mime: extensionMap[ext] || 'text/plain',
   }
+}
+
+/**
+ * The extension for a text-like MIME type that `file-type` cannot find from the bytes, such as
+ * `image/svg+xml`. Returns `undefined` for a type that is not in the map. When a type has more
+ * than one extension, the last one in the map wins, so `text/html` gives `html`, not `htm`.
+ */
+export const getFallbackExtension = ({ mimeType }: { mimeType: string }): string | undefined => {
+  const mimeTypeEssence = getMimeTypeEssence(mimeType)
+
+  return Object.keys(extensionMap)
+    .reverse()
+    .find((ext) => extensionMap[ext] === mimeTypeEssence)
 }
