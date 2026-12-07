@@ -621,6 +621,8 @@ export interface LocalizedDateField {
   id: string;
   localizedDate?: string | null;
   date?: string | null;
+  count?: number | null;
+  active?: boolean | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1800,6 +1802,8 @@ export interface LocalizedQueryReferencesSelect<T extends boolean = true> {
 export interface LocalizedDateFieldsSelect<T extends boolean = true> {
   localizedDate?: T;
   date?: T;
+  count?: T;
+  active?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

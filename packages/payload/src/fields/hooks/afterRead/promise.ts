@@ -190,7 +190,8 @@ export const promise = async ({
         fallbackValue = siblingDoc[field.name!][fallbackLocale]
       }
 
-      if (fallbackValue) {
+      // `0` and `false` are stored values and must fall back. An empty string is not one.
+      if (fallbackValue !== undefined && fallbackValue !== null && fallbackValue !== '') {
         switch (field.type) {
           case 'slug':
           case 'text':
