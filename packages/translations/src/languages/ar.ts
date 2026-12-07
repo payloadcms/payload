@@ -643,6 +643,8 @@ export const arTranslations: DefaultTranslationsObject = {
     cropBottom: 'مقبض الاقتصاص السفلي',
     cropBottomLeft: 'مقبض الاقتصاص السفلي الأيسر',
     cropBottomRight: 'مقبض الاقتصاص السفلي الأيمن',
+    cropLargerThanImage:
+      'منطقة القص أكبر من الصورة. أبعاد منطقة القص {{cropWidth}} × {{cropHeight}} بكسل، وأبعاد الصورة {{imageWidth}} × {{imageHeight}} بكسل.',
     cropLeft: 'مقبض الاقتصاص الأيسر',
     cropRight: 'مقبض الاقتصاص الأيمن',
     cropToolDescription: 'اسحب الزوايا المحددة للمنطقة، رسم منطقة جديدة أو قم بضبط القيم أدناه.',
@@ -653,6 +655,7 @@ export const arTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'قم بسحب وإسقاط ملفّ',
     dragAndDropHere: 'أو اسحب الملفّ وأفلته هنا',
     editImage: 'تعديل الصورة',
+    file: 'ملفّ',
     fileName: 'اسم الملفّ',
     fileSize: 'حجم الملفّ',
     filesToUpload: 'ملفات للتحميل',
@@ -680,6 +683,16 @@ export const arTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'حدد النقطة البؤرية',
     sizes: 'الاحجام',
     sizesFor: 'أحجام لـ {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. يُنشئ {{owners}} النسخ المشتقة بصيغة {{mimeType}} لـ "{{collection}}" عند الطلب، ولا يُخزَّن الملف الأصلي.',
+    transformKeyNeedsStoredOriginal_other:
+      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. تُنشئ {{owners}} النسخ المشتقة بصيغة {{mimeType}} لـ "{{collection}}" عند الطلب، ولا يُخزَّن الملف الأصلي.',
+    transformKeyNotAppliedAtRequest_one:
+      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. يُنشئ {{owners}} النسخ المشتقة بصيغة {{mimeType}} لـ "{{collection}}" عند الطلب، لكنه لا يطبّق هذا المفتاح وقت الطلب.',
+    transformKeyNotAppliedAtRequest_other:
+      'لا يوجد محوّل مُعدّ يطبّق هذا المفتاح عند الرفع. تُنشئ {{owners}} النسخ المشتقة بصيغة {{mimeType}} لـ "{{collection}}" عند الطلب، لكنها لا تطبّق هذا المفتاح وقت الطلب.',
+    transformKeySkippedByCompleteStage:
+      'أعاد المحوّل "{{completedTransformer}}" القيمة complete، لذلك لم يعمل المحوّل "{{skippedTransformer}}" الذي يطبّق هذا المفتاح.',
     uploadFileMismatch: 'الملف المحدد لا يطابق الرفع الذي تمت مقاطعته.',
     uploadingFile: 'جارٍ رفع {{filename}}',
     uploadingFileProgress: 'جارٍ رفع {{filename}}: {{percent}}%',
@@ -783,6 +796,7 @@ export const arTranslations: DefaultTranslationsObject = {
     revertToPublished: 'الرّجوع للنسخة المنشورة',
     revertUnsuccessful: 'الرجوع غير ناجح. لم يتم العثور على نسخة منشورة سابقة.',
     saveDraft: 'حفظ المسودّة',
+    scheduleAs: 'جدولة كـ',
     scheduledSuccessfully: 'تم الجدولة بنجاح.',
     schedulePublish: 'جدول النشر',
     selectLocales: 'حدّد اللّغات المراد عرضها',

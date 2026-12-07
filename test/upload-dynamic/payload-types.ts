@@ -461,6 +461,17 @@ export interface VersionedDynamicMedia {
       _objectKey?: string | null;
       _stored?: boolean | null;
     };
+    archive?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
   };
 }
 /**
@@ -812,6 +823,19 @@ export interface VersionedDynamicMediaSelect<T extends boolean = true> {
     | T
     | {
         card?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        archive?:
           | T
           | {
               url?: T;
