@@ -3,8 +3,14 @@ import type { JsonObject, PayloadRequest } from '../../types/index.js'
 import type { FileToSave } from '../types.js'
 import type { StagedObject } from './fileOperationManager.js'
 
+import { APIError } from '../../errors/APIError.js'
 import { saveVersion } from '../../versions/saveVersion.js'
-import { getExactFileDocument, getFileFieldNames, setFileLocale } from '../localizedFile.js'
+import {
+  getExactFileDocument,
+  getFileFieldNames,
+  getFileLocales,
+  setFileLocale,
+} from '../localizedFile.js'
 import {
   collectStoredFiles as collectSavedFiles,
   removeUnreferencedStagedObjects,
@@ -153,6 +159,14 @@ export const runCloudFileUpdate = async <T>({
   write: () => Promise<T>
 }): Promise<T> => {
   const operations = collection.upload.fileOperations
+  if (
+    collection.upload.localized &&
+    data.prefix !== undefined &&
+    (data.prefix ?? '') !== (current.prefix ?? '') &&
+    getFileLocales({ collection, doc: current }).some((locale) => locale !== req.locale)
+  ) {
+    throw new APIError(req.t('error:invalidRequestArgs', { args: 'prefix' }), 400)
+  }
   const storedCurrent = operations
     ? await withLegacyCloudUploadFileData({ collection, doc: current, req })
     : current

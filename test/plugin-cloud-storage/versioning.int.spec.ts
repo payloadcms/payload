@@ -55,6 +55,29 @@ const getStoredFiles = async ({
 }
 
 test.suite('versioned cloud storage', { config: './config.ts' }, () => {
+  test('keeps the shared prefix while another locale owns a file', async ({ payload }) => {
+    const collection = 'localized-cloud'
+    const doc = await payload.create({
+      collection,
+      data: { prefix: 'english' },
+      filePath: firstFile,
+      locale: 'en',
+    })
+    const before = new Map(versionedCloudFiles)
+    await expect(
+      payload.update({
+        collection,
+        id: doc.id,
+        data: { prefix: 'french' },
+        filePath: secondFile,
+        locale: 'fr',
+      }),
+    ).rejects.toMatchObject({ status: 400 })
+    expect((await payload.findByID({ collection, id: doc.id, locale: 'en' })).prefix).toBe(
+      'english',
+    )
+    expect(versionedCloudFiles).toEqual(before)
+  })
   test.afterEach(() => {
     delete publicVersionedCloudURL.signature
     versionedCloudFiles.clear()
