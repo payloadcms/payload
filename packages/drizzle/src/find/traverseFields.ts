@@ -181,7 +181,15 @@ export const traverseFields = ({
           depth,
           draftsEnabled,
           fields: field.flattenedFields,
-          forceWithFields,
+          // When the array is selected as a whole (`select: { items: true }`) or is
+          // implicitly included by an exclude-mode select, the recursion below runs with
+          // `select: undefined`. Without forcing, the default field case returns early
+          // before flagging the `_rels`/`_texts`/`_numbers` joins, so has-many and
+          // polymorphic values stored in those side tables are dropped from the result.
+          forceWithFields:
+            forceWithFields ||
+            arraySelect === true ||
+            (selectMode === 'exclude' && typeof arraySelect === 'undefined'),
           joinQuery,
           locale,
           parentIsLocalized: parentIsLocalized || field.localized,
