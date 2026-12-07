@@ -195,30 +195,45 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
     const request = requests[0]!
     const path = request.url.slice('/api'.length) as `/${string}`
     const heldBodies: ReadableStreamDefaultController<Uint8Array>[] = []
+    let released = false
 
     // Twelve 5 MiB sends whose bodies never finish keep 60 MiB of the budget reserved. A body is
     // only pulled once the endpoint reads it, after it reserved the segment's bytes.
     const held = Array.from({ length: 12 }, () =>
       restClient.POST(path, {
         body: new ReadableStream<Uint8Array>(
-          { pull: (controller) => void heldBodies.push(controller) },
+          {
+            pull: (controller) => {
+              if (released) {
+                controller.error(new Error('Released'))
+              } else {
+                heldBodies.push(controller)
+              }
+            },
+          },
           { highWaterMark: 0 },
         ),
         duplex: 'half',
       } as RequestInit),
     )
 
-    await vi.waitFor(() => expect(heldBodies).toHaveLength(12))
+    try {
+      await vi.waitFor(() => expect(heldBodies).toHaveLength(12))
 
-    const throttled = await sendSegment({ request, restClient, session })
+      const throttled = await sendSegment({ request, restClient, session })
 
-    expect(throttled.status).toBe(503)
+      expect(throttled.status).toBe(503)
+    } finally {
+      // Frees the budget even when an assertion fails, so later tests are not throttled. A body
+      // pulled after this fails right away.
+      released = true
 
-    for (const controller of heldBodies) {
-      controller.error(new Error('Released'))
+      for (const controller of heldBodies) {
+        controller.error(new Error('Released'))
+      }
+
+      await Promise.allSettled(held)
     }
-
-    await Promise.allSettled(held)
 
     const accepted = await sendSegment({ request, restClient, session })
 
