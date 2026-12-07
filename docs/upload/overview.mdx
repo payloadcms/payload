@@ -121,7 +121,7 @@ Supply `locale` when creating, replacing, renaming, or removing a file. Send `da
 
 If the selected locale already has no file, repeating a removal by itself preserves the document timestamp and its version history. Updates that also change another field or publish a draft still save normally.
 
-In the Admin Panel, the upload field shows only the file saved in the selected locale. If that locale has no file, the field is empty.
+In the Admin Panel, the upload field shows only the file saved in the selected locale. If that locale has no file, the field is empty. An upload field that references this document still shows the linked document ID and the label `No file`.
 
 API reads select the first file in the configured fallback order. Its original, variants, dimensions, focal point, and transform settings all come from that file. For example, if German falls back to a French PDF before an English image, the German response contains the PDF and has no English thumbnail. Use `fallbackLocale: false` to read only the requested locale, or `locale: 'all'` to read the exact locale maps. A copy to another locale creates independent stored files.
 

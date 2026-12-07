@@ -428,6 +428,8 @@ export interface LocalizedRestoreMedia {
 export interface LocalizedLink {
   id: number;
   media?: (number | null) | LocalizedMedia;
+  readOnlyMedia?: (number | null) | LocalizedMedia;
+  readOnlyGallery?: (number | LocalizedMedia)[] | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -1027,6 +1029,8 @@ export interface LocalizedRestoreMediaSelect<T extends boolean = true> {
  */
 export interface LocalizedLinksSelect<T extends boolean = true> {
   media?: T;
+  readOnlyMedia?: T;
+  readOnlyGallery?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

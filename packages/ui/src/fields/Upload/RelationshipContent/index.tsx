@@ -100,6 +100,8 @@ export function RelationshipContent(props: Props) {
 
   const metaText = withMeta ? generateMetaText(mimeType, byteSize) : ''
   const previewAllowed = displayPreview ?? collectionConfig?.upload?.displayPreview ?? true
+  const emptyFileLabel =
+    collectionConfig?.upload?.localized && id != null ? `${t('upload:noFile')} (${id})` : null
 
   return (
     <div className={[baseClass, className].filter(Boolean).join(' ')}>
@@ -124,7 +126,7 @@ export function RelationshipContent(props: Props) {
                 {filename}
               </a>
             ) : (
-              filename
+              filename || emptyFileLabel
             )}
           </p>
           {withMeta ? <p className={`${baseClass}__meta`}>{metaText}</p> : null}

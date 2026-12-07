@@ -339,6 +339,46 @@ for (const { action, locale, addedLocale, missingLocale } of restoreCases) {
   })
 }
 
+test('identifies read-only upload relationships when the selected locale has no file', async ({
+  context,
+}) => {
+  const { page } = await initPage({ context, serverURL })
+  const french = await payload.create({
+    collection,
+    data: {},
+    filePath: image,
+    locale: 'fr',
+    overrideAccess: true,
+  })
+  const link = await payload.create({
+    collection: 'localized-links',
+    data: { readOnlyMedia: french.id, readOnlyGallery: [french.id] },
+    overrideAccess: true,
+  })
+  try {
+    const linksURL = new AdminUrlUtil(serverURL, 'localized-links')
+    await page.goto(`${linksURL.edit(link.id)}?locale=de`)
+    const fields = [
+      page.getByRole('group', { name: 'Read Only Media', exact: true }),
+      page.getByRole('group', { name: 'Read Only Gallery', exact: true }),
+    ]
+    for (const field of fields) {
+      await expect(field.getByText(`No file (${french.id})`, { exact: true })).toBeVisible()
+      await expect(field.getByRole('link')).toHaveCount(0)
+      await expect(field.getByRole('button', { name: /^(edit|remove)$/i })).toHaveCount(0)
+      await expect(field.locator('img')).toHaveCount(0)
+    }
+    await changeLocale(page, 'fr')
+    for (const field of fields) {
+      await expect(field.getByRole('link', { name: french.filename! })).toBeVisible()
+      await expect(field.getByRole('button', { name: /^(edit|remove)$/i })).toHaveCount(0)
+    }
+  } finally {
+    await payload.delete({ collection: 'localized-links', id: link.id, overrideAccess: true })
+    await payload.delete({ collection, id: french.id, overrideAccess: true })
+  }
+})
+
 test('copies French to German and keeps each file independent when editing from a relationship drawer', async ({
   context,
 }) => {
@@ -366,7 +406,7 @@ test('copies French to German and keeps each file independent when editing from 
     })
     const linkUrl = new AdminUrlUtil(serverURL, 'localized-links')
     await page.goto(`${linkUrl.edit(link.id)}?locale=de`)
-    const relationship = page.locator('.field-type.upload')
+    const relationship = page.locator('#field-media')
     await expect(relationship.getByRole('button', { name: 'Edit' })).toBeVisible()
     await expect(relationship.getByText(fr.filename!, { exact: true })).toHaveCount(0)
     await expect(relationship.locator('img')).toHaveCount(0)
@@ -390,7 +430,7 @@ test('copies French to German and keeps each file independent when editing from 
     expect(de.filename).not.toBe(fr.filename)
     await page.goto(`${linkUrl.edit(link.id)}?locale=fr`)
     await expect(page.locator('.upload-relationship-details__filename a')).toHaveText(fr.filename!)
-    await page.locator('.field-type.upload').getByRole('button', { name: 'Edit' }).click()
+    await relationship.getByRole('button', { name: 'Edit' }).click()
     const editor = page.locator('.doc-drawer')
     await editor.getByRole('button', { name: 'card', exact: true }).click()
     await expect(editor.locator('.file-preview__info-meta')).toContainText('32 × 32')

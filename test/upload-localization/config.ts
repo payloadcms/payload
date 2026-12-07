@@ -52,7 +52,22 @@ export default buildConfigWithDefaults({
       },
       {
         slug: 'localized-links',
-        fields: [{ name: 'media', type: 'upload', relationTo: 'localized-media' }],
+        fields: [
+          { name: 'media', type: 'upload', relationTo: 'localized-media' },
+          {
+            name: 'readOnlyMedia',
+            type: 'upload',
+            relationTo: 'localized-media',
+            admin: { readOnly: true },
+          },
+          {
+            name: 'readOnlyGallery',
+            type: 'upload',
+            relationTo: 'localized-media',
+            hasMany: true,
+            admin: { readOnly: true },
+          },
+        ],
       },
       {
         ...media,
