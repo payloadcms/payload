@@ -10,12 +10,19 @@ const sanitizeField = (incomingField: FormField): FormField => {
     delete field[key]
   }
 
+  // Array and blocks rows carry their own customComponents (e.g. a rendered RowLabel), which can't be serialized either
+  if (field.rows) {
+    field.rows = field.rows.map(({ customComponents: _customComponents, ...row }) => row)
+  }
+
   return field
 }
 
 /**
  * Takes in FormState and removes fields that are not serializable.
  * Returns FormState without blacklisted keys.
+ *
+ * Removes custom components from rows as well as fields.
  */
 export const reduceToSerializableFields = (
   fields: FormState,
