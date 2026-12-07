@@ -643,6 +643,11 @@ export const enTranslations = {
     addFile: 'Add file',
     addFiles: 'Add files',
     bulkUpload: 'Bulk Upload',
+    bulkUploadFailed: 'Failed to upload {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Uploaded {{count}} of {{total}} {{label}}. Fix the others and save again.',
+    bulkUploadPosition: '{{current}} of {{total}}',
+    bulkUploadSucceeded: 'Uploaded {{count}} {{label}}.',
     cancelUpload: 'Cancel upload',
     copyLinkToFile: 'Copy link to file',
     copyURL: 'Copy URL',
@@ -678,6 +683,7 @@ export const enTranslations = {
     pasteFromClipboard: 'Paste from clipboard',
     pasteURL: 'Paste URL',
     previewSizes: 'Preview Sizes',
+    processingAndSavingFile: 'Processing and saving {{filename}}…',
     renameFile: 'Rename file',
     replaceFile: 'Replace file',
     resumingFile: 'Resuming {{filename}}',
@@ -768,6 +774,8 @@ export const enTranslations = {
     draft: 'Draft',
     draftHasPublishedVersion: 'Draft (has published version)',
     draftSavedSuccessfully: 'Draft saved successfully.',
+    duplicateScheduledEvent:
+      'This event is already scheduled for this time. Choose a different time or delete the existing event.',
     lastSavedAgo: 'Saved {{distance}} ago',
     modifiedOnly: 'Modified only',
     moreVersions: 'More versions...',

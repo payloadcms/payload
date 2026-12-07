@@ -649,6 +649,11 @@ export const azTranslations: DefaultTranslationsObject = {
     addFile: 'Fayl əlavə et',
     addFiles: 'Faylları Əlavə Edin',
     bulkUpload: 'Kütləvi Yükləmə',
+    bulkUploadFailed: '{{count}} {{label}} yüklənə bilmədi.',
+    bulkUploadPartiallySucceeded:
+      '{{total}} {{label}} arasından {{count}} yükləndi. Qalanlarını düzəldin və yenidən yadda saxlayın.',
+    bulkUploadPosition: '{{current}} / {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} yükləndi.',
     cancelUpload: 'Yükləməni ləğv et',
     copyLinkToFile: 'Fayla keçidi kopyalayın',
     copyURL: 'URL-ni kopyalayın',
@@ -684,6 +689,7 @@ export const azTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Mübadilə buferindən yapışdır',
     pasteURL: 'URL yapışdır',
     previewSizes: 'Öncədən baxış ölçüləri',
+    processingAndSavingFile: '{{filename}} emal olunur və saxlanılır…',
     renameFile: 'Fayl adını dəyişdirin',
     replaceFile: 'Faylı əvəz et',
     resumingFile: '{{filename}} bərpa olunur',
@@ -772,6 +778,8 @@ export const azTranslations: DefaultTranslationsObject = {
     draft: 'Qaralama',
     draftHasPublishedVersion: 'Qaralamalar (nəşr olunmuş versiyası var)',
     draftSavedSuccessfully: 'Qaralama uğurla yadda saxlandı.',
+    duplicateScheduledEvent:
+      'Bu hadisə artıq bu vaxta planlaşdırılıb. Başqa vaxt seçin və ya mövcud hadisəni silin.',
     lastSavedAgo: '{{distance}} əvvəl saxlanıldı',
     modifiedOnly: 'Yalnızca dəyişdirilmişdir',
     moreVersions: 'Daha çox versiyalar...',

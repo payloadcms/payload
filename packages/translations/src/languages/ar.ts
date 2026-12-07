@@ -631,6 +631,11 @@ export const arTranslations: DefaultTranslationsObject = {
     addFile: 'إضافة ملف',
     addFiles: 'أضف ملفات',
     bulkUpload: 'تحميل بالجملة',
+    bulkUploadFailed: 'تعذّر رفع {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'تم رفع {{count}} من {{total}} {{label}}. أصلح الباقي واحفظ مرة أخرى.',
+    bulkUploadPosition: '{{current}} من {{total}}',
+    bulkUploadSucceeded: 'تم رفع {{count}} {{label}}.',
     cancelUpload: 'إلغاء الرفع',
     copyLinkToFile: 'نسخ الرابط إلى الملف',
     copyURL: 'نسخ عنوان URL',
@@ -664,6 +669,7 @@ export const arTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'لصق من الحافظة',
     pasteURL: 'لصق الرابط',
     previewSizes: 'أحجام المعاينة',
+    processingAndSavingFile: 'جارٍ معالجة {{filename}} وحفظه…',
     renameFile: 'إعادة تسمية الملف',
     replaceFile: 'استبدل الملف',
     resumingFile: 'جارٍ استئناف {{filename}}',
@@ -749,6 +755,8 @@ export const arTranslations: DefaultTranslationsObject = {
     draft: 'مسودّة',
     draftHasPublishedVersion: 'مسودة (لديها نسخة منشورة)',
     draftSavedSuccessfully: 'تمّ حفظ المسودّة بنجاح.',
+    duplicateScheduledEvent:
+      'تمت جدولة هذا الحدث بالفعل في هذا الوقت. اختر وقتًا آخر أو احذف الحدث الموجود.',
     lastSavedAgo: 'تم الحفظ قبل {{distance}}',
     modifiedOnly: 'تم التعديل فقط',
     moreVersions: 'المزيد من الإصدارات...',

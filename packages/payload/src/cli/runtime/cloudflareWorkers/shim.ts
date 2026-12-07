@@ -5,15 +5,17 @@
  * `.dev.vars` and shares `.wrangler/state` with `wrangler dev` and the
  * Cloudflare Vite plugin.
  */
+import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { resolveFrom } from '../../../utilities/dependencies/resolveFrom.js'
 
 type Wrangler = {
-  getPlatformProxy: (options: { environment?: string; remoteBindings?: boolean }) => Promise<{
-    ctx: { waitUntil: (promise: Promise<unknown>) => void }
-    env: Record<string, unknown>
-  }>
+  getPlatformProxy: (options: {
+    environment?: string
+    persist?: { path: string }
+    remoteBindings?: boolean
+  }) => Promise<{ env: Record<string, unknown> }>
 }
 
 // wrangler is the project's dependency, not Payload's
@@ -27,8 +29,14 @@ if (!wranglerPath) {
 
 const { getPlatformProxy } = (await import(pathToFileURL(wranglerPath).href)) as Wrangler
 
+// Set when the dev server keeps its local state somewhere other than `.wrangler/state`, e.g. to
+// the Cloudflare Vite plugin's `persistState.path`. Like `wrangler dev --persist-to`, it's
+// relative to the working directory, and wrangler's proxy takes the `v3` directory inside it.
+const persistTo = process.env.PAYLOAD_CLOUDFLARE_PERSIST_TO
+
 const proxy = await getPlatformProxy({
   environment: process.env.CLOUDFLARE_ENV,
+  persist: persistTo ? { path: path.resolve(persistTo, 'v3') } : undefined,
   // Local bindings by default, like `vite dev`. Set to use the bindings marked
   // `remote: true` in the wrangler config, e.g. to migrate the deployed D1.
   remoteBindings: process.env.PAYLOAD_CLOUDFLARE_REMOTE === 'true',
@@ -36,4 +44,4 @@ const proxy = await getPlatformProxy({
 
 export const env = proxy.env
 
-export const waitUntil = proxy.ctx.waitUntil.bind(proxy.ctx)
+export { waitUntil } from './waitUntil.js'

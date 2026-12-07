@@ -138,11 +138,8 @@ export type UploadSessionsConfig = {
 
 export type UploadSessionError = {
   attempts: number
-  code: string
   message: string
-  occurredAt: string
   retryable: boolean
-  source: 'adapter' | 'client' | 'payload' | 'provider'
 }
 
 /** The shape stored in the internal upload-sessions collection. */
@@ -192,7 +189,6 @@ export type UploadSessionDoc = {
   transfer: {
     concurrency: number
     segments: UploadSegment[]
-    strategy: 'segmented'
   }
   updatedAt: string
 }

@@ -644,6 +644,11 @@ export const bgTranslations: DefaultTranslationsObject = {
     addFile: 'Добавяне на файл',
     addFiles: 'Добави файлове',
     bulkUpload: 'Масово Качване',
+    bulkUploadFailed: 'Неуспешно качване на {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Качени {{count}} от {{total}} {{label}}. Коригирайте останалите и запазете отново.',
+    bulkUploadPosition: '{{current}} от {{total}}',
+    bulkUploadSucceeded: 'Качени {{count}} {{label}}.',
     cancelUpload: 'Отказ на качването',
     copyLinkToFile: 'Копиране на връзка към файла',
     copyURL: 'Копиране на URL',
@@ -679,6 +684,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Поставяне от клипборда',
     pasteURL: 'Поставяне на URL',
     previewSizes: 'Преглед на размери',
+    processingAndSavingFile: 'Обработване и запазване на {{filename}}…',
     renameFile: 'Преименувайте файл',
     replaceFile: 'Заменете файл',
     resumingFile: 'Възобновяване на {{filename}}',
@@ -771,6 +777,8 @@ export const bgTranslations: DefaultTranslationsObject = {
     draft: 'Чернова',
     draftHasPublishedVersion: 'Чернова (има публикувана версия)',
     draftSavedSuccessfully: 'Чернова запазена успешно.',
+    duplicateScheduledEvent:
+      'Това събитие вече е насрочено за този час. Изберете друг час или изтрийте съществуващото събитие.',
     lastSavedAgo: 'Запazeno преди {{distance}}',
     modifiedOnly: 'Само променени',
     moreVersions: 'Още версии...',
