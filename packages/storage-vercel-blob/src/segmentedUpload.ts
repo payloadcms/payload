@@ -5,7 +5,7 @@ import type {
   UploadInstructionsAccess,
 } from 'payload'
 
-import { resolveSignedURLKey } from '@payloadcms/plugin-cloud-storage/utilities'
+import { resolveReservedObject } from '@payloadcms/plugin-cloud-storage/utilities'
 import {
   BlobAccessError,
   BlobNotFoundError,
@@ -25,7 +25,6 @@ import {
   getStagedPartPath,
   getStagedPartsPrefix,
   mapWithConcurrency,
-  toReservedObject,
   withPermanentStorageErrors,
 } from 'payload/internal'
 
@@ -127,15 +126,6 @@ export const createSegmentedUpload = ({
 
     complete: async ({ object, providerState, segments }) => {
       const finalPath = object.storageFilePath
-      const existingSize = await getSize({ pathname: finalPath, token })
-
-      // A retry after a lost response: the final blob was already assembled.
-      if (existingSize !== null) {
-        await deleteStagedParts({ object })
-
-        return { size: existingSize }
-      }
-
       const state = providerState as VercelBlobProviderState
       const blobOptions = {
         access: blobAccess,
@@ -248,16 +238,14 @@ export const createSegmentedUpload = ({
     getStoredSize: ({ object }) => getSize({ pathname: object.storageFilePath, token }),
 
     initiate: async ({ collectionSlug, docPrefix, filename, mimeType, req }) => {
-      const object = toReservedObject(
-        await resolveSignedURLKey({
-          collectionPrefix,
-          collectionSlug,
-          docPrefix,
-          filename,
-          req,
-          useCompositePrefixes,
-        }),
-      )
+      const object = await resolveReservedObject({
+        collectionPrefix,
+        collectionSlug,
+        docPrefix,
+        filename,
+        req,
+        useCompositePrefixes,
+      })
 
       // Segments are signed offline, so check the store up front: a revoked token or missing
       // store would otherwise only surface after the browser started sending segments.

@@ -6,10 +6,11 @@ import { UPLOAD_STAGING_PREFIX } from 'payload/internal'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@payloadcms/plugin-cloud-storage/utilities', () => ({
-  resolveSignedURLKey: vi.fn(async () => ({
-    sanitizedFilename: 'video.mp4',
+  resolveReservedObject: vi.fn(async () => ({
+    _objectKey: 'key',
+    filename: 'video.mp4',
+    prefix: '',
     storageFilePath: 'key/video.mp4',
-    uploadReference: { _objectKey: 'key', prefix: '' },
   })),
 }))
 
@@ -287,23 +288,6 @@ describe('GCS segmented uploads', () => {
       }),
     ).rejects.toThrow('does not have its listed size')
     expect(bucket.combine).not.toHaveBeenCalled()
-  })
-
-  it('should finish a retried completion whose final object was already composed', async () => {
-    const { bucket, stored } = createFakeBucket({
-      objects: { [object.storageFilePath]: { size: 7 }, [partPath(1)]: { size: 7 } },
-    })
-
-    const result = await createCapability({ bucket }).complete({
-      object,
-      providerState,
-      req,
-      segments: [{ number: 1, size: 7 }],
-    })
-
-    expect(result).toEqual({ size: 7 })
-    expect(bucket.combine).not.toHaveBeenCalled()
-    expect([...stored.keys()]).toEqual([object.storageFilePath])
   })
 
   it('should remove staged parts and an orphaned final object when aborting', async () => {
