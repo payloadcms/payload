@@ -5,6 +5,7 @@ import type { UploadInstructions, UploadInstructionsRequest } from '../types.js'
 import { APIError } from '../../errors/index.js'
 import { assertClientUploadAccess } from '../assertClientUploadAccess.js'
 import { checkFileMetadataRestrictions } from '../checkFileRestrictions.js'
+import { getClientUploadLocale } from '../clientUploadReceipt.js'
 import { uploadRequiresServerValidation } from '../getFileTypeIdentity.js'
 import {
   deleteStagedFile,
@@ -49,6 +50,8 @@ export const getUploadInstructions = async ({
   if (!uploadConfig) {
     throw new APIError(`Upload collection ${upload.collectionSlug} was not found`, 400)
   }
+
+  getClientUploadLocale({ collectionSlug: upload.collectionSlug, req })
 
   const filesizeLimit = req.payload.config.upload.limits?.fileSize
   if (filesizeLimit && upload.filesize > filesizeLimit) {

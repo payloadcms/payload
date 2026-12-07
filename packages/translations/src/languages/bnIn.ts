@@ -788,6 +788,8 @@ export const bnInTranslations: DefaultTranslationsObject = {
     publishing: 'প্রকাশ করা হচ্ছে',
     restoreAsDraft: 'খসড়া হিসেবে পুনরুদ্ধার করুন',
     restoredSuccessfully: 'সফলভাবে পুনরুদ্ধার করা হয়েছে।',
+    restoreLocaleFile: '{{locale}} ভাষার ফাইল পুনরুদ্ধার করুন',
+    restoreLocaleFileMessage: 'এই সংস্করণ থেকে কেবল {{locale}} ভাষার ফাইল পুনরুদ্ধার করা হবে।',
     restoreThisVersion: 'এই সংস্করণ পুনরুদ্ধার করুন',
     restoring: 'পুনরুদ্ধার করা হচ্ছে...',
     reverting: 'পূর্বাবস্থায় ফেরানো হচ্ছে...',

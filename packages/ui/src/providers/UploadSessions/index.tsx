@@ -62,6 +62,7 @@ type UploadEntry = {
   isSettled: boolean
   /** Whether a save has consumed or is waiting on this upload. */
   isWaitedOn: boolean
+  locale?: string
   session: Promise<ClientUploadSession>
   /**
    * The session's ID once known, or the session being resumed until it resolves. Tells other tabs
@@ -101,6 +102,7 @@ export type UploadSessionsContext = {
     /** The document's storage prefix, which places the stored object. */
     docPrefix?: string
     file: File
+    locale?: string
     /** A session this file already started, resumed instead of creating another one. */
     resumeSessionID?: string
     targetID?: number | string
@@ -192,7 +194,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
   /** Opens the session's document with the upload attached, so the user can finish saving. */
   const getFinishSavingURL = useCallback(
     ({ session }: { session: ClientUploadSession }) =>
-      `${getDocumentURL({ id: session.targetID, collectionSlug: session.collectionSlug })}${qs.stringify({ uploadSession: session.id }, { addQueryPrefix: true })}`,
+      `${getDocumentURL({ id: session.targetID, collectionSlug: session.collectionSlug })}${qs.stringify({ locale: session.locale, uploadSession: session.id }, { addQueryPrefix: true })}`,
     [getDocumentURL],
   )
 
@@ -200,10 +202,12 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
     ({
       id,
       collectionSlug,
+      locale,
       toastID,
     }: {
       collectionSlug: string
       id: number | string
+      locale?: string
       /** The upload's progress toast, replaced in place. */
       toastID?: string
     }) => {
@@ -212,7 +216,10 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         id: trackToast({ id: toastID ?? `upload-session-saved-${collectionSlug}-${id}` }),
         action: {
           label: t('general:open'),
-          onClick: () => router.push(getDocumentURL({ id, collectionSlug })),
+          onClick: () =>
+            router.push(
+              `${getDocumentURL({ id, collectionSlug })}${qs.stringify({ locale }, { addQueryPrefix: true })}`,
+            ),
         },
         closeButton: true,
         duration: Infinity,
@@ -265,6 +272,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         showSaved({
           id: doc.id,
           collectionSlug: session.collectionSlug,
+          locale: session.locale,
           toastID: progress?.id ?? toastID,
         })
       } catch (err) {
@@ -293,7 +301,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
   )
 
   const start = useCallback<UploadSessionsContext['start']>(
-    ({ collectionSlug, docPrefix, file, resumeSessionID, targetID }) => {
+    ({ collectionSlug, docPrefix, file, locale, resumeSessionID, targetID }) => {
       const collectionConfig = getEntityConfig({ collectionSlug })
 
       // The save only sends a stored file reference when the Admin uses upload instructions;
@@ -305,6 +313,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         return false
       }
 
+      const uploadLocale = collectionConfig.upload.localized ? locale : undefined
       const controller = new AbortController()
       const toastID = trackToast({ id: `upload-session-${uuidv4()}` })
       let detach: UploadEntry['detach'] = () => {}
@@ -322,6 +331,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
           collectionSlug,
           docPrefix,
           file,
+          locale: uploadLocale,
           targetID,
           ...requestArgs,
         })
@@ -332,7 +342,8 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       const session = resumeSessionID
         ? getUploadSession({ id: resumeSessionID, ...requestArgs }).then(
             (existing) =>
-              existing.status === 'pending' || existing.status === 'active'
+              (existing.status === 'pending' || existing.status === 'active') &&
+              existing.locale === uploadLocale
                 ? existing
                 : createSession(),
             (err: unknown) => {
@@ -377,6 +388,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         isAttached: true,
         isSettled: false,
         isWaitedOn: false,
+        locale: uploadLocale,
         session,
         sessionID: resumeSessionID,
         startedDocPrefix: docPrefix,
@@ -588,17 +600,17 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       // Storage holds the object under the prefix picked at start, so a file whose prefix changed
       // since then is uploaded again. Adopted uploads have no bytes here to send again.
       if (docPrefix !== entry.startedDocPrefix && !entry.isAdopted) {
-        const { collectionSlug, targetID } = entry
+        const { collectionSlug, locale, targetID } = entry
 
         cancel({ file })
 
-        if (!start({ collectionSlug, docPrefix, file, targetID })) {
+        if (!start({ collectionSlug, docPrefix, file, locale, targetID })) {
           return null
         }
 
         entry = entriesRef.current.get(file)!
       } else if (entry.isFailed) {
-        const { collectionSlug, sessionID, startedDocPrefix, targetID } = entry
+        const { collectionSlug, locale, sessionID, startedDocPrefix, targetID } = entry
 
         removeEntry(entry)
         toast.dismiss(entry.toastID)
@@ -608,6 +620,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
             collectionSlug,
             docPrefix: startedDocPrefix,
             file,
+            locale,
             resumeSessionID: sessionID,
             targetID,
           })
@@ -665,6 +678,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         isAttached: true,
         isSettled: true,
         isWaitedOn: false,
+        locale: session.locale,
         session: Promise.resolve(session),
         sessionID: String(session.id),
         targetID: session.targetID ?? undefined,

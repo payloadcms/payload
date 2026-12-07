@@ -799,6 +799,8 @@ export const trTranslations: DefaultTranslationsObject = {
     publishing: 'Yayınlama',
     restoreAsDraft: 'Taslak olarak geri yükle',
     restoredSuccessfully: 'Geri getirme başarılı.',
+    restoreLocaleFile: '{{locale}} için dosyayı geri yükle',
+    restoreLocaleFileMessage: 'Bu sürümden yalnızca {{locale}} için olan dosya geri yüklenecek.',
     restoreThisVersion: 'Bu sürüme geri döndür',
     restoring: 'Geri döndürülüyor...',
     reverting: 'Değişiklikler geri alınıyor...',

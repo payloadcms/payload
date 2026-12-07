@@ -794,6 +794,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     publishing: '公開',
     restoreAsDraft: '下書きとして復元',
     restoredSuccessfully: '正常に復元されました。',
+    restoreLocaleFile: '{{locale}}のファイルを復元',
+    restoreLocaleFileMessage: 'このバージョンから{{locale}}のファイルのみを復元します。',
     restoreThisVersion: 'このバージョンを復元',
     restoring: '復元しています...',
     reverting: '内容を戻しています...',

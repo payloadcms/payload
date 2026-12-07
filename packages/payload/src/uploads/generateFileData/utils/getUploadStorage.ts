@@ -7,6 +7,7 @@ export type ProviderOriginal = {
   filename: string
   key: string
   prefix?: string
+  uploadSessionID?: number | string
 }
 
 /** Where the files of this upload are stored. */
@@ -50,6 +51,7 @@ export function getUploadStorage({
           filename: verifiedOriginal.filename,
           key: verifiedOriginal.key,
           prefix: verifiedOriginal.prefix,
+          uploadSessionID: verifiedOriginal.uploadSessionID,
         }
       : undefined
   const shouldStageCloudFiles = hasManagedCloudStorage && !hasProviderDirectReference

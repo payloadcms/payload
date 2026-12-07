@@ -19,7 +19,6 @@ import { useFileFieldUploadSession } from '../../providers/UploadSessions/useFil
 import { Button } from '../Button/index.js'
 import { Drawer } from '../Drawer/index.js'
 import { Dropzone } from '../Dropzone/index.js'
-import './index.css'
 import { EditUpload } from '../EditUpload/index.js'
 import { FileDetails } from '../FileDetails/index.js'
 import { PreviewSizes } from '../PreviewSizes/index.js'
@@ -29,6 +28,7 @@ import { getInitialCrop } from './getInitialCrop.js'
 import { pasteURLDrawerSlug, UploadFromURLModal } from './UploadFromURLModal/index.js'
 import { usePasteFromClipboard } from './usePasteFromClipboard.js'
 import { useUploadFromUrl } from './useUploadFromUrl.js'
+import './index.css'
 
 export { pasteURLDrawerSlug }
 
@@ -163,7 +163,7 @@ const UploadComponent: React.FC<UploadComponentProps> = (props) => {
   } = useUploadControls()
 
   const { t } = useTranslation()
-  const { setModified } = useForm()
+  const { dispatchFields, setModified } = useForm()
   const { data, docPermissions } = useDocumentInfo()
   const isFormSubmitting = useFormProcessing()
   const { errorMessage, setValue, showError, value } = useField<File>({
@@ -191,6 +191,9 @@ const UploadComponent: React.FC<UploadComponentProps> = (props) => {
         setFileSrc(URL.createObjectURL(file))
       }
 
+      if (uploadConfig.localized && file) {
+        dispatchFields({ type: 'UPDATE', path: 'filename', value: undefined })
+      }
       onSessionFileChange({ file })
       setValue(file)
       setUploadControlFileUrl('')
@@ -203,6 +206,8 @@ const UploadComponent: React.FC<UploadComponentProps> = (props) => {
     },
     [
       onChange,
+      dispatchFields,
+      uploadConfig.localized,
       onSessionFileChange,
       setValue,
       setUploadControlFile,

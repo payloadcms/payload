@@ -83,17 +83,19 @@ export function createVercelBlobAdapter({
           filename,
           useCompositePrefixes,
         })
-        const allowOverwrite = collection.versions
-          ? false
-          : await authorizeClientOverwrite({
-              collectionPrefix: prefix,
-              collectionSources,
-              overrideAccess,
-              req,
-              requestedCollectionSlug: collectionSlug,
-              requestedFilename: requested.sanitizedFilename,
-              requestedStorageFilePath: requested.storageFilePath,
-            })
+        const allowOverwrite =
+          collection.versions ||
+          (typeof collection.upload === 'object' && collection.upload.localized)
+            ? false
+            : await authorizeClientOverwrite({
+                collectionPrefix: prefix,
+                collectionSources,
+                overrideAccess,
+                req,
+                requestedCollectionSlug: collectionSlug,
+                requestedFilename: requested.sanitizedFilename,
+                requestedStorageFilePath: requested.storageFilePath,
+              })
         const resolved = allowOverwrite
           ? {
               ...requested,

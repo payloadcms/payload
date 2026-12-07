@@ -129,6 +129,26 @@ Global versions are stored the same as the collection version shown above, excep
 
 ## Version operations
 
+### Restore one localized file
+
+On a versioned upload collection with `upload.localized` enabled, use the file restore action in the Admin version view to restore only the selected locale's file. Pass the version ID and the exact locale when using the Local API.
+
+```ts
+const media = await payload.restoreFileVersion({
+  collection: 'media',
+  id: versionID,
+  locale: 'fr',
+})
+```
+
+Use `POST /api/media/versions/{versionID}/restore-file?locale=fr` in REST or `restoreFileVersionMedia(id: ..., locale: fr)` in GraphQL. The version must contain a file for that locale. Restoring the French file keeps later English edits and shared fields. Collections with drafts create a new draft that an editor can publish separately. The existing **Restore version** action restores the entire document snapshot. Both actions call the collection’s `beforeOperation` and `afterOperation` hooks with `operation: 'restoreVersion'`. Both actions apply the collection's `select` callback to the response with the same operation name. On a single-file restore, `req.locale` identifies the target file.
+
+Stored variants retain their saved bytes. Request-time variants use the retained original and saved transform settings when requested. The version limit applies to the document across all locales. For example, with `maxPerDoc: 5`, repeated French edits eventually remove older French versions. Storage cleanup removes an object after the last live or historical reference goes away. An English file that still has a reference stays readable.
+
+When Payload archives a local file under a new name, it includes the version ID in the archive name and stores that name on the version. Cloud adapters can retain their existing object keys. Payload records the locale on the version's file fields. Read the returned URL for each locale instead of constructing an archive name with a locale suffix.
+
+Written with AI
+
 Versions expose new operations for both collections and globals. They allow you to find and query versions, find a single version by ID, and publish (or restore) a version by ID. Both Collections and Globals support the same new operations. They are used primarily by the admin UI, but if you are writing custom logic in your app and would like to utilize them, they're available for you to use as well via REST, GraphQL, and Local APIs.
 
 **Collection REST endpoints:**

@@ -797,6 +797,8 @@ export const bgTranslations: DefaultTranslationsObject = {
     publishing: 'Публикуване',
     restoreAsDraft: 'Възстанови като чернова',
     restoredSuccessfully: 'Успешно възстановяване.',
+    restoreLocaleFile: 'Възстановяване на файла за {{locale}}',
+    restoreLocaleFileMessage: 'Това ще възстанови само файла за {{locale}} от тази версия.',
     restoreThisVersion: 'Възстанови тази версия',
     restoring: 'Възстановяване...',
     reverting: 'Връщане..',

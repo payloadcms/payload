@@ -184,6 +184,8 @@ export type UploadSessionDoc = {
   storage: {
     /** Only needed until the provider upload is initiated. */
     docPrefix?: string
+    /** Destination of a localized file, fixed when the upload starts. */
+    locale?: string
     object: null | ReservedObject
     providerState: null | ProviderState
   }
@@ -223,6 +225,7 @@ export type ClientUploadSession = {
   /** Whether submitted document data is waiting for the upload to finish. */
   hasIntent: boolean
   isStorageComplete: boolean
+  locale?: string
 } & Pick<
   UploadSessionDoc,
   | 'cancelReason'

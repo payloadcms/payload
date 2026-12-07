@@ -15,6 +15,7 @@ import { AdminUrlUtil } from '../../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../../__helpers/shared/initPayloadE2ENoConfig.js'
 import { ensureCompilationIsDone } from '../../__setup/e2e/ensureCompilationIsDone.js'
 import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../../playwright.config.js'
+import { checkLocalizedUpload } from '../../plugin-cloud-storage/localizedUploadSmoke.js'
 import { mediaSlug } from '../shared.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -53,6 +54,13 @@ test.describe('storage-s3 client uploads E2E', () => {
     const context = await browser.newContext()
     page = await context.newPage()
     await ensureCompilationIsDone({ page, serverURL })
+  })
+
+  test('stores independent localized files in S3', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+    expect(await checkLocalizedUpload({ page, serverURL: mediaURL.serverURL })).toMatchObject({
+      filename: 'english.png',
+    })
   })
 
   test('should complete a single client upload via the admin UI', async () => {

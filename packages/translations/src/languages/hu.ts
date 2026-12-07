@@ -808,6 +808,9 @@ export const huTranslations: DefaultTranslationsObject = {
     publishing: 'Közzététel',
     restoreAsDraft: 'Visszaállítás piszkozatként',
     restoredSuccessfully: 'Sikeresen visszaállítva.',
+    restoreLocaleFile: 'A fájl visszaállítása ehhez a nyelvhez: {{locale}}',
+    restoreLocaleFileMessage:
+      'Ebből a verzióból csak a következő nyelv fájlja áll vissza: {{locale}}.',
     restoreThisVersion: 'A verzió visszaállítása',
     restoring: 'Visszaállítás...',
     reverting: 'Visszaállítás...',

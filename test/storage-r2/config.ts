@@ -12,6 +12,7 @@ import { getTestSuiteDir } from '../__helpers/shared/getTestSuiteDir.js'
 import { storageMediaSharpOptions } from '../__helpers/shared/storageMediaSharpOptions.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
+import { localizedMedia, localizedMediaSlug } from '../plugin-cloud-storage/localizedMedia.js'
 import { Media } from './collections/Media.js'
 import { MediaClient } from './collections/MediaClient.js'
 import { MediaContainer } from './collections/MediaContainer.js'
@@ -44,7 +45,8 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname),
       },
     },
-    collections: [Media, MediaWithPrefix, MediaClient, MediaContainer, Users],
+    collections: [localizedMedia, Media, MediaWithPrefix, MediaClient, MediaContainer, Users],
+    localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
     storage: [
       r2Storage({
         bucket: r2Bucket,
@@ -60,6 +62,7 @@ export default buildConfigWithDefaults({
         clientUploads: true,
         collections: {
           'media-client': true,
+          [localizedMediaSlug]: true,
         },
       }),
     ],

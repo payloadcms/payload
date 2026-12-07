@@ -752,6 +752,8 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     publishing: '發佈中',
     restoreAsDraft: '還原為草稿',
     restoredSuccessfully: '還原成功。',
+    restoreLocaleFile: '還原{{locale}}的檔案',
+    restoreLocaleFileMessage: '此操作只會從這個版本還原{{locale}}的檔案。',
     restoreThisVersion: '還原此版本',
     restoring: '還原中…',
     reverting: '還原中…',

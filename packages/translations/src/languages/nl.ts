@@ -807,6 +807,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     publishing: 'Publicatie',
     restoreAsDraft: 'Herstellen als concept',
     restoredSuccessfully: 'Herstelling succesvol.',
+    restoreLocaleFile: 'Bestand voor {{locale}} herstellen',
+    restoreLocaleFileMessage: 'Alleen het bestand voor {{locale}} wordt uit deze versie hersteld.',
     restoreThisVersion: 'Herstel deze versie',
     restoring: 'Herstellen...',
     reverting: 'Terugdraaien...',

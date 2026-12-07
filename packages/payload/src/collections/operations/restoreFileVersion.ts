@@ -1,0 +1,272 @@
+import type { JsonObject, PayloadRequest } from '../../types/index.js'
+import type { Collection, TypeWithID } from '../config/types.js'
+
+import { executeAccess } from '../../auth/executeAccess.js'
+import { combineQueries } from '../../database/combineQueries.js'
+import { Forbidden, NotFound, ValidationError } from '../../errors/index.js'
+import { assertFileFieldAccess } from '../../uploads/assertFileFieldAccess.js'
+import { reserveUploadDocument } from '../../uploads/filenameReservations.js'
+import { hideCloudStorageState } from '../../uploads/fileVersioning/cloudStorage.js'
+import {
+  abortFileOperationScope,
+  beginFileOperationScope,
+  completeFileOperationScope,
+  shareFileOperationScope,
+} from '../../uploads/fileVersioning/fileOperationManager.js'
+import {
+  isolateRestoreRequest,
+  runScalarFileRestore,
+} from '../../uploads/fileVersioning/restore.js'
+import {
+  getUploadFileEntries,
+  withLegacyCloudUploadFileData,
+} from '../../uploads/fileVersioning/storedFiles.js'
+import {
+  completeFileData,
+  getExactFileDocument,
+  getFileFieldNames,
+} from '../../uploads/localizedFile.js'
+import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
+import { commitTransaction } from '../../utilities/commitTransaction.js'
+import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
+import { initTransaction } from '../../utilities/initTransaction.js'
+import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
+import { killTransaction } from '../../utilities/killTransaction.js'
+import { resolveSelect } from '../../utilities/resolveSelect.js'
+import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
+import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
+import { buildAfterOperation } from './utilities/buildAfterOperation.js'
+import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
+import { updateDocument } from './utilities/update.js'
+
+type Args = {
+  collection: Collection
+  depth?: number
+  id: number | string
+  locale?: string
+  overrideAccess?: boolean
+  req: PayloadRequest
+}
+
+/** Restore only the requested file, leaving the latest values of all other fields in place. */
+export async function restoreFileVersionOperation(incomingArgs: Args): Promise<JsonObject> {
+  const {
+    collection: { config: collection },
+    locale,
+    req: incoming,
+  } = incomingArgs
+  assertNoValidationWrite(incoming)
+  const { config, db } = incoming.payload
+  if (!collection.upload?.localized || !collection.versions) {
+    throw new NotFound(incoming.t)
+  }
+  if (!locale || !config.localization || !config.localization.localeCodes.includes(locale)) {
+    throw new ValidationError(
+      {
+        collection: collection.slug,
+        errors: [{ message: incoming.t('validation:required'), path: 'locale' }],
+      },
+      incoming.t,
+    )
+  }
+
+  const req = isolateObjectProperty(isolateRestoreRequest({ req: incoming }), [
+    'locale',
+    'fallbackLocale',
+    'operation',
+  ])
+  shareFileOperationScope({ owner: incoming, req })
+  req.locale = locale
+  req.fallbackLocale = null
+  req.operation = 'update'
+  beginFileOperationScope({ req })
+  const restoreCloudState = hideCloudStorageState({ req })
+  try {
+    const shouldCommit = await initTransaction(req)
+    const args = await buildBeforeOperation({
+      args: { ...incomingArgs, draft: hasDraftsEnabled(collection), req },
+      collection,
+      operation: 'restoreVersion',
+      overrideAccess: incomingArgs.overrideAccess,
+    })
+    const { id, depth = 0, overrideAccess = false } = args
+    if (!overrideAccess) {
+      await req.payload.findVersionByID({
+        id: String(id),
+        collection: collection.slug,
+        depth: 0,
+        fallbackLocale: false,
+        locale,
+        overrideAccess: false,
+        req,
+      })
+    }
+    const {
+      docs: [row],
+    } = await db.findVersions<JsonObject>({
+      collection: collection.slug,
+      limit: 1,
+      locale: 'all',
+      pagination: false,
+      req,
+      where: { id: { equals: id } },
+    })
+    if (!row) {
+      throw new NotFound(req.t)
+    }
+    const selected = await withLegacyCloudUploadFileData({
+      collection,
+      doc: getExactFileDocument({ collection, doc: row.version, locale }),
+      req,
+    })
+    const fieldNames = getFileFieldNames(collection)
+    const fileData = (file: JsonObject) => completeFileData({ collection, file })
+    const draft = hasDraftsEnabled(collection)
+    const data = { ...fileData(selected), ...(draft && { _status: 'draft' }) }
+    const accessArgs = { id: row.parent, slug: collection.slug, data, req }
+    const read = overrideAccess || (await executeAccess(accessArgs, collection.access.read))
+    const update = overrideAccess || (await executeAccess(accessArgs, collection.access.update))
+    const query = {
+      collection: collection.slug,
+      locale,
+      req,
+      where: combineQueries(combineQueries({ id: { equals: row.parent } }, read), update),
+    }
+    await reserveUploadDocument({ id: row.parent, collection, req })
+    const parent = await db.findOne<JsonObject & TypeWithID>(query)
+    if (!parent) {
+      throw typeof read === 'object' || typeof update === 'object'
+        ? new Forbidden(req.t)
+        : new NotFound(req.t)
+    }
+    if (collection.trash && parent.deletedAt) {
+      throw new Forbidden(req.t)
+    }
+    let current = parent
+    if (draft) {
+      const {
+        docs: [latest],
+      } = await db.findVersions<JsonObject>({
+        collection: collection.slug,
+        limit: 1,
+        locale,
+        pagination: false,
+        req,
+        where: { and: [{ parent: { equals: row.parent } }, { latest: { equals: true } }] },
+      })
+      if (latest) {
+        if (typeof update === 'object' || typeof read === 'object') {
+          const { docs: allowed } = await db.findVersions({
+            collection: collection.slug,
+            limit: 1,
+            locale,
+            pagination: false,
+            req,
+            select: { id: true },
+            where: combineQueries(
+              { id: { equals: latest.id } },
+              appendVersionToQueryKey(query.where),
+            ),
+          })
+          if (!allowed.length) {
+            throw new Forbidden(req.t)
+          }
+        }
+        current = { ...latest.version, id: row.parent }
+      }
+    }
+    if (collection.trash && current.deletedAt) {
+      throw new Forbidden(req.t)
+    }
+    const currentFile = getExactFileDocument({ collection, doc: current, locale })
+    if (!overrideAccess) {
+      const fields = collection.flattenedFields.filter(
+        ({ name }) => fieldNames.has(name) || (draft && name === '_status'),
+      )
+      await assertFileFieldAccess({
+        id: row.parent,
+        collection,
+        data,
+        doc: currentFile,
+        fields,
+        operation: 'update',
+        req,
+        siblingData: data,
+      })
+      await assertFileFieldAccess({
+        id: row.parent,
+        collection,
+        data: selected,
+        doc: selected,
+        fields,
+        operation: 'read',
+        req,
+        siblingData: selected,
+      })
+    }
+    const entries = getUploadFileEntries({ collection, doc: selected, req })
+    if (
+      !selected.filename ||
+      !entries.length ||
+      entries.some(({ status }) => status === 'unmanaged')
+    ) {
+      throw new ValidationError(
+        {
+          collection: collection.slug,
+          errors: [{ locale, message: req.t('upload:noFile'), path: 'filename' }],
+        },
+        req.t,
+      )
+    }
+    const select = sanitizeSelect({
+      fields: collection.flattenedFields,
+      select: resolveSelect({ config: collection.select, operation: 'restoreVersion', req }),
+    })
+    const result = await runScalarFileRestore({
+      id: row.parent,
+      collection,
+      current: currentFile,
+      req,
+      selected,
+      write: (file) =>
+        updateDocument({
+          id: row.parent,
+          autosave: false,
+          collectionConfig: collection,
+          config,
+          data: fileData(file),
+          depth,
+          docWithLocales: current,
+          draftArg: draft,
+          fallbackLocale: null,
+          filesToUpload: [],
+          locale,
+          overrideAccess,
+          overrideLock: false,
+          payload: req.payload,
+          req,
+          select,
+          shouldManageLocalFiles: false,
+          showHiddenFields: false,
+        }),
+    })
+    const finalResult = await buildAfterOperation({
+      args,
+      collection,
+      operation: 'restoreVersion',
+      overrideAccess,
+      result,
+    })
+    if (shouldCommit) {
+      await commitTransaction(req)
+    }
+    await completeFileOperationScope({ req })
+    return finalResult
+  } catch (err) {
+    await killTransaction(req)
+    await abortFileOperationScope({ req })
+    throw err
+  } finally {
+    restoreCloudState()
+  }
+}

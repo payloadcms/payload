@@ -788,6 +788,8 @@ export const etTranslations: DefaultTranslationsObject = {
     publishing: 'Avaldamine',
     restoreAsDraft: 'Taasta mustandina',
     restoredSuccessfully: 'Edukalt taastatud.',
+    restoreLocaleFile: 'Taasta keele {{locale}} fail',
+    restoreLocaleFileMessage: 'Sellest versioonist taastatakse ainult keele {{locale}} fail.',
     restoreThisVersion: 'Taasta see versioon',
     restoring: 'Taastamine...',
     reverting: 'Taastamine...',

@@ -773,6 +773,8 @@ export const myTranslations: DefaultTranslationsObject = {
     publishing: 'ထုတ်ဝေခြင်း',
     restoreAsDraft: 'မူကြမ်းအဖြစ် ပြန်လည်ရယူပါ',
     restoredSuccessfully: 'အောင်မြင်စွာ ပြန်လည်ရယူခဲ့သည်။',
+    restoreLocaleFile: '{{locale}} ဘာသာစကားအတွက် ဖိုင်ကို ပြန်လည်ရယူရန်',
+    restoreLocaleFileMessage: 'ဤဗားရှင်းမှ {{locale}} ဘာသာစကားအတွက် ဖိုင်ကိုသာ ပြန်လည်ရယူပါမည်။',
     restoreThisVersion: 'ဤဗားရှင်းကိုကို ပြန်ယူမည်။',
     restoring: 'ပြန်ယူနေဆဲ...',
     reverting: 'ပြန်ပြောင်းနေဆဲ...',

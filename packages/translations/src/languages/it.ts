@@ -805,6 +805,8 @@ export const itTranslations: DefaultTranslationsObject = {
     publishing: 'Pubblicazione',
     restoreAsDraft: 'Ripristina come bozza',
     restoredSuccessfully: 'Ripristinato con successo.',
+    restoreLocaleFile: 'Ripristina il file per {{locale}}',
+    restoreLocaleFileMessage: 'Da questa versione verrà ripristinato solo il file per {{locale}}.',
     restoreThisVersion: 'Ripristina questa versione',
     restoring: 'Ripristino...',
     reverting: 'Ritorno...',

@@ -19,9 +19,11 @@ import { validateQueryPaths } from '../../database/queryValidation/validateQuery
 import { validateSortQuery } from '../../database/queryValidation/validateSortQuery.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError } from '../../errors/index.js'
+import { NotFound } from '../../errors/NotFound.js'
 import { type CollectionSlug, type FindOptions } from '../../index.js'
 import { copyTempFileForDocument } from '../../uploads/copyTempFileForDocument.js'
 import { createSharedClientUploadDownload } from '../../uploads/createSharedClientUploadDownload.js'
+import { reserveUploadDocument } from '../../uploads/filenameReservations.js'
 import { runCloudFileUpdate } from '../../uploads/fileVersioning/cloudStorage.js'
 import {
   abortFileOperationScope,
@@ -114,7 +116,9 @@ export const updateOperation = async <
 
     if (args.collection.config.upload && !args.overrideAccess) {
       const { objectKey, prefix } = getUploadDestination({ data: args.data, file: args.req.file })
-      const data = sanitizeUploadData(args.data, 'update')
+      const data = sanitizeUploadData(args.data, 'update', {
+        localized: args.collection.config.upload.localized,
+      })
 
       args = {
         ...args,
@@ -365,6 +369,32 @@ export const updateOperation = async <
           documentReq.file = documentFile
           documentReq.payloadUploadSizes = {}
         }
+        if (collectionConfig.upload?.localized) {
+          await reserveUploadDocument({ id, collection: collectionConfig, req: documentReq })
+          const where = combineQueries(fullWhere, { id: { equals: id } })
+          const query = {
+            collection: collectionConfig.slug,
+            locale: locale!,
+            req: documentReq,
+            where,
+          }
+          const latest =
+            hasDraftsEnabled(collectionConfig) && (shouldSaveDraft || isTrashAttempt)
+              ? (
+                  await payload.db.queryDrafts<DataFromCollectionSlug<TSlug>>({
+                    ...query,
+                    limit: 1,
+                    pagination: false,
+                    where: appendVersionToQueryKey(where),
+                  })
+                ).docs[0]
+              : await payload.db.findOne<DataFromCollectionSlug<TSlug>>(query)
+          if (!latest) {
+            throw new NotFound(req.t)
+          }
+          docWithLocales = latest
+        }
+        const storedDoc = docWithLocales
         if (collectionConfig.upload?.fileOperations) {
           docWithLocales = await withLegacyCloudUploadFileData({
             collection: collectionConfig,
@@ -389,8 +419,10 @@ export const updateOperation = async <
             fetchFullClientUpload: sharedClientUploadDownload.fetchFullClientUpload,
             operation: 'update',
             originalDoc: docWithLocales,
+            overrideAccess,
             overwriteExistingFiles,
             req: documentReq,
+            submittedUpdate: bulkUpdateData,
             throwOnMissingFile: false,
           }))
 
@@ -422,6 +454,7 @@ export const updateOperation = async <
           depth: depth!,
           docWithLocales,
           draftArg,
+          emptyFileData: generatedFileData.emptyFileData,
           fallbackLocale: fallbackLocale!,
           filesToUpload: generatedFileData.files,
           locale: locale!,
@@ -441,7 +474,7 @@ export const updateOperation = async <
           ? await runCloudFileUpdate({
               id,
               collection: collectionConfig,
-              current: incomingDoc,
+              current: storedDoc,
               data: updateArgs.data,
               files: generatedFileData.files,
               req: documentReq,

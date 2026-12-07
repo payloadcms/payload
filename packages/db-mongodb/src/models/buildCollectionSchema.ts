@@ -40,15 +40,25 @@ export const buildCollectionSchema = ({
   })
 
   if (Array.isArray(collection.upload.filenameCompoundIndex)) {
-    const indexDefinition = collection.upload.filenameCompoundIndex.reduce<Record<string, 1>>(
-      (acc, index) => {
-        acc[index] = 1
-        return acc
-      },
-      {},
-    )
-
-    schema.index(indexDefinition, { unique: true })
+    const fields = collection.upload.filenameCompoundIndex
+    const locales =
+      collection.upload.localized && payload.config.localization
+        ? payload.config.localization.localeCodes
+        : [undefined]
+    for (const locale of locales) {
+      const indexDefinition = Object.fromEntries(
+        fields.map((name) => {
+          const localized =
+            locale &&
+            collection.flattenedFields.some((field) => field.name === name && field.localized)
+          return [localized ? `${name}.${locale}` : name, 1 as const]
+        }),
+      )
+      schema.index(indexDefinition, {
+        ...(locale && { partialFilterExpression: { [`filename.${locale}`]: { $type: 'string' } } }),
+        unique: true,
+      })
+    }
   }
 
   schema

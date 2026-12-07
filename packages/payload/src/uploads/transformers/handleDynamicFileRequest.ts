@@ -38,6 +38,7 @@ import { withFileTransformAccessContext } from './withFileTransformAccessContext
  */
 export async function handleDynamicFileRequest({
   collection,
+  currentDocument,
   filename,
   historicalDocument,
   isOriginal: isOriginalParam,
@@ -45,6 +46,7 @@ export async function handleDynamicFileRequest({
   req,
 }: {
   collection: Collection
+  currentDocument?: null | ResolvedUploadDocument
   filename: string
   /**
    * A version snapshot whose version access is checked. Its file access is checked here, as for the
@@ -56,7 +58,10 @@ export async function handleDynamicFileRequest({
   req: PayloadRequest
 }): Promise<Response> {
   const resolvedDocument =
-    historicalDocument ?? (await resolveUploadDocument({ collection, filename, prefix, req }))
+    historicalDocument ??
+    (currentDocument !== undefined
+      ? currentDocument
+      : await resolveUploadDocument({ collection, filename, prefix, req }))
 
   if (!resolvedDocument) {
     // There's no mimeType to plan a pipeline from, so both access modes must pass
@@ -86,7 +91,14 @@ export async function handleDynamicFileRequest({
 
   if (isOriginalRequest || (isStoredOriginalName && hasNoTransformParams)) {
     const permittedDocument = await withFileTransformAccessContext({
-      callback: () => checkFileAccess({ collection, filename, prefix, req }),
+      callback: () =>
+        checkFileAccess({
+          collection,
+          currentDocument: currentDocument ?? undefined,
+          filename,
+          prefix,
+          req,
+        }),
       isTransform: false,
       req,
     })
@@ -448,7 +460,14 @@ async function authorizeDocument({
             checkFileAccess({
               collection,
               filename,
-              ...(isHistorical ? { documentID: resolvedDocument.id } : { prefix }),
+              ...(isHistorical
+                ? { documentID: resolvedDocument.id }
+                : {
+                    currentDocument: collection.config.upload.localized
+                      ? resolvedDocument
+                      : undefined,
+                    prefix,
+                  }),
               req,
             }),
           isTransform,
@@ -495,7 +514,9 @@ async function authorizeDocument({
   }
 
   const document =
-    !isHistorical && access.document && access.document.id !== resolvedDocument.id
+    !isHistorical &&
+    access.document &&
+    (collection.config.upload.localized || access.document.id !== resolvedDocument.id)
       ? access.document
       : resolvedDocument
 

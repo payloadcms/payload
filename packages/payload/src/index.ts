@@ -73,6 +73,8 @@ import {
 } from './collections/operations/local/duplicate.js'
 import { findLocal, type FindOptions } from './collections/operations/local/find.js'
 export type { FindOptions }
+import type { RestoreFileVersionOptions } from './collections/operations/local/restoreFileVersion.js'
+
 import {
   findByIDLocal,
   type Options as FindByIDOptions,
@@ -93,6 +95,7 @@ import {
   renameFileLocal,
   type RenameFileOptions,
 } from './collections/operations/local/renameFile.js'
+import { restoreFileVersionLocal } from './collections/operations/local/restoreFileVersion.js'
 import {
   restoreVersionLocal,
   type Options as RestoreVersionOptions,
@@ -754,6 +757,11 @@ export class BasePayload {
   ): Promise<ResetPasswordResult> => {
     return resetPasswordLocal<TSlug>(this, options)
   }
+
+  /** Restore one locale's historical file into the latest editable document. */
+  restoreFileVersion = async <TSlug extends CollectionSlug>(
+    options: RestoreFileVersionOptions<TSlug>,
+  ): Promise<DataFromCollectionSlug<TSlug>> => restoreFileVersionLocal(this, options)
 
   /**
    * @description Restore global version by ID
@@ -1611,6 +1619,7 @@ export {
 } from './collections/operations/inputSchemas.js'
 export type { ValidateCollectionOptions } from './collections/operations/local/validate.js'
 export { renameFileOperation } from './collections/operations/renameFile.js'
+export { restoreFileVersionOperation } from './collections/operations/restoreFileVersion.js'
 export { restoreVersionOperation } from './collections/operations/restoreVersion.js'
 export { updateOperation } from './collections/operations/update.js'
 export { updateByIDOperation } from './collections/operations/updateByID.js'

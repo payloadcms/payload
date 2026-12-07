@@ -100,7 +100,7 @@ export async function buildVariantOutputs({
           width: result.width!,
         })
 
-    if (!disableLocalStorage || shouldStageCloudFiles) {
+    if (collection.upload.localized || !disableLocalStorage || shouldStageCloudFiles) {
       imageName = await getUnplannedSafeFileName({
         // A size with the same bytes as a planned file can share that file's name.
         canUseName: (name) =>
@@ -110,6 +110,7 @@ export async function buildVariantOutputs({
         excludeDocumentID,
         prefix,
         req,
+        reserve: collection.upload.localized,
         staticPath: disableLocalStorage ? undefined : staticPath!,
       })
       plannedNames.add(imageName)

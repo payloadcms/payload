@@ -801,6 +801,8 @@ export const caTranslations: DefaultTranslationsObject = {
     publishing: 'Publicant',
     restoreAsDraft: 'Restaurar com a borrador',
     restoredSuccessfully: 'Restaurat amb èxit.',
+    restoreLocaleFile: 'Restaura el fitxer de {{locale}}',
+    restoreLocaleFileMessage: 'Només es restaurarà el fitxer de {{locale}} d’aquesta versió.',
     restoreThisVersion: 'Restaurar aquesta versió',
     restoring: 'Restaurant...',
     reverting: 'Revertint...',

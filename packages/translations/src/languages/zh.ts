@@ -754,6 +754,8 @@ export const zhTranslations: DefaultTranslationsObject = {
     publishing: '发布',
     restoreAsDraft: '恢复为草稿',
     restoredSuccessfully: '恢复成功。',
+    restoreLocaleFile: '恢复{{locale}}的文件',
+    restoreLocaleFileMessage: '此操作仅从该版本恢复{{locale}}的文件。',
     restoreThisVersion: '恢复此版本',
     restoring: '恢复中...',
     reverting: '还原中...',

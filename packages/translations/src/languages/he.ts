@@ -767,6 +767,8 @@ export const heTranslations: DefaultTranslationsObject = {
     publishing: 'מפרסם',
     restoreAsDraft: 'שחזר כטיוטה',
     restoredSuccessfully: 'שוחזר בהצלחה.',
+    restoreLocaleFile: 'שחזור הקובץ עבור {{locale}}',
+    restoreLocaleFileMessage: 'רק הקובץ עבור {{locale}} ישוחזר מגרסה זו.',
     restoreThisVersion: 'שחזר גרסה זו',
     restoring: 'משחזר...',
     reverting: 'משחזר...',

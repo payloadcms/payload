@@ -793,6 +793,8 @@ export const viTranslations: DefaultTranslationsObject = {
     publishing: 'Xuất bản',
     restoreAsDraft: 'Khôi phục như bản nháp',
     restoredSuccessfully: 'Đã khôi phục thành công.',
+    restoreLocaleFile: 'Khôi phục tệp cho ngôn ngữ {{locale}}',
+    restoreLocaleFileMessage: 'Chỉ tệp cho ngôn ngữ {{locale}} được khôi phục từ phiên bản này.',
     restoreThisVersion: 'Khôi phục về phiên bản này',
     restoring: 'Đang khôi phục...',
     reverting: 'Đang về trạng thái cũ...',

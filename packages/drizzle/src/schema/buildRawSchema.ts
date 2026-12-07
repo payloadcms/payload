@@ -132,7 +132,9 @@ const buildTables = ({ adapter, setColumnID }: Args) => {
 
     const baseIndexes: Record<string, RawIndex> = {}
 
-    if (collection.upload.filenameCompoundIndex) {
+    // A localized filename can belong to a different table than its prefix. The
+    // upload operation reserves their combined storage name in a unique index.
+    if (collection.upload.filenameCompoundIndex && !collection.upload.localized) {
       const indexName = buildIndexName({ name: `${tableName}_filename_compound`, adapter })
 
       baseIndexes.filename_compound_index = {

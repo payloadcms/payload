@@ -17,6 +17,11 @@ import { afterChange } from '../../fields/hooks/afterChange/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { beforeChange } from '../../fields/hooks/beforeChange/index.js'
 import { beforeValidate } from '../../fields/hooks/beforeValidate/index.js'
+import { assertFileFieldAccess } from '../../uploads/assertFileFieldAccess.js'
+import {
+  markUploadDocumentSaved,
+  reserveUploadDocument,
+} from '../../uploads/filenameReservations.js'
 import { hideCloudStorageState } from '../../uploads/fileVersioning/cloudStorage.js'
 import {
   abortFileOperationScope,
@@ -25,6 +30,12 @@ import {
   shareFileOperationScope,
 } from '../../uploads/fileVersioning/fileOperationManager.js'
 import { isolateRestoreRequest, runFileRestore } from '../../uploads/fileVersioning/restore.js'
+import {
+  completeFileData,
+  getExactFileDocument,
+  getFileFieldNames,
+  getFileLocales,
+} from '../../uploads/localizedFile.js'
 import { restoreUploadDataFromDocument } from '../../uploads/sanitizeUploadData.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
@@ -175,6 +186,7 @@ export const restoreVersionOperation = async <
     }
 
     // Get the document from the non versioned collection
+    await reserveUploadDocument({ id: parentDocID, collection: collectionConfig, req })
     const doc = await req.payload.db.findOne<TData>(findOneArgs)
 
     if (!doc && !hasWherePolicy) {
@@ -212,6 +224,86 @@ export const restoreVersionOperation = async <
       req,
     })
 
+    if (collectionConfig.upload?.localized && !overrideAccess) {
+      const collection = collectionConfig
+      const fields = collection.flattenedFields.filter(({ name }) =>
+        getFileFieldNames(collection).has(name),
+      )
+      const locales = new Set([
+        ...getFileLocales({ collection, doc: versionToRestoreWithLocales }),
+        ...getFileLocales({ collection, doc: prevDocWithLocales }),
+      ])
+      for (const fileLocale of locales) {
+        const scoped = isolateObjectProperty(req, ['fallbackLocale', 'locale'])
+        scoped.locale = fileLocale
+        scoped.fallbackLocale = false
+        const source = getExactFileDocument({
+          collection,
+          doc: versionToRestoreWithLocales,
+          locale: fileLocale,
+        })
+        const current = getExactFileDocument({
+          collection,
+          doc: prevDocWithLocales,
+          locale: fileLocale,
+        })
+        const data = completeFileData({ collection, file: source })
+        const status = versionToRestoreWithLocales._status
+        data._status = draftArg
+          ? 'draft'
+          : typeof status === 'object' && status
+            ? status[fileLocale]
+            : status
+        const access = await executeAccess(
+          { id: parentDocID, slug: collection.slug, data, req: scoped },
+          collection.access.update,
+        )
+        if (
+          hasWhereAccessResult(access) &&
+          !(await payload.db.findOne({
+            collection: collection.slug,
+            locale: fileLocale,
+            req: scoped,
+            select: { id: true },
+            where: combineQueries({ id: { equals: parentDocID } }, access),
+          }))
+        ) {
+          throw new Forbidden(req.t)
+        }
+        if (source.filename) {
+          await payload.findVersionByID({
+            id: String(id),
+            collection: collection.slug,
+            depth: 0,
+            fallbackLocale: false,
+            locale: fileLocale,
+            overrideAccess: false,
+            req: scoped,
+          })
+          await assertFileFieldAccess({
+            id: parentDocID,
+            collection,
+            data: source,
+            doc: source,
+            fields,
+            operation: 'read',
+            req: scoped,
+            siblingData: source,
+          })
+        }
+        await assertFileFieldAccess({
+          id: parentDocID,
+          collection,
+          data,
+          doc: current,
+          fields,
+          operation: 'update',
+          req: scoped,
+          siblingData: data,
+        })
+      }
+    }
+
     // originalDoc with hoisted localized data
     const validationLocale = payload.config.localization
       ? payload.config.localization.defaultLocale
@@ -245,6 +337,15 @@ export const restoreVersionOperation = async <
       req,
       showHiddenFields: true,
     })
+
+    // A snapshot replaces the complete file. Explicit nulls keep validators from merging
+    // the current file's filename or nested metadata into missing snapshot fields.
+    if (collectionConfig.upload?.localized) {
+      Object.assign(
+        prevVersionDoc,
+        completeFileData({ collection: collectionConfig, file: prevVersionDoc }),
+      )
+    }
 
     // /////////////////////////////////////
     // beforeValidate - Fields
@@ -342,7 +443,11 @@ export const restoreVersionOperation = async <
     // Ensure status respects restoreAsDraft arg
     result._status = draftArg ? 'draft' : result._status
     const writeRestoredVersion = async (restored: JsonObject) => {
-      if (collectionConfig.upload) {
+      if (collectionConfig.upload?.localized) {
+        for (const name of getFileFieldNames(collectionConfig)) {
+          result[name] = restored[name] ?? null
+        }
+      } else if (collectionConfig.upload) {
         result = restoreUploadDataFromDocument(result, restored, { clearMissing: true })
       }
       if (!draftArg) {
@@ -365,6 +470,7 @@ export const restoreVersionOperation = async <
         req: reqWithValidationLocale,
         select,
       })
+      markUploadDocumentSaved({ id: parentDocID, collection: collectionConfig, req })
       return savedVersion
     }
 

@@ -92,6 +92,7 @@ const nextSuites: TestConfig[] = [
   { file: 'plugin-cloud-storage', shards: 1 },
   { file: 'storage-azure__client-uploads#client-uploads/config.ts', shards: 1 },
   { file: 'storage-s3__client-uploads#client-uploads/config.ts', shards: 1 },
+  { file: 'storage-gcs', shards: 1 },
   { file: 'storage-r2', shards: 1 },
   { file: 'storage-vercel-blob__client-uploads#client-uploads/config.ts', shards: 1 },
   { file: 'plugin-form-builder', shards: 1 },
@@ -108,6 +109,7 @@ const nextSuites: TestConfig[] = [
   { file: 'trash', shards: 2 },
   { file: 'versions', shards: 3 },
   { file: 'uploads', shards: 3 },
+  { file: 'upload-localization', shards: 1 },
   { file: 'upload-transformers', shards: 1 },
 ]
 

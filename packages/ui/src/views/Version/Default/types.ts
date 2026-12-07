@@ -10,6 +10,7 @@ export type VersionPill = {
 
 export type DefaultVersionsViewProps = {
   canUpdate: boolean
+  fileLocale?: string
   modifiedOnly: boolean
   RenderedDiff: React.ReactNode
   selectedLocales: string[]

@@ -18,6 +18,7 @@ type HandleR2UploadArgs = {
   docPrefix?: string
   endpointPath?: `/${string}`
   file: File
+  locale?: string
   onProgress?: OnUploadProgress
   props: R2StorageClientUploadHandlerParams
   serverURL: string
@@ -31,6 +32,7 @@ export const handleR2Upload = async ({
   docPrefix,
   endpointPath,
   file,
+  locale,
   onProgress,
   props: { chunkSize = 5 * 1024 * 1024 },
   serverURL,
@@ -41,6 +43,7 @@ export const handleR2Upload = async ({
     docPrefix,
     fileName: file.name,
     fileType: file.type,
+    ...(locale && { locale }),
   }
   const baseURL = formatAdminURL({
     apiRoute,

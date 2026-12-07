@@ -2,15 +2,18 @@ import fs from 'fs/promises'
 
 import type { Collection, TypeWithID } from '../../collections/config/types.js'
 import type { SanitizedConfig } from '../../config/types.js'
-import type { Document, PayloadRequest } from '../../types/index.js'
+import type { Document, JsonObject, PayloadRequest } from '../../types/index.js'
 import type { ExternalUploadSource } from '../sanitizeUploadData.js'
 import type { FileData, FileToSave } from '../types.js'
 
-import { MissingFile } from '../../errors/index.js'
+import { APIError, MissingFile } from '../../errors/index.js'
 import { deepCopyObject } from '../../utilities/deepCopyObject.js'
 import { deepFreeze } from '../../utilities/deepFreeze.js'
+import { isNumber } from '../../utilities/isNumber.js'
+import { assertCanWriteLocalizedFile } from '../assertFileFieldAccess.js'
 import { fetchFullClientUpload as downloadFullClientUpload } from '../getFileFromUploadInstructions.js'
 import { hasFullFileContents } from '../hasFullFileContents.js'
+import { completeFileData, getExactFileDocument, requireFileLocale } from '../localizedFile.js'
 import { getRequestTimeDefaultFileData } from '../requestTimeFileData.js'
 import { createDeclaredTransformChecks } from './edits/declaredTransformChecks.js'
 import { getCropResetAndFocalPointChange, withSavedEdits } from './edits/legacyUploadEdits.js'
@@ -41,13 +44,18 @@ type Args<T> = {
   isDuplicating?: boolean
   operation: 'create' | 'update'
   originalDoc?: T
+  overrideAccess?: boolean
   overwriteExistingFiles?: boolean
   req: PayloadRequest
+  /** Original update before merging the stored file fields. */
+  submittedUpdate?: unknown
   throwOnMissingFile?: boolean
 }
 
 type Result<T> = Promise<{
   data: T
+  /** Empty file fields when removal was the only edit and the locale already had no file. */
+  emptyFileData?: JsonObject
   files: FileToSave[]
 }>
 
@@ -77,13 +85,62 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
     fetchFullClientUpload = downloadFullClientUpload,
     isDuplicating,
     operation,
-    originalDoc,
     req,
     throwOnMissingFile,
   } = args
 
   if (!collection.upload) {
     return { data, files: [] }
+  }
+
+  let originalDoc: Document = args.originalDoc
+  if (collection.upload.localized) {
+    const input: Document = data
+    const { submittedUpdate } = args
+    const removesFile =
+      typeof submittedUpdate === 'object' &&
+      submittedUpdate !== null &&
+      'filename' in submittedUpdate &&
+      submittedUpdate.filename === null
+    if (originalDoc && operation === 'update' && req.locale) {
+      originalDoc = getExactFileDocument({ collection, doc: originalDoc, locale: req.locale })
+    }
+    const changesFocalPoint = ['focalX', 'focalY'].some(
+      (name) => isNumber(input?.[name]) && Number(input[name]) !== originalDoc?.[name],
+    )
+    const edits = input?._transforms !== undefined || req.query?.uploadEdits || changesFocalPoint
+    if (req.file || edits || removesFile || isDuplicating || operation === 'create') {
+      requireFileLocale({ collection, req })
+      if (!args.overrideAccess && (req.file || edits || removesFile || externalUploadSource)) {
+        await assertCanWriteLocalizedFile({
+          collection,
+          data: input ?? {},
+          doc: originalDoc ?? {},
+          operation,
+          req,
+        })
+      }
+    }
+    if (removesFile) {
+      if (req.file || edits) {
+        throw new APIError(
+          req.t('error:invalidRequestArgs', {
+            args: `filename=null, ${req.file ? 'file' : '_transforms'}`,
+          }),
+          400,
+        )
+      }
+      const cleared = completeFileData({ collection, file: {} })
+      return {
+        data: { ...data, ...cleared },
+        emptyFileData:
+          !originalDoc?.filename && Object.keys(submittedUpdate).length === 1 ? cleared : undefined,
+        files: [],
+      }
+    }
+    if (operation === 'update' && edits && !req.file && !originalDoc?.filename) {
+      throw new APIError(req.t('upload:noFile'), 400)
+    }
   }
 
   const hasTransformers = hasUploadTransformers({ req })
@@ -354,7 +411,14 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
 
   // 5. Assemble the result.
   return assemble({
-    data: { ...incomingFileData, ...output.fileData, ...draftStatus },
+    data: {
+      ...incomingFileData,
+      ...output.fileData,
+      ...(collection.upload.localized && newFile
+        ? completeFileData({ collection, file: output.fileData })
+        : {}),
+      ...draftStatus,
+    },
     files: output.files,
   })
 }

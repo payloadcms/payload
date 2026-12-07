@@ -801,6 +801,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     publishing: 'Leidyba',
     restoreAsDraft: 'Atkurti kaip juodraštį',
     restoredSuccessfully: 'Sėkmingai atkurtas.',
+    restoreLocaleFile: 'Atkurti kalbos „{{locale}}“ failą',
+    restoreLocaleFileMessage: 'Iš šios versijos bus atkurtas tik kalbos „{{locale}}“ failas.',
     restoreThisVersion: 'Atkurti šią versiją',
     restoring: 'Atkuriamas...',
     reverting: 'Grįžtama...',

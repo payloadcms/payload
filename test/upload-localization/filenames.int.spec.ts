@@ -1,0 +1,577 @@
+/* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test"] }] -- Tests use the shared fixture wrapper. */
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { createPayloadRequest } from 'payload'
+import { createClientUploadReceipt } from 'payload/internal'
+import { expect } from 'vitest'
+
+import { test } from '../__helpers/int/vitest.js'
+import {
+  getStoredCloudFiles,
+  localizedCloudAdapter,
+  versionedCloudFiles,
+} from '../plugin-cloud-storage/versionedCloudStorage.js'
+import { isolateTestStorage } from './isolateTestStorage.js'
+
+function textFile({ content, name }: { content: string; name: string }) {
+  const data = Buffer.from(content)
+  return { name, data, mimetype: 'text/plain', size: data.length }
+}
+
+test.suite('Localized filename allocation', { config: './config.ts' }, () => {
+  isolateTestStorage()
+
+  for (const disableTransaction of [false, true]) {
+    test(`keeps concurrent cloud routes distinct with ${disableTransaction ? 'transactions disabled' : 'the database transaction defaults'}`, async ({
+      payload,
+      restClient,
+    }) => {
+      const collection = 'localized-prefix-media'
+      const files = [
+        textFile({ content: 'English bytes', name: 'same.txt' }),
+        textFile({ content: 'French bytes', name: 'same.txt' }),
+      ]
+      try {
+        const writes = await Promise.allSettled(
+          files.map(async (file, index) => {
+            const locale = index === 0 ? 'en' : 'fr'
+            const doc = await payload.create({
+              collection,
+              data: {},
+              disableTransaction,
+              file,
+              locale,
+            })
+            return { doc, file, locale } as const
+          }),
+        )
+        const saved = writes.flatMap((result) =>
+          result.status === 'fulfilled' ? [result.value] : [],
+        )
+        const conflicts = writes.flatMap((result) =>
+          result.status === 'rejected' ? [result.reason] : [],
+        )
+        for (const error of conflicts) {
+          expect(error).toMatchObject({ status: 409 })
+        }
+        expect(saved.length).toBeGreaterThanOrEqual(disableTransaction ? 2 : 1)
+        expect(new Set(saved.map(({ doc }) => doc.filename)).size).toBe(saved.length)
+        for (const { doc, file, locale } of saved) {
+          const stored = await payload.findByID({
+            id: doc.id,
+            collection,
+            fallbackLocale: false,
+            locale,
+          })
+          expect(stored.filename).toBe(doc.filename)
+          expect(stored.filesize).toBe(file.size)
+          const objects = getStoredCloudFiles(stored)
+          expect(objects).toHaveLength(1)
+          expect(versionedCloudFiles.get(objects[0]!.key)).toEqual(file.data)
+          const downloaded = await restClient.GET(
+            `/${collection}/file/${encodeURIComponent(doc.filename!)}`,
+          )
+          expect(downloaded.status).toBe(200)
+          expect(Buffer.from(await downloaded.arrayBuffer())).toEqual(file.data)
+        }
+      } finally {
+        versionedCloudFiles.clear()
+      }
+    })
+  }
+
+  test('rejects a signed direct upload whose exact filename another writer has reserved', async ({
+    payload,
+    restClient,
+  }) => {
+    const collection = 'localized-prefix-media'
+    const { config } = payload.collections[collection]!
+    const originalHooks = config.hooks.beforeChange
+    const originalHandlers = config.upload.handlers
+    config.upload.handlers = [
+      localizedCloudAdapter({ collection: config }).staticHandler,
+      ...(originalHandlers ?? []),
+    ]
+    const started = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const filename = 'in-flight.txt'
+    const winner = textFile({ content: 'winning bytes', name: filename })
+    try {
+      config.hooks.beforeChange = [
+        ...(originalHooks ?? []),
+        async ({ data, req }) => {
+          if (req.context.holdWriter) {
+            started.resolve()
+            await release.promise
+          }
+          return data
+        },
+      ]
+      const writing = payload.create({
+        collection,
+        context: { holdWriter: true },
+        data: {},
+        disableTransaction: true,
+        file: winner,
+        locale: 'en',
+      })
+      await started.promise
+      try {
+        const req = await createPayloadRequest({ locale: 'fr', payload })
+        const _objectKey = 'direct-object'
+        const storageFilePath = `${_objectKey}/${filename}`
+        const direct = Buffer.from('other bytes')
+        versionedCloudFiles.set(storageFilePath, direct)
+        const signedReceipt = createClientUploadReceipt({
+          _objectKey,
+          collectionSlug: collection,
+          filename,
+          filePrefix: '',
+          req,
+          storageFilePath,
+        })
+        const body = new FormData()
+        body.set('_payload', '{}')
+        body.set(
+          'file',
+          JSON.stringify({
+            filename,
+            mimeType: 'text/plain',
+            size: direct.length,
+            uploadReference: { _objectKey, prefix: '', signedReceipt },
+          }),
+        )
+        const result = await restClient.POST(`/${collection}?locale=fr`, { auth: false, body })
+        expect(result.status).toBe(409)
+      } finally {
+        release.resolve()
+        await writing
+      }
+      const download = await restClient.GET(`/${collection}/file/${filename}`)
+      expect(Buffer.from(await download.arrayBuffer())).toEqual(winner.data)
+      expect((await payload.count({ collection })).totalDocs).toBe(1)
+    } finally {
+      config.hooks.beforeChange = originalHooks
+      config.upload.handlers = originalHandlers
+      versionedCloudFiles.clear()
+    }
+  })
+
+  test('checks the prefix with each locale in a compound filename index', async ({ payload }) => {
+    const collection = 'localized-prefix-media'
+    const create = (prefix: string, locale: 'en' | 'fr') =>
+      payload.create({
+        collection,
+        data: { prefix },
+        file: textFile({ content: prefix, name: 'prefix-file.txt' }),
+        locale,
+      })
+    const first = await create('one', 'fr')
+    const second = await create('two', 'fr')
+    const third = await create('one', 'en')
+    expect(first.filename).toBe('prefix-file.txt')
+    expect(second.filename).toBe(first.filename)
+    expect(third.filename).not.toBe(first.filename)
+  })
+
+  test('rejects a rename into another locale’s route when its provider object lives in a separate folder', async ({
+    payload,
+  }) => {
+    const collection = 'localized-prefix-media'
+    try {
+      const first = await payload.create({
+        collection,
+        data: { prefix: 'media' },
+        file: textFile({ content: 'English bytes', name: 'english.txt' }),
+        locale: 'en',
+      })
+      const french = await payload.update({
+        id: first.id,
+        collection,
+        data: {},
+        file: textFile({ content: 'French bytes', name: 'french.txt' }),
+        locale: 'fr',
+      })
+      await expect(
+        payload.renameFile({
+          id: first.id,
+          collection,
+          filename: 'english.txt',
+          locale: 'fr',
+          overrideAccess: true,
+        }),
+      ).rejects.toMatchObject({ status: 409 })
+      for (const { key } of getStoredCloudFiles(first)) {
+        expect(versionedCloudFiles.get(key)?.toString()).toBe('English bytes')
+      }
+      for (const { key } of getStoredCloudFiles(french)) {
+        expect(versionedCloudFiles.get(key)?.toString()).toBe('French bytes')
+      }
+    } finally {
+      versionedCloudFiles.clear()
+    }
+  })
+
+  test('keeps the bytes of each successful concurrent local upload', async ({ payload }) => {
+    const collection = 'localized-unversioned'
+    const { upload } = payload.collections[collection]!.config
+    const previous = upload.staticDir
+    const directory = await mkdtemp(path.join(tmpdir(), 'payload-localized-filenames-'))
+    upload.staticDir = directory
+    try {
+      const writes = (['en', 'fr'] as const).map(async (locale) => {
+        const file = textFile({ content: locale, name: 'same.txt' })
+        const doc = await payload.create({
+          collection,
+          data: {},
+          disableTransaction: true,
+          file,
+          locale,
+        })
+        return { data: file.data, filename: doc.filename! }
+      })
+      const results = await Promise.allSettled(writes)
+      const saved = results.flatMap((result) =>
+        result.status === 'fulfilled' ? [result.value] : [],
+      )
+      expect(saved.length).toBeGreaterThan(0)
+      expect(new Set(saved.map((doc) => doc.filename)).size).toBe(saved.length)
+      for (const { data, filename } of saved) {
+        expect(await readFile(path.join(directory, filename))).toEqual(data)
+      }
+    } finally {
+      upload.staticDir = previous
+      await rm(directory, { force: true, recursive: true })
+    }
+  })
+
+  for (const secondLocale of ['en', 'fr'] as const) {
+    test(`protects a pending French replacement against a competing ${secondLocale} replacement`, async ({
+      payload,
+    }) => {
+      const collection = 'localized-unversioned'
+      const config = payload.collections[collection]!.config
+      const directory = await mkdtemp(path.join(tmpdir(), 'payload-localized-replace-'))
+      const previous = config.upload.staticDir
+      config.upload.staticDir = directory
+      const originalHooks = config.hooks.beforeChange
+      const started = Promise.withResolvers<void>()
+      const release = Promise.withResolvers<void>()
+      try {
+        const { id } = await payload.create({
+          collection,
+          data: {},
+          file: textFile({ content: 'original', name: 'english.txt' }),
+          locale: 'en',
+        })
+        config.hooks.beforeChange = [
+          ...(originalHooks ?? []),
+          async ({ data, req }) => {
+            if (req.context.holdFirstWriter) {
+              started.resolve()
+              await release.promise
+            }
+            return data
+          },
+        ]
+        const first = payload.update({
+          id,
+          collection,
+          context: { holdFirstWriter: true },
+          data: {},
+          disableTransaction: true,
+          file: textFile({ content: 'French winner', name: 'same.txt' }),
+          locale: 'fr',
+        })
+        await started.promise
+        try {
+          await expect(
+            payload.update({
+              id,
+              collection,
+              data: {},
+              disableTransaction: true,
+              file: textFile({ content: 'competing bytes', name: 'same.txt' }),
+              locale: secondLocale,
+            }),
+          ).rejects.toMatchObject({ status: 409 })
+          const bulk = await payload.update({
+            collection,
+            data: { caption: 'competing bulk update' },
+            disableTransaction: true,
+            locale: secondLocale,
+            where: { id: { equals: id } },
+          })
+          expect(bulk.errors).toHaveLength(1)
+          expect(bulk.docs).toHaveLength(0)
+          const deletion = await payload.delete({
+            collection,
+            disableTransaction: true,
+            where: { id: { equals: id } },
+          })
+          expect(deletion.errors).toHaveLength(1)
+          expect(deletion.docs).toHaveLength(0)
+        } finally {
+          release.resolve()
+          await first
+        }
+        const french = await payload.findByID({
+          id,
+          collection,
+          fallbackLocale: false,
+          locale: 'fr',
+        })
+        expect(await readFile(path.join(directory, french.filename!), 'utf8')).toBe('French winner')
+        const english = await payload.findByID({
+          id,
+          collection,
+          fallbackLocale: false,
+          locale: 'en',
+        })
+        expect(await readFile(path.join(directory, english.filename!), 'utf8')).toBe('original')
+        await payload.delete({ id, collection })
+        expect(
+          await payload.db.count({ collection: 'payload-upload-reservations', where: {} }),
+        ).toEqual({ totalDocs: 0 })
+      } finally {
+        config.hooks.beforeChange = originalHooks
+        config.upload.staticDir = previous
+        await rm(directory, { force: true, recursive: true })
+      }
+    })
+  }
+
+  test('rejects nested edits before the outer file is saved and permits a nested edit after it is saved', async ({
+    payload,
+  }) => {
+    const collection = 'localized-unversioned'
+    const { config } = payload.collections[collection]!
+    const previous = config.upload.staticDir
+    const directory = await mkdtemp(path.join(tmpdir(), 'payload-nested-localized-file-'))
+    config.upload.staticDir = directory
+    const originalBefore = config.hooks.beforeChange
+    const originalAfter = config.hooks.afterChange
+    try {
+      const { id } = await payload.create({
+        collection,
+        data: {},
+        file: textFile({ content: 'old English', name: 'initial.txt' }),
+        locale: 'en',
+      })
+      let nestedStatus: number | undefined
+      config.hooks.beforeChange = [
+        ...(originalBefore ?? []),
+        async ({ data, req }) => {
+          if (req.context.nestedBefore) {
+            req.context.nestedBefore = false
+            try {
+              await payload.update({
+                id,
+                collection,
+                data: {},
+                file: textFile({ content: 'premature', name: 'premature.txt' }),
+                locale: 'en',
+                req,
+              })
+            } catch (error) {
+              if (error instanceof Error && 'status' in error) {
+                nestedStatus = Number(error.status)
+              } else {
+                throw error
+              }
+            }
+          }
+          return data
+        },
+      ]
+      config.hooks.afterChange = [
+        ...(originalAfter ?? []),
+        async ({ doc, req }) => {
+          if (req.context.nestedAfter) {
+            req.context.nestedAfter = false
+            await payload.update({
+              id,
+              collection,
+              data: {},
+              file: textFile({ content: 'new English', name: 'english.txt' }),
+              locale: 'en',
+              req,
+            })
+          }
+          return doc
+        },
+      ]
+      await payload.update({
+        id,
+        collection,
+        context: { nestedAfter: true, nestedBefore: true },
+        data: {},
+        file: textFile({ content: 'French', name: 'french.txt' }),
+        locale: 'fr',
+      })
+      expect(nestedStatus).toBe(409)
+      for (const [locale, bytes] of [
+        ['fr', 'French'],
+        ['en', 'new English'],
+      ] as const) {
+        const doc = await payload.findByID({ id, collection, locale, fallbackLocale: false })
+        expect(await readFile(path.join(directory, doc.filename!), 'utf8')).toBe(bytes)
+      }
+      expect((await readdir(directory)).sort()).toEqual(['english.txt', 'french.txt'])
+    } finally {
+      config.hooks.beforeChange = originalBefore
+      config.hooks.afterChange = originalAfter
+      config.upload.staticDir = previous
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
+  test('checks another locale’s original, stored variant and request-time variant without filesystem entries', async ({
+    payload,
+  }) => {
+    const collection = 'localized-media'
+    const upload = payload.collections[collection]!.config.upload
+    const previous = upload.disableLocalStorage
+    upload.disableLocalStorage = true
+    try {
+      for (const stored of [true, false]) {
+        const kind = stored ? 'stored' : 'dynamic'
+        await payload.db.create({
+          collection,
+          data: {
+            filename: { fr: `${kind}-main.txt` },
+            original: { fr: { filename: `${kind}-original.txt` } },
+            variants: { fr: { card: { _stored: stored, filename: `${kind}-card.txt` } } },
+          },
+        })
+        for (const desired of [`${kind}-original.txt`, `${kind}-card.txt`]) {
+          const doc = await payload.create({
+            collection,
+            data: {},
+            file: textFile({ content: 'new', name: desired }),
+            locale: 'en',
+            overwriteExistingFiles: true,
+          })
+          expect(doc.filename).not.toBe(desired)
+        }
+      }
+    } finally {
+      upload.disableLocalStorage = previous
+    }
+  })
+
+  test('releases each filename after a failed write without transactions', async ({ payload }) => {
+    const collection = 'localized-prefix-media'
+    const config = payload.collections[collection]!.config
+    const originalHooks = config.hooks.beforeChange
+    const upload = () =>
+      payload.create({
+        collection,
+        data: {},
+        disableTransaction: true,
+        file: textFile({ content: 'retry', name: 'retry.txt' }),
+        locale: 'en',
+      })
+    try {
+      config.hooks.beforeChange = [
+        ...(originalHooks ?? []),
+        () => {
+          throw new Error('Reject upload')
+        },
+      ]
+      await expect(upload()).rejects.toThrow('Reject upload')
+      config.hooks.beforeChange = originalHooks
+      expect((await upload()).filename).toBe('retry.txt')
+      expect(
+        await payload.db.count({ collection: 'payload-upload-reservations', where: {} }),
+      ).toEqual({ totalDocs: 0 })
+    } finally {
+      config.hooks.beforeChange = originalHooks
+      versionedCloudFiles.clear()
+    }
+  })
+
+  test('advances past an abandoned filename and permits reuse after maintenance clears it', async ({
+    payload,
+  }) => {
+    const collection = 'localized-prefix-media'
+    const config = payload.collections[collection]!.config
+    const originalHooks = config.hooks.beforeChange
+    let interrupted: Record<string, unknown> | undefined
+    const upload = (disableTransaction = false) =>
+      payload.create({
+        collection,
+        data: {},
+        disableTransaction,
+        file: textFile({ content: 'after restart', name: 'interrupted.txt' }),
+        locale: 'fr',
+      })
+    try {
+      config.hooks.beforeChange = [
+        ...(originalHooks ?? []),
+        async () => {
+          interrupted = (
+            await payload.db.find({ collection: 'payload-upload-reservations', limit: 1 })
+          ).docs[0]
+          throw new Error('Interrupted upload')
+        },
+      ]
+      await expect(upload(true)).rejects.toThrow('Interrupted upload')
+      config.hooks.beforeChange = originalHooks
+      expect(interrupted).toMatchObject({
+        id: expect.stringMatching(/^[0-9a-f]{64}$/),
+        owner: expect.any(String),
+      })
+      // Reproduce the durable state left by a terminated non-transactional process.
+      await payload.db.create({ collection: 'payload-upload-reservations', data: interrupted! })
+      expect((await upload()).filename).toBe('interrupted-1.txt')
+      expect(
+        await payload.db.count({ collection: 'payload-upload-reservations', where: {} }),
+      ).toEqual({ totalDocs: 1 })
+      await payload.delete({
+        collection: 'payload-upload-reservations',
+        where: {},
+        overrideAccess: true,
+      })
+      expect((await upload()).filename).toBe('interrupted.txt')
+    } finally {
+      config.hooks.beforeChange = originalHooks
+      versionedCloudFiles.clear()
+    }
+  })
+
+  test('reserves a latest draft original from another locale even without a file on disk', async ({
+    payload,
+  }) => {
+    const collection = 'localized-drafts'
+    const { config } = payload.collections[collection]!
+    const previous = config.upload.disableLocalStorage
+    config.upload.disableLocalStorage = true
+    try {
+      const { id } = await payload.create({
+        collection,
+        data: { _status: 'published' },
+        file: textFile({ content: 'one', name: 'published.txt' }),
+        locale: 'fr',
+      })
+      await payload.update({
+        id,
+        collection,
+        data: {},
+        draft: true,
+        file: textFile({ content: 'two', name: 'pending.txt' }),
+        locale: 'fr',
+      })
+      const doc = await payload.create({
+        collection,
+        data: {},
+        file: textFile({ content: 'three', name: 'pending.txt' }),
+        locale: 'en',
+      })
+      expect(doc.filename).not.toBe('pending.txt')
+    } finally {
+      config.upload.disableLocalStorage = previous
+    }
+  })
+})

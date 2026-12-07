@@ -792,6 +792,8 @@ export const slTranslations: DefaultTranslationsObject = {
     publishing: 'Objavljanje',
     restoreAsDraft: 'Obnovi kot osnutek',
     restoredSuccessfully: 'Uspešno obnovljeno.',
+    restoreLocaleFile: 'Obnovi datoteko za jezik {{locale}}',
+    restoreLocaleFileMessage: 'Iz te različice bo obnovljena samo datoteka za jezik {{locale}}.',
     restoreThisVersion: 'Obnovi to različico',
     restoring: 'Obnavljanje...',
     reverting: 'Razveljavljanje...',

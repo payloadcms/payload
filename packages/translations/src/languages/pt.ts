@@ -800,6 +800,9 @@ export const ptTranslations: DefaultTranslationsObject = {
     publishing: 'Publicação',
     restoreAsDraft: 'Restaurar como rascunho',
     restoredSuccessfully: 'Restaurado com sucesso.',
+    restoreLocaleFile: 'Restaurar ficheiro de {{locale}}',
+    restoreLocaleFileMessage:
+      'Apenas o ficheiro de {{locale}} será restaurado a partir desta versão.',
     restoreThisVersion: 'Restaurar essa versão',
     restoring: 'Restaurando...',
     reverting: 'Revertendo...',

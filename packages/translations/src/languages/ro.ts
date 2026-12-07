@@ -807,6 +807,9 @@ export const roTranslations: DefaultTranslationsObject = {
     publishing: 'Editare',
     restoreAsDraft: 'Restaurează ca proiect',
     restoredSuccessfully: 'Restaurat cu succes.',
+    restoreLocaleFile: 'Restaurează fișierul pentru {{locale}}',
+    restoreLocaleFileMessage:
+      'Se va restaura doar fișierul pentru {{locale}} din această versiune.',
     restoreThisVersion: 'Restaurați această versiune',
     restoring: 'Restaurare...',
     reverting: 'Revenire...',

@@ -4,6 +4,7 @@ import type { PayloadRequest } from '../types/index.js'
 
 import { docWithFilenameExists } from './docWithFilenameExists.js'
 import { fileExists } from './fileExists.js'
+import { tryReserveUploadKey, UploadReservationConflict } from './filenameReservations.js'
 import { isFilenameReservedByUploadSession } from './sessions/isFilenameReserved.js'
 
 /**
@@ -38,12 +39,18 @@ type Args = {
   excludeDocumentID?: number | string
   prefix?: string
   req: PayloadRequest
+  /** Reject a conflict when an existing provider object or a rename requires this exact name. */
+  requireExactName?: boolean
+  /** Hold the chosen logical route through the enclosing file operation. */
+  reserve?: boolean
   /**
    * Filesystem path where uploads are stored. When omitted, only the database
    * is consulted for filename conflicts - useful for cloud-storage adapters
    * that have no local filesystem.
    */
   staticPath?: string
+  /** The verified receipt's own session may consume its reserved route. */
+  uploadSessionID?: number | string
 }
 
 /**
@@ -74,22 +81,42 @@ export async function getSafeFileName({
   excludeDocumentID,
   prefix,
   req,
+  requireExactName,
+  reserve,
   staticPath,
+  uploadSessionID,
 }: Args): Promise<string> {
   let modifiedFilename = desiredFilename
 
-  while (
-    (await docWithFilenameExists({
+  const exists = (filename: string) =>
+    docWithFilenameExists({
       collectionSlug,
       excludeDocumentID,
-      filename: modifiedFilename,
+      filename,
       path: staticPath ?? '',
       prefix,
       req,
-    })) ||
+    })
+  while (
+    (await exists(modifiedFilename)) ||
     (staticPath ? await fileExists(`${staticPath}/${modifiedFilename}`) : false) ||
-    (await isFilenameReservedByUploadSession({ collectionSlug, filename: modifiedFilename, req }))
+    (await isFilenameReservedByUploadSession({
+      collectionSlug,
+      filename: modifiedFilename,
+      req,
+      uploadSessionID,
+    })) ||
+    (reserve &&
+      (!(await tryReserveUploadKey({
+        parts: ['file', collectionSlug, prefix ?? '', modifiedFilename],
+        req,
+      })) ||
+        // A competing write may have committed and released its claim since our first lookup.
+        (await exists(modifiedFilename))))
   ) {
+    if (requireExactName) {
+      throw new UploadReservationConflict({ document: false, req })
+    }
     modifiedFilename = incrementName(modifiedFilename)
   }
 

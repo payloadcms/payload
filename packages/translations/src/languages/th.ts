@@ -764,6 +764,8 @@ export const thTranslations: DefaultTranslationsObject = {
     publishing: 'การเผยแพร่',
     restoreAsDraft: 'เรียกคืนเป็นร่าง',
     restoredSuccessfully: 'กู้คืนเวอร์ชันสำเร็จ',
+    restoreLocaleFile: 'กู้คืนไฟล์สำหรับภาษา {{locale}}',
+    restoreLocaleFileMessage: 'ระบบจะกู้คืนเฉพาะไฟล์สำหรับภาษา {{locale}} จากเวอร์ชันนี้',
     restoreThisVersion: 'กู้คืนเวอร์ชันนี้',
     restoring: 'กำลังกู้คืน...',
     reverting: 'กำลังย้อน...',

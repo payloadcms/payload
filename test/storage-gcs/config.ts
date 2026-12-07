@@ -8,6 +8,7 @@ import { proveSourceHashTransformer } from '../__helpers/shared/proveSourceHashT
 import { storageMediaSharpOptions } from '../__helpers/shared/storageMediaSharpOptions.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
+import { localizedMedia, localizedMediaSlug } from '../plugin-cloud-storage/localizedMedia.js'
 import { Media } from './collections/Media.js'
 import { MediaWithAlwaysInsertFields } from './collections/MediaWithAlwaysInsertFields.js'
 import { MediaWithPrefix } from './collections/MediaWithPrefix.js'
@@ -45,11 +46,13 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname),
       },
     },
-    collections: [Media, MediaWithAlwaysInsertFields, MediaWithPrefix, Users],
+    collections: [localizedMedia, Media, MediaWithAlwaysInsertFields, MediaWithPrefix, Users],
+    localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
     storage: [
       gcsStorage({
         bucket: process.env.GCS_BUCKET,
         collections: {
+          [localizedMediaSlug]: true,
           [mediaSlug]: true,
           [mediaWithPrefixSlug]: {
             prefix,

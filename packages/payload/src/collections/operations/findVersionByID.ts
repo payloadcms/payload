@@ -8,8 +8,11 @@ import { combineQueries } from '../../database/combineQueries.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError, Forbidden, NotFound } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
-import { checkFileAccess } from '../../uploads/checkFileAccess.js'
 import { markHistoricalFileURLs } from '../../uploads/fileVersioning/markHistoricalFileURLs.js'
+import {
+  checkVersionFileAccess,
+  getVersionFileSelect,
+} from '../../uploads/fileVersioning/versionRead.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { hasVersionsEnabled } from '../../utilities/getVersionsConfig.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
@@ -90,6 +93,7 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
     }),
     versions: true,
   })
+  const dbSelect = getVersionFileSelect({ collection: collectionConfig, overrideAccess, select })
 
   const inheritsReadAccess = isInheritedReadVersionsAccess(collectionConfig.access.readVersions)
   const shouldPrefetchVersion = !overrideAccess && inheritsReadAccess
@@ -99,7 +103,7 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
         collectionConfig,
         locale: locale!,
         req,
-        select,
+        select: dbSelect,
         trash,
       })
     : undefined
@@ -156,7 +160,7 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
       locale: locale!,
       pagination: false,
       req,
-      select,
+      select: dbSelect,
       where: fullWhere,
     })
 
@@ -177,14 +181,7 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
   }
 
   if (collectionConfig.upload && !overrideAccess) {
-    const filename = (result.version as Record<string, unknown>)?.filename
-
-    await checkFileAccess({
-      collection: args.collection,
-      documentID: result.parent,
-      filename: typeof filename === 'string' ? filename : '',
-      req,
-    })
+    await checkVersionFileAccess({ collection: args.collection, req, row: result, select })
   }
 
   if (!result.version) {

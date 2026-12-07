@@ -784,6 +784,8 @@ export const faTranslations: DefaultTranslationsObject = {
     publishing: 'در حال انتشار...',
     restoreAsDraft: 'بازیابی به عنوان پیش‌نویس',
     restoredSuccessfully: 'با موفقیت بازیابی شد.',
+    restoreLocaleFile: 'بازیابی فایل زبان {{locale}}',
+    restoreLocaleFileMessage: 'فقط فایل زبان {{locale}} از این نسخه بازیابی می‌شود.',
     restoreThisVersion: 'بازیابی این نسخه',
     restoring: 'در حال بازیابی...',
     reverting: 'در حال بازگردانی...',

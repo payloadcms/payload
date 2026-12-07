@@ -798,6 +798,8 @@ export const azTranslations: DefaultTranslationsObject = {
     publishing: 'Nəşr',
     restoreAsDraft: 'Qaralamalar kimi bərpa et',
     restoredSuccessfully: 'Uğurla bərpa edildi.',
+    restoreLocaleFile: '{{locale}} dilindəki faylı bərpa et',
+    restoreLocaleFileMessage: 'Bu versiyadan yalnız {{locale}} dilindəki fayl bərpa ediləcək.',
     restoreThisVersion: 'Bu versiyanı bərpa et',
     restoring: 'Bərpa olunur...',
     reverting: 'Qayıdılır...',

@@ -24,6 +24,7 @@ export const createClientUploadHandler = <T extends Record<string, unknown>>({
     docPrefix?: string
     endpointPath?: `/${string}`
     file: File
+    locale?: string
     /**
      * Report bytes sent to storage so the Admin shows upload progress. Optional to call: without
      * it, the Admin shows the upload without a percentage.
@@ -58,6 +59,7 @@ export const createClientUploadHandler = <T extends Record<string, unknown>>({
           data?: unknown
           docPrefix?: string
           file: File
+          locale?: string
           onProgress?: OnUploadProgress
           reject: (reason?: unknown) => void
           resolve: (value: unknown) => void
@@ -76,6 +78,7 @@ export const createClientUploadHandler = <T extends Record<string, unknown>>({
           docPrefix: customEvent.detail.docPrefix,
           endpointPath,
           file: customEvent.detail.file,
+          locale: customEvent.detail.locale,
           onProgress: customEvent.detail.onProgress ?? (() => {}),
           prefix,
           props,

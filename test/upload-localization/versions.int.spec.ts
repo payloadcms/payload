@@ -1,0 +1,856 @@
+/* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test"] }] -- Tests use the shared fixture wrapper. */
+import type { CollectionSlug, Payload } from 'payload'
+
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { createPayloadRequest } from 'payload'
+import * as qs from 'qs-esm'
+import sharp from 'sharp'
+import { expect, vi } from 'vitest'
+
+// eslint-disable-next-line payload/no-relative-monorepo-imports -- Exercise the cleanup that runs after pruning.
+import { scheduleUnreferencedFileCleanup } from '../../packages/payload/src/uploads/fileVersioning/cleanup.js'
+import { test } from '../__helpers/int/vitest.js'
+import { isolateTestStorage } from './isolateTestStorage.js'
+import { restoreCases } from './restoreCases.js'
+
+type FileSlice = {
+  filename?: null | string
+  id?: number | string
+  original?: { filename?: null | string } | null
+  variants?: { card?: { filename?: null | string } | null } | null
+}
+
+const collection = 'localized-media'
+
+async function imageFile({ name, red }: { name: string; red: number }) {
+  const data = await sharp({
+    create: { background: { b: 0, g: 0, r: red }, channels: 3, height: 256, width: 256 },
+  })
+    .png()
+    .toBuffer()
+  return { name: name + '.png', data, mimetype: 'image/png', size: data.length }
+}
+
+function storedFilenames(doc: FileSlice) {
+  return [doc.filename, doc.original?.filename, doc.variants?.card?.filename].filter(
+    (filename): filename is string => typeof filename === 'string',
+  )
+}
+
+async function temporaryStorage({ payload, slug }: { payload: Payload; slug: CollectionSlug }) {
+  const upload = payload.collections[slug]!.config.upload
+  const previous = upload.staticDir
+  const directory = await mkdtemp(path.join(tmpdir(), 'payload-upload-versions-'))
+  upload.staticDir = directory
+  return {
+    directory,
+    async cleanup() {
+      upload.staticDir = previous
+      await rm(directory, { force: true, recursive: true })
+    },
+  }
+}
+
+test.suite('Localized upload versions', { config: './config.ts' }, () => {
+  isolateTestStorage()
+
+  for (const api of ['Local', 'REST', 'GraphQL'] as const) {
+    for (const { action, locale, addedLocale, missingLocale } of restoreCases) {
+      test(`${api} restores the ${locale} snapshot with MIME validation and response selection / ${action}`, async ({
+        payload,
+        restClient,
+      }) => {
+        const slug = 'localized-restore-media'
+        const originalFile = await imageFile({ name: locale, red: 97 })
+        const laterFile = await imageFile({ name: addedLocale, red: 183 })
+        const historical = await payload.create({
+          collection: slug,
+          locale,
+          data: { caption: 'Historical' },
+          file: originalFile,
+        })
+        const { id } = historical
+        const directory = payload.collections[slug].config.upload.staticDir!
+        const bytes = (doc: FileSlice) =>
+          Promise.all(storedFilenames(doc).map((name) => readFile(path.join(directory, name))))
+        const originalFiles = await bytes(historical)
+        expect(originalFiles).toHaveLength(3)
+        const {
+          docs: [version],
+        } = await payload.findVersions({
+          collection: slug,
+          where: { parent: { equals: id } },
+          limit: 1,
+        })
+        const otherLocaleDoc = await payload.update({
+          collection: slug,
+          id,
+          locale: addedLocale,
+          data: { caption: 'Latest' },
+          file: laterFile,
+        })
+        const otherLocaleFiles = await bytes(otherLocaleDoc)
+        await payload.update({ collection: slug, id, locale, data: { filename: null } })
+        const expected = { id, caption: action === 'file' ? 'Latest' : 'Historical' }
+        const message = expect.any(String)
+        let actualResponse: unknown
+        let expectedResponse: unknown = expected
+        if (api === 'Local') {
+          const options = { collection: slug, id: version!.id, locale } as const
+          actualResponse =
+            action === 'file'
+              ? await payload.restoreFileVersion(options)
+              : await payload.restoreVersion(options)
+        } else if (api === 'REST') {
+          const suffix = action === 'file' ? '/restore-file' : ''
+          const query = qs.stringify({ locale }, { addQueryPrefix: true })
+          const response = await restClient.POST(
+            `/${slug}/versions/${version!.id}${suffix}${query}`,
+          )
+          actualResponse = { status: response.status, body: await response.json() }
+          expectedResponse = { status: 200, body: { ...expected, message } }
+        } else {
+          const mutation =
+            action === 'file'
+              ? 'restoreFileVersionLocalizedRestoreMedia'
+              : 'restoreVersionLocalizedRestoreMedia'
+          const args = action === 'file' ? `, locale: ${locale}` : ''
+          const response = await restClient.GRAPHQL_POST({
+            body: JSON.stringify({
+              query: `mutation { ${mutation}(id: ${JSON.stringify(version!.id)}${args}) { id caption filename } }`,
+            }),
+          })
+          actualResponse = await response.json()
+          expectedResponse = { data: { [mutation]: { ...expected, filename: null } } }
+        }
+        expect(actualResponse).toEqual(expectedResponse)
+        const exact = (locale: 'de' | 'en' | 'fr') =>
+          payload.findByID({ collection: slug, id, locale, fallbackLocale: false })
+        expect(await bytes(await exact(locale))).toEqual(originalFiles)
+        expect(await bytes(await exact(addedLocale))).toEqual(
+          action === 'file' ? otherLocaleFiles : [],
+        )
+        expect(await bytes(await exact(missingLocale))).toEqual([])
+        const revisions = await payload.findVersions({
+          collection: slug,
+          where: { parent: { equals: id } },
+          locale,
+          sort: '-updatedAt',
+        })
+        expect(revisions.totalDocs).toBe(4)
+        expect(revisions.docs[0]!.version.caption).toBe(expected.caption)
+        expect(revisions.docs[0]!.version.filename).toBeTruthy()
+      })
+    }
+  }
+
+  test('prunes French files at five revisions and preserves every retained original and variant', async ({
+    payload,
+  }) => {
+    const { cleanup, directory } = await temporaryStorage({ payload, slug: collection })
+    try {
+      const englishFile = await imageFile({ name: 'english', red: 230 })
+      const english = await payload.create({
+        collection,
+        data: {},
+        file: englishFile,
+        locale: 'en',
+      })
+      const englishNames = storedFilenames(english)
+      expect(englishNames).toHaveLength(3)
+      const englishFiles = await Promise.all(
+        englishNames.map((name) => readFile(path.join(directory, name))),
+      )
+      expect(englishFiles[1]).toEqual(englishFile.data)
+
+      const frenchBytes: Buffer[] = []
+      const frenchCardBytes: Buffer[] = []
+      const retainedFrenchNames = new Map<number, string[]>()
+      for (let revision = 0; revision < 8; revision++) {
+        const french = await imageFile({ name: 'french-' + revision, red: 10 + revision * 15 })
+        frenchBytes.push(french.data)
+        const updated = await payload.update({
+          id: english.id,
+          collection,
+          data: {},
+          file: french,
+          locale: 'fr',
+        })
+        frenchCardBytes.push(
+          await readFile(path.join(directory, updated.variants!.card!.filename!)),
+        )
+        const versions = await payload.db.findVersions({
+          collection,
+          limit: 0,
+          locale: 'all',
+          pagination: false,
+          sort: '-updatedAt',
+          where: { parent: { equals: english.id } },
+        })
+        expect(versions.docs).toHaveLength(Math.min(5, revision + 2))
+        const expectedNames = new Set(englishNames)
+        const firstRetainedRevision = Math.max(0, revision - 4)
+        for (let retained = firstRetainedRevision; retained <= revision; retained++) {
+          const { version } = versions.docs[revision - retained]!
+          expect([
+            version.filename.en,
+            version.original.en.filename,
+            version.variants.en.card.filename,
+          ]).toEqual(englishNames)
+          const frenchNames = [
+            version.filename.fr,
+            version.original.fr.filename,
+            version.variants.fr.card.filename,
+          ]
+          retainedFrenchNames.set(retained, frenchNames)
+          for (const name of frenchNames) {
+            expectedNames.add(name)
+          }
+          expect(await readFile(path.join(directory, frenchNames[0]))).toEqual(
+            frenchBytes[retained],
+          )
+          expect(await readFile(path.join(directory, frenchNames[1]))).toEqual(
+            frenchBytes[retained],
+          )
+          expect(await readFile(path.join(directory, frenchNames[2]))).toEqual(
+            frenchCardBytes[retained],
+          )
+        }
+        expect(
+          await Promise.all(englishNames.map((name) => readFile(path.join(directory, name)))),
+        ).toEqual(englishFiles)
+        const directoryNames = new Set(await readdir(directory))
+        expect(directoryNames).toEqual(expectedNames)
+        for (const expired of retainedFrenchNames.get(revision - 5) ?? []) {
+          expect(directoryNames.has(expired)).toBe(false)
+        }
+      }
+      await payload.delete({ id: english.id, collection })
+      expect(await readdir(directory)).toEqual([])
+    } finally {
+      await cleanup()
+    }
+  })
+
+  for (const action of ['file', 'document'] as const) {
+    test('restores the selected ' + action + ' from the historical files', async ({ payload }) => {
+      const { cleanup, directory } = await temporaryStorage({ payload, slug: collection })
+      try {
+        const englishA = await imageFile({ name: 'english-a', red: 50 })
+        const frenchB = await imageFile({ name: 'french-b', red: 100 })
+        const frenchC = await imageFile({ name: 'french-c', red: 150 })
+        const englishD = await imageFile({ name: 'english-d', red: 200 })
+        const { id } = await payload.create({
+          collection,
+          data: { caption: 'first' },
+          file: englishA,
+          locale: 'en',
+        })
+        await payload.update({ id, collection, data: {}, file: frenchB, locale: 'fr' })
+        const {
+          docs: [source],
+        } = await payload.findVersions({
+          collection,
+          limit: 1,
+          sort: '-updatedAt',
+          where: { parent: { equals: id } },
+        })
+        await payload.update({ id, collection, data: {}, file: frenchC, locale: 'fr' })
+        await payload.update({
+          id,
+          collection,
+          data: { caption: 'latest' },
+          file: englishD,
+          locale: 'en',
+        })
+
+        const historical = () =>
+          payload.db
+            .findVersions({
+              collection,
+              locale: 'all',
+              where: { id: { equals: source!.id } },
+            })
+            .then(({ docs }) => docs[0]!.version)
+        const before = await historical()
+        await expect(
+          payload.restoreFileVersion({
+            id: source!.id,
+            collection,
+            locale: 'de',
+            overrideAccess: true,
+          }),
+        ).rejects.toMatchObject({ status: 400 })
+        if (action === 'file') {
+          await payload.restoreFileVersion({
+            id: source!.id,
+            collection,
+            locale: 'fr',
+            overrideAccess: true,
+          })
+        } else {
+          await payload.restoreVersion({
+            id: String(source!.id),
+            collection,
+            locale: 'fr',
+            overrideAccess: true,
+          })
+        }
+        const english = await payload.findByID({
+          id,
+          collection,
+          fallbackLocale: false,
+          locale: 'en',
+        })
+        const french = await payload.findByID({
+          id,
+          collection,
+          fallbackLocale: false,
+          locale: 'fr',
+        })
+        expect(english.caption).toBe(action === 'file' ? 'latest' : 'first')
+        expect(await readFile(path.join(directory, english.original!.filename!))).toEqual(
+          action === 'file' ? englishD.data : englishA.data,
+        )
+        expect(await readFile(path.join(directory, french.original!.filename!))).toEqual(
+          frenchB.data,
+        )
+        expect(await historical()).toEqual(before)
+      } finally {
+        await cleanup()
+      }
+    })
+  }
+
+  test('full restore clears a newly added locale and requires permission to change it', async ({
+    payload,
+  }) => {
+    const { cleanup, directory } = await temporaryStorage({ payload, slug: collection })
+    const config = payload.collections[collection]!.config
+    const previous = config.access.update
+    try {
+      const first = await payload.create({
+        collection,
+        data: {},
+        file: await imageFile({ name: 'only-en', red: 50 }),
+        locale: 'en',
+      })
+      const {
+        docs: [revision],
+      } = await payload.findVersions({ collection, where: { parent: { equals: first.id } } })
+      await payload.update({
+        id: first.id,
+        collection,
+        data: {},
+        file: await imageFile({ name: 'new-fr', red: 80 }),
+        locale: 'fr',
+      })
+      const files = await readdir(directory)
+      const restore = () =>
+        payload.restoreVersion({
+          id: String(revision!.id),
+          collection,
+          locale: 'en',
+          overrideAccess: false,
+        })
+      config.access.update = ({ req }) => req.locale !== 'fr'
+      await expect(restore()).rejects.toMatchObject({ status: 403 })
+      expect(await readdir(directory)).toEqual(files)
+      config.access.update = previous
+      await restore()
+      const raw = await payload.db.findOne<{
+        filename: { en: string; fr?: null | string }
+        id: number | string
+        original?: { fr?: FileSlice['original'] }
+        variants?: { fr?: FileSlice['variants'] }
+      }>({
+        collection,
+        locale: 'all',
+        where: { id: { equals: first.id } },
+      })
+      expect(raw?.filename.fr).toBeFalsy()
+      expect(raw?.original?.fr?.filename).toBeFalsy()
+      expect(raw?.variants?.fr?.card?.filename).toBeFalsy()
+      expect(await readFile(path.join(directory, raw!.filename.en))).toEqual(
+        await readFile(path.join(directory, first.filename!)),
+      )
+    } finally {
+      config.access.update = previous
+      await cleanup()
+    }
+  })
+
+  test('runs restore operation hooks before and after restoring a single locale', async ({
+    payload,
+  }) => {
+    const { cleanup, directory } = await temporaryStorage({ payload, slug: collection })
+    const { hooks } = payload.collections[collection].config
+    const beforeHooks = hooks.beforeOperation
+    const afterHooks = hooks.afterOperation
+    try {
+      const first = await payload.create({
+        collection,
+        data: {},
+        file: await imageFile({ name: 'original', red: 50 }),
+        locale: 'fr',
+      })
+      const {
+        docs: [source],
+      } = await payload.findVersions({
+        collection,
+        limit: 1,
+        where: { parent: { equals: first.id } },
+      })
+      await payload.update({
+        id: first.id,
+        collection,
+        data: {},
+        file: await imageFile({ name: 'current', red: 150 }),
+        locale: 'fr',
+      })
+      const readFiles = async () =>
+        Promise.all(
+          (await readdir(directory))
+            .sort()
+            .map(async (name) => [name, await readFile(path.join(directory, name))]),
+        )
+      const readVersions = async () =>
+        (await payload.db.findVersions({ collection, where: { parent: { equals: first.id } } }))
+          .docs
+      const files = await readFiles()
+      const versions = await readVersions()
+      const restore = () => payload.restoreFileVersion({ id: source!.id, collection, locale: 'fr' })
+      const operations: string[] = []
+      let veto = true
+      hooks.beforeOperation = [
+        ...(beforeHooks ?? []),
+        ({ operation, req }) => {
+          if (operation === 'restoreVersion') {
+            operations.push(`before:${req.locale}`)
+            if (veto) {
+              throw new Error('Restore veto')
+            }
+          }
+        },
+      ]
+      hooks.afterOperation = [
+        ...(afterHooks ?? []),
+        ({ operation, req, result }) => {
+          if (operation === 'restoreVersion') {
+            operations.push(`after:${req.locale}`)
+          }
+          return result
+        },
+      ]
+      await expect(restore()).rejects.toThrow('Restore veto')
+      expect(await readFiles()).toEqual(files)
+      expect(await readVersions()).toEqual(versions)
+      veto = false
+      await restore()
+      expect(operations).toEqual(['before:fr', 'before:fr', 'after:fr'])
+    } finally {
+      hooks.beforeOperation = beforeHooks
+      hooks.afterOperation = afterHooks
+      await cleanup()
+    }
+  })
+
+  test('authorizes historical file reads for the owning locale, including projections and fallback', async ({
+    payload,
+  }) => {
+    const { cleanup } = await temporaryStorage({ payload, slug: collection })
+    const access = payload.collections[collection]!.config.access
+    const originalRead = access.read
+    try {
+      const created = await payload.create({
+        collection,
+        data: {},
+        file: await imageFile({ name: 'restricted-fr', red: 50 }),
+        locale: 'fr',
+      })
+      const {
+        docs: [source],
+      } = await payload.findVersions({
+        collection,
+        limit: 1,
+        where: { parent: { equals: created.id } },
+      })
+      access.read = ({ data, isReadingStaticFile, req }) =>
+        !isReadingStaticFile || (req.locale === 'fr' && data?.filename === created.filename)
+      for (const locale of ['de', 'all'] as const) {
+        const selected = await payload.findVersionByID({
+          id: String(source!.id),
+          collection,
+          fallbackLocale: 'fr',
+          locale,
+          overrideAccess: false,
+          select: { version: { width: true } },
+        })
+        expect(selected.version.width).toEqual(locale === 'de' ? 256 : { fr: 256 })
+        expect(selected.version).not.toHaveProperty('filename')
+      }
+      access.read = ({ isReadingStaticFile, req }) => !isReadingStaticFile || req.locale !== 'fr'
+      await expect(
+        payload.findVersions({
+          collection,
+          fallbackLocale: 'fr',
+          locale: 'de',
+          overrideAccess: false,
+        }),
+      ).rejects.toMatchObject({ status: 403 })
+    } finally {
+      access.read = originalRead
+      await cleanup()
+    }
+  })
+
+  test('rejects a denied field or an interrupted restore without changing storage or history', async ({
+    payload,
+  }) => {
+    const { cleanup, directory } = await temporaryStorage({ payload, slug: collection })
+    const config = payload.collections[collection]!.config
+    const filenameField = config.flattenedFields.find(({ name }) => name === 'filename')!
+    const previousAccess = filenameField.access
+    try {
+      const first = await payload.create({
+        collection,
+        data: {},
+        file: await imageFile({ name: 'first', red: 10 }),
+        locale: 'fr',
+      })
+      await payload.update({
+        id: first.id,
+        collection,
+        data: {},
+        file: await imageFile({ name: 'current', red: 80 }),
+        locale: 'fr',
+      })
+      const before = await payload.db.findVersions({
+        collection,
+        locale: 'all',
+        sort: '-updatedAt',
+      })
+      const current = await payload.db.findOne({ collection, where: { id: { equals: first.id } } })
+      const source = before.docs[1]!
+      const restore = () =>
+        payload.restoreFileVersion({
+          id: source.id,
+          collection,
+          locale: 'fr',
+          overrideAccess: false,
+        })
+      const filenames = await readdir(directory)
+      filenameField.access = { ...previousAccess, update: ({ req }) => req.locale !== 'fr' }
+      await expect(restore()).rejects.toMatchObject({ status: 403 })
+      expect(await readdir(directory)).toEqual(filenames)
+      filenameField.access = previousAccess
+      // The main file can be staged, but its missing stored variant cannot be copied.
+      await rm(path.join(directory, source.version.variants.fr.card.filename))
+      const afterLoss = await readdir(directory)
+      await expect(restore()).rejects.toMatchObject({ code: 'ENOENT' })
+      expect(await readdir(directory)).toEqual(afterLoss)
+      expect(
+        (await payload.db.findVersions({ collection, locale: 'all', sort: '-updatedAt' })).docs,
+      ).toEqual(before.docs)
+      expect(await payload.db.findOne({ collection, where: { id: { equals: first.id } } })).toEqual(
+        current,
+      )
+    } finally {
+      filenameField.access = previousAccess
+      await cleanup()
+    }
+  })
+
+  test('deletes the superseded French autosave objects without removing the published English file', async ({
+    payload,
+  }) => {
+    const slug = 'localized-drafts'
+    const { cleanup, directory } = await temporaryStorage({ payload, slug })
+    try {
+      const english = await payload.create({
+        collection: slug,
+        data: { _status: 'published' },
+        file: await imageFile({ name: 'autosave-en', red: 50 }),
+        locale: 'en',
+      })
+      const save = (name: string, red: number) =>
+        imageFile({ name, red }).then((file) =>
+          payload.update({
+            id: english.id,
+            autosave: true,
+            collection: slug,
+            data: {},
+            draft: true,
+            file,
+            locale: 'fr',
+          }),
+        )
+      await save('autosave-fr-1', 100)
+      const latest = await save('autosave-fr-2', 200)
+      const rows = await payload.db.findVersions({
+        collection: slug,
+        locale: 'all',
+        where: { parent: { equals: english.id } },
+      })
+      expect(rows.docs.filter((row) => 'autosave' in row && row.autosave)).toHaveLength(1)
+      expect(new Set(await readdir(directory))).toEqual(
+        new Set([...storedFilenames(english), ...storedFilenames(latest)]),
+      )
+      await payload.delete({ collection: slug, where: { id: { equals: english.id } } })
+      expect(await readdir(directory)).toEqual([])
+    } finally {
+      await cleanup()
+    }
+  })
+
+  test('last owner deletes migrated pre-original files shared across locales and documents', async ({
+    payload,
+  }) => {
+    const slug = 'localized-unversioned'
+    const { cleanup, directory } = await temporaryStorage({ payload, slug })
+    try {
+      const file = await imageFile({ name: 'migrated', red: 90 })
+      await writeFile(path.join(directory, file.name), file.data)
+      const add = (locale: string) =>
+        payload.db.create({
+          collection: slug,
+          data: {
+            filename: { [locale]: file.name },
+            filesize: { [locale]: file.size },
+            mimeType: { [locale]: file.mimetype },
+            url: { [locale]: `/api/${slug}/file/${file.name}` },
+          },
+        })
+      const en = await add('en')
+      const fr = await add('fr')
+      await payload.delete({ id: en.id, collection: slug })
+      expect(await readFile(path.join(directory, file.name))).toEqual(file.data)
+      await payload.delete({ collection: slug, where: { id: { equals: fr.id } } })
+      expect(await readdir(directory)).toEqual([])
+    } finally {
+      await cleanup()
+    }
+  })
+
+  test('keeps cleanup queries filtered and bounded as unrelated localized history grows', async ({
+    payload,
+  }) => {
+    const { cleanup, directory } = await temporaryStorage({ payload, slug: collection })
+    const req = await createPayloadRequest({ payload })
+    const filename = 'expired.png'
+    const find = vi.spyOn(payload.db, 'find')
+    const versions = vi.spyOn(payload.db, 'findVersions')
+    let expectedCalls: number | undefined
+    let seeded = 0
+    try {
+      for (const size of [0, 100, 500]) {
+        while (seeded < size) {
+          const count = Math.min(25, size - seeded)
+          await Promise.all(
+            Array.from({ length: count }, async (_, index) => {
+              const name = 'unrelated-' + (seeded + index)
+              const data = { filename: { en: name + '-en.png', fr: name + '-fr.png' } }
+              const doc = await payload.db.create({ collection, data })
+              await payload.db.createVersion({
+                autosave: false,
+                collectionSlug: collection,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+                parent: doc.id,
+                versionData: data,
+              })
+            }),
+          )
+          seeded += count
+        }
+        find.mockClear()
+        versions.mockClear()
+        await writeFile(path.join(directory, filename), 'expired')
+        await scheduleUnreferencedFileCleanup({
+          candidates: [{ key: filename, roles: [{ locale: 'fr', type: 'original' }] }],
+          collection: payload.collections[collection]!.config,
+          req,
+        })
+        expect(await readdir(directory)).toEqual([])
+        const calls = [...find.mock.calls, ...versions.mock.calls]
+        expect(calls.length).toBeGreaterThan(0)
+        expect(calls.every(([args]) => JSON.stringify(args.where)?.includes(filename))).toBe(true)
+        const results = await Promise.all(
+          [...find.mock.results, ...versions.mock.results].map(({ value }) => value),
+        )
+        expect(results.every(({ docs }) => docs.length === 0)).toBe(true)
+        expectedCalls ??= calls.length
+        expect(calls).toHaveLength(expectedCalls)
+      }
+    } finally {
+      find.mockRestore()
+      versions.mockRestore()
+      await cleanup()
+    }
+  })
+
+  test('single-file restore cannot replace an editable draft that fails the update policy', async ({
+    payload,
+  }) => {
+    const slug = 'localized-drafts'
+    const { cleanup, directory } = await temporaryStorage({ payload, slug })
+    const config = payload.collections[slug]!.config
+    const access = config.access.update
+    try {
+      const doc = await payload.create({
+        collection: slug,
+        data: { _status: 'published', caption: 'editable' },
+        file: await imageFile({ name: 'published-fr', red: 50 }),
+        locale: 'fr',
+      })
+      const {
+        docs: [revision],
+      } = await payload.findVersions({ collection: slug, where: { parent: { equals: doc.id } } })
+      await payload.update({
+        id: doc.id,
+        collection: slug,
+        data: { caption: 'locked' },
+        draft: true,
+        file: await imageFile({ name: 'pending-fr', red: 100 }),
+        locale: 'fr',
+      })
+      const before = await payload.db.findVersions({ collection: slug, locale: 'all' })
+      const files = await readdir(directory)
+      config.access.update = () => ({ caption: { equals: 'editable' } })
+      await expect(
+        payload.restoreFileVersion({
+          id: revision!.id,
+          collection: slug,
+          locale: 'fr',
+          overrideAccess: false,
+        }),
+      ).rejects.toMatchObject({ status: 403 })
+      expect((await payload.db.findVersions({ collection: slug, locale: 'all' })).docs).toEqual(
+        before.docs,
+      )
+      expect(await readdir(directory)).toEqual(files)
+    } finally {
+      config.access.update = access
+      await cleanup()
+    }
+  })
+
+  test('cannot restore a missing file even if its historical key still matches the current file', async ({
+    payload,
+  }) => {
+    const { cleanup, directory } = await temporaryStorage({ payload, slug: collection })
+    try {
+      const current = await payload.create({
+        collection,
+        data: {},
+        file: await imageFile({ name: 'missing', red: 100 }),
+        locale: 'fr',
+      })
+      const versions = await payload.db.findVersions({
+        collection,
+        where: { parent: { equals: current.id } },
+      })
+      await rm(path.join(directory, current.filename!))
+      const files = await readdir(directory)
+      await expect(
+        payload.restoreFileVersion({ id: versions.docs[0]!.id, collection, locale: 'fr' }),
+      ).rejects.toMatchObject({ code: 'ENOENT' })
+      expect(
+        (await payload.db.findVersions({ collection, where: { parent: { equals: current.id } } }))
+          .docs,
+      ).toEqual(versions.docs)
+      expect(await readdir(directory)).toEqual(files)
+    } finally {
+      await cleanup()
+    }
+  })
+
+  for (const api of ['REST', 'GraphQL'] as const) {
+    test(
+      api + ' restores French as a draft and preserves the pending English file',
+      async ({ payload, restClient }) => {
+        const slug = 'localized-drafts'
+        const { cleanup, directory } = await temporaryStorage({ payload, slug })
+        try {
+          const frenchA = await imageFile({ name: 'draft-fr-a', red: 50 })
+          const frenchB = await imageFile({ name: 'draft-fr-b', red: 100 })
+          const englishDraft = await imageFile({ name: 'draft-en', red: 150 })
+          const { id } = await payload.create({
+            collection: slug,
+            data: { _status: 'published', caption: 'first' },
+            file: frenchA,
+            locale: 'fr',
+          })
+          const {
+            docs: [source],
+          } = await payload.findVersions({
+            collection: slug,
+            limit: 1,
+            where: { parent: { equals: id } },
+          })
+          await payload.update({
+            id,
+            collection: slug,
+            data: { _status: 'published' },
+            file: frenchB,
+            locale: 'fr',
+          })
+          await payload.update({
+            id,
+            collection: slug,
+            data: { caption: 'pending caption' },
+            draft: true,
+            file: englishDraft,
+            locale: 'en',
+          })
+          if (api === 'REST') {
+            const endpoint = `/${slug}/versions/${source!.id}/restore-file` as const
+            for (const locale of [undefined, 'unknown', 'all', '*']) {
+              const invalid = await restClient.POST(
+                `${endpoint}${qs.stringify({ locale }, { addQueryPrefix: true })}`,
+              )
+              // eslint-disable-next-line @vitest/no-conditional-expect -- This case exercises the REST endpoint's input.
+              expect(invalid.status).toBe(400)
+            }
+            const response = await restClient.POST(`${endpoint}?locale=fr`)
+            // eslint-disable-next-line @vitest/no-conditional-expect -- REST and GraphQL use different response shapes.
+            expect(await response.json()).toMatchObject({
+              id,
+              _status: 'draft',
+              caption: 'pending caption',
+            })
+          } else {
+            const response = await restClient.GRAPHQL_POST({
+              body: JSON.stringify({
+                query: `mutation { restoreFileVersionLocalizedDraft(id: ${JSON.stringify(source!.id)}, locale: fr) { caption _status } }`,
+              }),
+            })
+            // eslint-disable-next-line @vitest/no-conditional-expect -- REST and GraphQL use different response shapes.
+            expect(await response.json()).toEqual({
+              data: {
+                restoreFileVersionLocalizedDraft: { _status: 'draft', caption: 'pending caption' },
+              },
+            })
+          }
+          const readBytes = async (locale: 'en' | 'fr', draft: boolean) => {
+            const doc = await payload.findByID({
+              id,
+              collection: slug,
+              draft,
+              fallbackLocale: false,
+              locale,
+            })
+            return readFile(path.join(directory, doc.original!.filename!))
+          }
+          expect(await readBytes('fr', false)).toEqual(frenchB.data)
+          expect(await readBytes('fr', true)).toEqual(frenchA.data)
+          expect(await readBytes('en', true)).toEqual(englishDraft.data)
+        } finally {
+          await cleanup()
+        }
+      },
+    )
+  }
+})

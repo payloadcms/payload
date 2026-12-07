@@ -794,6 +794,8 @@ export const enTranslations = {
     publishing: 'Publishing',
     restoreAsDraft: 'Restore as draft',
     restoredSuccessfully: 'Restored Successfully.',
+    restoreLocaleFile: 'Restore {{locale}} file',
+    restoreLocaleFileMessage: 'This restores only the {{locale}} file from this version.',
     restoreThisVersion: 'Restore this version',
     restoring: 'Restoring...',
     reverting: 'Reverting...',

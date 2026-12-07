@@ -10,6 +10,7 @@ import sharp from 'sharp'
 
 import { buildConfigWithDefaults } from '../../buildConfigWithDefaults.js'
 import { devUser, regularUser } from '../../credentials.js'
+import { localizedMedia, localizedMediaSlug } from '../../plugin-cloud-storage/localizedMedia.js'
 import { Users } from '../collections/Users.js'
 import {
   imagesTransformedSlug,
@@ -72,10 +73,17 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname, '..'),
       },
     },
-    collections: [Videos, VideosWithDrafts, VideosMissingBucket, ImagesTransformed, Users],
+    collections: [
+      localizedMedia,
+      Videos,
+      VideosWithDrafts,
+      VideosMissingBucket,
+      ImagesTransformed,
+      Users,
+    ],
     localization: {
       defaultLocale: 'en',
-      locales: ['en', 'de'],
+      locales: ['en', 'de', 'fr'],
     },
     storage: [
       s3Storage({
@@ -85,6 +93,7 @@ export default buildConfigWithDefaults({
         },
         collections: {
           [imagesTransformedSlug]: true,
+          [localizedMediaSlug]: true,
           [videosSlug]: true,
           [videosWithDraftsSlug]: true,
         },

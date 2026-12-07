@@ -793,6 +793,8 @@ export const hrTranslations: DefaultTranslationsObject = {
     publishing: 'Objavljivanje',
     restoreAsDraft: 'Vrati kao skicu',
     restoredSuccessfully: 'Uspješno vraćeno.',
+    restoreLocaleFile: 'Vrati datoteku za jezik {{locale}}',
+    restoreLocaleFileMessage: 'Iz ove će se verzije vratiti samo datoteka za jezik {{locale}}.',
     restoreThisVersion: 'Vrati ovu verziju',
     restoring: 'Vraćanje...',
     reverting: 'Vraćanje...',

@@ -790,6 +790,8 @@ export const skTranslations: DefaultTranslationsObject = {
     publishing: 'Publikovanie',
     restoreAsDraft: 'Obnoviť ako koncept',
     restoredSuccessfully: 'Úspešne obnovené.',
+    restoreLocaleFile: 'Obnoviť súbor pre jazyk {{locale}}',
+    restoreLocaleFileMessage: 'Z tejto verzie sa obnoví iba súbor pre jazyk {{locale}}.',
     restoreThisVersion: 'Obnoviť túto verziu',
     restoring: 'Obnovovanie...',
     reverting: 'Vracanie...',

@@ -815,6 +815,9 @@ export const frTranslations: DefaultTranslationsObject = {
     publishing: 'Publication',
     restoreAsDraft: 'Restaurer comme brouillon',
     restoredSuccessfully: 'Restauré(e) avec succès.',
+    restoreLocaleFile: 'Restaurer le fichier pour {{locale}}',
+    restoreLocaleFileMessage:
+      'Seul le fichier pour {{locale}} sera restauré à partir de cette version.',
     restoreThisVersion: 'Restaurer cette version',
     restoring: 'Restauration en cours...',
     reverting: 'Republication en cours...',

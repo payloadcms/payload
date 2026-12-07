@@ -796,6 +796,8 @@ export const svTranslations: DefaultTranslationsObject = {
     publishing: 'Publicerar...',
     restoreAsDraft: 'Återställ som utkast',
     restoredSuccessfully: 'Återställd',
+    restoreLocaleFile: 'Återställ filen för {{locale}}',
+    restoreLocaleFileMessage: 'Endast filen för {{locale}} återställs från den här versionen.',
     restoreThisVersion: 'Återställ den här versionen',
     restoring: 'Återställer...',
     reverting: 'Återställer...',

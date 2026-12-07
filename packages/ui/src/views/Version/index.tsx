@@ -59,6 +59,7 @@ export async function VersionView(props: DocumentViewServerProps) {
 
   const versionTo = await fetchVersion<{
     _status?: string
+    filename?: Record<string, null | string>
   }>({
     id: versionToID,
     collectionSlug,
@@ -428,6 +429,14 @@ export async function VersionView(props: DocumentViewServerProps) {
   return (
     <DefaultVersionView
       canUpdate={docPermissions?.update}
+      fileLocale={
+        collectionConfig?.upload?.localized &&
+        userLocale &&
+        selectedLocales?.includes(userLocale) &&
+        versionTo.version?.filename?.[userLocale]
+          ? userLocale
+          : undefined
+      }
       modifiedOnly={modifiedOnly}
       RenderedDiff={RenderedDiff}
       selectedLocales={selectedLocales}

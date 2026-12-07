@@ -31,6 +31,7 @@ import { getUploadFileEntries, getUploadFileObjects, hasStoredOriginal } from '.
 export async function runRequestTimeFileRestore<T>({
   id,
   collection,
+  copiedKeys,
   current,
   req,
   runStoredRestore,
@@ -129,6 +130,7 @@ export async function runRequestTimeFileRestore<T>({
   return runStoredRestore({
     id,
     collection,
+    copiedKeys,
     current,
     req,
     selected,

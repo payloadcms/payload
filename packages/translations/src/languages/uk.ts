@@ -790,6 +790,8 @@ export const ukTranslations: DefaultTranslationsObject = {
     publishing: 'Публікація',
     restoreAsDraft: 'Відновити як чернетку',
     restoredSuccessfully: 'Відновлено успішно.',
+    restoreLocaleFile: 'Відновити файл для мови «{{locale}}»',
+    restoreLocaleFileMessage: 'Із цієї версії буде відновлено лише файл для мови «{{locale}}».',
     restoreThisVersion: 'Відновити цю версію',
     restoring: 'Відновлення...',
     reverting: 'Повернення до опублікованого стану...',

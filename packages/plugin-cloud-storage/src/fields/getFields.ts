@@ -309,11 +309,17 @@ export const getFields = ({
   const existingObjectKeyFieldIndex = fields.findIndex(
     (existingField) => 'name' in existingField && existingField.name === '_objectKey',
   )
-  if (existingObjectKeyFieldIndex > -1) {
-    fields.splice(existingObjectKeyFieldIndex, 1)
-  }
-
-  fields.push({ ...baseObjectKeyField })
+  const [existingObjectKeyField] =
+    existingObjectKeyFieldIndex < 0 ? [] : fields.splice(existingObjectKeyFieldIndex, 1)
+  fields.push({
+    ...baseObjectKeyField,
+    ...(typeof collection.upload === 'object' &&
+      collection.upload.localized &&
+      existingObjectKeyField &&
+      'localized' in existingObjectKeyField && {
+        localized: existingObjectKeyField.localized,
+      }),
+  })
 
   return fields
 }

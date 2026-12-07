@@ -19,6 +19,8 @@ import { hasWhereAccessResult } from '../../auth/types.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { APIError, Forbidden, NotFound } from '../../errors/index.js'
 import { type CollectionSlug, deepCopyObjectSimple, type FindOptions } from '../../index.js'
+import { copyLocalizedFile } from '../../uploads/copyLocalizedFile.js'
+import { reserveUploadDocument } from '../../uploads/filenameReservations.js'
 import { runCloudFileUpdate } from '../../uploads/fileVersioning/cloudStorage.js'
 import {
   abortFileOperationScope,
@@ -27,6 +29,7 @@ import {
 } from '../../uploads/fileVersioning/fileOperationManager.js'
 import { withLegacyCloudUploadFileData } from '../../uploads/fileVersioning/storedFiles.js'
 import { generateFileData } from '../../uploads/generateFileData/index.js'
+import { getExactFileDocument } from '../../uploads/localizedFile.js'
 import {
   getLocalizedUploadProperties,
   getUploadDestination,
@@ -57,6 +60,8 @@ import { updateDocument } from './utilities/update.js'
 export type Arguments<TSlug extends CollectionSlug> = {
   autosave?: boolean
   collection: Collection
+  /** Internal instructions from the Admin copy-to-locale action. */
+  copyFromLocale?: { fromLocale: string; overwrite: boolean }
   data: DeepPartial<RequiredDataFromCollectionSlug<TSlug>>
   depth?: number
   disableTransaction?: boolean
@@ -94,7 +99,9 @@ export const updateByIDOperation = async <
 
     if (args.collection.config.upload && !args.overrideAccess) {
       const { objectKey, prefix } = getUploadDestination({ data: args.data, file: args.req.file })
-      const data = sanitizeUploadData(args.data, 'update')
+      const data = sanitizeUploadData(args.data, 'update', {
+        localized: args.collection.config.upload.localized,
+      })
 
       args = {
         ...args,
@@ -252,6 +259,7 @@ export const updateByIDOperation = async <
       where: fullWhere,
     }
 
+    await reserveUploadDocument({ id, collection: collectionConfig, req })
     let docWithLocales = await getLatestCollectionVersion<
       RequiredDataFromCollectionSlug<TSlug> & TypeWithID
     >({
@@ -297,16 +305,43 @@ export const updateByIDOperation = async <
     // Generate data for all files and sizes
     // /////////////////////////////////////
 
-    const { data: newFileData, files: filesToUpload } = await generateFileData({
-      collection,
-      config,
-      data,
-      operation: 'update',
-      originalDoc: docWithLocales,
-      overwriteExistingFiles,
-      req,
-      throwOnMissingFile: false,
-    })
+    const copy = args.copyFromLocale
+    const copiedFile =
+      copy &&
+      collectionConfig.upload.localized &&
+      locale &&
+      (copy.overwrite ||
+        !getExactFileDocument({ collection: collectionConfig, doc: docWithLocales, locale })
+          .filename)
+        ? await copyLocalizedFile({
+            id,
+            collection: collectionConfig,
+            doc: docWithLocales,
+            fromLocale: copy.fromLocale,
+            operation: 'update',
+            overrideAccess,
+            req,
+            toLocale: locale,
+          })
+        : undefined
+    const {
+      data: newFileData,
+      emptyFileData,
+      files: filesToUpload,
+    } = copiedFile
+      ? { data: { ...data, ...copiedFile }, emptyFileData: undefined, files: [] }
+      : await generateFileData({
+          collection,
+          config,
+          data,
+          operation: 'update',
+          originalDoc: docWithLocales,
+          overrideAccess,
+          overwriteExistingFiles,
+          req,
+          submittedUpdate: args.data,
+          throwOnMissingFile: false,
+        })
 
     const select = sanitizeSelect({
       fields: collectionConfig.flattenedFields,
@@ -331,6 +366,7 @@ export const updateByIDOperation = async <
       depth: depth!,
       docWithLocales,
       draftArg,
+      emptyFileData,
       fallbackLocale: fallbackLocale!,
       filesToUpload,
       locale: locale!,

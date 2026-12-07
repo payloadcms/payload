@@ -794,6 +794,8 @@ export const plTranslations: DefaultTranslationsObject = {
     publishing: 'Publikacja',
     restoreAsDraft: 'Przywróć jako szkic',
     restoredSuccessfully: 'Przywrócono pomyślnie.',
+    restoreLocaleFile: 'Przywróć plik dla języka {{locale}}',
+    restoreLocaleFileMessage: 'Z tej wersji zostanie przywrócony tylko plik dla języka {{locale}}.',
     restoreThisVersion: 'Przywróć tę wersję',
     restoring: 'Przywracanie...',
     reverting: 'Cofanie...',

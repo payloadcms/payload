@@ -805,6 +805,8 @@ export const esTranslations: DefaultTranslationsObject = {
     publishing: 'Publicando',
     restoreAsDraft: 'Restaurar como borrador',
     restoredSuccessfully: 'Restaurado con éxito.',
+    restoreLocaleFile: 'Restaurar el archivo de {{locale}}',
+    restoreLocaleFileMessage: 'Solo se restaurará el archivo de {{locale}} de esta versión.',
     restoreThisVersion: 'Restaurar esta versión',
     restoring: 'Restaurando...',
     reverting: 'Revirtiendo...',

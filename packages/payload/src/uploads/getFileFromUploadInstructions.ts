@@ -70,10 +70,11 @@ export const getFileFromUploadInstructions = async ({
         key: string
         prefix?: string
         signedReceipt: string
+        uploadSessionID?: number | string
       }
     | undefined
 
-  if (uploadConfig?.uploadInstructions?.requiresUploadReceipt) {
+  if (uploadConfig?.localized || uploadConfig?.uploadInstructions?.requiresUploadReceipt) {
     const signedReceipt =
       'signedReceipt' in file.uploadReference ? file.uploadReference.signedReceipt : undefined
     const receipt = verifyClientUploadReceipt({
@@ -120,6 +121,7 @@ export const getFileFromUploadInstructions = async ({
         key: storageFilePath,
         prefix: receipt.filePrefix,
         signedReceipt: signedReceipt as string,
+        uploadSessionID: receipt.uploadSessionID,
       }
     }
     file = {

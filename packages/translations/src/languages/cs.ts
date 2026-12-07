@@ -790,6 +790,8 @@ export const csTranslations: DefaultTranslationsObject = {
     publishing: 'Publikování',
     restoreAsDraft: 'Obnovit jako koncept',
     restoredSuccessfully: 'Úspěšně obnoveno.',
+    restoreLocaleFile: 'Obnovit soubor pro jazyk {{locale}}',
+    restoreLocaleFileMessage: 'Z této verze se obnoví pouze soubor pro jazyk {{locale}}.',
     restoreThisVersion: 'Obnovit tuto verzi',
     restoring: 'Obnovování...',
     reverting: 'Vracení...',

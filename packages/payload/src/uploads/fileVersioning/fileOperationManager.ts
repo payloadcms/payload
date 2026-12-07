@@ -22,6 +22,7 @@ type RequestState = {
   depth: number
   isCommitted: boolean
   pending: Attempt[]
+  reservations?: Map<string, 'pending' | 'saved'>
 }
 
 type RunFileOperationPlanArgs<T> = {
@@ -31,8 +32,8 @@ type RunFileOperationPlanArgs<T> = {
   write: (args: { trackStagedObject: (object: StagedObject) => void }) => Promise<T>
 }
 
-const requests = new WeakMap<PayloadRequest, RequestState>()
-const requestOwners = new WeakMap<PayloadRequest, PayloadRequest>()
+const requests = new WeakMap<Partial<PayloadRequest>, RequestState>()
+const requestOwners = new WeakMap<Partial<PayloadRequest>, PayloadRequest>()
 
 /** Same-transaction request proxies must finish their files with the owning request. */
 export const shareFileOperationScope = ({
@@ -43,6 +44,21 @@ export const shareFileOperationScope = ({
   req: PayloadRequest
 }): void => {
   requestOwners.set(req, requestOwners.get(owner) ?? owner)
+}
+
+/** Only complete Payload requests can enter a file operation. */
+export function hasFileOperationScope(req?: Partial<PayloadRequest>): req is PayloadRequest {
+  return Boolean(req && requests.has(requestOwners.get(req) ?? req))
+}
+
+/** Nested hooks may update the same parent after the enclosing write and its version have been saved. */
+export function getUploadReservations({
+  req,
+}: {
+  req: PayloadRequest
+}): Map<string, 'pending' | 'saved'> {
+  const state = getRequestState({ req })
+  return (state.reservations ??= new Map())
 }
 
 /** Keeps no-transaction cleanup pending until an outer upload operation finishes. */

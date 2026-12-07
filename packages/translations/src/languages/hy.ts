@@ -805,6 +805,8 @@ export const hyTranslations: DefaultTranslationsObject = {
     publishing: 'Հրապարակվում է',
     restoreAsDraft: 'Վերականգնել որպես սևագիր',
     restoredSuccessfully: 'Հաջողությամբ վերականգնված։',
+    restoreLocaleFile: 'Վերականգնել {{locale}} լեզվի ֆայլը',
+    restoreLocaleFileMessage: 'Այս տարբերակից կվերականգնվի միայն {{locale}} լեզվի ֆայլը։',
     restoreThisVersion: 'Վերականգնել այս տարբերակը',
     restoring: 'Վերականգնվում է...',
     reverting: 'Հետ է բերվում...',

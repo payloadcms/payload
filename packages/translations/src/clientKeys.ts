@@ -674,6 +674,8 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'version:publishIn',
   'version:publishing',
   'version:restoreAsDraft',
+  'version:restoreLocaleFile',
+  'version:restoreLocaleFileMessage',
   'version:restoredSuccessfully',
   'version:restoreThisVersion',
   'version:restoring',

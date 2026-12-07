@@ -27,6 +27,7 @@ import { sanitizeHierarchyCollection } from '../../hierarchy/sanitizeHierarchyCo
 import { uploadCollectionEndpoints } from '../../uploads/endpoints/index.js'
 import { withLegacyCloudUploadFileData } from '../../uploads/fileVersioning/storedFiles.js'
 import { getBaseUploadFields } from '../../uploads/getBaseFields.js'
+import { validateFileSpecificFields } from '../../uploads/validateFileSpecificFields.js'
 import { flattenAllFields } from '../../utilities/flattenAllFields.js'
 import { formatLabels } from '../../utilities/formatLabels.js'
 import { traverseForLocalizedFields } from '../../utilities/traverseForLocalizedFields.js'
@@ -36,7 +37,11 @@ import {
   isInheritedReadVersionsAccess,
   markInheritedReadVersionsAccess,
 } from '../../versions/isInheritedReadVersionsAccess.js'
-import { defaultCollectionEndpoints, duplicateEndpoint } from '../endpoints/index.js'
+import {
+  defaultCollectionEndpoints,
+  duplicateEndpoint,
+  restoreFileVersionEndpoint,
+} from '../endpoints/index.js'
 import {
   addDefaultsToAuthConfig,
   addDefaultsToCollectionConfig,
@@ -238,6 +243,13 @@ export const sanitizeCollection = (
     }
 
     if (sanitized.upload) {
+      if (
+        typeof sanitized.upload === 'object' &&
+        sanitized.upload.localized &&
+        sanitized.versions
+      ) {
+        sanitized.endpoints.push(restoreFileVersionEndpoint)
+      }
       for (const endpoint of uploadCollectionEndpoints) {
         sanitized.endpoints.push(endpoint)
       }
@@ -345,7 +357,9 @@ export const sanitizeCollection = (
         }
       }
 
-      const hasLocalizedFields = traverseForLocalizedFields(sanitized.fields)
+      const hasLocalizedFields =
+        (typeof sanitized.upload === 'object' && sanitized.upload.localized) ||
+        traverseForLocalizedFields(sanitized.fields)
 
       // Auto-enable per-locale status when localization is configured and the collection has localized fields.
       ;(sanitized.versions.drafts as SanitizedDrafts).localizeStatus = !!(
@@ -393,6 +407,39 @@ export const sanitizeCollection = (
       collection: sanitized,
       config,
     })
+    if (sanitized.upload.localized) {
+      if (!config.localization) {
+        throw new Error(
+          `Collection "${sanitized.slug}": upload.localized requires project localization.`,
+        )
+      }
+      validateFileSpecificFields({
+        fields: sanitized.fields,
+        names: sanitized.upload.fileSpecificFields,
+      })
+      const fileFields = new Set([
+        ...uploadFields.flatMap((field) => (fieldAffectsData(field) ? [field.name] : [])),
+        '_objectKey',
+        ...(sanitized.upload.fileSpecificFields ?? []),
+      ])
+      for (const field of [...sanitized.fields, ...uploadFields]) {
+        if (
+          fieldAffectsData(field) &&
+          fileFields.has(field.name) &&
+          'localized' in field &&
+          field.localized === false
+        ) {
+          throw new Error(
+            `Collection "${sanitized.slug}": file field "${field.name}" must be localized.`,
+          )
+        }
+      }
+      sanitized.fields = sanitized.fields.map((field) =>
+        fieldAffectsData(field) && fileFields.has(field.name)
+          ? { ...field, localized: true }
+          : field,
+      )
+    }
 
     sanitized.fields = mergeBaseFields(sanitized.fields, uploadFields)
     sanitized.hooks = {

@@ -800,6 +800,8 @@ export const idTranslations: DefaultTranslationsObject = {
     publishing: 'Mempublikasikan',
     restoreAsDraft: 'Pulihkan sebagai draf',
     restoredSuccessfully: 'Berhasil dipulihkan.',
+    restoreLocaleFile: 'Pulihkan berkas untuk {{locale}}',
+    restoreLocaleFileMessage: 'Hanya berkas untuk {{locale}} yang akan dipulihkan dari versi ini.',
     restoreThisVersion: 'Pulihkan versi ini',
     restoring: 'Memulihkan...',
     reverting: 'Mengembalikan...',

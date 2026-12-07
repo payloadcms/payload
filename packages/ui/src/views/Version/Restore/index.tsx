@@ -19,11 +19,11 @@ import { requests } from '../../../utilities/api.js'
 import './index.css'
 
 const baseClass = 'restore-version'
-const modalSlug = 'restore-version'
 
 type Props = {
   className?: string
   collectionConfig?: ClientCollectionConfig
+  fileLocale?: string
   globalConfig?: ClientGlobalConfig
   label: SanitizedCollectionConfig['labels']['singular']
   originalDocID: number | string
@@ -34,6 +34,7 @@ type Props = {
 export const Restore: React.FC<Props> = ({
   className,
   collectionConfig,
+  fileLocale,
   globalConfig,
   label,
   originalDocID,
@@ -42,6 +43,7 @@ export const Restore: React.FC<Props> = ({
 }) => {
   const {
     config: {
+      localization,
       routes: { admin: adminRoute, api: apiRoute },
     },
   } = useConfig()
@@ -52,37 +54,45 @@ export const Restore: React.FC<Props> = ({
   const { startRouteTransition } = useRouteTransition()
   const entityConfig = collectionConfig || globalConfig
   const shouldRestoreAsDraft = Boolean(entityConfig && hasDraftsEnabled(entityConfig))
-  const restoreLabel = t(
-    shouldRestoreAsDraft ? 'version:restoreAsDraft' : 'version:restoreThisVersion',
-  )
+  const modalSlug = fileLocale ? 'restore-version-file' : 'restore-version'
+  const locale = localization && localization.locales.find(({ code }) => code === fileLocale)
+  const localeLabel = locale ? getTranslation(locale.label, i18n) : fileLocale
+  const restoreLabel = fileLocale
+    ? t('version:restoreLocaleFile', { locale: localeLabel })
+    : t(shouldRestoreAsDraft ? 'version:restoreAsDraft' : 'version:restoreThisVersion')
 
-  const restoreMessage = t(
-    shouldRestoreAsDraft
-      ? entityConfig && hasLocalizeStatusEnabled(entityConfig)
-        ? 'version:aboutToRestoreAsDraftAllLocales'
-        : 'version:aboutToRestoreAsDraft'
-      : globalConfig
-        ? 'version:aboutToRestoreGlobal'
-        : 'version:aboutToRestore',
-    {
-      label: getTranslation(label, i18n),
-      versionDate: versionDateFormatted,
-    },
-  )
+  const restoreMessage = fileLocale
+    ? t('version:restoreLocaleFileMessage', { locale: localeLabel })
+    : t(
+        shouldRestoreAsDraft
+          ? entityConfig && hasLocalizeStatusEnabled(entityConfig)
+            ? 'version:aboutToRestoreAsDraftAllLocales'
+            : 'version:aboutToRestoreAsDraft'
+          : globalConfig
+            ? 'version:aboutToRestoreGlobal'
+            : 'version:aboutToRestore',
+        {
+          label: getTranslation(label, i18n),
+          versionDate: versionDateFormatted,
+        },
+      )
 
   const handleRestore = useCallback(async () => {
     let fetchURL: string
     let redirectURL: string
-    const queryString = qs.stringify({ draft: shouldRestoreAsDraft }, { addQueryPrefix: true })
+    const queryString = qs.stringify(
+      fileLocale ? { locale: fileLocale } : { draft: shouldRestoreAsDraft },
+      { addQueryPrefix: true },
+    )
 
     if (collectionConfig) {
       fetchURL = formatAdminURL({
         apiRoute,
-        path: `/${collectionConfig.slug}/versions/${versionID}${queryString}`,
+        path: `/${collectionConfig.slug}/versions/${versionID}${fileLocale ? '/restore-file' : ''}${queryString}`,
       })
       redirectURL = formatAdminURL({
         adminRoute,
-        path: `/collections/${collectionConfig.slug}/${originalDocID}`,
+        path: `/collections/${collectionConfig.slug}/${originalDocID}${fileLocale ? queryString : ''}`,
       })
     } else if (globalConfig) {
       fetchURL = formatAdminURL({
@@ -113,6 +123,7 @@ export const Restore: React.FC<Props> = ({
   }, [
     apiRoute,
     collectionConfig,
+    fileLocale,
     globalConfig,
     i18n.language,
     versionID,
@@ -127,14 +138,21 @@ export const Restore: React.FC<Props> = ({
   return (
     <Fragment>
       <div className={[baseClass, className].filter(Boolean).join(' ')}>
-        <Button buttonStyle="primary" onClick={() => toggleModal(modalSlug)} size="medium">
+        <Button
+          buttonStyle={fileLocale ? 'secondary' : 'primary'}
+          onClick={() => toggleModal(modalSlug)}
+          size="medium"
+        >
           {restoreLabel}
         </Button>
       </div>
       <ConfirmationModal
         body={restoreMessage}
         confirmingLabel={t('version:restoring')}
-        heading={shouldRestoreAsDraft ? restoreLabel : t('version:confirmVersionRestoration')}
+        confirmLabel={fileLocale && shouldRestoreAsDraft ? t('version:restoreAsDraft') : undefined}
+        heading={
+          fileLocale || shouldRestoreAsDraft ? restoreLabel : t('version:confirmVersionRestoration')
+        }
         modalSlug={modalSlug}
         onConfirm={handleRestore}
       />

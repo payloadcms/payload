@@ -785,6 +785,8 @@ export const taTranslations: DefaultTranslationsObject = {
     publishing: 'வெளியிடப்படுகிறது...',
     restoreAsDraft: 'வரைவாக மீட்டமை',
     restoredSuccessfully: 'வெற்றிகரமாக மீட்டமைக்கப்பட்டது.',
+    restoreLocaleFile: '{{locale}} மொழிக்கான கோப்பை மீட்டமை',
+    restoreLocaleFileMessage: 'இந்தப் பதிப்பிலிருந்து {{locale}} மொழிக்கான கோப்பு மட்டும் மீட்டமைக்கப்படும்.',
     restoreThisVersion: 'இந்த பதிப்பை மீட்டமை',
     restoring: 'மீட்டமைக்கப்படுகிறது...',
     reverting: 'மாற்றப்படுகிறது...',

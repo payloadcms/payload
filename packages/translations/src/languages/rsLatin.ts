@@ -792,6 +792,8 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     publishing: 'Objavljivanje',
     restoreAsDraft: 'Vrati kao nacrt',
     restoredSuccessfully: 'Uspešno vraćeno.',
+    restoreLocaleFile: 'Vrati datoteku za jezik {{locale}}',
+    restoreLocaleFileMessage: 'Iz ove verzije biće vraćena samo datoteka za jezik {{locale}}.',
     restoreThisVersion: 'Vrati ovu verziju',
     restoring: 'Vraćanje...',
     reverting: 'Vraćanje...',

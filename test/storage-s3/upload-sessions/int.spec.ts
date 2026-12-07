@@ -25,6 +25,7 @@ import { createUploadSessionHelpers, withBrowserFetch } from '../../__helpers/in
 import { test } from '../../__helpers/int/vitest.js'
 import { RESTClient as RESTClientClass } from '../../__helpers/shared/RESTClient.js'
 import { regularUser } from '../../credentials.js'
+import { checkLocalizedUploadSession } from '../../plugin-cloud-storage/localizedUploadSession.js'
 import {
   imagesTransformedSlug,
   videosMissingBucketSlug,
@@ -68,6 +69,15 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
   test.afterEach(async () => {
     await clearTestBucket()
     await abortMultipartUploads()
+  })
+
+  test('keeps a localized upload claimed after cancellation and expiry in another locale', async ({
+    payload,
+    restClient,
+  }) => {
+    expect(
+      await checkLocalizedUploadSession({ payload, restClient, segmentUploadStatus: 200 }),
+    ).toMatchObject({ status: 'completed' })
   })
 
   test('should upload a file in segments and create the document on completion', async ({

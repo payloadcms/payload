@@ -40,6 +40,7 @@ import {
   stagedUploadEndpoints,
   uploadInstructionsEndpoint,
 } from '../uploads/endpoints/uploadInstructions.js'
+import { getFilenameReservationsCollection } from '../uploads/filenameReservations.js'
 import { getUploadSessionsCollection } from '../uploads/sessions/collection.js'
 import { flattenAllFields, flattenBlock } from '../utilities/flattenAllFields.js'
 import { hasScheduledPublishEnabled } from '../utilities/getVersionsConfig.js'
@@ -633,6 +634,21 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
       sanitizeCollection(
         config as unknown as Config,
         lockedDocumentsCollection,
+        richTextSanitizers,
+        validRelationships,
+      ),
+    )
+  }
+
+  if (
+    configWithDefaults.collections!.some(
+      ({ upload }) => typeof upload === 'object' && upload.localized,
+    )
+  ) {
+    configWithDefaults.collections!.push(
+      sanitizeCollection(
+        config as unknown as Config,
+        getFilenameReservationsCollection(),
         richTextSanitizers,
         validRelationships,
       ),

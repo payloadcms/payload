@@ -33,6 +33,7 @@ import { FieldDescription } from '../../fields/FieldDescription/index.js'
 import { FieldError } from '../../fields/FieldError/index.js'
 import { FieldLabel } from '../../fields/FieldLabel/index.js'
 import { useAuth } from '../../providers/Auth/index.js'
+import { useConfig } from '../../providers/Config/index.js'
 import { useLocale } from '../../providers/Locale/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { abortAndIgnore } from '../../utilities/abortAndIgnore.js'
@@ -132,6 +133,7 @@ export function UploadInput(props: UploadInputProps) {
     setSelectableCollections,
   } = useBulkUpload()
   const { permissions } = useAuth()
+  const { getEntityConfig } = useConfig()
   const locale = useLocale()
   const code = locale?.code
   const { i18n, t } = useTranslation()
@@ -270,6 +272,9 @@ export function UploadInput(props: UploadInputProps) {
         const query = {
           depth: 0,
           draft: true,
+          'fallback-locale': getEntityConfig({ collectionSlug: collection })?.upload?.localized
+            ? 'none'
+            : undefined,
           limit: ids.length,
           locale: code,
           where: {
@@ -332,7 +337,7 @@ export function UploadInput(props: UploadInputProps) {
 
       return sortedDocs
     },
-    [api, code, i18n.language, t],
+    [api, code, getEntityConfig, i18n.language, t],
   )
 
   const normalizeValue = useCallback(

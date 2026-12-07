@@ -795,6 +795,8 @@ export const lvTranslations: DefaultTranslationsObject = {
     publishing: 'Publicē...',
     restoreAsDraft: 'Atjaunot kā melnrakstu',
     restoredSuccessfully: 'Veiksmīgi atjaunots.',
+    restoreLocaleFile: 'Atjaunot valodas {{locale}} failu',
+    restoreLocaleFileMessage: 'No šīs versijas tiks atjaunots tikai valodas {{locale}} fails.',
     restoreThisVersion: 'Atjaunot šo versiju',
     restoring: 'Atjauno...',
     reverting: 'Atgriež...',

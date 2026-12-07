@@ -14,6 +14,7 @@ import { Forbidden, NotFound } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
+import { reserveUploadDocument } from '../../uploads/filenameReservations.js'
 import {
   collectStoredFiles,
   collectVersionFiles,
@@ -122,6 +123,7 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
       where,
     })
 
+    await reserveUploadDocument({ id, collection: collectionConfig, req })
     const docToDelete = await req.payload.db.findOne({
       collection: collectionConfig.slug,
       locale: req.locale!,

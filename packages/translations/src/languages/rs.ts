@@ -790,6 +790,8 @@ export const rsTranslations: DefaultTranslationsObject = {
     publishing: 'Objavljivanje',
     restoreAsDraft: 'Vrati kao nacrt',
     restoredSuccessfully: 'Успешно враћено.',
+    restoreLocaleFile: 'Врати датотеку за језик {{locale}}',
+    restoreLocaleFileMessage: 'Из ове верзије биће враћена само датотека за језик {{locale}}.',
     restoreThisVersion: 'Врати ову верзију',
     restoring: 'Враћање...',
     reverting: 'Враћање...',

@@ -1,5 +1,7 @@
 import type { DeepPartial } from 'ts-essentials'
 
+import { isDeepStrictEqual } from 'node:util'
+
 import type { UserSession } from '../../../auth/types.js'
 import type { Args } from '../../../fields/hooks/beforeChange/index.js'
 import type {
@@ -34,6 +36,7 @@ import { beforeChange } from '../../../fields/hooks/beforeChange/index.js'
 import { beforeValidate } from '../../../fields/hooks/beforeValidate/index.js'
 import { deepCopyObjectSimple, saveVersion } from '../../../index.js'
 import { deleteAssociatedFiles } from '../../../uploads/deleteAssociatedFiles.js'
+import { markUploadDocumentSaved } from '../../../uploads/filenameReservations.js'
 import { runLocalFileUpdate } from '../../../uploads/fileVersioning/archive.js'
 import { uploadFiles } from '../../../uploads/uploadFiles.js'
 import { checkDocumentLockStatus } from '../../../utilities/checkDocumentLockStatus.js'
@@ -62,6 +65,7 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   depth: number
   docWithLocales: JsonObject & TypeWithID
   draftArg: boolean
+  emptyFileData?: JsonObject
   fallbackLocale: TypedFallbackLocale
   filesToUpload: FileToSave[]
   id: number | string
@@ -71,7 +75,7 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   populate?: PopulateType
   publishAllLocales?: boolean
   req: PayloadRequest
-  select: SelectType
+  select: SelectType | undefined
   shouldManageLocalFiles: boolean
   showHiddenFields: boolean
   unpublishAllLocales?: boolean
@@ -102,6 +106,7 @@ export const updateDocument = async <
   depth,
   docWithLocales,
   draftArg,
+  emptyFileData,
   fallbackLocale,
   filesToUpload,
   locale,
@@ -174,6 +179,21 @@ export const updateDocument = async <
     req,
     showHiddenFields: true,
   })
+  // Compare after validation and field hooks so a retry still saves any actual changes.
+  const unchangedRemovalData: JsonObject | undefined =
+    emptyFileData &&
+    !publishAllLocalesArg &&
+    !unpublishAllLocales &&
+    (!hasDraftsEnabled(collectionConfig) ||
+      originalDoc._status === (isSavingDraft ? 'draft' : 'published'))
+      ? {
+          ...originalDoc,
+          ...emptyFileData,
+          ...(collectionConfig.authorship.updatedBy && req.user
+            ? { updatedBy: { relationTo: req.user.collection, value: req.user.id } }
+            : {}),
+        }
+      : undefined
   const isRestoringDraftFromTrash = Boolean(originalDoc?.deletedAt) && data?._status !== 'published'
   const shouldLimitValidationToSubmittedFields =
     (collectionConfig.trash && (Boolean(data?.deletedAt) || isRestoringDraftFromTrash)) ||
@@ -316,11 +336,17 @@ export const updateDocument = async <
   // /////////////////////////////////////
 
   let statusFieldValue: unknown
+  let unchangedFileRemoval = false
 
   let result: JsonObject = await beforeChange({
     ...beforeChangeArgs,
     onDataProcessed: (processedData) => {
       statusFieldValue = processedData._status
+      if (unchangedRemovalData) {
+        unchangedFileRemoval = Object.entries(processedData).every(([key, value]) =>
+          isDeepStrictEqual(value ?? null, unchangedRemovalData[key] ?? null),
+        )
+      }
     },
   })
 
@@ -484,9 +510,11 @@ export const updateDocument = async <
     // Update
     // /////////////////////////////////////
 
-    let resultWithLocales: JsonObject = result
+    let resultWithLocales: JsonObject = unchangedFileRemoval
+      ? deepCopyObjectSimple(docWithLocales)
+      : result
 
-    if (!isSavingDraft) {
+    if (!isSavingDraft && !unchangedFileRemoval) {
       // Ensure updatedAt date is always updated
       dataToUpdate.updatedAt = new Date().toISOString()
       if (localizedPublishData) {
@@ -515,7 +543,7 @@ export const updateDocument = async <
     // Create version
     // /////////////////////////////////////
 
-    if (collectionConfig.versions) {
+    if (collectionConfig.versions && !unchangedFileRemoval) {
       resultWithLocales = await saveVersion({
         id,
         autosave,
@@ -528,6 +556,8 @@ export const updateDocument = async <
         unpublish: shouldUnpublishAllLocales,
       })
     }
+
+    markUploadDocumentSaved({ id, collection: collectionConfig, req })
 
     // /////////////////////////////////////
     // afterRead - Fields

@@ -6,6 +6,7 @@ import path from 'path'
 
 import { buildConfigWithDefaults } from '../../buildConfigWithDefaults.js'
 import { devUser } from '../../credentials.js'
+import { localizedMedia, localizedMediaSlug } from '../../plugin-cloud-storage/localizedMedia.js'
 import { Media } from '../collections/Media.js'
 import { MediaWithPrefix } from '../collections/MediaWithPrefix.js'
 import { Users } from '../collections/Users.js'
@@ -35,6 +36,7 @@ export default buildConfigWithDefaults({
       },
     },
     collections: [
+      localizedMedia,
       Media,
       MediaWithPrefix,
       MediaContainer,
@@ -42,6 +44,7 @@ export default buildConfigWithDefaults({
       MediaHeaderOnlyWithSizes,
       Users,
     ],
+    localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
     storage: [
       s3Storage({
         bucket: process.env.S3_BUCKET!,
@@ -49,6 +52,7 @@ export default buildConfigWithDefaults({
           access: ({ req }) => (req.headers.get('x-disallow-access') ? false : true),
         },
         collections: {
+          [localizedMediaSlug]: true,
           [mediaHeaderOnlySlug]: true,
           [mediaHeaderOnlyWithSizesSlug]: true,
           [mediaSlug]: true,

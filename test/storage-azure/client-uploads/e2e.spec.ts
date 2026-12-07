@@ -20,6 +20,7 @@ import { AdminUrlUtil } from '../../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../../__helpers/shared/initPayloadE2ENoConfig.js'
 import { ensureCompilationIsDone } from '../../__setup/e2e/ensureCompilationIsDone.js'
 import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../../playwright.config.js'
+import { checkLocalizedUpload } from '../../plugin-cloud-storage/localizedUploadSmoke.js'
 import { mediaWithDocPrefixSlug } from './collections/MediaWithDocPrefix.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -68,6 +69,13 @@ test.describe('storage-azure client uploads E2E', () => {
     const context = await browser.newContext()
     page = await context.newPage()
     await ensureCompilationIsDone({ page, serverURL })
+  })
+
+  test('stores independent localized files in Azure', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+    expect(
+      await checkLocalizedUpload({ page, serverURL: mediaWithDocPrefixURL.serverURL }),
+    ).toMatchObject({ filename: 'english.png' })
   })
 
   test('should show upload progress while the file is sent to Azure', async () => {

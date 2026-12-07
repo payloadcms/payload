@@ -799,6 +799,9 @@ export const ruTranslations: DefaultTranslationsObject = {
     publishing: 'Публикация',
     restoreAsDraft: 'Восстановить как черновик',
     restoredSuccessfully: 'Восстановлен успешно.',
+    restoreLocaleFile: 'Восстановить файл для языка «{{locale}}»',
+    restoreLocaleFileMessage:
+      'Из этой версии будет восстановлен только файл для языка «{{locale}}».',
     restoreThisVersion: 'Восстановить эту версию',
     restoring: 'Восстановление...',
     reverting: 'Возврат...',

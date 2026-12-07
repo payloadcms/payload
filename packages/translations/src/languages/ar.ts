@@ -775,6 +775,8 @@ export const arTranslations: DefaultTranslationsObject = {
     publishing: 'نشر',
     restoreAsDraft: 'استعادة كمسودة',
     restoredSuccessfully: 'تمّت الاستعادة بنحاح.',
+    restoreLocaleFile: 'استعادة ملف اللغة {{locale}}',
+    restoreLocaleFileMessage: 'سيتم استعادة ملف اللغة {{locale}} فقط من هذه النسخة.',
     restoreThisVersion: 'استعادة هذه النّسخة',
     restoring: 'تتمّ الاستعادة...',
     reverting: 'يتمّ الاسترجاع...',

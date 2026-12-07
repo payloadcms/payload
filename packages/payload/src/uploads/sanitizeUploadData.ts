@@ -108,7 +108,11 @@ const validateFilename = (filename: unknown): void => {
   }
 }
 
-export const sanitizeUploadData = <T>(data: T, operation: Operation): T => {
+export const sanitizeUploadData = <T>(
+  data: T,
+  operation: Operation,
+  options?: { localized?: boolean },
+): T => {
   if (!isRecord(data)) {
     return data
   }
@@ -124,7 +128,9 @@ export const sanitizeUploadData = <T>(data: T, operation: Operation): T => {
   }
 
   const sanitizedData: Record<string, unknown> = { ...data }
-  delete sanitizedData.filename
+  if (!(options?.localized && operation === 'update' && data.filename === null)) {
+    delete sanitizedData.filename
+  }
   delete sanitizedData.variants
   delete sanitizedData.url
   // Server-owned; never accepted from the caller.

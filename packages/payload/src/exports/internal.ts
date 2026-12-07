@@ -23,6 +23,7 @@ export {
   resignClientUploadReceipt,
   verifyClientUploadReceipt,
 } from '../uploads/clientUploadReceipt.js'
+export { copyFileToLocale } from '../uploads/copyLocalizedFile.js'
 export { downloadFileToBuffer } from '../uploads/downloadFileToBuffer.js'
 export { getUploadInstructions } from '../uploads/endpoints/uploadInstructions.js'
 export { getFileFromUploadInstructions } from '../uploads/getFileFromUploadInstructions.js'

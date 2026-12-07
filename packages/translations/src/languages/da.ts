@@ -795,6 +795,8 @@ export const daTranslations: DefaultTranslationsObject = {
     publishing: 'Offentliggør',
     restoreAsDraft: 'Gendan som kladde',
     restoredSuccessfully: 'Gendannet.',
+    restoreLocaleFile: 'Gendan filen for {{locale}}',
+    restoreLocaleFileMessage: 'Dette gendanner kun filen for {{locale}} fra denne version.',
     restoreThisVersion: 'Gendan denne version',
     restoring: 'Gendanner...',
     reverting: 'Tilbageruller...',

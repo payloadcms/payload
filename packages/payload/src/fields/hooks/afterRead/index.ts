@@ -2,8 +2,16 @@ import type { SanitizedCollectionConfig } from '../../../collections/config/type
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
 import type { RequestContext, TypedFallbackLocale } from '../../../index.js'
 import type { JsonObject, PayloadRequest, PopulateType, SelectType } from '../../../types/index.js'
+import type { Field } from '../../config/types.js'
 
+import {
+  getExactFileDocument,
+  getFileFieldNames,
+  getFileLocales,
+} from '../../../uploads/localizedFile.js'
+import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
 import { getSelectMode } from '../../../utilities/getSelectMode.js'
+import { isolateObjectProperty } from '../../../utilities/isolateObjectProperty.js'
 import { traverseFields } from './traverseFields.js'
 
 export type AfterReadArgs<T extends JsonObject> = {
@@ -42,6 +50,54 @@ export type AfterReadArgs<T extends JsonObject> = {
  */
 
 export async function afterRead<T extends JsonObject>(args: AfterReadArgs<T>): Promise<T> {
+  const { collection, doc, fallbackLocale, locale } = args
+  if (!collection?.upload?.localized || args.flattenLocales === false) {
+    return readFields(args)
+  }
+  const available = getFileLocales({ collection, doc })
+  if (locale !== 'all') {
+    const fallbacks = Array.isArray(fallbackLocale)
+      ? fallbackLocale
+      : fallbackLocale
+        ? [fallbackLocale]
+        : []
+    const fileLocale = [locale, ...fallbacks].find((code) => available.includes(code)) ?? locale
+    Object.assign(doc, getExactFileDocument({ collection, doc, locale: fileLocale }))
+    return readFields(args, undefined, fileLocale)
+  }
+  // A URL hook needs scalar siblings even when the API response contains locale maps.
+  const names = getFileFieldNames(collection)
+  const fileFields = collection.fields.filter((field) => 'name' in field && names.has(field.name))
+  const ordinaryFields = collection.fields.filter((field) => !fileFields.includes(field))
+  const results = await Promise.all(
+    available.map(async (code) => {
+      const req = isolateObjectProperty(args.req, 'locale')
+      req.locale = code
+      const file = getExactFileDocument({ collection, doc, locale: code })
+      return [
+        code,
+        await readFields({ ...args, doc: file, locale: code, req }, fileFields, code),
+      ] as const
+    }),
+  )
+  for (const name of names) {
+    const values = results.flatMap(([code, file]) =>
+      Object.hasOwn(file, name) ? [[code, file[name]]] : [],
+    )
+    if (values.length) {
+      Object.assign(doc, { [name]: Object.fromEntries(values) })
+    } else {
+      delete doc[name]
+    }
+  }
+  return readFields(args, ordinaryFields)
+}
+
+async function readFields<T extends JsonObject>(
+  args: AfterReadArgs<T>,
+  fields?: Field[],
+  fileLocale?: string,
+): Promise<T> {
   const {
     collection,
     context,
@@ -74,6 +130,21 @@ export async function afterRead<T extends JsonObject>(args: AfterReadArgs<T>): P
 
   const currentDepth = incomingCurrentDepth || 1
 
+  let fileView
+  if (fileLocale && collection) {
+    const fileReq = isolateObjectProperty(req, 'locale')
+    fileReq.locale = fileLocale
+    const names = getFileFieldNames(collection)
+    // Projection and access checks mutate the response. File hooks still need the full source.
+    const source = { ...incomingDoc }
+    for (const name of names) {
+      if (typeof source[name] === 'object' && source[name] !== null) {
+        Object.assign(source, { [name]: deepCopyObjectSimple(source[name]) })
+      }
+    }
+    fileView = { names, req: fileReq, source }
+  }
+
   traverseFields({
     collection,
     context,
@@ -84,7 +155,8 @@ export async function afterRead<T extends JsonObject>(args: AfterReadArgs<T>): P
     fallbackLocale,
     fieldDepth: 0,
     fieldPromises,
-    fields: (collection?.fields || global?.fields)!,
+    fields: fields ?? (collection?.fields || global?.fields)!,
+    fileView,
     findMany: findMany!,
     flattenLocales,
     global,

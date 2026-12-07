@@ -813,6 +813,9 @@ export const deTranslations: DefaultTranslationsObject = {
     publishing: 'Veröffentlichung',
     restoreAsDraft: 'Als Entwurf wiederherstellen',
     restoredSuccessfully: 'Erfolgreich wiederhergestellt.',
+    restoreLocaleFile: 'Datei für {{locale}} wiederherstellen',
+    restoreLocaleFileMessage:
+      'Nur die Datei für {{locale}} wird aus dieser Version wiederhergestellt.',
     restoreThisVersion: 'Diese Version wiederherstellen',
     restoring: 'Wiederherstellen...',
     reverting: 'Zurücksetzen...',

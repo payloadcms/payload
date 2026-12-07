@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import path from 'node:path'
 
-import type { CollectionSlug } from '../../index.js'
+import type { CollectionSlug, TypedLocale } from '../../index.js'
 import type { PayloadRequest, Where } from '../../types/index.js'
 import type { UploadInstructions } from '../types.js'
 import type {
@@ -29,6 +29,7 @@ import { checkFileMetadataRestrictions } from '../checkFileRestrictions.js'
 import {
   CLIENT_UPLOAD_RECEIPT_LIFETIME_MS,
   createClientUploadReceipt,
+  getClientUploadLocale,
 } from '../clientUploadReceipt.js'
 import { getFileFromUploadInstructions } from '../getFileFromUploadInstructions.js'
 import { uploadRequiresServerValidation } from '../getFileTypeIdentity.js'
@@ -75,6 +76,8 @@ export const createUploadSession = async ({
 }: CreateUploadSessionArgs): Promise<ClientUploadSession> => {
   const owner = getOwner(req)
   const { collection, segmented } = getSegmentedCollection({ collectionSlug, req })
+
+  const fileLocale = getClientUploadLocale({ collectionSlug, req })
 
   if (operation === 'update' && !targetID) {
     throw new APIError('Replacing a file requires a target document ID.', 400)
@@ -180,7 +183,7 @@ export const createUploadSession = async ({
       ownerID: owner.ownerID,
       reservationKey: getReservationKey(),
       status: 'pending',
-      storage: { docPrefix, object: null, providerState: null },
+      storage: { docPrefix, locale: fileLocale, object: null, providerState: null },
       targetID: targetID ?? null,
       transfer: { concurrency, segments, strategy: 'segmented' },
       updatedAt: now.toISOString(),
@@ -378,7 +381,11 @@ export const setUploadSessionIntent = async ({
   const session = await findOwnedSession({ id, req })
 
   assertResumable({ session })
-  await assertSessionAccess({ req, session })
+  await assertSessionAccess({
+    req,
+    requestedLocale: options?.locale ?? req.searchParams?.get('locale') ?? undefined,
+    session,
+  })
 
   if (new TextEncoder().encode(JSON.stringify({ data, options })).byteLength > MAX_INTENT_BYTES) {
     throw new APIError('Document data is too large to keep with the upload.', 413)
@@ -438,7 +445,13 @@ export const completeUploadSession = async ({
     ? { data: dataArg, draft: draftArg, options: optionsArg }
     : (session.intent ?? {})
 
-  // Before access checks and document reads, so both use the locale of the original save.
+  // A background completion can arrive from a page showing another locale.
+  applySessionLocale({
+    req,
+    requestedLocale:
+      options?.locale ?? (dataArg ? (req.searchParams?.get('locale') ?? undefined) : undefined),
+    session,
+  })
   applySaveOptions({ options, req })
 
   if (session.status === 'completed' && session.documentID) {
@@ -732,14 +745,44 @@ const assertTargetAccess = async ({
   }
 }
 
-/** Re-runs collection and adapter access for an existing session. */
-const assertSessionAccess = async ({
+/** Use the recorded destination for transfer and recovery even after the editor switches locales. */
+const applySessionLocale = ({
   req,
+  requestedLocale,
   session,
 }: {
   req: PayloadRequest
+  requestedLocale?: string
+  session: UploadSessionDoc
+}): void => {
+  const collection = req.payload.collections[session.collectionSlug as CollectionSlug]?.config
+  if (!collection?.upload?.localized) {
+    return
+  }
+  const { locale } = session.storage
+  const { localization } = req.payload.config
+  if (
+    !locale ||
+    !localization ||
+    !localization.localeCodes.includes(locale) ||
+    (requestedLocale !== undefined && requestedLocale !== locale)
+  ) {
+    throw new APIError('Invalid upload reference.', 400)
+  }
+  req.locale = locale as TypedLocale
+}
+
+/** Re-runs collection and adapter access for an existing session. */
+const assertSessionAccess = async ({
+  req,
+  requestedLocale,
+  session,
+}: {
+  req: PayloadRequest
+  requestedLocale?: string
   session: UploadSessionDoc
 }): Promise<void> => {
+  applySessionLocale({ req, requestedLocale, session })
   await assertTargetAccess({ ...session, req, targetID: session.targetID ?? undefined })
 
   const { segmented } = getSegmentedCollection({ collectionSlug: session.collectionSlug, req })
@@ -1089,6 +1132,7 @@ const findDocumentByObjectKey = async ({
   // A transformed main file gets a new key, so the uploaded object is then the retained original.
   const document = await req.payload.db.findOne<{ id: number | string }>({
     collection: session.collectionSlug,
+    locale: session.storage.locale,
     req,
     where: {
       or: [
@@ -1107,6 +1151,7 @@ const findDocumentByObjectKey = async ({
   } = await req.payload.db.findVersions<{ id: number | string }>({
     collection: session.collectionSlug,
     limit: 1,
+    locale: session.storage.locale,
     pagination: false,
     req,
     where: {
@@ -1488,6 +1533,7 @@ const toClientSession = ({
     },
     hasIntent: Boolean(session.intent),
     isStorageComplete: Boolean(session.storageCompletedAt),
+    ...(session.storage.locale && { locale: session.storage.locale }),
     lastActivityAt: session.lastActivityAt,
     operation: session.operation,
     status: session.status,

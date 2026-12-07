@@ -791,6 +791,8 @@ export const isTranslations: DefaultTranslationsObject = {
     publishing: 'Gef út',
     restoreAsDraft: 'Endurheimta sem drög',
     restoredSuccessfully: 'Endurheimtur með góðum árangri.',
+    restoreLocaleFile: 'Endurheimta skrá fyrir {{locale}}',
+    restoreLocaleFileMessage: 'Aðeins skráin fyrir {{locale}} verður endurheimt úr þessari útgáfu.',
     restoreThisVersion: 'Endurheimta þessa útgáfu',
     restoring: 'Endurheimti...',
     reverting: 'Sný til baka...',

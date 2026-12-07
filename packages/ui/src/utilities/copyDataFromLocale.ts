@@ -8,6 +8,7 @@ import {
   type ServerFunction,
   traverseFields,
 } from 'payload'
+import { copyFileToLocale } from 'payload/internal'
 import {
   fieldAffectsData,
   fieldShouldBeLocalized,
@@ -247,6 +248,9 @@ export const copyDataFromLocale = async (args: CopyDataFromLocaleArgs) => {
 
   await canAccessAdmin({ req })
 
+  const uploadCollection = collectionSlug && collections[collectionSlug]?.config
+  const localizedUpload = uploadCollection && uploadCollection.upload?.localized
+
   const [fromLocaleData, toLocaleData] = await Promise.allSettled([
     globalSlug
       ? payload.findGlobal({
@@ -313,6 +317,17 @@ export const copyDataFromLocale = async (args: CopyDataFromLocaleArgs) => {
 
   const data = removeIdIfParentIsLocalized(dataWithID, fields)
 
+  if (localizedUpload) {
+    return copyFileToLocale({
+      id: docID,
+      collection: uploadCollection,
+      data,
+      fromLocale,
+      overwrite: overrideData,
+      req,
+      toLocale,
+    })
+  }
   return globalSlug
     ? await payload.updateGlobal({
         slug: globalSlug,

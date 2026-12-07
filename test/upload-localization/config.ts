@@ -1,0 +1,111 @@
+import type { CollectionConfig } from 'payload'
+
+import { cloudStoragePlugin } from '@payloadcms/plugin-cloud-storage'
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
+import { devUser } from '../credentials.js'
+import { versionedCloudAdapter } from '../plugin-cloud-storage/versionedCloudStorage.js'
+
+const dirname = path.dirname(fileURLToPath(import.meta.url))
+
+const media: CollectionConfig = {
+  slug: 'localized-media',
+  access: {
+    create: () => true,
+    delete: () => true,
+    read: () => true,
+    readVersions: () => true,
+    update: () => true,
+  },
+  fields: [{ name: 'caption', type: 'text' }],
+  upload: { localized: true, staticDir: path.resolve(dirname, 'media') },
+  versions: { maxPerDoc: 5 },
+}
+
+export default buildConfigWithDefaults({
+  config: {
+    collections: [
+      media,
+      {
+        ...media,
+        slug: 'localized-restore-media',
+        select: ({ operation }) => (operation === 'restoreVersion' ? { caption: true } : undefined),
+        upload: {
+          localized: true,
+          mimeTypes: ['image/png'],
+          staticDir: path.resolve(dirname, 'restore-media'),
+        },
+      },
+      {
+        slug: 'localized-links',
+        fields: [{ name: 'media', type: 'upload', relationTo: 'localized-media' }],
+      },
+      {
+        ...media,
+        slug: 'localized-unversioned',
+        fields: [{ name: 'caption', type: 'text', localized: true }],
+        versions: false,
+        upload: { localized: true, staticDir: path.resolve(dirname, 'unversioned-media') },
+      },
+      {
+        ...media,
+        slug: 'localized-drafts',
+        upload: { localized: true, staticDir: path.resolve(dirname, 'draft-media') },
+        versions: { drafts: { autosave: true }, maxPerDoc: 5 },
+      },
+      {
+        ...media,
+        slug: 'localized-prefix-media',
+        versions: false,
+        fields: [{ name: 'prefix', type: 'text' }],
+        upload: {
+          disableLocalStorage: true,
+          filenameCompoundIndex: ['prefix', 'filename'],
+          localized: true,
+          staticDir: path.resolve(dirname, 'prefix-media'),
+        },
+      },
+      {
+        ...media,
+        slug: 'shared-media',
+        upload: { staticDir: path.resolve(dirname, 'shared-media') },
+      },
+    ],
+    plugins: [
+      cloudStoragePlugin({
+        collections: { 'localized-prefix-media': { adapter: versionedCloudAdapter } },
+      }),
+    ],
+    localization: {
+      defaultLocale: 'en',
+      locales: [
+        { code: 'en', label: 'English' },
+        { code: 'fr', label: 'French' },
+        { code: 'de', fallbackLocale: ['fr', 'en'], label: 'German' },
+      ],
+    },
+    typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
+    upload: {
+      transformers: [
+        sharpTransformer({
+          collections: {
+            'localized-media': { variants: [{ name: 'card', height: 32, width: 32 }] },
+            'localized-restore-media': { variants: [{ name: 'card', height: 32, width: 32 }] },
+            'localized-drafts': { variants: [{ name: 'card', height: 32, width: 32 }] },
+          },
+        }),
+      ],
+    },
+  },
+  seed: async (payload) => {
+    await payload.create({
+      collection: 'users',
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+  },
+  suite: 'upload-localization',
+})

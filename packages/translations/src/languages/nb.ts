@@ -799,6 +799,8 @@ export const nbTranslations: DefaultTranslationsObject = {
     publishing: 'Publisering',
     restoreAsDraft: 'Gjenopprett som utkast',
     restoredSuccessfully: 'Gjenopprettet.',
+    restoreLocaleFile: 'Gjenopprett filen for {{locale}}',
+    restoreLocaleFileMessage: 'Bare filen for {{locale}} blir gjenopprettet fra denne versjonen.',
     restoreThisVersion: 'Gjenopprett denne versjonen',
     restoring: 'Gjenoppretter...',
     reverting: 'Tilbakestiller...',

@@ -785,6 +785,8 @@ export const koTranslations: DefaultTranslationsObject = {
     publishing: '게시',
     restoreAsDraft: '임시 저장으로 복원',
     restoredSuccessfully: '복원이 완료되었습니다.',
+    restoreLocaleFile: '{{locale}} 파일 복원',
+    restoreLocaleFileMessage: '이 버전에서 {{locale}} 파일만 복원합니다.',
     restoreThisVersion: '이 버전 복원',
     restoring: '복원 중...',
     reverting: '되돌리는 중...',
