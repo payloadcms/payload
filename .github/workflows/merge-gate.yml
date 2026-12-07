@@ -96,14 +96,19 @@ jobs:
           base="refs/remotes/origin/$BASE_REF"
           git fetch --no-tags --depth=100 origin "+refs/heads/$BASE_REF:$base" "$HEAD_SHA"
           for _ in $(seq 10); do
-            if merge_base=$(git merge-base "$base" "$HEAD_SHA"); then
-              echo "sha=$merge_base" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
+            git merge-base "$base" "$HEAD_SHA" > /dev/null && break
             git fetch --no-tags --deepen=500 origin "+refs/heads/$BASE_REF:$base" "$HEAD_SHA"
           done
-          echo "::error::Could not find the merge base with $BASE_REF"
-          exit 1
+          if ! merge_base=$(git merge-base "$base" "$HEAD_SHA"); then
+            echo "::error::Could not find the merge base with $BASE_REF"
+            exit 1
+          fi
+          echo "sha=$merge_base" >> "$GITHUB_OUTPUT"
+
+      # Codex loads project instructions and config from the checkout, which the PR can edit. The
+      # diff still shows changes to them, because it comes from git and not from these files.
+      - name: Remove project instructions
+        run: rm -rf AGENTS.md AGENTS.override.md .codex
 
       - name: Run Codex
         id: codex
@@ -124,7 +129,7 @@ jobs:
           prompt: |
             You are checking a pull request to payloadcms/payload, an open source headless CMS. A maintainer must approve every PR that changes Payload's public API, and you decide whether this one does.
 
-            Run `git diff ${{ steps.merge-base.outputs.sha }} HEAD` to see the changes. Read any file in the repository for context, but don't run code from it. docs/migration-guide/versioning.mdx describes what users can rely on.
+            Run `git diff ${{ steps.merge-base.outputs.sha }} HEAD` to see the changes. Read any file in the repository for context, but don't run code from it. Run `git show ${{ steps.merge-base.outputs.sha }}:docs/migration-guide/versioning.mdx` to read what users can rely on. Use that version and not the one in the checkout, because the PR may change it.
 
             The public API includes:
             - Exports from the entry points listed in the "exports" field of a package.json, including their TypeScript types
@@ -192,6 +197,13 @@ jobs:
 
             const { data: pullRequest } = await github.rest.pulls.get({ owner, repo, pull_number })
             const headSha = pullRequest.head.sha
+
+            // A re-run of an older run checked an earlier commit. The run for the latest commit
+            // handles this PR.
+            if (headSha !== context.payload.pull_request.head.sha) {
+              core.notice('This run checked an earlier commit, so it leaves the PR unchanged.')
+              return
+            }
 
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner,
@@ -277,6 +289,10 @@ jobs:
                 repo,
                 pull_number,
               })
+              // GitHub lists at most 3,000 files, so a change to this workflow could be missing
+              if (files.length >= 3000) {
+                return { needsApproval: true, reason: 'It changes too many files to check.' }
+              }
               const isGateWorkflowChanged = files.some(
                 (file) =>
                   file.filename === GATE_WORKFLOW_PATH || file.previous_filename === GATE_WORKFLOW_PATH,
