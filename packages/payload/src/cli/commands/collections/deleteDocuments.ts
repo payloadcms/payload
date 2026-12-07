@@ -24,6 +24,7 @@ export const createDeleteDocumentsCommand = defineCLICommand({
         fallbackLocale: args.fallbackLocale,
         locale: args.locale,
         overrideAccess: args.overrideAccess,
+        overrideLock: args.overrideLock,
         trash: args.trash,
       })
     } else if (args.where !== undefined) {
@@ -33,6 +34,7 @@ export const createDeleteDocumentsCommand = defineCLICommand({
         fallbackLocale: args.fallbackLocale,
         locale: args.locale,
         overrideAccess: args.overrideAccess,
+        overrideLock: args.overrideLock,
         trash: args.trash,
         where: args.where,
       })

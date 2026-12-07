@@ -199,11 +199,10 @@
     "pretest": "pnpm build"
   },
   "dependencies": {
-    "@next/env": "16.4.6",
+    "@next/env": "16.5.0",
     "@payloadcms/translations": "workspace:*",
     "@standard-schema/spec": "1.1.0",
     "@types/busboy": "1.5.4",
-    "bson-objectid": "2.0.4",
     "busboy": "^1.6.0",
     "ci-info": "4.4.0",
     "commander": "15.0.0",

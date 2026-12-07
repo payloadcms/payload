@@ -648,6 +648,11 @@ export const idTranslations: DefaultTranslationsObject = {
     addFile: 'Tambah file',
     addFiles: 'Tambah file',
     bulkUpload: 'Unggah Massal',
+    bulkUploadFailed: 'Gagal mengunggah {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Berhasil mengunggah {{count}} dari {{total}} {{label}}. Perbaiki sisanya lalu simpan lagi.',
+    bulkUploadPosition: '{{current}} dari {{total}}',
+    bulkUploadSucceeded: 'Berhasil mengunggah {{count}} {{label}}.',
     cancelUpload: 'Batalkan unggahan',
     copyLinkToFile: 'Salin tautan ke file',
     copyURL: 'Salin URL',
@@ -683,6 +688,7 @@ export const idTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Tempel dari papan klip',
     pasteURL: 'Tempel URL',
     previewSizes: 'Ukuran Pratinjau',
+    processingAndSavingFile: 'Memproses dan menyimpan {{filename}}…',
     renameFile: 'Ganti nama file',
     replaceFile: 'Ganti berkas',
     resumingFile: 'Melanjutkan {{filename}}',
@@ -774,6 +780,8 @@ export const idTranslations: DefaultTranslationsObject = {
     draft: 'Draf',
     draftHasPublishedVersion: 'Draf (memiliki versi yang dipublikasikan)',
     draftSavedSuccessfully: 'Draf berhasil disimpan.',
+    duplicateScheduledEvent:
+      'Acara ini sudah dijadwalkan pada waktu ini. Pilih waktu lain atau hapus acara yang sudah ada.',
     lastSavedAgo: 'Disimpan {{distance}} yang lalu',
     modifiedOnly: 'Hanya yang diubah',
     moreVersions: 'Versi lainnya...',

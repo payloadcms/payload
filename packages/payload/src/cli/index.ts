@@ -9,6 +9,7 @@ import { loadCLICommands, validateCLICommandNames } from './program/loadCommands
 import { normalizeHelpArguments } from './program/normalizeHelpArguments.js'
 import { registerCLICommand } from './program/registerCommand.js'
 import { registerCloudflareWorkersShim } from './runtime/cloudflareWorkers/index.js'
+import { waitForPendingWork } from './runtime/cloudflareWorkers/waitUntil.js'
 import { createCLIRuntime } from './runtime/createRuntime.js'
 import { loadEnv } from './runtime/loadEnv.js'
 import { isJSONOutput, withCLIOutputMode, withErrorHandling } from './runtime/output.js'
@@ -62,6 +63,8 @@ const runCLI = async ({ isJSON }: { isJSON: boolean }): Promise<boolean> => {
   await cli.parseAsync(normalizeHelpArguments({ args: process.argv, cli })).finally(async () => {
     // Cleanup runtime
     if (!runtime.isScheduled) {
+      // Before `destroy`, since the work may still use Payload or the bindings
+      await waitForPendingWork()
       await runtime.destroy()
     }
   })

@@ -652,6 +652,11 @@ export const huTranslations: DefaultTranslationsObject = {
     addFile: 'Fájl hozzáadása',
     addFiles: 'Fájlok hozzáadása',
     bulkUpload: 'Tömeges feltöltés',
+    bulkUploadFailed: 'Nem sikerült feltölteni {{count}} {{label}} elemet.',
+    bulkUploadPartiallySucceeded:
+      '{{total}} {{label}} közül {{count}} feltöltve. Javítsa a többit, és mentse újra.',
+    bulkUploadPosition: '{{current}}/{{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} feltöltve.',
     cancelUpload: 'Feltöltés megszakítása',
     copyLinkToFile: 'Hivatkozás másolása a fájlhoz',
     copyURL: 'URL másolása',
@@ -687,6 +692,7 @@ export const huTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Beillesztés a vágólapról',
     pasteURL: 'URL beillesztése',
     previewSizes: 'Előnézeti méretek',
+    processingAndSavingFile: '{{filename}} feldolgozása és mentése…',
     renameFile: 'Fájl átnevezése',
     replaceFile: 'Fájl cseréje',
     resumingFile: '{{filename}} folytatása',
@@ -782,6 +788,8 @@ export const huTranslations: DefaultTranslationsObject = {
     draft: 'Piszkozat',
     draftHasPublishedVersion: 'Piszkozat (van közzétett verziója)',
     draftSavedSuccessfully: 'A piszkozat sikeresen mentve.',
+    duplicateScheduledEvent:
+      'Ez az esemény már ütemezve van erre az időpontra. Válasszon másik időpontot, vagy törölje a meglévő eseményt.',
     lastSavedAgo: 'Mentve {{distance}}',
     modifiedOnly: 'Módosítva csak',
     moreVersions: 'További verziók...',

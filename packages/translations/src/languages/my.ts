@@ -630,6 +630,11 @@ export const myTranslations: DefaultTranslationsObject = {
     addFile: 'ဖိုင်ထည့်ပါ',
     addFiles: 'ဖိုင်များ ထည့်ပါ',
     bulkUpload: 'အစုလိုက် အပ်လုဒ်',
+    bulkUploadFailed: '{{label}} {{count}} ခု အပ်လုဒ်လုပ်၍ မရပါ။',
+    bulkUploadPartiallySucceeded:
+      '{{label}} {{total}} ခုအနက် {{count}} ခု အပ်လုဒ်လုပ်ပြီးပါပြီ။ ကျန်သည်များကို ပြင်ပြီး ထပ်မံသိမ်းဆည်းပါ။',
+    bulkUploadPosition: '{{total}} ခုအနက် {{current}} ခု',
+    bulkUploadSucceeded: '{{label}} {{count}} ခု အပ်လုဒ်လုပ်ပြီးပါပြီ။',
     cancelUpload: 'အပ်လုဒ်ကို ပယ်ဖျက်ပါ',
     copyLinkToFile: 'ဖိုင်အတွက်လင့်ခ်ကို ကူးယူပါ',
     copyURL: 'URL ကို ကူးယူပါ',
@@ -663,6 +668,7 @@ export const myTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'ကလစ်ဘုတ်မှ ကူးထည့်ပါ',
     pasteURL: 'URL ကို ကူးထည့်ပါ',
     previewSizes: 'အစမ်းကြည့်အရွယ်အစားများ',
+    processingAndSavingFile: '{{filename}} ကို စီမံဆောင်ရွက်ပြီး သိမ်းဆည်းနေသည်…',
     renameFile: 'ဖိုင်အမည်ပြောင်းရန်',
     replaceFile: 'ဖိုင်ကို ပြန်လည်အစားထိုးပါ',
     resumingFile: '{{filename}} ကို ဆက်လက်လုပ်ဆောင်နေသည်',
@@ -747,6 +753,8 @@ export const myTranslations: DefaultTranslationsObject = {
     draft: 'မူကြမ်း',
     draftHasPublishedVersion: 'မူကြမ်း (ထုတ်ဝေထားသော ဗားရှင်း ရှိသည်)',
     draftSavedSuccessfully: 'မူကြမ်းကို အောင်မြင်စွာ သိမ်းဆည်းပြီးပါပြီ။',
+    duplicateScheduledEvent:
+      'ဤအစီအစဉ်ကို ဤအချိန်အတွက် စီစဉ်ထားပြီးဖြစ်သည်။ အခြားအချိန်ကို ရွေးချယ်ပါ သို့မဟုတ် ရှိပြီးသားအစီအစဉ်ကို ဖျက်ပါ။',
     lastSavedAgo: 'သိမ်းချက် {{distance}} ကြာပြီး',
     modifiedOnly: 'ပြောင်းလဲထားသော အရာများသာ',
     moreVersions: 'ပိုမိုများသော ဗားရှင်းများ...',

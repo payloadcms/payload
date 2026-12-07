@@ -644,6 +644,11 @@ export const bnInTranslations: DefaultTranslationsObject = {
     addFile: 'ফাইল যোগ করুন',
     addFiles: 'ফাইলগুলি যোগ করুন',
     bulkUpload: 'বাল্ক আপলোড',
+    bulkUploadFailed: '{{count}}টি {{label}} আপলোড করা যায়নি।',
+    bulkUploadPartiallySucceeded:
+      '{{total}}টির মধ্যে {{count}}টি {{label}} আপলোড হয়েছে। বাকিগুলো ঠিক করে আবার সংরক্ষণ করুন।',
+    bulkUploadPosition: '{{total}}টির মধ্যে {{current}}টি',
+    bulkUploadSucceeded: '{{count}}টি {{label}} আপলোড হয়েছে।',
     cancelUpload: 'আপলোড বাতিল করুন',
     copyLinkToFile: 'ফাইলের লিঙ্ক অনুলিপি করুন',
     copyURL: 'URL অনুলিপি করুন',
@@ -677,6 +682,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'ক্লিপবোর্ড থেকে পেস্ট করুন',
     pasteURL: 'URL পেস্ট করুন',
     previewSizes: 'প্রিভিউ আকারগুলি',
+    processingAndSavingFile: '{{filename}} প্রক্রিয়া ও সংরক্ষণ করা হচ্ছে…',
     renameFile: 'ফাইলের নাম পরিবর্তন করুন',
     replaceFile: 'ফাইল প্রতিস্থাপন করুন',
     resumingFile: '{{filename}} আবার শুরু হচ্ছে',
@@ -762,6 +768,8 @@ export const bnInTranslations: DefaultTranslationsObject = {
     draft: 'খসড়া',
     draftHasPublishedVersion: 'খসড়া (প্রকাশিত সংস্করণ রয়েছে)',
     draftSavedSuccessfully: 'খসড়া সফলভাবে সংরক্ষিত হয়েছে।',
+    duplicateScheduledEvent:
+      'এই ইভেন্টটি ইতিমধ্যে এই সময়ের জন্য নির্ধারিত আছে। অন্য সময় বেছে নিন অথবা বিদ্যমান ইভেন্টটি মুছে দিন।',
     lastSavedAgo: '{{distance}} আগে সংরক্ষণ করা হয়েছে',
     modifiedOnly: 'শুধুমাত্র পরিবর্তিত',
     moreVersions: 'আরও সংস্করণ...',

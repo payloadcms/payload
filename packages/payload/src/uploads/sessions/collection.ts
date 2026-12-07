@@ -3,8 +3,6 @@ import type { CollectionConfig } from '../../collections/config/types.js'
 import { uploadSessionEndpoints } from './endpoints.js'
 import { uploadSessionsCollectionSlug } from './slug.js'
 
-export { uploadSessionsCollectionSlug }
-
 const denyAccess = () => false
 
 /**

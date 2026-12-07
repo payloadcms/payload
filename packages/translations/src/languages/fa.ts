@@ -636,6 +636,11 @@ export const faTranslations: DefaultTranslationsObject = {
     addFile: 'افزودن فایل',
     addFiles: 'افزودن فایل‌ها',
     bulkUpload: 'آپلود گروهی',
+    bulkUploadFailed: 'بارگذاری {{count}} {{label}} ناموفق بود.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} از {{total}} {{label}} بارگذاری شد. بقیه را اصلاح کنید و دوباره ذخیره کنید.',
+    bulkUploadPosition: '{{current}} از {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} بارگذاری شد.',
     cancelUpload: 'لغو بارگذاری',
     copyLinkToFile: 'کپی پیوند به فایل',
     copyURL: 'کپی URL',
@@ -670,6 +675,7 @@ export const faTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'جای‌گذاری از کلیپ‌بورد',
     pasteURL: 'جای‌گذاری URL',
     previewSizes: 'اندازه‌های پیش‌نمایش',
+    processingAndSavingFile: 'در حال پردازش و ذخیره {{filename}}…',
     renameFile: 'تغییر نام فایل',
     replaceFile: 'جایگزینی فایل',
     resumingFile: 'در حال ازسرگیری {{filename}}',
@@ -758,6 +764,8 @@ export const faTranslations: DefaultTranslationsObject = {
     draft: 'پیش‌نویس',
     draftHasPublishedVersion: 'پیش‌نویس (نسخه منتشر شده دارد)',
     draftSavedSuccessfully: 'پیش‌نویس با موفقیت ذخیره شد.',
+    duplicateScheduledEvent:
+      'این رویداد قبلاً برای این زمان برنامه‌ریزی شده است. زمان دیگری انتخاب کنید یا رویداد موجود را حذف کنید.',
     lastSavedAgo: 'ذخیره شده {{distance}} پیش',
     modifiedOnly: 'فقط موارد تغییر کرده',
     moreVersions: 'نسخه‌های بیشتر...',

@@ -650,6 +650,11 @@ export const roTranslations: DefaultTranslationsObject = {
     addFile: 'Adaugă fișier',
     addFiles: 'Adăugați fișiere',
     bulkUpload: 'Încărcare în masă',
+    bulkUploadFailed: 'Nu s-au putut încărca {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'S-au încărcat {{count}} din {{total}} {{label}}. Corectați-le pe celelalte și salvați din nou.',
+    bulkUploadPosition: '{{current}} din {{total}}',
+    bulkUploadSucceeded: 'S-au încărcat {{count}} {{label}}.',
     cancelUpload: 'Anulează încărcarea',
     copyLinkToFile: 'Copiați linkul către fișier',
     copyURL: 'Copiați URL-ul',
@@ -685,6 +690,7 @@ export const roTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Lipește din clipboard',
     pasteURL: 'Lipește URL',
     previewSizes: 'Dimensiuni Previzualizare',
+    processingAndSavingFile: 'Se procesează și se salvează {{filename}}…',
     renameFile: 'Redenumiți fișierul',
     replaceFile: 'Înlocuiți fișierul',
     resumingFile: 'Se reia {{filename}}',
@@ -781,6 +787,8 @@ export const roTranslations: DefaultTranslationsObject = {
     draft: 'Proiect',
     draftHasPublishedVersion: 'Proiect (are versiune publicată)',
     draftSavedSuccessfully: 'Proiect salvat cu succes.',
+    duplicateScheduledEvent:
+      'Acest eveniment este deja programat pentru această oră. Alegeți altă oră sau ștergeți evenimentul existent.',
     lastSavedAgo: 'Salvat acum {{distance}}',
     modifiedOnly: 'Modificat doar',
     moreVersions: 'Mai multe versiuni...',

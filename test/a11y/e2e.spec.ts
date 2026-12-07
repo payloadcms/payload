@@ -7,6 +7,7 @@ import { formatAdminURL } from 'payload/shared'
 import * as qs from 'qs-esm'
 
 import { waitForFormReady } from '../__helpers/e2e/helpers.js'
+import { throttleUploads } from '../__helpers/e2e/uploadProgress.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { patchPageMethods } from '../__setup/e2e/patchPageMethods.js'
@@ -670,6 +671,85 @@ test.describe('Admin accessibility', () => {
       }
     })
 
+    test('should only offer to close a save notification once it can be closed', async ({
+      page: workflowPage,
+    }) => {
+      let releaseSave = () => {}
+      const saveHeld = new Promise<void>((resolve) => {
+        releaseSave = resolve
+      })
+
+      await withWorkflowPost({
+        action: async ({ id, title }) => {
+          // Hold the save so its "Submitting..." toast stays in Sonner's loading state.
+          await workflowPage.route(
+            (url) => url.pathname === `/api/posts/${id}`,
+            async (route) => {
+              if (route.request().method() !== 'GET') {
+                await saveHeld
+              }
+
+              await route.continue()
+            },
+          )
+
+          try {
+            const input = workflowPage
+              .getByRole('textbox', { name: /^Title\b/ })
+              .and(workflowPage.locator('#field-title'))
+            const save = workflowPage.getByRole('button', { name: 'Save Draft', exact: true })
+
+            await tabToWorkflowControl({ control: input, page: workflowPage })
+            await workflowPage.keyboard.press('ControlOrMeta+A')
+            await workflowPage.keyboard.type(`${title} edited`)
+            await tabToWorkflowControl({
+              control: save,
+              direction: 'Shift+Tab',
+              page: workflowPage,
+            })
+            await workflowPage.keyboard.press('Enter')
+
+            const submitting = workflowPage
+              .locator('[data-sonner-toast]')
+              .filter({ hasText: 'Submitting...' })
+
+            await expect(submitting).toBeVisible()
+            // Sonner ignores the close button of a loading toast, so none may be exposed.
+            await expect(
+              submitting.getByRole('button', { name: 'Close toast', exact: true }),
+            ).toHaveCount(0)
+
+            releaseSave()
+
+            const saved = workflowPage
+              .locator('[data-sonner-toast]')
+              .filter({ hasText: /successfully|saved/i })
+            const close = saved.getByRole('button', { name: 'Close toast', exact: true })
+
+            await expect(saved).toBeVisible()
+            await close.focus()
+            await expect(close).toBeFocused()
+            await close.press('Enter')
+            await expect(saved).toBeHidden()
+            await expectPersistedWorkflowPost({
+              id,
+              draft: true,
+              page: workflowPage,
+              serverURL,
+              title: `${title} edited`,
+            })
+          } finally {
+            releaseSave()
+            await workflowPage.unrouteAll({ behavior: 'wait' })
+          }
+        },
+        initialStatus: 'draft',
+        page: workflowPage,
+        postsURL,
+        serverURL,
+      })
+    })
+
     test('should identify invalid fields after a keyboard save without discarding valid input', async ({
       page: workflowPage,
     }) => {
@@ -1151,6 +1231,48 @@ test.describe('Admin accessibility', () => {
       await chooseWorkflowUpload({ page })
       await expect(filename).toHaveValue('image.png')
       await expect(preview).toHaveAccessibleName('image.png')
+    })
+
+    test('should expose the uploading file to assistive technology without each percent sent', async ({
+      page,
+    }) => {
+      const alt = `Accessibility upload progress ${randomUUID()}`
+
+      try {
+        await page.goto(`${serverURL}/admin/collections/media/create`)
+        await chooseWorkflowUpload({ page })
+        await page.getByLabel(/^Alt\b/).fill(alt)
+
+        // About 6 seconds for the 88 KB image, so progress shows long enough to inspect.
+        const stopThrottling = await throttleUploads({ bytesPerSecond: 15 * 1024, page })
+
+        try {
+          await page.getByRole('button', { name: 'Save', exact: true }).click()
+          const uploading = page
+            .locator('[data-sonner-toast]')
+            .filter({ hasText: /Uploading image\.png: \d+%/ })
+
+          await expect(uploading).toBeVisible()
+          // The percentage changes too often to announce; screen readers get the file once.
+          const snapshot = await uploading.ariaSnapshot()
+
+          expect(snapshot).toContain('Uploading image.png')
+          expect(snapshot).not.toMatch(/\d+%/)
+          await expect(
+            page.locator('[data-sonner-toast]').filter({ hasText: /successfully/i }),
+          ).toBeVisible({ timeout: 30000 })
+        } finally {
+          await stopThrottling()
+        }
+      } finally {
+        const result = await page.request.get(`${serverURL}/api/media`, {
+          params: { 'where[alt][equals]': alt },
+        })
+
+        for (const doc of (await result.json()).docs) {
+          await expect(await page.request.delete(`${serverURL}/api/media/${doc.id}`)).toBeOK()
+        }
+      }
     })
 
     test('should recover from required alternative text and save an image using the keyboard', async ({

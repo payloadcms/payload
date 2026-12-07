@@ -640,6 +640,11 @@ export const csTranslations: DefaultTranslationsObject = {
     addFile: 'Přidat soubor',
     addFiles: 'Přidat soubory',
     bulkUpload: 'Hromadné nahrání',
+    bulkUploadFailed: 'Nepodařilo se nahrát {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Nahráno {{count}} z {{total}} {{label}}. Opravte zbývající a uložte znovu.',
+    bulkUploadPosition: '{{current}} z {{total}}',
+    bulkUploadSucceeded: 'Nahráno {{count}} {{label}}.',
     cancelUpload: 'Zrušit nahrávání',
     copyLinkToFile: 'Zkopírovat odkaz na soubor',
     copyURL: 'Zkopírovat URL',
@@ -675,6 +680,7 @@ export const csTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Vložit ze schránky',
     pasteURL: 'Vložit URL',
     previewSizes: 'Náhled velikostí',
+    processingAndSavingFile: 'Zpracování a ukládání {{filename}}…',
     renameFile: 'Přejmenovat soubor',
     replaceFile: 'Nahradit soubor',
     resumingFile: 'Obnovování {{filename}}',
@@ -764,6 +770,8 @@ export const csTranslations: DefaultTranslationsObject = {
     draft: 'Koncept',
     draftHasPublishedVersion: 'Koncept (má publikovanou verzi)',
     draftSavedSuccessfully: 'Koncept úspěšně uložen.',
+    duplicateScheduledEvent:
+      'Tato událost je již naplánována na tento čas. Vyberte jiný čas nebo odstraňte stávající událost.',
     lastSavedAgo: 'Uloženo před {{distance}}',
     modifiedOnly: 'Pouze upraveno',
     moreVersions: 'Více verzí...',
