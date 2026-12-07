@@ -22,6 +22,19 @@ function textFile({ content, name }: { content: string; name: string }) {
 test.suite('Localized filename allocation', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('enforces a filename index made only of shared fields', async ({ payload }) => {
+    const collection = 'localized-shared-index'
+    const create = (name: string) =>
+      payload.create({
+        collection,
+        data: { prefix: 'one-prefix' },
+        file: textFile({ name, content: name }),
+      })
+    await create('one.txt')
+    await expect(create('two.txt')).rejects.toThrow()
+    expect((await payload.count({ collection })).totalDocs).toBe(1)
+  })
+
   test('allows a corrected nested update after validation fails without a transaction', async ({
     payload,
   }) => {

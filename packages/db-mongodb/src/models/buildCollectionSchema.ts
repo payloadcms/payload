@@ -42,7 +42,9 @@ export const buildCollectionSchema = ({
   if (Array.isArray(collection.upload.filenameCompoundIndex)) {
     const fields = collection.upload.filenameCompoundIndex
     const locales =
-      collection.upload.localized && payload.config.localization
+      collection.upload.localized &&
+      payload.config.localization &&
+      collection.flattenedFields.some((field) => field.localized && fields.includes(field.name))
         ? payload.config.localization.localeCodes
         : [undefined]
     for (const locale of locales) {

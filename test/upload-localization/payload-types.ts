@@ -162,6 +162,7 @@ export interface Config {
     'localized-unversioned': LocalizedUnversioned;
     'localized-drafts': LocalizedDraft;
     'localized-prefix-media': LocalizedPrefixMedia;
+    'localized-shared-index': LocalizedSharedIndex;
     'shared-media': SharedMedia;
     'payload-kv': PayloadKv;
     users: User;
@@ -179,6 +180,7 @@ export interface Config {
     'localized-unversioned': LocalizedUnversionedSelect<false> | LocalizedUnversionedSelect<true>;
     'localized-drafts': LocalizedDraftsSelect<false> | LocalizedDraftsSelect<true>;
     'localized-prefix-media': LocalizedPrefixMediaSelect<false> | LocalizedPrefixMediaSelect<true>;
+    'localized-shared-index': LocalizedSharedIndexSelect<false> | LocalizedSharedIndexSelect<true>;
     'shared-media': SharedMediaSelect<false> | SharedMediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
@@ -530,6 +532,46 @@ export interface LocalizedPrefixMedia {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-shared-index".
+ */
+export interface LocalizedSharedIndex {
+  id: number;
+  prefix?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "shared-media".
  */
 export interface SharedMedia {
@@ -615,6 +657,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'localized-prefix-media';
         value: number | LocalizedPrefixMedia;
+      } | null)
+    | ({
+        relationTo: 'localized-shared-index';
+        value: number | LocalizedSharedIndex;
       } | null)
     | ({
         relationTo: 'shared-media';
@@ -941,6 +987,41 @@ export interface LocalizedPrefixMediaSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-shared-index_select".
+ */
+export interface LocalizedSharedIndexSelect<T extends boolean = true> {
+  prefix?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "shared-media_select".
  */
 export interface SharedMediaSelect<T extends boolean = true> {
@@ -1104,6 +1185,7 @@ export interface CollectionQueryWidget {
       | 'localized-unversioned'
       | 'localized-drafts'
       | 'localized-prefix-media'
+      | 'localized-shared-index'
       | 'shared-media'
       | 'users';
     where?:
@@ -1135,6 +1217,7 @@ export interface ActivityWidget {
           | 'localized-unversioned'
           | 'localized-drafts'
           | 'localized-prefix-media'
+          | 'localized-shared-index'
           | 'shared-media'
           | 'users'
         )[]
@@ -1155,6 +1238,7 @@ export interface UploadDropzoneWidget {
           | 'localized-unversioned'
           | 'localized-drafts'
           | 'localized-prefix-media'
+          | 'localized-shared-index'
           | 'shared-media'
         )[]
       | null;

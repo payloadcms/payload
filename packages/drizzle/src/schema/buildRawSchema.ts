@@ -134,12 +134,21 @@ const buildTables = ({ adapter, setColumnID }: Args) => {
 
     // A localized filename can belong to a different table than its prefix. The
     // upload operation reserves their combined storage name in a unique index.
-    if (collection.upload.filenameCompoundIndex && !collection.upload.localized) {
+    const filenameIndex = collection.upload.filenameCompoundIndex
+    if (
+      filenameIndex &&
+      !(
+        collection.upload.localized &&
+        collection.flattenedFields.some(
+          (field) => field.localized && filenameIndex.includes(field.name),
+        )
+      )
+    ) {
       const indexName = buildIndexName({ name: `${tableName}_filename_compound`, adapter })
 
       baseIndexes.filename_compound_index = {
         name: indexName,
-        on: collection.upload.filenameCompoundIndex.map((f) => f),
+        on: [...filenameIndex],
         unique: true,
       }
     }

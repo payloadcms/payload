@@ -78,6 +78,17 @@ export default buildConfigWithDefaults({
       },
       {
         ...media,
+        slug: 'localized-shared-index',
+        fields: [{ name: 'prefix', type: 'text' }],
+        versions: false,
+        upload: {
+          localized: true,
+          filenameCompoundIndex: ['prefix'],
+          staticDir: path.resolve(dirname, 'shared-index-media'),
+        },
+      },
+      {
+        ...media,
         slug: 'shared-media',
         upload: { staticDir: path.resolve(dirname, 'shared-media') },
       },
