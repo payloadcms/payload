@@ -96,10 +96,11 @@ export type SegmentedUploadCapability = {
    * one is. Without it, core can call it again after the object is committed, so it must then only
    * finish any cleanup.
    *
-   * When committing takes more than one request can do, return progress as `providerState`
-   * instead. Core stores it, and the browser calls again until the size comes back. Keep every
-   * staged segment until then: core reconciles before each call and refuses to continue while one
-   * is missing, and a call may have to start the commit over.
+   * When committing takes more than one request can do, return progress as `providerState` instead.
+   * Core stores it, and the browser calls again right away until the size comes back, so move the
+   * commit forward on every call. Keep every staged segment until then: core reconciles before each
+   * call and refuses to continue while one is missing, and a call may have to start the commit
+   * over.
    */
   complete: (args: {
     object: ReservedObject

@@ -1346,6 +1346,65 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
     }
   })
 
+  test('should not run a late staging cleanup that another sweep attempted since it was read', async ({
+    payload,
+    restClient,
+  }) => {
+    const { cleanupStaging, restore } = addCleanupStaging({ payload })
+
+    try {
+      const sessions: ClientUploadSession[] = []
+
+      for (const title of ['First', 'Second']) {
+        const session = await createSession({ restClient })
+
+        await uploadAllSegments({ restClient, session })
+        await complete({ data: { title }, restClient, session })
+        sessions.push(session)
+      }
+
+      const [first, second] = sessions as [ClientUploadSession, ClientUploadSession]
+      const setStagingCleanup = ({
+        id,
+        attempts,
+        dueAgoMs,
+      }: {
+        attempts: number
+        dueAgoMs: number
+        id: number | string
+      }) =>
+        payload.db.updateOne({
+          id,
+          collection: uploadSessionsCollectionSlug,
+          data: {
+            stagingCleanupAttempts: attempts,
+            stagingCleanupDueAt: new Date(Date.now() - dueAgoMs).toISOString(),
+          },
+        })
+
+      // The sweep reads both, then cleans the first one up while it still holds its old read of the
+      // second. Meanwhile, another sweep failed an attempt on the second and its lease expired.
+      await setStagingCleanup({ id: first.id, attempts: 0, dueAgoMs: 2000 })
+      await setStagingCleanup({ id: second.id, attempts: 0, dueAgoMs: 1000 })
+      cleanupStaging.mockImplementationOnce(async () => {
+        await setStagingCleanup({ id: second.id, attempts: 3, dueAgoMs: 1000 })
+      })
+
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).toHaveBeenCalledTimes(1)
+
+      const secondDoc = await payload.db.findOne<{ stagingCleanupAttempts?: null | number }>({
+        collection: uploadSessionsCollectionSlug,
+        where: { id: { equals: second.id } },
+      })
+
+      expect(secondDoc?.stagingCleanupAttempts).toBe(3)
+    } finally {
+      restore()
+    }
+  })
+
   test('should not cancel while a completion holds the lease', async ({ payload, restClient }) => {
     const session = await createSession({ restClient })
 

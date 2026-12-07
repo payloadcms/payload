@@ -1380,6 +1380,15 @@ const cleanupLateStaging = async ({
       and: [
         { id: { equals: session.id } },
         { stagingCleanupDueAt: { less_than: now.toISOString() } },
+        // Another sweep may have attempted it since this one read the session.
+        typeof session.stagingCleanupAttempts === 'number'
+          ? { stagingCleanupAttempts: { equals: session.stagingCleanupAttempts } }
+          : {
+              or: [
+                { stagingCleanupAttempts: { exists: false } },
+                { stagingCleanupAttempts: { equals: null } },
+              ],
+            },
       ],
     },
   })) as null | UploadSessionDoc
