@@ -47,6 +47,7 @@ import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
 import { killTransaction } from '../../utilities/killTransaction.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
+import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
 import { getLatestCollectionVersion } from '../../versions/getLatestCollectionVersion.js'
 import { getRestoredStatusesToAuthorize } from '../../versions/getRestoredStatusesToAuthorize.js'
 import { saveVersion } from '../../versions/saveVersion.js'
@@ -233,6 +234,19 @@ export const restoreVersionOperation = async <
         ...getFileLocales({ collection, doc: versionToRestoreWithLocales }),
         ...getFileLocales({ collection, doc: prevDocWithLocales }),
       ])
+      const latestDraft =
+        draftArg && collection.versions.drafts
+          ? (
+              await payload.db.findVersions({
+                collection: collection.slug,
+                limit: 1,
+                pagination: false,
+                req,
+                select: { id: true },
+                where: { and: [{ parent: { equals: parentDocID } }, { latest: { equals: true } }] },
+              })
+            ).docs[0]
+          : undefined
       for (const fileLocale of locales) {
         const scoped = isolateObjectProperty(req, ['fallbackLocale', 'locale'])
         scoped.locale = fileLocale
@@ -258,17 +272,32 @@ export const restoreVersionOperation = async <
           { id: parentDocID, slug: collection.slug, data, req: scoped },
           collection.access.update,
         )
-        if (
-          hasWhereAccessResult(access) &&
-          !(await payload.db.findOne({
+        if (hasWhereAccessResult(access)) {
+          const query = {
             collection: collection.slug,
             locale: fileLocale,
             req: scoped,
-            select: { id: true },
-            where: combineQueries({ id: { equals: parentDocID } }, access),
-          }))
-        ) {
-          throw new Forbidden(req.t)
+            select: { id: true } as const,
+          }
+          const permitted = latestDraft
+            ? (
+                await payload.db.findVersions({
+                  ...query,
+                  limit: 1,
+                  pagination: false,
+                  where: combineQueries(
+                    { id: { equals: latestDraft.id } },
+                    appendVersionToQueryKey(access),
+                  ),
+                })
+              ).docs[0]
+            : await payload.db.findOne({
+                ...query,
+                where: combineQueries({ id: { equals: parentDocID } }, access),
+              })
+          if (!permitted) {
+            throw new Forbidden(req.t)
+          }
         }
         if (source.filename) {
           await payload.findVersionByID({

@@ -56,6 +56,45 @@ async function temporaryStorage({ payload, slug }: { payload: Payload; slug: Col
 test.suite('Localized upload versions', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('checks locale filters on the editable draft during a full draft restore', async ({
+    payload,
+  }) => {
+    const collection = 'localized-drafts'
+    const doc = await payload.create({
+      collection,
+      data: { _status: 'published', caption: 'published' },
+      file: await imageFile({ name: 'draft-access', red: 55 }),
+      locale: 'fr',
+    })
+    const {
+      docs: [revision],
+    } = await payload.findVersions({ collection, where: { parent: { equals: doc.id } } })
+    await payload.update({
+      id: doc.id,
+      collection,
+      data: { caption: 'editable' },
+      draft: true,
+      locale: 'fr',
+    })
+    const { access } = payload.collections[collection].config
+    const previous = access.update
+    try {
+      access.update = ({ req }) =>
+        req.locale === 'fr' ? { caption: { equals: 'editable' } } : true
+      await expect(
+        payload.restoreVersion({
+          collection,
+          id: String(revision!.id),
+          draft: true,
+          locale: 'en',
+          overrideAccess: false,
+        }),
+      ).resolves.toHaveProperty('id', doc.id)
+    } finally {
+      access.update = previous
+    }
+  })
+
   test('reads the selected revision once when restoring its file', async ({ payload }) => {
     const media = await payload.create({
       collection,
