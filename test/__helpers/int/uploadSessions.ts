@@ -202,8 +202,8 @@ export const createUploadSessionHelpers = ({
 /**
  * Runs the browser uploader against the test server: requests to `/api` go to the in-process
  * Payload handler and segment uploads go straight to storage, unless the adapter sends them to a
- * Payload endpoint. `onStoragePut` is called for every segment that was uploaded. Restores
- * `fetch` after.
+ * Payload endpoint. `onStoragePut` is called for every segment that was uploaded. Returns only
+ * once every request it sent has settled, then restores `fetch`.
  */
 export const withBrowserFetch = async <T>({
   failSegment,
@@ -221,9 +221,10 @@ export const withBrowserFetch = async <T>({
   run: () => Promise<T>
 }): Promise<T> => {
   const originalFetch = globalThis.fetch
+  const pending = new Set<Promise<Response>>()
   let segmentIndex = 0
 
-  globalThis.fetch = async (input, init = {}) => {
+  const send: typeof fetch = async (input, init = {}) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
 
     // The uploader sends each segment as a slice of the file; session requests send JSON.
@@ -255,9 +256,24 @@ export const withBrowserFetch = async <T>({
     return response
   }
 
+  globalThis.fetch = (input, init) => {
+    const request = send(input, init)
+
+    pending.add(request)
+    void request.then(
+      () => pending.delete(request),
+      () => pending.delete(request),
+    )
+
+    return request
+  }
+
   try {
     return await run()
   } finally {
+    // A failed upload rejects before its other segment requests settle, and one the server has
+    // already received can still be stored. Wait for them so callers see the final state.
+    await Promise.allSettled(pending)
     globalThis.fetch = originalFetch
   }
 }
