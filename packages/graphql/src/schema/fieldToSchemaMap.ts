@@ -48,6 +48,7 @@ import type { Context } from '../resolvers/types.js'
 
 import { GraphQLJSON } from '../packages/graphql-type-json/index.js'
 import { combineParentName } from '../utilities/combineParentName.js'
+import { getFieldRequest } from '../utilities/fileMutationRequest.js'
 import { formatName } from '../utilities/formatName.js'
 import { formatOptions } from '../utilities/formatOptions.js'
 import { resolveSelect } from '../utilities/select.js'
@@ -434,9 +435,9 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
       async resolve(parent, args, context, info) {
         const { collection } = field
         const { count = false, limit, page, sort, where } = args
-        const { req } = context
+        const req = getFieldRequest({ context, info })
 
-        const draft = Boolean(args.draft ?? context.req.query?.draft)
+        const draft = Boolean(args.draft ?? req.query?.draft)
         const select = resolveSelect(info, context.select, context)
 
         const targetField = (field as FlattenedJoinField).targetField
@@ -677,10 +678,11 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
       },
       async resolve(parent, args, context, info) {
         const value = parent[field.name]
-        const locale = args.locale || context.req.locale
-        const fallbackLocale = args.fallbackLocale || context.req.fallbackLocale
+        const req = getFieldRequest({ context, info })
+        const locale = args.locale || req.locale
+        const fallbackLocale = args.fallbackLocale || req.fallbackLocale
         let relatedCollectionSlug = field.relationTo
-        const draft = Boolean(args.draft ?? context.req.query?.draft)
+        const draft = Boolean(args.draft ?? req.query?.draft)
         const select = resolveSelect(info, context.select, context)
 
         if (hasManyValues) {
@@ -700,7 +702,7 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
                 id = relatedDoc.value
               }
 
-              const result = await context.req.payloadDataLoader.load(
+              const result = await req.payloadDataLoader.load(
                 createDataloaderCacheKey({
                   collectionSlug: collectionSlug as string,
                   currentDepth: 0,
@@ -712,7 +714,7 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
                   overrideAccess: false,
                   select,
                   showHiddenFields: false,
-                  transactionID: context.req.transactionID,
+                  transactionID: req.transactionID,
                 }),
               )
 
@@ -750,7 +752,7 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
 
         if (id) {
           if (graphQLCollections.some((collection) => collection.slug === relatedCollectionSlug)) {
-            const relatedDocument = await context.req.payloadDataLoader.load(
+            const relatedDocument = await req.payloadDataLoader.load(
               createDataloaderCacheKey({
                 collectionSlug: relatedCollectionSlug as string,
                 currentDepth: 0,
@@ -762,7 +764,7 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
                 overrideAccess: false,
                 select,
                 showHiddenFields: false,
-                transactionID: context.req.transactionID,
+                transactionID: req.transactionID,
               }),
             )
 
@@ -810,7 +812,7 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
       extensions: {
         field,
       },
-      async resolve(parent, args, context: Context) {
+      async resolve(parent, args, context: Context, info) {
         let depth = config.defaultDepth
         if (typeof args.depth !== 'undefined') {
           depth = args.depth
@@ -847,7 +849,7 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
             overrideAccess: false,
             parentIsLocalized,
             populationPromises,
-            req: context.req,
+            req: getFieldRequest({ context, info }),
             showHiddenFields: false,
             siblingDoc: parent,
           })
@@ -1096,10 +1098,11 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
       },
       async resolve(parent, args, context, info) {
         const value = parent[field.name]
-        const locale = args.locale || context.req.locale
-        const fallbackLocale = args.fallbackLocale || context.req.fallbackLocale
+        const req = getFieldRequest({ context, info })
+        const locale = args.locale || req.locale
+        const fallbackLocale = args.fallbackLocale || req.fallbackLocale
         let relatedCollectionSlug = field.relationTo
-        const draft = Boolean(args.draft ?? context.req.query?.draft)
+        const draft = Boolean(args.draft ?? req.query?.draft)
         const select = resolveSelect(info, context.select, context)
 
         if (hasManyValues) {
@@ -1119,7 +1122,7 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
                 id = relatedDoc.value
               }
 
-              const result = await context.req.payloadDataLoader.load(
+              const result = await req.payloadDataLoader.load(
                 createDataloaderCacheKey({
                   collectionSlug: collectionSlug as string,
                   currentDepth: 0,
@@ -1131,7 +1134,7 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
                   overrideAccess: false,
                   select,
                   showHiddenFields: false,
-                  transactionID: context.req.transactionID,
+                  transactionID: req.transactionID,
                 }),
               )
 
@@ -1169,7 +1172,7 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
 
         if (id) {
           if (graphQLCollections.some((collection) => collection.slug === relatedCollectionSlug)) {
-            const relatedDocument = await context.req.payloadDataLoader.load(
+            const relatedDocument = await req.payloadDataLoader.load(
               createDataloaderCacheKey({
                 collectionSlug: relatedCollectionSlug as string,
                 currentDepth: 0,
@@ -1181,7 +1184,7 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
                 overrideAccess: false,
                 select,
                 showHiddenFields: false,
-                transactionID: context.req.transactionID,
+                transactionID: req.transactionID,
               }),
             )
 

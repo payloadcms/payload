@@ -28,7 +28,13 @@ const media: CollectionConfig = {
 export default buildConfigWithDefaults({
   config: {
     collections: [
-      media,
+      {
+        ...media,
+        fields: [
+          ...media.fields,
+          { name: 'relatedMedia', type: 'relationship', relationTo: 'localized-unversioned' },
+        ],
+      },
       {
         ...media,
         slug: 'localized-restore-media',

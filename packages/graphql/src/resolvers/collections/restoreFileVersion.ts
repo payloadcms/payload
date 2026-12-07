@@ -1,14 +1,22 @@
+import type { GraphQLResolveInfo } from 'graphql'
 import type { Collection } from 'payload'
 
-import { isolateObjectProperty, restoreFileVersionOperation } from 'payload'
+import { restoreFileVersionOperation } from 'payload'
 
 import type { Context } from '../types.js'
 
+import { fileMutationRequest } from '../../utilities/fileMutationRequest.js'
+
 export const restoreFileVersionResolver =
   (collection: Collection) =>
-  (_: unknown, args: { id: number | string; locale: string }, context: Context) =>
+  (
+    _: unknown,
+    args: { id: number | string; locale: string },
+    context: Context,
+    info: GraphQLResolveInfo,
+  ) =>
     restoreFileVersionOperation({
       ...args,
       collection,
-      req: isolateObjectProperty(context.req, 'transactionID'),
+      req: fileMutationRequest({ context, info, locale: args.locale }),
     })

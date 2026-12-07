@@ -12,6 +12,58 @@ const pdf = path.resolve(import.meta.dirname, '../uploads/test-pdf.pdf')
 test.suite('Localized uploads', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('resolves relationships in the locale of each GraphQL file mutation', async ({
+    payload,
+    restClient,
+  }) => {
+    const related = await payload.create({
+      collection: 'localized-unversioned',
+      data: { caption: 'English' },
+      filePath: image,
+      locale: 'en',
+    })
+    await payload.update({
+      collection: 'localized-unversioned',
+      id: related.id,
+      data: { caption: 'French' },
+      locale: 'fr',
+    })
+    const doc = await payload.create({
+      collection,
+      data: { relatedMedia: related.id },
+      filePath: image,
+      locale: 'en',
+    })
+    await payload.update({ collection, id: doc.id, data: {}, filePath: pdf, locale: 'fr' })
+    const {
+      docs: [version],
+    } = await payload.findVersions({
+      collection,
+      where: { parent: { equals: doc.id } },
+      sort: '-updatedAt',
+    })
+    const id = JSON.stringify(doc.id)
+    const operations = [
+      'renamed: renameFileLocalizedMedia(id: ' + id + ', filename: "fr-file.pdf", locale: fr)',
+      'restored: restoreFileVersionLocalizedMedia(id: ' +
+        JSON.stringify(version!.id) +
+        ', locale: fr)',
+      'english: renameFileLocalizedMedia(id: ' + id + ', filename: "en-file.png")',
+    ]
+    const query =
+      'mutation {' +
+      operations.map((operation) => operation + ' { relatedMedia { caption } }').join(' ') +
+      '}'
+    const response = await restClient.GRAPHQL_POST({ body: JSON.stringify({ query }) })
+    expect(await response.json()).toEqual({
+      data: {
+        renamed: { relatedMedia: { caption: 'French' } },
+        restored: { relatedMedia: { caption: 'French' } },
+        english: { relatedMedia: { caption: 'English' } },
+      },
+    })
+  })
+
   test('passes ordinary localized values to the thumbnail callback', async ({ payload }) => {
     const collection = 'localized-unversioned'
     const upload = payload.collections[collection].config.upload
