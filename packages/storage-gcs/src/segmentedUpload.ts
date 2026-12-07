@@ -66,7 +66,7 @@ export const createSegmentedUpload = ({
     authorize: ({ collectionSlug, req }) =>
       assertUploadInstructionsAccess({ access, collectionSlug, req }),
 
-    complete: async ({ object, providerState, segments }) => {
+    complete: async ({ object, providerState, req, segments }) => {
       const finalFile = getBucket().file(object.storageFilePath)
 
       // A retry after a lost response finds the final object already composed and only finishes
@@ -98,13 +98,20 @@ export const createSegmentedUpload = ({
         await finalFile[`make${acl}`]()
       }
 
-      await deleteStagedObjects({ bucket: getBucket(), object })
-
       const size = await getSize({ file: finalFile })
 
       if (size === null) {
         throw new Error('GCS did not store the composed upload.')
       }
+
+      // The final object is stored, so staged objects that cannot be deleted yet (e.g. under a
+      // bucket retention policy) must not fail completion. A lifecycle rule removes them later.
+      await deleteStagedObjects({ bucket: getBucket(), object }).catch((err: unknown) => {
+        req.payload.logger.warn({
+          err,
+          msg: `Could not remove the staged parts of ${object.storageFilePath}.`,
+        })
+      })
 
       return { size }
     },
@@ -245,10 +252,17 @@ const composeParts = async ({
       concurrency: REQUEST_CONCURRENCY,
       items: groups.map((group, index) => ({ group, index })),
       mapper: async ({ group, index }) => {
-        const [composed] = await bucket.combine(
+        const [composed, response] = await bucket.combine(
           group,
           `${getPartsPrefix({ object })}composed-${round}-${index + 1}`,
         )
+
+        // `combine` leaves the returned file's metadata unset. Pin the generation it wrote, so a
+        // later rewrite of this intermediate fails the next round instead of changing its bytes.
+        composed.metadata = {
+          ...composed.metadata,
+          generation: (response as { generation?: number | string }).generation,
+        }
 
         return composed
       },

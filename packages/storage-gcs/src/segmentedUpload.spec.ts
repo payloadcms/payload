@@ -82,7 +82,8 @@ const createFakeBucket = ({ objects = {} }: { objects?: Record<string, StoredObj
         size: sources.reduce((total, { name }) => total + stored.get(name)!.size, 0),
       })
 
-      return [destinationFile]
+      // Like the SDK: the written object's resource comes back as the second value.
+      return [destinationFile, { generation: '1' }] as const
     },
   )
 

@@ -126,7 +126,7 @@ test.suite('@payloadcms/storage-gcs upload sessions', { config: './config.ts' },
 
     const { doc } = await complete({ data: { title: 'Staged' }, restClient, session })
 
-    expect(await listStagedFiles()).toHaveLength(0)
+    expect(await listStagingObjects()).toHaveLength(0)
     expect(await listStoredFiles()).toHaveLength(1)
     expect(doc.filesize).toBe(fileBytes.length)
   })
@@ -142,7 +142,8 @@ test.suite('@payloadcms/storage-gcs upload sessions', { config: './config.ts' },
     const download = await restClient.GET(`/${videosSmallSegmentsSlug}/file/${doc.filename}`)
 
     expect(Buffer.from(await download.arrayBuffer()).equals(fileBytes)).toBe(true)
-    expect(await listStagedFiles()).toHaveLength(0)
+    // Intermediate `composed-` objects too.
+    expect(await listStagingObjects()).toHaveLength(0)
   })
 
   test('should finish a completion retried after the final object was composed', async ({
@@ -189,18 +190,10 @@ test.suite('@payloadcms/storage-gcs upload sessions', { config: './config.ts' },
       type: 'video/mp4',
       lastModified: 1_700_000_000_000,
     })
-    const controller = new AbortController()
-    const storagePuts: string[] = []
-
     await withBrowserFetch({
-      onStoragePut: (url) => {
-        storagePuts.push(url)
-
-        // Simulate the tab going away after the first segments reach storage.
-        if (storagePuts.length === 2) {
-          controller.abort()
-        }
-      },
+      // The connection drops before the last segment is sent.
+      failSegment: ({ index }) => index === 2,
+      onStoragePut: () => {},
       restClient,
       run: async () => {
         await expect(
@@ -210,7 +203,6 @@ test.suite('@payloadcms/storage-gcs upload sessions', { config: './config.ts' },
             file,
             retries: 0,
             serverURL: '',
-            signal: controller.signal,
           }),
         ).rejects.toThrow()
       },
@@ -218,6 +210,11 @@ test.suite('@payloadcms/storage-gcs upload sessions', { config: './config.ts' },
 
     const { docs } = await restClient.GET(sessionsPath).then((res) => res.json())
     const interrupted = docs[0] as ClientUploadSession
+    const { session: reconciled } = await getInstructions({ restClient, session: interrupted })
+    const missingCount = interrupted.transfer.segments.length - reconciled.completedSegments.length
+
+    expect(missingCount).toBeGreaterThan(0)
+
     const resumedPuts: string[] = []
 
     const uploadedFile = await withBrowserFetch({
@@ -227,7 +224,8 @@ test.suite('@payloadcms/storage-gcs upload sessions', { config: './config.ts' },
         resumeUploadSession({ apiRoute: '/api', file, serverURL: '', session: interrupted }),
     })
 
-    expect(resumedPuts.length).toBeLessThan(interrupted.transfer.segments.length)
+    // As many sends as missing segments, and the create below needs all of them stored.
+    expect(resumedPuts).toHaveLength(missingCount)
 
     const response = await createWithFileReference({
       file: uploadedFile,
@@ -283,7 +281,7 @@ test.suite('@payloadcms/storage-gcs upload sessions', { config: './config.ts' },
       .then((res) => res.json())) as ClientUploadSession
 
     expect(cancelled.status).toBe('cancelled')
-    expect(await listStagedFiles()).toHaveLength(0)
+    expect(await listStagingObjects()).toHaveLength(0)
     expect(await listStoredFiles()).toHaveLength(0)
   })
 
@@ -317,10 +315,12 @@ test.suite('@payloadcms/storage-gcs upload sessions', { config: './config.ts' },
   })
 })
 
+/** Everything under the staging prefix: staged parts and composed intermediates. */
+const listStagingObjects = async () => (await bucket.getFiles({ prefix: UPLOAD_STAGING_PREFIX }))[0]
+
+/** Staged parts only, the inputs of a compose. */
 const listStagedFiles = async () =>
-  (await bucket.getFiles({ prefix: UPLOAD_STAGING_PREFIX }))[0].filter(
-    ({ name }) => !name.includes('/composed-'),
-  )
+  (await listStagingObjects()).filter(({ name }) => !name.includes('/composed-'))
 
 const listStoredFiles = async () =>
   (await bucket.getFiles())[0].filter(({ name }) => !name.startsWith(UPLOAD_STAGING_PREFIX))
