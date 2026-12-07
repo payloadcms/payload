@@ -212,8 +212,9 @@ export const withBrowserFetch = async <T>({
   run,
 }: {
   /**
-   * Fails a segment upload with a network error before it is sent when this returns `true`.
-   * `index` counts segment uploads in the order the uploader sends them, from 0.
+   * Fails a segment upload with a network error, without sending it, when this returns `true`.
+   * `index` counts segment uploads in the order the uploader sends them, from 0. The failure is
+   * reported once the requests sent before it have settled, so they are stored either way.
    */
   failSegment?: (args: { index: number }) => boolean
   onStoragePut: (url: string) => void
@@ -229,6 +230,9 @@ export const withBrowserFetch = async <T>({
 
     // The uploader sends each segment as a slice of the file; session requests send JSON.
     if (init.body instanceof Blob && failSegment?.({ index: segmentIndex++ })) {
+      // `pending` holds only the requests sent before this one: it is added after `send` returns.
+      await Promise.allSettled(pending)
+
       throw new TypeError('Failed to fetch')
     }
 

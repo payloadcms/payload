@@ -339,9 +339,8 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
     }
     const interrupted = docs[0]!
     const { session: reconciled } = await getInstructions({ restClient, session: interrupted })
-    const missingCount = interrupted.transfer.segments.length - reconciled.completedSegments.length
 
-    expect(missingCount).toBeGreaterThan(0)
+    expect(reconciled.completedSegments).toEqual([1, 2])
 
     const resumedPuts: string[] = []
 
@@ -352,8 +351,7 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
         resumeUploadSession({ apiRoute: '/api', file, serverURL: '', session: interrupted }),
     })
 
-    // As many sends as missing segments, and the create below needs all of them stored.
-    expect(resumedPuts).toHaveLength(missingCount)
+    expect(resumedPuts.map((url) => getSegmentNumber({ url }))).toEqual([3])
 
     const response = await createWithFileReference({
       file: uploadedFile,
@@ -491,6 +489,15 @@ const completeInR2 = async ({
       partNumber: Number(key.slice(-5)),
     })),
   )
+}
+
+/** The segment number a signed R2 segment URL was issued for. */
+const getSegmentNumber = ({ url }: { url: string }): number => {
+  const signedToken = new URL(url, 'http://localhost').searchParams.get('uploadSessionSegment')!
+  const [encodedToken] = signedToken.split('.')
+
+  return (JSON.parse(Buffer.from(encodedToken!, 'base64url').toString()) as { number: number })
+    .number
 }
 
 /** Sends one segment and returns the response, for tests that expect a refusal. */
