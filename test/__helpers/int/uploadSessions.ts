@@ -206,18 +206,30 @@ export const createUploadSessionHelpers = ({
  * `fetch` after.
  */
 export const withBrowserFetch = async <T>({
+  failSegment,
   onStoragePut,
   restClient,
   run,
 }: {
+  /**
+   * Fails a segment upload with a network error before it is sent when this returns `true`.
+   * `index` counts segment uploads in the order the uploader sends them, from 0.
+   */
+  failSegment?: (args: { index: number }) => boolean
   onStoragePut: (url: string) => void
   restClient: RESTClient
   run: () => Promise<T>
 }): Promise<T> => {
   const originalFetch = globalThis.fetch
+  let segmentIndex = 0
 
   globalThis.fetch = async (input, init = {}) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+
+    // The uploader sends each segment as a slice of the file; session requests send JSON.
+    if (init.body instanceof Blob && failSegment?.({ index: segmentIndex++ })) {
+      throw new TypeError('Failed to fetch')
+    }
 
     let response: Response
 
@@ -236,7 +248,6 @@ export const withBrowserFetch = async <T>({
       response = await originalFetch(input, init)
     }
 
-    // The uploader sends each segment as a slice of the file; session requests send JSON.
     if (init.body instanceof Blob && response.ok) {
       onStoragePut(url)
     }

@@ -154,6 +154,24 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
     expect(await listMarkerKeys()).toHaveLength(0)
   })
 
+  test('should refuse a signature with characters outside base64url', async ({ restClient }) => {
+    const session = await createSession({ restClient })
+    const { requests } = await getInstructions({ restClient, session })
+    const url = new URL(requests[0]!.url, 'http://localhost')
+    const signedToken = url.searchParams.get('uploadSessionSegment')!
+
+    // Same length in characters as the real signature, but longer in bytes.
+    url.searchParams.set('uploadSessionSegment', `${signedToken.slice(0, -1)}é`)
+
+    const response = await sendSegment({
+      request: { ...requests[0]!, url: `${url.pathname}${url.search}` },
+      restClient,
+      session,
+    })
+
+    expect(response.status).toBe(403)
+  })
+
   test('should refuse a segment whose size differs from the plan', async ({ restClient }) => {
     const session = await createSession({ restClient })
     const { requests } = await getInstructions({ restClient, session })
@@ -244,6 +262,36 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
     expect(await listMarkerKeys()).toHaveLength(0)
   })
 
+  test('should ask for every part again when R2 rejects a recorded part', async ({
+    payload,
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+
+    await uploadAllSegments({ restClient, session })
+
+    // A send that overlapped the recorded one replaced the part, so its marker names an old ETag.
+    const { storageFilePath, uploadId } = await getR2Upload({ payload, session })
+
+    await bucket
+      .resumeMultipartUpload(storageFilePath, uploadId)
+      .uploadPart(1, fileBytes.subarray(0, 5 * 1024 * 1024))
+
+    const rejected = await restClient.POST(`${sessionsPath}/${session.id}/complete`, {
+      body: JSON.stringify({ data: { title: 'Replaced part' } }),
+    })
+
+    expect(rejected.status).toBe(409)
+    expect(await listMarkerKeys()).toHaveLength(0)
+
+    await uploadAllSegments({ restClient, session })
+
+    const { doc } = await complete({ data: { title: 'Sent again' }, restClient, session })
+    const download = await restClient.GET(`/${videosSlug}/file/${doc.filename}`)
+
+    expect(Buffer.from(await download.arrayBuffer()).equals(fileBytes)).toBe(true)
+  })
+
   test('should return a file reference that a normal create request can claim', async ({
     restClient,
   }) => {
@@ -268,18 +316,10 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
       type: 'video/mp4',
       lastModified: 1_700_000_000_000,
     })
-    const controller = new AbortController()
-    const storagePuts: string[] = []
-
     await withBrowserFetch({
-      onStoragePut: (url) => {
-        storagePuts.push(url)
-
-        // Simulate the tab going away after the first segments reach storage.
-        if (storagePuts.length === 2) {
-          controller.abort()
-        }
-      },
+      // The connection drops before the last segment is sent.
+      failSegment: ({ index }) => index === 2,
+      onStoragePut: () => {},
       restClient,
       run: async () => {
         await expect(
@@ -289,7 +329,6 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
             file,
             retries: 0,
             serverURL: '',
-            signal: controller.signal,
           }),
         ).rejects.toThrow()
       },
@@ -299,6 +338,11 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
       docs: ClientUploadSession[]
     }
     const interrupted = docs[0]!
+    const { session: reconciled } = await getInstructions({ restClient, session: interrupted })
+    const missingCount = interrupted.transfer.segments.length - reconciled.completedSegments.length
+
+    expect(missingCount).toBeGreaterThan(0)
+
     const resumedPuts: string[] = []
 
     const uploadedFile = await withBrowserFetch({
@@ -308,7 +352,8 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
         resumeUploadSession({ apiRoute: '/api', file, serverURL: '', session: interrupted }),
     })
 
-    expect(resumedPuts.length).toBeLessThan(interrupted.transfer.segments.length)
+    // As many sends as missing segments, and the create below needs all of them stored.
+    expect(resumedPuts).toHaveLength(missingCount)
 
     const response = await createWithFileReference({
       file: uploadedFile,
@@ -401,6 +446,28 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
   })
 })
 
+/** The R2 multipart upload behind a session. */
+const getR2Upload = async ({
+  payload,
+  session,
+}: {
+  payload: Payload
+  session: ClientUploadSession
+}): Promise<{ storageFilePath: string; uploadId: string }> => {
+  // `storage` is internal to the sessions collection and not part of its public type.
+  const { storage } = (await payload.db.findOne({
+    collection: uploadSessionsCollectionSlug,
+    where: { id: { equals: session.id } },
+  })) as unknown as {
+    storage: { object: { storageFilePath: string }; providerState: { uploadId: string } }
+  }
+
+  return {
+    storageFilePath: storage.object.storageFilePath,
+    uploadId: storage.providerState.uploadId,
+  }
+}
+
 /**
  * Completes the session's multipart upload directly in R2 from its recorded parts, as if a
  * completion succeeded in R2 but core never recorded it.
@@ -412,26 +479,18 @@ const completeInR2 = async ({
   payload: Payload
   session: ClientUploadSession
 }) => {
-  // `storage` is internal to the sessions collection and not part of its public type.
-  const { storage } = (await payload.db.findOne({
-    collection: uploadSessionsCollectionSlug,
-    where: { id: { equals: session.id } },
-  })) as unknown as {
-    storage: { object: { storageFilePath: string }; providerState: { uploadId: string } }
-  }
+  const { storageFilePath, uploadId } = await getR2Upload({ payload, session })
   const { objects } = (await bucket.list({
     include: ['customMetadata'],
     prefix: UPLOAD_STAGING_PREFIX,
   })) as { objects: { customMetadata: { etag: string }; key: string }[] }
 
-  await bucket
-    .resumeMultipartUpload(storage.object.storageFilePath, storage.providerState.uploadId)
-    .complete(
-      objects.map(({ customMetadata, key }) => ({
-        etag: customMetadata.etag,
-        partNumber: Number(key.slice(-5)),
-      })),
-    )
+  await bucket.resumeMultipartUpload(storageFilePath, uploadId).complete(
+    objects.map(({ customMetadata, key }) => ({
+      etag: customMetadata.etag,
+      partNumber: Number(key.slice(-5)),
+    })),
+  )
 }
 
 /** Sends one segment and returns the response, for tests that expect a refusal. */

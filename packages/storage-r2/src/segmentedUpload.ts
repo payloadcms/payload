@@ -32,6 +32,10 @@ const SEGMENT_TOKEN_DOMAIN = 'payload-r2-upload-session-segment-v1'
 
 const DELETE_CONCURRENCY = 8
 
+/** R2 multipart upload error codes. The binding only reports them in the error message. */
+const R2_NO_SUCH_UPLOAD = 10024
+const R2_INVALID_PART = 10025
+
 type Args = {
   access?: UploadInstructionsAccess
   bucket: R2Bucket
@@ -73,8 +77,12 @@ export const createSegmentedUpload = ({
     try {
       await bucket.resumeMultipartUpload(object.storageFilePath, uploadId).abort()
     } catch (err) {
-      // A completed upload cannot be aborted; its object is removed below.
-      if (!(await bucket.head(object.storageFilePath))) {
+      // Already aborted, by an earlier cleanup or R2's own expiry of incomplete uploads. A
+      // completed upload cannot be aborted either; its object is removed below.
+      if (
+        !isR2Error({ code: R2_NO_SUCH_UPLOAD, err }) &&
+        !(await bucket.head(object.storageFilePath))
+      ) {
         throw err
       }
     }
@@ -105,7 +113,19 @@ export const createSegmentedUpload = ({
           return { etag: marker.etag, partNumber: number }
         })
 
-      await bucket.resumeMultipartUpload(object.storageFilePath, uploadId).complete(parts)
+      try {
+        await bucket.resumeMultipartUpload(object.storageFilePath, uploadId).complete(parts)
+      } catch (err) {
+        // A marker can name a part that a later send replaced, e.g. when two sends of one part
+        // overlap. R2 cannot say which part, so every part is sent again on the next attempt.
+        if (isR2Error({ code: R2_INVALID_PART, err })) {
+          await deleteMarkers({ bucket, object })
+
+          throw new APIError('R2 rejected an uploaded part. Send the upload again.', 409)
+        }
+
+        throw err
+      }
     }
 
     await deleteMarkers({ bucket, object })
@@ -179,11 +199,12 @@ export const createSegmentedUpload = ({
   },
 
   limits: {
-    // Each part passes through a Worker, which holds it in memory while it uploads.
+    // Each part passes through a Worker, which holds it in memory while it uploads. Four 16 MiB
+    // parts keep one upload at 64 MiB, half of the memory an isolate shares across requests.
     maximumConcurrency: 4,
-    maximumObjectSize: 10_000 * 32 * MiB,
+    maximumObjectSize: 10_000 * 16 * MiB,
     maximumSegmentCount: 10_000,
-    maximumSegmentSize: 32 * MiB,
+    maximumSegmentSize: 16 * MiB,
     // R2 requires parts of 5 MiB or more, all the same size except the last.
     minimumSegmentSize: 5 * MiB,
     segmentSizeGranularity: 1,
@@ -211,18 +232,12 @@ export const uploadSessionSegment = async ({
   signedToken: string
 }): Promise<Response> => {
   const token = verifySegmentToken({ req, signedToken })
-  const declaredSize = req.headers.get('content-length')
+  const body = await readSegmentBody({ req, size: token.size })
 
-  // Refuse an oversized part before reading it into memory.
-  if (declaredSize !== null && Number(declaredSize) !== token.size) {
-    throw new APIError('Segment size does not match the upload plan.', 400)
-  }
-
-  const body = await (req as Request).arrayBuffer()
-
-  if (body.byteLength !== token.size) {
-    throw new APIError('Segment size does not match the upload plan.', 400)
-  }
+  // A part sent again gets a new ETag. Removing the old marker first means a replacement whose
+  // marker write fails leaves the part missing, so it is sent again, instead of recorded with an
+  // ETag R2 no longer holds.
+  await bucket.delete(token.markerKey)
 
   let etag: string
 
@@ -233,14 +248,14 @@ export const uploadSessionSegment = async ({
   } catch (err) {
     // The upload was completed or aborted after this URL was signed. The browser then asks for
     // fresh segment URLs, which core refuses for a session that is no longer active.
-    if (isNoSuchUploadError(err)) {
+    if (isR2Error({ code: R2_NO_SUCH_UPLOAD, err })) {
       throw new Forbidden(req.t)
     }
 
     throw err
   }
 
-  // Written after the part, so a marker always names an ETag R2 holds.
+  // Written after the part, so a marker always names an ETag R2 held when it was written.
   await bucket.put(token.markerKey, '', {
     customMetadata: { etag, size: String(token.size) },
   })
@@ -248,9 +263,57 @@ export const uploadSessionSegment = async ({
   return Response.json({ number: token.number })
 }
 
-/** R2 error 10024 (`NoSuchUpload`). The binding only reports the code in the message. */
-const isNoSuchUploadError = (err: unknown): boolean =>
-  err instanceof Error && err.message.includes('(10024)')
+const SEGMENT_SIZE_MISMATCH = 'Segment size does not match the upload plan.'
+
+/**
+ * Reads a segment body of exactly `size` bytes. A longer body is refused as soon as it passes
+ * `size`, so a request without `Content-Length` cannot fill the Worker's memory first.
+ */
+const readSegmentBody = async ({
+  req,
+  size,
+}: {
+  req: PayloadRequest
+  size: number
+}): Promise<Uint8Array> => {
+  const declaredSize = req.headers.get('content-length')
+
+  if (declaredSize !== null && Number(declaredSize) !== size) {
+    throw new APIError(SEGMENT_SIZE_MISMATCH, 400)
+  }
+
+  const body = new Uint8Array(size)
+  const reader = (req as Request).body?.getReader()
+  let received = 0
+
+  if (reader) {
+    for (;;) {
+      const { done, value } = await reader.read()
+
+      if (done) {
+        break
+      }
+
+      if (received + value.byteLength > size) {
+        await reader.cancel()
+
+        throw new APIError(SEGMENT_SIZE_MISMATCH, 400)
+      }
+
+      body.set(value, received)
+      received += value.byteLength
+    }
+  }
+
+  if (received !== size) {
+    throw new APIError(SEGMENT_SIZE_MISMATCH, 400)
+  }
+
+  return body
+}
+
+const isR2Error = ({ code, err }: { code: number; err: unknown }): boolean =>
+  err instanceof Error && err.message.includes(`(${code})`)
 
 const getMarkersPrefix = ({ object }: { object: ReservedObject }): string =>
   `${getUploadStagingPath({ object })}/`
@@ -329,14 +392,18 @@ const verifySegmentToken = ({
   signedToken: string
 }): SegmentToken => {
   const [encodedToken, signature, extra] = signedToken.split('.')
-  const expected = encodedToken ? sign({ encodedToken, secret: req.payload.secret }) : ''
+  const expected = Buffer.from(
+    encodedToken ? sign({ encodedToken, secret: req.payload.secret }) : '',
+  )
+  // Compared as bytes: a non-ASCII signature can match the expected length in characters only.
+  const received = Buffer.from(signature ?? '')
 
   if (
     !encodedToken ||
     !signature ||
     extra !== undefined ||
-    signature.length !== expected.length ||
-    !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))
+    received.length !== expected.length ||
+    !crypto.timingSafeEqual(received, expected)
   ) {
     throw new Forbidden(req.t)
   }
