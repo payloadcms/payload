@@ -17,8 +17,8 @@ export interface IntTestConfig {
   databases: string[]
   /** Test files that only run on some of the databases */
   limitedFiles?: LimitedFiles[]
-  /** Number of shards to split each database test into */
-  shards: number
+  /** Picks the number of shards to split each database's tests into */
+  shards: (args: { db: string }) => number
 }
 
 interface MatrixEntry {
@@ -51,18 +51,25 @@ function generateMatrix(config: IntTestConfig): Matrix {
   }
 
   for (const database of config.databases) {
+    const totalShards = config.shards({ db: database })
+
+    // 0 would skip this database without an error, and a fraction breaks `vitest --shard`
+    if (!Number.isInteger(totalShards) || totalShards < 1) {
+      throw new Error(`"${database}" needs a positive whole number of shards, got ${totalShards}`)
+    }
+
     const exclude = limitedFiles
       .filter(({ databases }) => !databases.includes(database))
       // Quoted so the shell passes the glob to vitest instead of expanding it
       .map(({ glob }) => `--exclude='${glob}'`)
       .join(' ')
 
-    for (let shard = 1; shard <= config.shards; shard++) {
+    for (let shard = 1; shard <= totalShards; shard++) {
       include.push({
         database,
         exclude,
         shard,
-        'total-shards': config.shards,
+        'total-shards': totalShards,
       })
     }
   }
@@ -74,7 +81,7 @@ function generateMatrix(config: IntTestConfig): Matrix {
  * Creates and outputs the integration test matrix configuration for GitHub Actions.
  * Prints the matrix JSON to stdout for consumption by the CI workflow.
  *
- * @param config - Database list, shard count and files limited to some databases
+ * @param config - Database list, shard counts and files limited to some databases
  */
 export function createIntConfig(config: IntTestConfig): void {
   const matrix = generateMatrix(config)

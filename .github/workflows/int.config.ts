@@ -26,5 +26,7 @@ createIntConfig({
     // so one database per family covers them.
     { glob: 'test/cli/**', databases: ['mongodb', 'postgres', 'sqlite'] },
   ],
-  shards: 3,
+  // Every D1 query goes through the workerd binding, so the same files take almost twice as long
+  // as on SQLite.
+  shards: ({ db }) => (db === 'd1' ? 5 : 3),
 })
