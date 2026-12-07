@@ -4,7 +4,7 @@ import type {
   OnUploadProgress,
   UploadInstructions,
   UploadSegmentRequest,
-  UploadSessionPendingResult,
+  UploadSessionCommittingResult,
   UploadSessionSaveOptions,
 } from 'payload'
 
@@ -504,9 +504,9 @@ const requestUntilStored = async <T extends object>(
   args: Parameters<typeof requestSession>[0],
 ): Promise<T> => {
   for (;;) {
-    const result = await requestSession<T | UploadSessionPendingResult>(args)
+    const result = await requestSession<T | UploadSessionCommittingResult>(args)
 
-    if (!('pending' in result)) {
+    if (!('committing' in result)) {
       return result
     }
   }
