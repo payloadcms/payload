@@ -74,8 +74,8 @@ const tanStackCreateArgs = [
 const packedDir = tempy.directory()
 
 // Doesn't use the database, so CI runs it in one database's int jobs instead of all of them.
-// MongoDB is the local default, so `pnpm test:int create-payload-app` still runs it.
-test.suite('create-payload-app', { db: (adapter) => adapter === 'mongodb' }, () => {
+// Run it locally with `PAYLOAD_DATABASE=sqlite`.
+test.suite('create-payload-app', { db: (adapter) => adapter === 'sqlite' }, () => {
   test.beforeAll(async () => {
     // Runs copyfiles copy app/(payload) -> dist/app/(payload)
     shelljs.exec('pnpm build:create-payload-app')
