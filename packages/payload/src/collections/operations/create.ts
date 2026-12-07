@@ -316,11 +316,12 @@ export const createOperation = async <
       })
       duplicatedFromDoc = {
         ...duplicatedFromDoc,
+        ...data,
         ...completeFileData({ collection: collectionConfig, file: activeFile }),
       }
     }
     const { data: newFileData, files: filesToUpload } = duplicateFiles
-      ? { data: { ...duplicatedFromDoc, ...data }, files: [] }
+      ? { data: duplicatedFromDoc, files: [] }
       : await generateFileData({
           collection,
           config,

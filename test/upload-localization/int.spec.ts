@@ -12,6 +12,23 @@ const pdf = path.resolve(import.meta.dirname, '../uploads/test-pdf.pdf')
 test.suite('Localized uploads', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('keeps the copied file metadata when duplicating with document overrides', async ({
+    payload,
+  }) => {
+    const original = await payload.create({ collection, data: {}, filePath: image })
+    const copy = await payload.duplicate({
+      collection,
+      id: original.id,
+      data: { caption: 'New caption', filesize: 0, mimeType: 'application/octet-stream' },
+    })
+    const saved = await payload.findByID({ collection, id: copy.id })
+    expect(saved).toMatchObject({
+      caption: 'New caption',
+      filesize: original.filesize,
+      mimeType: original.mimeType,
+    })
+  })
+
   test('requires a file when publishing a duplicate of a fileless draft', async ({ payload }) => {
     const collection = 'localized-drafts'
     const draft = await payload.create({ collection, data: {}, draft: true, locale: 'en' })
