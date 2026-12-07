@@ -7,6 +7,7 @@ import type {
 } from 'payload'
 
 import { resolveSignedURLKey } from '@payloadcms/plugin-cloud-storage/utilities'
+import crypto from 'node:crypto'
 import {
   assertUploadInstructionsAccess,
   getStagedPartNumber,
@@ -29,7 +30,6 @@ const REQUEST_CONCURRENCY = 8
 
 type Args = {
   access?: UploadInstructionsAccess
-  acl?: 'Private' | 'Public'
   bucket: string
   collectionPrefix: string
   getStorageClient: () => Storage
@@ -44,10 +44,12 @@ type GcsProviderState = { contentType: string }
  * staged objects, then composes them into the final object inside GCS, so no segment passes
  * through Payload. XML API multipart uploads can list parts too, but the Node SDK does not expose
  * them and fake-gcs-server does not implement them.
+ *
+ * Like a single client upload, the composed object keeps the bucket's default access: the
+ * adapter's `acl` applies only to files uploaded through Payload.
  */
 export const createSegmentedUpload = ({
   access,
-  acl,
   bucket,
   collectionPrefix,
   getStorageClient,
@@ -92,10 +94,6 @@ export const createSegmentedUpload = ({
           object,
           sources,
         })
-      }
-
-      if (acl) {
-        await finalFile[`make${acl}`]()
       }
 
       const size = await getSize({ file: finalFile })
@@ -240,6 +238,9 @@ const composeParts = async ({
   object: ReservedObject
   sources: File[]
 }): Promise<void> => {
+  // Unique per attempt: under a retention policy, a retry cannot replace a failed attempt's
+  // intermediates. Cleanup removes every attempt's by the staging prefix.
+  const attempt = crypto.randomBytes(6).toString('hex')
   let level = sources
 
   for (let round = 1; level.length > MAXIMUM_COMPOSE_SOURCES; round++) {
@@ -254,7 +255,7 @@ const composeParts = async ({
       mapper: async ({ group, index }) => {
         const [composed, response] = await bucket.combine(
           group,
-          `${getPartsPrefix({ object })}composed-${round}-${index + 1}`,
+          `${getPartsPrefix({ object })}composed-${attempt}-${round}-${index + 1}`,
         )
 
         // `combine` leaves the returned file's metadata unset. Pin the generation it wrote, so a

@@ -63,7 +63,6 @@ export function createGcsAdapter({
       requiresUploadReceipt: true,
       segmented: createSegmentedUpload({
         access: clientUploadsAccess,
-        acl,
         bucket,
         collectionPrefix: prefix,
         getStorageClient,

@@ -402,7 +402,7 @@ export default buildConfig({
 | `collections`          | Collections to apply the storage to                                                                       |           |
 | `bucket`               | The name of the bucket to use                                                                             |           |
 | `options`              | Google Cloud Storage client configuration. See [Docs](https://github.com/googleapis/nodejs-storage)       |           |
-| `acl`                  | Access control list for files that are uploaded                                                           | `Private` |
+| `acl`                  | Access control list for files uploaded through Payload. Client uploads keep the bucket's default access.  | `Private` |
 | `clientUploads`        | Upload directly to GCS instead of through Payload.                                                        |           |
 | `useCompositePrefixes` | Always combine collection prefix with document prefix, even when the document prefix already contains it. | `false`   |
 

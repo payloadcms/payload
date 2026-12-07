@@ -56,7 +56,6 @@ const createFakeBucket = ({ objects = {} }: { objects?: Record<string, StoredObj
       return [{ contentType: storedObject.contentType, size: String(storedObject.size) }]
     }),
     getSignedUrl: vi.fn(async () => [`https://storage.googleapis.com/bucket/${name}?sig`]),
-    makePublic: vi.fn(async () => undefined),
     metadata: {} as Record<string, unknown>,
   })
 
@@ -103,15 +102,8 @@ const createFakeBucket = ({ objects = {} }: { objects?: Record<string, StoredObj
   return { bucket, stored }
 }
 
-const createCapability = ({
-  acl,
-  bucket,
-}: {
-  acl?: 'Private' | 'Public'
-  bucket: ReturnType<typeof createFakeBucket>['bucket']
-}) =>
+const createCapability = ({ bucket }: { bucket: ReturnType<typeof createFakeBucket>['bucket'] }) =>
   createSegmentedUpload({
-    acl,
     bucket: 'bucket',
     collectionPrefix: '',
     getStorageClient: () => ({ bucket: () => bucket }) as unknown as Storage,
@@ -247,19 +239,6 @@ describe('GCS segmented uploads', () => {
     expect(result).toEqual({ size: 7 })
     expect(bucket.combine).not.toHaveBeenCalled()
     expect([...stored.keys()]).toEqual([object.storageFilePath])
-  })
-
-  it('should apply the adapter ACL to the composed object', async () => {
-    const { bucket } = createFakeBucket({ objects: { [partPath(1)]: { size: 5 } } })
-
-    await createCapability({ acl: 'Public', bucket }).complete({
-      object,
-      providerState,
-      req,
-      segments: [{ number: 1, size: 5 }],
-    })
-
-    expect(bucket.file(object.storageFilePath).makePublic).toHaveBeenCalled()
   })
 
   it('should remove staged parts and an orphaned final object when aborting', async () => {
