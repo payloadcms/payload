@@ -94,18 +94,31 @@ export const createUploadSessionHelpers = ({
   const putSegment = async ({
     bytes = fileBytes,
     request,
+    restClient,
     session,
   }: {
     bytes?: Buffer
     request: UploadSegmentRequest
+    /** Sends segment URLs on the Payload API (`/api/...`) through the in-process server. */
+    restClient?: RESTClient
     session: ClientUploadSession
   }) => {
     const segment = session.transfer.segments.find(({ number }) => number === request.number)!
-    const response = await fetch(request.url, {
+    const init = {
       body: new Uint8Array(bytes.subarray(segment.start, segment.end)),
       headers: request.headers,
       method: request.method,
-    })
+    }
+    const apiPath = request.url.startsWith('/api/')
+      ? (request.url.slice('/api'.length) as `/${string}`)
+      : undefined
+
+    const response =
+      apiPath && restClient
+        ? await (request.method === 'PUT'
+            ? restClient.PUT(apiPath, init)
+            : restClient.POST(apiPath, init))
+        : await fetch(request.url, init)
 
     expect(response.status).toBe(segmentUploadStatus)
   }
@@ -122,7 +135,9 @@ export const createUploadSessionHelpers = ({
     let { requests } = await getInstructions({ restClient, session })
 
     while (requests.length) {
-      await Promise.all(requests.map((request) => putSegment({ bytes, request, session })))
+      await Promise.all(
+        requests.map((request) => putSegment({ bytes, request, restClient, session })),
+      )
       ;({ requests } = await getInstructions({ restClient, session }))
     }
   }
@@ -191,21 +206,51 @@ export const createUploadSessionHelpers = ({
 
 /**
  * Runs the browser uploader against the test server: requests to `/api` go to the in-process
- * Payload handler and segment uploads go straight to storage. Restores `fetch` after.
+ * Payload handler and segment uploads go straight to storage, unless the adapter sends them to a
+ * Payload endpoint. `onSegmentRequest` is called for every segment send, before it goes out, and
+ * `onStoragePut` for every segment that was accepted. Returns only once every request it sent has
+ * settled, then restores `fetch`.
  */
 export const withBrowserFetch = async <T>({
+  failSegment,
+  onSegmentRequest,
   onStoragePut,
   restClient,
   run,
 }: {
-  onStoragePut: (url: string) => void
+  /**
+   * Fails a segment upload with a network error, without sending it, when this returns `true`.
+   * `index` counts segment uploads in the order the uploader sends them, from 0. The failure is
+   * reported once the requests sent before it have settled, so they are stored either way.
+   */
+  failSegment?: (args: { index: number }) => boolean
+  onSegmentRequest?: (url: string) => void
+  onStoragePut?: (url: string) => void
   restClient: RESTClient
   run: () => Promise<T>
 }): Promise<T> => {
   const originalFetch = globalThis.fetch
+  const pending = new Set<Promise<Response>>()
+  let segmentIndex = 0
 
-  globalThis.fetch = async (input, init = {}) => {
+  const send: typeof fetch = async (input, init = {}) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+
+    // The uploader sends each segment as a slice of the file; session requests send JSON.
+    const isSegment = init.body instanceof Blob
+
+    if (isSegment) {
+      onSegmentRequest?.(url)
+    }
+
+    if (isSegment && failSegment?.({ index: segmentIndex++ })) {
+      // `pending` holds only the requests sent before this one: it is added after `send` returns.
+      await Promise.allSettled(pending)
+
+      throw new TypeError('Failed to fetch')
+    }
+
+    let response: Response
 
     if (url.startsWith('/api/')) {
       const path = url.slice('/api'.length) as `/${string}`
@@ -213,25 +258,40 @@ export const withBrowserFetch = async <T>({
 
       signal?.throwIfAborted()
 
-      return method === 'DELETE'
+      response = await (method === 'DELETE'
         ? restClient.DELETE(path)
         : method === 'GET'
           ? restClient.GET(path)
-          : restClient.POST(path, { body: body ?? undefined })
+          : restClient.POST(path, { body: body ?? undefined }))
+    } else {
+      response = await originalFetch(input, init)
     }
 
-    const response = await originalFetch(input, init)
-
-    if (init.method === 'PUT' && response.ok) {
-      onStoragePut(url)
+    if (isSegment && response.ok) {
+      onStoragePut?.(url)
     }
 
     return response
   }
 
+  globalThis.fetch = (input, init) => {
+    const request = send(input, init)
+
+    pending.add(request)
+    void request.then(
+      () => pending.delete(request),
+      () => pending.delete(request),
+    )
+
+    return request
+  }
+
   try {
     return await run()
   } finally {
+    // A failed upload rejects before its other segment requests settle, and one the server has
+    // already received can still be stored. Wait for them so callers see the final state.
+    await Promise.allSettled(pending)
     globalThis.fetch = originalFetch
   }
 }
