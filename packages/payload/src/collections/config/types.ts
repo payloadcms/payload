@@ -187,6 +187,8 @@ export type BeforeValidateHook<T extends TypeWithID = any> = (args: {
   collection: SanitizedCollectionConfig
   context: RequestContext
   data?: Partial<T>
+  /** Whether this operation saves a draft version. Undefined for validation-only operations. */
+  draft?: boolean
   /**
    * Hook operation being performed
    */
@@ -205,6 +207,8 @@ export type BeforeChangeHook<T extends TypeWithID = any> = (args: {
   collection: SanitizedCollectionConfig
   context: RequestContext
   data: Partial<T>
+  /** Whether this operation saves a draft version. Undefined for validation-only operations. */
+  draft?: boolean
   /**
    * Hook operation being performed
    */
@@ -224,6 +228,8 @@ export type AfterChangeHook<T extends TypeWithID = any> = (args: {
   context: RequestContext
   data: Partial<T>
   doc: T
+  /** Whether this operation saved a draft version. */
+  draft?: boolean
   /**
    * Hook operation being performed
    */

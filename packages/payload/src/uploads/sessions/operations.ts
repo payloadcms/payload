@@ -12,6 +12,7 @@ import type {
   SegmentedUploadCapability,
   UploadSegment,
   UploadSegmentRequest,
+  UploadSessionCommittingResult,
   UploadSessionDoc,
   UploadSessionError,
   UploadSessionOperation,
@@ -39,6 +40,16 @@ const DEFAULT_EXPIRES_IN = 7 * 24 * 60 * 60 * 1000
 const DEFAULT_MAX_ACTIVE = 10
 const LEASE_MS = 10 * 60 * 1000
 const INSTRUCTION_EXPIRES_IN_SECONDS = 15 * 60
+/**
+ * How long after a session ends a segment can still land in staging: its URL lasts
+ * `INSTRUCTION_EXPIRES_IN_SECONDS`, and a send that started just before that can still be arriving.
+ */
+const LATE_SEGMENT_WINDOW_MS = 60 * 60 * 1000
+/**
+ * Late staging cleanups a session gets before core stops retrying. Staged segments it leaves
+ * behind are never read again, so a bucket lifecycle rule can remove them.
+ */
+const MAX_STAGING_CLEANUP_ATTEMPTS = 5
 const MAX_FILENAME_RESERVATION_ATTEMPTS = 3
 const MAX_INTENT_BYTES = 256 * 1024
 const SWEEP_BATCH_SIZE = 10
@@ -297,7 +308,9 @@ export const completeUploadSessionStorage = async ({
 }: {
   id: string
   req: PayloadRequest
-}): Promise<{ file: UploadInstructions['file']; session: ClientUploadSession }> => {
+}): Promise<
+  { file: UploadInstructions['file']; session: ClientUploadSession } | UploadSessionCommittingResult
+> => {
   let session = await findOwnedSession({ id, req })
 
   assertResumable({ session })
@@ -311,6 +324,10 @@ export const completeUploadSessionStorage = async ({
       session = await commitStorage({ req, session })
     } finally {
       session = await updateSession({ data: { finalizingUntil: null }, req, session })
+    }
+
+    if (!session.storageCompletedAt) {
+      return { committing: true, session: toClientSession({ session }) }
     }
   }
 
@@ -405,7 +422,9 @@ export const completeUploadSession = async ({
   id: string
   options?: UploadSessionSaveOptions
   req: PayloadRequest
-}): Promise<{ doc: Record<string, unknown>; session: ClientUploadSession }> => {
+}): Promise<
+  { doc: Record<string, unknown>; session: ClientUploadSession } | UploadSessionCommittingResult
+> => {
   let session = await findOwnedSession({ id, req })
 
   const { data, draft, options } = dataArg
@@ -433,6 +452,10 @@ export const completeUploadSession = async ({
 
   try {
     session = await commitStorage({ req, session })
+
+    if (!session.storageCompletedAt) {
+      return { committing: true, session: toClientSession({ session }) }
+    }
 
     // A previous attempt may have created the document and crashed before recording it.
     const claimedDocument = await findDocumentByObjectKey({ req, session })
@@ -569,8 +592,23 @@ const sweepUploadSessions = async ({ req }: { req: PayloadRequest }): Promise<vo
     },
   })
 
+  // A segment sent just before a session ended can land in staging after its cleanup, so the
+  // adapter cleans staging once more when the session's segment URLs have expired.
+  const { docs: lateStagingSessions } = await req.payload.db.find<UploadSessionDoc>({
+    collection: slug,
+    limit: SWEEP_BATCH_SIZE,
+    pagination: false,
+    req,
+    sort: 'stagingCleanupDueAt',
+    where: { stagingCleanupDueAt: { less_than: now } },
+  })
+
   for (const doc of [...expiredSessions, ...uncleanedSessions]) {
     await sweepSession({ req, session: doc })
+  }
+
+  for (const doc of lateStagingSessions) {
+    await cleanupLateStaging({ req, session: doc })
   }
 }
 
@@ -929,22 +967,49 @@ const commitStorage = async ({
   // Storage that was never initiated holds no segments yet, so there is nothing to commit.
   const { object, providerState } = getInitiatedStorage({ session })
 
-  const reconciled = await reconcileSegments({ object, providerState, req, segmented, session })
-  const missingSegments = getMissingSegments({ reconciled, segments: session.transfer.segments })
+  const storedSize = await segmented.getStoredSize?.({ object, providerState, req })
+  let size: number
 
-  if (missingSegments.length) {
-    throw new APIError(
-      `Upload is incomplete: ${missingSegments.length} of ${session.transfer.segments.length} segments are missing.`,
-      409,
-    )
+  if (typeof storedSize === 'number') {
+    // An earlier call committed the object but its response was lost. Only staged segments can be
+    // left, so `complete` is not called again. Their cleanup cannot fail the commit, and the late
+    // staging cleanup tries again.
+    await segmented.cleanupStaging?.({ object, providerState, req }).catch((err: unknown) => {
+      req.payload.logger.warn({
+        err,
+        msg: `Could not remove the staged segments of upload session ${session.id}.`,
+      })
+    })
+    size = storedSize
+  } else {
+    const reconciled = await segmented.reconcile({ object, providerState, req })
+    const missingSegments = getMissingSegments({ reconciled, segments: session.transfer.segments })
+
+    if (missingSegments.length) {
+      throw new APIError(
+        `Upload is incomplete: ${missingSegments.length} of ${session.transfer.segments.length} segments are missing.`,
+        409,
+      )
+    }
+
+    const result = await segmented.complete({
+      object,
+      providerState,
+      req,
+      segments: reconciled,
+    })
+
+    // The adapter needs another call to commit. Its progress is kept for that call.
+    if (!('size' in result)) {
+      return updateSession({
+        data: { storage: { ...session.storage, providerState: result.providerState } },
+        req,
+        session,
+      })
+    }
+
+    size = result.size
   }
-
-  const { size } = await segmented.complete({
-    object,
-    providerState,
-    req,
-    segments: reconciled,
-  })
 
   if (size !== session.file.size) {
     await updateSession({
@@ -962,7 +1027,14 @@ const commitStorage = async ({
     throw new APIError('Stored object size does not match the declared file size.', 400)
   }
 
-  return updateSession({ data: { storageCompletedAt: new Date().toISOString() }, req, session })
+  return updateSession({
+    data: {
+      ...scheduleStagingCleanup({ req, session }),
+      storageCompletedAt: new Date().toISOString(),
+    },
+    req,
+    session,
+  })
 }
 
 /**
@@ -1198,7 +1270,11 @@ const cleanupSessionStorage = async ({
   }
 
   return updateSession({
-    data: { cleanupCompletedAt: new Date().toISOString(), finalizingUntil: null },
+    data: {
+      cleanupCompletedAt: new Date().toISOString(),
+      finalizingUntil: null,
+      ...scheduleStagingCleanup({ req, session: cleanupSession }),
+    },
     req,
     session: cleanupSession,
   })
@@ -1250,6 +1326,108 @@ const tryClaimCleanup = async ({
   })
 
   return (claimedSession as null | UploadSessionDoc) ?? null
+}
+
+/**
+ * Schedules the late staging cleanup for a session that just completed storage or ended. None is
+ * scheduled when its adapter has no `cleanupStaging` or the session never started a provider upload.
+ */
+const scheduleStagingCleanup = ({
+  req,
+  session,
+}: {
+  req: PayloadRequest
+  session: UploadSessionDoc
+}): Pick<UploadSessionDoc, 'stagingCleanupAttempts' | 'stagingCleanupDueAt'> => {
+  const segmented =
+    req.payload.collections[session.collectionSlug]?.config.upload?.uploadInstructions?.segmented
+
+  if (!segmented?.cleanupStaging || !session.storage.object || !session.storage.providerState) {
+    return { stagingCleanupAttempts: null, stagingCleanupDueAt: null }
+  }
+
+  return {
+    stagingCleanupAttempts: 0,
+    stagingCleanupDueAt: new Date(Date.now() + LATE_SEGMENT_WINDOW_MS).toISOString(),
+  }
+}
+
+/**
+ * Runs the adapter's `cleanupStaging` once its due time passed. The claim moves the due time
+ * forward by a lease, so concurrent sweeps do not both run it and a failed run is retried later,
+ * up to `MAX_STAGING_CLEANUP_ATTEMPTS` times.
+ */
+const cleanupLateStaging = async ({
+  req,
+  session,
+}: {
+  req: PayloadRequest
+  session: UploadSessionDoc
+}): Promise<void> => {
+  const now = new Date()
+  const attempt = (session.stagingCleanupAttempts ?? 0) + 1
+
+  const claimedSession = (await req.payload.db.updateOne({
+    collection: slug,
+    data: {
+      stagingCleanupAttempts: attempt,
+      stagingCleanupDueAt: new Date(now.getTime() + LEASE_MS).toISOString(),
+      updatedAt: now.toISOString(),
+    },
+    options: { atomic: true },
+    req,
+    where: {
+      and: [
+        { id: { equals: session.id } },
+        { stagingCleanupDueAt: { less_than: now.toISOString() } },
+        // Another sweep may have attempted it since this one read the session.
+        typeof session.stagingCleanupAttempts === 'number'
+          ? { stagingCleanupAttempts: { equals: session.stagingCleanupAttempts } }
+          : {
+              or: [
+                { stagingCleanupAttempts: { exists: false } },
+                { stagingCleanupAttempts: { equals: null } },
+              ],
+            },
+      ],
+    },
+  })) as null | UploadSessionDoc
+
+  if (!claimedSession) {
+    return
+  }
+
+  try {
+    const segmented =
+      req.payload.collections[claimedSession.collectionSlug]?.config.upload?.uploadInstructions
+        ?.segmented
+
+    if (
+      segmented?.cleanupStaging &&
+      claimedSession.storage.object &&
+      claimedSession.storage.providerState
+    ) {
+      await segmented.cleanupStaging({ ...getInitiatedStorage({ session: claimedSession }), req })
+    }
+
+    await updateSession({ data: { stagingCleanupDueAt: null }, req, session: claimedSession })
+  } catch (err) {
+    if (attempt < MAX_STAGING_CLEANUP_ATTEMPTS) {
+      req.payload.logger.error({
+        err,
+        msg: `Failed to clean up staged segments of upload session ${claimedSession.id}. A later sweep retries.`,
+      })
+
+      return
+    }
+
+    req.payload.logger.error({
+      err,
+      msg: `Failed to clean up staged segments of upload session ${claimedSession.id} ${attempt} times. Its staged segments stay in storage.`,
+    })
+
+    await updateSession({ data: { stagingCleanupDueAt: null }, req, session: claimedSession })
+  }
 }
 
 const hasValidFileReferences = ({ session }: { session: UploadSessionDoc }): boolean =>
