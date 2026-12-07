@@ -410,7 +410,9 @@ describe('ecommerce', () => {
     })
 
     describe('add-item endpoint', () => {
-      it('should reject an item without a price in the cart currency', async ({ onTestFinished }) => {
+      it('should reject an item without a price in the cart currency', async ({
+        onTestFinished,
+      }) => {
         const paid = await payload.create({
           collection: 'products',
           data: { priceInUSD: 125, priceInUSDEnabled: true },
@@ -426,7 +428,10 @@ describe('ecommerce', () => {
         })
         onTestFinished(async () => {
           await payload.delete({ id: cart.id, collection: 'carts' })
-          await payload.delete({ collection: 'products', where: { id: { in: [paid.id, regional.id] } } })
+          await payload.delete({
+            collection: 'products',
+            where: { id: { in: [paid.id, regional.id] } },
+          })
         })
 
         const response = await restClient.POST(`/carts/${cart.id}/add-item`, {
