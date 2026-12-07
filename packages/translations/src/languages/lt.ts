@@ -809,6 +809,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Grįžti prie publikuotojo',
     revertUnsuccessful: 'Grįžtama nepavyko. Ankstesnės publikuotos versijos nerasta.',
     saveDraft: 'Išsaugoti juodraštį',
+    scheduleAs: 'Suplanuoti kaip',
     scheduledSuccessfully: 'Sėkmingai suplanuota.',
     schedulePublish: 'Suplanuokite publikaciją',
     selectLocales: 'Pasirinkite lokales, kurias norėtumėte rodyti',

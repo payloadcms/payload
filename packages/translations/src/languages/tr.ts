@@ -807,6 +807,7 @@ export const trTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Yayınlanana geri döndür',
     revertUnsuccessful: 'Geri alınamadı. Daha önce yayımlanmış bir sürüm bulunamadı.',
     saveDraft: 'Taslağı kaydet',
+    scheduleAs: 'Şu şekilde planla',
     scheduledSuccessfully: 'Başarıyla planlandı.',
     schedulePublish: 'Yayını Planla',
     selectLocales: 'Görüntülenecek yerel ayarları seçin',

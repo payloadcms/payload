@@ -813,6 +813,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Հետ բերել հրապարակված վիճակին',
     revertUnsuccessful: 'Վերացումը չհաջողվել: Նախկինում հրապարակված տարբերակներ չեն հայտնաբերվել:',
     saveDraft: 'Պահպանել սևագիրը',
+    scheduleAs: 'Պլանավորել որպես',
     scheduledSuccessfully: 'Հաջողությամբ պլանավորված։',
     schedulePublish: 'Պլանավորել հրապարակումը',
     selectLocales: 'Ընտրեք ցուցադրման լոկալները',

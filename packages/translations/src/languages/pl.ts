@@ -802,6 +802,7 @@ export const plTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Przywróć do opublikowanego',
     revertUnsuccessful: 'Cofnij nieudane. Nie znaleziono wcześniej opublikowanej wersji.',
     saveDraft: 'Zapisz szkic',
+    scheduleAs: 'Zaplanuj jako',
     scheduledSuccessfully: 'Zaplanowano pomyślnie.',
     schedulePublish: 'Zaplanuj publikację',
     selectLocales: 'Wybierz ustawienia regionalne do wyświetlenia',

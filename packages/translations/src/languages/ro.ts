@@ -815,6 +815,7 @@ export const roTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Reveniți la publicat',
     revertUnsuccessful: 'Revenire eșuată. Nu s-a găsit nicio versiune publicată anterior.',
     saveDraft: 'Salvați proiectul',
+    scheduleAs: 'Programează ca',
     scheduledSuccessfully: 'Programat cu succes.',
     schedulePublish: 'Programare Publicare',
     selectLocales: 'Selectați localitățile de afișat',

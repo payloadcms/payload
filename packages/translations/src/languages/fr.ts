@@ -824,6 +824,7 @@ export const frTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       "Annulation infructueuse. Aucune version précédemment publiée n'a été trouvée.",
     saveDraft: 'Enregistrer le brouillon',
+    scheduleAs: 'Programmer comme',
     scheduledSuccessfully: 'Programmé avec succès.',
     schedulePublish: 'Programmer la publication',
     selectLocales: 'Sélectionnez les paramètres régionaux à afficher',

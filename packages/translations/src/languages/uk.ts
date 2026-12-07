@@ -798,6 +798,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Повернутися до опублікованого стану',
     revertUnsuccessful: 'Відкат невдалий. Раніше опублікована версія не знайдена.',
     saveDraft: 'Зберегти чернетку',
+    scheduleAs: 'Запланувати як',
     scheduledSuccessfully: 'Успішно заплановано.',
     schedulePublish: 'Розклад публікації',
     selectLocales: 'Оберіть локаль для відображення',

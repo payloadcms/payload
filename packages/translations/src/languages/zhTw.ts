@@ -759,6 +759,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     revertToPublished: '還原至已發佈版本',
     revertUnsuccessful: '還原失敗。找不到先前已發佈的版本。',
     saveDraft: '儲存草稿',
+    scheduleAs: '排程為',
     scheduledSuccessfully: '排程成功。',
     schedulePublish: '排程發佈',
     selectLocales: '選擇要顯示的語言版本',

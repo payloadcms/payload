@@ -803,6 +803,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Atgriezt uz publicēto',
     revertUnsuccessful: 'Atcelšana neveiksmīga. Neatradās iepriekš publicēta versija.',
     saveDraft: 'Saglabāt melnrakstu',
+    scheduleAs: 'Ieplānot kā',
     scheduledSuccessfully: 'Veiksmīgi ieplānots.',
     schedulePublish: 'Ieplānot publicēšanu',
     selectLocales: 'Izvēlēties lokalizācijas, ko rādīt',

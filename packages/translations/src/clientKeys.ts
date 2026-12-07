@@ -682,6 +682,7 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'version:revertUnsuccessful',
   'version:revertToPublished',
   'version:saveDraft',
+  'version:scheduleAs',
   'version:scheduledSuccessfully',
   'version:schedulePublish',
   'version:selectLocales',

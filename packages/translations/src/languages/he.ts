@@ -775,6 +775,7 @@ export const heTranslations: DefaultTranslationsObject = {
     revertToPublished: 'שחזר לגרסה שפורסמה',
     revertUnsuccessful: 'החזרה לא הצליחה. לא נמצאה גרסה שפורסמה בעבר.',
     saveDraft: 'שמור טיוטה',
+    scheduleAs: 'תזמן בתור',
     scheduledSuccessfully: 'תוזמן בהצלחה.',
     schedulePublish: 'לוח זמנים לפרסום',
     selectLocales: 'בחר שפות לתצוגה',

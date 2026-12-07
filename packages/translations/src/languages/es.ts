@@ -814,6 +814,7 @@ export const esTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Reversión no exitosa. No se encontró ninguna versión previamente publicada.',
     saveDraft: 'Guardar borrador',
+    scheduleAs: 'Programar como',
     scheduledSuccessfully: 'Programado con éxito.',
     schedulePublish: 'Programar publicación',
     selectLocales: 'Seleccionar idiomas a mostrar',

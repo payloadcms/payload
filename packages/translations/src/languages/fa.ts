@@ -792,6 +792,7 @@ export const faTranslations: DefaultTranslationsObject = {
     revertToPublished: 'بازگردانی به نسخه منتشر شده',
     revertUnsuccessful: 'بازگشت ناموفق بود. نسخه منتشر شده قبلی یافت نشد.',
     saveDraft: 'ذخیره پیش‌نویس',
+    scheduleAs: 'زمان‌بندی به‌عنوان',
     scheduledSuccessfully: 'با موفقیت زمان‌بندی شد.',
     schedulePublish: 'زمان‌بندی انتشار',
     selectLocales: 'زبان‌ها را برای نمایش انتخاب کنید',

@@ -794,6 +794,7 @@ export const taTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'மீளமைப்பு வெற்றிகரமாக செயல்படவில்லை. முன்புவே வெளியிடப்பட்ட பதிப்புகள் எதுவும் காணப்படவில்லை.',
     saveDraft: 'வரைவை சேமிக்கவும்',
+    scheduleAs: 'இவ்வாறு அட்டவணைப்படுத்து',
     scheduledSuccessfully: 'அட்டவணைப்படுத்தப்பட்டது வெற்றிகரமாக.',
     schedulePublish: 'வெளியீட்டை அட்டவணைப்படுத்தவும்',
     selectLocales: 'காண்பிக்க மொழிகளைத் தேர்வு செய்க',

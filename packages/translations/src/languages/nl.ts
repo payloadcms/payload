@@ -815,6 +815,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Terugdraaien naar gepubliceerde versie',
     revertUnsuccessful: 'Herstel mislukt. Geen eerder gepubliceerde versie gevonden.',
     saveDraft: 'Bewaar concept',
+    scheduleAs: 'Plannen als',
     scheduledSuccessfully: 'Succesvol gepland.',
     schedulePublish: 'Publicatie plannen',
     selectLocales: 'Selecteer talen om weer te geven',

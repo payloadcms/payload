@@ -761,6 +761,7 @@ export const zhTranslations: DefaultTranslationsObject = {
     revertToPublished: '还原到已发布的版本',
     revertUnsuccessful: '撤销失败。找不到之前发布的版本。',
     saveDraft: '保存草稿',
+    scheduleAs: '预约为',
     scheduledSuccessfully: '预约发布成功。',
     schedulePublish: '预约发布',
     selectLocales: '选择要显示的语言环境',

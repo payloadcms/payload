@@ -809,6 +809,7 @@ export const caTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Revertir a publicat',
     revertUnsuccessful: "No s'ha pogut revertir. No s'ha trobat cap versió publicada anteriorment.",
     saveDraft: 'Desar borrador',
+    scheduleAs: 'Programa com a',
     scheduledSuccessfully: 'Programat amb èxit.',
     schedulePublish: 'Programar publicació',
     selectLocales: 'Selecciona els idiomes per mostrar',
