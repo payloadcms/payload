@@ -660,6 +660,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     cropBottom: 'Apatinė apkirpimo rankenėlė',
     cropBottomLeft: 'Apatinė kairioji apkirpimo rankenėlė',
     cropBottomRight: 'Apatinė dešinioji apkirpimo rankenėlė',
+    cropLargerThanImage:
+      'Apkirpimo sritis didesnė už vaizdą. Apkirpimo sritis yra {{cropWidth}} × {{cropHeight}} pikselių, o vaizdas – {{imageWidth}} × {{imageHeight}} pikselių.',
     cropLeft: 'Kairioji apkirpimo rankenėlė',
     cropRight: 'Dešinioji apkirpimo rankenėlė',
     cropToolDescription:
@@ -671,6 +673,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Temkite ir numeskite failą',
     dragAndDropHere: 'arba nuvilkite failą čia',
     editImage: 'Redaguoti vaizdą',
+    file: 'Failas',
     fileName: 'Failo pavadinimas',
     fileSize: 'Failo dydis',
     filesToUpload: 'Įkelti failai',
@@ -699,6 +702,16 @@ export const ltTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Nustatyti fokuso tašką',
     sizes: 'Dydžiai',
     sizesFor: 'Dydžiai skirti {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Joks sukonfigūruotas transformatorius netaiko šio rakto įkėlimo metu. {{owners}} sukuria kolekcijos "{{collection}}" {{mimeType}} variantus pagal užklausą, o originalus failas nesaugomas.',
+    transformKeyNeedsStoredOriginal_other:
+      'Joks sukonfigūruotas transformatorius netaiko šio rakto įkėlimo metu. {{owners}} sukuria kolekcijos "{{collection}}" {{mimeType}} variantus pagal užklausą, o originalus failas nesaugomas.',
+    transformKeyNotAppliedAtRequest_one:
+      'Joks sukonfigūruotas transformatorius netaiko šio rakto įkėlimo metu. {{owners}} sukuria kolekcijos "{{collection}}" {{mimeType}} variantus pagal užklausą, bet netaiko šio rakto užklausos metu.',
+    transformKeyNotAppliedAtRequest_other:
+      'Joks sukonfigūruotas transformatorius netaiko šio rakto įkėlimo metu. {{owners}} sukuria kolekcijos "{{collection}}" {{mimeType}} variantus pagal užklausą, bet netaiko šio rakto užklausos metu.',
+    transformKeySkippedByCompleteStage:
+      'Transformatorius "{{completedTransformer}}" grąžino complete, todėl transformatorius "{{skippedTransformer}}", kuris taiko šį raktą, nebuvo paleistas.',
     uploadFileMismatch: 'Pasirinktas failas neatitinka nutraukto įkėlimo.',
     uploadingFile: 'Įkeliamas {{filename}}',
     uploadingFileProgress: 'Įkeliamas {{filename}}: {{percent}} %',
@@ -781,6 +794,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     draft: 'Projektas',
     draftHasPublishedVersion: 'Juodraštis (turi publikuotą versiją)',
     draftSavedSuccessfully: 'Juosmuo sėkmingai išsaugotas.',
+    duplicateScheduledEvent:
+      'Šis įvykis jau suplanuotas šiam laikui. Pasirinkite kitą laiką arba ištrinkite esamą įvykį.',
     lastSavedAgo: 'Išsaugota prieš {{distance}}',
     modifiedOnly: 'Tik modifikuotas',
     moreVersions: 'Daugiau versijų...',
@@ -807,6 +822,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Grįžti prie publikuotojo',
     revertUnsuccessful: 'Grįžtama nepavyko. Ankstesnės publikuotos versijos nerasta.',
     saveDraft: 'Išsaugoti juodraštį',
+    scheduleAs: 'Suplanuoti kaip',
     scheduledSuccessfully: 'Sėkmingai suplanuota.',
     schedulePublish: 'Suplanuokite publikaciją',
     selectLocales: 'Pasirinkite lokales, kurias norėtumėte rodyti',
