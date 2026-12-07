@@ -72,6 +72,19 @@ export type SegmentedUploadCapability = {
    */
   authorize?: (args: { collectionSlug: string; req: PayloadRequest }) => Promise<void> | void
   /**
+   * Removes the staged segments of an upload, never its committed object. Core calls it once more
+   * after the last segment URL it signed for the session has expired, because a segment sent just
+   * before the session ended can still land after `complete` or `abort` cleaned up.
+   *
+   * Only needed when a segment URL can still write after that cleanup, like signed URLs for staged
+   * objects. A part sent to a completed or aborted multipart upload is refused, so S3 leaves this out.
+   */
+  cleanupStaging?: (args: {
+    object: ReservedObject
+    providerState: ProviderState
+    req: PayloadRequest
+  }) => Promise<void>
+  /**
    * Commits the provider upload and returns the committed object size for verification. Core can
    * call it again after the object is committed, so it must then only finish any cleanup.
    */
@@ -177,6 +190,8 @@ export type UploadSessionDoc = {
   reservationKey: string
   /** The filename this session's object key uses, held until the session ends. */
   reservedFilename?: null | string
+  /** When to run the adapter's `cleanupStaging` once more, after the session's segment URLs expire. */
+  stagingCleanupDueAt?: null | string
   status: UploadSessionStatus
   storage: {
     /** Only needed until the provider upload is initiated. */

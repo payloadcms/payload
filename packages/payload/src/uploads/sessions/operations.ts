@@ -39,6 +39,11 @@ const DEFAULT_EXPIRES_IN = 7 * 24 * 60 * 60 * 1000
 const DEFAULT_MAX_ACTIVE = 10
 const LEASE_MS = 10 * 60 * 1000
 const INSTRUCTION_EXPIRES_IN_SECONDS = 15 * 60
+/**
+ * How long after a session ends a segment can still land in staging: its URL lasts
+ * `INSTRUCTION_EXPIRES_IN_SECONDS`, and a send that started just before that can still be arriving.
+ */
+const LATE_SEGMENT_WINDOW_MS = 60 * 60 * 1000
 const MAX_FILENAME_RESERVATION_ATTEMPTS = 3
 const MAX_INTENT_BYTES = 256 * 1024
 const SWEEP_BATCH_SIZE = 10
@@ -569,8 +574,23 @@ const sweepUploadSessions = async ({ req }: { req: PayloadRequest }): Promise<vo
     },
   })
 
+  // A segment sent just before a session ended can land in staging after its cleanup, so the
+  // adapter cleans staging once more when the session's segment URLs have expired.
+  const { docs: lateStagingSessions } = await req.payload.db.find<UploadSessionDoc>({
+    collection: slug,
+    limit: SWEEP_BATCH_SIZE,
+    pagination: false,
+    req,
+    sort: 'stagingCleanupDueAt',
+    where: { stagingCleanupDueAt: { less_than: now } },
+  })
+
   for (const doc of [...expiredSessions, ...uncleanedSessions]) {
     await sweepSession({ req, session: doc })
+  }
+
+  for (const doc of lateStagingSessions) {
+    await cleanupLateStaging({ req, session: doc })
   }
 }
 
@@ -962,7 +982,14 @@ const commitStorage = async ({
     throw new APIError('Stored object size does not match the declared file size.', 400)
   }
 
-  return updateSession({ data: { storageCompletedAt: new Date().toISOString() }, req, session })
+  return updateSession({
+    data: {
+      stagingCleanupDueAt: getStagingCleanupDueAt({ req, session }),
+      storageCompletedAt: new Date().toISOString(),
+    },
+    req,
+    session,
+  })
 }
 
 /**
@@ -1198,7 +1225,11 @@ const cleanupSessionStorage = async ({
   }
 
   return updateSession({
-    data: { cleanupCompletedAt: new Date().toISOString(), finalizingUntil: null },
+    data: {
+      cleanupCompletedAt: new Date().toISOString(),
+      finalizingUntil: null,
+      stagingCleanupDueAt: getStagingCleanupDueAt({ req, session: cleanupSession }),
+    },
     req,
     session: cleanupSession,
   })
@@ -1250,6 +1281,82 @@ const tryClaimCleanup = async ({
   })
 
   return (claimedSession as null | UploadSessionDoc) ?? null
+}
+
+/**
+ * When the late staging cleanup is due for a session that just completed storage or ended, or
+ * `null` when its adapter has no `cleanupStaging` or the session never started a provider upload.
+ */
+const getStagingCleanupDueAt = ({
+  req,
+  session,
+}: {
+  req: PayloadRequest
+  session: UploadSessionDoc
+}): null | string => {
+  const segmented =
+    req.payload.collections[session.collectionSlug]?.config.upload?.uploadInstructions?.segmented
+
+  if (!segmented?.cleanupStaging || !session.storage.object || !session.storage.providerState) {
+    return null
+  }
+
+  return new Date(Date.now() + LATE_SEGMENT_WINDOW_MS).toISOString()
+}
+
+/**
+ * Runs the adapter's `cleanupStaging` once its due time passed. The claim moves the due time
+ * forward by a lease, so concurrent sweeps do not both run it and a failed run is retried later.
+ */
+const cleanupLateStaging = async ({
+  req,
+  session,
+}: {
+  req: PayloadRequest
+  session: UploadSessionDoc
+}): Promise<void> => {
+  const now = new Date()
+
+  const claimedSession = (await req.payload.db.updateOne({
+    collection: slug,
+    data: {
+      stagingCleanupDueAt: new Date(now.getTime() + LEASE_MS).toISOString(),
+      updatedAt: now.toISOString(),
+    },
+    options: { atomic: true },
+    req,
+    where: {
+      and: [
+        { id: { equals: session.id } },
+        { stagingCleanupDueAt: { less_than: now.toISOString() } },
+      ],
+    },
+  })) as null | UploadSessionDoc
+
+  if (!claimedSession) {
+    return
+  }
+
+  try {
+    const segmented =
+      req.payload.collections[claimedSession.collectionSlug]?.config.upload?.uploadInstructions
+        ?.segmented
+
+    if (
+      segmented?.cleanupStaging &&
+      claimedSession.storage.object &&
+      claimedSession.storage.providerState
+    ) {
+      await segmented.cleanupStaging({ ...getInitiatedStorage({ session: claimedSession }), req })
+    }
+
+    await updateSession({ data: { stagingCleanupDueAt: null }, req, session: claimedSession })
+  } catch (err) {
+    req.payload.logger.error({
+      err,
+      msg: `Failed to clean up staged segments of upload session ${claimedSession.id}`,
+    })
+  }
 }
 
 const hasValidFileReferences = ({ session }: { session: UploadSessionDoc }): boolean =>

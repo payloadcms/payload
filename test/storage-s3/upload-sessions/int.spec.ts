@@ -11,7 +11,7 @@ import {
 import { randomBytes } from 'node:crypto'
 import { uploadSessionsCollectionSlug } from 'payload/internal'
 import sharp from 'sharp'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import type { RESTClient } from '../../__helpers/shared/RESTClient.js'
 
@@ -1093,6 +1093,107 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
     expect(Uploads ?? []).toHaveLength(0)
   })
 
+  test('should not schedule a late staging cleanup for an adapter without one', async ({
+    payload,
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+
+    await uploadAllSegments({ restClient, session })
+    await complete({ data: { title: 'No staging cleanup' }, restClient, session })
+
+    expect(await getStagingCleanupDueAt({ id: session.id, payload })).toBeNull()
+  })
+
+  test('should clean up staging once more after the segment URLs of a completed session expire', async ({
+    payload,
+    restClient,
+  }) => {
+    const { cleanupStaging, restore } = addCleanupStaging({ payload })
+
+    try {
+      const session = await createSession({ restClient })
+
+      await uploadAllSegments({ restClient, session })
+      await complete({ data: { title: 'Late segments' }, restClient, session })
+
+      const dueAt = await getStagingCleanupDueAt({ id: session.id, payload })
+
+      // Not before the segment URLs it handed out, which last 15 minutes, have expired.
+      expect(new Date(dueAt!).getTime()).toBeGreaterThan(Date.now() + 15 * 60 * 1000)
+
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).not.toHaveBeenCalled()
+
+      await makeStagingCleanupDue({ id: session.id, payload })
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).toHaveBeenCalledTimes(1)
+      expect(cleanupStaging.mock.calls[0]![0].object.filename).toBe('video.mp4')
+      expect(await getStagingCleanupDueAt({ id: session.id, payload })).toBeNull()
+
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).toHaveBeenCalledTimes(1)
+    } finally {
+      restore()
+    }
+  })
+
+  test('should clean up staging once more after the segment URLs of a cancelled session expire', async ({
+    payload,
+    restClient,
+  }) => {
+    const { cleanupStaging, restore } = addCleanupStaging({ payload })
+
+    try {
+      const session = await createSession({ restClient })
+      const { requests } = await getInstructions({ restClient, session })
+
+      await putSegment({ request: requests[0]!, session })
+      await restClient.DELETE(`${sessionsPath}/${session.id}`)
+
+      expect(await getStagingCleanupDueAt({ id: session.id, payload })).not.toBeNull()
+
+      await makeStagingCleanupDue({ id: session.id, payload })
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).toHaveBeenCalledTimes(1)
+      expect(await getStagingCleanupDueAt({ id: session.id, payload })).toBeNull()
+    } finally {
+      restore()
+    }
+  })
+
+  test('should retry a late staging cleanup that failed', async ({ payload, restClient }) => {
+    const { cleanupStaging, restore } = addCleanupStaging({ payload })
+
+    try {
+      const session = await createSession({ restClient })
+
+      await uploadAllSegments({ restClient, session })
+      await complete({ data: { title: 'Retried cleanup' }, restClient, session })
+
+      cleanupStaging.mockRejectedValueOnce(new Error('Storage is unavailable'))
+      await makeStagingCleanupDue({ id: session.id, payload })
+      await restClient.GET(sessionsPath)
+
+      // Moved forward by a lease, so the next sweeps leave it until then.
+      const retryAt = await getStagingCleanupDueAt({ id: session.id, payload })
+
+      expect(new Date(retryAt!).getTime()).toBeGreaterThan(Date.now())
+
+      await makeStagingCleanupDue({ id: session.id, payload })
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).toHaveBeenCalledTimes(2)
+      expect(await getStagingCleanupDueAt({ id: session.id, payload })).toBeNull()
+    } finally {
+      restore()
+    }
+  })
+
   test('should not cancel while a completion holds the lease', async ({ payload, restClient }) => {
     const session = await createSession({ restClient })
 
@@ -1475,3 +1576,48 @@ const uploadImageSession = async ({
 
   return uploadSession!
 }
+
+/**
+ * Gives the S3 collection a `cleanupStaging` spy, as an adapter whose segment URLs can still write
+ * after cleanup would have. S3 itself needs none.
+ */
+const addCleanupStaging = ({ payload }: { payload: Payload }) => {
+  const segmented = payload.collections[videosSlug]?.config.upload?.uploadInstructions?.segmented
+
+  if (!segmented) {
+    throw new Error(`${videosSlug} has no upload sessions.`)
+  }
+
+  const cleanupStaging = vi.fn<NonNullable<typeof segmented.cleanupStaging>>(async () => {})
+
+  segmented.cleanupStaging = cleanupStaging
+
+  return {
+    cleanupStaging,
+    restore: () => {
+      delete segmented.cleanupStaging
+    },
+  }
+}
+
+const getStagingCleanupDueAt = async ({
+  id,
+  payload,
+}: {
+  id: number | string
+  payload: Payload
+}): Promise<null | string> => {
+  const doc = await payload.db.findOne<{ stagingCleanupDueAt?: null | string }>({
+    collection: uploadSessionsCollectionSlug,
+    where: { id: { equals: id } },
+  })
+
+  return doc?.stagingCleanupDueAt ?? null
+}
+
+const makeStagingCleanupDue = ({ id, payload }: { id: number | string; payload: Payload }) =>
+  payload.db.updateOne({
+    id,
+    collection: uploadSessionsCollectionSlug,
+    data: { stagingCleanupDueAt: new Date(Date.now() - 1000).toISOString() },
+  })
