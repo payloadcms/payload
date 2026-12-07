@@ -962,33 +962,49 @@ const commitStorage = async ({
   // Storage that was never initiated holds no segments yet, so there is nothing to commit.
   const { object, providerState } = getInitiatedStorage({ session })
 
-  const reconciled = await reconcileSegments({ object, providerState, req, segmented, session })
-  const missingSegments = getMissingSegments({ reconciled, segments: session.transfer.segments })
+  const storedSize = await segmented.getStoredSize?.({ object, providerState, req })
+  let size: number
 
-  if (missingSegments.length) {
-    throw new APIError(
-      `Upload is incomplete: ${missingSegments.length} of ${session.transfer.segments.length} segments are missing.`,
-      409,
-    )
-  }
-
-  const result = await segmented.complete({
-    object,
-    providerState,
-    req,
-    segments: reconciled,
-  })
-
-  // The adapter needs another call to commit. Its progress is kept for that call.
-  if (!('size' in result)) {
-    return updateSession({
-      data: { storage: { ...session.storage, providerState: result.providerState } },
-      req,
-      session,
+  if (typeof storedSize === 'number') {
+    // An earlier call committed the object but its response was lost. Only staged segments can be
+    // left, so `complete` is not called again. Their cleanup cannot fail the commit, and the late
+    // staging cleanup tries again.
+    await segmented.cleanupStaging?.({ object, providerState, req }).catch((err: unknown) => {
+      req.payload.logger.warn({
+        err,
+        msg: `Could not remove the staged segments of upload session ${session.id}.`,
+      })
     })
-  }
+    size = storedSize
+  } else {
+    const reconciled = await segmented.reconcile({ object, providerState, req })
+    const missingSegments = getMissingSegments({ reconciled, segments: session.transfer.segments })
 
-  const { size } = result
+    if (missingSegments.length) {
+      throw new APIError(
+        `Upload is incomplete: ${missingSegments.length} of ${session.transfer.segments.length} segments are missing.`,
+        409,
+      )
+    }
+
+    const result = await segmented.complete({
+      object,
+      providerState,
+      req,
+      segments: reconciled,
+    })
+
+    // The adapter needs another call to commit. Its progress is kept for that call.
+    if (!('size' in result)) {
+      return updateSession({
+        data: { storage: { ...session.storage, providerState: result.providerState } },
+        req,
+        session,
+      })
+    }
+
+    size = result.size
+  }
 
   if (size !== session.file.size) {
     await updateSession({

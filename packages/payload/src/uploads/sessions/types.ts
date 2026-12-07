@@ -88,8 +88,10 @@ export type SegmentedUploadCapability = {
     req: PayloadRequest
   }) => Promise<void>
   /**
-   * Commits the provider upload and returns the committed object size for verification. Core can
-   * call it again after the object is committed, so it must then only finish any cleanup.
+   * Commits the provider upload and returns the committed object size for verification. With
+   * `getStoredSize`, core calls it only while no object is stored, and runs `cleanupStaging` once
+   * one is. Without it, core can call it again after the object is committed, so it must then only
+   * finish any cleanup.
    *
    * When committing takes more than one request can do, return progress as `providerState`
    * instead. Core stores it, and the browser calls again until the size comes back.
@@ -111,8 +113,9 @@ export type SegmentedUploadCapability = {
   }) => Promise<UploadSegmentRequest[]>
   /**
    * The size of the committed object, or `null` while there is none. Core asks before it
-   * reconciles, so a completion whose response was lost still finishes once the provider no
-   * longer reports the uploaded segments. Only report an object that is fully written.
+   * reconciles or completes, so a completion whose response was lost finishes without calling
+   * `complete` again, even once the provider no longer reports the uploaded segments. Only report
+   * an object that is fully written.
    *
    * Only needed when `reconcile` stops reporting segments once the upload is committed, like S3
    * multipart uploads. Azure keeps the block list on the final blob, so it leaves this out.

@@ -155,6 +155,34 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
     expect(doc.filesize).toBe(fileBytes.length)
   })
 
+  test('should clean up staging instead of completing again once the object is stored', async ({
+    payload,
+    restClient,
+  }) => {
+    const { cleanupStaging, restore } = addCleanupStaging({ payload })
+    const segmented = payload.collections[videosSlug]!.config.upload.uploadInstructions!.segmented!
+    const { complete: adapterComplete } = segmented
+    const completeSpy = vi.fn(adapterComplete)
+
+    segmented.complete = completeSpy
+
+    try {
+      const session = await createSession({ restClient })
+
+      await uploadAllSegments({ restClient, session })
+      await completeMultipartUploads()
+
+      const { doc } = await complete({ data: { title: 'Stored earlier' }, restClient, session })
+
+      expect(doc.filesize).toBe(fileBytes.length)
+      expect(completeSpy).not.toHaveBeenCalled()
+      expect(cleanupStaging).toHaveBeenCalledTimes(1)
+    } finally {
+      segmented.complete = adapterComplete
+      restore()
+    }
+  })
+
   test('should report every segment once S3 completed the multipart upload', async ({
     restClient,
   }) => {

@@ -9,12 +9,12 @@ const mocks = vi.hoisted(() => ({
   generateClientToken: vi.fn(),
   head: vi.fn(),
   list: vi.fn(),
-  resolveSignedURLKey: vi.fn(),
+  resolveReservedObject: vi.fn(),
   uploadPart: vi.fn(),
 }))
 
 vi.mock('@payloadcms/plugin-cloud-storage/utilities', () => ({
-  resolveSignedURLKey: mocks.resolveSignedURLKey,
+  resolveReservedObject: mocks.resolveReservedObject,
 }))
 
 vi.mock('@vercel/blob', async (importOriginal) => ({
@@ -208,7 +208,7 @@ describe('Vercel Blob segmented uploads', () => {
       blobs: [stagedBlob({ name: '00001', size: 5 }), stagedBlob({ name: '00002', size: 2 })],
       hasMore: false,
     })
-    mocks.head.mockRejectedValueOnce(new BlobNotFoundError()).mockResolvedValue({ size: 7 })
+    mocks.head.mockResolvedValue({ size: 7 })
 
     const result = await createCapability().complete({
       object,
@@ -257,20 +257,6 @@ describe('Vercel Blob segmented uploads', () => {
     expect(mocks.completeMultipartUpload).not.toHaveBeenCalled()
   })
 
-  it('should treat an existing final blob as a completed retry', async () => {
-    mocks.head.mockResolvedValue({ size: 7 })
-
-    const result = await createCapability().complete({
-      object,
-      providerState,
-      req,
-      segments: [{ number: 1, size: 7 }],
-    })
-
-    expect(result).toEqual({ size: 7 })
-    expect(mocks.createMultipartUpload).not.toHaveBeenCalled()
-  })
-
   it('should remove staged parts and an orphaned final blob on abort', async () => {
     mocks.list.mockResolvedValue({
       blobs: [stagedBlob({ name: '00001', size: 5 })],
@@ -288,10 +274,11 @@ describe('Vercel Blob segmented uploads', () => {
   })
 
   it('should fail permanently when the store does not exist', async () => {
-    mocks.resolveSignedURLKey.mockResolvedValue({
-      sanitizedFilename: 'video.mp4',
+    mocks.resolveReservedObject.mockResolvedValue({
+      _objectKey: 'key',
+      filename: 'video.mp4',
+      prefix: '',
       storageFilePath: 'key/video.mp4',
-      uploadReference: { _objectKey: 'key', prefix: '' },
     })
     mocks.list.mockRejectedValue(new BlobStoreNotFoundError())
 

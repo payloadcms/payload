@@ -6,7 +6,7 @@ import type {
   UploadInstructionsAccess,
 } from 'payload'
 
-import { resolveSignedURLKey } from '@payloadcms/plugin-cloud-storage/utilities'
+import { resolveReservedObject } from '@payloadcms/plugin-cloud-storage/utilities'
 import crypto from 'node:crypto'
 import {
   assertUploadInstructionsAccess,
@@ -14,7 +14,6 @@ import {
   getStagedPartPath,
   getStagedPartsPrefix,
   mapWithConcurrency,
-  toReservedObject,
   withPermanentStorageErrors,
 } from 'payload/internal'
 
@@ -75,30 +74,26 @@ export const createSegmentedUpload = ({
     complete: async ({ object, providerState, req, segments }) => {
       const finalFile = getBucket().file(object.storageFilePath)
 
-      // A retry after a lost response finds the final object already composed and only finishes
-      // what came after.
-      if ((await getSize({ file: finalFile })) === null) {
-        const stagedParts = await listStagedParts({ bucket: getBucket(), object })
-        const sources = [...segments]
-          .sort((a, b) => a.number - b.number)
-          .map(({ number, size }) => {
-            const part = stagedParts.get(number)
+      const stagedParts = await listStagedParts({ bucket: getBucket(), object })
+      const sources = [...segments]
+        .sort((a, b) => a.number - b.number)
+        .map(({ number, size }) => {
+          const part = stagedParts.get(number)
 
-            if (!part || Number(part.metadata.size) !== size) {
-              throw new Error(`GCS staged part ${number} does not have its listed size.`)
-            }
+          if (!part || Number(part.metadata.size) !== size) {
+            throw new Error(`GCS staged part ${number} does not have its listed size.`)
+          }
 
-            return part
-          })
-
-        await composeParts({
-          bucket: getBucket(),
-          contentType: (providerState as GcsProviderState).contentType,
-          destination: finalFile,
-          object,
-          sources,
+          return part
         })
-      }
+
+      await composeParts({
+        bucket: getBucket(),
+        contentType: (providerState as GcsProviderState).contentType,
+        destination: finalFile,
+        object,
+        sources,
+      })
 
       const size = await getSize({ file: finalFile })
 
@@ -138,16 +133,14 @@ export const createSegmentedUpload = ({
     getStoredSize: ({ object }) => getSize({ file: getBucket().file(object.storageFilePath) }),
 
     initiate: async ({ collectionSlug, docPrefix, filename, mimeType, req }) => {
-      const object = toReservedObject(
-        await resolveSignedURLKey({
-          collectionPrefix,
-          collectionSlug,
-          docPrefix,
-          filename,
-          req,
-          useCompositePrefixes,
-        }),
-      )
+      const object = await resolveReservedObject({
+        collectionPrefix,
+        collectionSlug,
+        docPrefix,
+        filename,
+        req,
+        useCompositePrefixes,
+      })
 
       // Signing segment URLs never touches the bucket (it is local with a private key, or an IAM
       // `signBlob` call with other credentials), so check the bucket up front: a missing bucket or

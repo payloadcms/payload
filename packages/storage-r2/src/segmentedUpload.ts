@@ -7,7 +7,7 @@ import type {
   UploadInstructionsAccess,
 } from 'payload'
 
-import { resolveSignedURLKey } from '@payloadcms/plugin-cloud-storage/utilities'
+import { resolveReservedObject } from '@payloadcms/plugin-cloud-storage/utilities'
 import crypto from 'node:crypto'
 import { APIError, Forbidden } from 'payload'
 import {
@@ -16,7 +16,6 @@ import {
   getStagedPartPath,
   getStagedPartsPrefix,
   mapWithConcurrency,
-  toReservedObject,
 } from 'payload/internal'
 import { formatAdminURL } from 'payload/shared'
 
@@ -117,35 +116,32 @@ export const createSegmentedUpload = ({
   cleanupStaging: ({ object }) => deleteMarkers({ bucket, object }),
 
   complete: async ({ object, providerState, segments }) => {
-    // A retry after a lost response finds the upload already completed and only cleans up.
-    if (!(await bucket.head(object.storageFilePath))) {
-      const { uploadId } = providerState as R2ProviderState
-      const markers = await listMarkers({ bucket, object })
-      const parts: R2UploadedPart[] = [...segments]
-        .sort((a, b) => a.number - b.number)
-        .map(({ number, size }) => {
-          const marker = markers.get(number)
+    const { uploadId } = providerState as R2ProviderState
+    const markers = await listMarkers({ bucket, object })
+    const parts: R2UploadedPart[] = [...segments]
+      .sort((a, b) => a.number - b.number)
+      .map(({ number, size }) => {
+        const marker = markers.get(number)
 
-          if (!marker || marker.size !== size) {
-            throw new Error(`R2 part ${number} does not have its listed size.`)
-          }
-
-          return { etag: marker.etag, partNumber: number }
-        })
-
-      try {
-        await bucket.resumeMultipartUpload(object.storageFilePath, uploadId).complete(parts)
-      } catch (err) {
-        // A marker can name a part that a later send replaced, e.g. when two sends of one part
-        // overlap. R2 cannot say which part, so every part is sent again on the next attempt.
-        if (isR2Error({ code: R2_INVALID_PART, err })) {
-          await deleteMarkers({ bucket, object })
-
-          throw new APIError('R2 rejected an uploaded part. Send the upload again.', 409)
+        if (!marker || marker.size !== size) {
+          throw new Error(`R2 part ${number} does not have its listed size.`)
         }
 
-        throw err
+        return { etag: marker.etag, partNumber: number }
+      })
+
+    try {
+      await bucket.resumeMultipartUpload(object.storageFilePath, uploadId).complete(parts)
+    } catch (err) {
+      // A marker can name a part that a later send replaced, e.g. when two sends of one part
+      // overlap. R2 cannot say which part, so every part is sent again on the next attempt.
+      if (isR2Error({ code: R2_INVALID_PART, err })) {
+        await deleteMarkers({ bucket, object })
+
+        throw new APIError('R2 rejected an uploaded part. Send the upload again.', 409)
       }
+
+      throw err
     }
 
     await deleteMarkers({ bucket, object })
@@ -200,16 +196,14 @@ export const createSegmentedUpload = ({
   getStoredSize: async ({ object }) => (await bucket.head(object.storageFilePath))?.size ?? null,
 
   initiate: async ({ collectionSlug, docPrefix, filename, mimeType, req }) => {
-    const object = toReservedObject(
-      await resolveSignedURLKey({
-        collectionPrefix,
-        collectionSlug,
-        docPrefix,
-        filename,
-        req,
-        useCompositePrefixes,
-      }),
-    )
+    const object = await resolveReservedObject({
+      collectionPrefix,
+      collectionSlug,
+      docPrefix,
+      filename,
+      req,
+      useCompositePrefixes,
+    })
 
     const { uploadId } = await bucket.createMultipartUpload(object.storageFilePath, {
       httpMetadata: { contentType: mimeType },
