@@ -350,11 +350,16 @@ function findBox(
   return null
 }
 
-function findAllBoxes(data: Buffer, name: string): Box[] {
+function findAllBoxes(
+  data: Buffer,
+  name: string,
+  startOffset: number = 0,
+  endOffset: number = data.length,
+): Box[] {
   const boxes: Box[] = []
-  let offset = 0
+  let offset = startOffset
 
-  for (let i = 0; i < 1000 && offset < data.length; i++) {
+  for (let i = 0; i < 1000 && offset < endOffset; i++) {
     const box = readBoxHeader(data, offset)
     if (!box) {
       break
@@ -480,8 +485,7 @@ function readHEIFRotation(data: Buffer): number | undefined {
 
     const iprpEnd = iprp.offset + iprp.size
     const ipco = findBox(data, 'ipco', iprp.bodyOffset, iprpEnd)
-    const ipma = findBox(data, 'ipma', iprp.bodyOffset, iprpEnd)
-    if (!ipco || !ipma) {
+    if (!ipco) {
       return undefined
     }
 
@@ -490,36 +494,11 @@ function readHEIFRotation(data: Buffer): number | undefined {
         ? data.readUInt16BE(pitm.bodyOffset + 4)
         : data.readUInt32BE(pitm.bodyOffset + 4)
 
-    const ipmaVersion = data[ipma.bodyOffset]!
-    const hasLargeIndexes = (data[ipma.bodyOffset + 3]! & 1) === 1
-    const ipmaEnd = ipma.offset + ipma.size
-    let offset = ipma.bodyOffset + 4
-    const entryCount = data.readUInt32BE(offset)
-    offset += 4
-
-    for (let i = 0; i < entryCount && i < 1000 && offset < ipmaEnd; i++) {
-      const itemID = ipmaVersion < 1 ? data.readUInt16BE(offset) : data.readUInt32BE(offset)
-      offset += ipmaVersion < 1 ? 2 : 4
-      const associationCount = data[offset]!
-      offset++
-
-      for (let j = 0; j < associationCount; j++) {
-        // The top bit marks the property as essential; the other bits are its 1-based index
-        const propertyIndex = hasLargeIndexes
-          ? data.readUInt16BE(offset) & 0x7fff
-          : data[offset]! & 0x7f
-        offset += hasLargeIndexes ? 2 : 1
-
-        if (itemID === primaryItemID) {
-          const property = getChildBox({ data, index: propertyIndex, parent: ipco })
-          if (property?.name === 'irot') {
-            return data[property.bodyOffset]! & 0x03
-          }
-        }
-      }
-
-      if (itemID === primaryItemID) {
-        return 0
+    // `iprp` may hold one `ipma` per version and flags pair. An item is listed in only one.
+    for (const ipma of findAllBoxes(data, 'ipma', iprp.bodyOffset, iprpEnd)) {
+      const rotation = readItemRotation({ data, ipco, ipma, itemID: primaryItemID })
+      if (rotation !== undefined) {
+        return rotation
       }
     }
 
@@ -528,6 +507,57 @@ function readHEIFRotation(data: Buffer): number | undefined {
     // A box that claims more bytes than `data` holds
     return undefined
   }
+}
+
+/**
+ * The `irot` rotation of an item from one `ipma` box: 0 when the item has no `irot`, and
+ * `undefined` when the box does not list the item.
+ */
+function readItemRotation({
+  data,
+  ipco,
+  ipma,
+  itemID,
+}: {
+  data: Buffer
+  ipco: Box
+  ipma: Box
+  itemID: number
+}): number | undefined {
+  const ipmaVersion = data[ipma.bodyOffset]!
+  const hasLargeIndexes = (data[ipma.bodyOffset + 3]! & 1) === 1
+  const ipmaEnd = ipma.offset + ipma.size
+  let offset = ipma.bodyOffset + 4
+  const entryCount = data.readUInt32BE(offset)
+  offset += 4
+
+  for (let i = 0; i < entryCount && i < 1000 && offset < ipmaEnd; i++) {
+    const entryItemID = ipmaVersion < 1 ? data.readUInt16BE(offset) : data.readUInt32BE(offset)
+    offset += ipmaVersion < 1 ? 2 : 4
+    const associationCount = data[offset]!
+    offset++
+
+    for (let j = 0; j < associationCount; j++) {
+      // The top bit marks the property as essential; the other bits are its 1-based index
+      const propertyIndex = hasLargeIndexes
+        ? data.readUInt16BE(offset) & 0x7fff
+        : data[offset]! & 0x7f
+      offset += hasLargeIndexes ? 2 : 1
+
+      if (entryItemID === itemID) {
+        const property = getChildBox({ data, index: propertyIndex, parent: ipco })
+        if (property?.name === 'irot') {
+          return data[property.bodyOffset]! & 0x03
+        }
+      }
+    }
+
+    if (entryItemID === itemID) {
+      return 0
+    }
+  }
+
+  return undefined
 }
 
 /** The child box at a 1-based index inside `parent`, as `ipma` indexes the `ipco` properties. */
