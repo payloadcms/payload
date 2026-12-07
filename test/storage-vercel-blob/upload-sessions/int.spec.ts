@@ -12,7 +12,11 @@ import {
   uploadWithSession,
 } from '../../../packages/ui/src/utilities/uploadWithSession.js'
 /* eslint-enable payload/no-relative-monorepo-imports */
-import { createUploadSessionHelpers, withBrowserFetch } from '../../__helpers/int/uploadSessions.js'
+import {
+  createUploadSessionHelpers,
+  makeStagingCleanupDue,
+  withBrowserFetch,
+} from '../../__helpers/int/uploadSessions.js'
 import { test } from '../../__helpers/int/vitest.js'
 import { uploadSessionsPrefix, videosSlug } from '../shared.js'
 
@@ -293,6 +297,27 @@ test.suite('@payloadcms/storage-vercel-blob upload sessions', { config: './confi
     const download = await restClient.GET(`/${videosSlug}/file/${doc.filename}`)
 
     expect(Buffer.from(await download.arrayBuffer()).equals(replacementBytes)).toBe(true)
+  })
+
+  test('should remove a segment that lands after cleanup once the client tokens expire', async ({
+    payload,
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+    const { requests } = await getInstructions({ restClient, session })
+
+    await uploadAllSegments({ restClient, session })
+    await complete({ data: { title: 'Late segment' }, restClient, session })
+
+    // A send that was still in flight when completion cleaned up, using its still-valid token.
+    await putSegment({ request: requests[0]!, session })
+
+    expect(await listBlobs({ prefix: stagingPrefix })).toHaveLength(1)
+
+    await makeStagingCleanupDue({ id: session.id, payload })
+    await restClient.GET(sessionsPath)
+
+    expect(await listBlobs({ prefix: stagingPrefix })).toHaveLength(0)
   })
 
   test('should remove staged segments when the session is cancelled', async ({ restClient }) => {

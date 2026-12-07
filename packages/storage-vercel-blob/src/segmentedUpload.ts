@@ -116,6 +116,10 @@ export const createSegmentedUpload = ({
     authorize: ({ collectionSlug, req }) =>
       assertUploadInstructionsAccess({ access, collectionSlug, req }),
 
+    // A segment's client token stays valid after cleanup and cannot be revoked, so a segment sent
+    // just before the session ended can still land. Core calls this again after the tokens expire.
+    cleanupStaging: ({ object }) => deleteStagedParts({ object }),
+
     complete: async ({ object, providerState, segments }) => {
       const finalPath = object.storageFilePath
       const existingSize = await getSize({ pathname: finalPath, token })
