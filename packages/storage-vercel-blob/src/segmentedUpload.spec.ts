@@ -33,8 +33,9 @@ vi.mock('@vercel/blob/client', () => ({
 
 import { BlobNotFoundError, BlobStoreNotFoundError } from '@vercel/blob'
 import { APIError } from 'payload'
+import { UPLOAD_STAGING_PREFIX } from 'payload/internal'
 
-import { createSegmentedUpload, UPLOAD_STAGING_PREFIX } from './segmentedUpload.js'
+import { createSegmentedUpload } from './segmentedUpload.js'
 
 const MiB = 1024 * 1024
 

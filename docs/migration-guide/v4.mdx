@@ -2172,7 +2172,7 @@ Both are optional. Custom handler props are now passed as `props`, and the suppo
 
 ### Large client uploads use resumable upload sessions
 
-With `clientUploads` enabled, storage adapters with segmented uploads now send files of 64 MiB or more through resumable upload sessions. Today that means S3, Azure, R2 and GCS. Change the threshold with `upload.transfer.multipartThreshold` (in bytes) in your Payload config, or per collection on the collection's `upload` config. Smaller files, and SVG and XML files, keep using a single upload request.
+With `clientUploads` enabled, storage adapters with segmented uploads now send files of 64 MiB or more through resumable upload sessions. Today that means S3, Azure, R2, GCS and Vercel Blob. Change the threshold with `upload.transfer.multipartThreshold` (in bytes) in your Payload config, or per collection on the collection's `upload` config. Smaller files, and SVG and XML files, keep using a single upload request.
 
 Payload tracks each session in a new hidden `payload-upload-sessions` collection. It is only added when at least one collection uses one of these adapters with `clientUploads` enabled. On SQL adapters this adds a `payload_upload_sessions` table, so existing projects need a database migration. In development the schema is pushed automatically; in production, generate a migration with `payload migrate:create` and run `payload migrate`. MongoDB needs no migration.
 
@@ -2189,6 +2189,10 @@ Each part still goes through the R2 upload endpoint, so no configuration changes
 #### GCS
 
 Each segment is uploaded as a temporary object under `payload-upload-sessions/` and composed into the final file when the upload completes. The service account needs `storage.objects.list` and `storage.objects.delete` in addition to `storage.objects.create` and `storage.objects.get`. CORS needs no change.
+
+#### Vercel Blob
+
+Each segment goes straight to Vercel Blob as a temporary blob under `payload-upload-sessions/`, with a client token scoped to that blob. Completing the upload assembles the segments into the final blob with a multipart upload and deletes them. No configuration changes.
 
 ### The Uploadthing storage adapter has been removed
 

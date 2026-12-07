@@ -21,22 +21,20 @@ import {
   uploadPart,
 } from '@vercel/blob'
 import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client'
-import { APIError, Forbidden } from 'payload'
-import { planSegments } from 'payload/internal'
+import {
+  assertUploadInstructionsAccess,
+  getStagedPartNumber,
+  getStagedPartPath,
+  getUploadStagingPath,
+  mapWithConcurrency,
+  planSegments,
+  toReservedObject,
+  withPermanentStorageErrors,
+} from 'payload/internal'
 
 import { buildBlobUrl } from './generateURL.js'
 
 const MiB = 1024 * 1024
-
-/**
- * Parts are staged as separate blobs under this prefix and assembled into the final blob at
- * completion. Vercel Blob multipart uploads have no call that lists uploaded parts, so the server
- * could not tell which parts the browser sent; staged blobs can be listed instead.
- */
-export const UPLOAD_STAGING_PREFIX = 'payload-upload-sessions/'
-
-/** Fits `maximumSegmentCount`, so staged parts sort and parse by name. */
-const PART_NUMBER_DIGITS = 5
 
 /** The REST API version `@vercel/blob` sends. Browser requests skip the SDK, so they send it themselves. */
 const BLOB_API_VERSION = '12'
@@ -117,11 +115,8 @@ export const createSegmentedUpload = ({
       }
     },
 
-    authorize: async ({ collectionSlug, req }) => {
-      if (access ? !(await access({ collectionSlug, req })) : !req.user) {
-        throw new Forbidden(req.t)
-      }
-    },
+    authorize: ({ collectionSlug, req }) =>
+      assertUploadInstructionsAccess({ access, collectionSlug, req }),
 
     complete: async ({ object, providerState, segments }) => {
       const finalPath = object.storageFilePath
@@ -205,30 +200,22 @@ export const createSegmentedUpload = ({
       ),
 
     initiate: async ({ collectionSlug, docPrefix, filename, mimeType, req }) => {
-      const { sanitizedFilename, storageFilePath, uploadReference } = await resolveSignedURLKey({
-        collectionPrefix,
-        collectionSlug,
-        docPrefix,
-        filename,
-        req,
-        useCompositePrefixes,
-      })
-
-      if (!uploadReference._objectKey) {
-        throw new Error('Vercel Blob upload could not be initiated.')
-      }
-
-      const object: ReservedObject = {
-        _objectKey: uploadReference._objectKey,
-        filename: sanitizedFilename,
-        prefix: uploadReference.prefix,
-        storageFilePath,
-      }
+      const object = toReservedObject(
+        await resolveSignedURLKey({
+          collectionPrefix,
+          collectionSlug,
+          docPrefix,
+          filename,
+          req,
+          useCompositePrefixes,
+        }),
+      )
 
       // Segments are signed offline, so check the store up front: a revoked token or missing
       // store would otherwise only surface after the browser started sending segments.
-      await withPermanentErrors({
-        operation: () => list({ limit: 1, prefix: getStagingPrefix({ object }), token }),
+      await withPermanentStorageErrors({
+        getPermanentStatus,
+        operation: () => list({ limit: 1, prefix: getPartsPrefix({ object }), token }),
       })
 
       const upload = typeof collection.upload === 'object' ? collection.upload : undefined
@@ -262,7 +249,7 @@ export const createSegmentedUpload = ({
       }
 
       return (await listStagedParts({ object, token })).flatMap(({ pathname, size }) => {
-        const number = getPartNumber({ object, pathname })
+        const number = getStagedPartNumber({ object, path: pathname })
 
         return number === null ? [] : [{ number, size }]
       }) satisfies ReconciledSegments
@@ -270,23 +257,12 @@ export const createSegmentedUpload = ({
   }
 }
 
-const getStagingPrefix = ({ object }: { object: ReservedObject }): string =>
-  `${UPLOAD_STAGING_PREFIX}${object.storageFilePath}/`
-
-const getStagedPartPath = ({ number, object }: { number: number; object: ReservedObject }) =>
-  `${getStagingPrefix({ object })}${String(number).padStart(PART_NUMBER_DIGITS, '0')}`
-
-const getPartNumber = ({
-  object,
-  pathname,
-}: {
-  object: ReservedObject
-  pathname: string
-}): null | number => {
-  const name = pathname.slice(getStagingPrefix({ object }).length)
-
-  return name.length === PART_NUMBER_DIGITS && /^\d+$/.test(name) ? Number(name) : null
-}
+/**
+ * Vercel Blob multipart uploads have no call that lists uploaded parts, so parts are staged as
+ * separate blobs in this folder, which can be listed.
+ */
+const getPartsPrefix = ({ object }: { object: ReservedObject }): string =>
+  `${getUploadStagingPath({ object })}/`
 
 /** Same resolution as `@vercel/blob`, so browser requests reach the store the SDK uses. */
 const getBlobApiUrl = (): string =>
@@ -305,7 +281,7 @@ const listStagedParts = async ({
   let cursor: string | undefined
 
   do {
-    const page = await list({ cursor, prefix: getStagingPrefix({ object }), token })
+    const page = await list({ cursor, prefix: getPartsPrefix({ object }), token })
 
     blobs.push(...page.blobs)
     cursor = page.hasMore ? page.cursor : undefined
@@ -362,33 +338,15 @@ const getSize = async ({
 }
 
 /**
- * Converts store faults a retry cannot fix (a revoked token, a missing or suspended store) into a
- * 4xx `APIError`, so core marks the session failed instead of retrying it until it expires.
+ * The 4xx status of a store fault a retry cannot fix (a revoked token, a missing or suspended
+ * store), so core marks the session failed instead of retrying it until it expires.
  */
-const withPermanentErrors = async <T>({
-  operation,
-}: {
-  operation: () => Promise<T>
-}): Promise<T> => {
-  try {
-    return await operation()
-  } catch (err) {
-    const permanentError = [
-      { errorClass: BlobAccessError, status: 403 },
-      { errorClass: BlobStoreNotFoundError, status: 404 },
-      { errorClass: BlobStoreSuspendedError, status: 403 },
-    ].find(({ errorClass }) => isBlobError({ err, errorClass }))
-
-    if (permanentError) {
-      throw new APIError(
-        `Storage rejected the upload (${permanentError.errorClass.name}).`,
-        permanentError.status,
-      )
-    }
-
-    throw err
-  }
-}
+const getPermanentStatus = (err: unknown): null | number =>
+  [
+    { errorClass: BlobAccessError, status: 403 },
+    { errorClass: BlobStoreNotFoundError, status: 404 },
+    { errorClass: BlobStoreSuspendedError, status: 403 },
+  ].find(({ errorClass }) => isBlobError({ err, errorClass }))?.status ?? null
 
 /**
  * Matches by constructor name too, since a bundled copy of `@vercel/blob` has its own error
@@ -402,41 +360,3 @@ const isBlobError = ({
   errorClass: abstract new (...args: never[]) => Error
 }): boolean =>
   err instanceof errorClass || (err instanceof Error && err.constructor.name === errorClass.name)
-
-/**
- * Maps items with bounded concurrency. After the first failure no new items start, and running
- * ones finish before the failure is thrown, so nothing keeps uploading once completion has failed.
- */
-const mapWithConcurrency = async <T, R>({
-  concurrency,
-  items,
-  mapper,
-}: {
-  concurrency: number
-  items: T[]
-  mapper: (item: T) => Promise<R>
-}): Promise<R[]> => {
-  const results: R[] = new Array(items.length)
-  let nextIndex = 0
-  let failure: { err: unknown } | undefined
-
-  const worker = async () => {
-    while (!failure && nextIndex < items.length) {
-      const index = nextIndex++
-
-      try {
-        results[index] = await mapper(items[index]!)
-      } catch (err) {
-        failure ??= { err }
-      }
-    }
-  }
-
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker))
-
-  if (failure) {
-    throw failure.err
-  }
-
-  return results
-}
