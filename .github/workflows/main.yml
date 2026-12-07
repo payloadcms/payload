@@ -412,12 +412,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJson(needs.int-matrix.outputs.matrix).needsBuild }}
 
-    env:
-      AWS_ENDPOINT_URL: http://127.0.0.1:4566
-      AWS_ACCESS_KEY_ID: localstack
-      AWS_SECRET_ACCESS_KEY: localstack
-      AWS_REGION: us-east-1
-
+    # Starts no services. Today only create-payload-app needs a build, and it doesn't use any.
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
@@ -426,23 +421,10 @@ jobs:
         with:
           restore-build: true
 
-      - name: Configure Redis
-        run: |
-          echo "REDIS_URL=redis://127.0.0.1:6379" >> $GITHUB_ENV
-
-      - name: Start services
-        id: db
-        uses: ./.github/actions/start-services
-        with:
-          database: ${{ matrix.database }}
-
       - name: Integration Tests
         env:
           NODE_OPTIONS: ${{ env.NODE_HEAP_HIGH }}
           PAYLOAD_DATABASE: ${{ matrix.database }}
-          POSTGRES_URL: ${{ steps.db.outputs.POSTGRES_URL }}
-          MONGODB_URL: ${{ steps.db.outputs.MONGODB_URL }}
-          MONGODB_ATLAS_URL: ${{ steps.db.outputs.MONGODB_ATLAS_URL }}
         run: |
           if [ "${{ needs.probe-next-canary.outputs.healthy }}" = "false" ]; then
             echo "::warning::Next.js canary publish is incomplete on npm (next@${{ needs.probe-next-canary.outputs.next_version }}); skipping Canary tests for this run."

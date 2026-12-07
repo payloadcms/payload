@@ -12,7 +12,8 @@ export interface LimitedFiles {
   glob: string
   /**
    * Runs these files in `tests-int-needs-build`, which waits for `build`, instead of in
-   * `tests-int`, which doesn't. The glob has to be a whole directory, like `test/foo/**`.
+   * `tests-int`, which doesn't. The glob has to be a whole directory, like `test/foo/**`. That job
+   * starts no services, so only file-based databases like sqlite work there.
    */
   needsBuild?: boolean
 }
