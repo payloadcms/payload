@@ -1990,6 +1990,19 @@ describe('Versions', () => {
       ).toBeVisible()
     })
 
+    test('should default to publish when scheduling a published document', async () => {
+      await page.goto(url.create)
+      await page.locator('#field-title').fill('scheduled publish')
+      await page.locator('#field-description').fill('scheduled publish description')
+      await saveDocAndAssert(page)
+      await page.reload()
+      await page.locator('#action-save-popup').click()
+      await page.locator('#schedule-publish').click()
+
+      await expect(page.locator('.schedule-publish__drawer-header')).toBeVisible()
+      await expect(page.getByRole('radio', { name: 'Publish', exact: true })).toBeChecked()
+    })
+
     test('schedule publish config is respected', async () => {
       await page.goto(url.create)
       await page.locator('#field-title').fill('scheduled publish')

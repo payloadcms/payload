@@ -320,7 +320,6 @@ export function PublishButton({
       </FormSubmit>
       {canSchedulePublish && isModalOpen(drawerSlug) && (
         <ScheduleDrawer
-          defaultType={hasPublishedDoc && !hasNewerVersions ? 'unpublish' : 'publish'}
           schedulePublishConfig={
             scheduledPublishEnabled &&
             typeof entityConfig.versions.drafts.schedulePublish === 'object'
