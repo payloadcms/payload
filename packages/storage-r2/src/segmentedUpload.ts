@@ -36,6 +36,16 @@ const DELETE_CONCURRENCY = 8
 const R2_NO_SUCH_UPLOAD = 10024
 const R2_INVALID_PART = 10025
 
+/**
+ * Half of an isolate's 128 MB, so one upload sending 4 parts of 16 MiB at once still fits. A
+ * Worker isolate shares its memory across every request it serves, so this budget covers all of
+ * them, not each upload.
+ */
+const MAXIMUM_BUFFERED_SEGMENT_BYTES = 64 * MiB
+
+/** Segment bytes this isolate holds in memory right now. */
+let bufferedSegmentBytes = 0
+
 type Args = {
   access?: UploadInstructionsAccess
   bucket: R2Bucket
@@ -200,7 +210,7 @@ export const createSegmentedUpload = ({
 
   limits: {
     // Each part passes through a Worker, which holds it in memory while it uploads. Four 16 MiB
-    // parts keep one upload at 64 MiB, half of the memory an isolate shares across requests.
+    // parts fit `MAXIMUM_BUFFERED_SEGMENT_BYTES`, which the endpoint enforces per isolate.
     maximumConcurrency: 4,
     maximumObjectSize: 10_000 * 16 * MiB,
     maximumSegmentCount: 10_000,
@@ -232,6 +242,33 @@ export const uploadSessionSegment = async ({
   signedToken: string
 }): Promise<Response> => {
   const token = verifySegmentToken({ req, signedToken })
+
+  // A 503 makes the browser back off and send the segment again with fresh URLs.
+  if (bufferedSegmentBytes + token.size > MAXIMUM_BUFFERED_SEGMENT_BYTES) {
+    throw new APIError('Too many segments are uploading at once. Try again shortly.', 503)
+  }
+
+  bufferedSegmentBytes += token.size
+
+  try {
+    await storeSegment({ bucket, req, token })
+  } finally {
+    bufferedSegmentBytes -= token.size
+  }
+
+  return Response.json({ number: token.number })
+}
+
+/** Uploads a segment's body as its part, then records the part's ETag on its marker. */
+const storeSegment = async ({
+  bucket,
+  req,
+  token,
+}: {
+  bucket: R2Bucket
+  req: PayloadRequest
+  token: SegmentToken
+}): Promise<void> => {
   const body = await readSegmentBody({ req, size: token.size })
 
   // A part sent again gets a new ETag. Removing the old marker first means a replacement whose
@@ -259,8 +296,6 @@ export const uploadSessionSegment = async ({
   await bucket.put(token.markerKey, '', {
     customMetadata: { etag, size: String(token.size) },
   })
-
-  return Response.json({ number: token.number })
 }
 
 const SEGMENT_SIZE_MISMATCH = 'Segment size does not match the upload plan.'

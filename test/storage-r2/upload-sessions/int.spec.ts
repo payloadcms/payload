@@ -187,6 +187,44 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
     expect(await listMarkerKeys()).toHaveLength(0)
   })
 
+  test('should ask for segments again once the isolate holds 64 MiB of them', async ({
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+    const { requests } = await getInstructions({ restClient, session })
+    const request = requests[0]!
+    const path = request.url.slice('/api'.length) as `/${string}`
+    const heldBodies: ReadableStreamDefaultController<Uint8Array>[] = []
+
+    // Twelve 5 MiB sends whose bodies never finish keep 60 MiB of the budget reserved. A body is
+    // only pulled once the endpoint reads it, after it reserved the segment's bytes.
+    const held = Array.from({ length: 12 }, () =>
+      restClient.POST(path, {
+        body: new ReadableStream<Uint8Array>(
+          { pull: (controller) => void heldBodies.push(controller) },
+          { highWaterMark: 0 },
+        ),
+        duplex: 'half',
+      } as RequestInit),
+    )
+
+    await vi.waitFor(() => expect(heldBodies).toHaveLength(12))
+
+    const throttled = await sendSegment({ request, restClient, session })
+
+    expect(throttled.status).toBe(503)
+
+    for (const controller of heldBodies) {
+      controller.error(new Error('Released'))
+    }
+
+    await Promise.allSettled(held)
+
+    const accepted = await sendSegment({ request, restClient, session })
+
+    expect(accepted.status).toBe(200)
+  })
+
   test('should refuse an expired segment URL', async ({ restClient }) => {
     const session = await createSession({ restClient })
     const { requests } = await getInstructions({ restClient, session })
