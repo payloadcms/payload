@@ -410,6 +410,40 @@ describe('ecommerce', () => {
     })
 
     describe('add-item endpoint', () => {
+      it('should reject an item without a price in the cart currency', async ({ onTestFinished }) => {
+        const paid = await payload.create({
+          collection: 'products',
+          data: { priceInUSD: 125, priceInUSDEnabled: true },
+        })
+        const regional = await payload.create({
+          collection: 'products',
+          data: { priceInEUR: 200, priceInEUREnabled: true },
+        })
+        const cart = await payload.create({
+          collection: 'carts',
+          data: { currency: 'USD', items: [{ product: paid.id, quantity: 1 }] },
+          depth: 0,
+        })
+        onTestFinished(async () => {
+          await payload.delete({ id: cart.id, collection: 'carts' })
+          await payload.delete({ collection: 'products', where: { id: { in: [paid.id, regional.id] } } })
+        })
+
+        const response = await restClient.POST(`/carts/${cart.id}/add-item`, {
+          auth: false,
+          body: JSON.stringify({ item: { product: regional.id }, secret: cart.secret }),
+        })
+
+        expect(response.status).toBe(400)
+        expect((await response.json()).errors[0].data).toEqual({
+          code: 'MissingPrice',
+          codes: [regional.id, 'USD'],
+        })
+        const saved = await payload.findByID({ id: cart.id, collection: 'carts', depth: 0 })
+        expect(saved.items).toEqual(cart.items)
+        expect(saved.subtotal).toBe(125)
+      })
+
       it('should add an item to a guest cart', async () => {
         // Create a cart without authentication
         const createResponse = await restClient
