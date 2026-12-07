@@ -60,6 +60,9 @@ export type ProviderState = Record<string, unknown>
  * runs on the server after core has authenticated the request and verified session ownership
  * and collection access.
  */
+/** The committed object's size, or progress for core to store before `complete` runs again. */
+export type SegmentedUploadCompleteResult = { providerState: ProviderState } | { size: number }
+
 export type SegmentedUploadCapability = {
   abort: (args: {
     object: ReservedObject
@@ -87,13 +90,16 @@ export type SegmentedUploadCapability = {
   /**
    * Commits the provider upload and returns the committed object size for verification. Core can
    * call it again after the object is committed, so it must then only finish any cleanup.
+   *
+   * When committing takes more than one request can do, return progress as `providerState`
+   * instead. Core stores it, and the browser calls again until the size comes back.
    */
   complete: (args: {
     object: ReservedObject
     providerState: ProviderState
     req: PayloadRequest
     segments: ReconciledSegments
-  }) => Promise<{ size: number }>
+  }) => Promise<SegmentedUploadCompleteResult>
   getSegmentRequests: (args: {
     collectionSlug: string
     expiresIn: number
@@ -228,6 +234,12 @@ export type UploadSessionIntent = {
 }
 
 /** The browser-safe projection. Storage state and provider credentials are never included. */
+/**
+ * Returned with a 202 while the provider is still committing the upload in steps. Call the same
+ * endpoint again to continue.
+ */
+export type UploadSessionPendingResult = { pending: true; session: ClientUploadSession }
+
 export type ClientUploadSession = {
   completedSegments: number[]
   file: UploadSessionDoc['file']

@@ -4,6 +4,7 @@ import type {
   OnUploadProgress,
   UploadInstructions,
   UploadSegmentRequest,
+  UploadSessionPendingResult,
   UploadSessionSaveOptions,
 } from 'payload'
 
@@ -234,7 +235,7 @@ export const getUploadSessionFile = async ({
   id,
   ...args
 }: { id: number | string } & SessionRequestArgs): Promise<UploadInstructions['file']> => {
-  const { file } = await requestSession<{ file: UploadInstructions['file'] }>({
+  const { file } = await requestUntilStored<{ file: UploadInstructions['file'] }>({
     ...args,
     path: `${SESSIONS_PATH}/${id}/storage`,
   })
@@ -249,7 +250,7 @@ export const completeUploadSession = ({
 }: { id: number | string } & SessionRequestArgs): Promise<{
   doc: { id: number | string }
   session: ClientUploadSession
-}> => requestSession({ ...args, path: `${SESSIONS_PATH}/${id}/complete` })
+}> => requestUntilStored({ ...args, path: `${SESSIONS_PATH}/${id}/complete` })
 
 /**
  * Continues a session with the original file, sending only the segments storage has not
@@ -394,7 +395,7 @@ export const resumeUploadSession = async ({
     }
   }
 
-  const { file: uploadedFile } = await requestSession<{ file: UploadInstructions['file'] }>({
+  const { file: uploadedFile } = await requestUntilStored<{ file: UploadInstructions['file'] }>({
     apiRoute,
     path: `${sessionPath}/storage`,
     serverURL,
@@ -492,6 +493,22 @@ const sendSegment = async ({
     }
 
     await wait({ ms: getRetryDelay({ attempt }), signal })
+  }
+}
+
+/**
+ * Calls a storage or completion endpoint until the upload is committed. A 202 means storage is
+ * still assembling the file in steps, and each call carries on where the last one stopped.
+ */
+const requestUntilStored = async <T extends object>(
+  args: Parameters<typeof requestSession>[0],
+): Promise<T> => {
+  for (;;) {
+    const result = await requestSession<T | UploadSessionPendingResult>(args)
+
+    if (!('pending' in result)) {
+      return result
+    }
   }
 }
 
