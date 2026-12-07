@@ -1,5 +1,3 @@
-import type { Payload } from 'payload'
-
 import fs from 'fs'
 import path from 'path'
 
@@ -16,12 +14,10 @@ import type { DrizzleSnapshotJSON, RequireDrizzleKit } from '../types.js'
 export const readPreviousSchemaState = async ({
   dir,
   kit,
-  payload,
   shouldIncludeFile,
 }: {
   dir: string
   kit: Awaited<ReturnType<RequireDrizzleKit>>
-  payload: Payload
   /** Excludes JSON files that predefined migrations write next to the snapshots. */
   shouldIncludeFile?: (fileName: string) => boolean
 }): Promise<DrizzleSnapshotJSON | undefined> => {
@@ -55,34 +51,7 @@ export const readPreviousSchemaState = async ({
     return snapshots[fileNames.at(-1)!]
   }
 
-  return kit.reconstruct(snapshots, getLatestLeafID({ fileNames, payload, snapshots }))
-}
-
-/**
- * A folder has one leaf per line of history. Migrations created on separate branches leave
- * several, which drizzle-kit can't combine through its API, so build on the newest one.
- */
-const getLatestLeafID = ({
-  fileNames,
-  payload,
-  snapshots,
-}: {
-  fileNames: string[]
-  payload: Payload
-  snapshots: Record<string, DrizzleSnapshotJSON>
-}): string => {
-  const parentIDs = new Set(fileNames.flatMap((fileName) => snapshots[fileName].prevIds ?? []))
-  const leaves = fileNames.filter((fileName) => !parentIDs.has(snapshots[fileName].id))
-  const latestLeaf = leaves.at(-1) ?? fileNames.at(-1)!
-
-  if (leaves.length > 1) {
-    payload.logger.warn(
-      `Migrations ${leaves.join(', ')} were created on separate branches. The new migration is ` +
-        `based on ${latestLeaf}, so review it for changes the other branches already made.`,
-    )
-  }
-
-  return snapshots[latestLeaf].id
+  return kit.reconstruct(snapshots)
 }
 
 const isSnapshot = (value: unknown): boolean =>
