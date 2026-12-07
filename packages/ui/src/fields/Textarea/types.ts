@@ -10,6 +10,11 @@ export type TextAreaInputProps = {
   readonly Description?: React.ReactNode
   readonly description?: StaticDescription
   readonly Error?: React.ReactNode
+  /**
+   * Overrides the textarea `id` and default label `htmlFor`. Defaults to 'field-' + path.
+   * Use to avoid duplicate IDs when two inputs share a path.
+   */
+  readonly id?: string
   readonly inputRef?: React.RefObject<HTMLInputElement>
   readonly Label?: React.ReactNode
   readonly label?: StaticLabel

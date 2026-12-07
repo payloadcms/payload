@@ -65,6 +65,7 @@ import {
   autosaveWithDraftButtonGlobal,
   autosaveWithDraftButtonSlug,
   autosaveWithDraftValidateSlug,
+  autosaveWithoutLocalizationGlobalSlug,
   autosaveWithVirtualSlug,
   customIDSlug,
   diffCollectionSlug,
@@ -2042,6 +2043,42 @@ describe('Versions', () => {
       await expect(page.locator('#field-title')).toHaveValue('global title')
     })
 
+    test('should show changed status and published actions after autosaving and reloading a global', async () => {
+      await payload.updateGlobal({
+        slug: autosaveWithoutLocalizationGlobalSlug,
+        data: { _status: 'published', title: 'published global' },
+      })
+
+      const url = new AdminUrlUtil(serverURL, autosaveWithoutLocalizationGlobalSlug)
+
+      await page.goto(url.global(autosaveWithoutLocalizationGlobalSlug))
+      await waitForFormReady(page)
+      await expect(page.locator('.doc-controls__status .status__value')).toHaveText('Published')
+
+      const autosaved = page.waitForResponse((response) => {
+        const responseURL = new URL(response.url())
+
+        return (
+          response.request().method() === 'POST' &&
+          responseURL.pathname.endsWith(`/globals/${autosaveWithoutLocalizationGlobalSlug}`) &&
+          responseURL.searchParams.get('autosave') === 'true' &&
+          response.ok()
+        )
+      })
+
+      await page.locator('#field-title').fill('autosaved draft')
+      await autosaved
+      await page.reload()
+
+      await expect(page.locator('#field-title')).toHaveValue('autosaved draft')
+      await expect(page.locator('.doc-controls__status .status__value')).toHaveText('Changed')
+      await expect(
+        page.getByRole('button', { name: 'Revert to published', exact: true }),
+      ).toBeVisible()
+      await openDocControls(page)
+      await expect(page.getByRole('menuitem', { name: 'Unpublish', exact: true })).toBeVisible()
+    })
+
     test('globals — should hide publish button when access control prevents update', async () => {
       const url = new AdminUrlUtil(serverURL, disablePublishGlobalSlug)
       await page.goto(url.global(disablePublishGlobalSlug))
@@ -2197,6 +2234,192 @@ describe('Versions', () => {
       autosaveURL = new AdminUrlUtil(serverURL, autosaveCollectionSlug)
     })
 
+    describe('scheduling time bounds in the selected timezone', () => {
+      test.use({ timezoneId: 'UTC' })
+
+      const createdIDs: Config['collections'][typeof draftCollectionSlug]['id'][] = []
+
+      test.afterEach(async () => {
+        for (const id of createdIDs) {
+          await payload.delete({ id, collection: draftCollectionSlug })
+        }
+        createdIDs.length = 0
+      })
+
+      test('should reopen the calendar at the selected scheduling month', async ({
+        page: clockPage,
+      }) => {
+        const post = await payload.create({
+          collection: draftCollectionSlug,
+          data: { description: 'selected scheduling month', title: 'selected scheduling month' },
+        })
+
+        createdIDs.push(post.id)
+        await clockPage.goto(
+          formatAdminURL({
+            adminRoute,
+            path: `/collections/${draftCollectionSlug}/${post.id}`,
+            serverURL,
+          }),
+        )
+        await waitForFormReady(clockPage)
+        // Keep TZDate's native prototype by loading it before installing the clock.
+        await clockPage.clock.setSystemTime(new Date('2030-01-15T12:02:00Z'))
+        await clockPage.locator('#schedule-publish-button').click()
+        await clockPage.locator('.timezone-picker .rs__control').click()
+        await getSelectMenu({ page: clockPage })
+          .locator('.rs__option', { hasText: 'Paris' })
+          .click()
+
+        const input = clockPage.locator('.date-time-picker input')
+        const calendar = clockPage.locator('.react-datepicker-popper')
+
+        await input.fill('Feb 20, 2030 2:00 PM')
+        await clockPage.keyboard.press('Enter')
+        await clockPage
+          .getByRole('heading', {
+            name: 'Schedule publish for selected scheduling month',
+            exact: true,
+          })
+          .click()
+        await expect(calendar).toBeHidden()
+        await input.click()
+        await expect(calendar.locator('.react-datepicker__month-select')).toHaveValue('1')
+        await expect(calendar.locator('.react-datepicker__year-select')).toHaveValue('2030')
+        await expect(
+          calendar.locator('.react-datepicker__day--020.react-datepicker__day--selected'),
+        ).toBeVisible()
+      })
+
+      for (const { day, futureTime, now, pastTime, timezone } of [
+        {
+          day: 15,
+          futureTime: '07:05',
+          now: '2030-01-15T12:02:00Z',
+          pastTime: '07:00',
+          timezone: 'Eastern Time',
+        },
+        {
+          day: 15,
+          futureTime: '13:05',
+          now: '2030-01-15T12:02:00Z',
+          pastTime: '13:00',
+          timezone: 'Paris',
+        },
+        {
+          day: 15,
+          futureTime: '19:05',
+          now: '2030-01-16T00:02:00Z',
+          pastTime: '19:00',
+          timezone: 'Eastern Time',
+        },
+        {
+          day: 16,
+          futureTime: '05:05',
+          now: '2030-01-15T20:02:00Z',
+          pastTime: '05:00',
+          timezone: 'Tokyo',
+        },
+      ]) {
+        test(`should use ${timezone} at ${now} for empty and selected-date time bounds`, async ({
+          page: clockPage,
+        }) => {
+          const post = await payload.create({
+            collection: draftCollectionSlug,
+            data: { description: 'timezone time bounds', title: 'timezone time bounds' },
+          })
+
+          createdIDs.push(post.id)
+          await clockPage.goto(
+            formatAdminURL({
+              adminRoute,
+              path: `/collections/${draftCollectionSlug}/${post.id}`,
+              serverURL,
+            }),
+          )
+          await waitForFormReady(clockPage)
+          // Load the date library before replacing Date so TZDate keeps its native prototype.
+          await clockPage.clock.setSystemTime(new Date(now))
+          await clockPage.locator('#schedule-publish-button').click()
+          await clockPage.locator('.timezone-picker .rs__control').click()
+          await getSelectMenu({ page: clockPage })
+            .locator('.rs__option', { hasText: timezone })
+            .click()
+
+          const input = clockPage.locator('.date-time-picker input')
+          const pastSlot = clockPage
+            .locator('.react-datepicker__time-list-item')
+            .filter({ hasText: new RegExp(`^${pastTime}$`) })
+          const futureSlot = clockPage
+            .locator('.react-datepicker__time-list-item')
+            .filter({ hasText: new RegExp(`^${futureTime}$`) })
+
+          await input.click()
+          await expect(input).toHaveValue('')
+          const selectedDay = clockPage.locator(
+            `.react-datepicker__day--${String(day).padStart(3, '0')}:not(.react-datepicker__day--outside-month)`,
+          )
+          const previousDay = clockPage.locator(
+            `.react-datepicker__day--${String(day - 1).padStart(3, '0')}:not(.react-datepicker__day--outside-month)`,
+          )
+
+          await expect(selectedDay).toHaveClass(/react-datepicker__day--keyboard-selected/)
+          await expect(previousDay).toHaveClass(/react-datepicker__day--disabled/)
+          await expect(pastSlot).toHaveClass(/react-datepicker__time-list-item--disabled/)
+          await expect(futureSlot).not.toHaveClass(/react-datepicker__time-list-item--disabled/)
+          await selectedDay.click()
+          await expect(input).not.toHaveValue('')
+          await input.click()
+          await expect(pastSlot).toHaveClass(/react-datepicker__time-list-item--disabled/)
+          await expect(futureSlot).not.toHaveClass(/react-datepicker__time-list-item--disabled/)
+          await clockPage
+            .locator(
+              `.react-datepicker__day--${String(day + 1).padStart(3, '0')}:not(.react-datepicker__day--outside-month)`,
+            )
+            .click()
+          await input.click()
+          await expect(
+            clockPage.locator('.react-datepicker__time-list-item').filter({ hasText: /^08:00$/ }),
+          ).not.toHaveClass(/react-datepicker__time-list-item--disabled/)
+        })
+      }
+    })
+
+    test('should keep a duplicate scheduled event as an error without clearing the date', async () => {
+      await page.goto(url.create)
+      await page.locator('#field-title').fill('duplicate scheduled event')
+      await page.locator('#field-description').fill('duplicate scheduled event description')
+      await saveDocAndAssert(page)
+      await page.locator('#schedule-publish-button').click()
+
+      const input = page.locator('.date-time-picker input')
+      const rows = page.locator('.schedule-publish__upcoming tbody tr')
+      const saveButton = page.locator('#scheduled-publish-save')
+
+      await input.fill('Feb 21, 2050 12:00 AM')
+      await page.keyboard.press('Enter')
+      await saveButton.click()
+      await expect(rows).toHaveCount(1)
+      await expect(input).toHaveValue('')
+      await input.fill('Feb 21, 2050 12:00 AM')
+      await page.keyboard.press('Enter')
+      const selectedDate = await input.inputValue()
+
+      await saveButton.click()
+      await expect(
+        page.getByText(
+          'This event is already scheduled for this time. Choose a different time or delete the existing event.',
+          { exact: true },
+        ),
+      ).toBeVisible()
+      await expect(input).toHaveValue(selectedDate)
+      await expect(saveButton).toBeEnabled()
+      await expect(rows).toHaveCount(1)
+
+      await page.locator('.cell-delete .btn').click()
+      await expect(rows).toHaveCount(0)
+    })
+
     test('should schedule publish', async () => {
       await page.goto(url.create)
       await page.locator('#field-title').fill('scheduled publish')
@@ -2206,11 +2429,13 @@ describe('Versions', () => {
       await expect(page.locator('#schedule-publish-button')).toBeHidden()
 
       // save draft then try to schedule publish
-      await saveDocAndAssert(page)
+      await saveDocAndAssert(page, '#action-save-draft')
+      await page.reload()
       await page.locator('#schedule-publish-button').click()
 
       // drawer should open
       await expect(page.locator('.drawer__header')).toBeVisible()
+      await expect(page.getByRole('radio', { name: 'Publish', exact: true })).toBeChecked()
       // nothing in scheduled
       await expect(page.locator('.drawer__content')).toContainText('No upcoming events scheduled.')
 
@@ -3459,6 +3684,29 @@ describe('Versions', () => {
       ).toHaveText('dev@payloadcms.com')
     })
 
+    test('should respect read access for relationship labels', async () => {
+      await navigateToDiffVersionView()
+
+      const {
+        docs: [otherUserDoc],
+      } = await payload.find({
+        collection: 'text',
+        depth: 0,
+        overrideAccess: true,
+        where: { text: { equals: 'Document 3' } },
+      })
+
+      const constrainedRelationship = page.locator('[data-field-path="constrainedRelationship"]')
+
+      await expectDiffContent({
+        locator: constrainedRelationship.locator('.html-diff__diff-old .relationship-diff__info'),
+        text: `Untitled - ID: ${otherUserDoc?.id}`,
+      })
+      await expect(
+        constrainedRelationship.locator('.html-diff__diff-new .relationship-diff__info'),
+      ).toHaveText('Document 2')
+    })
+
     test('correctly renders diff for richtext fields', async () => {
       await navigateToDiffVersionView()
 
@@ -3631,6 +3879,7 @@ describe('Versions', () => {
       await payload.delete({
         collection: 'draft-posts',
         overrideAccess: true,
+        where: { id: { exists: true } },
       })
 
       await navigateToDiffVersionView()
@@ -3652,6 +3901,7 @@ describe('Versions', () => {
       await payload.delete({
         collection: 'media',
         overrideAccess: true,
+        where: { id: { exists: true } },
       })
 
       await navigateToDiffVersionView()

@@ -122,13 +122,14 @@ const findTransaction = async ({
   req: Parameters<NonNullable<PaymentAdapter>['confirmOrder']>[0]['req']
   transactionsSlug: string
 }): Promise<RecordValue> => {
-  const result = await req.payload.find({
+  // `unique` + `disableErrors` returns `null` for both zero and multiple matches
+  const transaction = await req.payload.findOne({
     collection: transactionsSlug,
     depth: 0,
-    limit: 2,
+    disableErrors: true,
     overrideAccess: true,
-    pagination: false,
     req,
+    unique: true,
     where: {
       'stripe.paymentIntentID': {
         equals: paymentIntentID,
@@ -136,11 +137,11 @@ const findTransaction = async ({
     },
   })
 
-  if (result.totalDocs !== 1 || result.docs.length !== 1 || !result.docs[0]) {
+  if (!transaction) {
     throw new Error('Expected exactly one transaction for the provided PaymentIntent ID')
   }
 
-  return result.docs[0]
+  return transaction
 }
 
 const parseOptionalMetadata = ({

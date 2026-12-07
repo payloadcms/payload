@@ -150,7 +150,7 @@ test.suite('@payloadcms/storage-azure clientUploads', { config: './config.ts' },
     })
     const collection = payload.collections[mediaHeaderOnlyWithSizesSlug].config
     const originalRead = collection.access.read
-    const findSpy = vi.spyOn(payload, 'find')
+    const findOneSpy = vi.spyOn(payload, 'findOne')
 
     collection.access.read = () => ({ id: { equals: doc.id } })
 
@@ -160,11 +160,11 @@ test.suite('@payloadcms/storage-azure clientUploads', { config: './config.ts' },
       expect(response.status).toBe(200)
       expect(Buffer.from(await response.arrayBuffer())).toEqual(file)
       expect(
-        findSpy.mock.calls.filter(([args]) => args.collection === mediaHeaderOnlyWithSizesSlug),
+        findOneSpy.mock.calls.filter(([args]) => args.collection === mediaHeaderOnlyWithSizesSlug),
       ).toHaveLength(0)
     } finally {
       collection.access.read = originalRead
-      findSpy.mockRestore()
+      findOneSpy.mockRestore()
     }
   })
 

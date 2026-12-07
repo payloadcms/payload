@@ -152,14 +152,24 @@ export const getTableColumnFromPath = ({
 
     switch (field.type) {
       case 'array': {
+        // Localized groups use a locale table for fields like text, but their array tables
+        // are named under the group's base table and carry their own _locale column.
+        const arrayParentTableName =
+          adapter.localesSuffix && tableName.endsWith(adapter.localesSuffix)
+            ? tableName.slice(0, -adapter.localesSuffix.length)
+            : tableName
         newTableName = adapter.tableNameMap.get(
-          `${tableName}_${tableNameSuffix}${toSnakeCase(field.name)}`,
+          `${arrayParentTableName}_${tableNameSuffix}${toSnakeCase(field.name)}`,
         )
 
-        const arrayParentTable = aliasTable || adapter.tables[tableName]
+        const arrayParentTable = aliasTable || adapter.tables[arrayParentTableName]
 
         constraintPath = `${fieldStoragePath}.`
-        if (locale && isFieldLocalized && adapter.payload.config.localization) {
+        if (
+          locale &&
+          (isFieldLocalized || parentIsLocalized) &&
+          adapter.payload.config.localization
+        ) {
           const conditions = [eq(arrayParentTable.id, adapter.tables[newTableName]._parentID)]
 
           if (selectLocale) {
@@ -171,6 +181,7 @@ export const getTableColumnFromPath = ({
           }
           addJoinTable({
             condition: and(...conditions),
+            fansOut: true,
             isOneToMany: true,
             joins,
             table: adapter.tables[newTableName],
@@ -178,6 +189,7 @@ export const getTableColumnFromPath = ({
         } else {
           addJoinTable({
             condition: eq(arrayParentTable.id, adapter.tables[newTableName]._parentID),
+            fansOut: true,
             isOneToMany: true,
             joins,
             table: adapter.tables[newTableName],
@@ -193,7 +205,7 @@ export const getTableColumnFromPath = ({
           joins,
           locale,
           parentAliasTable: aliasTable,
-          parentIsLocalized: parentIsLocalized || field.localized,
+          parentIsLocalized: false,
           pathSegments: pathSegments.slice(1),
           rootTableName,
           selectFields,
@@ -235,6 +247,7 @@ export const getTableColumnFromPath = ({
 
             joins.push({
               condition: eq(adapter.tables[tableName].id, newAliasTable._parentID),
+              fansOut: true,
               table: newAliasTable,
             })
             constraints.push({
@@ -278,6 +291,7 @@ export const getTableColumnFromPath = ({
 
             blockJoin = {
               condition: and(...conditions),
+              fansOut: true,
               table: adapter.tables[newTableName],
             }
           } else {
@@ -286,6 +300,7 @@ export const getTableColumnFromPath = ({
                 (aliasTable || adapter.tables[tableName]).id,
                 adapter.tables[newTableName]._parentID,
               ),
+              fansOut: true,
               table: adapter.tables[newTableName],
             }
           }
@@ -302,6 +317,8 @@ export const getTableColumnFromPath = ({
               fields: block.flattenedFields,
               joins: newJoins,
               locale,
+              // Relationship and hasMany rows belong to the document, so they join on its table.
+              parentAliasTable: parentAliasTable ?? aliasTable,
               parentIsLocalized: parentIsLocalized || field.localized,
               pathSegments: pathSegments.slice(1),
               rootTableName,
@@ -344,7 +361,12 @@ export const getTableColumnFromPath = ({
       }
 
       case 'group': {
-        if (locale && isFieldLocalized && adapter.payload.config.localization) {
+        if (
+          locale &&
+          isFieldLocalized &&
+          adapter.payload.config.localization &&
+          !pathEntersArray({ fields: field.flattenedFields, pathSegments: pathSegments.slice(1) })
+        ) {
           newTableName = `${tableName}${adapter.localesSuffix}`
 
           let condition = eq(adapter.tables[tableName].id, adapter.tables[newTableName]._parentID)
@@ -369,6 +391,7 @@ export const getTableColumnFromPath = ({
           fields: field.flattenedFields,
           joins,
           locale,
+          parentAliasTable,
           parentIsLocalized: parentIsLocalized || field.localized,
           pathSegments: pathSegments.slice(1),
           rootTableName,
@@ -434,6 +457,7 @@ export const getTableColumnFromPath = ({
                 ),
                 like(aliasRelationshipTable.path, field.on),
               ),
+              fansOut: true,
               joins,
               queryPath: `${constraintPath}${field.name}._rels`,
               table: aliasRelationshipTable,
@@ -533,6 +557,7 @@ export const getTableColumnFromPath = ({
                 arrayAliasTable[onSegments.slice(1).join('_')],
                 aliasTable ? aliasTable.id : adapter.tables[tableName].id,
               ),
+              fansOut: true,
               queryPath: `${constraintPath}${field.name}._array`,
               table: arrayAliasTable,
             })
@@ -551,6 +576,7 @@ export const getTableColumnFromPath = ({
                 newAliasTable[field.on.replaceAll('.', '_')],
                 aliasTable ? aliasTable.id : adapter.tables[tableName].id,
               ),
+              fansOut: true,
               queryPath: `${constraintPath}${field.name}`,
               table: newAliasTable,
             })
@@ -620,6 +646,7 @@ export const getTableColumnFromPath = ({
 
             addJoinTable({
               condition: and(...conditions),
+              fansOut: true,
               joins,
               queryPath: fieldStoragePath,
               table,
@@ -627,6 +654,7 @@ export const getTableColumnFromPath = ({
           } else {
             addJoinTable({
               condition: and(...joinConstraints),
+              fansOut: true,
               joins,
               queryPath: fieldStoragePath,
               table,
@@ -699,6 +727,7 @@ export const getTableColumnFromPath = ({
 
             addJoinTable({
               condition: and(...conditions),
+              fansOut: true,
               joins,
               queryPath: `${constraintPath}.${field.name}`,
               table: aliasRelationshipTable,
@@ -710,6 +739,7 @@ export const getTableColumnFromPath = ({
                 eq(tableContainingField.id, aliasRelationshipTable.parent),
                 like(aliasRelationshipTable.path, relationshipPath.path),
               ),
+              fansOut: true,
               joins,
               queryPath: `${constraintPath}.${field.name}`,
               table: aliasRelationshipTable,
@@ -977,12 +1007,14 @@ export const getTableColumnFromPath = ({
 
             addJoinTable({
               condition: and(...conditions),
+              fansOut: true,
               joins,
               table: adapter.tables[newTableName],
             })
           } else {
             addJoinTable({
               condition: eq(idColumn, adapter.tables[newTableName].parent),
+              fansOut: true,
               joins,
               table: adapter.tables[newTableName],
             })
@@ -1010,6 +1042,7 @@ export const getTableColumnFromPath = ({
             fields: field.flattenedFields,
             joins,
             locale,
+            parentAliasTable,
             parentIsLocalized: parentIsLocalized || field.localized,
             pathSegments: pathSegments.slice(1),
             rootTableName,
@@ -1030,6 +1063,7 @@ export const getTableColumnFromPath = ({
           fields: field.flattenedFields,
           joins,
           locale,
+          parentAliasTable,
           parentIsLocalized: parentIsLocalized || field.localized,
           pathSegments: pathSegments.slice(1),
           rootTableName,
@@ -1097,4 +1131,30 @@ export const getTableColumnFromPath = ({
   }
 
   throw new APIError(`Cannot find field for path at ${fieldPath}`)
+}
+
+const pathEntersArray = ({
+  fields,
+  pathSegments,
+}: {
+  fields: FlattenedField[]
+  pathSegments: string[]
+}): boolean => {
+  let currentFields = fields
+
+  for (const segment of pathSegments) {
+    const field = currentFields.find((field) => field.name === segment)
+
+    if (field?.type === 'array') {
+      return true
+    }
+
+    if (field?.type !== 'group' && field?.type !== 'tab') {
+      return false
+    }
+
+    currentFields = field.flattenedFields
+  }
+
+  return false
 }

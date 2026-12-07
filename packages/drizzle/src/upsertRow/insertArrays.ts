@@ -1,6 +1,8 @@
 import type { ArrayRowToInsert } from '../transform/write/types.js'
 import type { DrizzleAdapter, DrizzleTransaction } from '../types.js'
 
+import { hasCompanionRelation } from '../utilities/hasCompanionRelation.js'
+
 type Args = {
   adapter: DrizzleAdapter
   arrays: {
@@ -49,10 +51,9 @@ export const insertArrays = async ({
 
       // Add any sub arrays that need to be created
       // We will call this recursively below
+      // Rows without sub arrays are pushed too, so each entry stays at the index of its parent row
       arrayRows.forEach((arrayRow) => {
-        if (Object.keys(arrayRow.arrays).length > 0) {
-          rowsByTable[tableName].arrays.push(arrayRow.arrays)
-        }
+        rowsByTable[tableName].arrays.push(arrayRow.arrays)
 
         // Set up parent IDs for both row and locale row
         arrayRow.row._parentID = parentID
@@ -96,7 +97,10 @@ export const insertArrays = async ({
     }
 
     // Insert locale rows
-    if (adapter.tables[`${tableName}${adapter.localesSuffix}`] && row.locales.length > 0) {
+    if (
+      hasCompanionRelation({ adapter, relation: '_locales', tableName }) &&
+      row.locales.length > 0
+    ) {
       if (!row.locales[0]._parentID) {
         row.locales = row.locales.map((localeRow) => {
           if (typeof localeRow._getParentID === 'function') {
