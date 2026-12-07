@@ -483,7 +483,7 @@ test.suite('File transformer contract', { config: './config.ts' }, () => {
     expect(totalDocs).toBe(0)
   })
 
-  test.describe('Sharp bridge tasks', () => {
+  test.describe('Sharp variant runs', () => {
     test.afterEach(async () => {
       await rm(variantMediaDir, { force: true, recursive: true })
     })
@@ -559,19 +559,91 @@ test.suite('File transformer contract', { config: './config.ts' }, () => {
       })
     })
 
-    test('should pass a stage its own canTransform options in every task, not the Sharp task', async ({
+    test('should pass a stage its own canTransform options in the main-file run and in each variant run', async ({
       payload,
     }) => {
       await createImage({ contractStages: {}, payload })
 
-      // One stage in the main task and in the thumbnail task.
+      // One stage in the main-file run and in the thumbnail run.
       expect(contractCalls.transformFile.map(({ options }) => options)).toEqual([
         { stage: 'first' },
         { stage: 'first' },
       ])
+      // Core plans each run, and tells the stage which run it plans.
+      expect(
+        contractCalls.canTransform
+          .filter(({ operation }) => operation === 'upload')
+          .map(({ variantName }) => variantName),
+      ).toEqual([undefined, 'thumbnail'])
     })
 
-    test('should keep the main task doc changes and give size tasks a frozen copy', async ({
+    test('should make the sharp size again when only a key that a stage running on the size claims changes', async ({
+      payload,
+    }) => {
+      const contractStages: ContractStages = { handledTransformKeys: ['watermark'] }
+      const created = await createImage({
+        _transforms: { watermark: { text: 'draft' } },
+        contractStages,
+        payload,
+      })
+
+      resetContractCalls()
+
+      const updated = await payload.update({
+        id: created.id,
+        collection: variantMediaSlug,
+        context: { contractStages },
+        data: { _transforms: { watermark: { text: 'final' } } },
+        overrideAccess: true,
+      })
+
+      // Sharp's size uses only the focal point, but the stage also runs on the size.
+      expect(
+        contractCalls.transformFile.map(({ docAtStart, variantName }) => ({
+          _transforms: docAtStart._transforms,
+          variantName,
+        })),
+      ).toEqual([
+        { _transforms: { watermark: { text: 'final' } }, variantName: undefined },
+        { _transforms: { watermark: { text: 'final' } }, variantName: 'thumbnail' },
+      ])
+      expect(updated.variants?.thumbnail?.filename).not.toBe(created.variants?.thumbnail?.filename)
+    })
+
+    test('should make the sharp size again when only a key that a stage claims only on the size changes', async ({
+      payload,
+    }) => {
+      // The stage runs on the main file and on the size, but claims `watermark` only on the size.
+      const contractStages: ContractStages = { variantClaims: ['watermark'] }
+      const created = await createImage({
+        _transforms: { watermark: { text: 'draft' } },
+        contractStages,
+        payload,
+      })
+
+      resetContractCalls()
+
+      const updated = await payload.update({
+        id: created.id,
+        collection: variantMediaSlug,
+        context: { contractStages },
+        data: { _transforms: { watermark: { text: 'final' } } },
+        overrideAccess: true,
+      })
+
+      expect(
+        contractCalls.transformFile.map(({ docAtStart, variantName }) => ({
+          _transforms: docAtStart._transforms,
+          variantName,
+        })),
+      ).toEqual([
+        { _transforms: { watermark: { text: 'final' } }, variantName: undefined },
+        { _transforms: { watermark: { text: 'final' } }, variantName: 'thumbnail' },
+      ])
+      expect(updated.variants?.thumbnail?.filename).not.toBe(created.variants?.thumbnail?.filename)
+    })
+
+    test('should keep the main-file run doc changes and give variant runs a frozen copy', async ({
       payload,
     }) => {
       const created = await createImage({
@@ -651,7 +723,7 @@ test.suite('File transformer contract', { config: './config.ts' }, () => {
       })
     })
 
-    test('should reject a doc change from a size task', async ({ payload }) => {
+    test('should reject a doc change from a variant run', async ({ payload }) => {
       await expect(
         createImage({ contractStages: { first: setTransforms({ contractScore: 1 }) }, payload }),
       ).rejects.toThrow()

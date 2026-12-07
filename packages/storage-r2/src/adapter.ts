@@ -11,6 +11,7 @@ import type { R2Bucket } from './types.js'
 import { deleteFile } from './deleteFile.js'
 import { getFile } from './getFile.js'
 import { getHandleMultiPartUpload } from './handleMultiPartUpload.js'
+import { createSegmentedUpload } from './segmentedUpload.js'
 import { uploadFile } from './uploadFile.js'
 
 interface CreateR2AdapterArgs {
@@ -29,18 +30,19 @@ export function createR2Adapter({
   useCompositePrefixes = false,
 }: CreateR2AdapterArgs): Adapter {
   const access = typeof clientUploads === 'object' ? clientUploads.access : undefined
-  const uploadInstructions: GeneratedAdapter['uploadInstructions'] = {
+  const handleMultiPartUpload = getHandleMultiPartUpload({
+    access,
+    bucket,
+    collections,
+    useCompositePrefixes,
+  })
+  const uploadInstructions: NonNullable<GeneratedAdapter['uploadInstructions']> = {
     adminHandler: {
       path: '@payloadcms/storage-r2/client#R2ClientUploadHandler',
     },
     enabled: Boolean(clientUploads),
     endpoint: {
-      handler: getHandleMultiPartUpload({
-        access,
-        bucket,
-        collections,
-        useCompositePrefixes,
-      }),
+      handler: handleMultiPartUpload,
       path: '/storage-r2-multi-part-upload',
     },
     generate: ({ filename, filesize, mimeType }) => ({
@@ -62,7 +64,17 @@ export function createR2Adapter({
 
   return ({ collection, prefix = '' }): GeneratedAdapter => ({
     name: 'r2',
-    uploadInstructions,
+    uploadInstructions: {
+      ...uploadInstructions,
+      // Segments are sent to the endpoint above, which is only registered with `clientUploads`.
+      segmented: createSegmentedUpload({
+        access,
+        bucket,
+        collectionPrefix: prefix,
+        endpointHandler: handleMultiPartUpload,
+        useCompositePrefixes,
+      }),
+    },
 
     copyFile: async ({ from, req, to }) => {
       if (!copyCredentials) {

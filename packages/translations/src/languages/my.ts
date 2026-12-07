@@ -642,6 +642,8 @@ export const myTranslations: DefaultTranslationsObject = {
     cropBottom: 'ဖြတ်တောက်မှု အောက်လက်ကိုင်',
     cropBottomLeft: 'ဖြတ်တောက်မှု အောက်ဘယ်လက်ကိုင်',
     cropBottomRight: 'ဖြတ်တောက်မှု အောက်ညာလက်ကိုင်',
+    cropLargerThanImage:
+      'ဖြတ်ယူထားသောအပိုင်းသည် ပုံထက်ကြီးနေသည်။ ဖြတ်ယူထားသောအပိုင်းသည် {{cropWidth}} × {{cropHeight}} pixel ဖြစ်ပြီး ပုံသည် {{imageWidth}} × {{imageHeight}} pixel ဖြစ်သည်။',
     cropLeft: 'ဖြတ်တောက်မှု ဘယ်လက်ကိုင်',
     cropRight: 'ဖြတ်တောက်မှု ညာလက်ကိုင်',
     cropToolDescription: 'ရွေးထားသည့်ဧရိယာတွင်မွေးလျှက်မှုများကိုဆွဲပြီး, အသစ်တည်ပြီးသို့မဟုတ်အောက်ပါတ',
@@ -652,6 +654,7 @@ export const myTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'ဖိုင်တစ်ဖိုင်ကို ဆွဲချလိုက်ပါ။',
     dragAndDropHere: 'သို့မဟုတ် ဖိုင်တစ်ခုကို ဤနေရာတွင် ဆွဲချပါ။',
     editImage: 'ပုံပြင်ပြောင်းရန်',
+    file: 'ဖိုင်',
     fileName: 'ဖိုင် နာမည်',
     fileSize: 'ဖိုင် အရွယ်အစား',
     filesToUpload: 'အပ်လုဒ်တင်ရန် ဖိုင်များ',
@@ -679,6 +682,16 @@ export const myTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'အစေခံဖောက်ရေစနစ်ကိုသတ်မှတ်ပါ',
     sizes: 'အရွယ်အစားများ',
     sizesFor: '{{label}} အတွက် အရွယ်အစားများ',
+    transformKeyNeedsStoredOriginal_one:
+      'အပ်လုဒ်လုပ်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} သည် "{{collection}}" ၏ {{mimeType}} မူကွဲများကို တောင်းဆိုချိန်တွင် ဖန်တီးပြီး မူရင်းဖိုင်ကို သိမ်းဆည်းမထားပါ။',
+    transformKeyNeedsStoredOriginal_other:
+      'အပ်လုဒ်လုပ်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} တို့သည် "{{collection}}" ၏ {{mimeType}} မူကွဲများကို တောင်းဆိုချိန်တွင် ဖန်တီးပြီး မူရင်းဖိုင်ကို သိမ်းဆည်းမထားပါ။',
+    transformKeyNotAppliedAtRequest_one:
+      'အပ်လုဒ်လုပ်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} သည် "{{collection}}" ၏ {{mimeType}} မူကွဲများကို တောင်းဆိုချိန်တွင် ဖန်တီးသော်လည်း တောင်းဆိုချိန်တွင် ဤ key ကို အသုံးမချပါ။',
+    transformKeyNotAppliedAtRequest_other:
+      'အပ်လုဒ်လုပ်ချိန်တွင် ဤ key ကို အသုံးချသည့် သတ်မှတ်ထားသော transformer မရှိပါ။ {{owners}} တို့သည် "{{collection}}" ၏ {{mimeType}} မူကွဲများကို တောင်းဆိုချိန်တွင် ဖန်တီးသော်လည်း တောင်းဆိုချိန်တွင် ဤ key ကို အသုံးမချပါ။',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" transformer သည် complete ကို ပြန်ပေးသောကြောင့် ဤ key ကို အသုံးချသည့် "{{skippedTransformer}}" transformer ကို မလုပ်ဆောင်ခဲ့ပါ။',
     uploadFileMismatch: 'ရွေးချယ်ထားသော ဖိုင်သည် ကြားဖြတ်ခံရသော အပ်လုဒ်နှင့် မကိုက်ညီပါ။',
     uploadingFile: '{{filename}} ကို အပ်လုဒ်လုပ်နေသည်',
     uploadingFileProgress: '{{filename}} ကို အပ်လုဒ်လုပ်နေသည်: {{percent}}%',
@@ -753,6 +766,8 @@ export const myTranslations: DefaultTranslationsObject = {
     draft: 'မူကြမ်း',
     draftHasPublishedVersion: 'မူကြမ်း (ထုတ်ဝေထားသော ဗားရှင်း ရှိသည်)',
     draftSavedSuccessfully: 'မူကြမ်းကို အောင်မြင်စွာ သိမ်းဆည်းပြီးပါပြီ။',
+    duplicateScheduledEvent:
+      'ဤအစီအစဉ်ကို ဤအချိန်အတွက် စီစဉ်ထားပြီးဖြစ်သည်။ အခြားအချိန်ကို ရွေးချယ်ပါ သို့မဟုတ် ရှိပြီးသားအစီအစဉ်ကို ဖျက်ပါ။',
     lastSavedAgo: 'သိမ်းချက် {{distance}} ကြာပြီး',
     modifiedOnly: 'ပြောင်းလဲထားသော အရာများသာ',
     moreVersions: 'ပိုမိုများသော ဗားရှင်းများ...',
@@ -779,6 +794,7 @@ export const myTranslations: DefaultTranslationsObject = {
     revertToPublished: 'အများဆိုင်သို့ ပြန်ပြောင်းပါ။',
     revertUnsuccessful: 'ပြန်လည်ပြောင်းခြင်း မအောင်မြင်ပါ။ ယခင်က ထုတ်ဝေထားသော ဗားရှင်း မတွေ့ပါ။',
     saveDraft: 'မှုကြမ်းကို သိမ်းဆည်းမည်။',
+    scheduleAs: 'အဖြစ် အချိန်ဇယားဆွဲမည်',
     scheduledSuccessfully: 'အောင်မြင်စွာ နေ့စွဲထားသည်။',
     schedulePublish: 'ပြဌာန်းထုတ်ဝေချိန်း',
     selectLocales: 'ပြသရန် ဒေသန္တရများကို ရွေးပါ။',

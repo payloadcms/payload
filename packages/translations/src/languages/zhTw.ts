@@ -624,6 +624,8 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     cropBottom: '下側裁切控點',
     cropBottomLeft: '左下角裁切控點',
     cropBottomRight: '右下角裁切控點',
+    cropLargerThanImage:
+      '裁切範圍大於圖片。裁切範圍為 {{cropWidth}} × {{cropHeight}} 像素，圖片為 {{imageWidth}} × {{imageHeight}} 像素。',
     cropLeft: '左側裁切控點',
     cropRight: '右側裁切控點',
     cropToolDescription: '拖曳選取區域的角落、重新繪製區域或調整下方數值以進行裁剪。',
@@ -634,6 +636,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     dragAndDrop: '拖放檔案',
     dragAndDropHere: '或將檔案拖放到此處',
     editImage: '編輯圖片',
+    file: '檔案',
     fileName: '檔案名稱',
     fileSize: '檔案大小',
     filesToUpload: '待上傳的檔案',
@@ -661,6 +664,16 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     setFocalPoint: '設定對焦點',
     sizes: '尺寸',
     sizesFor: '{{label}} 的尺寸',
+    transformKeyNeedsStoredOriginal_one:
+      '沒有已設定的轉換器會在上傳時套用此鍵。{{owners}} 會在請求時產生 "{{collection}}" 的 {{mimeType}} 變體，且不會儲存原始檔案。',
+    transformKeyNeedsStoredOriginal_other:
+      '沒有已設定的轉換器會在上傳時套用此鍵。{{owners}} 會在請求時產生 "{{collection}}" 的 {{mimeType}} 變體，且不會儲存原始檔案。',
+    transformKeyNotAppliedAtRequest_one:
+      '沒有已設定的轉換器會在上傳時套用此鍵。{{owners}} 會在請求時產生 "{{collection}}" 的 {{mimeType}} 變體，但不會在請求時套用此鍵。',
+    transformKeyNotAppliedAtRequest_other:
+      '沒有已設定的轉換器會在上傳時套用此鍵。{{owners}} 會在請求時產生 "{{collection}}" 的 {{mimeType}} 變體，但不會在請求時套用此鍵。',
+    transformKeySkippedByCompleteStage:
+      '轉換器 "{{completedTransformer}}" 回傳了 complete，因此套用此鍵的轉換器 "{{skippedTransformer}}" 未執行。',
     uploadFileMismatch: '所選檔案與中斷的上傳不相符。',
     uploadingFile: '正在上傳 {{filename}}',
     uploadingFileProgress: '正在上傳 {{filename}}：{{percent}}%',
@@ -732,6 +745,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     draft: '草稿',
     draftHasPublishedVersion: '草稿（有已發佈版本）',
     draftSavedSuccessfully: '草稿已成功儲存。',
+    duplicateScheduledEvent: '此事件已排程於此時間。請選擇其他時間或刪除現有事件。',
     lastSavedAgo: '{{distance}} 前已儲存',
     modifiedOnly: '僅顯示已變更的內容',
     moreVersions: '更多版本…',
@@ -758,6 +772,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     revertToPublished: '還原至已發佈版本',
     revertUnsuccessful: '還原失敗。找不到先前已發佈的版本。',
     saveDraft: '儲存草稿',
+    scheduleAs: '排程為',
     scheduledSuccessfully: '排程成功。',
     schedulePublish: '排程發佈',
     selectLocales: '選擇要顯示的語言版本',
