@@ -654,6 +654,8 @@ export const slTranslations: DefaultTranslationsObject = {
     cropBottom: 'Spodnja ročica za obrezovanje',
     cropBottomLeft: 'Spodnja leva ročica za obrezovanje',
     cropBottomRight: 'Spodnja desna ročica za obrezovanje',
+    cropLargerThanImage:
+      'Območje obrezovanja je večje od slike. Območje obrezovanja meri {{cropWidth}} × {{cropHeight}} slikovnih pik, slika pa {{imageWidth}} × {{imageHeight}} slikovnih pik.',
     cropLeft: 'Leva ročica za obrezovanje',
     cropRight: 'Desna ročica za obrezovanje',
     cropToolDescription:
@@ -665,6 +667,7 @@ export const slTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Povlecite in spustite datoteko',
     dragAndDropHere: 'ali povlecite in spustite datoteko sem',
     editImage: 'Uredi sliko',
+    file: 'Datoteka',
     fileName: 'Ime datoteke',
     fileSize: 'Velikost datoteke',
     filesToUpload: 'Datoteke za nalaganje',
@@ -693,6 +696,16 @@ export const slTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Nastavi žarišče',
     sizes: 'Velikosti',
     sizesFor: 'Velikosti za {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Noben konfiguriran pretvornik pri nalaganju ne uporablja tega ključa. {{owners}} ustvari {{mimeType}} variante zbirke "{{collection}}" na zahtevo, izvirna datoteka pa ni shranjena.',
+    transformKeyNeedsStoredOriginal_other:
+      'Noben konfiguriran pretvornik pri nalaganju ne uporablja tega ključa. {{owners}} ustvarijo {{mimeType}} variante zbirke "{{collection}}" na zahtevo, izvirna datoteka pa ni shranjena.',
+    transformKeyNotAppliedAtRequest_one:
+      'Noben konfiguriran pretvornik pri nalaganju ne uporablja tega ključa. {{owners}} ustvari {{mimeType}} variante zbirke "{{collection}}" na zahtevo, vendar tega ključa ob zahtevi ne uporabi.',
+    transformKeyNotAppliedAtRequest_other:
+      'Noben konfiguriran pretvornik pri nalaganju ne uporablja tega ključa. {{owners}} ustvarijo {{mimeType}} variante zbirke "{{collection}}" na zahtevo, vendar tega ključa ob zahtevi ne uporabijo.',
+    transformKeySkippedByCompleteStage:
+      'Pretvornik "{{completedTransformer}}" je vrnil complete, zato pretvornik "{{skippedTransformer}}", ki uporablja ta ključ, ni bil zagnan.',
     uploadFileMismatch: 'Izbrana datoteka se ne ujema s prekinjenim nalaganjem.',
     uploadingFile: 'Nalaganje datoteke {{filename}}',
     uploadingFileProgress: 'Nalaganje datoteke {{filename}}: {{percent}} %',
