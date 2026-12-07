@@ -57,6 +57,8 @@ export const getExportCollection = ({
           collectionSlugs,
         },
       },
+      // Files here are data, not media, so a table suits them better than a grid of thumbnails.
+      defaultDocumentLayout: 'table',
       disableCopyToLocale: true,
       group: false,
       useAsTitle: 'name',

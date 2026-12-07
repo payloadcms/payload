@@ -31,6 +31,14 @@ const articlesTable = sqliteTable('join_articles', {
   title: text('title'),
 })
 
+const articleVersionsTable = sqliteTable('join_article_versions', {
+  id: integer('id').primaryKey(),
+  latest: integer('latest', { mode: 'boolean' }),
+  parent: integer('parent_id'),
+  version_parent: integer('version_parent_id'),
+  version_title: text('version_title'),
+})
+
 const notesTable = sqliteTable('join_notes', {
   id: integer('id').primaryKey(),
   parent: integer('parent_id'),
@@ -53,6 +61,7 @@ const db = drizzle(client, {
 type CollectionFixture = {
   fields: Field[]
   table: GenericTable
+  versionsTable?: GenericTable
 }
 
 const createAdapter = (fixtures: Record<string, CollectionFixture>): DrizzleAdapter => {
@@ -76,9 +85,18 @@ const createAdapter = (fixtures: Record<string, CollectionFixture>): DrizzleAdap
     }
     tableNameMap.set(toSnakeCase(slug), tableName)
     tables[tableName] = fixture.table
+
+    if (fixture.versionsTable) {
+      Object.assign(collections[slug].config, { versions: { drafts: {} } })
+      const versionsTableName = getTableName(fixture.versionsTable)
+
+      tableNameMap.set(`_${toSnakeCase(slug)}_v`, versionsTableName)
+      tables[versionsTableName] = fixture.versionsTable
+    }
   }
 
   return {
+    versionsSuffix: '_v',
     createJSONQuery,
     drizzle: db,
     idType: 'serial',
@@ -130,6 +148,7 @@ const joinField = {
 const buildQuery = ({
   adapter: adapterArg = adapter,
   field = joinField,
+  draftsEnabled,
   limit = 0,
   page,
   path = '',
@@ -139,6 +158,7 @@ const buildQuery = ({
 }: {
   adapter?: DrizzleAdapter
   field?: FlattenedJoinField
+  draftsEnabled?: boolean
   limit?: number
   page?: number
   path?: string
@@ -150,6 +170,7 @@ const buildQuery = ({
     adapter: adapterArg,
     currentTableName: getTableName(parentsTable),
     field,
+    draftsEnabled,
     limit,
     page,
     path,
@@ -171,6 +192,85 @@ const renderQuery = (query: ReturnType<typeof buildPolymorphicJoinQuery>) => {
 afterAll(() => client.close())
 
 describe('buildPolymorphicJoinQuery', () => {
+  it('selects latest version membership and original document IDs alongside unversioned targets', () => {
+    const draftAdapter = createAdapter({
+      articles: {
+        fields: [
+          { name: 'parent', relationTo: 'join-parents', type: 'relationship' },
+          { name: 'title', type: 'text' },
+        ],
+        table: articlesTable,
+        versionsTable: articleVersionsTable,
+      },
+      notes: {
+        fields: [
+          { name: 'parent', relationTo: 'join-parents', type: 'relationship' },
+          { name: 'title', type: 'text' },
+        ],
+        table: notesTable,
+      },
+    })
+    const query = renderQuery(
+      buildQuery({
+        adapter: draftAdapter,
+        draftsEnabled: true,
+        shouldCount: true,
+        sort: 'title',
+        where: { title: { equals: 'Draft title' } },
+      }),
+    )
+
+    expect(query.sql).toContain('from "join_article_versions"')
+    expect(query.sql).toContain('"version_parent_id" as "parent"')
+    expect(query.sql).toContain('"version_title" as "sortValue"')
+    expect(query.sql).toContain('"latest" = ?')
+    expect(query.sql).toContain('"version_title" = ?')
+    expect(query.sql).toContain('from "join_notes"')
+    expect(query.sql).not.toContain('from "join_articles"')
+    expect(query.sql).toContain('"parent_id" as "id"')
+  })
+
+  it('filters localized draft fields and versioned select values before counting', () => {
+    const versionLocalesTable = sqliteTable('join_article_versions_locales', {
+      _parentID: integer('_parent_id'),
+      _locale: text('_locale'),
+      version_localizedTitle: text('version_localized_title'),
+    })
+    const draftAdapter = createAdapter({
+      articles: {
+        fields: [
+          { name: 'parent', relationTo: 'join-parents', type: 'relationship' },
+          { localized: true, name: 'localizedTitle', type: 'text' },
+          { hasMany: true, name: 'tags', type: 'select', options: ['reviewed'] },
+        ],
+        table: articlesTable,
+        versionsTable: articleVersionsTable,
+      },
+    })
+
+    draftAdapter.localesSuffix = '_locales'
+    draftAdapter.tables.join_article_versions_locales = versionLocalesTable
+    draftAdapter.tableNameMap.set('_articles_v_version_tags', 'join_article_version_tags')
+
+    const query = renderQuery(
+      buildQuery({
+        adapter: draftAdapter,
+        draftsEnabled: true,
+        field: { ...joinField, collection: ['articles'] },
+        shouldCount: true,
+        where: {
+          and: [{ localizedTitle: { equals: 'Draft title' } }, { tags: { contains: 'reviewed' } }],
+        },
+      }),
+    )
+
+    expect(query.sql).toContain('left join "join_article_versions_locales"')
+    expect(query.sql).toContain('"version_localized_title" = ?')
+    expect(query.sql).toContain('from join_article_version_tags')
+    expect(query.sql).toContain('parent_id = join_article_versions.id')
+    expect(query.sql).toContain('"latest" = ?')
+  })
+
   it('combines every target into one fixed polymorphic document projection', () => {
     const result = buildQuery({ path: 'content.' })
     const query = renderQuery(result)
@@ -192,9 +292,9 @@ describe('buildPolymorphicJoinQuery', () => {
   it('sorts by createdAt descending by default when one target has timestamps', () => {
     const query = renderQuery(buildQuery())
 
-    expect(query.sql).toContain('"created_at" as "sortPath" from "join_articles"')
-    expect(query.sql).toContain('? as "sortPath" from "join_notes"')
-    expect(query.sql).toContain('order by "sortPath" desc')
+    expect(query.sql).toContain('"created_at" as "sortValue" from "join_articles"')
+    expect(query.sql).toContain('? as "sortValue" from "join_notes"')
+    expect(query.sql).toContain('order by "sortValue" desc')
     expect(query.params).toContain(null)
   })
 
@@ -211,21 +311,28 @@ describe('buildPolymorphicJoinQuery', () => {
     })
     const query = renderQuery(buildQuery({ adapter: adapterWithoutTimestamps }))
 
-    expect(query.sql).toContain('"id" as "sortPath" from "join_articles"')
-    expect(query.sql).toContain('"id" as "sortPath" from "join_notes"')
-    expect(query.sql).toContain('order by "sortPath" asc')
+    expect(query.sql).toContain('"id" as "sortValue" from "join_articles"')
+    expect(query.sql).toContain('"id" as "sortValue" from "join_notes"')
+    expect(query.sql).toContain('order by "sortValue" asc')
   })
 
   it('supports an explicit ascending nested sort and substitutes null when it is absent', () => {
     const query = renderQuery(buildQuery({ sort: 'details.rank' }))
 
-    expect(query.sql).toContain('"details_rank" as "sortPath" from "join_articles"')
-    expect(query.sql).toContain('? as "sortPath" from "join_notes"')
-    expect(query.sql).toContain('order by "sortPath" asc')
+    expect(query.sql).toContain('"details_rank" as "sortValue" from "join_articles"')
+    expect(query.sql).toContain('? as "sortValue" from "join_notes"')
+    expect(query.sql).toContain('order by "sortValue" asc')
     expect(query.params).toContain(null)
   })
 
   it('applies the shared where clause independently to each target branch', () => {
+    const query = renderQuery(buildQuery({ where: { title: { equals: 'available' } } }))
+
+    expect(query.sql.match(/"title" = \?/g)).toHaveLength(2)
+    expect(query.params.filter((value) => value === 'available')).toHaveLength(2)
+  })
+
+  it('resolves relationTo in each target branch and drops branches it excludes', () => {
     const query = renderQuery(
       buildQuery({
         where: {
@@ -234,11 +341,11 @@ describe('buildPolymorphicJoinQuery', () => {
       }),
     )
 
-    expect(query.sql.match(/"title" = \?/g)).toHaveLength(2)
-    expect(query.sql).toContain('? = ?')
-    expect(query.params.filter((value) => value === 'available')).toHaveLength(2)
-    expect(query.params).toContain('articles')
-    expect(query.params).toContain('notes')
+    expect(query.sql).toContain('from "join_articles"')
+    expect(query.sql).not.toContain('from "join_notes"')
+    expect(query.sql).not.toContain('? = ?')
+    expect(query.sql.match(/"title" = \?/g)).toHaveLength(1)
+    expect(query.params.filter((value) => value === 'available')).toHaveLength(1)
   })
 
   it('adds a correlated count only when requested', () => {

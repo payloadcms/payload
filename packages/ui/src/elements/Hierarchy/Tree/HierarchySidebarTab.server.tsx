@@ -67,9 +67,8 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
     // STEP 1: Load user's expanded node preferences
     const preferenceKey = `${PREFERENCE_KEYS.HIERARCHY_TREE}-${hierarchyCollectionSlug}`
 
-    const { docs: preferenceDocs } = await payload.find({
+    const preferences = await payload.findOne({
       collection: 'payload-preferences',
-      limit: 1,
       overrideAccess: false,
       user,
       where: {
@@ -80,8 +79,6 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
         ],
       },
     })
-
-    const preferences = preferenceDocs[0]
 
     if (preferences?.value?.expandedNodes) {
       initialExpandedNodes = preferences.value.expandedNodes

@@ -643,6 +643,11 @@ export const plTranslations: DefaultTranslationsObject = {
     addFile: 'Dodaj plik',
     addFiles: 'Dodaj pliki',
     bulkUpload: 'Załaduj masowo',
+    bulkUploadFailed: 'Nie udało się przesłać {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Przesłano {{count}} z {{total}} {{label}}. Popraw pozostałe i zapisz ponownie.',
+    bulkUploadPosition: '{{current}} z {{total}}',
+    bulkUploadSucceeded: 'Przesłano {{count}} {{label}}.',
     cancelUpload: 'Anuluj przesyłanie',
     copyLinkToFile: 'Kopiuj link do pliku',
     copyURL: 'Kopiuj URL',
@@ -678,6 +683,7 @@ export const plTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Wklej ze schowka',
     pasteURL: 'Wklej URL',
     previewSizes: 'Rozmiary podglądu',
+    processingAndSavingFile: 'Przetwarzanie i zapisywanie {{filename}}…',
     renameFile: 'Zmień nazwę pliku',
     replaceFile: 'Zastąp plik',
     resumingFile: 'Wznawianie {{filename}}',
@@ -768,6 +774,8 @@ export const plTranslations: DefaultTranslationsObject = {
     draft: 'Szkic',
     draftHasPublishedVersion: 'Szkic (ma opublikowaną wersję)',
     draftSavedSuccessfully: 'Wersja robocza została pomyślnie zapisana.',
+    duplicateScheduledEvent:
+      'To zdarzenie jest już zaplanowane na ten termin. Wybierz inny termin lub usuń istniejące zdarzenie.',
     lastSavedAgo: 'Zapisane {{distance}} temu',
     modifiedOnly: 'Tylko zmodyfikowany',
     moreVersions: 'Więcej wersji...',

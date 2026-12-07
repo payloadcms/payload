@@ -642,6 +642,11 @@ export const lvTranslations: DefaultTranslationsObject = {
     addFile: 'Pievienot failu',
     addFiles: 'Pievienot failus',
     bulkUpload: 'Masveida augšupielāde',
+    bulkUploadFailed: 'Neizdevās augšupielādēt {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Augšupielādēti {{count}} no {{total}} {{label}}. Izlabojiet pārējos un saglabājiet vēlreiz.',
+    bulkUploadPosition: '{{current}} no {{total}}',
+    bulkUploadSucceeded: 'Augšupielādēti {{count}} {{label}}.',
     cancelUpload: 'Atcelt augšupielādi',
     copyLinkToFile: 'Kopēt saiti uz failu',
     copyURL: 'Kopēt URL',
@@ -677,6 +682,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Ielīmēt no starpliktuves',
     pasteURL: 'Ielīmēt URL',
     previewSizes: 'Priekšskatījuma izmēri',
+    processingAndSavingFile: 'Apstrādā un saglabā {{filename}}…',
     renameFile: 'Pārsaukt failu',
     replaceFile: 'Aizstāt failu',
     resumingFile: 'Atsāk {{filename}}',
@@ -769,6 +775,8 @@ export const lvTranslations: DefaultTranslationsObject = {
     draft: 'Melnraksts',
     draftHasPublishedVersion: 'Projekts (ir publicēta versija)',
     draftSavedSuccessfully: 'Melnraksts veiksmīgi saglabāts.',
+    duplicateScheduledEvent:
+      'Šis notikums jau ir ieplānots šajā laikā. Izvēlieties citu laiku vai dzēsiet esošo notikumu.',
     lastSavedAgo: 'Saglabāts pirms {{distance}}',
     modifiedOnly: 'Tikai modificētie',
     moreVersions: 'Vairāk versijas...',

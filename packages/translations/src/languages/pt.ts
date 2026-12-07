@@ -648,6 +648,11 @@ export const ptTranslations: DefaultTranslationsObject = {
     addFile: 'Adicionar arquivo',
     addFiles: 'Adicionar Arquivos',
     bulkUpload: 'Upload em Massa',
+    bulkUploadFailed: 'Falha ao enviar {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} de {{total}} {{label}} enviados. Corrija os demais e salve novamente.',
+    bulkUploadPosition: '{{current}} de {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} enviados.',
     cancelUpload: 'Cancelar envio',
     copyLinkToFile: 'Copiar link para o arquivo',
     copyURL: 'Copiar URL',
@@ -683,6 +688,7 @@ export const ptTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Colar da área de transferência',
     pasteURL: 'Colar URL',
     previewSizes: 'Tamanhos de Pré-visualização',
+    processingAndSavingFile: 'Processando e salvando {{filename}}…',
     renameFile: 'Renomear arquivo',
     replaceFile: 'Substituir arquivo',
     resumingFile: 'Retomando {{filename}}',
@@ -774,6 +780,8 @@ export const ptTranslations: DefaultTranslationsObject = {
     draft: 'Rascunho',
     draftHasPublishedVersion: 'Rascunho (tem versão publicada)',
     draftSavedSuccessfully: 'Rascunho salvo com sucesso.',
+    duplicateScheduledEvent:
+      'Este evento já está agendado para este horário. Escolha outro horário ou exclua o evento existente.',
     lastSavedAgo: 'Gravado há {{distance}}',
     modifiedOnly: 'Modificado apenas',
     moreVersions: 'Mais versões...',

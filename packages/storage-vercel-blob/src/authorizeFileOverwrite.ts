@@ -113,18 +113,16 @@ async function canUpdateDoc({
     return accessResult
   }
 
-  const result = await req.payload.find({
+  const accessibleDoc = await req.payload.findOne({
     collection: collectionSlug,
     depth: 0,
     draft: true,
-    limit: 1,
     overrideAccess: true,
-    pagination: false,
     req,
     where: combineQueries({ id: { equals: doc.id } }, accessResult),
   })
 
-  return result.docs.length === 1
+  return accessibleDoc !== null
 }
 
 export async function authorizeClientOverwrite({

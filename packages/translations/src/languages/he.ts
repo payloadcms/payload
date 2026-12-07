@@ -625,6 +625,11 @@ export const heTranslations: DefaultTranslationsObject = {
     addFile: 'הוסף קובץ',
     addFiles: 'הוסף קבצים',
     bulkUpload: 'העלאה בתפוצה רחבה',
+    bulkUploadFailed: 'העלאת {{count}} {{label}} נכשלה.',
+    bulkUploadPartiallySucceeded:
+      'הועלו {{count}} מתוך {{total}} {{label}}. תקנו את השאר ושמרו שוב.',
+    bulkUploadPosition: '{{current}} מתוך {{total}}',
+    bulkUploadSucceeded: 'הועלו {{count}} {{label}}.',
     cancelUpload: 'בטל העלאה',
     copyLinkToFile: 'העתק קישור לקובץ',
     copyURL: 'העתק כתובת URL',
@@ -658,6 +663,7 @@ export const heTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'הדבק מלוח הגזירים',
     pasteURL: 'הדבק כתובת אתר',
     previewSizes: 'גדלי תצוגה מקדימה',
+    processingAndSavingFile: 'מעבד ושומר את {{filename}}…',
     renameFile: 'שנה את שם הקובץ',
     replaceFile: 'החלף קובץ',
     resumingFile: 'ממשיך את {{filename}}',
@@ -741,6 +747,8 @@ export const heTranslations: DefaultTranslationsObject = {
     draft: 'טיוטה',
     draftHasPublishedVersion: 'טיוטה (יש גרסה שפורסמה)',
     draftSavedSuccessfully: 'טיוטה נשמרה בהצלחה.',
+    duplicateScheduledEvent:
+      'האירוע הזה כבר מתוזמן למועד זה. יש לבחור מועד אחר או למחוק את האירוע הקיים.',
     lastSavedAgo: 'נשמר לפני {{distance}}',
     modifiedOnly: 'מותאם בלבד',
     moreVersions: 'עוד גרסאות...',

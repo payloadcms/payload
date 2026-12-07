@@ -7,11 +7,13 @@ import type {
 } from 'payload'
 import type { instructionsCollectionSlug } from 'payload/shared'
 
+import type { JSONSchemaHashKeyFn } from '../../../types/jsonSchemaHashKey.js'
 import type { LexicalElementFormat } from '../../../types/nodeTypes.js'
 import type { JSONSchemaFn } from '../../typesServer.js'
 import type { RelationshipFeatureServerProps } from './index.js'
 
 import { formatSchema, versionSchema } from '../../../types/jsonSchemaHelpers.js'
+import { getCollectionFilterHashKey } from '../shared/filterEnabledRelationshipCollections.js'
 
 export type RelationshipData = {
   [TCollectionSlug in CollectionSlug]: {
@@ -128,3 +130,11 @@ export const createRelationshipNodeJSONSchema =
 
     return schema
   }
+
+export const createRelationshipNodeJSONSchemaHashKey =
+  (props: RelationshipFeatureServerProps): JSONSchemaHashKeyFn =>
+  ({ variant }) => ({
+    ...getCollectionFilterHashKey(props),
+    // Without collections, the node is the same for input and output.
+    variant: props.enabledCollectionSlugs.length ? variant : undefined,
+  })
