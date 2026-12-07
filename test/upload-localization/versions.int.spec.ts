@@ -56,6 +56,28 @@ async function temporaryStorage({ payload, slug }: { payload: Payload; slug: Col
 test.suite('Localized upload versions', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('preserves the caller locale after a Local API file restore', async ({ payload }) => {
+    const doc = await payload.create({
+      collection,
+      locale: 'fr',
+      data: {},
+      file: await imageFile({ name: 'locale', red: 33 }),
+    })
+    const {
+      docs: [version],
+    } = await payload.findVersions({ collection, where: { parent: { equals: doc.id } } })
+    const req = await createPayloadRequest({ payload, locale: 'en', fallbackLocale: false })
+    const original = { locale: req.locale, fallbackLocale: req.fallbackLocale }
+    await payload.restoreFileVersion({
+      collection,
+      id: version!.id,
+      locale: 'fr',
+      req,
+      overrideAccess: true,
+    })
+    expect({ locale: req.locale, fallbackLocale: req.fallbackLocale }).toEqual(original)
+  })
+
   test('persists custom file metadata processed by restore hooks', async ({ payload }) => {
     const collection = 'localized-restore-media'
     const doc = await payload.create({
