@@ -108,6 +108,7 @@ export async function buildVariantOutputs({
         collectionSlug: collection.slug,
         desiredFilename: imageName,
         excludeDocumentID,
+        isNameAlreadyReserved: (name) => plannedSizeBuffers.has(name),
         prefix,
         req,
         reserve: collection.upload.localized,

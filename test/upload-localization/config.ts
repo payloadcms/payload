@@ -123,6 +123,13 @@ export default buildConfigWithDefaults({
       transformers: [
         sharpTransformer({
           collections: {
+            'localized-shared-index': {
+              variants: [
+                { name: 'card', width: 32, height: 32, generateImageName: () => 'preview.png' },
+                { name: 'small', width: 16, height: 16, generateImageName: () => 'preview.png' },
+                { name: 'cardCopy', width: 32, height: 32, generateImageName: () => 'preview.png' },
+              ],
+            },
             'localized-cloud-variants': { variants: [{ name: 'card', height: 32, width: 32 }] },
             'localized-media': { variants: [{ name: 'card', height: 32, width: 32 }] },
             'localized-restore-media': { variants: [{ name: 'card', height: 32, width: 32 }] },

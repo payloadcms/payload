@@ -37,6 +37,8 @@ type Args = {
   desiredFilename: string
   /** Ignores this document's own files, for writes that store a new version in its own folder. */
   excludeDocumentID?: number | string
+  /** A variant of this same upload already holds the reservation for this name. */
+  isNameAlreadyReserved?: (filename: string) => boolean
   prefix?: string
   req: PayloadRequest
   /** Reject a conflict when an existing provider object or a rename requires this exact name. */
@@ -79,6 +81,7 @@ export async function getSafeFileName({
   collectionSlug,
   desiredFilename,
   excludeDocumentID,
+  isNameAlreadyReserved,
   prefix,
   req,
   requireExactName,
@@ -107,6 +110,7 @@ export async function getSafeFileName({
       uploadSessionID,
     })) ||
     (reserve &&
+      !isNameAlreadyReserved?.(modifiedFilename) &&
       (!(await tryReserveUploadKey({
         parts: ['file', collectionSlug, prefix ?? '', modifiedFilename],
         req,

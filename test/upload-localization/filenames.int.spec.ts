@@ -1,5 +1,5 @@
 /* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test"] }] -- Tests use the shared fixture wrapper. */
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createPayloadRequest } from 'payload'
@@ -21,6 +21,36 @@ function textFile({ content, name }: { content: string; name: string }) {
 
 test.suite('Localized filename allocation', { config: './config.ts' }, () => {
   isolateTestStorage()
+
+  test('shares one stored file between identical variants after a filename collision', async ({
+    payload,
+  }) => {
+    const collection = 'localized-shared-index'
+    const directory = payload.collections[collection].config.upload.staticDir!
+    await mkdir(directory, { recursive: true })
+    const occupied = path.join(directory, 'preview.png')
+    await writeFile(occupied, 'existing file')
+    try {
+      const doc = await payload.create({
+        collection,
+        data: { prefix: 'variants' },
+        filePath: path.resolve(import.meta.dirname, '../uploads/image.png'),
+        locale: 'fr',
+      })
+      const { card, small, cardCopy } = doc.variants!
+      expect(await readFile(path.join(directory, card!.filename!))).toEqual(
+        await readFile(path.join(directory, cardCopy!.filename!)),
+      )
+      expect(cardCopy!.filename).toBe(card!.filename)
+      expect(small!.filename).not.toBe(card!.filename)
+      expect(
+        (await readdir(directory)).filter((name) => name.startsWith('preview')).sort(),
+      ).toEqual(['preview-1.png', 'preview-2.png', 'preview.png'])
+      expect(await readFile(occupied, 'utf8')).toBe('existing file')
+    } finally {
+      await rm(occupied, { force: true })
+    }
+  })
 
   test('enforces a filename index made only of shared fields', async ({ payload }) => {
     const collection = 'localized-shared-index'
