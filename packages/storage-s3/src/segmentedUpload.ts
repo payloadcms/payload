@@ -16,12 +16,8 @@ import {
   UploadPartCommand,
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { resolveSignedURLKey } from '@payloadcms/plugin-cloud-storage/utilities'
-import {
-  assertUploadInstructionsAccess,
-  toReservedObject,
-  withPermanentStorageErrors,
-} from 'payload/internal'
+import { resolveReservedObject } from '@payloadcms/plugin-cloud-storage/utilities'
+import { assertUploadInstructionsAccess, withPermanentStorageErrors } from 'payload/internal'
 
 const MiB = 1024 * 1024
 const GiB = 1024 * MiB
@@ -79,25 +75,18 @@ export const createSegmentedUpload = ({
       const client = getStorageClient()
       const { uploadId } = providerState as S3ProviderState
 
-      try {
-        const parts = await listParts({ bucket, client, object, uploadId })
+      const parts = await listParts({ bucket, client, object, uploadId })
 
-        await client.send(
-          new CompleteMultipartUploadCommand({
-            Bucket: bucket,
-            Key: object.storageFilePath,
-            MultipartUpload: {
-              Parts: parts.map(({ ETag, PartNumber }) => ({ ETag, PartNumber })),
-            },
-            UploadId: uploadId,
-          }),
-        )
-      } catch (err) {
-        // A retry after a lost response: the multipart upload is gone but the object exists.
-        if (!isNotFound({ err })) {
-          throw err
-        }
-      }
+      await client.send(
+        new CompleteMultipartUploadCommand({
+          Bucket: bucket,
+          Key: object.storageFilePath,
+          MultipartUpload: {
+            Parts: parts.map(({ ETag, PartNumber }) => ({ ETag, PartNumber })),
+          },
+          UploadId: uploadId,
+        }),
+      )
 
       const head = await client.send(
         new HeadObjectCommand({ Bucket: bucket, Key: object.storageFilePath }),
@@ -148,16 +137,14 @@ export const createSegmentedUpload = ({
     },
 
     initiate: async ({ collectionSlug, docPrefix, filename, mimeType, req }) => {
-      const object = toReservedObject(
-        await resolveSignedURLKey({
-          collectionPrefix,
-          collectionSlug,
-          docPrefix,
-          filename,
-          req,
-          useCompositePrefixes,
-        }),
-      )
+      const object = await resolveReservedObject({
+        collectionPrefix,
+        collectionSlug,
+        docPrefix,
+        filename,
+        req,
+        useCompositePrefixes,
+      })
 
       const { UploadId } = await withPermanentStorageErrors({
         getPermanentStatus: getClientFaultStatus,
