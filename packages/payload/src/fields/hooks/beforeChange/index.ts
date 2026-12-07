@@ -16,6 +16,7 @@ export type Args<T extends JsonObject> = {
   data: T
   doc: T
   docWithLocales: JsonObject
+  draft: boolean | undefined
   /**
    * Names of the top-level fields submitted by the caller. When present, validation skips other
    * top-level fields and validates all nested fields below each submitted field.
@@ -48,6 +49,7 @@ export const beforeChange = async <T extends JsonObject>({
   data: incomingData,
   doc,
   docWithLocales,
+  draft,
   fieldsToValidate: submittedTopLevelFieldNames,
   global,
   isValidationOperation,
@@ -73,6 +75,7 @@ export const beforeChange = async <T extends JsonObject>({
     data,
     doc,
     docWithLocales,
+    draft,
     errors,
     fieldLabelPath: '',
     fields: (collection?.fields || global?.fields)!,
