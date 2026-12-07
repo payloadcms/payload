@@ -22,7 +22,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: merge-gate-${{ github.event.pull_request.number }}
+  # Runs that skip the check get their own group, so they can't cancel a run that is checking
+  group: merge-gate-${{ github.event.pull_request.number }}-${{ ((github.event.action == 'edited' && !github.event.changes.base) || github.event.pull_request.draft) && github.run_id || 'check' }}
   cancel-in-progress: true
 
 jobs:
