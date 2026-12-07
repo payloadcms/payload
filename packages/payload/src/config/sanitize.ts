@@ -40,7 +40,10 @@ import {
   stagedUploadEndpoints,
   uploadInstructionsEndpoint,
 } from '../uploads/endpoints/uploadInstructions.js'
-import { getFilenameReservationsCollection } from '../uploads/filenameReservations.js'
+import {
+  filenameReservationsSlug,
+  getFilenameReservationsCollection,
+} from '../uploads/filenameReservations.js'
 import { getUploadSessionsCollection } from '../uploads/sessions/collection.js'
 import { flattenAllFields, flattenBlock } from '../utilities/flattenAllFields.js'
 import { hasScheduledPublishEnabled } from '../utilities/getVersionsConfig.js'
@@ -645,6 +648,9 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
       ({ upload }) => typeof upload === 'object' && upload.localized,
     )
   ) {
+    if (collectionSlugs.has(filenameReservationsSlug)) {
+      throw new DuplicateCollection('slug', filenameReservationsSlug)
+    }
     configWithDefaults.collections!.push(
       sanitizeCollection(
         config as unknown as Config,

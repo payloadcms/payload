@@ -8,6 +8,21 @@ import { isolateTestStorage } from './isolateTestStorage.js'
 
 test.suite('Uploads without project localization', { config: './shared.config.ts' }, () => {
   isolateTestStorage()
+
+  test('rejects a user collection with the upload reservation slug', async () => {
+    await expect(
+      buildConfigWithDefaults({
+        suite: 'upload-localization-reserved-slug',
+        config: {
+          localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
+          collections: [
+            { slug: 'localized-media', fields: [], upload: { localized: true } },
+            { slug: 'payload-upload-reservations', fields: [] },
+          ],
+        },
+      }),
+    ).rejects.toThrow('Collection slug already in use: "payload-upload-reservations"')
+  })
   test('keeps scalar storage and restores the saved bytes', async ({ payload }) => {
     const collection = 'shared-media'
     const image = path.resolve(import.meta.dirname, '../uploads/image.png')
