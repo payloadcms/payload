@@ -41,16 +41,23 @@ type Marker = { etag: string; size: number }
 
 /** An in-memory bucket with the calls the segmented upload makes. */
 const createFakeBucket = ({ markers = {} }: { markers?: Record<number, Marker> } = {}) => {
-  const objects = new Map<string, { customMetadata?: Record<string, string>; size: number }>(
+  let nextObjectEtag = 1
+  const objects = new Map<
+    string,
+    { customMetadata?: Record<string, string>; etag: string; size: number }
+  >(
     Object.entries(markers).map(([number, { etag, size }]) => [
       markerKey(Number(number)),
-      { customMetadata: { etag, size: String(size) }, size: 0 },
+      { customMetadata: { etag, size: String(size) }, etag: `object-${nextObjectEtag++}`, size: 0 },
     ]),
   )
   const multipart = {
     abort: vi.fn(async () => undefined),
     complete: vi.fn(async (parts: { etag: string; partNumber: number }[]) => {
-      objects.set(object.storageFilePath, { size: parts.length })
+      objects.set(object.storageFilePath, {
+        etag: `object-${nextObjectEtag++}`,
+        size: parts.length,
+      })
 
       return { key: object.storageFilePath, size: parts.length }
     }),
@@ -73,13 +80,25 @@ const createFakeBucket = ({ markers = {} }: { markers?: Record<number, Marker> }
         .map(([key, { customMetadata }]) => ({ customMetadata, key })),
       truncated: false,
     })),
+    // Like R2: a failed `onlyIf.etagMatches` (also on a missing object) stores nothing and
+    // returns null.
     put: vi.fn(
       async (
         key: string,
         _value: unknown,
-        options?: { customMetadata?: Record<string, string> },
+        options?: { customMetadata?: Record<string, string>; onlyIf?: { etagMatches?: string } },
       ) => {
-        objects.set(key, { customMetadata: options?.customMetadata, size: 0 })
+        const etagMatches = options?.onlyIf?.etagMatches
+
+        if (etagMatches !== undefined && objects.get(key)?.etag !== etagMatches) {
+          return null
+        }
+
+        const etag = `object-${nextObjectEtag++}`
+
+        objects.set(key, { customMetadata: options?.customMetadata, etag, size: 0 })
+
+        return { etag, key }
       },
     ),
     resumeMultipartUpload: vi.fn(() => multipart),
@@ -163,6 +182,27 @@ describe('R2 segmented uploads', () => {
     expect(objects.get(markerKey(1))?.customMetadata).toEqual({ etag: 'etag-1', size: '5' })
   })
 
+  it('should not record a part whose markers were cleaned up while it uploaded', async () => {
+    const { bucket, multipart, objects } = createFakeBucket()
+    const signedToken = await getSignedToken({ bucket })
+
+    // A cancel aborts the upload and deletes its markers while R2 accepts this part.
+    multipart.uploadPart.mockImplementationOnce(async (partNumber: number) => {
+      await createCapability({ bucket }).abort({ object, providerState, req: createReq() })
+
+      return { etag: `etag-${partNumber}`, partNumber }
+    })
+
+    await expect(
+      uploadSessionSegment({
+        bucket,
+        req: createReq({ body: new Uint8Array(5) }),
+        signedToken,
+      }),
+    ).rejects.toThrow()
+    expect(objects.has(markerKey(1))).toBe(false)
+  })
+
   it('should refuse an expired segment URL', async () => {
     const { bucket, multipart } = createFakeBucket()
     const signedToken = await getSignedToken({ bucket })
@@ -186,7 +226,7 @@ describe('R2 segmented uploads', () => {
   it('should report recorded parts and ignore other objects', async () => {
     const { bucket, objects } = createFakeBucket({ markers: { 1: { etag: 'a', size: 5 } } })
 
-    objects.set(`${UPLOAD_STAGING_PREFIX}key/video.mp4/notes`, { size: 1 })
+    objects.set(`${UPLOAD_STAGING_PREFIX}key/video.mp4/notes`, { etag: 'notes', size: 1 })
 
     await expect(
       createCapability({ bucket }).reconcile({ object, providerState, req: createReq() }),
@@ -234,7 +274,7 @@ describe('R2 segmented uploads', () => {
       markers: { 1: { etag: 'a', size: 5 } },
     })
 
-    objects.set(object.storageFilePath, { size: 5 })
+    objects.set(object.storageFilePath, { etag: 'final', size: 5 })
     multipart.abort.mockRejectedValue(new Error('NoSuchUpload'))
 
     await createCapability({ bucket }).abort({ object, providerState, req: createReq() })
