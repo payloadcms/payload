@@ -32,11 +32,31 @@ const providerState = { contentType: 'video/mp4' }
 
 const apiError = (code: number) => Object.assign(new Error('ApiError'), { code })
 
-type StoredObject = { contentType?: string; size: number }
+type StoredObject = { contentType?: string; generation?: number; size: number }
 
-/** An in-memory bucket with the calls the segmented upload makes. */
-const createFakeBucket = ({ objects = {} }: { objects?: Record<string, StoredObject> } = {}) => {
-  const stored = new Map(Object.entries(objects))
+/**
+ * An in-memory bucket with the calls the segmented upload makes. Like GCS, every write gets a new
+ * generation, and a compose fails when a source pinned to a generation was replaced since.
+ */
+const createFakeBucket = ({
+  afterCombine,
+  objects = {},
+}: {
+  /** Runs after each compose wrote its destination, before the compose returns. */
+  afterCombine?: (name: string) => void
+  objects?: Record<string, StoredObject>
+} = {}) => {
+  let nextGeneration = 1
+  const stored = new Map(
+    Object.entries(objects).map(([name, value]) => [
+      name,
+      { ...value, generation: nextGeneration++ },
+    ]),
+  )
+  /** Writes the object again under the same name, as a new generation. */
+  const rewrite = (name: string) => {
+    stored.set(name, { ...stored.get(name)!, generation: nextGeneration++ })
+  }
   const files = new Map<string, ReturnType<typeof createFile>>()
 
   const createFile = (name: string) => ({
@@ -70,19 +90,33 @@ const createFakeBucket = ({ objects = {} }: { objects?: Record<string, StoredObj
 
   const combine = vi.fn(
     async (
-      sources: { name: string }[],
+      sources: { metadata?: Record<string, unknown>; name: string }[],
       destination: ReturnType<typeof file> | string,
       _options?: Record<string, unknown>,
     ) => {
       const destinationFile = typeof destination === 'string' ? file(destination) : destination
 
+      for (const { metadata, name } of sources) {
+        if (
+          metadata?.generation !== undefined &&
+          String(metadata.generation) !== String(stored.get(name)?.generation)
+        ) {
+          throw apiError(412)
+        }
+      }
+
+      const generation = nextGeneration++
+
       stored.set(destinationFile.name, {
         contentType: destinationFile.metadata.contentType as string | undefined,
+        generation,
         size: sources.reduce((total, { name }) => total + stored.get(name)!.size, 0),
       })
 
+      afterCombine?.(destinationFile.name)
+
       // Like the SDK: the written object's resource comes back as the second value.
-      return [destinationFile, { generation: '1' }] as const
+      return [destinationFile, { generation: String(generation) }] as const
     },
   )
 
@@ -94,12 +128,17 @@ const createFakeBucket = ({ objects = {} }: { objects?: Record<string, StoredObj
         .filter((name) => name.startsWith(prefix))
         .sort()
         .map((name) =>
-          Object.assign(file(name), { metadata: { size: String(stored.get(name)!.size) } }),
+          Object.assign(file(name), {
+            metadata: {
+              generation: String(stored.get(name)!.generation),
+              size: String(stored.get(name)!.size),
+            },
+          }),
         ),
     ]),
   }
 
-  return { bucket, stored }
+  return { bucket, rewrite, stored }
 }
 
 const createCapability = ({ bucket }: { bucket: ReturnType<typeof createFakeBucket>['bucket'] }) =>
@@ -188,7 +227,7 @@ describe('GCS segmented uploads', () => {
     expect(sources.map(({ name }) => name)).toEqual([partPath(1), partPath(2)])
     expect(destination).toMatchObject({ name: object.storageFilePath })
     expect(options).toEqual({ ifGenerationMatch: 0 })
-    expect(stored.get(object.storageFilePath)).toEqual({ contentType: 'video/mp4', size: 7 })
+    expect(stored.get(object.storageFilePath)).toMatchObject({ contentType: 'video/mp4', size: 7 })
     expect([...stored.keys()]).toEqual([object.storageFilePath])
   })
 
@@ -208,6 +247,28 @@ describe('GCS segmented uploads', () => {
       Array.from({ length: 32 }, (_, i) => partPath(i + 1)),
     )
     expect([...stored.keys()]).toEqual([object.storageFilePath])
+  })
+
+  it('should fail the final compose when an intermediate was rewritten after it was composed', async () => {
+    const { bucket, rewrite, stored } = createFakeBucket({
+      // A completion that took over the lease rewrites an intermediate this one already composed.
+      afterCombine: (name) => {
+        if (name.includes('/composed-')) {
+          rewrite(name)
+        }
+      },
+      objects: stageParts({ count: 33, size: 1 }),
+    })
+
+    await expect(
+      createCapability({ bucket }).complete({
+        object,
+        providerState,
+        req,
+        segments: Array.from({ length: 33 }, (_, i) => ({ number: i + 1, size: 1 })),
+      }),
+    ).rejects.toMatchObject({ code: 412 })
+    expect(stored.has(object.storageFilePath)).toBe(false)
   })
 
   it('should not compose a staged part that does not have its listed size', async () => {
