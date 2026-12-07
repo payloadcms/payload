@@ -18,6 +18,48 @@ const secondImage = path.resolve(import.meta.dirname, '../uploads/test-image.png
 test.suite('Localized upload file endpoints', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('serves the current public metadata after planning a stored variant', async ({
+    payload,
+    restClient,
+  }) => {
+    const doc = await payload.create({
+      collection,
+      data: { caption: 'first' },
+      filePath: image,
+      locale: 'en',
+    })
+    const config = payload.collections[collection].config
+    const originalRead = config.access.read
+    const handlers = config.upload.handlers
+    const transformers = payload.config.upload.transformers
+    try {
+      config.access.read = () => ({ id: { equals: doc.id } })
+      config.upload.handlers = [(_req, { doc }) => new Response(String(doc.caption))]
+      let updated = false
+      payload.config.upload.transformers = [
+        {
+          slug: 'observe-public-caption',
+          mimeTypes: ['image/png'],
+          canTransform: async () => {
+            if (!updated) {
+              updated = true
+              await payload.db.updateOne({ id: doc.id, collection, data: { caption: 'second' } })
+            }
+            return false
+          },
+          handleRequest: () => ({}),
+        },
+      ]
+      const response = await restClient.GET(`/${collection}/file/${doc.variants!.card!.filename!}`)
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe('second')
+    } finally {
+      config.access.read = originalRead
+      config.upload.handlers = handlers
+      payload.config.upload.transformers = transformers
+    }
+  })
+
   test('resolves the owning locale before collection access on a bare URL', async ({
     payload,
     restClient,

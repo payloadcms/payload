@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import type { Collection } from '../../collections/config/types.js'
 import type { PayloadRequest } from '../../types/index.js'
 import type { LazySourceGetter } from './createLazySourceGetter.js'
@@ -513,38 +515,48 @@ async function authorizeDocument({
     throw new Forbidden(req.t)
   }
 
-  const document =
-    !isHistorical &&
-    access.document &&
-    (collection.config.upload.localized || access.document.id !== resolvedDocument.id)
-      ? access.document
-      : resolvedDocument
-
-  const documentSnapshot = deepFreeze(deepCopyObject(document))
-  const pipeline = await planRequestPipeline({
-    collection,
-    document,
-    documentSnapshot,
-    filename,
-    isHistorical,
-    req,
-  })
+  const planForDocument = async (document: ResolvedUploadDocument) => {
+    const documentSnapshot = deepFreeze(deepCopyObject(document))
+    const pipeline = await planRequestPipeline({
+      collection,
+      document,
+      documentSnapshot,
+      filename,
+      isHistorical,
+      req,
+    })
+    return { document, documentSnapshot, pipeline }
+  }
+  const planned = await planForDocument((!isHistorical && access.document) || resolvedDocument)
   // Only the request's own parameters make it a transform. Applying the saved state is an ordinary
   // read of the saved file.
-  const isTransform = pipeline.some(({ purpose }) => purpose === 'request-override')
+  const isTransform = planned.pipeline.some(({ purpose }) => purpose === 'request-override')
 
   if (isTransform !== isTransformAccess) {
     const requiredAccess = await checkAccess({ isTransform })
 
     if (
       !requiredAccess.isAllowed ||
-      (requiredAccess.document && requiredAccess.document.id !== document.id)
+      (requiredAccess.document && requiredAccess.document.id !== planned.document.id)
     ) {
       throw new Forbidden(req.t)
     }
+    if (
+      !isHistorical &&
+      requiredAccess.document &&
+      !isDeepStrictEqual(requiredAccess.document, planned.document)
+    ) {
+      const finalPlan = await planForDocument(requiredAccess.document)
+      if (
+        finalPlan.pipeline.some(({ purpose }) => purpose === 'request-override') !== isTransform
+      ) {
+        throw new Forbidden(req.t)
+      }
+      return finalPlan
+    }
   }
 
-  return { document, documentSnapshot, pipeline }
+  return planned
 }
 
 const fileSelectionParamNames = new Set<string>(Object.values(fileSelectionParams))
