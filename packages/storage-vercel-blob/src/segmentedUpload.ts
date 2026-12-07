@@ -1,10 +1,8 @@
 import type {
-  CollectionConfig,
   ReconciledSegments,
   ReservedObject,
   SegmentedUploadCapability,
   UploadInstructionsAccess,
-  UploadSessionTransferConfig,
 } from 'payload'
 
 import { resolveSignedURLKey } from '@payloadcms/plugin-cloud-storage/utilities'
@@ -25,9 +23,8 @@ import {
   assertUploadInstructionsAccess,
   getStagedPartNumber,
   getStagedPartPath,
-  getUploadStagingPath,
+  getStagedPartsPrefix,
   mapWithConcurrency,
-  planSegments,
   toReservedObject,
   withPermanentStorageErrors,
 } from 'payload/internal'
@@ -52,20 +49,12 @@ type Args = {
   baseUrl: string
   blobAccess: 'public'
   cacheControlMaxAge: number
-  collection: CollectionConfig
   collectionPrefix: string
   token: string
   useCompositePrefixes?: boolean
 }
 
-type VercelBlobProviderState = {
-  contentType: string
-  /** The transfer settings core planned segments with, so the plan can be rebuilt later. */
-  transfer: {
-    collection?: UploadSessionTransferConfig
-    global?: UploadSessionTransferConfig
-  }
-}
+type VercelBlobProviderState = { contentType: string }
 
 /**
  * Vercel Blob uploads for durable upload sessions. The browser uploads each segment straight to
@@ -78,7 +67,6 @@ export const createSegmentedUpload = ({
   baseUrl,
   blobAccess,
   cacheControlMaxAge,
-  collection,
   collectionPrefix,
   token,
   useCompositePrefixes = false,
@@ -201,6 +189,10 @@ export const createSegmentedUpload = ({
         }),
       ),
 
+    // Once the final blob is assembled its staged parts are gone, so core reports every segment as
+    // uploaded from this instead, even when it never recorded the completion.
+    getStoredSize: ({ object }) => getSize({ pathname: object.storageFilePath, token }),
+
     initiate: async ({ collectionSlug, docPrefix, filename, mimeType, req }) => {
       const object = toReservedObject(
         await resolveSignedURLKey({
@@ -217,54 +209,25 @@ export const createSegmentedUpload = ({
       // store would otherwise only surface after the browser started sending segments.
       await withPermanentStorageErrors({
         getPermanentStatus,
-        operation: () => list({ limit: 1, prefix: getPartsPrefix({ object }), token }),
+        operation: () => list({ limit: 1, prefix: getStagedPartsPrefix({ object }), token }),
       })
-
-      const upload = typeof collection.upload === 'object' ? collection.upload : undefined
 
       return {
         object,
-        providerState: {
-          contentType: mimeType,
-          transfer: { collection: upload?.transfer, global: req.payload.config.upload?.transfer },
-        } satisfies VercelBlobProviderState,
+        providerState: { contentType: mimeType } satisfies VercelBlobProviderState,
       }
     },
 
     limits,
 
-    reconcile: async ({ object, providerState }) => {
-      const finalSize = await getSize({ pathname: object.storageFilePath, token })
-
-      // Once the final blob is assembled it holds every segment, even if core did not record the
-      // completion or some staged parts were not removed. The plan core froze is rebuilt from the
-      // settings it was made with; `complete` then removes any staged parts left over.
-      if (finalSize !== null) {
-        const { transfer } = providerState as VercelBlobProviderState
-
-        return planSegments({
-          collectionTransfer: transfer.collection,
-          globalTransfer: transfer.global,
-          limits,
-          size: finalSize,
-        }).segments.map(({ end, number, start }) => ({ number, size: end - start }))
-      }
-
-      return (await listStagedParts({ object, token })).flatMap(({ pathname, size }) => {
+    reconcile: async ({ object }) =>
+      (await listStagedParts({ object, token })).flatMap(({ pathname, size }) => {
         const number = getStagedPartNumber({ object, path: pathname })
 
         return number === null ? [] : [{ number, size }]
-      }) satisfies ReconciledSegments
-    },
+      }) satisfies ReconciledSegments,
   }
 }
-
-/**
- * Vercel Blob multipart uploads have no call that lists uploaded parts, so parts are staged as
- * separate blobs in this folder, which can be listed.
- */
-const getPartsPrefix = ({ object }: { object: ReservedObject }): string =>
-  `${getUploadStagingPath({ object })}/`
 
 /** Same resolution as `@vercel/blob`, so browser requests reach the store the SDK uses. */
 const getBlobApiUrl = (): string =>
@@ -283,7 +246,7 @@ const listStagedParts = async ({
   let cursor: string | undefined
 
   do {
-    const page = await list({ cursor, prefix: getPartsPrefix({ object }), token })
+    const page = await list({ cursor, prefix: getStagedPartsPrefix({ object }), token })
 
     blobs.push(...page.blobs)
     cursor = page.hasMore ? page.cursor : undefined

@@ -50,22 +50,13 @@ const stagingPrefix = `${UPLOAD_STAGING_PREFIX}key/video.mp4/`
 
 const req = { payload: { config: { upload: {} } } } as unknown as PayloadRequest
 
-// Planned with 5 MiB segments, while the collection config below now prefers 10 MiB.
-const providerState = {
-  contentType: 'video/mp4',
-  transfer: { collection: { preferredSegmentSize: 5 * MiB } },
-}
+const providerState = { contentType: 'video/mp4' }
 
 const createCapability = () =>
   createSegmentedUpload({
     baseUrl: 'https://store.public.blob.vercel-storage.com',
     blobAccess: 'public',
     cacheControlMaxAge: 60,
-    collection: {
-      slug: 'videos',
-      fields: [],
-      upload: { transfer: { preferredSegmentSize: 10 * MiB } },
-    },
     collectionPrefix: '',
     token: 'vercel_blob_rw_store_secret',
   })
@@ -144,32 +135,16 @@ describe('Vercel Blob segmented uploads', () => {
     expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'next' }))
   })
 
-  it('should reconcile from the final blob once staged parts were removed', async () => {
+  it('should report the final blob size once it is assembled', async () => {
     mocks.head.mockResolvedValue({ size: 11 * MiB })
 
-    const reconciled = await createCapability().reconcile({
-      object,
-      providerState,
-      req,
-    })
-
-    expect(reconciled).toEqual([
-      { number: 1, size: 5 * MiB },
-      { number: 2, size: 5 * MiB },
-      { number: 3, size: MiB },
-    ])
+    expect(await createCapability().getStoredSize?.({ object, providerState, req })).toBe(11 * MiB)
   })
 
-  it('should reconcile from the final blob even when some staged parts remain', async () => {
-    mocks.head.mockResolvedValue({ size: 11 * MiB })
-    mocks.list.mockResolvedValue({
-      blobs: [stagedBlob({ name: '00003', size: MiB })],
-      hasMore: false,
-    })
+  it('should report no stored size before the final blob exists', async () => {
+    mocks.head.mockRejectedValue(new BlobNotFoundError())
 
-    const reconciled = await createCapability().reconcile({ object, providerState, req })
-
-    expect(reconciled.map(({ number }) => number)).toEqual([1, 2, 3])
+    expect(await createCapability().getStoredSize?.({ object, providerState, req })).toBeNull()
   })
 
   it('should stop uploading parts after one fails', async () => {

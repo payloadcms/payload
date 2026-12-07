@@ -150,7 +150,6 @@ export function createVercelBlobAdapter({
             baseUrl,
             blobAccess: access,
             cacheControlMaxAge,
-            collection,
             collectionPrefix: prefix,
             token,
             useCompositePrefixes,
