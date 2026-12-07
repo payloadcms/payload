@@ -1,9 +1,14 @@
 import type { SelectType } from 'payload'
 
+import { ConfigProvider, UploadHandlersProvider, useUploadHandlers } from '@payloadcms/ui'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { createClientConfig, getLocalI18n } from 'payload'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, vi } from 'vitest'
 
+import { withBrowserFetch } from '../__helpers/int/uploadSessions.js'
 import { test } from '../__helpers/int/vitest.js'
 import { isolateTestStorage } from './isolateTestStorage.js'
 
@@ -13,6 +18,71 @@ const pdf = path.resolve(import.meta.dirname, '../uploads/test-pdf.pdf')
 
 test.suite('Localized uploads', { config: './config.ts' }, () => {
   isolateTestStorage()
+
+  test('reuses the default locale session when retrying an upload without a locale', async ({
+    payload,
+    restClient,
+  }) => {
+    const collectionSlug = 'localized-cloud-variants'
+    const config = createClientConfig({
+      config: payload.config,
+      i18n: await getLocalI18n({ config: payload.config, language: 'en' }),
+      importMap: payload.importMap,
+      user: true,
+    })
+    const { upload } = config.collections.find(({ slug }) => slug === collectionSlug)!
+    upload.transfer = { multipartThreshold: 1 }
+    upload.uploadInstructions.useInAdmin = true
+    config.serverURL = ''
+    const file = new File(['1234'], 'retry.png', { type: 'image/png' })
+    const handler =
+      Promise.withResolvers<ReturnType<typeof useUploadHandlers>['getUploadHandler']>()
+    function Consumer() {
+      handler.resolve(useUploadHandlers().getUploadHandler)
+      return null
+    }
+    renderToStaticMarkup(
+      createElement(ConfigProvider, {
+        config,
+        children: createElement(UploadHandlersProvider, { children: createElement(Consumer) }),
+      }),
+    )
+    const getHandler = await handler.promise
+    await withBrowserFetch({
+      restClient,
+      onStoragePut: () => {},
+      run: async () => {
+        const uploadFile = (locale?: string) => getHandler({ collectionSlug, locale })!({ file })
+        // The test adapter has no uploaded segments until storage completes.
+        await expect(uploadFile()).rejects.toThrow('Upload is incomplete')
+        const sessions = await payload.find({
+          collection: 'payload-upload-sessions',
+          overrideAccess: true,
+        })
+        expect(sessions.docs).toHaveLength(1)
+        expect(sessions.docs[0]!.storage).toMatchObject({ locale: 'en' })
+        await payload.update({
+          collection: 'payload-upload-sessions',
+          id: sessions.docs[0]!.id,
+          overrideAccess: true,
+          data: { storageCompletedAt: new Date().toISOString() },
+        })
+        expect((await uploadFile()).filename).toBe(file.name)
+        expect(
+          (await payload.count({ collection: 'payload-upload-sessions', overrideAccess: true }))
+            .totalDocs,
+        ).toBe(1)
+        await expect(uploadFile('fr')).rejects.toThrow()
+        const attempts = await payload.find({
+          collection: 'payload-upload-sessions',
+          overrideAccess: true,
+        })
+        expect(attempts.docs.map(({ storage }) => storage)).toEqual(
+          expect.arrayContaining([expect.objectContaining({ locale: 'fr' })]),
+        )
+      },
+    })
+  })
 
   test('resolves relationships in the locale of each GraphQL file mutation', async ({
     payload,

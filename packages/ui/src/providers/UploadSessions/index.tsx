@@ -301,7 +301,14 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
   )
 
   const start = useCallback<UploadSessionsContext['start']>(
-    ({ collectionSlug, docPrefix, file, locale, resumeSessionID, targetID }) => {
+    ({
+      collectionSlug,
+      docPrefix,
+      file,
+      locale = config.localization ? config.localization.defaultLocale : undefined,
+      resumeSessionID,
+      targetID,
+    }) => {
       const collectionConfig = getEntityConfig({ collectionSlug })
 
       // The save only sends a stored file reference when the Admin uses upload instructions;
@@ -458,6 +465,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       return true
     },
     [
+      config.localization,
       finishInBackground,
       getEntityConfig,
       getErrorMessage,

@@ -46,7 +46,7 @@ export const UploadHandlersProvider = ({ children }) => {
   const sessionIDsByFile = React.useRef(new WeakMap<File, number | string>())
   const getUploadHandler: UploadHandlersContext['getUploadHandler'] = ({
     collectionSlug,
-    locale,
+    locale = config.localization ? config.localization.defaultLocale : undefined,
   }) => {
     const collectionConfig = getEntityConfig({ collectionSlug })
     const uploadLocale = collectionConfig?.upload?.localized ? locale : undefined
