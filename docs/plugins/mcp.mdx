@@ -211,6 +211,9 @@ limit, but normal request-size and execution-time limits still apply.
 Pass `returning: true` when the agent needs the complete documents. You can also
 pass `select` with `returning: true` to limit which fields come back.
 
+`updateDocument`, `deleteDocuments`, and `updateGlobal` respect [document locks](../admin/locked-documents)
+held by other users. Pass `overrideLock: true` to take over a lock.
+
 ## Uploading files
 
 MCP can add or replace files in upload-enabled collections.
@@ -364,6 +367,46 @@ refresh token from `issueToken`, with `reuseInterval: 0`. OAuth requires a code
 to work only once, so refuse that refresh token if it was used before, even
 moments ago. Otherwise, `reuseInterval` is missing, and you can allow the leeway
 you usually do, e.g. for clients that refresh twice at once.
+
+Clients that already have a token for the user from another service, like your
+identity provider, can trade it for tokens without the user clicking Allow. Pass
+`exchangeToken` together with `issueToken`. It runs when a client sends that token
+to `/api/mcp/oauth/token` as an
+[OAuth token exchange](https://www.rfc-editor.org/rfc/rfc8693), and returns tokens
+like `issueToken` does, or `null` to refuse the token. Refresh tokens it returns
+go to your `refreshToken`:
+
+```ts
+import { createRemoteJWKSet, jwtVerify } from 'jose'
+
+// Your identity provider's keys, from your config, never from the token
+const keys = createRemoteJWKSet(new URL('https://idp.example.com/jwks.json'))
+
+mcpPlugin({
+  oauth: {
+    type: 'builtin',
+    issueToken,
+    refreshToken,
+    exchangeToken: async ({ subjectToken }) => {
+      // Checks the signature, issuer, audience, and expiry
+      const verified = await jwtVerify(subjectToken, keys, {
+        algorithms: ['RS256'],
+        audience: 'https://cms.example.com/api/mcp',
+        issuer: 'https://idp.example.com',
+      }).catch(() => null)
+      const user = verified && (await findUser(verified.payload.sub))
+      return user ? await createTokens(user) : null
+    },
+  },
+})
+```
+
+Payload doesn't check the token, so anyone with a token you accept can sign in
+as its user without being asked. Verify it as above, or for tokens that aren't
+JWTs, ask the service that issued them. Only decoding a JWT isn't enough, since
+anyone can create one.
+
+Without `exchangeToken`, the token endpoint doesn't offer token exchange.
 
 #### Use another authorization server
 
@@ -611,7 +654,11 @@ Set the URL to `http://127.0.0.1:3000/api/mcp` and add
 The plugin ships four helpers - `defineTool`, `defineCollectionTool`, `defineGlobalTool`, `definePrompt` - that give you full inference of the `input` schema in the handler's argument type. Each helper is a two-stage builder: pass the schema and metadata first, then chain `.handler(fn)`.
 
 Tool inputs and prompt arguments accept Standard Schema libraries such as Zod, or raw
-JSON Schema 2020-12.
+JSON Schema 2020-12. A custom tool can also set `output` in those same forms. The
+plugin advertises it as the MCP `outputSchema`. Return the matching value on
+`structuredContent`. When `output` is set, `overrideResponse` and
+`hooks.afterToolCall` must also return a matching `structuredContent`, otherwise
+the call fails output validation.
 
 ### Top-level tools
 
@@ -628,6 +675,10 @@ mcpPlugin({
       input: z.object({
         sides: z.number().int().min(2).max(1000).default(6),
       }),
+      output: z.object({
+        result: z.number().int(),
+        sides: z.number().int(),
+      }),
     }).handler(async ({ authorizedMCP, input, req }) => {
       const result = Math.floor(Math.random() * input.sides) + 1
 
@@ -640,6 +691,7 @@ mcpPlugin({
 
       return {
         content: [{ type: 'text', text: `You rolled a ${result}.` }],
+        structuredContent: { result, sides: input.sides },
       }
     }),
   },
@@ -931,6 +983,8 @@ mcpPlugin({
 ```
 
 For finer-grained control, you can set `overrideResponse` on an individual built-in tool override or on a custom tool. Resolution order: per-tool > collection/global > the built-in's default.
+
+`getCollectionSchema`, `getGlobalSchema`, and `getUploadInstructions` declare an MCP `outputSchema` for their `structuredContent`. An `overrideResponse` or `hooks.afterToolCall` hook that runs for them must keep `structuredContent` matching it, otherwise the call fails output validation.
 
 <Banner type="warning">
   Models receive the full document by default. Use `overrideResponse` or

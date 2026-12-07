@@ -295,6 +295,7 @@ export const frTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Vous êtes sur le point de déplacer {{count}} {{label}} à la corbeille',
     accepts: 'Accepte',
     access: 'Accès',
+    accessibilitySettings: 'Paramètres d’accessibilité',
     addBelow: 'Ajoutez ci-dessous',
     addFilter: 'Ajouter un filtre',
     adminTheme: 'Thème d’administration',
@@ -535,6 +536,7 @@ export const frTranslations: DefaultTranslationsObject = {
     selectValue: 'Sélectionnez une valeur',
     settings: 'Paramètres',
     showAllLabel: 'Afficher tous les {{label}}',
+    showHelpTooltips: 'Afficher les conseils d’utilisation',
     shownInTable: 'Affiché dans un tableau',
     showSidebar: 'Afficher la barre latérale',
     skipToContent: 'Aller au contenu',
@@ -656,6 +658,11 @@ export const frTranslations: DefaultTranslationsObject = {
     addFile: 'Ajouter un fichier',
     addFiles: 'Ajouter des fichiers',
     bulkUpload: 'Téléchargement en masse',
+    bulkUploadFailed: 'Échec du téléversement de {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} {{label}} sur {{total}} téléversés. Corrigez les autres et enregistrez à nouveau.',
+    bulkUploadPosition: '{{current}} sur {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} téléversés.',
     cancelUpload: 'Annuler le téléversement',
     copyLinkToFile: 'Copier le lien vers le fichier',
     copyURL: 'Copier l’URL',
@@ -663,6 +670,8 @@ export const frTranslations: DefaultTranslationsObject = {
     cropBottom: 'Poignée de recadrage inférieure',
     cropBottomLeft: 'Poignée de recadrage inférieure gauche',
     cropBottomRight: 'Poignée de recadrage inférieure droite',
+    cropLargerThanImage:
+      "La zone de recadrage est plus grande que l'image. La zone de recadrage mesure {{cropWidth}} × {{cropHeight}} pixels et l'image mesure {{imageWidth}} × {{imageHeight}} pixels.",
     cropLeft: 'Poignée de recadrage gauche',
     cropRight: 'Poignée de recadrage droite',
     cropToolDescription:
@@ -674,6 +683,7 @@ export const frTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Glisser-déposer un fichier',
     dragAndDropHere: 'ou glissez-déposez un fichier ici',
     editImage: 'Modifier l’image',
+    file: 'Fichier',
     fileName: 'Nom du fichier',
     fileSize: 'Taille du fichier',
     filesToUpload: 'Fichiers à télécharger',
@@ -691,6 +701,7 @@ export const frTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Coller depuis le presse-papiers',
     pasteURL: "Coller l'URL",
     previewSizes: 'Tailles d’aperçu',
+    processingAndSavingFile: 'Traitement et enregistrement de {{filename}}…',
     renameFile: 'Renommer le fichier',
     replaceFile: 'Remplacer le fichier',
     resumingFile: 'Reprise de {{filename}}',
@@ -702,6 +713,16 @@ export const frTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Définir le point focal',
     sizes: 'Tailles',
     sizesFor: 'Tailles pour {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Aucun transformateur configuré n\'applique cette clé lors du téléversement. {{owners}} génère les variantes {{mimeType}} de "{{collection}}" à la demande, et le fichier original n\'est pas stocké.',
+    transformKeyNeedsStoredOriginal_other:
+      'Aucun transformateur configuré n\'applique cette clé lors du téléversement. {{owners}} génèrent les variantes {{mimeType}} de "{{collection}}" à la demande, et le fichier original n\'est pas stocké.',
+    transformKeyNotAppliedAtRequest_one:
+      'Aucun transformateur configuré n\'applique cette clé lors du téléversement. {{owners}} génère les variantes {{mimeType}} de "{{collection}}" à la demande, mais n\'applique pas cette clé au moment de la requête.',
+    transformKeyNotAppliedAtRequest_other:
+      'Aucun transformateur configuré n\'applique cette clé lors du téléversement. {{owners}} génèrent les variantes {{mimeType}} de "{{collection}}" à la demande, mais n\'appliquent pas cette clé au moment de la requête.',
+    transformKeySkippedByCompleteStage:
+      'Le transformateur "{{completedTransformer}}" a renvoyé complete ; le transformateur "{{skippedTransformer}}", qui applique cette clé, n\'a donc pas été exécuté.',
     uploadFileMismatch: 'Le fichier sélectionné ne correspond pas au téléversement interrompu.',
     uploadingFile: 'Téléversement de {{filename}}',
     uploadingFileProgress: 'Téléversement de {{filename}} : {{percent}} %',
@@ -787,6 +808,8 @@ export const frTranslations: DefaultTranslationsObject = {
     draft: 'Brouillon',
     draftHasPublishedVersion: 'Brouillon (a une version publiée)',
     draftSavedSuccessfully: 'Brouillon enregistré avec succès.',
+    duplicateScheduledEvent:
+      'Cet événement est déjà programmé à cette heure. Choisissez une autre heure ou supprimez l’événement existant.',
     lastSavedAgo: 'Sauvegardé il y a {{distance}}',
     modifiedOnly: 'Modifié uniquement',
     moreVersions: 'Plus de versions...',
@@ -814,6 +837,7 @@ export const frTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       "Annulation infructueuse. Aucune version précédemment publiée n'a été trouvée.",
     saveDraft: 'Enregistrer le brouillon',
+    scheduleAs: 'Programmer comme',
     scheduledSuccessfully: 'Programmé avec succès.',
     schedulePublish: 'Programmer la publication',
     selectLocales: 'Sélectionnez les paramètres régionaux à afficher',

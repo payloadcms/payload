@@ -109,7 +109,7 @@ import type {
   SerializedListItemNode as GenLI,
   SerializedLinkNode as GenLink,
   SerializedListNode as GenList,
-  LexicalNodes_F0C4E4FB as GenNodeUnion,
+  LexicalNodes_AC598A10 as GenNodeUnion,
   SerializedParagraphNode as GenParagraph,
   SerializedQuoteNode as GenQuote,
   SerializedTabNode as GenTab,
@@ -2026,6 +2026,17 @@ describe('Types testing', () => {
       expect(result).type.toBe<LocalConfig['collections']['posts']>()
     })
 
+    test('SDK create should not require the collection field on auth collections', () => {
+      const _sdk = new PayloadSDK<LocalConfig>({ baseURL: '' })
+      expect(_sdk.create).type.toBeCallableWith({
+        collection: 'users',
+        data: {
+          email: 'dev@payloadcms.com',
+          password: 'test',
+        },
+      })
+    })
+
     test('SDK create data should be typed and reject invalid properties', () => {
       const _sdk = new PayloadSDK<LocalConfig>({ baseURL: '' })
       expect(_sdk.create).type.not.toBeCallableWith({
@@ -2078,6 +2089,22 @@ describe('Types testing', () => {
         select: { richText: false },
       })
       expect(result).type.toBe<Omit<Post, 'richText'>>()
+    })
+
+    test('SDK findOne returns the selected document or null', async () => {
+      const _sdk = new PayloadSDK<LocalConfig>({ baseURL: '' })
+      const result = await _sdk.findOne({
+        collection: 'posts',
+        select: { namedGroup: true, title: true },
+      })
+      expect(result).type.toBe<null | Pick<Post, 'id' | 'namedGroup' | 'title'>>()
+    })
+
+    test('SDK findOne rejects limit, page and pagination', () => {
+      const _sdk = new PayloadSDK<LocalConfig>({ baseURL: '' })
+      expect(_sdk.findOne).type.not.toBeCallableWith({ collection: 'posts', limit: 5 })
+      expect(_sdk.findOne).type.not.toBeCallableWith({ collection: 'posts', page: 2 })
+      expect(_sdk.findOne).type.not.toBeCallableWith({ collection: 'posts', pagination: true })
     })
   })
 
