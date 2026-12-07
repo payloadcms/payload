@@ -176,8 +176,8 @@ describe('Versions', () => {
         collection: draftCollectionSlug,
         data: {
           _status: 'published',
-          description: 'This is published',
           title: 'Published Document',
+          description: 'This is published',
         },
       })
 
@@ -255,7 +255,7 @@ describe('Versions', () => {
       await page.goto(`${serverURL}${docHref}/versions`)
       await expect(() => {
         expect(page.url()).toMatch(/\/versions/)
-      }).toPass({ intervals: [100], timeout: 10000 })
+      }).toPass({ timeout: 10000, intervals: [100] })
     })
 
     test('autosave relationships - should select doc after creating from relationship field', async () => {
@@ -441,8 +441,8 @@ describe('Versions', () => {
         collection: draftCollectionSlug,
         data: {
           _status: 'published',
-          description: 'description',
           title: 'title',
+          description: 'description',
         },
         overrideAccess: true,
       })
@@ -456,16 +456,16 @@ describe('Versions', () => {
         collection: draftCollectionSlug,
         data: {
           _status: 'published',
-          description: 'description',
           title: 'title',
+          description: 'description',
         },
         overrideAccess: true,
       })
 
       // Unpublish the document
       await payload.update({
-        id: publishedDoc.id,
         collection: draftCollectionSlug,
+        id: publishedDoc.id,
         data: {
           _status: 'draft',
         },
@@ -545,7 +545,7 @@ describe('Versions', () => {
       await page.goto(versionsURL)
       await expect(() => {
         expect(page.url()).toMatch(/\/versions/)
-      }).toPass({ intervals: [100], timeout: 10000 })
+      }).toPass({ timeout: 10000, intervals: [100] })
     })
 
     test('collection - should autosave', async () => {
@@ -557,8 +557,8 @@ describe('Versions', () => {
       const { id: postID } = await payload.create({
         collection: postCollectionSlug,
         data: {
-          description: 'post description',
           title: 'post title',
+          description: 'post description',
         },
       })
 
@@ -592,17 +592,17 @@ describe('Versions', () => {
       const { id: postID } = await payload.create({
         collection: postCollectionSlug,
         data: {
-          description: 'post description',
           title: 'post title',
+          description: 'post description',
         },
       })
 
       const { id: docID } = await payload.create({
         collection: autosaveCollectionSlug,
         data: {
+          title: 'autosave title',
           description: 'autosave description',
           relationship: postID,
-          title: 'autosave title',
         },
       })
 
@@ -639,7 +639,7 @@ describe('Versions', () => {
 
       test.afterEach(async () => {
         for (const id of createdDocIDs) {
-          await payload.delete({ id, collection: autosaveWithVirtualSlug })
+          await payload.delete({ collection: autosaveWithVirtualSlug, id })
         }
 
         createdDocIDs.length = 0
@@ -773,7 +773,7 @@ describe('Versions', () => {
 
       await expect(() => {
         expect(updatedDocsCount).toBe(initialDocsCount + 1)
-      }).toPass({ intervals: [100], timeout: POLL_TOPASS_TIMEOUT })
+      }).toPass({ timeout: POLL_TOPASS_TIMEOUT, intervals: [100] })
 
       await page.goto(autosaveURL.list)
       const createNewButton = page.locator('.list-header .btn:has-text("Create New")')
@@ -791,7 +791,7 @@ describe('Versions', () => {
 
       await expect(() => {
         expect(latestDocsCount).toBe(updatedDocsCount + 1)
-      }).toPass({ intervals: [100], timeout: POLL_TOPASS_TIMEOUT })
+      }).toPass({ timeout: POLL_TOPASS_TIMEOUT, intervals: [100] })
     })
 
     test('collection - should update updatedAt', async () => {
@@ -1044,8 +1044,8 @@ describe('Versions', () => {
       await expect(page.getByRole('button', { name: 'Custom Unpublish' })).toBeVisible()
 
       await payload.delete({
-        id: publishedDoc.id,
         collection: draftWithCustomUnpublishSlug,
+        id: publishedDoc.id,
       })
     })
 
@@ -1053,8 +1053,8 @@ describe('Versions', () => {
       const doc = await payload.create({
         collection: versionCollectionSlug,
         data: {
-          description: 'This collection has drafts disabled',
           title: 'No Drafts Doc',
+          description: 'This collection has drafts disabled',
         },
       })
 
@@ -1064,8 +1064,8 @@ describe('Versions', () => {
       await expect(page.locator('#action-unpublish')).not.toBeAttached()
 
       await payload.delete({
-        id: doc.id,
         collection: versionCollectionSlug,
+        id: doc.id,
       })
     })
 
@@ -1074,8 +1074,8 @@ describe('Versions', () => {
         collection: draftCollectionSlug,
         data: {
           _status: 'published',
-          description: 'description',
           title: 'unpublish version count test',
+          description: 'description',
         },
       })
 
@@ -1093,8 +1093,8 @@ describe('Versions', () => {
       await expect.poll(() => page.locator(versionsCountSelector).textContent()).toBe(countBefore)
 
       await payload.delete({
-        id: publishedDoc.id,
         collection: draftCollectionSlug,
+        id: publishedDoc.id,
       })
     })
 
@@ -1148,7 +1148,7 @@ describe('Versions', () => {
       await expect(async () => {
         newCount1 = await page.locator(versionsCountSelector).textContent()
         expect(Number(newCount1)).toBeGreaterThan(Number(initialCount))
-      }).toPass({ intervals: [100], timeout: 10000 })
+      }).toPass({ timeout: 10000, intervals: [100] })
 
       await field.fill('new description 2')
       await saveDocAndAssert(page, '#action-save-draft')
@@ -1158,7 +1158,7 @@ describe('Versions', () => {
       await expect(async () => {
         newCount2 = await page.locator(versionsCountSelector).textContent()
         expect(Number(newCount2)).toBeGreaterThan(Number(newCount1))
-      }).toPass({ intervals: [100], timeout: 10000 })
+      }).toPass({ timeout: 10000, intervals: [100] })
 
       await field.fill('new description 3')
       await saveDocAndAssert(page, '#action-save-draft')
@@ -1166,7 +1166,7 @@ describe('Versions', () => {
       await expect(async () => {
         const newCount3 = await page.locator(versionsCountSelector).textContent()
         expect(Number(newCount3)).toBeGreaterThan(Number(newCount2))
-      }).toPass({ intervals: [100], timeout: 10000 })
+      }).toPass({ timeout: 10000, intervals: [100] })
     })
 
     test('collection — respects max number of versions', async () => {
@@ -1217,12 +1217,12 @@ describe('Versions', () => {
         await page.goto(`${serverURL}${docHref}/versions`)
         await expect(() => {
           expect(page.url()).toMatch(/\/versions/)
-        }).toPass({ intervals: [100], timeout: 10000 })
+        }).toPass({ timeout: 10000, intervals: [100] })
 
         const scanResults = await runAxeScan({
-          include: ['.versions'],
           page,
           testInfo,
+          include: ['.versions'],
         })
 
         expect(scanResults.violations.length).toBe(0)
@@ -1235,12 +1235,12 @@ describe('Versions', () => {
         await page.goto(`${serverURL}${docHref}/versions`)
         await expect(() => {
           expect(page.url()).toMatch(/\/versions/)
-        }).toPass({ intervals: [100], timeout: 10000 })
+        }).toPass({ timeout: 10000, intervals: [100] })
 
         const scanResults = await checkFocusIndicators({
           page,
-          selector: '.versions',
           testInfo,
+          selector: '.versions',
         })
 
         expect(scanResults.totalFocusableElements).toBeGreaterThan(0)
@@ -1254,7 +1254,7 @@ describe('Versions', () => {
         await page.goto(`${serverURL}${docHref}/versions`)
         await expect(() => {
           expect(page.url()).toMatch(/\/versions/)
-        }).toPass({ intervals: [100], timeout: 10000 })
+        }).toPass({ timeout: 10000, intervals: [100] })
 
         const versionLink = page.locator('.cell-updatedAt a').first()
         const versionHref = await versionLink.getAttribute('href')
@@ -1263,9 +1263,9 @@ describe('Versions', () => {
         await page.locator('.view-version').waitFor()
 
         const scanResults = await runAxeScan({
-          include: ['.view-version'],
           page,
           testInfo,
+          include: ['.view-version'],
         })
 
         expect(scanResults.violations.length).toBe(0)
@@ -1278,12 +1278,12 @@ describe('Versions', () => {
         await page.goto(`${serverURL}${docHref}/versions`)
         await expect(() => {
           expect(page.url()).toMatch(/\/versions/)
-        }).toPass({ intervals: [100], timeout: 10000 })
+        }).toPass({ timeout: 10000, intervals: [100] })
 
         const scanResults = await checkFocusIndicators({
           page,
-          selector: '.versions',
           testInfo,
+          selector: '.versions',
         })
 
         expect(scanResults.totalFocusableElements).toBeGreaterThan(0)
@@ -1535,7 +1535,7 @@ describe('Versions', () => {
       await page.goto(versionsURL)
       await expect(() => {
         expect(page.url()).toMatch(/\/versions/)
-      }).toPass({ intervals: [100], timeout: 10000 })
+      }).toPass({ timeout: 10000, intervals: [100] })
     })
 
     test('global - should show "save as draft" button when showSaveDraftButton is true', async () => {
@@ -1622,7 +1622,7 @@ describe('Versions', () => {
     test('globals — should show unpublish button after publishing', async () => {
       await payload.updateGlobal({
         slug: simpleDraftGlobalSlug,
-        data: { _status: 'published', title: 'published global' },
+        data: { title: 'published global', _status: 'published' },
       })
 
       const globalURL = new AdminUrlUtil(serverURL, simpleDraftGlobalSlug)
@@ -1635,7 +1635,7 @@ describe('Versions', () => {
     test('globals — dot menu should only contain unpublish and copy to locale options', async () => {
       await payload.updateGlobal({
         slug: simpleDraftGlobalSlug,
-        data: { _status: 'published', title: 'published global' },
+        data: { title: 'published global', _status: 'published' },
       })
 
       const globalURL = new AdminUrlUtil(serverURL, simpleDraftGlobalSlug)
@@ -1653,7 +1653,7 @@ describe('Versions', () => {
     test('globals — should not increment version count when unpublishing', async () => {
       await payload.updateGlobal({
         slug: simpleDraftGlobalSlug,
-        data: { _status: 'published', title: 'unpublish version count test' },
+        data: { title: 'unpublish version count test', _status: 'published' },
       })
 
       const globalURL = new AdminUrlUtil(serverURL, simpleDraftGlobalSlug)
@@ -2148,13 +2148,13 @@ describe('Versions', () => {
 
       // Step 2: Add a block via API (simpler and more reliable than UI interaction)
       await payload.update({
-        id,
         collection: localizedCollectionSlug,
+        id,
         data: {
           blocks: [
             {
-              blockText: 'Block content for English',
               blockType: 'localizedTextBlock',
+              blockText: 'Block content for English',
             },
           ],
         },
@@ -2164,14 +2164,14 @@ describe('Versions', () => {
 
       // Step 3: Publish specific locale (English) via API
       const published = await payload.update({
-        id,
         collection: localizedCollectionSlug,
+        id,
         data: {
           _status: 'published',
           blocks: [
             {
-              blockText: 'Block content for English',
               blockType: 'localizedTextBlock',
+              blockText: 'Block content for English',
             },
           ],
           text: 'english text',
@@ -2516,8 +2516,8 @@ describe('Versions', () => {
       await payload.create({
         collection: autosaveCollectionSlug,
         data: {
-          description: 'some description',
           title: 'This is a test',
+          description: 'some description',
         },
       })
 
@@ -2615,18 +2615,20 @@ describe('Versions', () => {
     beforeEach(async () => {
       const newPost = await payload.create({
         collection: draftCollectionSlug,
+        depth: 0,
         data: {
           title: 'new post',
           description: 'new description',
         },
-        depth: 0,
       })
 
       postID = newPost.id
 
       await payload.update({
-        id: postID,
         collection: draftCollectionSlug,
+        id: postID,
+        draft: true,
+        depth: 0,
         data: {
           title: 'current draft post title',
           description: 'draft description',
@@ -2638,14 +2640,12 @@ describe('Versions', () => {
             },
           ],
         },
-        depth: 0,
-        draft: true,
       })
 
       const versions = await payload.findVersions({
         collection: draftCollectionSlug,
-        depth: 0,
         limit: 2,
+        depth: 0,
         where: {
           parent: { equals: postID },
         },
@@ -2691,11 +2691,11 @@ describe('Versions', () => {
     async function navigateToDiffVersionView(versionID?: string) {
       await _navigateToDiffVersionView({
         adminRoute,
+        serverURL,
         collectionSlug: diffCollectionSlug,
         docID: diffID,
-        page,
-        serverURL,
         versionID: versionID ?? versionDiffID,
+        page,
       })
     }
 
@@ -3078,9 +3078,9 @@ describe('Versions', () => {
 
       const draftDocs = await payload.find({
         collection: 'draft-posts',
-        depth: 0,
-        limit: 3,
         sort: 'createdAt',
+        limit: 3,
+        depth: 0,
       })
 
       await expect(
@@ -3248,9 +3248,9 @@ describe('Versions', () => {
 
       const uploadDocs = await payload.find({
         collection: 'media',
+        sort: 'createdAt',
         depth: 0,
         limit: 2,
-        sort: 'createdAt',
       })
 
       await expect(upload.locator('.html-diff__diff-old .upload-diff__info')).toHaveText(
@@ -3326,7 +3326,6 @@ describe('Versions', () => {
 
     test('diff is displayed correctly when editing 2nd block in a blocks field with 3 blocks', async () => {
       await payload.update({
-        id: diffID,
         collection: 'diff',
         data: {
           blocks: [
@@ -3341,6 +3340,7 @@ describe('Versions', () => {
             }),
           ],
         },
+        id: diffID,
       })
 
       const latestVersionDiff = (
@@ -3388,15 +3388,14 @@ describe('Versions', () => {
         },
       ]
       await payload.update({
-        id: diffID,
         collection: 'diff',
         data: {
           array: newArray,
         },
+        id: diffID,
       })
 
       await payload.update({
-        id: diffID,
         collection: 'diff',
         data: {
           array: newArray.map((arrayItem, i) => {
@@ -3409,6 +3408,7 @@ describe('Versions', () => {
             return arrayItem
           }),
         },
+        id: diffID,
       })
 
       const latestVersionDiff = (
@@ -3445,7 +3445,6 @@ describe('Versions', () => {
       })
 
       await payload.update({
-        id: diffID,
         collection: diffCollectionSlug,
         data: {
           blocks: [
@@ -3469,11 +3468,11 @@ describe('Versions', () => {
             },
           ],
         },
+        id: diffID,
       })
 
       // Swap the order of the blocks
       await payload.update({
-        id: diffID,
         collection: diffCollectionSlug,
         data: {
           blocks: [
@@ -3497,6 +3496,7 @@ describe('Versions', () => {
             },
           ],
         },
+        id: diffID,
       })
 
       const latestVersionDiff = (
@@ -3529,8 +3529,8 @@ describe('Versions', () => {
 
       // Update to create a version
       await payload.update({
-        id: doc.id,
         collection: diffCollectionSlug,
+        id: doc.id,
         data: {
           _status: 'published',
           text: '<script>alert(1)</script>',
@@ -3550,11 +3550,11 @@ describe('Versions', () => {
 
       await _navigateToDiffVersionView({
         adminRoute,
+        serverURL,
         collectionSlug: diffCollectionSlug,
         docID: doc.id,
-        page,
-        serverURL,
         versionID: versionDiff.id,
+        page,
       })
 
       const text = page.locator('[data-field-path="text"]')
@@ -3564,7 +3564,7 @@ describe('Versions', () => {
       await expect(text.locator('.html-diff__diff-new')).toHaveText('<script>alert(1)</script>')
 
       // Cleanup
-      await payload.delete({ id: doc.id, collection: diffCollectionSlug })
+      await payload.delete({ collection: diffCollectionSlug, id: doc.id })
     })
 
     test('correctly renders JSON fields containing HTML special characters', async () => {
@@ -3579,8 +3579,8 @@ describe('Versions', () => {
 
       // Update to create a version
       await payload.update({
-        id: doc.id,
         collection: diffCollectionSlug,
+        id: doc.id,
         data: {
           _status: 'published',
           json: { html: '<span onclick="alert(1)">click</span>' },
@@ -3600,11 +3600,11 @@ describe('Versions', () => {
 
       await _navigateToDiffVersionView({
         adminRoute,
+        serverURL,
         collectionSlug: diffCollectionSlug,
         docID: doc.id,
-        page,
-        serverURL,
         versionID: versionDiff.id,
+        page,
       })
 
       const json = page.locator('[data-field-path="json"]')
@@ -3616,7 +3616,7 @@ describe('Versions', () => {
       )
 
       // Cleanup
-      await payload.delete({ id: doc.id, collection: diffCollectionSlug })
+      await payload.delete({ collection: diffCollectionSlug, id: doc.id })
     })
   })
 
@@ -3629,8 +3629,8 @@ describe('Versions', () => {
       const post = await payload.create({
         collection: draftCollectionSlug,
         data: {
-          description: 'new description',
           title: 'new post',
+          description: 'new description',
         },
       })
 
@@ -3675,7 +3675,7 @@ describe('Versions', () => {
 
       await expect(() => {
         expect(createdDate).toContain('6:00:00 PM')
-      }).toPass({ intervals: [100], timeout: 10000 })
+      }).toPass({ timeout: 10000, intervals: [100] })
 
       const {
         docs: [createdJob],
