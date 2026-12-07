@@ -17,10 +17,8 @@ export interface IntTestConfig {
   databases: string[]
   /** Test files that only run on some of the databases */
   limitedFiles?: LimitedFiles[]
-  /** Number of shards to split each database test into */
-  shards: number
-  /** Shard counts for databases that need a different number than `shards` */
-  shardsByDatabase?: Record<string, number>
+  /** Shards per database, as one number for all or a function that picks it per database */
+  shards: ((args: { db: string }) => number) | number
 }
 
 interface MatrixEntry {
@@ -52,14 +50,9 @@ function generateMatrix(config: IntTestConfig): Matrix {
     }
   }
 
-  for (const database of Object.keys(config.shardsByDatabase ?? {})) {
-    if (!config.databases.includes(database)) {
-      throw new Error(`shardsByDatabase lists unknown database "${database}"`)
-    }
-  }
-
   for (const database of config.databases) {
-    const totalShards = config.shardsByDatabase?.[database] ?? config.shards
+    const totalShards =
+      typeof config.shards === 'function' ? config.shards({ db: database }) : config.shards
 
     // 0 would skip this database without an error, and a fraction breaks `vitest --shard`
     if (!Number.isInteger(totalShards) || totalShards < 1) {
