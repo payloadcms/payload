@@ -56,6 +56,39 @@ async function temporaryStorage({ payload, slug }: { payload: Payload; slug: Col
 test.suite('Localized upload versions', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('reads the selected revision once when restoring its file', async ({ payload }) => {
+    const media = await payload.create({
+      collection,
+      data: {},
+      file: await imageFile({ name: 'selected', red: 45 }),
+      locale: 'fr',
+    })
+    const {
+      docs: [revision],
+    } = await payload.findVersions({
+      collection,
+      where: { parent: { equals: media.id } },
+    })
+    const findVersions = vi.spyOn(payload.db, 'findVersions')
+    try {
+      const restored = await payload.restoreFileVersion({
+        collection,
+        id: revision!.id,
+        locale: 'fr',
+        overrideAccess: false,
+      })
+      expect(restored.mimeType).toBe('image/png')
+      const revisionReads = findVersions.mock.calls.filter(
+        ([query]) =>
+          query.collection === collection &&
+          JSON.stringify(query.where).includes('"id":{"equals":'),
+      )
+      expect(revisionReads).toHaveLength(1)
+    } finally {
+      findVersions.mockRestore()
+    }
+  })
+
   for (const api of ['Local', 'REST', 'GraphQL'] as const) {
     for (const { action, locale, addedLocale, missingLocale } of restoreCases) {
       test(`${api} restores the ${locale} snapshot with MIME validation and response selection / ${action}`, async ({

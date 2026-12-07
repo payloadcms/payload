@@ -35,6 +35,7 @@ import { killTransaction } from '../../utilities/killTransaction.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
 import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
+import { findVersionByIDOperation } from './findVersionByID.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
 import { updateDocument } from './utilities/update.js'
@@ -90,27 +91,27 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
       overrideAccess: incomingArgs.overrideAccess,
     })
     const { id, depth = 0, overrideAccess = false } = args
-    if (!overrideAccess) {
-      await req.payload.findVersionByID({
-        id: String(id),
+    let row: { parent: number | string; version: JsonObject } | undefined
+    if (overrideAccess) {
+      const { docs } = await db.findVersions<JsonObject>({
         collection: collection.slug,
-        depth: 0,
-        fallbackLocale: false,
-        locale,
-        overrideAccess: false,
+        limit: 1,
+        locale: 'all',
+        pagination: false,
         req,
+        where: { id: { equals: id } },
       })
+      row = docs[0]
+    } else {
+      await findVersionByIDOperation(
+        { id, collection: args.collection, depth: 0, overrideAccess: false, req },
+        {
+          onRawVersion: (version) => {
+            row = version
+          },
+        },
+      )
     }
-    const {
-      docs: [row],
-    } = await db.findVersions<JsonObject>({
-      collection: collection.slug,
-      limit: 1,
-      locale: 'all',
-      pagination: false,
-      req,
-      where: { id: { equals: id } },
-    })
     if (!row) {
       throw new NotFound(req.t)
     }

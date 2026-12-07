@@ -14,6 +14,7 @@ import {
   getVersionFileSelect,
 } from '../../uploads/fileVersioning/versionRead.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
+import { deepCopyObject } from '../../utilities/deepCopyObject.js'
 import { hasVersionsEnabled } from '../../utilities/getVersionsConfig.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
@@ -42,6 +43,7 @@ export type Arguments = {
 
 export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
   args: Arguments,
+  internal?: { onRawVersion: (version: TypeWithVersion<TData>) => void },
 ): Promise<TypeWithVersion<TData>> => {
   const {
     id,
@@ -93,7 +95,9 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
     }),
     versions: true,
   })
-  const dbSelect = getVersionFileSelect({ collection: collectionConfig, overrideAccess, select })
+  const dbSelect = internal
+    ? undefined
+    : getVersionFileSelect({ collection: collectionConfig, overrideAccess, select })
 
   const inheritsReadAccess = isInheritedReadVersionsAccess(collectionConfig.access.readVersions)
   const shouldPrefetchVersion = !overrideAccess && inheritsReadAccess
@@ -181,8 +185,14 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
   }
 
   if (collectionConfig.upload && !overrideAccess) {
-    await checkVersionFileAccess({ collection: args.collection, req, row: result, select })
+    await checkVersionFileAccess({
+      collection: args.collection,
+      req,
+      row: result,
+      select: internal ? undefined : select,
+    })
   }
+  internal?.onRawVersion(deepCopyObject(result))
 
   if (!result.version) {
     // Fallback if not selected
