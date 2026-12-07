@@ -2019,7 +2019,7 @@ Official storage packages now use `POST /api/upload-instructions` instead of pro
 
 #### If you use an official Payload storage adapter
 
-If you only enable `clientUploads` in your storage adapter config, no migration is needed. The Admin Panel uses the new endpoint automatically.
+If you only enable `clientUploads` in your storage adapter config, no code changes are needed. The Admin Panel uses the new endpoint automatically. Large files now use resumable upload sessions, which can need a database migration on SQL adapters (see [S3 client uploads use resumable upload sessions for large files](#s3-client-uploads-use-resumable-upload-sessions-for-large-files)).
 
 Payload now checks `upload.limits.fileSize` before returning upload instructions. This is new for Azure, GCS, R2, and Vercel Blob; S3 already checked it. Increase the limit if your direct uploads previously exceeded it.
 

@@ -31,7 +31,7 @@ const createReq = ({
   endpoints = [{ handler: endpointHandler, method: 'post', path: '/storage-r2-multi-part-upload' }],
 }: { body?: Uint8Array; endpoints?: unknown[] } = {}) =>
   ({
-    arrayBuffer: async () => (body ?? new Uint8Array()).buffer,
+    body: new Response(body ?? new Uint8Array()).body,
     headers: new Headers(),
     payload: { config: { endpoints, routes: { api: '/api' }, serverURL: '' }, secret: 'secret' },
     t: (key: string) => key,
@@ -159,7 +159,7 @@ describe('R2 segmented uploads', () => {
       signedToken,
     })
 
-    expect(multipart.uploadPart).toHaveBeenCalledWith(1, expect.any(ArrayBuffer))
+    expect(multipart.uploadPart).toHaveBeenCalledWith(1, expect.any(Uint8Array))
     expect(objects.get(markerKey(1))?.customMetadata).toEqual({ etag: 'etag-1', size: '5' })
   })
 
