@@ -13,7 +13,11 @@ import {
   uploadWithSession,
 } from '../../../packages/ui/src/utilities/uploadWithSession.js'
 /* eslint-enable payload/no-relative-monorepo-imports */
-import { createUploadSessionHelpers, withBrowserFetch } from '../../__helpers/int/uploadSessions.js'
+import {
+  createUploadSessionHelpers,
+  makeStagingCleanupDue,
+  withBrowserFetch,
+} from '../../__helpers/int/uploadSessions.js'
 import { test } from '../../__helpers/int/vitest.js'
 import { videosMissingBucketSlug, videosSlug, videosSmallSegmentsSlug } from '../shared.js'
 import { uploadSessionsBucket } from './config.js'
@@ -265,6 +269,28 @@ test.suite('@payloadcms/storage-gcs upload sessions', { config: './config.ts' },
     const download = await restClient.GET(`/${videosSlug}/file/${doc.filename}`)
 
     expect(Buffer.from(await download.arrayBuffer()).equals(replacementBytes)).toBe(true)
+  })
+
+  test('should remove a segment that lands after cleanup once the segment URLs expire', async ({
+    payload,
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+    const { requests } = await getInstructions({ restClient, session })
+
+    await uploadAllSegments({ restClient, session })
+    await complete({ data: { title: 'Late segment' }, restClient, session })
+
+    // A send that was still in flight when completion cleaned up, using its still-valid URL.
+    await putSegment({ request: requests[0]!, session })
+
+    expect(await listStagedFiles()).toHaveLength(1)
+
+    await makeStagingCleanupDue({ id: session.id, payload })
+    await restClient.GET(sessionsPath)
+
+    expect(await listStagingObjects()).toHaveLength(0)
+    expect(await listStoredFiles()).toHaveLength(1)
   })
 
   test('should remove staged segments when the session is cancelled', async ({ restClient }) => {

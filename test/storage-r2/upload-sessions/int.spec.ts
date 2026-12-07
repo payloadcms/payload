@@ -18,7 +18,11 @@ import {
   uploadWithSession,
 } from '../../../packages/ui/src/utilities/uploadWithSession.js'
 /* eslint-enable payload/no-relative-monorepo-imports */
-import { createUploadSessionHelpers, withBrowserFetch } from '../../__helpers/int/uploadSessions.js'
+import {
+  createUploadSessionHelpers,
+  makeStagingCleanupDue,
+  withBrowserFetch,
+} from '../../__helpers/int/uploadSessions.js'
 import { test } from '../../__helpers/int/vitest.js'
 import { videosSlug } from '../shared.js'
 import { r2Environment } from './config.js'
@@ -496,6 +500,29 @@ test.suite('@payloadcms/storage-r2 upload sessions', { config: './config.ts' }, 
     expect(((await response.json()) as ClientUploadSession).status).toBe('cancelled')
     expect(await listMarkerKeys()).toHaveLength(0)
     expect(await listStoredKeys()).toHaveLength(0)
+  })
+
+  test('should remove a marker left behind once the segment URLs expire', async ({
+    payload,
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+
+    await uploadAllSegments({ restClient, session })
+    await complete({ data: { title: 'Late marker' }, restClient, session })
+
+    // A pending marker from a send whose Worker stopped after completion cleaned up.
+    const { storageFilePath } = await getR2Upload({ payload, session })
+
+    await bucket.put(`${UPLOAD_STAGING_PREFIX}${storageFilePath}/00001`, '')
+
+    expect(await listMarkerKeys()).toHaveLength(1)
+
+    await makeStagingCleanupDue({ id: session.id, payload })
+    await restClient.GET(sessionsPath)
+
+    expect(await listMarkerKeys()).toHaveLength(0)
+    expect(await listStoredKeys()).toHaveLength(1)
   })
 
   test('should refuse a session denied by the adapter clientUploads access rule', async ({

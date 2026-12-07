@@ -68,6 +68,10 @@ export const createSegmentedUpload = ({
     authorize: ({ collectionSlug, req }) =>
       assertUploadInstructionsAccess({ access, collectionSlug, req }),
 
+    // A signed segment URL stays valid after cleanup, so a segment sent just before the session
+    // ended can still land. Core calls this again after the segment URLs expire.
+    cleanupStaging: ({ object }) => deleteStagedObjects({ bucket: getBucket(), object }),
+
     complete: async ({ object, providerState, req, segments }) => {
       const finalFile = getBucket().file(object.storageFilePath)
 
