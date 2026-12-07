@@ -22,6 +22,62 @@ function textFile({ content, name }: { content: string; name: string }) {
 test.suite('Localized filename allocation', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('allows a corrected nested update after validation fails without a transaction', async ({
+    payload,
+  }) => {
+    const collection = 'localized-unversioned'
+    const create = (name: string) =>
+      payload.create({ collection, data: {}, file: textFile({ name, content: name }) })
+    const outer = await create('outer.txt')
+    const inner = await create('inner.txt')
+    const { config } = payload.collections[collection]
+    const field = config.flattenedFields.find((field) => field.name === 'caption')
+    if (field?.type !== 'text') {
+      throw new Error('Missing caption')
+    }
+    let firstFailure: unknown
+    const validate = field.validate
+    const hooks = config.hooks.afterChange
+    try {
+      field.validate = (value) => (value === 'invalid' ? 'Invalid caption' : true)
+      config.hooks.afterChange = [
+        ...(hooks ?? []),
+        async ({ doc, req }) => {
+          if (doc.id === outer.id) {
+            const update = (caption: string) =>
+              payload.update({
+                collection,
+                id: inner.id,
+                data: { caption },
+                disableTransaction: true,
+                req,
+              })
+            try {
+              await update('invalid')
+            } catch (err) {
+              firstFailure = err
+            }
+            await update('corrected')
+          }
+          return doc
+        },
+      ]
+      await expect(
+        payload.update({
+          collection,
+          id: outer.id,
+          data: { caption: 'outer' },
+          disableTransaction: true,
+        }),
+      ).resolves.toMatchObject({ id: outer.id })
+      expect(firstFailure).toMatchObject({ status: 400 })
+      expect((await payload.findByID({ collection, id: inner.id })).caption).toBe('corrected')
+    } finally {
+      field.validate = validate
+      config.hooks.afterChange = hooks
+    }
+  })
+
   for (const disableTransaction of [false, true]) {
     test(`keeps concurrent cloud routes distinct with ${disableTransaction ? 'transactions disabled' : 'the database transaction defaults'}`, async ({
       payload,

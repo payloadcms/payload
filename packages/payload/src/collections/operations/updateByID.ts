@@ -85,6 +85,7 @@ export const updateByIDOperation = async <
 >(
   incomingArgs: Arguments<TSlug>,
 ): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
+  let finishDocumentAttempt: (() => void) | undefined
   let args = incomingArgs
   const hasFileOperationScope = Boolean(args.collection.config.upload)
 
@@ -259,7 +260,7 @@ export const updateByIDOperation = async <
       where: fullWhere,
     }
 
-    await reserveUploadDocument({ id, collection: collectionConfig, req })
+    finishDocumentAttempt = await reserveUploadDocument({ id, collection: collectionConfig, req })
     let docWithLocales = await getLatestCollectionVersion<
       RequiredDataFromCollectionSlug<TSlug> & TypeWithID
     >({
@@ -448,6 +449,7 @@ export const updateByIDOperation = async <
     if (hasFileOperationScope) {
       await abortFileOperationScope({ req: args.req })
     }
+    finishDocumentAttempt?.()
     throw error
   }
 }

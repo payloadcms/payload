@@ -42,16 +42,18 @@ function reservationID(parts: (number | string)[]): string {
 /** Hold a route until its write finishes. The owner token prevents a late cleanup from releasing a newer writer's claim. */
 export async function tryReserveUploadKey({
   parts,
+  pending = 'pending',
   req,
 }: {
   parts: (number | string)[]
+  pending?: 'pending' | symbol
   req: PayloadRequest
 }): Promise<boolean> {
   const reservationKey = reservationID(parts)
   const held = getUploadReservations({ req })
   if (held.has(reservationKey)) {
-    if (parts[0] === 'document' && held.get(reservationKey) === 'saved') {
-      held.set(reservationKey, 'pending')
+    if (parts[0] === 'document' && held.get(reservationKey) === 'available') {
+      held.set(reservationKey, pending)
       return true
     }
     return false
@@ -86,7 +88,7 @@ export async function tryReserveUploadKey({
     }
     return false
   }
-  held.set(reservationKey, 'pending')
+  held.set(reservationKey, pending)
   await deferFileCleanup({
     cleanup: async () => {
       await db.deleteMany({
@@ -109,12 +111,22 @@ export async function reserveUploadDocument({
   collection: SanitizedCollectionConfig
   id: number | string
   req: PayloadRequest
-}): Promise<void> {
-  if (
-    collection.upload?.localized &&
-    !(await tryReserveUploadKey({ parts: ['document', collection.slug, String(id)], req }))
-  ) {
+}): Promise<(() => void) | undefined> {
+  if (!collection.upload?.localized) {
+    return
+  }
+  const parts = ['document', collection.slug, String(id)]
+  const pending = Symbol('document reservation')
+  if (!(await tryReserveUploadKey({ parts, pending, req }))) {
     throw new UploadReservationConflict({ document: true, req })
+  }
+  const held = getUploadReservations({ req })
+  const key = reservationID(parts)
+  // Keep the database claim until the outer operation ends. Only its current writer can finish this attempt.
+  return () => {
+    if (held.get(key) === pending) {
+      held.set(key, 'available')
+    }
   }
 }
 
@@ -134,7 +146,7 @@ export function markUploadDocumentSaved({
   const key = reservationID(['document', collection.slug, String(id)])
   const held = getUploadReservations({ req })
   if (held.has(key)) {
-    held.set(key, 'saved')
+    held.set(key, 'available')
   }
 }
 
@@ -149,8 +161,9 @@ export function assertNestedUploadCanStart({
   req: PayloadRequest
 }): void {
   if (
-    getUploadReservations({ req }).get(reservationID(['document', collection.slug, String(id)])) ===
-    'pending'
+    typeof getUploadReservations({ req }).get(
+      reservationID(['document', collection.slug, String(id)]),
+    ) === 'symbol'
   ) {
     throw new UploadReservationConflict({ document: true, req })
   }

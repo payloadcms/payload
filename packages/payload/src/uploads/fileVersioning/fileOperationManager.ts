@@ -22,7 +22,7 @@ type RequestState = {
   depth: number
   isCommitted: boolean
   pending: Attempt[]
-  reservations?: Map<string, 'pending' | 'saved'>
+  reservations?: Map<string, 'available' | 'pending' | symbol>
 }
 
 type RunFileOperationPlanArgs<T> = {
@@ -56,7 +56,7 @@ export function getUploadReservations({
   req,
 }: {
   req: PayloadRequest
-}): Map<string, 'pending' | 'saved'> {
+}): Map<string, 'available' | 'pending' | symbol> {
   const state = getRequestState({ req })
   return (state.reservations ??= new Map())
 }
