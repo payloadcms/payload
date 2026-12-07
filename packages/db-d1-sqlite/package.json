@@ -115,6 +115,12 @@
     "payload": "workspace:*"
   },
   "peerDependencies": {
+    "@cloudflare/workers-types": ">=4",
     "payload": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@cloudflare/workers-types": {
+      "optional": true
+    }
   }
 }
