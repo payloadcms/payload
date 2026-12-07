@@ -56,6 +56,23 @@ async function temporaryStorage({ payload, slug }: { payload: Payload; slug: Col
 test.suite('Localized upload versions', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('returns selected file metadata from a full restore', async ({ payload }) => {
+    const doc = await payload.create({
+      collection,
+      data: {},
+      file: await imageFile({ name: 'selected-restore', red: 50 }),
+    })
+    const {
+      docs: [version],
+    } = await payload.findVersions({ collection, where: { parent: { equals: doc.id } } })
+    const restored = await payload.restoreVersion({
+      collection,
+      id: String(version!.id),
+      select: { mimeType: true },
+    })
+    expect(restored).toEqual({ id: doc.id, mimeType: 'image/png' })
+  })
+
   test('checks locale filters on the editable draft during a full draft restore', async ({
     payload,
   }) => {

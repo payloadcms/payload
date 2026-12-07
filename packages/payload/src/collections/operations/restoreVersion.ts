@@ -35,6 +35,7 @@ import {
   getExactFileDocument,
   getFileFieldNames,
   getFileLocales,
+  getFileReadSelect,
 } from '../../uploads/localizedFile.js'
 import { restoreUploadDataFromDocument } from '../../uploads/sanitizeUploadData.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
@@ -497,7 +498,7 @@ export const restoreVersionOperation = async <
         operation: 'restoreVersion',
         payload,
         req: reqWithValidationLocale,
-        select,
+        select: getFileReadSelect({ collection: collectionConfig, select }),
       })
       markUploadDocumentSaved({ id: parentDocID, collection: collectionConfig, req })
       return savedVersion
