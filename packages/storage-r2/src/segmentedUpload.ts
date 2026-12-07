@@ -14,7 +14,7 @@ import {
   assertUploadInstructionsAccess,
   getStagedPartNumber,
   getStagedPartPath,
-  getUploadStagingPath,
+  getStagedPartsPrefix,
   mapWithConcurrency,
   toReservedObject,
 } from 'payload/internal'
@@ -412,9 +412,6 @@ const readWithIdleTimeout = async ({
 const isR2Error = ({ code, err }: { code: number; err: unknown }): boolean =>
   err instanceof Error && err.message.includes(`(${code})`)
 
-const getMarkersPrefix = ({ object }: { object: ReservedObject }): string =>
-  `${getUploadStagingPath({ object })}/`
-
 /** The recorded parts of an upload by segment number. */
 const listMarkers = async ({
   bucket,
@@ -430,7 +427,7 @@ const listMarkers = async ({
     const page = (await bucket.list({
       cursor,
       include: ['customMetadata'],
-      prefix: getMarkersPrefix({ object }),
+      prefix: getStagedPartsPrefix({ object }),
     })) as {
       cursor?: string
       objects: { customMetadata?: Record<string, string>; key: string }[]
@@ -463,7 +460,7 @@ const listMarkerFolder = async ({
   let cursor: string | undefined
 
   do {
-    const page = (await bucket.list({ cursor, prefix: getMarkersPrefix({ object }) })) as {
+    const page = (await bucket.list({ cursor, prefix: getStagedPartsPrefix({ object }) })) as {
       cursor?: string
       objects: { key: string }[]
       truncated: boolean

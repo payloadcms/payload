@@ -12,7 +12,7 @@ import {
   assertUploadInstructionsAccess,
   getStagedPartNumber,
   getStagedPartPath,
-  getUploadStagingPath,
+  getStagedPartsPrefix,
   mapWithConcurrency,
   toReservedObject,
   withPermanentStorageErrors,
@@ -160,7 +160,7 @@ export const createSegmentedUpload = ({
           getBucket().getFiles({
             autoPaginate: false,
             maxResults: 1,
-            prefix: getPartsPrefix({ object }),
+            prefix: getStagedPartsPrefix({ object }),
           }),
       })
 
@@ -188,9 +188,6 @@ export const createSegmentedUpload = ({
   }
 }
 
-const getPartsPrefix = ({ object }: { object: ReservedObject }): string =>
-  `${getUploadStagingPath({ object })}/`
-
 /** Staged parts by segment number. Composed intermediates in the same folder are left out. */
 const listStagedParts = async ({
   bucket,
@@ -199,7 +196,7 @@ const listStagedParts = async ({
   bucket: Bucket
   object: ReservedObject
 }): Promise<Map<number, File>> => {
-  const [files] = await bucket.getFiles({ prefix: getPartsPrefix({ object }) })
+  const [files] = await bucket.getFiles({ prefix: getStagedPartsPrefix({ object }) })
 
   return new Map(
     files.flatMap((file) => {
@@ -218,7 +215,7 @@ const deleteStagedObjects = async ({
   bucket: Bucket
   object: ReservedObject
 }): Promise<void> => {
-  const [files] = await bucket.getFiles({ prefix: getPartsPrefix({ object }) })
+  const [files] = await bucket.getFiles({ prefix: getStagedPartsPrefix({ object }) })
 
   await mapWithConcurrency({
     concurrency: REQUEST_CONCURRENCY,
@@ -264,7 +261,7 @@ const composeParts = async ({
         // only when it has a generation precondition.
         const [composed, response] = await bucket.combine(
           group,
-          `${getPartsPrefix({ object })}composed-${attempt}-${round}-${index + 1}`,
+          `${getStagedPartsPrefix({ object })}composed-${attempt}-${round}-${index + 1}`,
           { ifGenerationMatch: 0 },
         )
 
