@@ -18,12 +18,13 @@ type Wrangler = {
   }) => Promise<{ env: Record<string, unknown> }>
 }
 
-// wrangler is the project's dependency, not Payload's
+// wrangler is the project's dependency, not Payload's. Resolved from the working directory,
+// where `getPlatformProxy()` also looks for the wrangler config, `.dev.vars` and local state.
 const wranglerPath = resolveFrom(process.cwd(), 'wrangler', true)
 
 if (!wranglerPath) {
   throw new Error(
-    'Your Payload config imports `cloudflare:workers`, which the Payload CLI provides through wrangler. Install `wrangler` in your project to run the CLI against your Worker bindings.',
+    "Your Payload config imports `cloudflare:workers`, which the Payload CLI provides through wrangler, but wrangler wasn't found from the working directory. Install `wrangler` in your project and run the CLI from the directory with your wrangler config.",
   )
 }
 
