@@ -43,15 +43,7 @@ export async function migrateSQLRowIDs({
     // transaction control and changing PRAGMA foreign_keys.
     if (statements.length) {
       if (typeof db.$client?.prepare === 'function') {
-        const dialect = new SQLiteAsyncDialect()
-        const queries = statements.map((statement) => {
-          const query = dialect.sqlToQuery(statement)
-          const prepared = db.$client.prepare(query.sql)
-
-          return query.params.length ? prepared.bind(...query.params) : prepared
-        })
-
-        await db.$client.batch(queries)
+        await db.$client.batch(prepareD1Statements({ client: db.$client, statements }))
       } else {
         await db.batch(statements.map((statement) => db.run(statement)))
       }
@@ -77,10 +69,18 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
   let sourceTables = 0
   let destinationTables = 0
 
-  for (const table of plan.tables) {
-    if (!table.conversion) {
-      continue
-    }
+  const conversionTables = plan.tables.filter((table) => table.conversion)
+  const sqliteColumns =
+    plan.dialect === 'sqlite'
+      ? await readSQLiteRows({
+          db,
+          statements: conversionTables.map(
+            (table) => sql`PRAGMA table_info(${sql.identifier(table.name)})`,
+          ),
+        })
+      : []
+
+  for (const [index, table] of conversionTables.entries()) {
     let columns: { name: string }[]
 
     if (plan.dialect === 'postgresql') {
@@ -90,9 +90,7 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
 
       columns = (Array.isArray(result) ? result : result.rows) as { name: string }[]
     } else {
-      columns = (await db.all(sql`PRAGMA table_info(${sql.identifier(table.name)})`)) as {
-        name: string
-      }[]
+      columns = sqliteColumns[index] as { name: string }[]
     }
     if (!columns.some(({ name }) => name === 'id')) {
       throw new Error(
@@ -126,9 +124,20 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
 
   await assertNoExternalReferences({ db, plan })
 
+  const sqliteObjects =
+    plan.dialect === 'sqlite'
+      ? await readSQLiteRows({
+          db,
+          statements: plan.tables.flatMap((table) => [
+            sql`SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ${table.name}`,
+            sql`PRAGMA index_list(${sql.identifier(table.name)})`,
+          ]),
+        })
+      : []
+
   // Snapshot-based rebuilds must not silently discard database objects that
   // were installed outside the Payload schema/migration snapshot.
-  for (const table of plan.tables) {
+  for (const [index, table] of plan.tables.entries()) {
     if (plan.dialect === 'postgresql') {
       const result = await db.execute(sql`
         SELECT
@@ -155,10 +164,8 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
         )
       }
     } else {
-      const triggers = await db.all(
-        sql`SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ${table.name}`,
-      )
-      const indexes = await db.all(sql`PRAGMA index_list(${sql.identifier(table.name)})`)
+      const triggers = sqliteObjects[index * 2]
+      const indexes = sqliteObjects[index * 2 + 1]
 
       if (
         triggers.length ||
@@ -188,11 +195,16 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
     )
   }
 
-  for (const table of plan.tables) {
-    if (!table.conversion) {
-      continue
-    }
-    const { newType, oldType } = table.conversion
+  const sqliteIDs =
+    plan.dialect === 'sqlite' && plan.idType !== 'number'
+      ? await readSQLiteRows({
+          db,
+          statements: conversionTables.map((table) => sql`SELECT id FROM ${tableSQL(table)}`),
+        })
+      : []
+
+  for (const [index, table] of conversionTables.entries()) {
+    const { newType, oldType } = table.conversion!
     const mapping = tableSQL({ name: table.mapping, schema: table.schema })
     const source = tableSQL(table)
 
@@ -205,7 +217,7 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
       )
     } else {
       const query = sql`SELECT id FROM ${source}`
-      const result = plan.dialect === 'postgresql' ? await db.execute(query) : await db.all(query)
+      const result = plan.dialect === 'postgresql' ? await db.execute(query) : sqliteIDs[index]
       const rows = (Array.isArray(result) ? result : result.rows) as { id: number | string }[]
 
       // Stay below D1's bind-parameter limit, including numeric custom public IDs.
@@ -335,22 +347,75 @@ async function assertNoExternalReferences({
     const foldASCII = (name: string) => name.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
     const rebuiltTables = new Set(plan.tables.map(({ name }) => foldASCII(name)))
     const tables = await db.all(sql`SELECT name FROM sqlite_master WHERE type = 'table'`)
+    const externalTables = tables.filter((table) => {
+      const name = foldASCII(table.name as string)
 
-    for (const table of tables) {
-      const name = table.name as string
+      // D1 exposes protected internal tables in sqlite_master but forbids inspecting them.
+      const isD1Internal = typeof db.$client?.prepare === 'function' && name.startsWith('_cf_')
 
-      if (rebuiltTables.has(foldASCII(name))) {
-        continue
-      }
-      const references = await db.all(sql`PRAGMA foreign_key_list(${sql.identifier(name)})`)
+      return !isD1Internal && !rebuiltTables.has(name)
+    })
+    const references = await readSQLiteRows({
+      db,
+      statements: externalTables.map(
+        (table) => sql`PRAGMA foreign_key_list(${sql.identifier(table.name as string)})`,
+      ),
+    })
 
-      for (const reference of references) {
+    for (const [index, table] of externalTables.entries()) {
+      for (const reference of references[index]) {
         const target = reference.table as string
 
         if (rebuiltTables.has(foldASCII(target))) {
-          fail({ source: name, target })
+          fail({ source: table.name as string, target })
         }
       }
     }
   }
+}
+
+async function readSQLiteRows({
+  db,
+  statements,
+}: {
+  db: MigrationDatabase
+  statements: SQL[]
+}): Promise<Record<string, unknown>[][]> {
+  if (!statements.length) {
+    return []
+  }
+  if (typeof db.$client?.prepare === 'function') {
+    // D1 counts a batch as one database call, including batches of read queries.
+    const results = (await db.$client.batch(
+      prepareD1Statements({ client: db.$client, statements }),
+    )) as {
+      results: Record<string, unknown>[]
+    }[]
+
+    return results.map(({ results }) => results)
+  }
+
+  const results = []
+
+  for (const statement of statements) {
+    results.push(await db.all(statement))
+  }
+  return results
+}
+
+function prepareD1Statements({
+  client,
+  statements,
+}: {
+  client: NonNullable<MigrationDatabase['$client']>
+  statements: SQL[]
+}) {
+  const dialect = new SQLiteAsyncDialect()
+
+  return statements.map((statement) => {
+    const query = dialect.sqlToQuery(statement)
+    const prepared = client.prepare(query.sql)
+
+    return query.params.length ? prepared.bind(...query.params) : prepared
+  })
 }
