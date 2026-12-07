@@ -93,6 +93,7 @@ export type CountDistinct = (args: {
   column?: SQLiteColumn<any>
   db: LibSQLDatabase
   joins: BuildQueryJoinAliases
+  locale?: string
   tableName: string
   where: SQL
 }) => Promise<number>

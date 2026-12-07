@@ -28,6 +28,7 @@ export const count: Count = async function count(
   const countResult = await this.countDistinct({
     db,
     joins,
+    locale,
     tableName,
     where,
   })

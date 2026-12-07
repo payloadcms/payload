@@ -73,6 +73,7 @@ export type CountDistinct = (args: {
   column?: PgColumn<any> | SQLiteColumn<any>
   db: PostgresDB | TransactionPg
   joins: BuildQueryJoinAliases
+  locale?: string
   tableName: string
   where: SQL
 }) => Promise<number>
