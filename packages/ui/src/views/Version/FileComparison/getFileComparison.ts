@@ -101,5 +101,24 @@ function isSameFile({
   const dataFrom = (versionFromData ?? {}) as Record<string, unknown>
   const dataTo = (versionToData ?? {}) as Record<string, unknown>
 
-  return storedFileFields.every((field) => dequal(dataFrom[field] ?? null, dataTo[field] ?? null))
+  return (
+    storedFileFields.every((field) => dequal(dataFrom[field] ?? null, dataTo[field] ?? null)) &&
+    dequal(getStoredOriginal({ data: dataFrom }), getStoredOriginal({ data: dataTo }))
+  )
+}
+
+/**
+ * The saved original without its URL, which includes the version ID. With request-time processing,
+ * the top-level `_objectKey` is always null and the original holds the file's identity, so a new
+ * file with the same name and size differs only here. Missing and `null` values are left out, like
+ * in `isSameFile`.
+ */
+function getStoredOriginal({ data }: { data: Record<string, unknown> }): null | object {
+  if (!data.original || typeof data.original !== 'object') {
+    return null
+  }
+
+  return Object.fromEntries(
+    Object.entries(data.original).filter(([key, value]) => key !== 'url' && value != null),
+  )
 }
