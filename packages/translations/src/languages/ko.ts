@@ -621,7 +621,7 @@ export const koTranslations: DefaultTranslationsObject = {
     revertToPublished: '게시된 상태로 되돌리기',
     revertUnsuccessful: '되돌리기 실패. 이전에 게시된 버전을 찾을 수 없습니다.',
     saveDraft: '초안 저장',
-    scheduleAs: '예약 후 상태',
+    scheduleAs: '예약 실행 후 상태',
     scheduledSuccessfully: '성공적으로 예약되었습니다.',
     schedulePublish: '발행 일정',
     selectLocales: '표시할 locale 선택',
