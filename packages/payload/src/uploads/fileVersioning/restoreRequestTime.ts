@@ -33,6 +33,7 @@ export async function runRequestTimeFileRestore<T>({
   collection,
   copiedKeys,
   current,
+  destinationPrefix,
   req,
   runStoredRestore,
   selected,
@@ -132,6 +133,7 @@ export async function runRequestTimeFileRestore<T>({
     collection,
     copiedKeys,
     current,
+    destinationPrefix,
     req,
     selected,
     write: async (copied) => {

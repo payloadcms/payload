@@ -283,6 +283,7 @@ export const createOperation = async <
           await prepareLocalizedFileCopy({
             id: duplicateFromID!,
             collection: collectionConfig,
+            destinationPrefix: typeof data?.prefix === 'string' ? data.prefix : undefined,
             doc: duplicatedFromDocWithLocales,
             fromLocale: fileLocale,
             operation: 'create',

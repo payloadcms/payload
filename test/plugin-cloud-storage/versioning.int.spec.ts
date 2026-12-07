@@ -55,6 +55,30 @@ const getStoredFiles = async ({
 }
 
 test.suite('versioned cloud storage', { config: './config.ts' }, () => {
+  test('copies every localized representation into the duplicate prefix', async ({ payload }) => {
+    const collection = 'localized-cloud'
+    const source = await payload.create({
+      collection,
+      data: { prefix: 'source' },
+      filePath: firstFile,
+      locale: 'en',
+    })
+    const copy = await payload.duplicate({
+      collection,
+      id: source.id,
+      data: { prefix: 'copies' },
+      locale: 'en',
+    })
+    const objects = getStoredCloudFiles(copy)
+    expect(objects.length).toBeGreaterThan(0)
+    for (const { key } of objects) {
+      expect(key.startsWith('copies/')).toBe(true)
+      expect(versionedCloudFiles.has(key)).toBe(true)
+    }
+    expect(
+      versionedCloudFiles.get(path.posix.join(copy.prefix!, copy._objectKey!, copy.filename!)),
+    ).toEqual(await readFile(firstFile))
+  })
   test('keeps the shared prefix while another locale owns a file', async ({ payload }) => {
     const collection = 'localized-cloud'
     const doc = await payload.create({

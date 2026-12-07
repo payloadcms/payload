@@ -26,12 +26,14 @@ import { archiveOutgoingLocalFiles, replaceStoredFileReferences } from './archiv
 import { removeUnreferencedStagedObjects, scheduleUnreferencedFileCleanup } from './cleanup.js'
 import { runFileOperationPlan, shareFileOperationScope } from './fileOperationManager.js'
 import { copyLocalFile } from './localStorage.js'
-import { getArchivedFilename } from './naming.js'
+import { getArchivedFilename, normalizeStorageKey } from './naming.js'
 import { runRequestTimeFileRestore } from './restoreRequestTime.js'
 import {
   collectStoredFiles,
   getStoredFileIdentity,
   getUploadFileEntries,
+  getUploadFileObject,
+  getUploadFileObjects,
   withLegacyCloudUploadFileData,
 } from './storedFiles.js'
 
@@ -40,6 +42,7 @@ export type FileRestoreArgs<T> = {
   /** A whole-document restore copies a key shared across locales only once. */
   copiedKeys?: Map<string, string>
   current: JsonObject
+  destinationPrefix?: string
   id: number | string
   req: PayloadRequest
   selected: JsonObject
@@ -126,6 +129,7 @@ export const runStoredFileRestore = async <T>({
   collection,
   copiedKeys,
   current,
+  destinationPrefix,
   req,
   selected,
   write,
@@ -174,6 +178,16 @@ export const runStoredFileRestore = async <T>({
     ),
   )
   const selectedForCurrent = { ...stored, variants: restoredVariants }
+  if (destinationPrefix !== undefined && collection.upload.fileOperations) {
+    // Source keys have already been collected. Give each destination its own metadata.
+    const destination = deepCopyObject(selectedForCurrent)
+    for (const { value } of getUploadFileObjects({ doc: destination })) {
+      if (typeof value.filename === 'string') {
+        value.prefix = destinationPrefix
+      }
+    }
+    Object.assign(selectedForCurrent, destination)
+  }
 
   const staticDir = collection.upload.staticDir
   const cloudOperations = collection.upload.fileOperations
@@ -223,13 +237,26 @@ export const runStoredFileRestore = async <T>({
           await getSafeFileName({
             collectionSlug: collection.slug,
             desiredFilename: filename,
-            prefix: typeof selected.prefix === 'string' ? selected.prefix : undefined,
+            prefix:
+              destinationPrefix ??
+              (typeof selected.prefix === 'string' ? selected.prefix : undefined),
             req,
             requireExactName: true,
             reserve: true,
           })
         }
-        const key = directory === '.' ? filename : `${directory}/${filename}`
+        let key = directory === '.' ? filename : `${directory}/${filename}`
+        if (cloudOperations && destinationPrefix !== undefined) {
+          const entry = getUploadFileObject({ doc: stored, role: file.roles[0]! })
+          const logicalDirectory = path.posix.dirname(String(entry!.filename))
+          key = normalizeStorageKey({
+            key: cloudOperations.resolveStorageKey({
+              _objectKey: typeof entry!._objectKey === 'string' ? entry!._objectKey : undefined,
+              filename: path.posix.join(logicalDirectory, filename),
+              prefix: destinationPrefix,
+            }),
+          })
+        }
 
         if (!cloudOperations && staticDir) {
           await copyLocalFile({ from: file.key, staticDir, to: key })

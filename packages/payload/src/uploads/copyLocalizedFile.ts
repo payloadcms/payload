@@ -31,6 +31,7 @@ type CopyArgs = {
 export async function prepareLocalizedFileCopy({
   id,
   collection,
+  destinationPrefix,
   doc,
   fromLocale,
   operation,
@@ -38,6 +39,7 @@ export async function prepareLocalizedFileCopy({
   req,
   toLocale,
 }: {
+  destinationPrefix?: string
   doc: JsonObject
   operation: 'create' | 'update'
   overrideAccess?: boolean
@@ -108,6 +110,7 @@ export async function prepareLocalizedFileCopy({
       id,
       collection,
       current: {},
+      destinationPrefix,
       req: targetReq,
       selected,
       write: (file) => Promise.resolve(completeFileData({ collection, file })),
