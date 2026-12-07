@@ -325,7 +325,7 @@ export const findByIDOperation = async <
       entityType: 'collection',
       overrideAccess,
       req,
-      select,
+      select: dbSelect,
     })
   }
 

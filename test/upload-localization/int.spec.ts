@@ -12,6 +12,24 @@ const pdf = path.resolve(import.meta.dirname, '../uploads/test-pdf.pdf')
 test.suite('Localized uploads', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('resolves file metadata when a draft replaces supplied data', async ({ payload }) => {
+    const collection = 'localized-drafts'
+    const doc = await payload.create({
+      collection,
+      data: { _status: 'published' },
+      filePath: image,
+    })
+    await payload.update({ id: doc.id, collection, data: { caption: 'draft' }, draft: true })
+    const result = await payload.findByID({
+      collection,
+      id: doc.id,
+      data: doc,
+      draft: true,
+      select: { caption: true, url: true, mimeType: true },
+    })
+    expect(result).toEqual({ id: doc.id, caption: 'draft', mimeType: 'image/png', url: doc.url })
+  })
+
   test('returns selected file metadata after deleting by ID', async ({ payload }) => {
     const doc = await payload.create({ collection, data: {}, filePath: image })
     const deleted = await payload.delete({ collection, id: doc.id, select: { mimeType: true } })
