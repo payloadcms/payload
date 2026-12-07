@@ -10,20 +10,31 @@ import { mapWithBoundedConcurrency } from './mapWithBoundedConcurrency.js'
 import { sanitizeResizeConfig } from './sanitizeResizeConfig.js'
 
 /**
+ * The size the file is shown at, after its EXIF orientation, as browsers show it.
+ *
  * Sharp throws on truncated/header-only files. Returns `undefined` instead —
  * matching core's dependency-free probe — since unreadable dimensions shouldn't fail the upload.
  */
-/** The size the file is shown at, after its EXIF orientation, as browsers show it. */
 async function tryProbe(
   file: File,
   sharpDependency: SharpDependency,
 ): Promise<ProbedImageSize | undefined> {
   try {
     const sharpFile = await createSharpFromFile({ file, sharpDependency })
-    const { autoOrient } = await sharpFile.metadata()
-    return autoOrient.width && autoOrient.height
-      ? { height: autoOrient.height, width: autoOrient.width }
-      : undefined
+    const { autoOrient, height, orientation, width } = await sharpFile.metadata()
+
+    if (autoOrient) {
+      return autoOrient.width && autoOrient.height
+        ? { height: autoOrient.height, width: autoOrient.width }
+        : undefined
+    }
+
+    // Sharp before 0.34, which the `sharp` option can supply, has no `autoOrient`. EXIF
+    // orientations 5–8 turn the image by 90° or 270°.
+    if (!width || !height) {
+      return undefined
+    }
+    return orientation && orientation >= 5 ? { height: width, width: height } : { height, width }
   } catch {
     return undefined
   }

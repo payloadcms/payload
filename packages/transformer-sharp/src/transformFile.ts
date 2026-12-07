@@ -131,8 +131,11 @@ async function transformCrop({
 }): Promise<TransformFileResult> {
   const sharpOptions: SharpOptions = fileIsAnimatedType ? { animated: true } : {}
 
-  const newWidth = Number(cropSize?.width ?? crop.width)
-  const newHeight = Number(cropSize?.height ?? crop.height)
+  // Kept inside the original. A request crop size larger than the saved crop could pass the far
+  // edge, and a document saved before sizes followed the EXIF orientation has its crop in the
+  // unturned pixels.
+  const newWidth = Math.min(Number(cropSize?.width ?? crop.width), originalDimensions.width)
+  const newHeight = Math.min(Number(cropSize?.height ?? crop.height), originalDimensions.height)
   const dimensionsChanged =
     originalDimensions.width !== newWidth || originalDimensions.height !== newHeight
 
@@ -141,9 +144,8 @@ async function transformCrop({
   if (dimensionsChanged) {
     const formattedCropData = {
       height: newHeight,
-      // A request crop size larger than the saved crop could pass the far edge.
-      left: Math.min(crop.x, originalDimensions.width - newWidth),
-      top: Math.min(crop.y, originalDimensions.height - newHeight),
+      left: Math.max(0, Math.min(crop.x, originalDimensions.width - newWidth)),
+      top: Math.max(0, Math.min(crop.y, originalDimensions.height - newHeight)),
       width: newWidth,
     }
 

@@ -412,7 +412,7 @@ Historical requests (`?version=<version-id>`) build request-time files from the 
 
 A handler that returns a signed URL or redirect with `complete` must combine saved edits and request overrides in that one response. It cannot rely on a later `request-override` handler to run. Its `canTransform` must still accept the supported query parameters in the `request-override` phase, so Payload checks transform access before the signing handler runs.
 
-Read saved edits from `doc._transforms`: `crop` uses integer pixels on the original, and `focalPoint` uses percentages from 0 to 100 on the original. Use `doc.original` for source identity and dimensions; the main entry's dimensions may already describe the crop. A handler can build its plan from this metadata and `req.searchParams` without calling either file getter. It is responsible for validating the parameters it accepts.
+Read saved edits from `doc._transforms`: `crop` uses integer pixels on the original, and `focalPoint` uses percentages from 0 to 100 on the original. Both measure the original as it is shown, after its EXIF or `irot` orientation, so apply the orientation before you crop. Use `doc.original` for source identity and dimensions; the main entry's dimensions may already describe the crop. A handler can build its plan from this metadata and `req.searchParams` without calling either file getter. It is responsible for validating the parameters it accepts.
 
 Changing a saved crop or focal point makes the next request see the updated state. If the image service caches results, include the source identity and applied transforms in its cache key or signed URL.
 

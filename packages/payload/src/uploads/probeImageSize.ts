@@ -18,8 +18,8 @@ import type { ProbedImageSize } from './types.js'
  * unpatched denial-of-service vulnerabilities (CVE-2025-71330, CVE-2025-71319).
  *
  * Returns the size the image is shown at. `image-dimensions` returns the stored pixel size, so
- * the orientation is read here (EXIF in JPEG and TIFF, `irot` in HEIF and AVIF) and width and
- * height are swapped for an image turned by 90° or 270°.
+ * the orientation is read here (EXIF in JPEG, TIFF, PNG and WebP, `irot` in HEIF and AVIF) and
+ * width and height are swapped for an image turned by 90° or 270°, as Sharp's `autoOrient` does.
  *
  * Two edge cases changed behavior compared to the previous hand-rolled parser:
  * - JPEG files using arithmetic coding or hierarchical encoding (SOF markers
@@ -48,8 +48,9 @@ export function probeImageSize(data: Buffer): ProbedImageSize {
 
 /**
  * Bytes read from the start of the file. Comfortably covers every signature
- * `detectLegacyType` checks, and the orientation in JPEG, TIFF, HEIF and AVIF
- * headers, which come before the image data.
+ * `detectLegacyType` checks, and the orientation in JPEG, TIFF, PNG, HEIF and
+ * AVIF headers, which come before the image data. WebP keeps its orientation
+ * after the image data, so it is read separately.
  */
 const HEADER_SNIFF_LENGTH = 256 * 1024
 
@@ -60,7 +61,7 @@ const HEADER_SNIFF_LENGTH = 256 * 1024
  * large file's data is never pulled into memory. BMP, ICO/CUR, SVG, TIFF and
  * JPEG XL are detected from a small header sniff and, only then, read in
  * full for `probeImageSize` to parse. The orientation is read from the same
- * header sniff.
+ * header sniff, except a WebP's, which is read from its `EXIF` chunk.
  *
  * @throws if the file is not a recognized/parseable image format
  */
@@ -76,7 +77,11 @@ export async function probeImageSizeFromPath(tempFilePath: string): Promise<Prob
   )
 
   if (modernDimensions) {
-    return isQuarterTurned(headerSniff)
+    const quarterTurned = isWebP(headerSniff)
+      ? isQuarterTurnOrientation(await readWebPFileOrientation(tempFilePath))
+      : isQuarterTurned(headerSniff)
+
+    return quarterTurned
       ? { height: modernDimensions.width, width: modernDimensions.height }
       : { height: modernDimensions.height, width: modernDimensions.width }
   }
@@ -375,8 +380,8 @@ function findAllBoxes(
 
 /**
  * Whether the image is shown turned by 90° or 270°, which swaps its shown width and height.
- * Reads EXIF orientation 5–8 in JPEG and TIFF, and an `irot` of 90° or 270° on the primary
- * item in HEIF and AVIF. `false` when no orientation is found in `data`.
+ * Reads EXIF orientation 5–8 in JPEG, TIFF, PNG and WebP, and an `irot` of 90° or 270° on the
+ * primary item in HEIF and AVIF. `false` when no orientation is found in `data`.
  */
 function isQuarterTurned(data: Buffer): boolean {
   if (data[0] === 0xff && data[1] === 0xd8) {
@@ -384,6 +389,12 @@ function isQuarterTurned(data: Buffer): boolean {
   }
   if (detectLegacyType(data) === 'tiff') {
     return isQuarterTurnOrientation(readTIFFOrientation(data))
+  }
+  if (isPNG(data)) {
+    return isQuarterTurnOrientation(readPNGOrientation(data))
+  }
+  if (isWebP(data)) {
+    return isQuarterTurnOrientation(readWebPOrientation(data))
   }
   if (data.length >= 12 && data.toString('ascii', 4, 8) === 'ftyp') {
     const rotation = readHEIFRotation(data)
@@ -428,6 +439,102 @@ function readJPEGOrientation(data: Buffer): number | undefined {
   }
 
   return undefined
+}
+
+const isPNG = (data: Buffer): boolean =>
+  data.length >= 8 && data.readUInt32BE(0) === 0x89504e47 && data.readUInt32BE(4) === 0x0d0a1a0a
+
+/**
+ * The EXIF orientation in a PNG's `eXIf` chunk. Only chunks before the image data are read,
+ * which is where Sharp writes it.
+ */
+function readPNGOrientation(data: Buffer): number | undefined {
+  let offset = 8
+
+  for (let i = 0; i < 1000 && offset + 8 <= data.length; i++) {
+    const length = data.readUInt32BE(offset)
+    const type = data.toString('latin1', offset + 4, offset + 8)
+
+    if (type === 'IDAT' || type === 'IEND') {
+      return undefined
+    }
+    if (type === 'eXIf') {
+      return readExifOrientation(data.subarray(offset + 8, offset + 8 + length))
+    }
+
+    // Length, type, data and CRC
+    offset += 12 + length
+  }
+
+  return undefined
+}
+
+const isWebP = (data: Buffer): boolean =>
+  data.length >= 12 &&
+  data.toString('latin1', 0, 4) === 'RIFF' &&
+  data.toString('latin1', 8, 12) === 'WEBP'
+
+/** The EXIF orientation in a WebP's `EXIF` chunk, which comes after the image data. */
+function readWebPOrientation(data: Buffer): number | undefined {
+  let offset = 12
+
+  for (let i = 0; i < 1000 && offset + 8 <= data.length; i++) {
+    const size = data.readUInt32LE(offset + 4)
+
+    if (data.toString('latin1', offset, offset + 4) === 'EXIF') {
+      return readExifOrientation(data.subarray(offset + 8, offset + 8 + size))
+    }
+
+    // A chunk is padded to an even size
+    offset += 8 + size + (size % 2)
+  }
+
+  return undefined
+}
+
+/**
+ * Bytes read from a WebP file's `EXIF` chunk. The orientation is in the first IFD, near the
+ * start of the chunk.
+ */
+const WEBP_EXIF_READ_LENGTH = 64 * 1024
+
+/**
+ * `readWebPOrientation` for a file on disk. The `EXIF` chunk comes after the image data, past
+ * the header sniff, so only the chunk headers and the start of the `EXIF` chunk are read.
+ */
+async function readWebPFileOrientation(tempFilePath: string): Promise<number | undefined> {
+  const handle = await fs.open(tempFilePath, 'r')
+
+  try {
+    const header = Buffer.alloc(8)
+    let offset = 12
+
+    for (let i = 0; i < 1000; i++) {
+      const { bytesRead } = await handle.read(header, 0, 8, offset)
+      if (bytesRead < 8) {
+        return undefined
+      }
+
+      const size = header.readUInt32LE(4)
+
+      if (header.toString('latin1', 0, 4) === 'EXIF') {
+        const exif = Buffer.alloc(Math.min(size, WEBP_EXIF_READ_LENGTH))
+        const { bytesRead: exifBytesRead } = await handle.read(exif, 0, exif.length, offset + 8)
+        return readExifOrientation(exif.subarray(0, exifBytesRead))
+      }
+
+      offset += 8 + size + (size % 2)
+    }
+
+    return undefined
+  } finally {
+    await handle.close()
+  }
+}
+
+/** The EXIF orientation in an Exif block, with or without the `Exif\0\0` header before it. */
+function readExifOrientation(exif: Buffer): number | undefined {
+  return readTIFFOrientation(exif.toString('latin1', 0, 6) === 'Exif\0\0' ? exif.subarray(6) : exif)
 }
 
 /** The orientation tag (0x0112) in the first IFD of a TIFF structure, as in a TIFF file or Exif block. */
