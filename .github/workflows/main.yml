@@ -352,7 +352,7 @@ jobs:
           echo "matrix=$matrix" >> $GITHUB_OUTPUT
 
   # Doesn't wait for `build`: int tests run from source, since package exports point at `src`.
-  # The one suite that needs built packages runs in `tests-create-payload-app`.
+  # Files marked `needsBuild` in int.config.ts run in `tests-int-needs-build` instead.
   tests-int:
     permissions:
       actions: read
@@ -364,7 +364,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJson(needs.int-matrix.outputs.matrix) }}
+      matrix: ${{ fromJson(needs.int-matrix.outputs.matrix).int }}
 
     env:
       AWS_ENDPOINT_URL: http://127.0.0.1:4566
@@ -398,16 +398,26 @@ jobs:
         # `matrix.exclude` skips files limited to other databases by `limitedFiles` in int.config.ts
         run: pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} ${{ matrix.exclude }}
 
-  # Scaffolds Next.js and TanStack Start apps and installs the packed Payload packages into them.
-  # Packing needs `build` output, which `tests-int` doesn't wait for, so it runs here instead.
-  tests-create-payload-app:
+  # Runs the int test files marked `needsBuild` in int.config.ts, which need `build` output.
+  tests-int-needs-build:
     permissions:
       actions: read
       contents: read
     runs-on: ubuntu-26.04
-    needs: [changes, build, probe-next-canary]
+    needs: [changes, build, int-matrix, probe-next-canary]
     if: needs.changes.outputs.needs_tests == 'true'
-    timeout-minutes: 30
+    name: int-${{ matrix.database }} (needs build)
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.int-matrix.outputs.matrix).needsBuild }}
+
+    env:
+      AWS_ENDPOINT_URL: http://127.0.0.1:4566
+      AWS_ACCESS_KEY_ID: localstack
+      AWS_SECRET_ACCESS_KEY: localstack
+      AWS_REGION: us-east-1
+
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
@@ -416,17 +426,29 @@ jobs:
         with:
           restore-build: true
 
-      - name: create-payload-app Tests
+      - name: Configure Redis
+        run: |
+          echo "REDIS_URL=redis://127.0.0.1:6379" >> $GITHUB_ENV
+
+      - name: Start services
+        id: db
+        uses: ./.github/actions/start-services
+        with:
+          database: ${{ matrix.database }}
+
+      - name: Integration Tests
         env:
           NODE_OPTIONS: ${{ env.NODE_HEAP_HIGH }}
-          # The int setup checks that the database is reachable. SQLite is a file, so no service is needed.
-          PAYLOAD_DATABASE: sqlite
+          PAYLOAD_DATABASE: ${{ matrix.database }}
+          POSTGRES_URL: ${{ steps.db.outputs.POSTGRES_URL }}
+          MONGODB_URL: ${{ steps.db.outputs.MONGODB_URL }}
+          MONGODB_ATLAS_URL: ${{ steps.db.outputs.MONGODB_ATLAS_URL }}
         run: |
           if [ "${{ needs.probe-next-canary.outputs.healthy }}" = "false" ]; then
             echo "::warning::Next.js canary publish is incomplete on npm (next@${{ needs.probe-next-canary.outputs.next_version }}); skipping Canary tests for this run."
-            pnpm test:int test/create-payload-app -t '^(?!.*Canary).*$'
+            pnpm test:int ${{ matrix.files }} -t '^(?!.*Canary).*$'
           else
-            pnpm test:int test/create-payload-app
+            pnpm test:int ${{ matrix.files }}
           fi
 
   # Generate the E2E test matrix from TypeScript config
@@ -1094,7 +1116,7 @@ jobs:
         build-and-test-templates,
         tests-unit,
         tests-int,
-        tests-create-payload-app,
+        tests-int-needs-build,
         e2e-prep,
         tests-e2e,
         tests-a11y,

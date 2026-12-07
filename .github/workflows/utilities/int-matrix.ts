@@ -10,6 +10,11 @@ export interface LimitedFiles {
   databases: string[]
   /** Glob passed to `vitest --exclude` on every other database */
   glob: string
+  /**
+   * Runs these files in `tests-int-needs-build`, which waits for `build`, instead of in
+   * `tests-int`, which doesn't. The glob has to be a whole directory, like `test/foo/**`.
+   */
+  needsBuild?: boolean
 }
 
 export interface IntTestConfig {
@@ -29,15 +34,28 @@ interface MatrixEntry {
   'total-shards': number
 }
 
-interface Matrix {
-  include: MatrixEntry[]
+interface NeedsBuildMatrixEntry {
+  database: string
+  /** `vitest` path filters for the files this database runs after `build` */
+  files: string
 }
 
-function generateMatrix(config: IntTestConfig): Matrix {
-  const include: MatrixEntry[] = []
+interface Matrix<Entry> {
+  include: Entry[]
+}
+
+/** Matrices for the `tests-int` and `tests-int-needs-build` jobs */
+interface IntMatrices {
+  int: Matrix<MatrixEntry>
+  needsBuild: Matrix<NeedsBuildMatrixEntry>
+}
+
+function generateMatrices(config: IntTestConfig): IntMatrices {
+  const int: MatrixEntry[] = []
+  const needsBuild: NeedsBuildMatrixEntry[] = []
   const limitedFiles = config.limitedFiles ?? []
 
-  for (const { databases, glob } of limitedFiles) {
+  for (const { databases, glob, needsBuild: entryNeedsBuild } of limitedFiles) {
     // The workflow pastes the glob into a shell command inside single quotes
     if (glob.includes("'")) {
       throw new Error(`Glob "${glob}" can't contain a single quote`)
@@ -47,6 +65,15 @@ function generateMatrix(config: IntTestConfig): Matrix {
       if (!config.databases.includes(database)) {
         throw new Error(`"${glob}" lists unknown database "${database}"`)
       }
+    }
+
+    // Vitest filters files by path, not by glob
+    if (entryNeedsBuild && !glob.endsWith('/**')) {
+      throw new Error(`"${glob}" needs a build, so it has to be a whole directory ending in /**`)
+    }
+
+    if (entryNeedsBuild && databases.length === 0) {
+      throw new Error(`"${glob}" needs a build but lists no database to run on`)
     }
   }
 
@@ -59,31 +86,41 @@ function generateMatrix(config: IntTestConfig): Matrix {
     }
 
     const exclude = limitedFiles
-      .filter(({ databases }) => !databases.includes(database))
+      .filter(({ databases, needsBuild }) => needsBuild || !databases.includes(database))
       // Quoted so the shell passes the glob to vitest instead of expanding it
       .map(({ glob }) => `--exclude='${glob}'`)
       .join(' ')
 
     for (let shard = 1; shard <= totalShards; shard++) {
-      include.push({
+      int.push({
         database,
         exclude,
         shard,
         'total-shards': totalShards,
       })
     }
+
+    const files = limitedFiles
+      .filter(({ databases, needsBuild }) => needsBuild && databases.includes(database))
+      // `test/foo/**` becomes `test/foo/`, which matches the same files as a path filter
+      .map(({ glob }) => `'${glob.slice(0, -'**'.length)}'`)
+      .join(' ')
+
+    if (files) {
+      needsBuild.push({ database, files })
+    }
   }
 
-  return { include }
+  return { int: { include: int }, needsBuild: { include: needsBuild } }
 }
 
 /**
  * Creates and outputs the integration test matrix configuration for GitHub Actions.
- * Prints the matrix JSON to stdout for consumption by the CI workflow.
+ * Prints the matrices as JSON to stdout for consumption by the CI workflow.
  *
  * @param config - Database list, shard counts and files limited to some databases
  */
 export function createIntConfig(config: IntTestConfig): void {
-  const matrix = generateMatrix(config)
-  console.log(JSON.stringify(matrix))
+  const matrices = generateMatrices(config)
+  console.log(JSON.stringify(matrices))
 }

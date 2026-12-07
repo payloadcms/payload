@@ -19,9 +19,9 @@ createIntConfig({
     'd1',
   ],
   limitedFiles: [
-    // Needs `pnpm build:all` output, which int jobs don't wait for. The `tests-create-payload-app`
-    // job runs it once after `build`.
-    { glob: 'test/create-payload-app/**', databases: [] },
+    // Doesn't use the database, so it only needs to run on one. It packs the packages, which needs
+    // `pnpm build:all` output.
+    { glob: 'test/create-payload-app/**', databases: ['sqlite'], needsBuild: true },
     // Spawns a CLI process per test, which takes about 3 minutes per database. Its
     // database-specific tests split by adapter family (`db: 'mongo'` and `db: 'drizzle'`),
     // so one database per family covers them.
