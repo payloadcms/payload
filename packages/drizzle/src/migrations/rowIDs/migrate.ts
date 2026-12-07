@@ -1,17 +1,17 @@
 import type { SQL } from 'drizzle-orm'
 
 import { sql } from 'drizzle-orm'
-import { SQLiteAsyncDialect } from 'drizzle-orm/sqlite-core'
 import { v4 as uuidv4, v7 as uuidv7 } from 'uuid'
 
+import type { D1BatchClient } from '../../sqlite/prepareD1Statements.js'
+import type { SQLiteRowsDatabase } from '../../sqlite/readSQLiteRows.js'
 import type { RowIDMigrationPlan } from './types.js'
 
-type MigrationDatabase = {
-  $client?: {
-    batch: (queries: unknown[]) => Promise<unknown>
-    prepare: (query: string) => { bind: (...params: unknown[]) => unknown }
-  }
-  all: (query: SQL) => Promise<Record<string, unknown>[]>
+import { prepareD1Statements } from '../../sqlite/prepareD1Statements.js'
+import { readSQLiteRows } from '../../sqlite/readSQLiteRows.js'
+
+type MigrationDatabase = SQLiteRowsDatabase & {
+  $client?: D1BatchClient
   batch?: (queries: unknown[]) => Promise<unknown>
   execute: (query: SQL) => Promise<{ rows: Record<string, unknown>[] } | Record<string, unknown>[]>
   run: (query: SQL) => unknown
@@ -372,50 +372,4 @@ async function assertNoExternalReferences({
       }
     }
   }
-}
-
-async function readSQLiteRows({
-  db,
-  statements,
-}: {
-  db: MigrationDatabase
-  statements: SQL[]
-}): Promise<Record<string, unknown>[][]> {
-  if (!statements.length) {
-    return []
-  }
-  if (typeof db.$client?.prepare === 'function') {
-    // D1 counts a batch as one database call, including batches of read queries.
-    const results = (await db.$client.batch(
-      prepareD1Statements({ client: db.$client, statements }),
-    )) as {
-      results: Record<string, unknown>[]
-    }[]
-
-    return results.map(({ results }) => results)
-  }
-
-  const results = []
-
-  for (const statement of statements) {
-    results.push(await db.all(statement))
-  }
-  return results
-}
-
-function prepareD1Statements({
-  client,
-  statements,
-}: {
-  client: NonNullable<MigrationDatabase['$client']>
-  statements: SQL[]
-}) {
-  const dialect = new SQLiteAsyncDialect()
-
-  return statements.map((statement) => {
-    const query = dialect.sqlToQuery(statement)
-    const prepared = client.prepare(query.sql)
-
-    return query.params.length ? prepared.bind(...query.params) : prepared
-  })
 }
