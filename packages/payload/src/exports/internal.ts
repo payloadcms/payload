@@ -40,6 +40,7 @@ export { uploadSessionsCollectionSlug } from '../uploads/sessions/slug.js'
 export {
   getStagedPartNumber,
   getStagedPartPath,
+  getStagedPartsPrefix,
   getUploadStagingPath,
   mapWithConcurrency,
   toReservedObject,
