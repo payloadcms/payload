@@ -29,9 +29,9 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
   slug: '@payloadcms/plugin-seo',
   plugin: ({ config, options: pluginConfig }) => {
     const getSEOFields = ({
-      hasGenerateFrontendPath,
+      hasGenerateFrontendURL,
     }: {
-      hasGenerateFrontendPath: boolean
+      hasGenerateFrontendURL: boolean
     }): GroupField[] => {
       const defaultFields: Field[] = [
         OverviewField({}),
@@ -50,7 +50,7 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
             ]
           : []),
         PreviewField({
-          hasGenerateFn: typeof pluginConfig?.generateURL === 'function' || hasGenerateFrontendPath,
+          hasGenerateFn: typeof pluginConfig?.generateURL === 'function' || hasGenerateFrontendURL,
         }),
       ]
 
@@ -201,7 +201,7 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
 
           if (isEnabled) {
             const seoFields = getSEOFields({
-              hasGenerateFrontendPath: typeof collection.generateFrontendPath === 'function',
+              hasGenerateFrontendURL: typeof collection.generateFrontendURL === 'function',
             })
 
             if (pluginConfig?.tabbedUI) {
@@ -354,15 +354,15 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
                 req,
               } satisfies Parameters<GenerateURL>[0])
             } else if (collectionConfig || globalConfig) {
-              const frontendPath = await req.payload.generateFrontendPath({
-                ...(collectionConfig
-                  ? { collection: collectionConfig.slug }
-                  : { global: globalConfig!.slug }),
-                doc: data.doc,
-                req,
-              })
-
-              result = frontendPath === null ? '' : `${req.payload.config.serverURL}${frontendPath}`
+              result =
+                (await req.payload.generateFrontendURL({
+                  ...(collectionConfig
+                    ? { collection: collectionConfig.slug }
+                    : { global: globalConfig!.slug }),
+                  absolute: true,
+                  doc: data.doc,
+                  req,
+                })) ?? ''
             }
 
             return new Response(JSON.stringify({ result }), { status: 200 })
@@ -406,7 +406,7 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
 
           if (isEnabled) {
             const seoFields = getSEOFields({
-              hasGenerateFrontendPath: typeof global.generateFrontendPath === 'function',
+              hasGenerateFrontendURL: typeof global.generateFrontendURL === 'function',
             })
 
             if (pluginConfig?.tabbedUI) {

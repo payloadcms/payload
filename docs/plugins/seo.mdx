@@ -194,11 +194,11 @@ For a full list of arguments, see the [`generateTitle`](#generatetitle) function
 
 ##### `generateURL`
 
-The search preview shows the URL of your page. By default, it's your `serverURL` plus the path returned by the [`generateFrontendPath`](../configuration/collections#frontend-path) of the collection or global, so you usually don't need this option.
+The search preview shows the URL of your page. By default, it's the URL returned by the [`generateFrontendURL`](../configuration/collections#frontend-url) of the collection or global, with paths resolved against your `serverURL`, so you usually don't need this option.
 
 <Banner type="warning">
   `generateURL` is deprecated and will be removed in v5. Use
-  `generateFrontendPath` on your collections and globals instead.
+  `generateFrontendURL` on your collections and globals instead.
 </Banner>
 
 If you pass it, it overrides the default:
