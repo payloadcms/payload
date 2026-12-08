@@ -13,9 +13,11 @@ export { createCLI } from '../cli/index.js'
 export { getCommandInput } from '../cli/runtime/getCommandInput.js'
 export { createSchemaBuildContext } from '../database/createSchemaBuildContext.js'
 export type { SchemaBuildContext } from '../database/createSchemaBuildContext.js'
+export { getNestedRelationshipReadConstraint } from '../database/nestedRelationshipReadConstraint.js'
 export { getLLMInstructions } from '../llm-instructions/getInstructions.js'
 export { assertClientUploadAccess } from '../uploads/assertClientUploadAccess.js'
 export { assertClientUploadAllowed } from '../uploads/assertClientUploadAllowed.js'
+export { assertUploadInstructionsAccess } from '../uploads/assertUploadInstructionsAccess.js'
 export {
   createClientUploadReceipt,
   resignClientUploadReceipt,
@@ -27,35 +29,31 @@ export { getFileFromUploadInstructions } from '../uploads/getFileFromUploadInstr
 export { isXmlMimeType } from '../uploads/getFileTypeIdentity.js'
 export { getRangeRequestInfo } from '../uploads/getRangeRequestInfo.js'
 export { getSafeFileName, incrementName } from '../uploads/getSafeFilename.js'
+export { getVariantOwners } from '../uploads/getVariantOwners.js'
 export { isOriginalFileRequest } from '../uploads/isOriginalFileRequest.js'
 export { isRequestTimeFile } from '../uploads/isRequestTimeFile.js'
 export { parseRangeHeader } from '../uploads/parseRangeHeader.js'
 export { externalURLInputSchema, resolveURLUploadInput } from '../uploads/resolveURLUploadInput.js'
 export type { ExternalURLInput } from '../uploads/resolveURLUploadInput.js'
-export {
-  cancelUploadSession,
-  completeUploadSession,
-  completeUploadSessionStorage,
-  createUploadSession,
-  getUploadSession,
-  getUploadSessionInstructions,
-  listUploadSessions,
-  sweepUploadSessions,
-} from '../uploads/sessions/operations.js'
-export { planSegments, shouldUseSegmentedUpload } from '../uploads/sessions/planSegments.js'
+export { planSegments } from '../uploads/sessions/planSegments.js'
 export { uploadSessionsCollectionSlug } from '../uploads/sessions/slug.js'
 export {
+  getStagedPartNumber,
+  getStagedPartPath,
+  getStagedPartsPrefix,
+  getUploadStagingPath,
+  mapWithConcurrency,
+  toReservedObject,
+  UPLOAD_STAGING_PREFIX,
+  withPermanentStorageErrors,
+} from '../uploads/sessions/storageHelpers.js'
+export { createFileSource } from '../uploads/transformers/createFileSource.js'
+export {
+  getFileSourceFile,
   getUploadFilePath,
-  getUploadTransformerInternal,
   setUploadFilePath,
-  uploadTransformerInternal,
-} from '../uploads/transformers/uploadTransformerBridge.js'
-export type {
-  TransformerWithInternalBridge,
-  UploadTransformation,
-  UploadTransformerInternal,
-  UploadTransformTask,
-} from '../uploads/transformers/uploadTransformerBridge.js'
+} from '../uploads/transformers/uploadFilePath.js'
+export { canBuildAtRequest } from '../uploads/transformState/planUpload.js'
 export { uploadContentSecurityPolicy } from '../uploads/uploadContentSecurityPolicy.js'
 export {
   batchProcessing,

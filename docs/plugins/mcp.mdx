@@ -26,7 +26,7 @@ This plugin adds [Model Context Protocol](https://modelcontextprotocol.io/docs/g
 - Stable discovery and CRUD tools for configured collections and globals (`getConfigInfo`, `getCollectionSchema`, `findDocuments`, `createDocuments`, `updateDocument`, `deleteDocuments`, `getUploadInstructions`, `getGlobalSchema`, `findGlobal`, `updateGlobal`) - filtered by Payload access and configurable with simple keys like `tools: { delete: false }`
 - Auth-enabled collections expose opt-in `login`, `auth`, `forgotPassword`, `resetPassword`, `unlock`, `verify` tools
 - Define your own `tools`, `prompts`, and `resources` with full TypeScript inference via `defineTool` / `defineCollectionTool` / `defineGlobalTool` / `definePrompt`
-- Gate tools, prompts, and resources with code-level `access` callbacks while Payload access control still protects the underlying documents
+- Gate tools, prompts, and resources with code-level `access` callbacks while Payload access control still protects the underlying documents, and limit which users can use MCP at all with a top-level `access`
 - Observe or transform every completed tool response with `hooks.afterToolCall`
 - Custom auth strategies via `overrideGetAuthorizedMCP`
 
@@ -155,6 +155,7 @@ authenticated user, provide an override object with `access: () => true`.
 
 | Option                                 | Type              | Description                                                                                                                                                         |
 | -------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `access`                               | `function`        | Decide which users can use MCP at all. See [Limiting who can use MCP](#limiting-who-can-use-mcp).                                                                   |
 | `collections`                          | `object`          | Map keyed by collection slug. See [Per-collection options](#per-collection-options).                                                                                |
 | `globals`                              | `object`          | Map keyed by global slug. See [Per-global options](#per-global-options).                                                                                            |
 | `tools`                                | `object`          | Cross-cutting custom tools, keyed by tool name. Values are `Tool` objects (use [`defineTool`](#defining-custom-tools-prompts-and-resources)).                       |
@@ -209,6 +210,9 @@ limit, but normal request-size and execution-time limits still apply.
 `createDocuments` and `updateDocument` return affected document IDs by default.
 Pass `returning: true` when the agent needs the complete documents. You can also
 pass `select` with `returning: true` to limit which fields come back.
+
+`updateDocument`, `deleteDocuments`, and `updateGlobal` respect [document locks](../admin/locked-documents)
+held by other users. Pass `overrideLock: true` to take over a lock.
 
 ## Uploading files
 
@@ -265,12 +269,33 @@ If no authorization is sent, MCP asks the client to [sign in with OAuth](#oauth)
 4. Use that key as `Authorization: users API-Key <key>`. Replace `users` with
    that auth collection's slug.
 
+### Limiting who can use MCP
+
+Use `access` to decide which users can use MCP at all, for example only the
+users of an `admins` collection:
+
+```ts
+mcpPlugin({
+  access: ({ req }) => req.user?.collection === 'admins',
+})
+```
+
+It runs on every MCP request once the user is authenticated, before the
+`access` callbacks of tools, prompts, and resources, and receives the same `req`
+and `permissions`. A [custom auth](#custom-auth) resolver replaces it. When it returns `false`, MCP requests get a `403`. With
+[OAuth](#oauth), signed-out users get the sign-in challenge before it runs, and
+Payload's sign-in page tells users it denies that their account can't use MCP
+clients, instead of asking them to allow the client.
+
+`access` only applies to MCP. Users can still call Payload's REST and GraphQL
+APIs, so it doesn't replace access control on your collections and globals.
+
 ### `overrideAccess`
 
 By default, MCP runs access control. Set `overrideAccess` explicitly when you
 want MCP to behave like a Payload local API call with `overrideAccess: true`.
-When true, MCP skips item access callbacks, built-in permission checks, and
-Payload access control inside built-in handlers.
+When true, MCP skips the plugin's `access`, item access callbacks, built-in
+permission checks, and Payload access control inside built-in handlers.
 
 For HTTP in development, add `overrideAccess=true` or `overrideAccess=false` to
 the MCP URL:
@@ -342,6 +367,46 @@ refresh token from `issueToken`, with `reuseInterval: 0`. OAuth requires a code
 to work only once, so refuse that refresh token if it was used before, even
 moments ago. Otherwise, `reuseInterval` is missing, and you can allow the leeway
 you usually do, e.g. for clients that refresh twice at once.
+
+Clients that already have a token for the user from another service, like your
+identity provider, can trade it for tokens without the user clicking Allow. Pass
+`exchangeToken` together with `issueToken`. It runs when a client sends that token
+to `/api/mcp/oauth/token` as an
+[OAuth token exchange](https://www.rfc-editor.org/rfc/rfc8693), and returns tokens
+like `issueToken` does, or `null` to refuse the token. Refresh tokens it returns
+go to your `refreshToken`:
+
+```ts
+import { createRemoteJWKSet, jwtVerify } from 'jose'
+
+// Your identity provider's keys, from your config, never from the token
+const keys = createRemoteJWKSet(new URL('https://idp.example.com/jwks.json'))
+
+mcpPlugin({
+  oauth: {
+    type: 'builtin',
+    issueToken,
+    refreshToken,
+    exchangeToken: async ({ subjectToken }) => {
+      // Checks the signature, issuer, audience, and expiry
+      const verified = await jwtVerify(subjectToken, keys, {
+        algorithms: ['RS256'],
+        audience: 'https://cms.example.com/api/mcp',
+        issuer: 'https://idp.example.com',
+      }).catch(() => null)
+      const user = verified && (await findUser(verified.payload.sub))
+      return user ? await createTokens(user) : null
+    },
+  },
+})
+```
+
+Payload doesn't check the token, so anyone with a token you accept can sign in
+as its user without being asked. Verify it as above, or for tokens that aren't
+JWTs, ask the service that issued them. Only decoding a JWT isn't enough, since
+anyone can create one.
+
+Without `exchangeToken`, the token endpoint doesn't offer token exchange.
 
 #### Use another authorization server
 
@@ -491,6 +556,9 @@ This example allows every configured MCP item for any resolved user. Filter
 `pluginConfig.items` before returning when different users should see different
 items.
 
+Your resolver also replaces the plugin's [`access`](#limiting-who-can-use-mcp)
+on MCP requests. To keep it, call `pluginConfig.access` yourself.
+
 The handler receives:
 
 - `req` - the incoming `PayloadRequest`
@@ -586,7 +654,11 @@ Set the URL to `http://127.0.0.1:3000/api/mcp` and add
 The plugin ships four helpers - `defineTool`, `defineCollectionTool`, `defineGlobalTool`, `definePrompt` - that give you full inference of the `input` schema in the handler's argument type. Each helper is a two-stage builder: pass the schema and metadata first, then chain `.handler(fn)`.
 
 Tool inputs and prompt arguments accept Standard Schema libraries such as Zod, or raw
-JSON Schema 2020-12.
+JSON Schema 2020-12. A custom tool can also set `output` in those same forms. The
+plugin advertises it as the MCP `outputSchema`. Return the matching value on
+`structuredContent`. When `output` is set, `overrideResponse` and
+`hooks.afterToolCall` must also return a matching `structuredContent`, otherwise
+the call fails output validation.
 
 ### Top-level tools
 
@@ -603,6 +675,10 @@ mcpPlugin({
       input: z.object({
         sides: z.number().int().min(2).max(1000).default(6),
       }),
+      output: z.object({
+        result: z.number().int(),
+        sides: z.number().int(),
+      }),
     }).handler(async ({ authorizedMCP, input, req }) => {
       const result = Math.floor(Math.random() * input.sides) + 1
 
@@ -615,6 +691,7 @@ mcpPlugin({
 
       return {
         content: [{ type: 'text', text: `You rolled a ${result}.` }],
+        structuredContent: { result, sides: input.sides },
       }
     }),
   },
@@ -906,6 +983,8 @@ mcpPlugin({
 ```
 
 For finer-grained control, you can set `overrideResponse` on an individual built-in tool override or on a custom tool. Resolution order: per-tool > collection/global > the built-in's default.
+
+`getCollectionSchema`, `getGlobalSchema`, and `getUploadInstructions` declare an MCP `outputSchema` for their `structuredContent`. An `overrideResponse` or `hooks.afterToolCall` hook that runs for them must keep `structuredContent` matching it, otherwise the call fails output validation.
 
 <Banner type="warning">
   Models receive the full document by default. Use `overrideResponse` or

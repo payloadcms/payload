@@ -28,14 +28,9 @@ export type HierarchyConfig = {
     components?: {
       /**
        * Custom icon component for hierarchy items.
-       * - 24x24 size icon.
+       * The sidebar tree passes `sizeVariant: 'small'` and `size: 16`.
        */
       Icon?: PayloadComponent
-      /**
-       * Small icon component for compact hierarchy contexts:
-       * - 16x16 size icon.
-       */
-      SmallIcon?: PayloadComponent
     }
     /**
      * Whether to inject a sidebar tab for this hierarchy collection
@@ -75,13 +70,6 @@ export type HierarchyConfig = {
       }
     | boolean
   /**
-   * Configure a join field to query all children (nested hierarchy items and related documents)
-   * If not set, no join field is created.
-   * You can pass additional JoinField options (admin, defaultLimit, defaultSort, etc.)
-   * that will be merged with the auto-generated config.
-   */
-  joinField?: HierarchyJoinFieldConfig
-  /**
    * Name of the field that references the parent document
    * Will automatically create this field if it does not exist
    * @default '_h_${collectionSlug}' (e.g., '_h_folders' for a collection with slug 'folders')
@@ -120,7 +108,6 @@ export type SanitizedHierarchyConfig = {
   admin: {
     components: {
       Icon: PayloadComponent
-      SmallIcon: PayloadComponent
     }
     injectSidebarTab: boolean
     treeLimit: number
@@ -132,10 +119,6 @@ export type SanitizedHierarchyConfig = {
         fieldName: string
       }
     | false
-  /**
-   * Join field configuration, or undefined if not enabled
-   */
-  joinField?: HierarchyJoinFieldConfig
   parentFieldName: string
   /**
    * Auto-populated during validation - maps collection slug to field info

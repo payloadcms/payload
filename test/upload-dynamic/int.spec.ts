@@ -13,7 +13,13 @@ import { renameFileOperation } from '../../packages/payload/src/collections/oper
 import { test } from '../__helpers/int/vitest.js'
 import { versionedCloudFiles } from '../plugin-cloud-storage/versionedCloudStorage.js'
 import { sourceReadCalls } from './collections/DynamicMedia.js'
-import { dynamicMediaDir, dynamicMediaSlug, publicCloudMediaSlug } from './shared.js'
+import {
+  dynamicMediaDir,
+  dynamicMediaSlug,
+  publicCloudMediaSlug,
+  restrictedDynamicMediaDir,
+  restrictedDynamicMediaSlug,
+} from './shared.js'
 import { requestCropCalls, signedImagePlans } from './transformers.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -29,6 +35,7 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
     // The cloud collection keeps its files in this shared in-memory store.
     versionedCloudFiles.clear()
     await rm(dynamicMediaDir, { force: true, recursive: true })
+    await rm(restrictedDynamicMediaDir, { force: true, recursive: true })
   })
 
   const createImage = async ({
@@ -40,7 +47,10 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
     prefix,
   }: {
     _transforms?: null | Record<string, unknown>
-    collection?: typeof dynamicMediaSlug | typeof publicCloudMediaSlug
+    collection?:
+      | typeof dynamicMediaSlug
+      | typeof publicCloudMediaSlug
+      | typeof restrictedDynamicMediaSlug
     context?: RequestContext
     name?: string
     payload: Payload
@@ -83,6 +93,28 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
       width: 800,
     })
     expect(created.original).toMatchObject({ height: 1600, mimeType: 'image/png', width: 1600 })
+  })
+
+  test('should save a request-time variant when the collection restricts MIME types', async ({
+    payload,
+  }) => {
+    const created = await createImage({ collection: restrictedDynamicMediaSlug, payload })
+
+    expect(created.variants?.card).toMatchObject({ _stored: false, mimeType: null })
+  })
+
+  test('should reject an upload outside the MIME types the collection allows', async ({
+    payload,
+  }) => {
+    const bytes = Buffer.from('not an image')
+
+    await expect(
+      payload.create({
+        collection: restrictedDynamicMediaSlug,
+        data: {},
+        file: { name: 'note.txt', data: bytes, mimetype: 'text/plain', size: bytes.length },
+      }),
+    ).rejects.toThrow('The following field is invalid: file')
   })
 
   test('should apply the saved crop on the plain URL and serve the original with ?original=true', async ({
@@ -385,21 +417,21 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
     )
   })
 
-  test('should write a size entry with no stored file when an upload bridge is planned but does not run', async ({
+  test('should write a size entry with no stored file when an upload stage is planned but does not run', async ({
     payload,
   }) => {
-    const created = await createImage({ context: { isUploadBridgeEnabled: true }, payload })
+    const created = await createImage({ context: { isUploadStageEnabled: true }, payload })
 
     expect(await readStoredFlag({ id: created.id, payload })).toBe(false)
     expect(created.variants?.card).toMatchObject({ _stored: false, filename: 'photo-card.png' })
   })
 
-  test('should write a size entry with no stored file when an upload bridge that does not own the size runs', async ({
+  test('should write a size entry with no stored file when an upload stage that does not own the size runs', async ({
     payload,
   }) => {
     const created = await createImage({
       _transforms: null,
-      context: { isUploadBridgeEnabled: true },
+      context: { isUploadStageEnabled: true },
       payload,
     })
 

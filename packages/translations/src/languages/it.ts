@@ -289,6 +289,7 @@ export const itTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Stai per spostare {{count}} {{label}} nel cestino',
     accepts: 'Accetta',
     access: 'Accesso',
+    accessibilitySettings: 'Impostazioni di accessibilità',
     addBelow: 'Aggiungi sotto',
     addFilter: 'Aggiungi Filtro',
     adminTheme: 'Tema Admin',
@@ -530,6 +531,7 @@ export const itTranslations: DefaultTranslationsObject = {
     selectValue: 'Seleziona un valore',
     settings: 'Impostazioni',
     showAllLabel: 'Mostra tutti {{label}}',
+    showHelpTooltips: 'Mostra i consigli di utilizzo',
     shownInTable: 'Visualizzato in tabella',
     showSidebar: 'Mostra barra laterale',
     skipToContent: 'Vai al contenuto',
@@ -649,12 +651,20 @@ export const itTranslations: DefaultTranslationsObject = {
     addFile: 'Aggiungi file',
     addFiles: 'Aggiungi File',
     bulkUpload: 'Caricamento in Blocco',
+    bulkUploadFailed: 'Impossibile caricare {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Caricati {{count}} di {{total}} {{label}}. Correggi gli altri e salva di nuovo.',
+    bulkUploadPosition: '{{current}} di {{total}}',
+    bulkUploadSucceeded: 'Caricati {{count}} {{label}}.',
+    cancelUpload: 'Annulla caricamento',
     copyLinkToFile: 'Copia link al file',
     copyURL: 'Copia URL',
     crop: 'Raccolto',
     cropBottom: 'Maniglia di ritaglio inferiore',
     cropBottomLeft: 'Maniglia di ritaglio inferiore sinistra',
     cropBottomRight: 'Maniglia di ritaglio inferiore destra',
+    cropLargerThanImage:
+      "L'area di ritaglio è più grande dell'immagine. L'area di ritaglio misura {{cropWidth}} × {{cropHeight}} pixel e l'immagine misura {{imageWidth}} × {{imageHeight}} pixel.",
     cropLeft: 'Maniglia di ritaglio sinistra',
     cropRight: 'Maniglia di ritaglio destra',
     cropToolDescription:
@@ -666,10 +676,12 @@ export const itTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Trascina e rilascia un file',
     dragAndDropHere: 'oppure trascina e rilascia un file qui',
     editImage: 'Modifica immagine',
+    file: 'File',
     fileName: 'Nome File',
     fileSize: 'Dimensione File',
     filesToUpload: 'File da caricare',
     fileToUpload: 'File da caricare',
+    finishSaving: 'Completa il salvataggio',
     focalPoint: 'Punto Focale',
     focalPointDescription:
       "Trascina il punto focale direttamente sull'anteprima o regola i valori sottostanti.",
@@ -682,14 +694,40 @@ export const itTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Incolla dagli appunti',
     pasteURL: 'Incolla URL',
     previewSizes: 'Anteprime Dimensioni',
+    processingAndSavingFile: 'Elaborazione e salvataggio di {{filename}}…',
     renameFile: 'Rinomina file',
     replaceFile: 'Sostituisci file',
+    resumingFile: 'Ripresa di {{filename}}',
+    savingInBackground:
+      'Il caricamento terminerà in background e il documento verrà salvato in quel momento.',
     selectCollectionToBrowse: 'Seleziona una Collezione da Sfogliare',
     selectFile: 'Seleziona un file',
     setCropArea: 'Imposta area di ritaglio',
     setFocalPoint: 'Imposta punto focale',
     sizes: 'Formati',
     sizesFor: 'Dimensioni per {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} genera le varianti {{mimeType}} di "{{collection}}" su richiesta, e il file originale non viene archiviato.',
+    transformKeyNeedsStoredOriginal_other:
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} generano le varianti {{mimeType}} di "{{collection}}" su richiesta, e il file originale non viene archiviato.',
+    transformKeyNotAppliedAtRequest_one:
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} genera le varianti {{mimeType}} di "{{collection}}" su richiesta, ma non applica questa chiave al momento della richiesta.',
+    transformKeyNotAppliedAtRequest_other:
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} generano le varianti {{mimeType}} di "{{collection}}" su richiesta, ma non applicano questa chiave al momento della richiesta.',
+    transformKeySkippedByCompleteStage:
+      'Il trasformatore "{{completedTransformer}}" ha restituito complete, quindi il trasformatore "{{skippedTransformer}}", che applica questa chiave, non è stato eseguito.',
+    uploadFileMismatch: 'Il file selezionato non corrisponde al caricamento interrotto.',
+    uploadingFile: 'Caricamento di {{filename}}',
+    uploadingFileProgress: 'Caricamento di {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning: 'Un caricamento è ancora in corso. Uscire ora lo interromperà.',
+    uploadInterrupted: 'Il caricamento di {{filename}} è stato interrotto.',
+    uploadInterruptedWillSave:
+      'Il caricamento di {{filename}} è stato interrotto. Il documento verrà salvato al termine.',
+    uploadReadyToFinishSaving:
+      '{{filename}} è stato caricato. Apri il modulo per completare il salvataggio.',
+    uploadSavedInBackground: 'Il caricamento è terminato e il documento è stato salvato.',
+    uploadStorageRejectedSegments:
+      'Lo storage non ha accettato alcuna parte del caricamento. Controlla la policy CORS del bucket.',
     width: 'Larghezza',
   },
   validation: {
@@ -760,6 +798,8 @@ export const itTranslations: DefaultTranslationsObject = {
     draft: 'Bozza',
     draftHasPublishedVersion: 'Bozza (ha una versione pubblicata)',
     draftSavedSuccessfully: 'Bozza salvata con successo.',
+    duplicateScheduledEvent:
+      'Questo evento è già programmato per questo orario. Scegli un altro orario o elimina l’evento esistente.',
     lastSavedAgo: 'Salvato {{distance}} fa',
     modifiedOnly: 'Modificato solo',
     moreVersions: 'Altre versioni...',
@@ -787,6 +827,7 @@ export const itTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Annullamento non riuscito. Nessuna versione precedentemente pubblicata trovata.',
     saveDraft: 'Salva Bozza',
+    scheduleAs: 'Programma come',
     scheduledSuccessfully: 'Programmato con successo.',
     schedulePublish: 'Pubblicazione Programmata',
     selectLocales: 'Seleziona le lingue da visualizzare',

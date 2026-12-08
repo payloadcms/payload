@@ -285,6 +285,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Upravo ćete premestiti {{count}} {{label}} u smeće',
     accepts: 'Prihvata',
     access: 'Pristup',
+    accessibilitySettings: 'Подешавања приступачности',
     addBelow: 'Додај испод',
     addFilter: 'Додај филтер',
     adminTheme: 'Администраторска тема',
@@ -521,6 +522,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     selectValue: 'Одабери вредност',
     settings: 'Podešavanja',
     showAllLabel: 'Прикажи све {{label}}',
+    showHelpTooltips: 'Прикажи савете за коришћење',
     shownInTable: 'Prikazano u tabeli',
     showSidebar: 'Prikaži bočnu traku',
     skipToContent: 'Пређи на садржај',
@@ -640,12 +642,20 @@ export const rsTranslations: DefaultTranslationsObject = {
     addFile: 'Додај датотеку',
     addFiles: 'Dodaj datoteke',
     bulkUpload: 'Masovno otpremanje',
+    bulkUploadFailed: 'Отпремање {{count}} {{label}} није успело.',
+    bulkUploadPartiallySucceeded:
+      'Отпремљено {{count}} од {{total}} {{label}}. Исправите остале и поново сачувајте.',
+    bulkUploadPosition: '{{current}} од {{total}}',
+    bulkUploadSucceeded: 'Отпремљено {{count}} {{label}}.',
+    cancelUpload: 'Откажи отпремање',
     copyLinkToFile: 'Kopiraj vezu ka fajlu',
     copyURL: 'Копирај URL',
     crop: 'Исеците слику',
     cropBottom: 'Доња ручица за исецање',
     cropBottomLeft: 'Доња лева ручица за исецање',
     cropBottomRight: 'Доња десна ручица за исецање',
+    cropLargerThanImage:
+      'Подручје исецања веће је од слике. Подручје исецања има {{cropWidth}} × {{cropHeight}} пиксела, а слика има {{imageWidth}} × {{imageHeight}} пиксела.',
     cropLeft: 'Лева ручица за исецање',
     cropRight: 'Десна ручица за исецање',
     cropToolDescription:
@@ -657,10 +667,12 @@ export const rsTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Превуците и испустите датотеку',
     dragAndDropHere: 'или превуците и испустите датотеку овде',
     editImage: 'Уреди слику',
+    file: 'Датотека',
     fileName: 'Име датотеке',
     fileSize: 'Величина датотеке',
     filesToUpload: 'Fajlovi za otpremanje',
     fileToUpload: 'Fajl za otpremanje',
+    finishSaving: 'Заврши чување',
     focalPoint: 'Централна тачка',
     focalPointDescription:
       'Превуците средишњу тачку директно на преглед или прилагодите вредности испод.',
@@ -673,14 +685,40 @@ export const rsTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Налепи из клипборда',
     pasteURL: 'Налепи URL',
     previewSizes: 'Величине прегледа',
+    processingAndSavingFile: 'Обрада и чување датотеке {{filename}}…',
     renameFile: 'Преименујте фајл',
     replaceFile: 'Замените датотеку',
+    resumingFile: 'Наставља се {{filename}}',
+    savingInBackground: 'Отпремање ће се завршити у позадини и документ ће тада бити сачуван.',
     selectCollectionToBrowse: 'Одаберите колекцију за преглед',
     selectFile: 'Одаберите датотеку',
     setCropArea: 'Поставите подручје за исечену слику',
     setFocalPoint: 'Поставите централну тачку',
     sizes: 'Величине',
     sizesFor: 'Величине за {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} прави {{mimeType}} варијанте колекције "{{collection}}" на захтев, а оригинална датотека се не чува.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} праве {{mimeType}} варијанте колекције "{{collection}}" на захтев, а оригинална датотека се не чува.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} прави {{mimeType}} варијанте колекције "{{collection}}" на захтев, али не примењује овај кључ у тренутку захтева.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} праве {{mimeType}} варијанте колекције "{{collection}}" на захтев, али не примењују овај кључ у тренутку захтева.',
+    transformKeySkippedByCompleteStage:
+      'Трансформатор "{{completedTransformer}}" вратио је complete, па трансформатор "{{skippedTransformer}}", који примењује овај кључ, није покренут.',
+    uploadFileMismatch: 'Изабрана датотека не одговара прекинутом отпремању.',
+    uploadingFile: 'Отпремање датотеке {{filename}}',
+    uploadingFileProgress: 'Отпремање датотеке {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'Отпремање је још у току. Ако сада напустите страницу, биће прекинуто.',
+    uploadInterrupted: 'Отпремање датотеке {{filename}} је прекинуто.',
+    uploadInterruptedWillSave:
+      'Отпремање датотеке {{filename}} је прекинуто. Документ ће бити сачуван када се заврши.',
+    uploadReadyToFinishSaving:
+      'Датотека {{filename}} је отпремљена. Отворите образац да завршите чување.',
+    uploadSavedInBackground: 'Отпремање је завршено и документ је сачуван.',
+    uploadStorageRejectedSegments:
+      'Складиште није прихватило ниједан део отпремања. Проверите CORS смернице bucket-а.',
     width: 'Ширина',
   },
   validation: {
@@ -745,6 +783,8 @@ export const rsTranslations: DefaultTranslationsObject = {
     draft: 'Нацрт',
     draftHasPublishedVersion: 'Nacrt (ima objavljenu verziju)',
     draftSavedSuccessfully: 'Нацрт успешно сачуван.',
+    duplicateScheduledEvent:
+      'Овај догађај је већ заказан за ово време. Изаберите друго време или избришите постојећи догађај.',
     lastSavedAgo: 'Сачувано пре {{distance}}',
     modifiedOnly: 'Samo izmenjen',
     moreVersions: 'Više verzija...',
@@ -771,6 +811,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Врати на објављено',
     revertUnsuccessful: 'Povratak nije uspeo. Nije pronađena prethodno objavljena verzija.',
     saveDraft: 'Сачувај нацрт',
+    scheduleAs: 'Закажи као',
     scheduledSuccessfully: 'Успешно заказано.',
     schedulePublish: 'Planiranje publikovanja',
     selectLocales: 'Одаберите језике',

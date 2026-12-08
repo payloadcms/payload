@@ -290,6 +290,7 @@ export const huTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Ön a(z) {{count}} {{label}} elemet készül a kukába helyezni.',
     accepts: 'Elfogadja',
     access: 'Hozzáférés',
+    accessibilitySettings: 'Akadálymentességi beállítások',
     addBelow: 'Hozzáadás lent',
     addFilter: 'Szűrő hozzáadása',
     adminTheme: 'Admin téma',
@@ -531,6 +532,7 @@ export const huTranslations: DefaultTranslationsObject = {
     selectValue: 'Válasszon ki egy értéket',
     settings: 'Beállítások',
     showAllLabel: 'Mutasd az összes {{címke}}',
+    showHelpTooltips: 'Útmutató tippek megjelenítése',
     shownInTable: 'Táblázatban megjelenítve',
     showSidebar: 'Oldalsáv megjelenítése',
     skipToContent: 'Ugrás a tartalomhoz',
@@ -650,12 +652,20 @@ export const huTranslations: DefaultTranslationsObject = {
     addFile: 'Fájl hozzáadása',
     addFiles: 'Fájlok hozzáadása',
     bulkUpload: 'Tömeges feltöltés',
+    bulkUploadFailed: 'Nem sikerült feltölteni {{count}} {{label}} elemet.',
+    bulkUploadPartiallySucceeded:
+      '{{total}} {{label}} közül {{count}} feltöltve. Javítsa a többit, és mentse újra.',
+    bulkUploadPosition: '{{current}}/{{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} feltöltve.',
+    cancelUpload: 'Feltöltés megszakítása',
     copyLinkToFile: 'Hivatkozás másolása a fájlhoz',
     copyURL: 'URL másolása',
     crop: 'Termés',
     cropBottom: 'Alsó vágófogantyú',
     cropBottomLeft: 'Bal alsó vágófogantyú',
     cropBottomRight: 'Jobb alsó vágófogantyú',
+    cropLargerThanImage:
+      'A vágási terület nagyobb a képnél. A vágási terület {{cropWidth}} × {{cropHeight}} képpont, a kép pedig {{imageWidth}} × {{imageHeight}} képpont.',
     cropLeft: 'Bal oldali vágófogantyú',
     cropRight: 'Jobb oldali vágófogantyú',
     cropToolDescription:
@@ -667,10 +677,12 @@ export const huTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Húzzon ide egy fájlt',
     dragAndDropHere: 'vagy húzzon ide egy fájlt',
     editImage: 'Kép szerkesztése',
+    file: 'Fájl',
     fileName: 'Fájlnév',
     fileSize: 'Fájl mérete',
     filesToUpload: 'Feltöltendő fájlok',
     fileToUpload: 'Feltöltendő fájl',
+    finishSaving: 'Mentés befejezése',
     focalPoint: 'Fókuszpont',
     focalPointDescription:
       'Húzza az érdekes pontot közvetlenül az előnézetre, vagy állítsa be az alábbi értékeket.',
@@ -683,14 +695,40 @@ export const huTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Beillesztés a vágólapról',
     pasteURL: 'URL beillesztése',
     previewSizes: 'Előnézeti méretek',
+    processingAndSavingFile: '{{filename}} feldolgozása és mentése…',
     renameFile: 'Fájl átnevezése',
     replaceFile: 'Fájl cseréje',
+    resumingFile: '{{filename}} folytatása',
+    savingInBackground:
+      'A feltöltés a háttérben fejeződik be, és a dokumentum akkor kerül mentésre.',
     selectCollectionToBrowse: 'Válassza ki a böngészni kívánt gyűjteményt',
     selectFile: 'Válasszon ki egy fájlt',
     setCropArea: 'Állítsa be a vágási területet',
     setFocalPoint: 'Állítsa be a fókuszpontot',
     sizes: 'Méretek',
     sizesFor: 'Méretek a {{címke}} számára',
+    transformKeyNeedsStoredOriginal_one:
+      'Egyetlen beállított átalakító sem alkalmazza ezt a kulcsot feltöltéskor. {{owners}} kérésre állítja elő a(z) "{{collection}}" {{mimeType}} változatait, és az eredeti fájl nem kerül tárolásra.',
+    transformKeyNeedsStoredOriginal_other:
+      'Egyetlen beállított átalakító sem alkalmazza ezt a kulcsot feltöltéskor. {{owners}} kérésre állítják elő a(z) "{{collection}}" {{mimeType}} változatait, és az eredeti fájl nem kerül tárolásra.',
+    transformKeyNotAppliedAtRequest_one:
+      'Egyetlen beállított átalakító sem alkalmazza ezt a kulcsot feltöltéskor. {{owners}} kérésre állítja elő a(z) "{{collection}}" {{mimeType}} változatait, de a kérés időpontjában nem alkalmazza ezt a kulcsot.',
+    transformKeyNotAppliedAtRequest_other:
+      'Egyetlen beállított átalakító sem alkalmazza ezt a kulcsot feltöltéskor. {{owners}} kérésre állítják elő a(z) "{{collection}}" {{mimeType}} változatait, de a kérés időpontjában nem alkalmazzák ezt a kulcsot.',
+    transformKeySkippedByCompleteStage:
+      'A(z) "{{completedTransformer}}" átalakító complete értéket adott vissza, ezért az ezt a kulcsot alkalmazó "{{skippedTransformer}}" átalakító nem futott le.',
+    uploadFileMismatch: 'A kiválasztott fájl nem egyezik a megszakított feltöltéssel.',
+    uploadingFile: '{{filename}} feltöltése',
+    uploadingFileProgress: '{{filename}} feltöltése: {{percent}}%',
+    uploadInProgressLeaveWarning: 'Egy feltöltés még folyamatban van. Ha most kilép, megszakad.',
+    uploadInterrupted: 'A(z) {{filename}} feltöltése megszakadt.',
+    uploadInterruptedWillSave:
+      'A(z) {{filename}} feltöltése megszakadt. A dokumentum a feltöltés befejezésekor kerül mentésre.',
+    uploadReadyToFinishSaving:
+      'A(z) {{filename}} feltöltése befejeződött. Nyissa meg az űrlapot a mentés befejezéséhez.',
+    uploadSavedInBackground: 'A feltöltés befejeződött, és a dokumentum mentésre került.',
+    uploadStorageRejectedSegments:
+      'A tárhely egyetlen feltöltési részt sem fogadott el. Ellenőrizze a bucket CORS-szabályzatát.',
     width: 'Szélesség',
   },
   validation: {
@@ -763,6 +801,8 @@ export const huTranslations: DefaultTranslationsObject = {
     draft: 'Piszkozat',
     draftHasPublishedVersion: 'Piszkozat (van közzétett verziója)',
     draftSavedSuccessfully: 'A piszkozat sikeresen mentve.',
+    duplicateScheduledEvent:
+      'Ez az esemény már ütemezve van erre az időpontra. Válasszon másik időpontot, vagy törölje a meglévő eseményt.',
     lastSavedAgo: 'Mentve {{distance}}',
     modifiedOnly: 'Módosítva csak',
     moreVersions: 'További verziók...',
@@ -789,6 +829,7 @@ export const huTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Visszatérés a közzétetthez',
     revertUnsuccessful: 'Visszaállítás sikertelen. Nem található korábban közzétett verzió.',
     saveDraft: 'Piszkozat mentése',
+    scheduleAs: 'Ütemezés mint',
     scheduledSuccessfully: 'Sikeresen ütemezve.',
     schedulePublish: 'Közzététel ütemezése',
     selectLocales: 'Megjelenítendő nyelvek kiválasztása',

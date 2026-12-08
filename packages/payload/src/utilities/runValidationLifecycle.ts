@@ -36,7 +36,7 @@ type RunValidationLifecycleArgs = {
   overrideAccess: boolean
   req: PayloadRequest
   skipMutationHooks?: boolean
-  validateData?: (args: { data: JsonObject }) => Promise<void> | void
+  validateData?: (args: { data: JsonObject; dataWithLocales: JsonObject }) => Promise<void> | void
   validationOperation?: 'create' | 'update' | 'validate'
 } & EntityArgs
 
@@ -75,6 +75,7 @@ export async function runValidationLifecycle(
         context: req.context,
         data,
         doc: originalDoc,
+        draft: undefined,
         global,
         operation: validationOperation,
         overrideAccess,
@@ -89,6 +90,7 @@ export async function runValidationLifecycle(
               collection,
               context: req.context,
               data,
+              draft: undefined,
               operation: validationOperation,
               originalDoc,
               req,
@@ -101,6 +103,7 @@ export async function runValidationLifecycle(
               collection,
               context: req.context,
               data,
+              draft: undefined,
               operation: validationOperation,
               originalDoc,
               req,
@@ -116,6 +119,7 @@ export async function runValidationLifecycle(
             (await hook({
               context: req.context,
               data,
+              draft: undefined,
               global,
               operation: validationOperation,
               originalDoc,
@@ -129,6 +133,7 @@ export async function runValidationLifecycle(
             (await hook({
               context: req.context,
               data,
+              draft: undefined,
               global,
               operation: validationOperation,
               originalDoc,
@@ -143,13 +148,14 @@ export async function runValidationLifecycle(
 
     let processedData = data
 
-    await beforeChange({
+    const dataForStorage = await beforeChange({
       id,
       collection,
       context: req.context,
       data: id === undefined ? data : { ...data, id },
       doc: originalDoc,
       docWithLocales,
+      draft: undefined,
       global,
       isValidationOperation: true,
       onDataProcessed: (result) => {
@@ -166,7 +172,13 @@ export async function runValidationLifecycle(
       processedData,
     )
     onValidationData?.(validationData)
-    await validateData?.({ data: validationData })
+    await validateData?.({
+      data: validationData,
+      dataWithLocales: deepMergeWithSourceArraysIgnoringUndefined<JsonObject>(
+        docWithLocales,
+        dataForStorage,
+      ),
+    })
   } catch (error) {
     return toValidationResult({ error, req })
   }

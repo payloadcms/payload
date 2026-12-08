@@ -83,6 +83,7 @@ pnpm add @payloadcms/storage-vercel-blob
 - Ensure you have `BLOB_READ_WRITE_TOKEN` set in your Vercel environment variables. This is usually set by Vercel automatically after adding blob storage to your project.
 - When enabled, this package will automatically set `disableLocalStorage` to `true` for each collection.
 - When deploying to Vercel, server uploads are limited to 4.5MB. Set `clientUploads` to `true` to use upload instructions and send files directly to Vercel Blob.
+- With `clientUploads` enabled, files of 64MiB or more upload in resumable segments, stored as temporary blobs under `payload-upload-sessions/` until the upload completes. Completing the upload copies the segments into the final file about 10 seconds at a time, over as many requests as it takes, so it fits any function time limit.
 
 ```ts
 import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
@@ -142,7 +143,7 @@ pnpm add @payloadcms/storage-s3
 - The `config` object can be any [`S3ClientConfig`](https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/s3) object (from [`@aws-sdk/client-s3`](https://github.com/aws/aws-sdk-js-v3)). _This is highly dependent on your AWS setup_. Check the AWS documentation for more information.
 - When enabled, this package will automatically set `disableLocalStorage` to `true` for each collection.
 - When deploying to Vercel, server uploads are limited to 4.5MB. Set `clientUploads` to `true` to use upload instructions and send files directly to S3. You must allow CORS `PUT` requests and the `If-None-Match` request header from your website.
-- With `clientUploads` enabled, files of 64 MiB or more (configurable with `upload.transfer.multipartThreshold`) use resumable multipart upload sessions: a failed part is retried on its own, and an interrupted upload continues from the parts S3 already has.
+- With `clientUploads` enabled, files of 64 MiB or more (configurable with `upload.transfer.multipartThreshold`) use resumable multipart upload sessions: a failed part is retried on its own, and an interrupted upload continues from the parts S3 already has. After a page reload, it continues once the same file is selected again.
 - Add a bucket lifecycle rule that aborts incomplete multipart uploads (for example after 7 days). Payload cleans up abandoned upload sessions itself, but the rule is a safety net for parts it cannot reach.
 - Configure `signedDownloads` (either globally or per-collection in `collections`) to use [presigned URLs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html) for files downloading. This can improve performance for large files (like videos) while still respecting your access control. Additionally, with `signedDownloads.shouldUseSignedURL` you can specify a condition whether Payload should use a presigned URL, if you want to use this feature only for specific files.
 - You can conditionally enable the plugin using the `enabled` option. For example, `enabled: Boolean(process.env.S3_BUCKET)` skips the plugin in local development when credentials are not set.
@@ -275,6 +276,7 @@ pnpm add @payloadcms/storage-azure
 - Configure the `collections` object to specify which collections should use the Azure Blob adapter. The slug _must_ match one of your existing collection slugs.
 - When enabled, this package will automatically set `disableLocalStorage` to `true` for each collection.
 - When deploying to Vercel, server uploads are limited to 4.5MB. Set `clientUploads` to `true` to use upload instructions and send files directly to Azure.
+- With `clientUploads` enabled, files of 64MB or more use resumable upload sessions: Payload signs each block, and an interrupted upload continues from the blocks Azure already has. After a page reload, it continues once the same file is selected again. The same CORS rule covers these uploads. Blocks are uploaded to a temporary blob under `payload-upload-sessions/` and copied to the final path when the upload completes. Payload removes these temporary blobs itself; add a lifecycle management rule that deletes blobs under that prefix after 8 days as a safety net.
 
 <Banner type="warning">
   **`clientUploads` and CORS:** Client uploads use the Azure Blob SDK, which
@@ -366,6 +368,7 @@ pnpm add @payloadcms/storage-gcs
 - When enabled, this package will automatically set `disableLocalStorage` to `true` for each collection.
 - When deploying to Vercel, server uploads are limited to 4.5MB. Set `clientUploads` to `true` to use upload instructions and send files directly to GCS.
 - When using `clientUploads`, configure GCS CORS to allow `PUT` requests and include `x-goog-if-generation-match` in `responseHeader`. Existing client-upload CORS configurations must add this header when upgrading.
+- With `clientUploads` enabled, files of 64 MiB or more (configurable with `upload.transfer.multipartThreshold`) use resumable upload sessions: each segment is uploaded as a temporary object under `payload-upload-sessions/`, and an interrupted upload continues from the segments GCS already has. Completing the upload composes the segments into the final file inside GCS. The same CORS rule covers these uploads. Payload removes the temporary objects itself; add a lifecycle rule that deletes objects with the `payload-upload-sessions/` prefix after 8 days as a safety net.
 
 ```ts
 import { gcsStorage } from '@payloadcms/storage-gcs'
@@ -400,7 +403,7 @@ export default buildConfig({
 | `collections`          | Collections to apply the storage to                                                                       |           |
 | `bucket`               | The name of the bucket to use                                                                             |           |
 | `options`              | Google Cloud Storage client configuration. See [Docs](https://github.com/googleapis/nodejs-storage)       |           |
-| `acl`                  | Access control list for files that are uploaded                                                           | `Private` |
+| `acl`                  | Access control list for files uploaded through Payload. Client uploads keep the bucket's default access.  | `Private` |
 | `clientUploads`        | Upload directly to GCS instead of through Payload.                                                        |           |
 | `useCompositePrefixes` | Always combine collection prefix with document prefix, even when the document prefix already contains it. | `false`   |
 
@@ -426,6 +429,7 @@ pnpm add @payloadcms/storage-r2
 - Configure the `collections` object to specify which collections should use r2. The slug _must_ match one of your existing collection slugs and be an `upload` type.
 - Pass in the R2 bucket binding to the `bucket` option, this should be done in the environment where Payload is running (e.g. Cloudflare Worker).
 - You can conditionally determine whether or not to enable the plugin with the `enabled` option.
+- With `clientUploads` enabled, files of 64 MiB or more (configurable with `upload.transfer.multipartThreshold`) use resumable upload sessions: each part goes through Payload into an R2 multipart upload, and an interrupted upload continues from the parts R2 already has. Payload records each part on an empty object under `payload-upload-sessions/` and removes it when the upload completes or is cancelled; add a lifecycle rule that deletes objects with that prefix after 8 days as a safety net. Parts are at most 16 MiB, and each Worker isolate holds at most 64 MiB of parts at once; when more arrive, the browser waits and sends them again.
 
 ```ts
 export default buildConfig({
@@ -503,6 +507,46 @@ The first-party S3 adapter uses single or multipart server-side copy. The R2 Wor
 Payload removes versioned upload objects only after their last document or saved version reference is gone and the database operation has committed. If an object deletion fails, Payload logs the complete storage key and leaves the object in place. Before retrying manually, check the current file, original, and stored variants in every current document and retained version. Each representation's `filename`, `prefix`, and `_objectKey` identify its location through the configured adapter's path resolver. Remove the failed object through the storage provider only when none of these locations resolves to its exact key. Failed deletions are not retried automatically.
 
 When providing upload instructions, set `uploadInstructions.useInAdmin` to `true` when the Admin panel should use them instead of attaching the whole file to the document request. This is useful for direct-to-storage uploads and for flows such as chunked uploads that still pass through Payload.
+
+### Upload progress for custom handlers#custom-upload-progress
+
+<Banner type="warning">
+  **Experimental:** `onProgress` and `uploadRequest` may change in a minor
+  release.
+</Banner>
+
+The Admin shows [upload progress](/docs/upload/overview#upload-progress) for every upload. HTTP instructions, like S3 and GCS signed URLs, report it automatically. A handler created with `createClientUploadHandler` receives `onProgress` and should call it with the total bytes sent so far. The values must never go down, so keep the highest value when an SDK reports parallel parts out of order.
+
+Pass an SDK's progress callback through, or send your own requests with `uploadRequest`. It sends one request with `XMLHttpRequest`, which can report upload progress, and resolves to a standard `Response`. It sends cookies only to the same origin, so it is safe for signed storage URLs.
+
+```ts
+'use client'
+import {
+  createClientUploadHandler,
+  uploadRequest,
+} from '@payloadcms/plugin-cloud-storage/client'
+
+export const MyClientUploadHandler = createClientUploadHandler({
+  name: 'uploadToMyStorage',
+  handler: async ({ data, file, onProgress }) => {
+    const { url } = data as { url: string }
+
+    const response = await uploadRequest({
+      body: file,
+      headers: { 'Content-Type': file.type },
+      method: 'PUT',
+      onProgress,
+      url,
+    })
+
+    if (!response.ok) {
+      throw new Error(`Upload failed with status ${response.status}`)
+    }
+  },
+})
+```
+
+A handler that ignores `onProgress` keeps working. Until it finishes, a save's toast stays on "Submitting…" (a save without one, such as one that redirects, shows nothing until its result) and a bulk upload shows only the file name.
 
 `staticHandler` receives `params.operation`: `'read'` for an ordinary file request (treat a missing value as `'read'`, for backward compatibility), or `'transform'` when Payload is reading the file's bytes on behalf of a [file transformer](./transformers), which only happens when at least one transformer is configured. For `'transform'`, return the full object body rather than a redirect to a signed/public URL, and skip `Range` handling, conditional/ETag short-circuiting, and `modifyResponseHeaders` — Payload applies headers once, on the final response, after every transformer has run. The five first-party adapters already implement this; a custom adapter only needs to branch on `operation` if it currently redirects to an external URL for `'read'`.
 

@@ -35,11 +35,7 @@ import type {
   RelationshipField,
   UploadField,
 } from '../../fields/config/types.js'
-import type {
-  HierarchyConfig,
-  HierarchyJoinFieldConfig,
-  SanitizedHierarchyConfig,
-} from '../../hierarchy/types.js'
+import type { HierarchyConfig, SanitizedHierarchyConfig } from '../../hierarchy/types.js'
 import type {
   CollectionAdminCustom,
   CollectionCustom,
@@ -52,6 +48,7 @@ import type {
   TypedCollectionSelect,
   TypedLocale,
 } from '../../index.js'
+import type { CollectionPreferences } from '../../preferences/types.js'
 import type {
   PayloadRequest,
   SelectIncludeType,
@@ -190,6 +187,8 @@ export type BeforeValidateHook<T extends TypeWithID = any> = (args: {
   collection: SanitizedCollectionConfig
   context: RequestContext
   data?: Partial<T>
+  /** Whether this operation saves a draft version. Undefined for validation-only operations. */
+  draft?: boolean
   /**
    * Hook operation being performed
    */
@@ -208,6 +207,8 @@ export type BeforeChangeHook<T extends TypeWithID = any> = (args: {
   collection: SanitizedCollectionConfig
   context: RequestContext
   data: Partial<T>
+  /** Whether this operation saves a draft version. Undefined for validation-only operations. */
+  draft?: boolean
   /**
    * Hook operation being performed
    */
@@ -227,6 +228,8 @@ export type AfterChangeHook<T extends TypeWithID = any> = (args: {
   context: RequestContext
   data: Partial<T>
   doc: T
+  /** Whether this operation saved a draft version. */
+  draft?: boolean
   /**
    * Hook operation being performed
    */
@@ -381,7 +384,6 @@ export type FoldersConfig = {
         fieldName?: string
       }
     | boolean
-  joinField?: HierarchyJoinFieldConfig
   parentFieldName?: string
   slugField?: string
   slugify?: (text: string) => string
@@ -468,6 +470,11 @@ export type CollectionAdminOptions = {
    * Default columns to show in list view
    */
   defaultColumns?: string[]
+  /**
+   * Layout to show in the list view when the user has not picked one.
+   * Defaults to `'grid'` for upload collections and `'table'` for other collections.
+   */
+  defaultDocumentLayout?: CollectionPreferences['documentLayout']
   /**
    * Custom description for collection. This will also be used as JSDoc for the generated types
    */
@@ -938,12 +945,23 @@ export type TypeWithTimestamps = {
 
 export type CompoundIndex = {
   fields: string[]
+  /**
+   * MongoDB only: include documents in this index only when every listed field exists.
+   * Explicit null values count as existing. SQL adapters ignore this option.
+   * Unique indexes using this option cannot index paths nested inside arrays or blocks.
+   */
+  requireExists?: string[]
   unique?: boolean
 }
 
 export type SanitizedCompoundIndex = {
   fields: {
     field: FlattenedField
+    localizedPath: string
+    path: string
+    pathHasLocalized: boolean
+  }[]
+  requireExists?: {
     localizedPath: string
     path: string
     pathHasLocalized: boolean

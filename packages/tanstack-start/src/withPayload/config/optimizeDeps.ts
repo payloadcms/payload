@@ -99,11 +99,9 @@ export const optimizeDepsIncludeDefaults: string[] = [
   '@payloadcms/ui > @date-fns/tz/date/mini',
   '@payloadcms/ui > uuid',
   '@payloadcms/ui > use-context-selector',
-  '@payloadcms/ui > bson-objectid',
   '@payloadcms/ui > dequal',
   '@payloadcms/ui > object-to-formdata',
   '@payloadcms/ui > md5',
-  'payload > deepmerge',
   'payload > pluralize',
   // `scheduler` is a transitive dep of `react-dom`, not a direct dependency of
   // the app, so a bare `'scheduler'` specifier fails to resolve from an isolated

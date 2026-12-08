@@ -351,18 +351,20 @@ jobs:
           matrix=$(node .github/workflows/int.config.ts)
           echo "matrix=$matrix" >> $GITHUB_OUTPUT
 
+  # Doesn't wait for `build`: int tests run from source, since package exports point at `src`.
+  # Files marked `needsBuild` in int.config.ts run in `tests-int-needs-build` instead.
   tests-int:
     permissions:
       actions: read
       contents: read
     runs-on: ubuntu-26.04
-    needs: [changes, build, int-matrix, probe-next-canary]
+    needs: [changes, int-matrix]
     if: needs.changes.outputs.needs_tests == 'true'
     name: int-${{ matrix.database }}${{ matrix.total-shards > 1 && format(' ({0}/{1})', matrix.shard, matrix.total-shards) || '' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJson(needs.int-matrix.outputs.matrix) }}
+      matrix: ${{ fromJson(needs.int-matrix.outputs.matrix).int }}
 
     env:
       AWS_ENDPOINT_URL: http://127.0.0.1:4566
@@ -375,8 +377,6 @@ jobs:
 
       - name: Node setup
         uses: ./.github/actions/setup
-        with:
-          restore-build: true
 
       - name: Configure Redis
         run: |
@@ -395,12 +395,42 @@ jobs:
           POSTGRES_URL: ${{ steps.db.outputs.POSTGRES_URL }}
           MONGODB_URL: ${{ steps.db.outputs.MONGODB_URL }}
           MONGODB_ATLAS_URL: ${{ steps.db.outputs.MONGODB_ATLAS_URL }}
+        # `matrix.exclude` skips files limited to other databases by `limitedFiles` in int.config.ts
+        run: pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} ${{ matrix.exclude }}
+
+  # Runs the int test files marked `needsBuild` in int.config.ts, which need `build` output.
+  tests-int-needs-build:
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-26.04
+    needs: [changes, build, int-matrix, probe-next-canary]
+    if: needs.changes.outputs.needs_tests == 'true'
+    name: int-${{ matrix.database }} (needs build)
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.int-matrix.outputs.matrix).needsBuild }}
+
+    # Starts no services. Today only create-payload-app needs a build, and it doesn't use any.
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Node setup
+        uses: ./.github/actions/setup
+        with:
+          restore-build: true
+
+      - name: Integration Tests
+        env:
+          NODE_OPTIONS: ${{ env.NODE_HEAP_HIGH }}
+          PAYLOAD_DATABASE: ${{ matrix.database }}
         run: |
           if [ "${{ needs.probe-next-canary.outputs.healthy }}" = "false" ]; then
             echo "::warning::Next.js canary publish is incomplete on npm (next@${{ needs.probe-next-canary.outputs.next_version }}); skipping Canary tests for this run."
-            pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} -t '^(?!.*Canary).*$'
+            pnpm test:int ${{ matrix.files }} -t '^(?!.*Canary).*$'
           else
-            pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }}
+            pnpm test:int ${{ matrix.files }}
           fi
 
   # Generate the E2E test matrix from TypeScript config
@@ -881,21 +911,31 @@ jobs:
           restore-build: true
 
       - name: Generate Payload Types
-        run: pnpm dev:generate-types fields
+        run: pnpm dev:generate-types
+
+      - name: Check Payload Types are up to date
+        run: |
+          if [ -n "$(git status --porcelain -- ':(glob)test/**/payload-types.ts')" ]; then
+            git status --short -- ':(glob)test/**/payload-types.ts'
+            git diff -- ':(glob)test/**/payload-types.ts'
+            echo "::error::Some test/**/payload-types.ts files are out of date. Run 'pnpm dev:generate-types' and commit the result."
+            exit 1
+          fi
 
       - name: Generate GraphQL schema file
         run: pnpm dev:generate-graphql-schema graphql-schema-gen
 
-  # Test content-api integration with packed packages. Each job runs its own
+  # Test content-api integration. Each job runs its own
   # ephemeral Content API instance pulled from Figma's ECR, backed by a Postgres
   # service container, a Valkey container (required at startup for rate
   # limiting and stale collections), and a LocalStack container for S3 storage tests. This
   # gives each run an isolated sandbox, avoiding data collisions between
   # concurrent CI runs and removing the need for shared credentials.
+  # Like `tests-int`, it runs from source and doesn't wait for `build`.
   tests-content-api:
-    name: Content API Tests
+    name: Content API Tests (${{ matrix.shard }}/${{ matrix.total-shards }})
     runs-on: ubuntu-26.04
-    needs: [changes, build]
+    needs: [changes]
     # Skip fork PRs, bot PRs and audit fix branches. This job assumes an AWS role, and a bot PR
     # runs dependency versions that no person has reviewed.
     if: >-
@@ -904,9 +944,18 @@ jobs:
       && github.event.pull_request.user.type != 'Bot'
       && !startsWith(github.head_ref, 'ci/audit-deps-fix-')
     # Non-blocking while adapter coverage is incomplete. Once the full suite
-    # passes, migrate to the `tests-int` matrix pattern (`pnpm test:int`
-    # with --shard); `test:int:summary` cannot shard.
+    # passes, move it into the `tests-int` matrix (`pnpm test:int`).
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # The suites take about 25 minutes in one job, which made this the slowest job in CI
+        shard: [1, 2, 3]
+        total-shards: [3]
+    env:
+      # Only high-integrity figma/figma CI pushes to the `release-` copy. The
+      # non-release repository also gets images built from unmerged branches.
+      CONTENT_API_ECR_REPOSITORY: release-payload/content-api
     permissions:
       actions: read
       id-token: write
@@ -950,11 +999,9 @@ jobs:
 
       - name: Node setup
         uses: ./.github/actions/setup
-        with:
-          restore-build: true
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: arn:aws:iam::060562746757:role/content-api-external-ci-pull
           aws-region: us-west-2
@@ -965,20 +1012,22 @@ jobs:
       # Figma publishes ECR tags as the 40-char SHA of the figma/figma commit
       # that built the image. There is no reliable floating alias, so pick the
       # most recently pushed SHA tag (skipping cosign `.sig` signatures).
-      # `--max-results 100 --no-paginate` bounds the call to a single page;
-      # without it the CLI pages through the full history and takes ~50s.
+      # ECR returns images in no particular order, so every tagged image has to
+      # be fetched before sorting. `jq` sorts the merged result because
+      # `--query` would only sort within each page.
       - name: Resolve latest Content API image tag
         id: resolve-image
         run: |
+          set -o pipefail
           TAG=$(aws ecr describe-images \
-            --repository-name payload/content-api \
+            --repository-name "$CONTENT_API_ECR_REPOSITORY" \
             --region us-west-2 \
-            --max-results 100 \
-            --no-paginate \
-            --query 'reverse(sort_by(imageDetails,& imagePushedAt))[].imageTags[]' \
-            --output text | tr '\t' '\n' | grep -E '^[a-f0-9]{40}$' | head -n1)
+            --filter tagStatus=TAGGED \
+            --page-size 1000 \
+            --output json \
+            | jq -r '[.imageDetails[] | {pushedAt: .imagePushedAt, tag: (.imageTags[] | select(test("^[a-f0-9]{40}$")))}] | max_by(.pushedAt) | .tag // empty')
           if [ -z "$TAG" ]; then
-            echo "::error::No git-SHA-like tag found in payload/content-api ECR"
+            echo "::error::No git-SHA-like tag found in $CONTENT_API_ECR_REPOSITORY ECR"
             exit 1
           fi
           echo "Using tag: $TAG"
@@ -988,14 +1037,14 @@ jobs:
       # figma/figma image skip the ~55s ECR pull.
       - name: Cache Content API image
         id: cache-content-api-image
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: /tmp/content-api-image.tar
-          key: content-api-image-${{ steps.resolve-image.outputs.tag }}
+          key: content-api-image-${{ env.CONTENT_API_ECR_REPOSITORY }}-${{ steps.resolve-image.outputs.tag }}
 
       - name: Start Content API
         run: |
-          IMAGE=060562746757.dkr.ecr.us-west-2.amazonaws.com/payload/content-api:${{ steps.resolve-image.outputs.tag }}
+          IMAGE=060562746757.dkr.ecr.us-west-2.amazonaws.com/$CONTENT_API_ECR_REPOSITORY:${{ steps.resolve-image.outputs.tag }}
           if [ -f /tmp/content-api-image.tar ]; then
             echo "Loading Content API image from cache"
             docker load -i /tmp/content-api-image.tar
@@ -1033,7 +1082,7 @@ jobs:
 
       - name: Run Content API Integration Tests
         continue-on-error: true
-        run: pnpm test:int:summary
+        run: pnpm test:int:summary --shard=${{ matrix.shard }}/${{ matrix.total-shards }}
         env:
           NODE_OPTIONS: ${{ env.NODE_HEAP_HIGH }}
           PAYLOAD_DATABASE: content-api
@@ -1053,6 +1102,7 @@ jobs:
         build-and-test-templates,
         tests-unit,
         tests-int,
+        tests-int-needs-build,
         e2e-prep,
         tests-e2e,
         tests-a11y,
@@ -1066,18 +1116,6 @@ jobs:
       - if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
         run: exit 1
 
-  publish-canary:
-    name: Publish Canary
-    runs-on: ubuntu-26.04
-    if: ${{ needs.all-green.result == 'success' && github.ref_name == 'main' }}
-    needs:
-      - all-green
-
-    steps:
-      # debug github.ref output
-      - run: |
-          echo github.ref: ${{ github.ref }}
-          echo isV3: ${{ github.ref == 'refs/heads/main' }}
   analyze:
     runs-on: ubuntu-26.04
     needs: [changes, build]
@@ -1101,6 +1139,6 @@ jobs:
       - name: Analyze esbuild bundle size
         # Temporarily disable this for community PRs until this can be implemented in a separate workflow
         if: github.event.pull_request.head.repo.fork == false
-        uses: exoego/esbuild-bundle-analyzer@42795b5c2540f6c622dc3445103fabbb7776a6f9 # v1.5.5
+        uses: exoego/esbuild-bundle-analyzer@7a1880abea0c4034922134617078f75cf1bf1a28 # v2.1.0
         with:
           metafiles: 'packages/payload/meta_index.json,packages/payload/meta_shared.json,packages/ui/meta_client.json,packages/ui/meta_shared.json,packages/next/meta_index.json,packages/richtext-lexical/meta_client.json'

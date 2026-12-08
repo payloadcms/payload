@@ -290,6 +290,7 @@ export const roTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Sunteți pe cale să mutați {{count}} {{label}} la gunoi.',
     accepts: 'Acceptă',
     access: 'Acces',
+    accessibilitySettings: 'Setări de accesibilitate',
     addBelow: 'Adaugă mai jos',
     addFilter: 'Adaugă filtru',
     adminTheme: 'Tema Admin',
@@ -529,6 +530,7 @@ export const roTranslations: DefaultTranslationsObject = {
     selectValue: 'Selectați o valoare',
     settings: 'Setări',
     showAllLabel: 'Afișează toate {{eticheta}}',
+    showHelpTooltips: 'Afișează sfaturi de utilizare',
     shownInTable: 'Afișat în tabel',
     showSidebar: 'Afișați bara laterală',
     skipToContent: 'Sari la conținut',
@@ -648,12 +650,20 @@ export const roTranslations: DefaultTranslationsObject = {
     addFile: 'Adaugă fișier',
     addFiles: 'Adăugați fișiere',
     bulkUpload: 'Încărcare în masă',
+    bulkUploadFailed: 'Nu s-au putut încărca {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'S-au încărcat {{count}} din {{total}} {{label}}. Corectați-le pe celelalte și salvați din nou.',
+    bulkUploadPosition: '{{current}} din {{total}}',
+    bulkUploadSucceeded: 'S-au încărcat {{count}} {{label}}.',
+    cancelUpload: 'Anulează încărcarea',
     copyLinkToFile: 'Copiați linkul către fișier',
     copyURL: 'Copiați URL-ul',
     crop: 'Cultură',
     cropBottom: 'Mâner de decupare inferior',
     cropBottomLeft: 'Mâner de decupare din stânga jos',
     cropBottomRight: 'Mâner de decupare din dreapta jos',
+    cropLargerThanImage:
+      'Zona de decupare este mai mare decât imaginea. Zona de decupare are {{cropWidth}} × {{cropHeight}} pixeli, iar imaginea are {{imageWidth}} × {{imageHeight}} pixeli.',
     cropLeft: 'Mâner de decupare din stânga',
     cropRight: 'Mâner de decupare din dreapta',
     cropToolDescription:
@@ -665,10 +675,12 @@ export const roTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Trageți și plasați un fișier',
     dragAndDropHere: 'sau trageți și plasați un fișier aici',
     editImage: 'Editează imaginea',
+    file: 'Fișier',
     fileName: 'Numele fișierului',
     fileSize: 'Dimensiunea fișierului',
     filesToUpload: 'Fișiere de încărcat',
     fileToUpload: 'Fișier de încărcat',
+    finishSaving: 'Finalizează salvarea',
     focalPoint: 'Punct central',
     focalPointDescription:
       'Trageți punctul focal direct pe previzualizare sau ajustați valorile de mai jos.',
@@ -681,14 +693,40 @@ export const roTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Lipește din clipboard',
     pasteURL: 'Lipește URL',
     previewSizes: 'Dimensiuni Previzualizare',
+    processingAndSavingFile: 'Se procesează și se salvează {{filename}}…',
     renameFile: 'Redenumiți fișierul',
     replaceFile: 'Înlocuiți fișierul',
+    resumingFile: 'Se reia {{filename}}',
+    savingInBackground: 'Încărcarea se va finaliza în fundal, iar documentul va fi salvat atunci.',
     selectCollectionToBrowse: 'Selectați o colecție pentru navigare',
     selectFile: 'Selectați un fișier',
     setCropArea: 'Setați zona de decupare',
     setFocalPoint: 'Setează punctul focal',
     sizes: 'Dimensiuni',
     sizesFor: 'Mărimi pentru {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Niciun transformator configurat nu aplică această cheie la încărcare. {{owners}} creează variantele {{mimeType}} ale colecției "{{collection}}" la cerere, iar fișierul original nu este stocat.',
+    transformKeyNeedsStoredOriginal_other:
+      'Niciun transformator configurat nu aplică această cheie la încărcare. {{owners}} creează variantele {{mimeType}} ale colecției "{{collection}}" la cerere, iar fișierul original nu este stocat.',
+    transformKeyNotAppliedAtRequest_one:
+      'Niciun transformator configurat nu aplică această cheie la încărcare. {{owners}} creează variantele {{mimeType}} ale colecției "{{collection}}" la cerere, dar nu aplică această cheie în momentul cererii.',
+    transformKeyNotAppliedAtRequest_other:
+      'Niciun transformator configurat nu aplică această cheie la încărcare. {{owners}} creează variantele {{mimeType}} ale colecției "{{collection}}" la cerere, dar nu aplică această cheie în momentul cererii.',
+    transformKeySkippedByCompleteStage:
+      'Transformatorul "{{completedTransformer}}" a returnat complete, astfel încât transformatorul "{{skippedTransformer}}", care aplică această cheie, nu a fost rulat.',
+    uploadFileMismatch: 'Fișierul selectat nu corespunde încărcării întrerupte.',
+    uploadingFile: 'Se încarcă {{filename}}',
+    uploadingFileProgress: 'Se încarcă {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'O încărcare este încă în desfășurare. Dacă pleci acum, va fi întreruptă.',
+    uploadInterrupted: 'Încărcarea fișierului {{filename}} a fost întreruptă.',
+    uploadInterruptedWillSave:
+      'Încărcarea fișierului {{filename}} a fost întreruptă. Documentul va fi salvat când se termină.',
+    uploadReadyToFinishSaving:
+      '{{filename}} a fost încărcat. Deschide formularul pentru a finaliza salvarea.',
+    uploadSavedInBackground: 'Încărcarea s-a terminat și documentul a fost salvat.',
+    uploadStorageRejectedSegments:
+      'Spațiul de stocare nu a acceptat nicio parte a încărcării. Verifică politica CORS a bucket-ului.',
     width: 'Lățime',
   },
   validation: {
@@ -762,6 +800,8 @@ export const roTranslations: DefaultTranslationsObject = {
     draft: 'Proiect',
     draftHasPublishedVersion: 'Proiect (are versiune publicată)',
     draftSavedSuccessfully: 'Proiect salvat cu succes.',
+    duplicateScheduledEvent:
+      'Acest eveniment este deja programat pentru această oră. Alegeți altă oră sau ștergeți evenimentul existent.',
     lastSavedAgo: 'Salvat acum {{distance}}',
     modifiedOnly: 'Modificat doar',
     moreVersions: 'Mai multe versiuni...',
@@ -788,6 +828,7 @@ export const roTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Reveniți la publicat',
     revertUnsuccessful: 'Revenire eșuată. Nu s-a găsit nicio versiune publicată anterior.',
     saveDraft: 'Salvați proiectul',
+    scheduleAs: 'Programează ca',
     scheduledSuccessfully: 'Programat cu succes.',
     schedulePublish: 'Programare Publicare',
     selectLocales: 'Selectați localitățile de afișat',
