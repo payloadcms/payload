@@ -23,6 +23,7 @@ import { getWorkspace } from './lib/getWorkspace.js'
 import { listReleaseTags } from './lib/listReleaseTags.js'
 import { PINNED_MAJOR } from './lib/pinnedMajor.js'
 import { isPreid, PREIDS } from './lib/preids.js'
+import { isSecurityReleaseCommit, prependSecurityNotice } from './lib/securityRelease.js'
 import { createDraftGitHubRelease } from './utils/createDraftGitHubRelease.js'
 import { generateReleaseNotes } from './utils/generateReleaseNotes.js'
 
@@ -53,6 +54,8 @@ type ReleaseCiDeps = {
     toVersion?: string
   }) => Promise<{ releaseNotes: string; releaseUrl: string }>
   hasGithubToken: boolean
+  /** Whether the release commit has the `Security-Release: true` trailer */
+  isSecurityRelease: boolean
   log: (message: string) => void
   /** Tag that triggered the workflow (`GITHUB_REF_NAME`). Required unless dry-run. */
   triggerTag: string | undefined
@@ -72,6 +75,7 @@ export const runReleaseCi = async ({
     findChangelogBaseTag,
     generateReleaseNotes,
     hasGithubToken,
+    isSecurityRelease,
     log,
     triggerTag,
     workspace,
@@ -121,11 +125,15 @@ export const runReleaseCi = async ({
     throw new Error(`Could not determine changelog base tag for v${version}`)
   }
 
-  const { releaseNotes, releaseUrl } = await generateReleaseNotes({
+  const { releaseNotes: generatedNotes, releaseUrl } = await generateReleaseNotes({
     fromVersion,
     toVersion: releaseTag,
   })
+  const releaseNotes = prependSecurityNotice({ isSecurityRelease, releaseNotes: generatedNotes })
   log(`Release URL: ${releaseUrl}`)
+  if (isSecurityRelease) {
+    log(`Security release: the notes start with the security notice`)
+  }
 
   // Guards `latest` if another prerelease line joins PREIDS.
   const v4OnlyPackagesToTag = tag === 'beta' ? V4_ONLY_PACKAGES : []
@@ -173,6 +181,7 @@ async function main(): Promise<void> {
         }),
       generateReleaseNotes,
       hasGithubToken: Boolean(process.env.GITHUB_TOKEN),
+      isSecurityRelease: isSecurityReleaseCommit('HEAD'),
       log: console.log,
       triggerTag: process.env.GITHUB_REF_NAME,
       workspace: getWorkspace(),

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { SECURITY_RELEASE_NOTICE } from './lib/securityRelease.js'
 import { runReleaseCi } from './release-ci.js'
 
 const defaultTriggerTag: string | undefined = 'v4.0.0-beta.10'
@@ -13,6 +14,7 @@ const baseDeps = () => ({
     releaseUrl: 'https://gh/new',
   })),
   hasGithubToken: true,
+  isSecurityRelease: false,
   log: vi.fn(),
   triggerTag: defaultTriggerTag,
   workspace: {
@@ -52,6 +54,18 @@ describe('runReleaseCi', () => {
     const publishOrder = deps.workspace.publish.mock.invocationCallOrder[0]
     expect(buildOrder).toBeGreaterThan(notesOrder)
     expect(publishOrder).toBeGreaterThan(buildOrder)
+  })
+
+  it('should put the security notice at the top of the release notes for a security release', async () => {
+    const deps = makeDeps({ isSecurityRelease: true })
+
+    await runReleaseCi({ deps, dryRun: false })
+
+    expect(deps.createDraftGitHubRelease).toHaveBeenCalledWith({
+      branch: 'main',
+      releaseNotes: `${SECURITY_RELEASE_NOTICE}\n\nnotes`,
+      tag: 'v4.0.0-beta.10',
+    })
   })
 
   it('should point latest at each package without a stable release after publish', async () => {
