@@ -73,11 +73,11 @@
     "react": "19.2.9",
     "react-dom": "19.2.9",
     "rimraf": "3.0.2",
-    "sharp": "0.35.4",
+    "sharp": "0.35.6",
     "sort-package-json": "^2.10.0",
     "typescript": "5.7.3",
     "vite-tsconfig-paths": "6.0.5",
-    "vitest": "4.0.18"
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "payload": "^3.95.0"
