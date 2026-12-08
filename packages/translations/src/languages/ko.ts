@@ -639,6 +639,11 @@ export const koTranslations: DefaultTranslationsObject = {
     addFile: '파일 추가',
     addFiles: '파일 추가',
     bulkUpload: '일괄 업로드',
+    bulkUploadFailed: '{{label}} {{count}}개를 업로드하지 못했습니다.',
+    bulkUploadPartiallySucceeded:
+      '{{label}} {{total}}개 중 {{count}}개를 업로드했습니다. 나머지를 수정한 후 다시 저장하세요.',
+    bulkUploadPosition: '{{total}}개 중 {{current}}번째',
+    bulkUploadSucceeded: '{{label}} {{count}}개를 업로드했습니다.',
     cancelUpload: '업로드 취소',
     copyLinkToFile: '파일에 대한 링크 복사',
     copyURL: 'URL 복사',
@@ -646,6 +651,8 @@ export const koTranslations: DefaultTranslationsObject = {
     cropBottom: '아래쪽 자르기 핸들',
     cropBottomLeft: '왼쪽 아래 자르기 핸들',
     cropBottomRight: '오른쪽 아래 자르기 핸들',
+    cropLargerThanImage:
+      '자르기 영역이 이미지보다 큽니다. 자르기 영역은 {{cropWidth}} × {{cropHeight}} 픽셀이고, 이미지는 {{imageWidth}} × {{imageHeight}} 픽셀입니다.',
     cropLeft: '왼쪽 자르기 핸들',
     cropRight: '오른쪽 자르기 핸들',
     cropToolDescription:
@@ -657,6 +664,7 @@ export const koTranslations: DefaultTranslationsObject = {
     dragAndDrop: '파일을 끌어다 놓으세요',
     dragAndDropHere: '또는 여기로 파일을 끌어다 놓으세요',
     editImage: '이미지 수정',
+    file: '파일',
     fileName: '파일 이름',
     fileSize: '파일 크기',
     filesToUpload: '업로드할 파일들',
@@ -673,6 +681,7 @@ export const koTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: '클립보드에서 붙여넣기',
     pasteURL: 'URL 붙여넣기',
     previewSizes: '미리보기 크기',
+    processingAndSavingFile: '{{filename}} 처리 및 저장 중…',
     renameFile: '파일 이름 변경',
     replaceFile: '파일 교체',
     resumingFile: '{{filename}} 재개 중',
@@ -683,6 +692,16 @@ export const koTranslations: DefaultTranslationsObject = {
     setFocalPoint: '초점 설정',
     sizes: '크기',
     sizesFor: '{{label}} 크기',
+    transformKeyNeedsStoredOriginal_one:
+      '업로드 시 이 키를 적용하도록 구성된 변환기가 없습니다. {{owners}}은(는) "{{collection}}"의 {{mimeType}} 변형을 요청 시 생성하며, 원본 파일은 저장되지 않습니다.',
+    transformKeyNeedsStoredOriginal_other:
+      '업로드 시 이 키를 적용하도록 구성된 변환기가 없습니다. {{owners}}은(는) "{{collection}}"의 {{mimeType}} 변형을 요청 시 생성하며, 원본 파일은 저장되지 않습니다.',
+    transformKeyNotAppliedAtRequest_one:
+      '업로드 시 이 키를 적용하도록 구성된 변환기가 없습니다. {{owners}}은(는) "{{collection}}"의 {{mimeType}} 변형을 요청 시 생성하지만, 요청 시점에는 이 키를 적용하지 않습니다.',
+    transformKeyNotAppliedAtRequest_other:
+      '업로드 시 이 키를 적용하도록 구성된 변환기가 없습니다. {{owners}}은(는) "{{collection}}"의 {{mimeType}} 변형을 요청 시 생성하지만, 요청 시점에는 이 키를 적용하지 않습니다.',
+    transformKeySkippedByCompleteStage:
+      '변환기 "{{completedTransformer}}"이(가) complete를 반환했으므로, 이 키를 적용하는 변환기 "{{skippedTransformer}}"이(가) 실행되지 않았습니다.',
     uploadFileMismatch: '선택한 파일이 중단된 업로드와 일치하지 않습니다.',
     uploadingFile: '{{filename}} 업로드 중',
     uploadingFileProgress: '{{filename}} 업로드 중: {{percent}}%',
@@ -759,6 +778,8 @@ export const koTranslations: DefaultTranslationsObject = {
     draft: '초안',
     draftHasPublishedVersion: '발행된 버전이 있는 초안',
     draftSavedSuccessfully: '초안이 저장되었습니다.',
+    duplicateScheduledEvent:
+      '이 이벤트는 이미 이 시간에 예약되어 있습니다. 다른 시간을 선택하거나 기존 이벤트를 삭제하세요.',
     lastSavedAgo: '{{distance}} 전에 저장됨',
     modifiedOnly: '수정된 것만',
     moreVersions: '더 많은 버전...',
@@ -785,6 +806,7 @@ export const koTranslations: DefaultTranslationsObject = {
     revertToPublished: '게시된 상태로 되돌리기',
     revertUnsuccessful: '되돌리기 실패. 이전에 게시된 버전을 찾을 수 없습니다.',
     saveDraft: '초안 저장',
+    scheduleAs: '예약 실행 후 상태',
     scheduledSuccessfully: '성공적으로 예약되었습니다.',
     schedulePublish: '발행 일정',
     selectLocales: '표시할 locale 선택',

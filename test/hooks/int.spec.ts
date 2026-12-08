@@ -22,7 +22,7 @@ import {
 import { relationsSlug } from './collections/Relations/index.js'
 import { transformSlug } from './collections/Transform/index.js'
 import { hooksUsersSlug } from './collections/Users/index.js'
-import { HooksConfig } from './config.js'
+import { afterInitPayloads, HooksConfig } from './config.js'
 import { dataHooksGlobalSlug } from './globals/Data/index.js'
 import { afterReadSlug, beforeValidateSlug, overrideAccessSlug } from './shared.js'
 
@@ -540,7 +540,10 @@ test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
       expect(result.afterLoginHook).toStrictEqual(true)
     })
 
-    test('should call afterLogin hook on password reset', async ({ payload }) => {
+    test('should call afterLogin and pass the main save mode on password reset', async ({
+      payload,
+    }) => {
+      const draftCalls: (boolean | undefined)[] = []
       const resetUser = await payload.create({
         collection: hooksUsersSlug,
         data: {
@@ -565,6 +568,7 @@ test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
 
       const { user } = await payload.resetPassword({
         collection: hooksUsersSlug,
+        context: { resetPasswordDraftCalls: draftCalls },
         overrideAccess: true,
         data: {
           password: 'newPassword123',
@@ -574,6 +578,7 @@ test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
 
       expect(user).toBeDefined()
       expect(user.afterLoginHook).toStrictEqual(true)
+      expect(draftCalls).toEqual([false, false])
 
       const result = await payload.findByID({
         id: user.id,
@@ -743,6 +748,12 @@ test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
       const body = await response.json()
       expect(response.status).toEqual(418)
       expect(body).toEqual({ errors: [{ message: "I'm a teapot" }] })
+    })
+  })
+
+  test.describe('config level after init hook', () => {
+    test('should run with the initialized Payload instance', ({ payload }) => {
+      expect(afterInitPayloads).toContain(payload)
     })
   })
 

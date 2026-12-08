@@ -648,6 +648,11 @@ export const hyTranslations: DefaultTranslationsObject = {
     addFile: 'Ավելացնել ֆայլ',
     addFiles: 'Ավելացնել ֆայլեր',
     bulkUpload: 'Զանգվածային վերբեռնում',
+    bulkUploadFailed: 'Չհաջողվեց վերբեռնել {{count}} {{label}}։',
+    bulkUploadPartiallySucceeded:
+      'Վերբեռնվել է {{count}}՝ {{total}} {{label}}-ից։ Ուղղեք մնացածը և նորից պահպանեք։',
+    bulkUploadPosition: '{{current}}՝ {{total}}-ից',
+    bulkUploadSucceeded: 'Վերբեռնվել է {{count}} {{label}}։',
     cancelUpload: 'Չեղարկել վերբեռնումը',
     copyLinkToFile: 'Պատճենել հղումը ֆայլին',
     copyURL: 'Պատճենել URL-ը',
@@ -655,6 +660,8 @@ export const hyTranslations: DefaultTranslationsObject = {
     cropBottom: 'Կտրման ստորին բռնակ',
     cropBottomLeft: 'Կտրման ստորին ձախ բռնակ',
     cropBottomRight: 'Կտրման ստորին աջ բռնակ',
+    cropLargerThanImage:
+      'Կտրման տարածքը մեծ է պատկերից։ Կտրման տարածքը {{cropWidth}} × {{cropHeight}} պիքսել է, իսկ պատկերը՝ {{imageWidth}} × {{imageHeight}} պիքսել։',
     cropLeft: 'Կտրման ձախ բռնակ',
     cropRight: 'Կտրման աջ բռնակ',
     cropToolDescription:
@@ -666,6 +673,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Քաշեք և գցեք ֆայլը',
     dragAndDropHere: 'կամ քաշեք և գցեք ֆայլն այստեղ',
     editImage: 'Խմբագրել պատկերը',
+    file: 'Ֆայլ',
     fileName: 'Ֆայլի անուն',
     fileSize: 'Ֆայլի չափ',
     filesToUpload: 'Վերբեռնման ֆայլեր',
@@ -683,6 +691,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Տեղադրել սեղմատախտակից',
     pasteURL: 'Տեղադրել URL',
     previewSizes: 'Նախադիտման չափեր',
+    processingAndSavingFile: '{{filename}}-ի մշակում և պահպանում…',
     renameFile: 'Վերանվանել ֆայլը',
     replaceFile: 'Փոխարինել ֆայլը',
     resumingFile: '{{filename}}-ի վերսկսում',
@@ -694,6 +703,16 @@ export const hyTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Սահմանել կիզակետ',
     sizes: 'Չափեր',
     sizesFor: 'Չափեր {{label}}-ի համար',
+    transformKeyNeedsStoredOriginal_one:
+      'Կարգավորված ոչ մի փոխակերպիչ այս բանալին չի կիրառում վերբեռնման ժամանակ։ {{owners}} "{{collection}}"-ի {{mimeType}} ածանցյալ տարբերակները ստեղծում է հարցման պահին, և բնօրինակ ֆայլը չի պահվում։',
+    transformKeyNeedsStoredOriginal_other:
+      'Կարգավորված ոչ մի փոխակերպիչ այս բանալին չի կիրառում վերբեռնման ժամանակ։ {{owners}} "{{collection}}"-ի {{mimeType}} ածանցյալ տարբերակները ստեղծում են հարցման պահին, և բնօրինակ ֆայլը չի պահվում։',
+    transformKeyNotAppliedAtRequest_one:
+      'Կարգավորված ոչ մի փոխակերպիչ այս բանալին չի կիրառում վերբեռնման ժամանակ։ {{owners}} "{{collection}}"-ի {{mimeType}} ածանցյալ տարբերակները ստեղծում է հարցման պահին, բայց այս բանալին չի կիրառում հարցման ժամանակ։',
+    transformKeyNotAppliedAtRequest_other:
+      'Կարգավորված ոչ մի փոխակերպիչ այս բանալին չի կիրառում վերբեռնման ժամանակ։ {{owners}} "{{collection}}"-ի {{mimeType}} ածանցյալ տարբերակները ստեղծում են հարցման պահին, բայց այս բանալին չեն կիրառում հարցման ժամանակ։',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" փոխակերպիչը վերադարձրեց complete, ուստի "{{skippedTransformer}}" փոխակերպիչը, որը կիրառում է այս բանալին, չգործարկվեց։',
     uploadFileMismatch: 'Ընտրված ֆայլը չի համապատասխանում ընդհատված վերբեռնմանը։',
     uploadingFile: '{{filename}}-ի վերբեռնում',
     uploadingFileProgress: '{{filename}}-ի վերբեռնում՝ {{percent}}%',
@@ -779,6 +798,8 @@ export const hyTranslations: DefaultTranslationsObject = {
     draft: 'Սևագիր',
     draftHasPublishedVersion: 'Սրաց (ունի հրատարակված տարբերակ)',
     draftSavedSuccessfully: 'Սևագիրը հաջողությամբ պահպանվել է։',
+    duplicateScheduledEvent:
+      'Այս իրադարձությունն արդեն նախատեսված է այս ժամին։ Ընտրեք այլ ժամ կամ ջնջեք առկա իրադարձությունը։',
     lastSavedAgo: 'Պահպանվել է {{distance}} առաջ',
     modifiedOnly: 'Միայն փոփոխված',
     moreVersions: 'Ավելի շատ տարբերակներ...',
@@ -805,6 +826,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Հետ բերել հրապարակված վիճակին',
     revertUnsuccessful: 'Վերացումը չհաջողվել: Նախկինում հրապարակված տարբերակներ չեն հայտնաբերվել:',
     saveDraft: 'Պահպանել սևագիրը',
+    scheduleAs: 'Պլանավորել որպես',
     scheduledSuccessfully: 'Հաջողությամբ պլանավորված։',
     schedulePublish: 'Պլանավորել հրապարակումը',
     selectLocales: 'Ընտրեք ցուցադրման լոկալները',

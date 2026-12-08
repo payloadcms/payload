@@ -122,10 +122,6 @@ export type ListViewClientProps = {
    */
   HierarchyIcon?: React.ReactNode
   /**
-   * Resolved small icon component for hierarchy collections (used in table rows)
-   */
-  HierarchySmallIcon?: React.ReactNode
-  /**
    * @deprecated
    */
   listPreferences?: CollectionPreferences

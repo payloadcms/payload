@@ -19,6 +19,8 @@ export type ContractStages = {
   handledTransformKeys?: string[]
   /** The `_transforms` keys the transformer claims in the saved-state phase of a request. */
   requestClaims?: string[]
+  /** The `_transforms` keys the transformer also claims when core plans a variant run. */
+  variantClaims?: string[]
 }
 
 /** The arguments the contract transformer received, in the order the calls ran. */
@@ -63,13 +65,20 @@ export const contractTransformers: UploadTransformer[] = [
 
       const contractStages = args.req.context?.contractStages as ContractStages | undefined
 
-      return contractStages
-        ? {
-            canTransform: true,
-            handledTransformKeys: contractStages.handledTransformKeys,
-            options: { stage: 'first' },
-          }
-        : false
+      if (!contractStages) {
+        return false
+      }
+
+      const { handledTransformKeys, variantClaims } = contractStages
+
+      return {
+        canTransform: true,
+        handledTransformKeys:
+          args.variantName !== undefined && variantClaims
+            ? [...(handledTransformKeys ?? []), ...variantClaims]
+            : handledTransformKeys,
+        options: { stage: 'first' },
+      }
     },
     handleRequest: async (args) => {
       contractCalls.handleRequest.push({ ...args, slug: 'contract-first' })

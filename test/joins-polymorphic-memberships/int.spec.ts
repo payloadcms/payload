@@ -505,10 +505,9 @@ test.suite('Joins through relationships and uploads', { config: './config.ts' },
     },
   )
 
-  // D1 allows 100 bound parameters per query, and polymorphic joins bind their values once per collection
   test.options(
     'should filter draft members by the document createdAt timestamp',
-    { db: (adapter) => !isMongo && adapter !== 'd1' },
+    { db: () => !isMongo },
     async ({ payload }) => {
       const topic = await payload.create({
         collection: topicsSlug,
@@ -552,10 +551,9 @@ test.suite('Joins through relationships and uploads', { config: './config.ts' },
     },
   )
 
-  // D1 allows 100 bound parameters per query, and polymorphic joins bind their values once per collection
   test.options(
     'should count and page members once for the requested parent and field',
-    { db: (adapter) => !isMongo && adapter !== 'd1' },
+    { db: () => !isMongo },
     async ({ payload }) => {
       const featured = await payload.create({
         collection: topicsSlug,
