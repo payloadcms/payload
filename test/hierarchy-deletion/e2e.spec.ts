@@ -9,7 +9,7 @@ import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../playwright.config.js'
-import { folderFieldName, foldersSlug } from './shared.js'
+import { folderFieldName, foldersSlug, pagesSlug } from './shared.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -73,6 +73,35 @@ test('bulk deleting a hierarchy item trashes it and its descendants', async ({ p
   } finally {
     await payload
       .delete({ collection: foldersSlug, id: parent.id, overrideAccess: true, trash: true })
+      .catch(() => {})
+  }
+})
+
+test('bulk deleting a hierarchy page previews its descendants', async ({ page }) => {
+  const parent = await payload.create({
+    collection: pagesSlug,
+    data: { title: 'Bulk preview parent' },
+    overrideAccess: true,
+  })
+  const child = await payload.create({
+    collection: pagesSlug,
+    data: { title: 'Bulk preview child', parent: parent.id },
+    overrideAccess: true,
+  })
+
+  try {
+    await initPage({ page, serverURL })
+    await page.goto(new AdminUrlUtil(serverURL, pagesSlug).hierarchy)
+    await page.locator('tr', { hasText: parent.title }).getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+
+    const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
+    await expect(
+      confirmation.locator('.hierarchy-deletion-warning__title', { hasText: child.title }),
+    ).toBeVisible()
+  } finally {
+    await payload
+      .delete({ collection: pagesSlug, id: parent.id, overrideAccess: true, trash: true })
       .catch(() => {})
   }
 })
