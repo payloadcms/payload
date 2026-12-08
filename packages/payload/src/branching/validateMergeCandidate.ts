@@ -1,6 +1,6 @@
 import type { JsonObject, PayloadRequest, Where } from '../types/index.js'
 import type { ValidationResult } from '../types/validation.js'
-import type { MergeValidationRelationshipTargets } from './mergeValidationRelationships.js'
+import type { DeferredFilterOptionTargets } from './deferredFilterOptionTargets.js'
 import type { BranchMergeValidationCandidate } from './validation.js'
 
 import { ensureUsernameOrEmail } from '../auth/ensureUsernameOrEmail.js'
@@ -18,7 +18,7 @@ import {
 import { runValidationLifecycle } from '../utilities/runValidationLifecycle.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
 import { getLatestGlobalVersion } from '../versions/getLatestGlobalVersion.js'
-import { attachMergeValidationRelationshipTargets } from './mergeValidationRelationships.js'
+import { setDeferredFilterOptionTargets } from './deferredFilterOptionTargets.js'
 import { branchField, MAIN_BRANCH } from './types.js'
 import { createBranchMergeValidationRequest } from './validation.js'
 
@@ -30,21 +30,21 @@ export const validateMergeCandidate = async ({
   accessWhere,
   branch,
   candidate,
-  relationshipTargets,
+  deferredFilterOptionTargets,
   req,
   source,
 }: {
   accessWhere?: Where
   branch?: string
   candidate: BranchMergeValidationCandidate
-  relationshipTargets?: MergeValidationRelationshipTargets
+  deferredFilterOptionTargets?: DeferredFilterOptionTargets
   req: PayloadRequest
   source?: JsonObject
 }): Promise<ValidationResult> => {
   const validationReq = createBranchMergeValidationRequest({ req })
   const { payload } = validationReq
   setRequestLocale({ locale: candidate.locale, payload, req: validationReq })
-  attachMergeValidationRelationshipTargets({ req: validationReq, targets: relationshipTargets })
+  setDeferredFilterOptionTargets({ req: validationReq, targets: deferredFilterOptionTargets })
 
   const collection = candidate.collectionSlug
     ? payload.collections[candidate.collectionSlug]!.config

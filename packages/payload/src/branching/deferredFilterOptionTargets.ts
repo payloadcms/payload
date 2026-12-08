@@ -1,16 +1,16 @@
 import type { PayloadRequest } from '../types/index.js'
 import type { BranchMergeValidationCandidate } from './validation.js'
 
-export type MergeValidationRelationshipTargets = Map<string, Set<string>>
+export type DeferredFilterOptionTargets = Map<string, Set<string>>
 
-const targetsByRequest = new WeakMap<PayloadRequest, MergeValidationRelationshipTargets>()
+const targetsByRequest = new WeakMap<PayloadRequest, DeferredFilterOptionTargets>()
 
-export const attachMergeValidationRelationshipTargets = ({
+export const setDeferredFilterOptionTargets = ({
   req,
   targets,
 }: {
   req: PayloadRequest
-  targets: MergeValidationRelationshipTargets | undefined
+  targets: DeferredFilterOptionTargets | undefined
 }): void => {
   if (targets) {
     targetsByRequest.set(req, targets)
@@ -18,7 +18,7 @@ export const attachMergeValidationRelationshipTargets = ({
 }
 
 /** Selected creates are checked against filterOptions when their ordered writes reach main. */
-export const getMergeValidationRelationshipTargets = ({
+export const getDeferredFilterOptionTargets = ({
   collectionSlug,
   req,
 }: {
@@ -27,12 +27,12 @@ export const getMergeValidationRelationshipTargets = ({
 }): ReadonlySet<string> | undefined => targetsByRequest.get(req)?.get(collectionSlug)
 
 /** Collect IDs from selected changes without materializing the locale candidate stream. */
-export const collectMergeValidationRelationshipTargets = ({
+export const collectDeferredFilterOptionTargets = ({
   changes,
 }: {
   changes: Iterable<Pick<BranchMergeValidationCandidate, 'collectionSlug' | 'docID'>>
-}): MergeValidationRelationshipTargets => {
-  const targets: MergeValidationRelationshipTargets = new Map()
+}): DeferredFilterOptionTargets => {
+  const targets: DeferredFilterOptionTargets = new Map()
 
   for (const { collectionSlug, docID } of changes) {
     if (collectionSlug && docID !== undefined) {
