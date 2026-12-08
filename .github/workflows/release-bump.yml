@@ -57,7 +57,8 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           case "$ACTOR" in
-            denolfe|DanRibbens) ;;
+            denolfe | DanRibbens | AlessioGr | GermanJablo | jacobsfletch | JarrodMFlesch | \
+            JessRynkar | nathanlentz | PatrikKozak | paulpopus | r1tsuu | sling-figma) ;;
             *) echo "::error::$ACTOR is not authorized to dispatch release-bump"; exit 1 ;;
           esac
       - name: Mint App token
