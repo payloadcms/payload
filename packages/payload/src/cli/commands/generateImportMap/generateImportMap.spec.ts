@@ -1,5 +1,12 @@
-import { describe, beforeEach, expect, it, vitest } from 'vitest'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it, vitest } from 'vitest'
+
 import type { PayloadComponent } from '../../../index.js'
+
+import { buildConfig } from '../../../config/build.js'
+import { generateImportMap } from './generateImportMap.js'
 import { addPayloadComponentToImportMap } from './utilities/addPayloadComponentToImportMap.js'
 import { getImportMapToBaseDirPath } from './utilities/getImportMapToBaseDirPath.js'
 
@@ -211,5 +218,42 @@ describe('addPayloadComponentToImportMap', () => {
       expectedPath: './components/MyComponent.js',
       expectedSpecifier: 'MyExport',
     })
+  })
+})
+
+describe('generateImportMap', () => {
+  it('should register hierarchy icons when the sidebar tab is disabled', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'payload-import-map-'))
+    const importMapFile = join(directory, 'importMap.js')
+
+    try {
+      const config = await buildConfig({
+        admin: { importMap: { baseDir: directory, importMapFile } },
+        collections: [
+          {
+            slug: 'topics',
+            fields: [],
+            hierarchy: {
+              admin: {
+                components: { SmallIcon: './SmallTopicIcon.js' },
+                injectSidebarTab: false,
+              },
+              parentFieldName: 'parent',
+            },
+          },
+        ],
+        db: { defaultIDType: 'text', init: vitest.fn() },
+        secret: 'test-secret',
+      })
+
+      await generateImportMap(config, { log: false })
+
+      const importMapSource = await readFile(importMapFile, 'utf8')
+
+      expect(importMapSource).toContain('"@payloadcms/ui#TagIcon"')
+      expect(importMapSource).toContain('"./SmallTopicIcon.js#default"')
+    } finally {
+      await rm(directory, { force: true, recursive: true })
+    }
   })
 })
