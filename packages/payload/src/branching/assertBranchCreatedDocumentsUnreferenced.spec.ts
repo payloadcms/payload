@@ -111,6 +111,18 @@ describe('hasConfiguredRelationshipValue', () => {
     ).toBe(true)
   })
 
+  it('should skip unfiltered relationships and rich text when checking only filtered fields', () => {
+    expect(
+      hasConfiguredRelationshipValue({
+        data: { category: 'category-id', content: { root: {} } },
+        dataShape: 'flattened',
+        fields: [...fields, { name: 'content', type: 'richText' } as FlattenedField],
+        onlyFiltered: true,
+        payloadBlocks,
+      }),
+    ).toBe(false)
+  })
+
   it('should keep dependency lookup enabled for an unknown stored block type', () => {
     expect(
       hasConfiguredRelationshipValue({

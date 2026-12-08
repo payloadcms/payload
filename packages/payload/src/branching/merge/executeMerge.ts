@@ -144,47 +144,6 @@ const readBranchUploadVersionDocuments = async ({
   )
 }
 
-const orderChangesByDependencies = <TChange extends { id: unknown }>({
-  changes,
-  dependencyChangeIDsByChangeID,
-}: {
-  changes: TChange[]
-  dependencyChangeIDsByChangeID: Map<string, Set<string>>
-}): TChange[] => {
-  const changesByID = new Map(changes.map((change) => [String(change.id), change]))
-  const orderedChanges: TChange[] = []
-  const orderedChangeIDs = new Set<string>()
-  const visitingChangeIDs = new Set<string>()
-
-  const visitChange = (change: TChange): void => {
-    const changeID = String(change.id)
-
-    if (orderedChangeIDs.has(changeID) || visitingChangeIDs.has(changeID)) {
-      return
-    }
-
-    visitingChangeIDs.add(changeID)
-
-    for (const dependencyChangeID of dependencyChangeIDsByChangeID.get(changeID) ?? []) {
-      const dependencyChange = changesByID.get(dependencyChangeID)
-
-      if (dependencyChange) {
-        visitChange(dependencyChange)
-      }
-    }
-
-    visitingChangeIDs.delete(changeID)
-    orderedChangeIDs.add(changeID)
-    orderedChanges.push(change)
-  }
-
-  for (const change of changes) {
-    visitChange(change)
-  }
-
-  return orderedChanges
-}
-
 const getSnapshotDocumentTitle = ({
   after,
   docID,
@@ -312,10 +271,7 @@ export const executeMerge = async ({
       throw new APIError(dependencyPlan.blocked[0]!.message, 409)
     }
 
-    const applicableInWriteOrder = orderChangesByDependencies({
-      changes: applicable,
-      dependencyChangeIDsByChangeID: dependencyPlan.dependencyChangeIDsByChangeID,
-    })
+    const applicableInWriteOrder: PreparedBranchChange[] = dependencyPlan.orderedChanges
 
     for (
       let batchStart = 0;

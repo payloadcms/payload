@@ -113,6 +113,7 @@ export const prepareMerge = async ({
   const resolved = await resolveEffectiveOperations({ branch, changes: pending, payload, req })
   const { blocked, validation } = await checkPendingMerge({
     branch,
+    dryRun,
     overrideAccess,
     payload,
     pendingGlobals,
@@ -235,6 +236,7 @@ export const revalidatePreparedMerge = async ({
 
 async function checkPendingMerge({
   branch,
+  dryRun = false,
   overrideAccess,
   payload,
   pendingGlobals,
@@ -242,6 +244,7 @@ async function checkPendingMerge({
   resolved,
 }: {
   branch: string
+  dryRun?: boolean
   overrideAccess: boolean
   payload: Payload
   pendingGlobals: PreparedBranchChange[]
@@ -274,6 +277,7 @@ async function checkPendingMerge({
       pending: resolved,
       pendingGlobals,
       req: targetReq,
+      throwOnCycle: !dryRun,
     })),
   )
 

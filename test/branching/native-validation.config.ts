@@ -25,6 +25,13 @@ const fields: Field[] = [
       ],
     },
   },
+  {
+    name: 'related',
+    type: 'relationship',
+    filterOptions: { title: { equals: 'Eligible target' } },
+    localized: true,
+    relationTo: nativeValidationSlug,
+  },
   { name: 'uniqueKey', type: 'text', unique: true },
   {
     name: 'link',

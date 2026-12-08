@@ -6,7 +6,6 @@ const ObjectId = 'default' in ObjectIdImport ? ObjectIdImport.default : ObjectId
 import type { TFunction } from '@payloadcms/translations'
 
 import type { RichTextAdapter } from '../admin/types.js'
-import type { CollectionSlug } from '../index.js'
 import type { Where } from '../types/index.js'
 import type {
   ArrayField,
@@ -626,13 +625,12 @@ const validateFilterOptions: Validate<
       [collection: string]: (number | string)[]
     } = {}
 
-    const falseCollections: CollectionSlug[] = []
     const collections = !Array.isArray(relationTo) ? [relationTo] : relationTo
     const values = Array.isArray(value) ? value : [value]
 
     for (const collection of collections) {
       try {
-        let optionFilter =
+        const optionFilter =
           typeof filterOptions === 'function'
             ? await filterOptions({
                 id: id!,
@@ -645,8 +643,9 @@ const validateFilterOptions: Validate<
               })
             : filterOptions
 
-        if (optionFilter === true) {
-          optionFilter = null
+        if (optionFilter === false) {
+          options[collection] = []
+          continue
         }
 
         const valueIDs: (number | string)[] = []
@@ -670,13 +669,8 @@ const validateFilterOptions: Validate<
             and: [{ id: { in: valueIDs } }],
           }
 
-          // @ts-expect-error - I don't understand why optionFilter is inferred as `false | Where | null` instead of `boolean | Where | null`
-          if (optionFilter && optionFilter !== true) {
+          if (typeof optionFilter === 'object' && optionFilter) {
             findWhere.and?.push(optionFilter)
-          }
-
-          if (optionFilter === false) {
-            falseCollections.push(collection)
           }
 
           const result = await req.payloadDataLoader.find({
@@ -692,16 +686,14 @@ const validateFilterOptions: Validate<
 
           options[collection] = result.docs.map((doc) => doc.id)
 
-          if (optionFilter !== false) {
-            const deferredTargets = getDeferredFilterOptionTargets({
-              collectionSlug: collection,
-              req,
-            })
+          const deferredTargets = getDeferredFilterOptionTargets({
+            collectionSlug: collection,
+            req,
+          })
 
-            // These documents do not exist on main until their selected creates run. Keep
-            // ordinary main lookups and defer only their membership checks to the writes.
+          if (deferredTargets) {
             for (const id of valueIDs) {
-              if (deferredTargets?.has(String(id))) {
+              if (deferredTargets.has(String(id))) {
                 options[collection].push(id)
               }
             }
@@ -737,10 +729,6 @@ const validateFilterOptions: Validate<
       if (Array.isArray(relationTo) && typeof val === 'object' && val?.relationTo) {
         collection = val.relationTo
         requestedID = val.value
-      }
-
-      if (falseCollections.find((slug) => relationTo === slug)) {
-        return true
       }
 
       if (!options[collection!]) {

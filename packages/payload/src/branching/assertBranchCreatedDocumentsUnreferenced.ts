@@ -467,40 +467,24 @@ export const hasConfiguredRelationshipValue = ({
   data,
   dataShape,
   fields,
+  onlyFiltered = false,
+  parentIsLocalized = false,
   payloadBlocks,
 }: {
   data: unknown
   dataShape: BranchCreatedReferenceArgs['dataShape']
   fields: FlattenedField[]
-  payloadBlocks: PayloadRequest['payload']['blocks']
-}): boolean =>
-  hasConfiguredRelationshipValueInFields({
-    data,
-    dataShape,
-    fields,
-    parentIsLocalized: false,
-    payloadBlocks,
-  })
-
-const hasConfiguredRelationshipValueInFields = ({
-  data,
-  dataShape,
-  fields,
-  parentIsLocalized,
-  payloadBlocks,
-}: {
-  data: unknown
-  dataShape: BranchCreatedReferenceArgs['dataShape']
-  fields: FlattenedField[]
-  parentIsLocalized: boolean
+  onlyFiltered?: boolean
+  parentIsLocalized?: boolean
   payloadBlocks: PayloadRequest['payload']['blocks']
 }): boolean => {
   if (Array.isArray(data)) {
     return data.some((entry) =>
-      hasConfiguredRelationshipValueInFields({
+      hasConfiguredRelationshipValue({
         data: entry,
         dataShape,
         fields,
+        onlyFiltered,
         parentIsLocalized,
         payloadBlocks,
       }),
@@ -524,6 +508,7 @@ const hasConfiguredRelationshipValueInFields = ({
 
     if (field.type === 'relationship' || field.type === 'upload') {
       if (
+        (!onlyFiltered || field.filterOptions !== undefined) &&
         fieldValues.some((value) =>
           nestedValueMatches({
             matches: (nestedValue) =>
@@ -539,7 +524,7 @@ const hasConfiguredRelationshipValueInFields = ({
     }
 
     if (field.type === 'richText') {
-      if (fieldValues.some((value) => value !== undefined && value !== null)) {
+      if (!onlyFiltered && fieldValues.some((value) => value !== undefined && value !== null)) {
         return true
       }
 
@@ -549,10 +534,11 @@ const hasConfiguredRelationshipValueInFields = ({
     if (field.type === 'array' || field.type === 'group' || field.type === 'tab') {
       if (
         fieldValues.some((value) =>
-          hasConfiguredRelationshipValueInFields({
+          hasConfiguredRelationshipValue({
             data: value,
             dataShape,
             fields: field.flattenedFields,
+            onlyFiltered,
             parentIsLocalized: nestedParentIsLocalized,
             payloadBlocks,
           }),
@@ -580,14 +566,15 @@ const hasConfiguredRelationshipValueInFields = ({
             const block = resolveBlock({ blockType: rowRecord.blockType, field, payloadBlocks })
 
             return block
-              ? hasConfiguredRelationshipValueInFields({
+              ? hasConfiguredRelationshipValue({
                   data: rowRecord,
                   dataShape,
                   fields: block.flattenedFields,
+                  onlyFiltered,
                   parentIsLocalized: nestedParentIsLocalized,
                   payloadBlocks,
                 })
-              : true
+              : !onlyFiltered
           },
           value,
         }),

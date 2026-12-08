@@ -4,7 +4,7 @@ import { createPayloadRequest } from 'payload'
 import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
-import { nativeValidationSlug } from './native-validation.config.js'
+import { nativeDraftValidationSlug, nativeValidationSlug } from './native-validation.config.js'
 import { branchChangesSlug, branchesSlug } from './shared.js'
 import { createTrustedPayload } from './trustedPayload.js'
 
@@ -47,6 +47,37 @@ const prepareRelatedDocuments = async ({
   const req = await createPayloadRequest({ payload, user: { ...user, collection: 'users' } })
 
   return { dependent, req, target, trusted }
+}
+
+const prepareTranslatedRelationship = async ({
+  collection = nativeDraftValidationSlug,
+  payload,
+}: {
+  collection?: typeof nativeDraftValidationSlug | typeof nativeValidationSlug
+  payload: Payload
+}) => {
+  const trusted = createTrustedPayload(payload)
+  await trusted.create({ collection: branchesSlug, data: { name: branch } })
+  const target = await trusted.create({
+    branch,
+    collection: nativeValidationSlug,
+    data: { ...validData, title: 'Eligible target' },
+  })
+  const dependent = await trusted.create({
+    branch,
+    collection,
+    data: { ...validData, _status: 'published' },
+    locale: 'en',
+  })
+  await trusted.update({
+    id: dependent.id,
+    branch,
+    collection,
+    data: { ...validData, _status: 'published', items: null, layout: null, related: target.id },
+    locale: 'fr',
+  })
+
+  return { dependent, target, trusted }
 }
 
 test.suite('Branch merge relationship filters', { config: './native-validation.config.ts' }, () => {
@@ -206,5 +237,143 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     await expect(
       trusted.branches.merge({ branch, overrideAccess: false, req }),
     ).rejects.toMatchObject({ name: 'ValidationError' })
+  })
+
+  for (const [scenario, collection] of [
+    ['localized publication status', nativeDraftValidationSlug],
+    ['drafts disabled', nativeValidationSlug],
+  ] as const) {
+    test(`should check the secondary locale filter on promotion with ${scenario}`, async ({
+      payload,
+    }) => {
+      const { dependent, target, trusted } = await prepareTranslatedRelationship({
+        collection,
+        payload,
+      })
+      await trusted.update({
+        id: target.id,
+        branch,
+        collection: nativeValidationSlug,
+        data: { title: 'Ineligible target' },
+      })
+
+      const preview = await trusted.branches.merge({ branch, dryRun: true })
+
+      expect(preview.canMerge).toBe(true)
+      await expect(trusted.branches.merge({ branch })).rejects.toMatchObject({
+        name: 'ValidationError',
+        data: {
+          errors: expect.arrayContaining([
+            expect.objectContaining({ locale: 'fr', path: 'related' }),
+          ]),
+        },
+      })
+      const main = await trusted.findByID({
+        id: dependent.id,
+        branch: 'main',
+        collection,
+        disableErrors: true,
+        locale: 'fr',
+      })
+
+      expect(main).toBeNull()
+    })
+  }
+
+  test('should promote a valid filtered translation with untranslated rows', async ({
+    payload,
+  }) => {
+    const { dependent, target, trusted } = await prepareTranslatedRelationship({ payload })
+    const result = await trusted.branches.merge({ branch })
+
+    expect(result.merged).toHaveLength(2)
+    const main = await trusted.findByID({
+      id: dependent.id,
+      branch: 'main',
+      collection: nativeDraftValidationSlug,
+      depth: 0,
+      fallbackLocale: false,
+      locale: 'fr',
+    })
+
+    expect(main.related).toBe(target.id)
+    expect(main._status).toBe('published')
+  })
+
+  test('should enforce an explicit false polymorphic filter during the ordered write', async ({
+    payload,
+  }) => {
+    const { req, trusted } = await prepareRelatedDocuments({ payload })
+    reference.filterOptions = ({ req }) => req.operation === 'validate'
+
+    const preview = await trusted.branches.merge({
+      branch,
+      dryRun: true,
+      overrideAccess: false,
+      req,
+    })
+
+    expect(preview.canMerge).toBe(true)
+    await expect(
+      trusted.branches.merge({ branch, overrideAccess: false, req }),
+    ).rejects.toMatchObject({
+      name: 'ValidationError',
+      data: {
+        errors: expect.arrayContaining([expect.objectContaining({ path: 'link.reference' })]),
+      },
+    })
+  })
+
+  test('should keep selected targets available across delegated validation batches', async ({
+    payload,
+  }) => {
+    const { dependent, req, target, trusted } = await prepareRelatedDocuments({ payload })
+    const validate = payload.config.branching.validate
+
+    vi.spyOn(payload.config.branching, 'validate').mockImplementation(async (args) => {
+      for (const candidate of args.candidates) {
+        const result = await validate({ ...args, candidates: [{ ...candidate }] })
+        if (!result.valid) {
+          return result
+        }
+      }
+      return { errors: [], valid: true }
+    })
+    const result = await trusted.branches.merge({ branch, overrideAccess: false, req })
+
+    expect(result.validationErrors).toEqual([])
+    expect(result.merged.map(({ docID }) => docID)).toEqual([target.id, dependent.id])
+  })
+
+  test('should report both documents in a filtered dependency cycle during preview', async ({
+    payload,
+  }) => {
+    const { dependent, req, target, trusted } = await prepareRelatedDocuments({ payload })
+    await trusted.update({
+      id: target.id,
+      branch,
+      collection: nativeValidationSlug,
+      data: {
+        link: {
+          type: 'internal',
+          reference: { relationTo: nativeValidationSlug, value: dependent.id },
+        },
+      },
+    })
+
+    const preview = await trusted.branches.merge({
+      branch,
+      dryRun: true,
+      overrideAccess: false,
+      req,
+    })
+
+    expect(preview.canMerge).toBe(false)
+    expect(preview.blocked).toHaveLength(2)
+    for (const docID of [target.id, dependent.id]) {
+      expect(preview.blocked).toContainEqual(
+        expect.objectContaining({ docID, reason: 'dependency' }),
+      )
+    }
   })
 })

@@ -47,6 +47,7 @@ type Args = {
   parentPath: string
   parentSchemaPath: string
   req: PayloadRequest
+  shouldValidateField?: (field: Field | TabAsField) => boolean
   siblingData: JsonObject
   /**
    * The original siblingData (not modified by any hooks)
@@ -92,6 +93,7 @@ export const traverseFields = async ({
   parentPath,
   parentSchemaPath,
   req,
+  shouldValidateField,
   siblingData,
   siblingDoc,
   siblingDocWithLocales,
@@ -127,6 +129,7 @@ export const traverseFields = async ({
         parentPath,
         parentSchemaPath,
         req,
+        shouldValidateField,
         siblingData,
         siblingDoc,
         siblingDocWithLocales,

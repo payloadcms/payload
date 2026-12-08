@@ -58,6 +58,7 @@ type Args = {
   parentPath: string
   parentSchemaPath: string
   req: PayloadRequest
+  shouldValidateField?: (field: Field | TabAsField) => boolean
   siblingData: JsonObject
   siblingDoc: JsonObject
   siblingDocWithLocales?: JsonObject
@@ -99,6 +100,7 @@ export const promise = async ({
   parentPath,
   parentSchemaPath,
   req,
+  shouldValidateField,
   siblingData,
   siblingDoc,
   siblingDocWithLocales,
@@ -196,7 +198,12 @@ export const promise = async ({
     }
 
     // Validate
-    if (!skipValidationFromHere && 'validate' in field && field.validate) {
+    if (
+      !skipValidationFromHere &&
+      'validate' in field &&
+      field.validate &&
+      (!shouldValidateField || shouldValidateField(field))
+    ) {
       const valueToValidate = siblingData[field.name]
 
       // With `locale: 'all'` a localized scalar is a locale-keyed object; validate each locale, not the
@@ -447,6 +454,7 @@ export const promise = async ({
               parentPath: path + '.' + rowIndex,
               parentSchemaPath: schemaPath,
               req,
+              shouldValidateField,
               siblingData: row as JsonObject,
               siblingDoc: getExistingRowDoc(row as JsonObject, siblingDoc[field.name]),
               siblingDocWithLocales: getExistingRowDoc(
@@ -532,6 +540,7 @@ export const promise = async ({
                 parentPath: path + '.' + rowIndex,
                 parentSchemaPath: schemaPath + '.' + block.slug,
                 req,
+                shouldValidateField,
                 siblingData: row as JsonObject,
                 siblingDoc: rowSiblingDoc,
                 siblingDocWithLocales: rowSiblingDocWithLocales,
@@ -580,6 +589,7 @@ export const promise = async ({
         parentPath,
         parentSchemaPath: schemaPath,
         req,
+        shouldValidateField,
         siblingData,
         siblingDoc,
         siblingDocWithLocales: siblingDocWithLocales!,
@@ -655,6 +665,7 @@ export const promise = async ({
         parentPath: isNamedGroup ? path : parentPath,
         parentSchemaPath: schemaPath,
         req,
+        shouldValidateField,
         siblingData: groupSiblingData,
         siblingDoc: groupSiblingDoc,
         siblingDocWithLocales: groupSiblingDocWithLocales!,
@@ -793,6 +804,7 @@ export const promise = async ({
         parentPath: isNamedTab ? path : parentPath,
         parentSchemaPath: schemaPath,
         req,
+        shouldValidateField,
         siblingData: tabSiblingData,
         siblingDoc: tabSiblingDoc,
         siblingDocWithLocales: tabSiblingDocWithLocales!,
@@ -831,6 +843,7 @@ export const promise = async ({
         parentPath: path,
         parentSchemaPath: schemaPath,
         req,
+        shouldValidateField,
         siblingData,
         siblingDoc,
         siblingDocWithLocales: siblingDocWithLocales!,

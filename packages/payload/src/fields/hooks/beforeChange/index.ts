@@ -3,6 +3,7 @@ import type { ValidationFieldError } from '../../../errors/index.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
 import type { RequestContext } from '../../../index.js'
 import type { FieldOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
+import type { Field, TabAsField } from '../../config/types.js'
 
 import { ValidationError } from '../../../errors/index.js'
 import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
@@ -28,6 +29,7 @@ export type Args<T extends JsonObject> = {
   operation: FieldOperation
   overrideAccess?: boolean
   req: PayloadRequest
+  shouldValidateField?: (field: Field | TabAsField) => boolean
   skipHooks?: boolean
   skipValidation?: boolean
 }
@@ -56,6 +58,7 @@ export const beforeChange = async <T extends JsonObject>({
   operation,
   overrideAccess,
   req,
+  shouldValidateField,
   skipHooks,
   skipValidation,
 }: Args<T>): Promise<T> => {
@@ -88,6 +91,7 @@ export const beforeChange = async <T extends JsonObject>({
     parentPath: '',
     parentSchemaPath: '',
     req,
+    shouldValidateField,
     siblingData: data,
     siblingDoc: doc,
     siblingDocWithLocales: docWithLocales,
