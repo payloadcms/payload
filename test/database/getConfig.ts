@@ -64,7 +64,17 @@ export const getConfig: () => Partial<Config> = () => ({
     },
   },
   collections: [
-    { slug: rowIDStorageSlug, fields: getRowIDFields() },
+    {
+      slug: rowIDStorageSlug,
+      fields: [
+        ...getRowIDFields(),
+        {
+          name: 'indexedItems',
+          type: 'array',
+          fields: [{ name: 'parent_uuid', type: 'text', index: true }],
+        },
+      ],
+    },
     { slug: versionedRowIDStorageSlug, fields: getRowIDFields(), versions: true },
     WriteInput,
     {
@@ -325,6 +335,8 @@ export const getConfig: () => Partial<Config> = () => ({
                     {
                       slug: 'block-fourth',
                       fields: [
+                        { name: 'label', type: 'text', localized: true },
+                        { name: 'colors', type: 'select', hasMany: true, options: ['red', 'blue'] },
                         {
                           name: 'nested',
                           type: 'blocks',
@@ -962,6 +974,13 @@ export const getConfig: () => Partial<Config> = () => ({
       versions: { drafts: true },
     },
     {
+      slug: 'custom-id-with-uuid',
+      fields: [
+        { name: 'id', type: 'text', required: true },
+        { name: '_uuid', type: 'text' },
+      ],
+    },
+    {
       slug: fakeCustomIDsSlug,
       fields: [
         {
@@ -1124,6 +1143,22 @@ export const getConfig: () => Partial<Config> = () => ({
     {
       slug: 'select-has-many',
       fields: [
+        {
+          name: 'rows',
+          type: 'array',
+          fields: [
+            { name: 'colors', type: 'select', hasMany: true, options: ['red', 'green', 'blue'] },
+            {
+              name: 'children',
+              type: 'array',
+              fields: [
+                { name: 'id', type: 'number' },
+                { name: 'label', type: 'text', localized: true },
+                { name: 'colors', type: 'select', hasMany: true, options: ['red', 'blue'] },
+              ],
+            },
+          ],
+        },
         {
           name: 'roles',
           type: 'select',

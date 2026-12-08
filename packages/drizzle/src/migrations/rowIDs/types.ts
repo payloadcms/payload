@@ -21,7 +21,15 @@ export type RowIDTable = {
       tableTo: string
     }
   >
-  indexes: Record<string, unknown>
+  indexes: Record<
+    string,
+    {
+      columns: ({ expression: string; isExpression: boolean } | string)[]
+      isUnique: boolean
+      name: string
+      where?: string
+    }
+  >
   name: string
   schema?: string
   uniqueConstraints?: Record<string, unknown>
@@ -30,7 +38,9 @@ export type RowIDTable = {
 export type RowIDSnapshot = {
   [key: string]: unknown
   dialect: string
+  sequences?: Record<string, { name: string; schema?: string }>
   tables: Record<string, RowIDTable>
+  views?: Record<string, { name: string; schema?: string }>
 }
 
 export type RowIDMigrationPlan = {
