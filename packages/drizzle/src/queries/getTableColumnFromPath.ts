@@ -416,9 +416,10 @@ export const getTableColumnFromPath = ({
           })
 
           // The group's fields now resolve from the locales table, while hasMany and relationship
-          // rows beneath it still belong to the document.
+          // rows beneath it still belong to the current document — the related document's alias
+          // after a relationship hop, or the block's document owner — never the locales row.
           groupAliasTable = localesTable
-          groupParentAliasTable = parentAliasTable ?? adapter.tables[rootTableName]
+          groupParentAliasTable = tableContainingField
         }
         return getTableColumnFromPath({
           adapter,

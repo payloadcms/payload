@@ -1,4 +1,4 @@
-import type { Payload } from 'payload'
+import type { Payload, Where } from 'payload'
 
 import { expect } from 'vitest'
 
@@ -28,7 +28,7 @@ const seed = async (payload: Payload) => {
   }
 }
 
-const findTitles = async (payload: Payload, where: Record<string, unknown>) => {
+const findTitles = async (payload: Payload, where: Where) => {
   const result = await payload.find({ collection: slug, depth: 0, overrideAccess: true, sort: 'title', where })
 
   expect(result.totalDocs).toBe(result.docs.length)
