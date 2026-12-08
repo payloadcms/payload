@@ -7,6 +7,7 @@ import type {
 } from '../../index.js'
 
 import { NotFound } from '../../errors/NotFound.js'
+import { extractID } from '../../utilities/extractID.js'
 import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
 
 type Args = {
@@ -24,7 +25,7 @@ export const hierarchyCollectionBeforeChange =
     }
 
     const documentId = originalDoc?.id ?? data.id
-    const parentId = typeof parent === 'object' && 'id' in parent ? parent.id : parent
+    const parentId = extractID(parent)
     const hasDrafts = hasDraftsEnabled(collection)
     const hasParentChanged =
       (operation === 'create' || operation === 'update' || operation === 'validate') &&
@@ -126,8 +127,7 @@ async function validateNoCircularReference({
         return
       }
 
-      const nextParentId =
-        typeof nextParent === 'object' && 'id' in nextParent ? nextParent.id : nextParent
+      const nextParentId = extractID(nextParent)
 
       if (typeof nextParentId === 'string' || typeof nextParentId === 'number') {
         return checkAncestor({ ancestorId: nextParentId, draft, visitedNodes })
