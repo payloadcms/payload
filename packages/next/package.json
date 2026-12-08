@@ -119,7 +119,6 @@
     "dequal": "2.0.3",
     "file-type": "21.3.4",
     "graphql-http": "^1.22.0",
-    "graphql-playground-html": "1.6.30",
     "http-status": "2.1.0",
     "path-to-regexp": "6.3.0",
     "qs-esm": "8.0.1",
@@ -140,6 +139,7 @@
     "babel-plugin-react-compiler": "19.1.0-rc.3",
     "esbuild": "0.27.1",
     "esbuild-sass-plugin": "3.3.1",
+    "graphql-playground-html": "1.6.30",
     "payload": "workspace:*",
     "swc-plugin-transform-remove-imports": "8.3.0"
   },

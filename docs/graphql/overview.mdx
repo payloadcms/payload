@@ -121,6 +121,14 @@ User [preferences](../admin/preferences) for the [Admin Panel](../admin/overview
 
 GraphQL Playground is enabled by default for development purposes, but disabled in production. You can enable it in production by passing `graphQL.disablePlaygroundInProduction` a `false` setting in the main Payload Config.
 
+The Playground page is rendered by the `graphql-playground-html` package, which is not installed with Payload. To use the Playground, install it in your project:
+
+```bash
+pnpm add graphql-playground-html
+```
+
+Without it, `/api/graphql-playground` returns a 404 response that explains how to enable it. The rest of the GraphQL API works the same either way.
+
 You can even log in using the `login[collection-singular-label-here]` mutation to use the Playground as an authenticated user.
 
 <Banner type="success">
