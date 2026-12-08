@@ -66,13 +66,3 @@ export function beginHierarchyOperation({ req }: { req: PayloadRequest }) {
     state,
   }
 }
-
-export function getHierarchyDocumentKey({
-  id,
-  collectionSlug,
-}: {
-  collectionSlug: string
-  id: number | string
-}): string {
-  return JSON.stringify([collectionSlug, String(id)])
-}

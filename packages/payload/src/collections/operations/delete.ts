@@ -16,10 +16,7 @@ import { validateQueryPaths } from '../../database/queryValidation/validateQuery
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError, Locked } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
-import {
-  beginHierarchyOperation,
-  getHierarchyDocumentKey,
-} from '../../hierarchy/hierarchyOperationScope.js'
+import { beginHierarchyOperation } from '../../hierarchy/hierarchyOperationScope.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
 import {
@@ -40,6 +37,7 @@ import {
   getLockedDocumentIds,
 } from '../../utilities/checkDocumentLockStatus.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
+import { getDocumentKey } from '../../utilities/getDocumentKey.js'
 import { hasScheduledPublishEnabled } from '../../utilities/getVersionsConfig.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
@@ -229,7 +227,7 @@ export const deleteOperation = async <
             : []),
         ])
         if (deletedFilesByID.get(doc.id)?.length) {
-          const docKey = JSON.stringify([collectionConfig.slug, String(doc.id)])
+          const docKey = getDocumentKey({ id: doc.id, collectionSlug: collectionConfig.slug })
           managedDeletedUploads.add(docKey)
           markedManagedDeletes.add(docKey)
         }
@@ -308,7 +306,7 @@ export const deleteOperation = async <
 
     /** Finish hierarchy writes sequentially, or commit each document on its own when required. */
     const deleteDocumentIndividually = async (doc: Doc): Promise<null | ResultDoc> => {
-      const docKey = getHierarchyDocumentKey({
+      const docKey = getDocumentKey({
         id: doc.id,
         collectionSlug: collectionConfig.slug,
       })
