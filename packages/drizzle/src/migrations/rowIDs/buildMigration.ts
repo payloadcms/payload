@@ -104,6 +104,7 @@ export async function buildRowIDMigration({
   const getKey = ({ name, schema }: { name: string; schema?: string }) =>
     before.dialect === 'postgresql' ? `${schema || 'public'}.${name}` : name
   const rebuilt = new Set(conversions.keys())
+  const remappedForeignKeyColumns = new Set<string>()
 
   // Include the full inbound ownership graph. Otherwise dropping an old parent
   // could cascade into a table that has not yet been copied.
@@ -127,6 +128,7 @@ export async function buildRowIDMigration({
             throw new Error(`Cannot automatically migrate composite row references in ${key}.`)
           }
           const column = snapshot.tables[key].columns[foreignKey.columnsFrom[0]]
+          remappedForeignKeyColumns.add(`${key}\0${column.name}`)
 
           column.type =
             snapshot.tables[target].columns.id.type === 'serial'
@@ -156,6 +158,14 @@ export async function buildRowIDMigration({
       const target = getKey({ name: foreignKey.tableTo, schema: foreignKey.schemaTo })
 
       if (rebuilt.has(target)) {
+        const remappedColumn = foreignKey.columnsTo.find((name) =>
+          remappedForeignKeyColumns.has(`${target}\0${name}`),
+        )
+        if (remappedColumn) {
+          throw new Error(
+            `Table ${key} references ${target}.${remappedColumn}, which also references a converted row ID. Write a custom migration to preserve this reference.`,
+          )
+        }
         visit({ key: target })
       }
     }
