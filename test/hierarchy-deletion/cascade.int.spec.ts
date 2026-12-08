@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import { articlesSlug, hierarchyTestCases, localizedPagesSlug, pagesSlug } from './shared.js'
 
 test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
@@ -286,39 +287,43 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
     })
   }
 
-  test(`should roll back earlier child cascade changes when a later hook rejects`, async ({
-    payload,
-  }) => {
-    const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
-    const first = await payload.create({
-      collection: pagesSlug,
-      data: { parent: parent.id, title: 'First' },
-    })
-    const second = await payload.create({
-      collection: pagesSlug,
-      data: { parent: parent.id, title: 'Second' },
-    })
-    const trace = { ids: [] as (number | string)[], targetIDs: [first.id, second.id] }
-
-    await expect(
-      payload.delete({
-        id: parent.id,
+  test.options(
+    `should roll back earlier child cascade changes when a later hook rejects`,
+    {
+      db: (adapter) => databaseAdapterSupportsTransactions({ adapter }),
+    },
+    async ({ payload }) => {
+      const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
+      const first = await payload.create({
         collection: pagesSlug,
-        context: {
-          deleteTrace: trace,
-        },
-        overrideAccess: false,
-      }),
-    ).rejects.toThrow(/second child/)
+        data: { parent: parent.id, title: 'First' },
+      })
+      const second = await payload.create({
+        collection: pagesSlug,
+        data: { parent: parent.id, title: 'Second' },
+      })
+      const trace = { ids: [] as (number | string)[], targetIDs: [first.id, second.id] }
 
-    expect(trace.ids).toHaveLength(2)
-    expect((await payload.findByID({ id: parent.id, collection: pagesSlug })).id).toBe(parent.id)
-    for (const id of [first.id, second.id]) {
-      expect((await payload.findByID({ id, collection: pagesSlug, depth: 0 })).parent).toBe(
-        parent.id,
-      )
-    }
-  })
+      await expect(
+        payload.delete({
+          id: parent.id,
+          collection: pagesSlug,
+          context: {
+            deleteTrace: trace,
+          },
+          overrideAccess: false,
+        }),
+      ).rejects.toThrow(/second child/)
+
+      expect(trace.ids).toHaveLength(2)
+      expect((await payload.findByID({ id: parent.id, collection: pagesSlug })).id).toBe(parent.id)
+      for (const id of [first.id, second.id]) {
+        expect((await payload.findByID({ id, collection: pagesSlug, depth: 0 })).parent).toBe(
+          parent.id,
+        )
+      }
+    },
+  )
 
   test('should roll back cascade for a legacy published/draft union cycle', async ({ payload }) => {
     const first = await payload.create({
@@ -480,57 +485,61 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
     ).rejects.toThrow()
   })
 
-  test('should roll back earlier cascades when a later bulk root has a denied descendant', async ({
-    payload,
-  }) => {
-    const roots = [
-      await payload.create({ collection: pagesSlug, data: { title: 'First root' } }),
-      await payload.create({ collection: pagesSlug, data: { title: 'Second root' } }),
-    ]
-    const where = { id: { in: roots.map(({ id }) => id) } }
-    const { docs: orderedRoots } = await payload.db.find({ collection: pagesSlug, where })
-    const firstChild = await payload.create({
-      collection: pagesSlug,
-      data: { parent: orderedRoots[0].id, title: 'Allowed child' },
-    })
-    const deniedChild = await payload.create({
-      collection: pagesSlug,
-      data: { parent: orderedRoots[1].id, title: 'Denied child' },
-    })
-    const trace = { ids: [] as (number | string)[], targetIDs: [firstChild.id] }
-    const originalBulkOperationsSingleTransaction = payload.db.bulkOperationsSingleTransaction
+  test.options(
+    'should roll back earlier cascades when a later bulk root has a denied descendant',
+    {
+      db: (adapter) => databaseAdapterSupportsTransactions({ adapter }),
+    },
+    async ({ payload }) => {
+      const roots = [
+        await payload.create({ collection: pagesSlug, data: { title: 'First root' } }),
+        await payload.create({ collection: pagesSlug, data: { title: 'Second root' } }),
+      ]
+      const where = { id: { in: roots.map(({ id }) => id) } }
+      const { docs: orderedRoots } = await payload.db.find({ collection: pagesSlug, where })
+      const firstChild = await payload.create({
+        collection: pagesSlug,
+        data: { parent: orderedRoots[0].id, title: 'Allowed child' },
+      })
+      const deniedChild = await payload.create({
+        collection: pagesSlug,
+        data: { parent: orderedRoots[1].id, title: 'Denied child' },
+      })
+      const trace = { ids: [] as (number | string)[], targetIDs: [firstChild.id] }
+      const originalBulkOperationsSingleTransaction = payload.db.bulkOperationsSingleTransaction
 
-    try {
-      payload.db.bulkOperationsSingleTransaction = false
+      try {
+        payload.db.bulkOperationsSingleTransaction = false
 
-      await expect(
-        payload.delete({
-          collection: pagesSlug,
-          context: {
-            deleteTrace: trace,
-            denyDeleteID: deniedChild.id,
-          },
-          overrideAccess: false,
-          where,
-        }),
-      ).rejects.toThrow()
-    } finally {
-      payload.db.bulkOperationsSingleTransaction = originalBulkOperationsSingleTransaction
-    }
+        await expect(
+          payload.delete({
+            collection: pagesSlug,
+            context: {
+              deleteTrace: trace,
+              denyDeleteID: deniedChild.id,
+            },
+            overrideAccess: false,
+            where,
+          }),
+        ).rejects.toThrow()
+      } finally {
+        payload.db.bulkOperationsSingleTransaction = originalBulkOperationsSingleTransaction
+      }
 
-    expect(trace.ids).toEqual([firstChild.id])
-    for (const { id } of roots) {
-      expect((await payload.findByID({ id, collection: pagesSlug })).id).toBe(id)
-    }
-    for (const [child, parent] of [
-      [firstChild, orderedRoots[0]],
-      [deniedChild, orderedRoots[1]],
-    ]) {
-      expect(
-        (await payload.findByID({ id: child.id, collection: pagesSlug, depth: 0 })).parent,
-      ).toBe(parent.id)
-    }
-  })
+      expect(trace.ids).toEqual([firstChild.id])
+      for (const { id } of roots) {
+        expect((await payload.findByID({ id, collection: pagesSlug })).id).toBe(id)
+      }
+      for (const [child, parent] of [
+        [firstChild, orderedRoots[0]],
+        [deniedChild, orderedRoots[1]],
+      ]) {
+        expect(
+          (await payload.findByID({ id: child.id, collection: pagesSlug, depth: 0 })).parent,
+        ).toBe(parent.id)
+      }
+    },
+  )
 
   test('should cascade overlapping bulk selections without deleting their surviving ancestor', async ({
     payload,
