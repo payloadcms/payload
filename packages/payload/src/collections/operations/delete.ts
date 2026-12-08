@@ -125,6 +125,7 @@ export const deleteOperation = async <
       where: incomingWhere,
     } = args
 
+    const isHierarchyCollection = Boolean(collectionConfig.hierarchy)
     const where = cloneWhere(incomingWhere)
 
     if (!where) {
@@ -390,7 +391,7 @@ export const deleteOperation = async <
         if (hasIndividualFileScope) {
           await abortFileOperationScope({ req })
         }
-        if (collectionConfig.hierarchy && !req.payload.db.bulkOperationsSingleTransaction) {
+        if (isHierarchyCollection && !req.payload.db.bulkOperationsSingleTransaction) {
           throw error
         }
         pushError(doc.id, error)
@@ -445,14 +446,14 @@ export const deleteOperation = async <
           await runBeforeDeleteWork(entry.doc)
           deletable.push(entry)
         } catch (error) {
-          if (collectionConfig.hierarchy) {
+          if (isHierarchyCollection) {
             throw error
           }
           pushError(entry.doc.id, error)
         }
       }
 
-      if (collectionConfig.hierarchy) {
+      if (isHierarchyCollection) {
         for (const entry of unlocked) {
           await prepareDocument(entry)
         }
@@ -550,7 +551,7 @@ export const deleteOperation = async <
 
     let awaitedDocs: (null | ResultDoc)[]
 
-    if (collectionConfig.hierarchy || req.payload.db.bulkOperationsSingleTransaction) {
+    if (isHierarchyCollection || req.payload.db.bulkOperationsSingleTransaction) {
       // A hierarchy hook can delete another selected document. Finish each write
       // before advancing so neither selection order repeats that document's hooks.
       awaitedDocs = []
