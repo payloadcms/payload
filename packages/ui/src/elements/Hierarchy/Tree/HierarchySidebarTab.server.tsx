@@ -44,7 +44,7 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
       ? collectionConfig.hierarchy
       : undefined
 
-  const IconComponent = hierarchyConfig?.admin?.components?.SmallIcon
+  const IconComponent = hierarchyConfig?.admin?.components?.Icon
   const icon = IconComponent ? (
     RenderServerComponent({
       clientProps: { size: 16 },

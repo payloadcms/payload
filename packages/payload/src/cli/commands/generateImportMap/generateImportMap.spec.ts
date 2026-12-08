@@ -222,7 +222,7 @@ describe('addPayloadComponentToImportMap', () => {
 })
 
 describe('generateImportMap', () => {
-  it('should register hierarchy icons when the sidebar tab is disabled', async () => {
+  it('should register the hierarchy icon when the sidebar tab is disabled', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'payload-import-map-'))
     const importMapFile = join(directory, 'importMap.js')
 
@@ -235,7 +235,6 @@ describe('generateImportMap', () => {
             fields: [],
             hierarchy: {
               admin: {
-                components: { SmallIcon: './SmallTopicIcon.js' },
                 injectSidebarTab: false,
               },
               parentFieldName: 'parent',
@@ -251,7 +250,6 @@ describe('generateImportMap', () => {
       const importMapSource = await readFile(importMapFile, 'utf8')
 
       expect(importMapSource).toContain('"@payloadcms/ui#TagIcon"')
-      expect(importMapSource).toContain('"./SmallTopicIcon.js#default"')
     } finally {
       await rm(directory, { force: true, recursive: true })
     }

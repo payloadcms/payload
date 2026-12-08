@@ -39,7 +39,6 @@ export function iterateCollections({
 
     if (collection.hierarchy) {
       addToImportMap(collection.hierarchy.admin.components.Icon)
-      addToImportMap(collection.hierarchy.admin.components.SmallIcon)
     }
 
     addToImportMap(collection.admin?.components?.edit?.beforeDocumentControls)

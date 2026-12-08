@@ -22,21 +22,21 @@ import './index.css'
 const baseClass = 'hierarchy-button'
 
 export type HierarchyButtonClientProps = {
+  buttonIcon?: React.ReactNode
   fieldName: string
   hasMany?: boolean
   hierarchyCollectionSlug: string
   Icon?: React.ReactNode
   readOnly?: boolean
-  SmallIcon?: React.ReactNode
 }
 
 export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
+  buttonIcon,
   fieldName,
   hasMany = false,
   hierarchyCollectionSlug,
   Icon,
   readOnly: readOnlyFromProps,
-  SmallIcon,
 }) => {
   const { i18n, t } = useTranslation()
   const { config, getEntityConfig } = useConfig()
@@ -241,7 +241,7 @@ export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
             className={buttonClassName}
             disabled={readOnly}
             extraButtonProps={triggerProps?.extraButtonProps}
-            icon={SmallIcon ?? Icon}
+            icon={buttonIcon ?? Icon}
             iconPosition="left"
             margin={false}
             onClick={triggerProps?.onClick ?? handleClick}

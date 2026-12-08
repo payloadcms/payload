@@ -93,24 +93,11 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
     [collectionSlug, hierarchyCollectionSlug, rowData.id],
   )
 
-  // Pre-rendered icons from server (supports custom icons)
-  const preRenderedIcon = customCellProps?.hierarchyIcon as React.ReactNode | undefined
-  const preRenderedSmallIcon = customCellProps?.hierarchySmallIcon as React.ReactNode | undefined
-
-  // Fallback icon for client-side rendering
-  const fallbackIcon = useMemo(() => {
-    if (preRenderedIcon) {
-      return null // Don't need fallback if we have pre-rendered icon
-    }
-    // Default based on allowHasMany: false = folder-like, true = tag-like
-    const IconComponent = hierarchyConfig?.allowHasMany === false ? FolderIcon : TagIcon
-    return <IconComponent />
-  }, [hierarchyConfig, preRenderedIcon])
-
-  // Full icon for modal subheader
-  const drawerIcon = preRenderedIcon || fallbackIcon
-  // Small icon for compact display
-  const displayIcon = preRenderedSmallIcon ?? drawerIcon
+  const IconComponent = hierarchyConfig?.allowHasMany === false ? FolderIcon : TagIcon
+  const hierarchyIcon = customCellProps?.hierarchyIcon as React.ReactNode | undefined
+  const hierarchyButtonIcon = customCellProps?.hierarchyButtonIcon as React.ReactNode | undefined
+  const drawerIcon = hierarchyIcon ?? <IconComponent />
+  const buttonIcon = hierarchyButtonIcon ?? <IconComponent size={16} />
 
   // Set up the hierarchy modal
   const [HierarchyModal, , { openModal }] = useHierarchyModal({
@@ -318,7 +305,7 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
             buttonStyle="secondary"
             className={`${baseClass}__button`}
             extraButtonProps={triggerProps?.extraButtonProps}
-            icon={displayIcon}
+            icon={buttonIcon}
             iconPosition="left"
             margin={false}
             onClick={triggerProps?.onClick ?? handleOpenModal}
