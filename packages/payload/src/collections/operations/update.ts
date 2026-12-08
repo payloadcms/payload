@@ -124,14 +124,6 @@ export const updateOperation = async <
   const hierarchyScope = args.collection.config.hierarchy
     ? beginHierarchyOperation({ req: args.req })
     : undefined
-  const isTrashOnly =
-    Boolean(args.collection.config.trash) &&
-    typeof args.data === 'object' &&
-    args.data !== null &&
-    'deletedAt' in args.data &&
-    args.data.deletedAt != null &&
-    Object.keys(args.data).length === 1
-
   try {
     const shouldCommit = !args.disableTransaction && (await initTransaction(args.req))
 
@@ -163,7 +155,6 @@ export const updateOperation = async <
         args.req.payload.config.localization && hasLocalizeStatusEnabled(initialCollectionConfig),
       ),
       publishAllLocales:
-        !isTrashOnly &&
         !args.draft &&
         (args.publishAllLocales ??
           !(hasLocalizeStatusEnabled(initialCollectionConfig) && args.req.locale !== 'all')),
@@ -230,7 +221,6 @@ export const updateOperation = async <
         config.localization && hasLocalizeStatusEnabled(collectionConfig),
       ),
       publishAllLocales:
-        !isTrashOnly &&
         !draftArg &&
         (publishAllLocalesArg ?? !(hasLocalizeStatusEnabled(collectionConfig) && locale !== 'all')),
       unpublishAllLocales: Boolean(unpublishAllLocalesArg),
@@ -242,8 +232,9 @@ export const updateOperation = async <
     })
     const publicationIntentSurvivedBeforeOperation =
       !requestedAllLocalesPublicationStatus || Boolean(allLocalesPublicationStatus)
-    const publishAllLocales =
-      !isTrashOnly && publicationIntentSurvivedBeforeOperation ? publishAllLocalesArg : false
+    const publishAllLocales = publicationIntentSurvivedBeforeOperation
+      ? publishAllLocalesArg
+      : false
     const unpublishAllLocales = publicationIntentSurvivedBeforeOperation
       ? unpublishAllLocalesArg
       : false
@@ -546,8 +537,6 @@ export const updateOperation = async <
           select: select!,
           shouldManageLocalFiles: true,
           showHiddenFields: showHiddenFields!,
-          trashFields: isTrashOnly && isTrashAttempt ? Object.keys(bulkUpdateData) : undefined,
-          trashOnly: isTrashOnly && isTrashAttempt,
           unpublishAllLocales,
         } as const
         const write = () => updateDocument(updateArgs)
