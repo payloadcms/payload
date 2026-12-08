@@ -25,7 +25,9 @@ export const hierarchyCollectionBeforeChange =
       return data
     }
 
+    const documentId = originalDoc?.id ?? data.id
     const parentId = extractID(parent)
+
     const hasParentChanged =
       (operation === 'create' || operation === 'update' || operation === 'validate') &&
       submittedParent !== undefined &&
@@ -33,8 +35,6 @@ export const hierarchyCollectionBeforeChange =
 
     const hasDrafts = hasDraftsEnabled(collection)
     const isPublishing = hasDrafts && data._status === 'published'
-
-    const documentId = originalDoc?.id ?? data.id
 
     if (!hasParentChanged && !isPublishing) {
       if (
