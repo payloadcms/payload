@@ -100,47 +100,42 @@ export const sanitizeCollection = (
   const sanitized: CollectionConfig = addDefaultsToCollectionConfig(collection)
 
   // /////////////////////////////////
-  // Convert folders/tags to hierarchy
+  // Apply hierarchy preset defaults
   // /////////////////////////////////
 
-  const presetCount = [sanitized.folders, sanitized.tags, sanitized.hierarchy].filter(
-    Boolean,
-  ).length
-  if (presetCount > 1) {
-    throw new Error(
-      `Collection "${sanitized.slug}": Only one of 'folders', 'tags', or 'hierarchy' can be specified`,
-    )
-  }
-
-  if (sanitized.folders) {
-    sanitized.labels = {
-      plural: 'Folders',
-      singular: 'Folder',
-      ...sanitized.labels,
+  if (sanitized.hierarchy && typeof sanitized.hierarchy === 'object') {
+    if (sanitized.hierarchy.preset === 'folders') {
+      sanitized.labels = {
+        plural: 'Folders',
+        singular: 'Folder',
+        ...sanitized.labels,
+      }
+      sanitized.hierarchy = buildFoldersHierarchy({
+        slug: sanitized.slug,
+        config: sanitized.hierarchy,
+      })
+      // Set admin.group: false when sidebar tab enabled (folders accessed via tab)
+      if (
+        sanitized.hierarchy.admin?.injectSidebarTab !== false &&
+        sanitized.admin!.group === undefined
+      ) {
+        sanitized.admin!.group = false
+      }
+    } else if (sanitized.hierarchy.preset === 'tags') {
+      sanitized.labels = {
+        plural: 'Tags',
+        singular: 'Tag',
+        ...sanitized.labels,
+      }
+      sanitized.hierarchy = buildTagsHierarchy({
+        slug: sanitized.slug,
+        config: sanitized.hierarchy,
+      })
+      // Tags also hidden from nav by default
+      if (sanitized.admin!.group === undefined) {
+        sanitized.admin!.group = false
+      }
     }
-    sanitized.hierarchy = buildFoldersHierarchy(sanitized.folders, sanitized.slug)
-    // Set admin.group: false when sidebar tab enabled (folders accessed via tab)
-    const sidebarTabEnabled =
-      typeof sanitized.hierarchy === 'object' &&
-      sanitized.hierarchy.admin?.injectSidebarTab !== false
-    if (sidebarTabEnabled && sanitized.admin!.group === undefined) {
-      sanitized.admin!.group = false
-    }
-    delete sanitized.folders
-  }
-
-  if (sanitized.tags) {
-    sanitized.labels = {
-      plural: 'Tags',
-      singular: 'Tag',
-      ...sanitized.labels,
-    }
-    sanitized.hierarchy = buildTagsHierarchy(sanitized.tags, sanitized.slug)
-    // Tags also hidden from nav by default
-    if (sanitized.admin!.group === undefined) {
-      sanitized.admin!.group = false
-    }
-    delete sanitized.tags
   }
 
   // /////////////////////////////////

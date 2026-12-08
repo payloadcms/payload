@@ -36,7 +36,8 @@ export const Tags: CollectionConfig = {
     },
   ],
   labels: { plural: 'Tags', singular: 'Tag' },
-  tags: {
+  hierarchy: {
+    preset: 'tags',
     admin: {
       components: {
         Icon: {
@@ -63,7 +64,8 @@ export const Categories: CollectionConfig = {
     },
   ],
   labels: { plural: 'Categories', singular: 'Category' },
-  tags: {
+  hierarchy: {
+    preset: 'tags',
     admin: {
       components: {
         Icon: {

@@ -10,7 +10,7 @@ const folders: CollectionConfig = {
   slug: automaticFoldersSlug,
   admin: { useAsTitle: 'name' },
   fields: [{ name: 'name', type: 'text', required: true }],
-  folders: true,
+  hierarchy: { preset: 'folders' },
 }
 
 function folderDocuments(slug: string): CollectionConfig {

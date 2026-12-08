@@ -107,7 +107,7 @@ export const sanitizeHierarchyCollection = (
   // Apply hierarchy to collection (adds fields and hooks)
   addHierarchyToCollection({
     collectionConfig,
-    parentFieldName: collectionConfig.hierarchy.parentFieldName,
+    parentFieldName,
     slugFieldName: slugField,
     slugPathFieldName,
     titlePathFieldName,

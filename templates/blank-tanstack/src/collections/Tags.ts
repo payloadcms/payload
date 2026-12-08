@@ -5,7 +5,7 @@ export const Tags: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
   },
-  tags: true,
+  hierarchy: { preset: 'tags' },
   fields: [
     {
       name: 'name',

@@ -222,7 +222,8 @@ export const Folders: CollectionConfig = {
       type: 'checkbox',
     },
   ],
-  folders: {
+  hierarchy: {
+    preset: 'folders',
     admin: {
       components: {
         Icon: {

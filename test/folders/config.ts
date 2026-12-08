@@ -30,7 +30,8 @@ export default buildConfigWithDefaults({
           { name: 'name', type: 'text', required: true },
           { name: 'folderSlug', type: 'text' },
         ],
-        folders: {
+        hierarchy: {
+          preset: 'folders',
           admin: {
             components: {
               Icon: {

@@ -21,7 +21,7 @@ describe('sanitizeConfig', () => {
     const config = sanitizeConfig({
       ...configDefaults,
       collections: [
-        { slug: 'folders', fields: [], folders: true },
+        { slug: 'folders', fields: [], hierarchy: { preset: 'folders' } },
         {
           slug: 'pages',
           fields: [

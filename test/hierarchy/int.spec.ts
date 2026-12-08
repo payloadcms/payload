@@ -1,4 +1,6 @@
-import { getInitialTreeData } from 'payload'
+import type { CollectionConfig } from 'payload'
+
+import { buildConfig, getInitialTreeData } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
@@ -9,6 +11,125 @@ import { devUser } from '../credentials.js'
 
 test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () => {
   test.describe('Collection Config Property', () => {
+    test.for([
+      { preset: 'folders', allowHasMany: false, icon: 'FolderIcon', singular: 'Folder' },
+      { preset: 'tags', allowHasMany: true, icon: 'TagIcon', singular: 'Tag' },
+    ] as const)(
+      'should apply $preset hierarchy preset defaults',
+      async ({ preset, allowHasMany, icon, singular }, { config }) => {
+        const sanitized = await buildConfig({
+          collections: [{ slug: 'categories', fields: [], hierarchy: { preset } }],
+          db: config.db,
+          secret: config.secret,
+        })
+        const collection = sanitized.collections.find(({ slug }) => slug === 'categories')!
+
+        expect(collection.labels).toEqual({
+          plural: preset === 'folders' ? 'Folders' : 'Tags',
+          singular,
+        })
+        expect(collection.admin.group).toBe(false)
+        expect(collection.hierarchy).toMatchObject({
+          admin: {
+            components: {
+              Icon: { clientProps: { color: 'muted' }, path: `@payloadcms/ui#${icon}` },
+            },
+            injectSidebarTab: true,
+            useHeaderButton: preset === 'folders',
+          },
+          allowHasMany,
+          parentFieldName: '_h_categories',
+        })
+        expect(collection.fields).toContainEqual(
+          expect.objectContaining({
+            name: '_h_categories',
+            type: 'relationship',
+            hasMany: false,
+            relationTo: 'categories',
+          }),
+        )
+      },
+    )
+
+    test.for([
+      { preset: 'folders', allowHasMany: true },
+      { preset: 'tags', allowHasMany: false },
+    ] as const)(
+      'should preserve $preset preset overrides and enforce folder cardinality',
+      async ({ preset, allowHasMany }, { config }) => {
+        const slugify = (text: string) => text.toUpperCase()
+        const hierarchy: Exclude<CollectionConfig['hierarchy'], boolean | undefined> = {
+          admin: {
+            components: { Icon: '/CustomIcon.js#Icon', SmallIcon: '/CustomIcon.js#SmallIcon' },
+            injectSidebarTab: false,
+            treeLimit: 7,
+            useHeaderButton: false,
+          },
+          allowHasMany,
+          collectionSpecific: { fieldName: 'allowedCollections' },
+          parentFieldName: 'parent',
+          preset,
+          slugify,
+          slugPathFieldName: 'slugPath',
+          titlePathFieldName: 'titlePath',
+        }
+        const sanitized = await buildConfig({
+          collections: [
+            {
+              slug: 'categories',
+              admin: { group: 'Content' },
+              fields: [],
+              hierarchy,
+              labels: { plural: 'Topics', singular: 'Topic' },
+            },
+          ],
+          db: config.db,
+          secret: config.secret,
+        })
+        const collection = sanitized.collections.find(({ slug }) => slug === 'categories')!
+
+        expect(collection.labels).toEqual({ plural: 'Topics', singular: 'Topic' })
+        expect(collection.admin.group).toBe('Content')
+        expect(collection.hierarchy).toMatchObject({
+          admin: {
+            components: { Icon: '/CustomIcon.js#Icon', SmallIcon: '/CustomIcon.js#SmallIcon' },
+            injectSidebarTab: false,
+            treeLimit: 7,
+            useHeaderButton: false,
+          },
+          allowHasMany: false,
+          collectionSpecific: { fieldName: 'allowedCollections' },
+          parentFieldName: 'parent',
+          slugify,
+          slugPathFieldName: 'slugPath',
+          titlePathFieldName: 'titlePath',
+        })
+        expect(collection.fields).toContainEqual(
+          expect.objectContaining({ name: 'parent', type: 'relationship', hasMany: false }),
+        )
+      },
+    )
+
+    test.for(['folders', 'tags'] as const)(
+      'should preserve navigation behavior for the %s preset without a sidebar tab',
+      async (preset, { config }) => {
+        const sanitized = await buildConfig({
+          collections: [
+            {
+              slug: 'categories',
+              fields: [],
+              hierarchy: { admin: { injectSidebarTab: false }, preset },
+            },
+          ],
+          db: config.db,
+          secret: config.secret,
+        })
+        const collection = sanitized.collections.find(({ slug }) => slug === 'categories')!
+
+        expect(collection.admin.group).toBe(preset === 'folders' ? undefined : false)
+      },
+    )
+
     test('should add virtual path fields to collection', ({ payload }) => {
       const organizationsCollection = payload.collections.organizations.config
 
