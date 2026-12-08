@@ -153,21 +153,23 @@ export function HierarchyDeletionWarning({
         : item.action === 'removeReference'
           ? t('general:remove')
           : t('general:trash')
+    const fallbackIcon = collection?.hierarchy ? (
+      collection.hierarchy.allowHasMany ? (
+        <TagIcon size={16} />
+      ) : (
+        <FolderIcon size={16} />
+      )
+    ) : (
+      <DocumentIcon size={16} />
+    )
 
     return (
       <li className={`${baseClass}__item`} key={`${item.collectionSlug}-${item.title}-${index}`}>
         <div className={`${baseClass}__row`}>
           <span aria-hidden="true" className={`${baseClass}__icon`}>
-            {preview.icons[item.collectionSlug] ??
-              (collection?.hierarchy ? (
-                collection.hierarchy.allowHasMany ? (
-                  <TagIcon size={16} />
-                ) : (
-                  <FolderIcon size={16} />
-                )
-              ) : (
-                <DocumentIcon size={16} />
-              ))}
+            <React.Suspense fallback={fallbackIcon}>
+              {preview.icons[item.collectionSlug] ?? fallbackIcon}
+            </React.Suspense>
           </span>
           <span className={`${baseClass}__title`}>{item.title || collectionLabel}</span>
           <span className={`${baseClass}__collection`}>{collectionLabel}</span>
