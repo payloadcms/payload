@@ -78,13 +78,13 @@ export const handlePreview = async ({
 
   if (typeof generatePreviewURL === 'function' && operation !== 'create') {
     try {
-      const frontendPath = await req.payload.generateFrontendPath({
+      const frontendURL = await req.payload.generateFrontendURL({
         ...(collectionSlug ? { collection: collectionSlug } : { global: globalSlug! }),
         doc: data,
         req,
       })
       const result = await generatePreviewURL(data, {
-        frontendPath,
+        frontendURL,
         locale: req.locale,
         req,
         token,

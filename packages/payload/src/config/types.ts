@@ -329,18 +329,18 @@ export type LivePreviewConfig = {
   url?:
     | ((args: {
         /**
-         * @deprecated Use `frontendPath` to build the URL, or `req.payload.collections` if you need the config.
+         * @deprecated Use `frontendURL` to build the URL, or `req.payload.collections` if you need the config.
          * Will be removed in v5.
          */
         collectionConfig?: SanitizedCollectionConfig
         data: Record<string, any>
         /**
-         * The path returned by the `generateFrontendPath` of the collection or global, or `null` if there is none.
-         * @see https://payloadcms.com/docs/configuration/collections#frontend-path
+         * The URL returned by the `generateFrontendURL` of the collection or global, or `null` if there is none.
+         * @see https://payloadcms.com/docs/configuration/collections#frontend-url
          */
-        frontendPath: null | string
+        frontendURL: null | string
         /**
-         * @deprecated Use `frontendPath` to build the URL, or `req.payload.config.globals` if you need the config.
+         * @deprecated Use `frontendURL` to build the URL, or `req.payload.config.globals` if you need the config.
          * Will be removed in v5.
          */
         globalConfig?: SanitizedGlobalConfig
@@ -390,10 +390,10 @@ export type ServerOnlyLivePreviewProperties = keyof Pick<RootLivePreviewConfig, 
 
 type GeneratePreviewURLOptions = {
   /**
-   * The path returned by the `generateFrontendPath` of the collection or global, or `null` if there is none.
-   * @see https://payloadcms.com/docs/configuration/collections#frontend-path
+   * The URL returned by the `generateFrontendURL` of the collection or global, or `null` if there is none.
+   * @see https://payloadcms.com/docs/configuration/collections#frontend-url
    */
-  frontendPath: null | string
+  frontendURL: null | string
   /**
    * @deprecated Use `req.locale` instead. Will be removed in v5.
    */
