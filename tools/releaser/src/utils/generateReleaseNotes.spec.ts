@@ -477,9 +477,12 @@ describe('generateReleaseNotes', () => {
     expect(releaseNotes).not.toContain(attribution)
   })
 
-  it('should keep a trailing breaking change line that starts with an attribution phrase', async () => {
-    const instruction =
-      'Generated with AI SDK v4, existing clients must be regenerated before upgrading.'
+  it.each([
+    'Generated with AI SDK v4, existing clients must be regenerated before upgrading.',
+    'Generated with AI, existing clients must be regenerated before upgrading.',
+    'Generated with Claude SDK v4? Regenerate your clients before upgrading.',
+    'Written with AI (Claude Code). Regenerate your clients before upgrading.',
+  ])('should keep migration instructions: %s', async (instruction) => {
     vi.mocked(getLatestCommits).mockResolvedValueOnce([
       {
         ...featureCommit,

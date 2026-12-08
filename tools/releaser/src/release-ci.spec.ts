@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { SECURITY_RELEASE_NOTICE } from './lib/securityRelease.js'
-import { runReleaseCi } from './release-ci.js'
+import { releaseSentinelShortNames, runReleaseCi } from './release-ci.js'
 
 const defaultTriggerTag: string | undefined = 'v4.0.0-beta.10'
 
@@ -13,6 +13,7 @@ const baseDeps = () => ({
     releaseUrl: 'https://gh/new',
   })),
   hasGithubToken: true,
+  isGitHubReleasePublished: vi.fn(async (_args: { tag: string }) => false),
   isSecurityRelease: false,
   log: vi.fn(),
   publishGitHubRelease: vi.fn(async () => ({ releaseUrl: 'https://gh/release' })),
@@ -55,6 +56,23 @@ describe('runReleaseCi', () => {
     const publishOrder = deps.workspace.publish.mock.invocationCallOrder[0]
     expect(buildOrder).toBeGreaterThan(notesOrder)
     expect(publishOrder).toBeGreaterThan(buildOrder)
+  })
+
+  it('should leave npm alone if the GitHub release is already published', async () => {
+    const deps = makeDeps({ isGitHubReleasePublished: vi.fn(async () => true) })
+
+    await runReleaseCi({ deps, dryRun: false })
+
+    expect(deps.isGitHubReleasePublished).toHaveBeenCalledWith({ tag: defaultTriggerTag })
+    expect(deps.workspace.build).not.toHaveBeenCalled()
+    expect(deps.workspace.publish).not.toHaveBeenCalled()
+    expect(deps.addDistTag).not.toHaveBeenCalled()
+    expect(deps.waitForSentinelVersions).not.toHaveBeenCalled()
+    expect(deps.publishGitHubRelease).not.toHaveBeenCalled()
+  })
+
+  it('should include Next.js in the packages checked before announcing a release', () => {
+    expect(releaseSentinelShortNames).toContain('next')
   })
 
   it('should put the security notice at the top of the release notes for a security release', async () => {
@@ -270,6 +288,7 @@ describe('runReleaseCi', () => {
     expect(deps.waitForSentinelVersions).not.toHaveBeenCalled()
     expect(deps.publishGitHubRelease).not.toHaveBeenCalled()
     expect(deps.generateReleaseNotes).toHaveBeenCalledOnce()
+    expect(deps.isGitHubReleasePublished).not.toHaveBeenCalled()
   })
 
   it('should log the final notes with the security notice in dry-run', async () => {

@@ -29,7 +29,7 @@ import { packagePublishList } from './lib/publishList.js'
 import { getSentinelShortNames, waitForSentinelVersions } from './lib/publishSentinels.js'
 import { isSecurityReleaseCommit, prependSecurityNotice } from './lib/securityRelease.js'
 import { generateReleaseNotes } from './utils/generateReleaseNotes.js'
-import { publishGitHubRelease } from './utils/publishGitHubRelease.js'
+import { isGitHubReleasePublished, publishGitHubRelease } from './utils/publishGitHubRelease.js'
 
 /**
  * Packages first published in v4, so they have no stable release for `latest`. A
@@ -43,6 +43,12 @@ export const V4_ONLY_PACKAGES = [
   '@payloadcms/transformer-sharp',
 ]
 
+// Templates and Next.js apps need @payloadcms/next to resolve alongside payload.
+export const releaseSentinelShortNames = [
+  ...getSentinelShortNames({ publishList: packagePublishList }),
+  'next',
+]
+
 const DIST_TAG_ATTEMPTS = 2
 
 type ReleaseCiDeps = {
@@ -53,6 +59,7 @@ type ReleaseCiDeps = {
     toVersion?: string
   }) => Promise<{ releaseNotes: string }>
   hasGithubToken: boolean
+  isGitHubReleasePublished: typeof isGitHubReleasePublished
   /** Whether the release commit has the `Security-Release: true` trailer */
   isSecurityRelease: boolean
   log: (message: string) => void
@@ -80,6 +87,7 @@ export const runReleaseCi = async ({
     findChangelogBaseTag,
     generateReleaseNotes,
     hasGithubToken,
+    isGitHubReleasePublished,
     isSecurityRelease,
     log,
     publishGitHubRelease,
@@ -123,6 +131,14 @@ export const runReleaseCi = async ({
     throw new Error(
       `Trigger tag ${triggerTag ?? '(missing)'} does not match package.json version ${releaseTag}.`,
     )
+  }
+
+  // A full rerun can regenerate SBOMs without moving npm dist-tags back to this version.
+  if (!dryRun && (await isGitHubReleasePublished({ tag: releaseTag }))) {
+    log(
+      `::warning title=GitHub release already published::${releaseTag} is already published. Skipping npm and GitHub publication.`,
+    )
+    return
   }
 
   log(`\n  Publishing ${version} to dist-tag '${tag}'${dryRun ? ' (dry-run)' : ''}\n`)
@@ -179,9 +195,7 @@ export const runReleaseCi = async ({
 async function main(): Promise<void> {
   const argv = minimist(process.argv.slice(2))
   const dryRun = Boolean(argv['dry-run'])
-  const sentinelNames = (
-    await getPackageDetails(getSentinelShortNames({ publishList: packagePublishList }))
-  ).map((pkg) => pkg.name)
+  const sentinelNames = (await getPackageDetails(releaseSentinelShortNames)).map((pkg) => pkg.name)
 
   await runReleaseCi({
     deps: {
@@ -194,6 +208,7 @@ async function main(): Promise<void> {
         }),
       generateReleaseNotes,
       hasGithubToken: Boolean(process.env.GITHUB_TOKEN),
+      isGitHubReleasePublished,
       isSecurityRelease: isSecurityReleaseCommit('HEAD'),
       log: console.log,
       publishGitHubRelease,

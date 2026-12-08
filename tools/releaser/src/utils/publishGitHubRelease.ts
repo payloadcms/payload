@@ -16,6 +16,30 @@ type GitHubRelease = {
 const REPO = 'payloadcms/payload'
 const PER_PAGE = 100
 
+const getGitHubHeaders = () => ({
+  Accept: 'application/vnd.github.v3+json',
+  Authorization: `token ${process.env.GITHUB_TOKEN}`,
+})
+
+/** Looks up a published release directly by tag. Drafts return 404. */
+export const isGitHubReleasePublished = async ({
+  fetchImpl = fetch,
+  tag,
+}: {
+  fetchImpl?: typeof fetch
+  tag: string
+}): Promise<boolean> => {
+  const res = await fetchImpl(
+    `https://api.github.com/repos/${REPO}/releases/tags/${encodeURIComponent(tag)}`,
+    { headers: getGitHubHeaders(), method: 'GET' },
+  )
+  if (res.ok || res.status === 404) {
+    await res.body?.cancel()
+    return res.ok
+  }
+  throw new Error(`Failed to check whether ${tag} is published: ${await res.text()}`)
+}
+
 /**
  * Creates the GitHub release for `tag` as published, or publishes an existing draft
  * for it with these notes. An already-published release is left unchanged.
@@ -64,10 +88,7 @@ export const publishGitHubRelease = async ({
             target_commitish: branch,
           },
     ),
-    headers: {
-      Accept: 'application/vnd.github.v3+json',
-      Authorization: `token ${process.env.GITHUB_TOKEN}`,
-    },
+    headers: getGitHubHeaders(),
     method: existing ? 'PATCH' : 'POST',
   })
 
@@ -99,10 +120,7 @@ const findReleaseByTag = async ({
   const res = await fetchImpl(
     `https://api.github.com/repos/${REPO}/releases?per_page=${PER_PAGE}&page=1`,
     {
-      headers: {
-        Accept: 'application/vnd.github.v3+json',
-        Authorization: `token ${process.env.GITHUB_TOKEN}`,
-      },
+      headers: getGitHubHeaders(),
       method: 'GET',
     },
   )

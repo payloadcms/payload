@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { publishGitHubRelease } from './publishGitHubRelease.js'
+import { isGitHubReleasePublished, publishGitHubRelease } from './publishGitHubRelease.js'
 
 const jsonResponse = (body: unknown, ok = true): Response =>
   ({
@@ -8,6 +8,33 @@ const jsonResponse = (body: unknown, ok = true): Response =>
     json: async () => body,
     text: async () => JSON.stringify(body),
   }) as Response
+
+describe('isGitHubReleasePublished', () => {
+  const tag = 'v4.0.0-beta.10'
+
+  it.each([
+    { status: 200, published: true },
+    { status: 404, published: false },
+  ])('should return $published on status $status', async ({ published, status }) => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status }))
+
+    await expect(isGitHubReleasePublished({ fetchImpl, tag })).resolves.toBe(published)
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://api.github.com/repos/payloadcms/payload/releases/tags/v4.0.0-beta.10',
+      expect.objectContaining({ method: 'GET' }),
+    )
+  })
+
+  it('should fail when GitHub cannot confirm whether the release exists', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('Service unavailable', { status: 503 }))
+
+    await expect(isGitHubReleasePublished({ fetchImpl, tag })).rejects.toThrow(
+      'Service unavailable',
+    )
+  })
+})
 
 describe('publishGitHubRelease', () => {
   it('should POST a new published release when none exists for the tag', async () => {

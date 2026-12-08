@@ -373,12 +373,9 @@ const SECTION_END_PATTERN = /^(?:#{1,2}\s|-{3,}\s*$)/
 const CODE_FENCE_PATTERN = /^\s*(?:```|~~~)/
 /** changelogen runs `git log --name-status`, which appends `M\tpath` lines to each body */
 const NAME_STATUS_PATTERN = /^[ACDMRTUXB]\d*\t/
-/**
- * PR bodies end with a line such as `Written with AI`, `🤖 Written with AI` or `> Drafted with AI.`
- * A word after `AI` (`Generated with AI SDK v4, ...`) marks real content, so that line stays.
- */
+/** Match whole attribution lines so migration instructions with a similar opening stay. */
 const AI_ATTRIBUTION_PATTERN =
-  /^[\s>*_]*(?:🤖\s*)?(?:drafted|generated|redacted|written)\s+(?:by|with)\s+(?:ai(?![a-z])(?!\s+[a-z0-9])|\[?claude)/iu
+  /^(?:drafted|generated|redacted|written)\s+(?:by|with)\s+(?:AI(?:\s+\(Claude Code\))?(?:\. The measurements were also run by AI)?|Claude(?: Code)?|\[Claude Code\]\(https?:\/\/[^\s)]+\))[.!]?$/iu
 
 /**
  * Returns the text under the body's `## Breaking Changes` heading, up to the next
@@ -427,7 +424,9 @@ function dropTrailingAiAttribution(text: string): string {
 }
 
 function isBlankOrAiAttribution(line: string): boolean {
-  return !line.trim() || AI_ATTRIBUTION_PATTERN.test(line)
+  const trimmed = line.trim()
+  const text = trimmed.replace(/^[\s>*_]*(?:🤖\s*)?/u, '').replace(/[\s*_]+$/u, '')
+  return !trimmed || AI_ATTRIBUTION_PATTERN.test(text)
 }
 
 // module import workaround for ejs
