@@ -510,6 +510,34 @@ describe('generateReleaseNotes', () => {
     expect(releaseNotes).toContain(instruction)
   })
 
+  it('should drop a trailing Claude Code session link and the attribution above it', async () => {
+    vi.mocked(getLatestCommits).mockResolvedValueOnce([
+      {
+        ...featureCommit,
+        body: [
+          '## Breaking Changes',
+          '',
+          'Rename the `foo` option to `bar`.',
+          '',
+          'Written with AI.',
+          '',
+          'https://claude.ai/code/session_01FrjEafVqvNLJv9S5yQXMpu',
+        ].join('\n'),
+        isBreaking: true,
+      },
+    ])
+    stubGitHub({})
+
+    const { releaseNotes } = await generateReleaseNotes({
+      fromVersion: 'v4.0.0-beta.1',
+      toVersion: 'v4.0.0-beta.2',
+    })
+
+    expect(releaseNotes).toContain('Rename the `foo` option to `bar`.')
+    expect(releaseNotes).not.toContain('Written with AI')
+    expect(releaseNotes).not.toContain('claude.ai/code')
+  })
+
   it('should drop an AI attribution line from first-paragraph breaking change notes', async () => {
     vi.mocked(getLatestCommits).mockResolvedValueOnce([
       {

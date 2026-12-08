@@ -376,6 +376,8 @@ const NAME_STATUS_PATTERN = /^[ACDMRTUXB]\d*\t/
 /** Match whole attribution lines so migration instructions with a similar opening stay. */
 const AI_ATTRIBUTION_PATTERN =
   /^(?:drafted|generated|redacted|written)\s+(?:by|with)\s+(?:AI(?:\s+\((?:Claude Code|Codex)\))?(?:\. The measurements were also run by AI)?|Claude(?: Code)?|\[Claude Code\]\(https?:\/\/[^\s)]+\))[.!]?$/iu
+/** Claude Code on the web appends its session link after the attribution line */
+const CLAUDE_SESSION_LINK_PATTERN = /^https:\/\/claude\.ai\/code\/session_\w+$/
 
 /**
  * Returns the text under the body's `## Breaking Changes` heading, up to the next
@@ -426,7 +428,7 @@ function dropTrailingAiAttribution(text: string): string {
 function isBlankOrAiAttribution(line: string): boolean {
   const trimmed = line.trim()
   const text = trimmed.replace(/^[\s>*_]*(?:🤖\s*)?/u, '').replace(/[\s*_]+$/u, '')
-  return !trimmed || AI_ATTRIBUTION_PATTERN.test(text)
+  return !trimmed || AI_ATTRIBUTION_PATTERN.test(text) || CLAUDE_SESSION_LINK_PATTERN.test(trimmed)
 }
 
 // module import workaround for ejs
