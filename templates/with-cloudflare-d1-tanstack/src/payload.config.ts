@@ -25,8 +25,9 @@ export default buildConfig({
   },
   collections: [Users, Media],
   editor: lexicalEditor(),
-  // `process.env` covers CLI runs without `.dev.vars`, like `pnpm deploy:database` in CI
-  secret: env.PAYLOAD_SECRET || process.env.PAYLOAD_SECRET || '',
+  // In the CLI, `env` comes from `.dev.vars`. A `PAYLOAD_SECRET` set in the shell wins, so
+  // `pnpm deploy:database` can run with the deployed Worker's secret.
+  secret: process.env.PAYLOAD_SECRET || env.PAYLOAD_SECRET || '',
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
