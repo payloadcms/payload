@@ -6187,9 +6187,11 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
         if (payload.db.name === 'sqlite') {
           // Rows with equal positions can be returned in either order with this index.
           const execute = (raw: string) => payload.db.execute({ drizzle: payload.db.drizzle, raw })
-          await execute('CREATE INDEX review_row_positions ON select_has_many_rows (_parent_id, _order, _uuid DESC)')
+          await execute(
+            'CREATE INDEX select_rows_tied_positions ON select_has_many_rows (_parent_id, _order, _uuid DESC)',
+          )
           onTestFinished(async () => {
-            await execute('DROP INDEX review_row_positions')
+            await execute('DROP INDEX select_rows_tied_positions')
           })
         }
         const childID = 7
@@ -6213,17 +6215,22 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
 
         const readRows = async () =>
           (await payload.findByID({ id, collection, locale: 'all', overrideAccess: true })).rows
-        expect(await readRows()).toMatchObject([firstRow, secondRow])
+        const appended = await readRows()
+        expect(appended).toHaveLength(2)
+        expect(appended?.find((row) => row.id === firstRow.id)).toMatchObject(firstRow)
+        expect(appended?.find((row) => row.id === secondRow.id)).toMatchObject(secondRow)
         const english = await payload.findByID({
           id,
           collection,
           locale: 'en',
           overrideAccess: true,
         })
+        const first = english.rows!.find((row) => row.id === firstRow.id)!
+        const second = english.rows!.find((row) => row.id === secondRow.id)!
         await payload.update({
           id,
           collection,
-          data: { rows: [...english.rows!].reverse() },
+          data: { rows: [second, first] },
           overrideAccess: true,
         })
         expect(await readRows()).toMatchObject([secondRow, firstRow])

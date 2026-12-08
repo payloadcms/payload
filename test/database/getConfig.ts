@@ -73,7 +73,10 @@ export const getConfig: () => Partial<Config> = () => ({
           name: 'caseItems',
           type: 'array',
           dbName: 'row_id_storage_Case',
-          fields: [{ name: 'label', type: 'text' }],
+          fields: [
+            { name: 'label', type: 'text' },
+            { name: '_order', type: 'number' },
+          ],
         },
         {
           name: 'referenceBlocks',

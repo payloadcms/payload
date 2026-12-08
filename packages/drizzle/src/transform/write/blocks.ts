@@ -141,9 +141,6 @@ export const transformBlocks = ({
       withinArrayOrBlockLocale,
     })
 
-    if (newRow.row.uuid) {
-      delete newRow.row.uuid
-    }
     blocks[blockTableName].push(newRow)
   })
 }

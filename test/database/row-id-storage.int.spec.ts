@@ -196,6 +196,36 @@ test.suite(
       expect(retried.items).toEqual(expect.arrayContaining([original, ...additions]))
     })
 
+    test('rolls back rows with repeated positions when a later public ID already exists', async ({
+      payload,
+    }) => {
+      const collection = rowIDStorageSlug
+      const original = { id: 'existing', label: 'Original' }
+      const { id } = await payload.create({
+        collection,
+        data: { caseItems: [original] },
+        overrideAccess: true,
+      })
+
+      await expect(
+        payload.db.updateOne({
+          collection,
+          id,
+          data: {
+            caseItems: {
+              $push: [
+                { id: 'new', _order: 1, label: 'New' },
+                { ...original, _order: 1 },
+              ],
+            },
+          },
+        }),
+      ).rejects.toThrow()
+
+      const saved = await payload.findByID({ collection, id, overrideAccess: true })
+      expect(saved.caseItems).toEqual([original])
+    })
+
     test('concurrent appends can reuse an ID across documents but only once per array', async ({
       payload,
     }) => {

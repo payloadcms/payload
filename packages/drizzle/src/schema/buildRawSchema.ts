@@ -39,12 +39,23 @@ export const buildRawSchema = ({ adapter, setColumnID }: Args) => {
 
     if (!adapter.subTableNameClashes.size) {
       // Keep existing field index names when an array's row ID index needs the same name.
+      const identifierKey = (name: string) =>
+        adapter.name === 'sqlite' ? name.replace(/[A-Z]/g, (letter) => letter.toLowerCase()) : name
+      const occupiedNames = new Set(
+        [...adapter.indexes, ...Object.keys(adapter.rawTables)].map(identifierKey),
+      )
+      const isNameTaken = (name: string) => occupiedNames.has(identifierKey(name))
       for (const table of Object.values(adapter.rawTables)) {
         const rowIDIndex = table.indexes?._parentUUIDIdx
         if (rowIDIndex) {
-          if (adapter.indexes.has(rowIDIndex.name) || rowIDIndex.name in adapter.rawTables) {
-            rowIDIndex.name = buildIndexName({ name: `${table.name}_parent_uuid`, adapter })
+          if (isNameTaken(rowIDIndex.name)) {
+            rowIDIndex.name = buildIndexName({
+              name: `${table.name}_parent_uuid`,
+              adapter,
+              isNameTaken,
+            })
           }
+          occupiedNames.add(identifierKey(rowIDIndex.name))
           adapter.indexes.add(rowIDIndex.name)
         }
       }

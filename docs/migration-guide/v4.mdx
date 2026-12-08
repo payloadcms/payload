@@ -416,7 +416,7 @@ SQL array and block tables now separate the public row ID from the database prim
 
 Payload still returns the same `row.id`. The migration moves existing IDs into `_uuid` and updates dependent foreign keys to reference the new primary keys. If you query SQL directly, use `_uuid` for public row IDs and `id` for database joins.
 
-Each row in an array must have a distinct public ID, including rows appended with `$push`. Arrays on different documents can use the same row ID. In a nested array, child rows can reuse an ID under different parents. In a localized array, each locale can use the same row ID.
+Each row in an array must have a distinct public ID, including rows appended with `$push`. If an appended ID already exists in that array, the append fails and none of its new rows are saved. Arrays on different documents can use the same row ID. In a nested array, child rows can reuse an ID under different parents. In a localized array, each locale can use the same row ID.
 
 If you also enable localization on an existing array during the upgrade, assign a locale to its existing rows in the schema migration that follows the row-ID migration. The row-ID migration preserves those rows with their original IDs.
 

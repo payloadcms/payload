@@ -336,6 +336,7 @@ export interface RowIdStorage {
   caseItems?:
     | {
         label?: string | null;
+        _order?: number | null;
         id?: string | null;
       }[]
     | null;
@@ -1675,6 +1676,7 @@ export interface RowIdStorageSelect<T extends boolean = true> {
     | T
     | {
         label?: T;
+        _order?: T;
         id?: T;
       };
   referenceBlocks?:

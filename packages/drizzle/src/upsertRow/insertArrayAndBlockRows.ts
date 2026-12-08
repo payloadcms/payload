@@ -31,7 +31,7 @@ export const insertArrayAndBlockRows = async ({
   for (const [tableName, items] of Object.entries(rowsByTable)) {
     const localeColumn = adapter.rawTables[tableName].columns._locale
     const isLocalized = localeColumn && 'locale' in localeColumn && localeColumn.locale
-    // RETURNING can reorder a batch. Positions are unique within a parent, field and locale.
+    // RETURNING can reorder a batch. Match by position unless a configured field repeats it.
     // Only nested batches have multiple parents, whose storage IDs came from RETURNING.
     const getRowKey = ({ row }: { row: Record<string, unknown> }) =>
       JSON.stringify([
@@ -40,14 +40,28 @@ export const insertArrayAndBlockRows = async ({
         isLocalized ? row._locale : null,
         row._order,
       ])
-    const inserted = await adapter.insert({ db, tableName, values: items.map(({ row }) => row) })
-    const storageIDs = new Map(inserted.map((row) => [getRowKey({ row }), row.id]))
+    const rowKeys = items.map(getRowKey)
+    const returningInOrder = new Set(rowKeys).size !== rowKeys.length
+    const inserted = await adapter.insert({
+      db,
+      returningInOrder,
+      tableName,
+      values: items.map(({ row }) => row),
+    })
+    const storageIDsByPosition = returningInOrder
+      ? undefined
+      : new Map(inserted.map((row) => [getRowKey({ row }), row.id]))
     const locales: Record<string, unknown>[] = []
     const selects: RowToInsert['selects'] = {}
     const nestedRows: RowsByParent = []
 
-    for (const item of items) {
-      const parentID = storageIDs.get(getRowKey({ row: item.row }))
+    for (const [index, item] of items.entries()) {
+      const parentID = storageIDsByPosition
+        ? storageIDsByPosition.get(rowKeys[index]!)
+        : inserted[index]?.id
+      if (parentID === undefined) {
+        throw new Error(`Could not match an inserted row in ${tableName} to its storage ID.`)
+      }
       for (const [locale, data] of Object.entries(item.locales)) {
         locales.push({ ...data, _locale: locale, _parentID: parentID })
       }
