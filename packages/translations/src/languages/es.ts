@@ -209,6 +209,12 @@ export const esTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Ocurrió un error al despublicar este documento.',
     unspecific: 'Ocurrió un error.',
     unverifiedEmail: 'Por favor, verifica tu correo electrónico antes de iniciar sesión.',
+    uploadDocumentBusy:
+      'Hay otro cambio en curso en este documento. Espere a que termine y vuelva a intentarlo.',
+    uploadFilenameBusy:
+      'Este nombre de archivo ya está en uso. Elija otro nombre y vuelva a intentarlo.',
+    uploadSessionBusy:
+      'Hay una carga pendiente para este documento. Complete o cancele la carga y vuelva a intentarlo.',
     urlNotAllowed: 'La URL proporcionada no está permitida.',
     userEmailAlreadyRegistered:
       'Ya existe un usuario registrado con el correo electrónico proporcionado.',

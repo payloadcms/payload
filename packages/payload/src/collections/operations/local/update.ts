@@ -27,12 +27,12 @@ import type {
 } from '../../config/types.js'
 
 import { APIError } from '../../../errors/index.js'
-import { assertNestedUploadCanStart } from '../../../uploads/filenameReservations.js'
 import {
   hasFileOperationScope,
   shareFileOperationScope,
 } from '../../../uploads/fileVersioning/fileOperationManager.js'
 import { getFileByPath } from '../../../uploads/getFileByPath.js'
+import { assertNestedUploadCanStart } from '../../../uploads/inFlightUploads.js'
 import { createPayloadRequest } from '../../../utilities/createPayloadRequest.js'
 import { isolateObjectProperty } from '../../../utilities/isolateObjectProperty.js'
 import { updateOperation } from '../update.js'

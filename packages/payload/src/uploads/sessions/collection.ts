@@ -15,7 +15,7 @@ const denyAccess = () => false
  * adapter can query them. Provider-dependent shapes live in JSON so adding an upload collection
  * never changes this schema.
  */
-export const getUploadSessionsCollection = (): CollectionConfig => ({
+export const getUploadSessionsCollection = ({ localized = false } = {}): CollectionConfig => ({
   slug: uploadSessionsCollectionSlug,
   access: {
     create: denyAccess,
@@ -41,6 +41,7 @@ export const getUploadSessionsCollection = (): CollectionConfig => ({
     { name: 'collectionSlug', type: 'text', required: true },
     { name: 'operation', type: 'select', options: ['create', 'update'], required: true },
     { name: 'targetID', type: 'text' },
+    ...(localized ? [{ name: 'activeTarget', type: 'text' as const, unique: true }] : []),
     /** The filename this session's object key uses, held until the session ends. */
     { name: 'reservedFilename', type: 'text', index: true },
     /**

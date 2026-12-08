@@ -5,7 +5,6 @@ import { executeAccess } from '../../auth/executeAccess.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { Forbidden, NotFound, ValidationError } from '../../errors/index.js'
 import { assertFileFieldAccess } from '../../uploads/assertFileFieldAccess.js'
-import { reserveUploadDocument } from '../../uploads/filenameReservations.js'
 import { hideCloudStorageState } from '../../uploads/fileVersioning/cloudStorage.js'
 import {
   abortFileOperationScope,
@@ -21,11 +20,13 @@ import {
   getUploadFileEntries,
   withLegacyCloudUploadFileData,
 } from '../../uploads/fileVersioning/storedFiles.js'
+import { startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
 import {
   completeFileData,
   getExactFileDocument,
   getFileFieldNames,
 } from '../../uploads/localizedFile.js'
+import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
 import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
@@ -134,7 +135,7 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
       req,
       where: combineQueries(combineQueries({ id: { equals: parentID } }, read), update),
     }
-    await reserveUploadDocument({ id: parentID, collection, req })
+    startDocumentUploadWrite({ id: parentID, collection, req })
     const parent = await db.findOne<JsonObject & TypeWithID>(query)
     if (!parent) {
       throw typeof read === 'object' || typeof update === 'object'
@@ -144,6 +145,7 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
     if (collection.trash && parent.deletedAt) {
       throw new Forbidden(req.t)
     }
+    await assertNoCompetingUploadSession({ id: parent.id, collection, req })
     let current = parent
     if (draft) {
       const {

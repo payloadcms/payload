@@ -40,10 +40,6 @@ import {
   stagedUploadEndpoints,
   uploadInstructionsEndpoint,
 } from '../uploads/endpoints/uploadInstructions.js'
-import {
-  filenameReservationsSlug,
-  getFilenameReservationsCollection,
-} from '../uploads/filenameReservations.js'
 import { getUploadSessionsCollection } from '../uploads/sessions/collection.js'
 import { flattenAllFields, flattenBlock } from '../utilities/flattenAllFields.js'
 import { hasScheduledPublishEnabled } from '../utilities/getVersionsConfig.js'
@@ -643,24 +639,6 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
     )
   }
 
-  if (
-    configWithDefaults.collections!.some(
-      ({ upload }) => typeof upload === 'object' && upload.localized,
-    )
-  ) {
-    if (collectionSlugs.has(filenameReservationsSlug)) {
-      throw new DuplicateCollection('slug', filenameReservationsSlug)
-    }
-    configWithDefaults.collections!.push(
-      sanitizeCollection(
-        config as unknown as Config,
-        getFilenameReservationsCollection(),
-        richTextSanitizers,
-        validRelationships,
-      ),
-    )
-  }
-
   const segmentedUploadCollections = configWithDefaults.collections!.filter(
     ({ upload }) => typeof upload === 'object' && upload.uploadInstructions?.segmented,
   )
@@ -679,7 +657,11 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
     configWithDefaults.collections!.push(
       sanitizeCollection(
         config as unknown as Config,
-        getUploadSessionsCollection(),
+        getUploadSessionsCollection({
+          localized: segmentedUploadCollections.some(
+            ({ upload }) => typeof upload === 'object' && upload.localized,
+          ),
+        }),
         richTextSanitizers,
         validRelationships,
       ),

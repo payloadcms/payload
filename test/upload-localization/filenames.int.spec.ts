@@ -22,6 +22,66 @@ function textFile({ content, name }: { content: string; name: string }) {
 test.suite('Localized filename allocation', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('saves localized files without an internal upload reservations collection', async ({
+    payload,
+  }) => {
+    expect(Object.keys(payload.collections)).not.toContain('payload-upload-reservations')
+    const collection = 'localized-unversioned'
+    const doc = await payload.create({
+      collection,
+      data: {},
+      file: textFile({ content: 'original', name: 'initial.txt' }),
+    })
+    expect(
+      (
+        await payload.update({
+          id: doc.id,
+          collection,
+          data: {},
+          file: textFile({ content: 'replacement', name: 'replacement.txt' }),
+        })
+      ).filename,
+    ).toBe('replacement.txt')
+  })
+
+  test('returns a retryable filename conflict when another process creates the local file during a save', async ({
+    payload,
+  }) => {
+    const collection = 'localized-unversioned'
+    const { config } = payload.collections[collection]
+    const originalHooks = config.hooks.beforeChange
+    const filename = 'file-from-another-process.txt'
+    const directory = config.upload.staticDir!
+    await mkdir(directory, { recursive: true })
+    const destination = path.join(directory, filename)
+    const upload = () =>
+      payload.create({
+        collection,
+        data: {},
+        file: textFile({ content: 'retry', name: filename }),
+      })
+    try {
+      config.hooks.beforeChange = [
+        ...(originalHooks ?? []),
+        async () => {
+          await writeFile(destination, 'existing bytes', { flag: 'wx' })
+        },
+      ]
+      await expect(upload()).rejects.toMatchObject({
+        status: 409,
+        message: 'This filename is already in use. Choose another filename and try again.',
+      })
+      expect(await readFile(destination, 'utf8')).toBe('existing bytes')
+      config.hooks.beforeChange = originalHooks
+      const retried = await upload()
+      expect(retried.filename).not.toBe(filename)
+      expect(await readFile(path.join(directory, retried.filename!), 'utf8')).toBe('retry')
+    } finally {
+      config.hooks.beforeChange = originalHooks
+      await rm(destination, { force: true })
+    }
+  })
+
   test('shares one stored file between identical variants after a filename collision', async ({
     payload,
   }) => {
@@ -394,7 +454,11 @@ test.suite('Localized filename allocation', { config: './config.ts' }, () => {
               file: textFile({ content: 'competing bytes', name: 'same.txt' }),
               locale: secondLocale,
             }),
-          ).rejects.toMatchObject({ status: 409 })
+          ).rejects.toMatchObject({
+            message:
+              'Another change to this document is in progress. Wait for it to finish, then try again.',
+            status: 409,
+          })
           const bulk = await payload.update({
             collection,
             data: { caption: 'competing bulk update' },
@@ -429,10 +493,18 @@ test.suite('Localized filename allocation', { config: './config.ts' }, () => {
           locale: 'en',
         })
         expect(await readFile(path.join(directory, english.filename!), 'utf8')).toBe('original')
+        const retried = await payload.update({
+          id,
+          collection,
+          data: {},
+          disableTransaction: true,
+          file: textFile({ content: 'successful retry', name: 'retry.txt' }),
+          locale: secondLocale,
+        })
+        expect(await readFile(path.join(directory, retried.filename!), 'utf8')).toBe(
+          'successful retry',
+        )
         await payload.delete({ id, collection })
-        expect(
-          await payload.db.count({ collection: 'payload-upload-reservations', where: {} }),
-        ).toEqual({ totalDocs: 0 })
       } finally {
         config.hooks.beforeChange = originalHooks
         config.upload.staticDir = previous
@@ -582,58 +654,6 @@ test.suite('Localized filename allocation', { config: './config.ts' }, () => {
       await expect(upload()).rejects.toThrow('Reject upload')
       config.hooks.beforeChange = originalHooks
       expect((await upload()).filename).toBe('retry.txt')
-      expect(
-        await payload.db.count({ collection: 'payload-upload-reservations', where: {} }),
-      ).toEqual({ totalDocs: 0 })
-    } finally {
-      config.hooks.beforeChange = originalHooks
-      versionedCloudFiles.clear()
-    }
-  })
-
-  test('advances past an abandoned filename and permits reuse after maintenance clears it', async ({
-    payload,
-  }) => {
-    const collection = 'localized-prefix-media'
-    const config = payload.collections[collection]!.config
-    const originalHooks = config.hooks.beforeChange
-    let interrupted: Record<string, unknown> | undefined
-    const upload = (disableTransaction = false) =>
-      payload.create({
-        collection,
-        data: {},
-        disableTransaction,
-        file: textFile({ content: 'after restart', name: 'interrupted.txt' }),
-        locale: 'fr',
-      })
-    try {
-      config.hooks.beforeChange = [
-        ...(originalHooks ?? []),
-        async () => {
-          interrupted = (
-            await payload.db.find({ collection: 'payload-upload-reservations', limit: 1 })
-          ).docs[0]
-          throw new Error('Interrupted upload')
-        },
-      ]
-      await expect(upload(true)).rejects.toThrow('Interrupted upload')
-      config.hooks.beforeChange = originalHooks
-      expect(interrupted).toMatchObject({
-        id: expect.stringMatching(/^[0-9a-f]{64}$/),
-        owner: expect.any(String),
-      })
-      // Reproduce the durable state left by a terminated non-transactional process.
-      await payload.db.create({ collection: 'payload-upload-reservations', data: interrupted! })
-      expect((await upload()).filename).toBe('interrupted-1.txt')
-      expect(
-        await payload.db.count({ collection: 'payload-upload-reservations', where: {} }),
-      ).toEqual({ totalDocs: 1 })
-      await payload.delete({
-        collection: 'payload-upload-reservations',
-        where: {},
-        overrideAccess: true,
-      })
-      expect((await upload()).filename).toBe('interrupted.txt')
     } finally {
       config.hooks.beforeChange = originalHooks
       versionedCloudFiles.clear()

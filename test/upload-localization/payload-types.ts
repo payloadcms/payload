@@ -168,7 +168,6 @@ export interface Config {
     'payload-kv': PayloadKv;
     users: User;
     'payload-locked-documents': PayloadLockedDocument;
-    'payload-upload-reservations': PayloadUploadReservation;
     'payload-upload-sessions': PayloadUploadSession;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
@@ -188,7 +187,6 @@ export interface Config {
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
-    'payload-upload-reservations': PayloadUploadReservationsSelect<false> | PayloadUploadReservationsSelect<true>;
     'payload-upload-sessions': PayloadUploadSessionsSelect<false> | PayloadUploadSessionsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
@@ -781,16 +779,6 @@ export interface PayloadLockedDocument {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payload-upload-reservations".
- */
-export interface PayloadUploadReservation {
-  id: string;
-  owner: string;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-upload-sessions".
  */
 export interface PayloadUploadSession {
@@ -801,6 +789,7 @@ export interface PayloadUploadSession {
   collectionSlug: string;
   operation: 'create' | 'update';
   targetID?: string | null;
+  activeTarget?: string | null;
   reservedFilename?: string | null;
   reservationKey: string;
   file:
@@ -1379,16 +1368,6 @@ export interface PayloadLockedDocumentsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payload-upload-reservations_select".
- */
-export interface PayloadUploadReservationsSelect<T extends boolean = true> {
-  id?: T;
-  owner?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-upload-sessions_select".
  */
 export interface PayloadUploadSessionsSelect<T extends boolean = true> {
@@ -1398,6 +1377,7 @@ export interface PayloadUploadSessionsSelect<T extends boolean = true> {
   collectionSlug?: T;
   operation?: T;
   targetID?: T;
+  activeTarget?: T;
   reservedFilename?: T;
   reservationKey?: T;
   file?: T;

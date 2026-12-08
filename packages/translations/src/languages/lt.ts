@@ -210,6 +210,12 @@ export const ltTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Šio dokumento nepublikuojant kildavo problema.',
     unspecific: 'Įvyko klaida.',
     unverifiedEmail: 'Prieš prisijungdami patvirtinkite savo el. paštą.',
+    uploadDocumentBusy:
+      'Šiuo metu atliekamas kitas šio dokumento pakeitimas. Palaukite, kol jis bus baigtas, ir bandykite dar kartą.',
+    uploadFilenameBusy:
+      'Šis failo vardas jau naudojamas. Pasirinkite kitą vardą ir bandykite dar kartą.',
+    uploadSessionBusy:
+      'Šio dokumento failo įkėlimas nebaigtas. Užbaikite arba atšaukite įkėlimą ir bandykite dar kartą.',
     urlNotAllowed: 'Pateiktas URL nėra leidžiamas.',
     userEmailAlreadyRegistered: 'Vartotojas su nurodytu el. paštu jau yra užregistruotas.',
     userLocked: 'Šis vartotojas užrakintas dėl per daug nepavykusių prisijungimo bandymų.',

@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { PayloadRequest } from '../../types/index.js'
 import type { FileToSave } from '../types.js'
 
+import { APIError } from '../../errors/APIError.js'
 import { hasActiveTransaction } from '../../utilities/initTransaction.js'
 
 export type StagedObject = {
@@ -22,7 +23,8 @@ type RequestState = {
   depth: number
   isCommitted: boolean
   pending: Attempt[]
-  reservations?: Map<string, 'available' | 'pending' | symbol>
+  uploadSessions?: Map<string, number | string>
+  uploadWrites?: Map<string, 'available' | 'pending' | symbol>
 }
 
 type RunFileOperationPlanArgs<T> = {
@@ -51,14 +53,64 @@ export function hasFileOperationScope(req?: Partial<PayloadRequest>): req is Pay
   return Boolean(req && requests.has(requestOwners.get(req) ?? req))
 }
 
-/** Nested hooks may update the same parent after the enclosing write and its version have been saved. */
-export function getUploadReservations({
+// A Payload instance can see only the requests it handles. Session transfers are tracked in the database.
+const activeUploads = new WeakMap<PayloadRequest['payload'], Set<string>>()
+
+export function startUploadWrite({
+  key,
+  req,
+}: {
+  key: string
+  req: PayloadRequest
+}): (() => void) | undefined {
+  let active = activeUploads.get(req.payload)
+  if (!active) {
+    active = new Set()
+    activeUploads.set(req.payload, active)
+  }
+  if (active.has(key)) {
+    return
+  }
+  active.add(key)
+  return () => {
+    active.delete(key)
+  }
+}
+
+export function getUploadWrites({
   req,
 }: {
   req: PayloadRequest
 }): Map<string, 'available' | 'pending' | symbol> {
-  const state = getRequestState({ req })
-  return (state.reservations ??= new Map())
+  return (getRequestState({ req }).uploadWrites ??= new Map())
+}
+
+// An afterChange hook in the same save may update the document after req.file has been cleared.
+export function documentUploadSessionID({
+  key,
+  req,
+  verifiedID,
+}: {
+  key: string
+  req: PayloadRequest
+  verifiedID?: number | string
+}): number | string | undefined {
+  const state = requests.get(requestOwners.get(req) ?? req)
+  if (verifiedID !== undefined && state) {
+    state.uploadSessions ??= new Map()
+    state.uploadSessions.set(key, verifiedID)
+  }
+  return verifiedID ?? state?.uploadSessions?.get(key)
+}
+
+function releaseUploadWrites({ req, state }: { req: PayloadRequest; state: RequestState }): void {
+  if (state.uploadWrites) {
+    const active = activeUploads.get(req.payload)
+    for (const key of state.uploadWrites.keys()) {
+      active?.delete(key)
+    }
+    state.uploadWrites.clear()
+  }
 }
 
 /** Keeps no-transaction cleanup pending until an outer upload operation finishes. */
@@ -201,10 +253,12 @@ export const runFileCreationPlan = async <T>({
 /** Writes each planned local object exclusively and registers only completed writes for rollback. */
 export const stageLocalUploadFiles = async ({
   files,
+  req,
   staticDir,
   trackStagedObject,
 }: {
   files: FileToSave[]
+  req: PayloadRequest
   staticDir: string
   trackStagedObject: (object: StagedObject) => void
 }): Promise<void> => {
@@ -218,23 +272,30 @@ export const stageLocalUploadFiles = async ({
       throw new Error('Upload destination is outside its storage directory')
     }
 
-    if ('sourcePath' in file) {
-      await fs.copyFile(file.sourcePath, destination, fs.constants.COPYFILE_EXCL)
-      trackStagedObject({
-        key,
-        remove: () => fs.rm(destination, { force: true }),
-      })
-    } else {
-      const handle = await fs.open(destination, 'wx')
-      trackStagedObject({
-        key,
-        remove: () => fs.rm(destination, { force: true }),
-      })
-      try {
-        await handle.writeFile(file.buffer)
-      } finally {
-        await handle.close()
+    try {
+      if ('sourcePath' in file) {
+        await fs.copyFile(file.sourcePath, destination, fs.constants.COPYFILE_EXCL)
+        trackStagedObject({
+          key,
+          remove: () => fs.rm(destination, { force: true }),
+        })
+      } else {
+        const handle = await fs.open(destination, 'wx')
+        trackStagedObject({
+          key,
+          remove: () => fs.rm(destination, { force: true }),
+        })
+        try {
+          await handle.writeFile(file.buffer)
+        } finally {
+          await handle.close()
+        }
       }
+    } catch (err) {
+      if (err instanceof Error && 'code' in err && err.code === 'EEXIST') {
+        throw new APIError(req.t('error:uploadFilenameBusy'), 409)
+      }
+      throw err
     }
   }
 }
@@ -263,8 +324,12 @@ export const rollbackFileOperations = async ({ req }: { req: PayloadRequest }): 
   }
 
   requests.delete(requestOwners.get(req) ?? req)
-  for (const attempt of state.pending.reverse()) {
-    await compensate({ attempt, req })
+  try {
+    for (const attempt of state.pending.reverse()) {
+      await compensate({ attempt, req })
+    }
+  } finally {
+    releaseUploadWrites({ req, state })
   }
 }
 
@@ -305,6 +370,7 @@ const finishFileOperation = async ({
       await flushCleanup({ req, state })
     } else if (!(await hasActiveTransaction({ req }))) {
       requests.delete(requestOwners.get(req) ?? req)
+      releaseUploadWrites({ req, state })
     }
   }
 }
@@ -322,8 +388,12 @@ const flushCleanup = async ({
 
   requests.delete(requestOwners.get(req) ?? req)
 
-  for (const attempt of state.pending) {
-    await runDeferredCleanup({ attempt, req })
+  try {
+    for (const attempt of state.pending) {
+      await runDeferredCleanup({ attempt, req })
+    }
+  } finally {
+    releaseUploadWrites({ req, state })
   }
 }
 
@@ -336,11 +406,15 @@ const reconcileFailedAttempts = async ({
 }): Promise<void> => {
   requests.delete(requestOwners.get(req) ?? req)
 
-  for (const attempt of state.pending) {
-    await cleanupStagedObjectsAfterWriteFailure({ attempt, req })
-    if (attempt.shouldCleanupAfterFailure) {
-      await runDeferredCleanup({ attempt, req })
+  try {
+    for (const attempt of state.pending) {
+      await cleanupStagedObjectsAfterWriteFailure({ attempt, req })
+      if (attempt.shouldCleanupAfterFailure) {
+        await runDeferredCleanup({ attempt, req })
+      }
     }
+  } finally {
+    releaseUploadWrites({ req, state })
   }
 }
 

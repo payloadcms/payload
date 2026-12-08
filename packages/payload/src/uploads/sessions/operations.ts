@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import path from 'node:path'
 
+import type { SanitizedCollectionConfig } from '../../collections/config/types.js'
 import type { CollectionSlug, TypedLocale } from '../../index.js'
 import type { PayloadRequest, Where } from '../../types/index.js'
 import type { UploadInstructions } from '../types.js'
@@ -31,8 +32,14 @@ import {
   createClientUploadReceipt,
   getClientUploadLocale,
 } from '../clientUploadReceipt.js'
+import {
+  documentUploadSessionID,
+  startUploadWrite,
+} from '../fileVersioning/fileOperationManager.js'
+import { getVerifiedProviderOriginal } from '../generateFileData/utils/getUploadStorage.js'
 import { getFileFromUploadInstructions } from '../getFileFromUploadInstructions.js'
 import { uploadRequiresServerValidation } from '../getFileTypeIdentity.js'
+import { getDocumentUploadKey } from '../inFlightUploads.js'
 import { planSegments } from './planSegments.js'
 import { uploadSessionsCollectionSlug } from './slug.js'
 
@@ -83,7 +90,7 @@ export const createUploadSession = async ({
     throw new APIError('Replacing a file requires a target document ID.', 400)
   }
 
-  await assertTargetAccess({ collectionSlug, operation, req, targetID })
+  const targetDocumentID = await assertTargetAccess({ collectionSlug, operation, req, targetID })
   await segmented.authorize?.({ collectionSlug, req })
 
   assertClientUploadAllowed({
@@ -165,31 +172,63 @@ export const createUploadSession = async ({
   const now = new Date()
   const expiresIn = req.payload.config.upload.sessions?.expiresIn ?? DEFAULT_EXPIRES_IN
 
-  let session = (await req.payload.db.create({
-    collection: slug,
-    data: {
-      collectionSlug,
-      createdAt: now.toISOString(),
-      expiresAt: new Date(now.getTime() + expiresIn).toISOString(),
-      file: {
-        filename: file.filename,
-        lastModified: file.lastModified,
-        mimeType: file.mimeType,
-        size: file.size,
+  const activeTarget =
+    collection.config.upload.localized && operation === 'update' && targetDocumentID
+      ? getDocumentUploadKey({ id: targetDocumentID, collection: collection.config, req })
+      : undefined
+  const release = activeTarget ? startUploadWrite({ key: activeTarget, req }) : undefined
+  if (activeTarget && !release) {
+    throw new APIError(req.t('error:uploadDocumentBusy'), 409)
+  }
+
+  let session: UploadSessionDoc
+  try {
+    if (activeTarget && targetDocumentID) {
+      await assertNoCompetingUploadSession({
+        id: targetDocumentID,
+        collection: collection.config,
+        req,
+        startingSession: true,
+      })
+    }
+    session = (await req.payload.db.create({
+      collection: slug,
+      data: {
+        ...(activeTarget && { activeTarget }),
+        collectionSlug,
+        createdAt: now.toISOString(),
+        expiresAt: new Date(now.getTime() + expiresIn).toISOString(),
+        file: {
+          filename: file.filename,
+          lastModified: file.lastModified,
+          mimeType: file.mimeType,
+          size: file.size,
+        },
+        lastActivityAt: now.toISOString(),
+        operation,
+        ownerCollection: owner.ownerCollection,
+        ownerID: owner.ownerID,
+        reservationKey: getReservationKey(),
+        status: 'pending',
+        storage: { docPrefix, locale: fileLocale, object: null, providerState: null },
+        targetID: (activeTarget ? targetDocumentID : targetID) ?? null,
+        transfer: { concurrency, segments, strategy: 'segmented' },
+        updatedAt: now.toISOString(),
       },
-      lastActivityAt: now.toISOString(),
-      operation,
-      ownerCollection: owner.ownerCollection,
-      ownerID: owner.ownerID,
-      reservationKey: getReservationKey(),
-      status: 'pending',
-      storage: { docPrefix, locale: fileLocale, object: null, providerState: null },
-      targetID: targetID ?? null,
-      transfer: { concurrency, segments, strategy: 'segmented' },
-      updatedAt: now.toISOString(),
-    },
-    req,
-  })) as UploadSessionDoc
+      req,
+    })) as UploadSessionDoc
+  } catch (err) {
+    if (
+      activeTarget &&
+      err instanceof ValidationError &&
+      err.data.errors.some(({ path }) => path === 'activeTarget' || path === 'active_target')
+    ) {
+      throw new APIError(req.t('error:uploadSessionBusy'), 409)
+    }
+    throw err
+  } finally {
+    release?.()
+  }
 
   try {
     session = await ensureInitiated({ isLeaseHeld: true, req, segmented, session })
@@ -717,7 +756,7 @@ const assertTargetAccess = async ({
   operation: UploadSessionOperation
   req: PayloadRequest
   targetID?: string
-}): Promise<void> => {
+}): Promise<string | undefined> => {
   const collectionConfig = req.payload.collections[collectionSlug]?.config
 
   if (!collectionConfig) {
@@ -743,6 +782,7 @@ const assertTargetAccess = async ({
   if (!target) {
     throw new Forbidden(req.t)
   }
+  return String(target.id)
 }
 
 /** Use the recorded destination for transfer and recovery even after the editor switches locales. */
@@ -1184,10 +1224,28 @@ const reconcileClaimedObject = async ({
     return session
   }
 
+  const localizedUpdate =
+    session.operation === 'update' &&
+    req.payload.collections[session.collectionSlug as CollectionSlug]?.config.upload?.localized
+  if (
+    localizedUpdate &&
+    session.finalizingUntil &&
+    session.finalizingUntil > new Date().toISOString()
+  ) {
+    return session
+  }
   const claimedDocument = await findDocumentByObjectKey({ req, session })
-
-  return claimedDocument
-    ? markCompleted({ documentID: String(claimedDocument.id), req, session })
+  if (!claimedDocument) {
+    return session
+  }
+  // A nontransactional save may expose its file before its version and hooks finish.
+  // Claim the same session lease as completion before releasing its target for another editor.
+  const owned =
+    localizedUpdate && session.status !== 'cancelled'
+      ? await tryClaimLease({ req, session })
+      : session
+  return owned
+    ? markCompleted({ documentID: String(claimedDocument.id), req, session: owned })
     : session
 }
 
@@ -1207,6 +1265,73 @@ const findTargetDocument = async ({
     req,
     user: req.user,
   }) as Promise<Record<string, unknown>>
+
+export async function assertNoCompetingUploadSession({
+  id,
+  collection,
+  req,
+  startingSession = false,
+}: {
+  collection: SanitizedCollectionConfig
+  id: number | string
+  req: PayloadRequest
+  startingSession?: boolean
+}): Promise<void> {
+  if (!collection.upload?.localized || !collection.upload.uploadInstructions?.segmented) {
+    return
+  }
+  const uploadSessionID = startingSession
+    ? undefined
+    : documentUploadSessionID({
+        key: getDocumentUploadKey({ id, collection, req }),
+        req,
+        verifiedID: getVerifiedProviderOriginal({ file: req.file, req })?.uploadSessionID,
+      })
+  const { docs } = await req.payload.db.find<UploadSessionDoc>({
+    collection: slug,
+    limit: 0,
+    pagination: false,
+    req,
+    where: {
+      and: [
+        { collectionSlug: { equals: collection.slug } },
+        { operation: { equals: 'update' } },
+        { targetID: { equals: String(id) } },
+        { status: { in: ['active', 'pending'] } },
+        ...(uploadSessionID === undefined ? [] : [{ id: { not_equals: uploadSessionID } }]),
+      ],
+    },
+  })
+  const now = new Date().toISOString()
+  for (const session of docs) {
+    if (session.expiresAt <= now && (!session.finalizingUntil || session.finalizingUntil <= now)) {
+      if (!startingSession) {
+        continue
+      }
+      await sweepSession({ now, req, session })
+      const current = await req.payload.db.findOne<UploadSessionDoc>({
+        collection: slug,
+        req,
+        where: { id: { equals: session.id } },
+      })
+      if (!current || (current.status !== 'pending' && current.status !== 'active')) {
+        continue
+      }
+    } else if (
+      session.storageCompletedAt &&
+      (!session.finalizingUntil || session.finalizingUntil <= now)
+    ) {
+      if (startingSession) {
+        if ((await reconcileClaimedObject({ req, session })).status === 'completed') {
+          continue
+        }
+      } else if (await findDocumentByObjectKey({ req, session })) {
+        continue
+      }
+    }
+    throw new APIError(req.t('error:uploadSessionBusy'), 409)
+  }
+}
 
 const markCompleted = ({
   documentID,
@@ -1432,7 +1557,15 @@ const updateSession = async ({
   const updatedSession = await req.payload.db.updateOne({
     id: session.id,
     collection: slug,
-    data: { ...data, updatedAt: new Date().toISOString() },
+    data: {
+      ...data,
+      // A terminal session releases its target in the same database write as its status.
+      ...(session.activeTarget &&
+      (data.status === 'completed' || data.status === 'cancelled' || data.status === 'failed')
+        ? { activeTarget: getReservationKey() }
+        : {}),
+      updatedAt: new Date().toISOString(),
+    },
     req,
   })
 

@@ -129,21 +129,13 @@ In GraphQL, set `locale` on each file mutation. When a query field overrides the
 
 Private Payload file routes check access in the locale that owns the requested file and send `Cache-Control: private, no-store`. Public storage provider URLs follow the provider's access and cache settings. File and archive names use the existing storage naming rules. Use the URL returned by Payload to request a file.
 
-#### Recovering an interrupted write
+#### Concurrent edits to localized uploads
 
-If a hook needs to update a second file locale on the same document, run the nested update from `afterChange` and pass `req`. A nested update from `beforeChange` receives HTTP `409` because the outer write still holds an earlier copy of the document.
+If two requests change the same document in one Payload instance, the second receives HTTP `409`. Wait for the first change to finish, then retry. This also applies when the requests edit different locales. To update a second locale from a hook, use `afterChange` and pass `req`. The first save is still in progress during `beforeChange`.
 
-Payload reserves each destination filename and the document being updated in the internal `payload-upload-reservations` collection. Concurrent requests can receive HTTP `409` and can retry after the first write finishes. A nested update to the same document from `beforeChange` also receives a conflict. Use `afterChange` to update another locale after the first file has been saved. Successful writes and handled failures release their reservations. A server process that stops abruptly can leave a reservation, especially when database transactions are disabled. A later upload can use a new filename, but an outstanding document reservation prevents updates to that document.
+An unfinished resumable upload session for an existing document can also cause a `409` across servers. If another editor started the upload, wait for them to finish or cancel it, then retry. A server restart clears its in-memory record of active saves. Resumable transfers continue to use the existing upload session recovery and expiry rules.
 
-To clear abandoned reservations, stop new writes on every application instance and worker, wait for in-flight writes to finish, and stop any suspended instance that could resume a write. In a maintenance process, run the following Local API call and then restart the writers. The maintenance operation removes only reservation records. Payload does not expire reservations by age because a live writer can pause longer than a time limit.
-
-```ts
-await payload.delete({
-  collection: 'payload-upload-reservations',
-  where: {},
-  overrideAccess: true,
-})
-```
+Direct saves such as `payload.update()` can run without an upload session. With read replicas, a session check can also miss a recent upload until the replica catches up. On different Payload server instances, simultaneous direct saves to the same document can overwrite each other's file details, even for different locales. Simultaneous uploads using the same filename can also compete for the same file URL. Applications that run multiple instances should send these competing writes through one instance or run them one at a time.
 
 #### Enabling localization on an existing collection
 

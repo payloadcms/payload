@@ -206,6 +206,11 @@ export const svTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Det uppstod ett problem när det här dokumentet skulle avpubliceras.',
     unspecific: 'Ett fel har uppstått.',
     unverifiedEmail: 'Vänligen verifiera din e-post innan du loggar in.',
+    uploadDocumentBusy:
+      'En annan ändring av dokumentet pågår. Vänta tills den är klar och försök igen.',
+    uploadFilenameBusy: 'Filnamnet används redan. Välj ett annat filnamn och försök igen.',
+    uploadSessionBusy:
+      'En uppladdning för dokumentet är inte klar. Slutför eller avbryt uppladdningen och försök igen.',
     urlNotAllowed: 'Den angivna URL:en är inte tillåten.',
     userEmailAlreadyRegistered: 'En användare med den angivna e-postadressen är redan registrerad.',
     userLocked: 'Den här användaren är låst på grund av för många misslyckade inloggningsförsök.',

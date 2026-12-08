@@ -206,6 +206,11 @@ export const slTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Pri umiku objave tega dokumenta je prišlo do težave.',
     unspecific: 'Prišlo je do napake.',
     unverifiedEmail: 'Pred prijavo preverite svoj e-poštni naslov.',
+    uploadDocumentBusy:
+      'V tem dokumentu poteka druga sprememba. Počakajte, da se konča, in poskusite znova.',
+    uploadFilenameBusy: 'To ime datoteke je že v uporabi. Izberite drugo ime in poskusite znova.',
+    uploadSessionBusy:
+      'Nalaganje datoteke za ta dokument še ni končano. Dokončajte ali prekličite nalaganje in poskusite znova.',
     urlNotAllowed: 'Navedeni URL ni dovoljen.',
     userEmailAlreadyRegistered: 'Uporabnik s tem e-poštnim naslovom je že registriran.',
     userLocked: 'Ta uporabnik je zaklenjen zaradi prevelikega števila neuspešnih poskusov prijave.',

@@ -209,6 +209,12 @@ export const trTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Geçerli döküman yayından kaldırılırken bir sorun oluştu.',
     unspecific: 'Bir hata oluştu.',
     unverifiedEmail: 'Giriş yapmadan önce e-posta adresinizi doğrulayın.',
+    uploadDocumentBusy:
+      'Bu belgede başka bir değişiklik yapılıyor. Tamamlanmasını bekleyip yeniden deneyin.',
+    uploadFilenameBusy:
+      'Bu dosya adı zaten kullanılıyor. Başka bir dosya adı seçip yeniden deneyin.',
+    uploadSessionBusy:
+      'Bu belge için tamamlanmamış bir yükleme var. Yüklemeyi tamamlayın veya iptal edin, ardından yeniden deneyin.',
     urlNotAllowed: "Sağlanan URL'e izin verilmemektedir.",
     userEmailAlreadyRegistered: 'Verilen e-posta ile zaten kayıtlı bir kullanıcı var.',
     userLocked:

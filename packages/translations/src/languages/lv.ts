@@ -205,6 +205,12 @@ export const lvTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Radās problēma, atceļot dokumenta publicēšanu.',
     unspecific: 'Radās kļūda.',
     unverifiedEmail: 'Lūdzu, verificējiet savu e-pastu pirms pieslēgšanās.',
+    uploadDocumentBusy:
+      'Šajā dokumentā pašlaik tiek veiktas citas izmaiņas. Pagaidiet, līdz tās ir pabeigtas, un mēģiniet vēlreiz.',
+    uploadFilenameBusy:
+      'Šis faila nosaukums jau tiek izmantots. Izvēlieties citu nosaukumu un mēģiniet vēlreiz.',
+    uploadSessionBusy:
+      'Šī dokumenta faila augšupielāde nav pabeigta. Pabeidziet vai atceliet augšupielādi un mēģiniet vēlreiz.',
     urlNotAllowed: 'Norādītā URL nav atļauta.',
     userEmailAlreadyRegistered: 'Lietotājs ar šo e-pastu jau ir reģistrēts.',
     userLocked: 'Šis lietotājs ir bloķēts pārāk daudzu neveiksmīgu pieslēgšanās mēģinājumu dēļ.',

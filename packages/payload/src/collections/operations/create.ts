@@ -620,6 +620,7 @@ export const createOperation = async <
         stage: ({ trackStagedObject }) =>
           stageLocalUploadFiles({
             files: filesToUpload,
+            req,
             staticDir: collectionConfig.upload.staticDir!,
             trackStagedObject,
           }),

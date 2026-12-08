@@ -11,7 +11,6 @@ import { hasWhereAccessResult } from '../../auth/types.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { APIError, Forbidden, NotFound } from '../../errors/index.js'
 import { assertCanWriteLocalizedFile } from '../../uploads/assertFileFieldAccess.js'
-import { reserveUploadDocument } from '../../uploads/filenameReservations.js'
 import { replaceStoredFileReferences } from '../../uploads/fileVersioning/archive.js'
 import {
   removeUnreferencedStagedObjects,
@@ -33,7 +32,9 @@ import {
   withLegacyCloudUploadFileData,
 } from '../../uploads/fileVersioning/storedFiles.js'
 import { getSafeFileName, getUnplannedSafeFileName } from '../../uploads/getSafeFilename.js'
+import { startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
 import { getExactFileDocument, requireFileLocale } from '../../uploads/localizedFile.js'
+import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
 import { killTransaction } from '../../utilities/killTransaction.js'
@@ -88,7 +89,7 @@ export const renameFileOperation = async (
       ? requireFileLocale({ collection: collection.config, req })
       : undefined
     const query = { collection: collection.config.slug, locale: fileLocale ?? 'all', req, where }
-    await reserveUploadDocument({ id, collection: collection.config, req })
+    startDocumentUploadWrite({ id, collection: collection.config, req })
     const current = draft
       ? await getLatestCollectionVersion({
           id,
@@ -102,6 +103,7 @@ export const renameFileOperation = async (
     if (!current) {
       throw hasWhereAccessResult(access) ? new Forbidden(req.t) : new NotFound(req.t)
     }
+    await assertNoCompetingUploadSession({ id: current.id, collection: collection.config, req })
     const fileDocument = fileLocale
       ? getExactFileDocument({
           collection: collection.config,

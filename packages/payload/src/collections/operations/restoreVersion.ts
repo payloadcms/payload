@@ -18,10 +18,6 @@ import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { beforeChange } from '../../fields/hooks/beforeChange/index.js'
 import { beforeValidate } from '../../fields/hooks/beforeValidate/index.js'
 import { assertFileFieldAccess } from '../../uploads/assertFileFieldAccess.js'
-import {
-  markUploadDocumentSaved,
-  reserveUploadDocument,
-} from '../../uploads/filenameReservations.js'
 import { hideCloudStorageState } from '../../uploads/fileVersioning/cloudStorage.js'
 import {
   abortFileOperationScope,
@@ -30,6 +26,7 @@ import {
   shareFileOperationScope,
 } from '../../uploads/fileVersioning/fileOperationManager.js'
 import { isolateRestoreRequest, runFileRestore } from '../../uploads/fileVersioning/restore.js'
+import { markUploadDocumentSaved, startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
 import {
   completeFileData,
   coreFileFields,
@@ -39,6 +36,7 @@ import {
   getFileReadSelect,
 } from '../../uploads/localizedFile.js'
 import { restoreUploadDataFromDocument } from '../../uploads/sanitizeUploadData.js'
+import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
 import { deepCopyObjectSimple } from '../../utilities/deepCopyObject.js'
@@ -189,7 +187,7 @@ export const restoreVersionOperation = async <
     }
 
     // Get the document from the non versioned collection
-    await reserveUploadDocument({ id: parentDocID, collection: collectionConfig, req })
+    startDocumentUploadWrite({ id: parentDocID, collection: collectionConfig, req })
     const doc = await req.payload.db.findOne<TData>(findOneArgs)
 
     if (!doc && !hasWherePolicy) {
@@ -216,6 +214,7 @@ export const restoreVersionOperation = async <
       })
     }
 
+    await assertNoCompetingUploadSession({ id: parentDocID, collection: collectionConfig, req })
     // /////////////////////////////////////
     // fetch previousDoc
     // /////////////////////////////////////

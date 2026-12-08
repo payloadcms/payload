@@ -210,6 +210,11 @@ export const ruTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'При отмене публикации этого документа возникла проблема.',
     unspecific: 'Произошла ошибка.',
     unverifiedEmail: 'Пожалуйста, подтвердите свою электронную почту перед входом.',
+    uploadDocumentBusy:
+      'В этот документ уже вносятся изменения. Дождитесь их завершения и попробуйте снова.',
+    uploadFilenameBusy: 'Это имя файла уже используется. Выберите другое имя и попробуйте снова.',
+    uploadSessionBusy:
+      'Загрузка файла для этого документа не завершена. Завершите или отмените загрузку и попробуйте снова.',
     urlNotAllowed: 'Предоставленный URL не разрешён.',
     userEmailAlreadyRegistered: 'Пользователь с указанным email уже зарегистрирован.',
     userLocked:

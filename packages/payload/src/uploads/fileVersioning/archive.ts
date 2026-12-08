@@ -76,6 +76,7 @@ export const runLocalFileUpdate = async <T>({
     stage: ({ trackStagedObject }) =>
       stageLocalUploadFiles({
         files,
+        req,
         staticDir: collection.upload.staticDir!,
         trackStagedObject,
       }),

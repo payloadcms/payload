@@ -208,6 +208,12 @@ export const ptTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Ocorreu um problema ao despublicar esse documento',
     unspecific: 'Ocorreu um erro.',
     unverifiedEmail: 'Por favor, verifique seu e-mail antes de fazer login.',
+    uploadDocumentBusy:
+      'Está em curso outra alteração a este documento. Aguarde até que termine e tente novamente.',
+    uploadFilenameBusy:
+      'Este nome de ficheiro já está a ser utilizado. Escolha outro nome e tente novamente.',
+    uploadSessionBusy:
+      'Existe um carregamento por concluir para este documento. Conclua ou cancele o carregamento e tente novamente.',
     urlNotAllowed: 'A URL fornecida não é permitida.',
     userEmailAlreadyRegistered: 'Um usuário com o email fornecido já está registrado.',
     userLocked: 'Esse usuário está bloqueado devido a muitas tentativas de login malsucedidas.',

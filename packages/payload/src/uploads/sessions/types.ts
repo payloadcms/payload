@@ -147,6 +147,7 @@ export type UploadSessionError = {
 
 /** The shape stored in the internal upload-sessions collection. */
 export type UploadSessionDoc = {
+  activeTarget?: null | string
   cancelledAt?: null | string
   cancelReason?: null | UploadSessionCancelReason
   cleanupCompletedAt?: null | string

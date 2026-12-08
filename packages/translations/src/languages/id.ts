@@ -208,6 +208,11 @@ export const idTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Terjadi masalah saat membatalkan publikasi dokumen ini.',
     unspecific: 'Terjadi kesalahan.',
     unverifiedEmail: 'Harap verifikasi email Anda sebelum masuk.',
+    uploadDocumentBusy:
+      'Dokumen ini sedang diubah. Tunggu hingga perubahan selesai, lalu coba lagi.',
+    uploadFilenameBusy: 'Nama berkas ini sudah digunakan. Pilih nama lain dan coba lagi.',
+    uploadSessionBusy:
+      'Ada unggahan yang belum selesai untuk dokumen ini. Selesaikan atau batalkan unggahan, lalu coba lagi.',
     urlNotAllowed: 'URL yang diberikan tidak diizinkan.',
     userEmailAlreadyRegistered: 'Pengguna dengan email yang diberikan sudah terdaftar.',
     userLocked: 'Pengguna ini terkunci karena terlalu banyak upaya masuk yang gagal.',

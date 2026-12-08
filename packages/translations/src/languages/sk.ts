@@ -207,6 +207,11 @@ export const skTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Pri zrušení publikovania tohto dokumentu došlo k chybe.',
     unspecific: 'Došlo k chybe.',
     unverifiedEmail: 'Pred prihlásením si overte svoj e-mail.',
+    uploadDocumentBusy:
+      'V tomto dokumente prebieha iná zmena. Počkajte na jej dokončenie a skúste to znova.',
+    uploadFilenameBusy: 'Tento názov súboru sa už používa. Vyberte iný názov a skúste to znova.',
+    uploadSessionBusy:
+      'Nahrávanie súboru pre tento dokument nebolo dokončené. Dokončite alebo zrušte nahrávanie a skúste to znova.',
     urlNotAllowed: 'Poskytnutá URL adresa nie je povolená.',
     userEmailAlreadyRegistered: 'Používateľ s daným e-mailom je už zaregistrovaný.',
     userLocked:

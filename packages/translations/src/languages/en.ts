@@ -206,6 +206,11 @@ export const enTranslations = {
     unPublishingDocument: 'There was a problem while un-publishing this document.',
     unspecific: 'An error has occurred.',
     unverifiedEmail: 'Please verify your email before logging in.',
+    uploadDocumentBusy:
+      'Another change to this document is in progress. Wait for it to finish, then try again.',
+    uploadFilenameBusy: 'This filename is already in use. Choose another filename and try again.',
+    uploadSessionBusy:
+      'This document has an unfinished upload. Finish or cancel the upload, then try again.',
     urlNotAllowed: 'The provided URL is not allowed.',
     userEmailAlreadyRegistered: 'A user with the given email is already registered.',
     userLocked: 'This user is locked due to having too many failed login attempts.',

@@ -19,7 +19,6 @@ import { NotFound } from '../../errors/NotFound.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
-import { reserveUploadDocument } from '../../uploads/filenameReservations.js'
 import {
   collectStoredFiles,
   collectVersionFiles,
@@ -30,6 +29,8 @@ import {
   beginFileOperationScope,
   completeFileOperationScope,
 } from '../../uploads/fileVersioning/fileOperationManager.js'
+import { startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
+import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import {
@@ -205,7 +206,7 @@ export const deleteOperation = async <
     const runBeforeDeleteWork = async (incoming: Doc) => {
       let doc = incoming
       if (collectionConfig.upload?.localized) {
-        await reserveUploadDocument({ id: doc.id, collection: collectionConfig, req })
+        startDocumentUploadWrite({ id: doc.id, collection: collectionConfig, req })
         const current = await payload.db.findOne<Doc>({
           collection: collectionConfig.slug,
           locale: locale!,
@@ -215,6 +216,7 @@ export const deleteOperation = async <
         if (!current) {
           throw new NotFound(req.t)
         }
+        await assertNoCompetingUploadSession({ id: current.id, collection: collectionConfig, req })
         doc = current
       }
 

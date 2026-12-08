@@ -23,7 +23,6 @@ import { NotFound } from '../../errors/NotFound.js'
 import { type CollectionSlug, type FindOptions } from '../../index.js'
 import { copyTempFileForDocument } from '../../uploads/copyTempFileForDocument.js'
 import { createSharedClientUploadDownload } from '../../uploads/createSharedClientUploadDownload.js'
-import { reserveUploadDocument } from '../../uploads/filenameReservations.js'
 import { runCloudFileUpdate } from '../../uploads/fileVersioning/cloudStorage.js'
 import {
   abortFileOperationScope,
@@ -33,12 +32,14 @@ import {
 } from '../../uploads/fileVersioning/fileOperationManager.js'
 import { withLegacyCloudUploadFileData } from '../../uploads/fileVersioning/storedFiles.js'
 import { generateFileData } from '../../uploads/generateFileData/index.js'
+import { startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
 import {
   getLocalizedUploadProperties,
   getUploadDestination,
   mergeUploadDataWithDocument,
   sanitizeUploadData,
 } from '../../uploads/sanitizeUploadData.js'
+import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { unlinkTempFiles } from '../../uploads/unlinkTempFiles.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
@@ -370,7 +371,7 @@ export const updateOperation = async <
           documentReq.payloadUploadSizes = {}
         }
         if (collectionConfig.upload?.localized) {
-          await reserveUploadDocument({ id, collection: collectionConfig, req: documentReq })
+          startDocumentUploadWrite({ id, collection: collectionConfig, req: documentReq })
           const where = combineQueries(fullWhere, { id: { equals: id } })
           const query = {
             collection: collectionConfig.slug,
@@ -392,6 +393,11 @@ export const updateOperation = async <
           if (!latest) {
             throw new NotFound(req.t)
           }
+          await assertNoCompetingUploadSession({
+            id: latest.id,
+            collection: collectionConfig,
+            req: documentReq,
+          })
           docWithLocales = latest
         }
         const storedDoc = docWithLocales

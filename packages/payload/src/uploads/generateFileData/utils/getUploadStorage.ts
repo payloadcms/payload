@@ -22,6 +22,25 @@ export type UploadStorage = {
   shouldStageCloudFiles: boolean
 }
 
+export function getVerifiedProviderOriginal({
+  file,
+  req,
+}: {
+  file: PayloadRequest['file']
+  req: PayloadRequest
+}) {
+  const reference = file?.uploadReference
+  const verified = req.context?._payloadVerifiedProviderOriginal as
+    | ({ signedReceipt: string } & ProviderOriginal)
+    | undefined
+  return reference &&
+    typeof reference === 'object' &&
+    'signedReceipt' in reference &&
+    reference.signedReceipt === verified?.signedReceipt
+    ? verified
+    : undefined
+}
+
 export function getUploadStorage({
   collection,
   file,
@@ -37,15 +56,9 @@ export function getUploadStorage({
   const uploadReference = file?.uploadReference
   const hasProviderDirectReference =
     uploadReference && typeof uploadReference === 'object' && !('uploadId' in uploadReference)
-  const verifiedOriginal = req.context?._payloadVerifiedProviderOriginal as
-    | ({ signedReceipt: string } & ProviderOriginal)
-    | undefined
+  const verifiedOriginal = getVerifiedProviderOriginal({ file, req })
   const providerOriginal =
-    hasProviderDirectReference &&
-    'signedReceipt' in uploadReference &&
-    uploadReference.signedReceipt === verifiedOriginal?.signedReceipt &&
-    verifiedOriginal &&
-    typeof upload.adapter === 'string'
+    hasProviderDirectReference && verifiedOriginal && typeof upload.adapter === 'string'
       ? {
           _objectKey: verifiedOriginal._objectKey,
           filename: verifiedOriginal.filename,

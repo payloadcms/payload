@@ -205,6 +205,12 @@ export const etTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Selle dokumendi avaldamise tühistamisel tekkis probleem.',
     unspecific: 'Tekkis viga.',
     unverifiedEmail: 'Palun kinnitage oma e-posti aadress enne sisselogimist.',
+    uploadDocumentBusy:
+      'Seda dokumenti muudetakse praegu. Oodake, kuni muudatus on tehtud, ja proovige uuesti.',
+    uploadFilenameBusy:
+      'See failinimi on juba kasutusel. Valige teine failinimi ja proovige uuesti.',
+    uploadSessionBusy:
+      'Selle dokumendi faili üleslaadimine on pooleli. Viige üleslaadimine lõpule või tühistage see ja proovige uuesti.',
     urlNotAllowed: 'Antud URL ei ole lubatud.',
     userEmailAlreadyRegistered: 'Selle e-posti aadressiga kasutaja on juba registreeritud.',
     userLocked: 'See kasutaja on lukustatud liiga paljude ebaõnnestunud sisselogimiskatsete tõttu.',

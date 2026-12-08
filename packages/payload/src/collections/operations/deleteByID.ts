@@ -14,7 +14,6 @@ import { Forbidden, NotFound } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
-import { reserveUploadDocument } from '../../uploads/filenameReservations.js'
 import {
   collectStoredFiles,
   collectVersionFiles,
@@ -25,7 +24,9 @@ import {
   beginFileOperationScope,
   completeFileOperationScope,
 } from '../../uploads/fileVersioning/fileOperationManager.js'
+import { startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
 import { getFileReadSelect } from '../../uploads/localizedFile.js'
+import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { checkDocumentLockStatus } from '../../utilities/checkDocumentLockStatus.js'
@@ -124,7 +125,7 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
       where,
     })
 
-    await reserveUploadDocument({ id, collection: collectionConfig, req })
+    startDocumentUploadWrite({ id, collection: collectionConfig, req })
     const docToDelete = await req.payload.db.findOne({
       collection: collectionConfig.slug,
       locale: req.locale!,
@@ -139,6 +140,7 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
       throw new Forbidden(req.t)
     }
 
+    await assertNoCompetingUploadSession({ id: docToDelete!.id, collection: collectionConfig, req })
     // /////////////////////////////////////
     // beforeDelete - Collection
     // /////////////////////////////////////

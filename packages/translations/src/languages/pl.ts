@@ -207,6 +207,11 @@ export const plTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Wystąpił problem podczas cofania publikacji tego dokumentu.',
     unspecific: 'Wystąpił błąd',
     unverifiedEmail: 'Proszę zweryfikować swój e-mail przed zalogowaniem się.',
+    uploadDocumentBusy:
+      'Trwa wprowadzanie innej zmiany w tym dokumencie. Poczekaj na jej zakończenie i spróbuj ponownie.',
+    uploadFilenameBusy: 'Ta nazwa pliku jest już używana. Wybierz inną nazwę i spróbuj ponownie.',
+    uploadSessionBusy:
+      'Przesyłanie pliku dla tego dokumentu nie zostało ukończone. Zakończ lub anuluj przesyłanie i spróbuj ponownie.',
     urlNotAllowed: 'Podany adres URL nie jest dozwolony.',
     userEmailAlreadyRegistered: 'Użytkownik o podanym adresie e-mail jest już zarejestrowany.',
     userLocked: 'Ten użytkownik został zablokowany z powodu zbyt wielu nieudanych prób logowania.',
