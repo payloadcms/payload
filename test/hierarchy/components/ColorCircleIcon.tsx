@@ -4,14 +4,14 @@ import React from 'react'
 
 export type ColorCircleIconProps = {
   color?: string
-  variant?: 'default' | 'small'
+  sizeVariant?: 'default' | 'small'
 }
 
 export const ColorCircleIcon: React.FC<ColorCircleIconProps> = ({
   color = '#888888',
-  variant = 'default',
+  sizeVariant = 'default',
 }) => {
-  const size = variant === 'small' ? 16 : 24
+  const size = sizeVariant === 'small' ? 16 : 24
   const center = size / 2
 
   return (
