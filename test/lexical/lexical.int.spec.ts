@@ -1416,11 +1416,14 @@ test.suite('Lexical', { config: './config.ts' }, () => {
 
     test('should generate the frontend URL of internal links in each locale', async ({
       payload,
+      restClient,
     }) => {
       const textCollection = payload.collections[textFieldsSlug].config
       const { generateFrontendURL } = textCollection
-      textCollection.generateFrontendURL = ({ doc, req }) =>
-        `/${req.locale}/${textFieldsSlug}/${doc.id}`
+      textCollection.generateFrontendURL = ({ doc, req }) => {
+        req.clone?.()
+        return `/${req.locale}/${textFieldsSlug}/${doc.id}`
+      }
 
       const editorStateWithLink = (text: string) => ({
         root: {
@@ -1481,6 +1484,15 @@ test.suite('Lexical', { config: './config.ts' }, () => {
 
         expect(frontendURL('en')).toBe(`/en/${textFieldsSlug}/${createdTextDocID}`)
         expect(frontendURL('es')).toBe(`/es/${textFieldsSlug}/${createdTextDocID}`)
+
+        const response = await restClient.GET(`/${lexicalLocalizedFieldsSlug}/${doc.id}`, {
+          query: { depth: 1, locale: 'all' },
+        })
+        const restDoc = await response.json()
+
+        expect(
+          restDoc.lexicalBlocksLocalized.es.root.children[0].children[0].fields.doc.frontendURL,
+        ).toBe(`/es/${textFieldsSlug}/${createdTextDocID}`)
       } finally {
         textCollection.generateFrontendURL = generateFrontendURL
         await payload.delete({
