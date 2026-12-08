@@ -33,6 +33,7 @@ import { renderFilters, renderTable } from '../../utilities/renderTable.js'
 import { getHierarchyListParent } from '../Hierarchy/getHierarchyListParent.js'
 import { getHierarchyListData, HydrateHierarchyList } from '../Hierarchy/renderHierarchyListView.js'
 import { enrichDocsWithVersionStatus } from './enrichDocsWithVersionStatus.js'
+import { getDocumentLayout } from './getDocumentLayout.js'
 import { getListViewProps } from './getListViewProps.js'
 import { getListViewQuery } from './getListViewQuery.js'
 import { handleGroupBy } from './handleGroupBy.js'
@@ -180,9 +181,11 @@ export const renderListView = async (
     select[collectionConfig.hierarchy.collectionSpecific.fieldName] = true
   }
 
+  const documentLayout = getDocumentLayout({ collectionConfig, collectionPreferences })
+
   /** Populate only the configured thumbnail relationship for flat collection grids. */
   const thumbnailFieldName =
-    collectionPreferences?.documentLayout === 'grid' && viewType !== 'hierarchy'
+    documentLayout === 'grid' && viewType !== 'hierarchy'
       ? collectionConfig.admin.useAsThumbnail
       : undefined
   const thumbnailPopulate = thumbnailFieldName
@@ -334,6 +337,7 @@ export const renderListView = async (
     args,
     collectionPreferences,
     data,
+    documentLayout,
     limit: query.limit,
   })
 

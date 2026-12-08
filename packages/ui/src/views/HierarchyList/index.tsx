@@ -48,7 +48,6 @@ export function HierarchyListView(props: ListViewClientProps) {
     hasCreatePermission,
     hierarchyData,
     HierarchyIcon,
-    HierarchySmallIcon,
     viewType,
   } = props
 
@@ -472,7 +471,7 @@ export function HierarchyListView(props: ListViewClientProps) {
               collections={collections}
               collectionSlug={collectionSlug}
               hasCreatePermission={hasCreatePermission}
-              HierarchyIcon={HierarchySmallIcon ?? HierarchyIcon}
+              HierarchyIcon={HierarchyIcon}
               hierarchyLabel={collectionLabel}
               isLoadingDocuments={isLoadingDocuments}
               joinedDocuments={joinedDocuments}

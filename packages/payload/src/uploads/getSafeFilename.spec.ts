@@ -29,6 +29,10 @@ describe('incrementName', () => {
     expect(incrementName('photo-99.jpg')).toBe('photo-100.jpg')
   })
 
+  it('should increment suffixes above the largest safe integer', () => {
+    expect(incrementName('poster-9007199254740992.png')).toBe('poster-9007199254740993.png')
+  })
+
   it('should handle filenames with multiple dots', () => {
     expect(incrementName('my.photo.name.jpg')).toBe('my.photo.name-1.jpg')
   })
