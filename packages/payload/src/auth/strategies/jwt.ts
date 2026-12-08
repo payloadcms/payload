@@ -96,19 +96,15 @@ async function autoLogin({
     })
   }
 
-  const user = (
-    await payload.find({
-      collection: collection!.config.slug,
-      depth: isGraphQL ? 0 : collection!.config.auth.depth,
-      fallbackLocale,
-      limit: 1,
-      locale,
-      overrideAccess: true,
-      pagination: false,
-      req,
-      where,
-    })
-  ).docs[0] as AuthStrategyResult['user']
+  const user = (await payload.findOne({
+    collection: collection!.config.slug,
+    depth: isGraphQL ? 0 : collection!.config.auth.depth,
+    fallbackLocale,
+    locale,
+    overrideAccess: true,
+    req,
+    where,
+  })) as AuthStrategyResult['user']
 
   if (!user) {
     return { user: null }

@@ -643,6 +643,11 @@ export const hrTranslations: DefaultTranslationsObject = {
     addFile: 'Dodaj datoteku',
     addFiles: 'Dodaj datoteke',
     bulkUpload: 'Masovno dodavanje',
+    bulkUploadFailed: 'Prijenos {{count}} {{label}} nije uspio.',
+    bulkUploadPartiallySucceeded:
+      'Preneseno {{count}} od {{total}} {{label}}. Ispravite ostale i ponovno spremite.',
+    bulkUploadPosition: '{{current}} od {{total}}',
+    bulkUploadSucceeded: 'Preneseno {{count}} {{label}}.',
     cancelUpload: 'Otkaži prijenos',
     copyLinkToFile: 'Kopirajte poveznicu na datoteku',
     copyURL: 'Kopirajte URL',
@@ -650,6 +655,8 @@ export const hrTranslations: DefaultTranslationsObject = {
     cropBottom: 'Donja ručica za obrezivanje',
     cropBottomLeft: 'Donja lijeva ručica za obrezivanje',
     cropBottomRight: 'Donja desna ručica za obrezivanje',
+    cropLargerThanImage:
+      'Područje obrezivanja veće je od slike. Područje obrezivanja ima {{cropWidth}} × {{cropHeight}} piksela, a slika ima {{imageWidth}} × {{imageHeight}} piksela.',
     cropLeft: 'Lijeva ručica za obrezivanje',
     cropRight: 'Desna ručica za obrezivanje',
     cropToolDescription:
@@ -661,6 +668,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Povucite i ispustite datoteku',
     dragAndDropHere: 'ili povucite i ispustite datoteku ovdje',
     editImage: 'Uredi sliku',
+    file: 'Datoteka',
     fileName: 'Ime datoteke',
     fileSize: 'Veličina datoteke',
     filesToUpload: 'Datoteke za učitavanje',
@@ -678,6 +686,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Zalijepi iz međuspremnika',
     pasteURL: 'Zalijepi URL',
     previewSizes: 'Veličine pregleda',
+    processingAndSavingFile: 'Obrada i spremanje datoteke {{filename}}…',
     renameFile: 'Preimenujte datoteku',
     replaceFile: 'Zamijenite datoteku',
     resumingFile: 'Nastavljanje {{filename}}',
@@ -688,6 +697,16 @@ export const hrTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Postavi fokusnu točku',
     sizes: 'Veličine',
     sizesFor: 'Veličine za {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Nijedan konfigurirani transformator ne primjenjuje ovaj ključ pri prijenosu. {{owners}} izrađuje {{mimeType}} varijante zbirke "{{collection}}" na zahtjev, a izvorna se datoteka ne pohranjuje.',
+    transformKeyNeedsStoredOriginal_other:
+      'Nijedan konfigurirani transformator ne primjenjuje ovaj ključ pri prijenosu. {{owners}} izrađuju {{mimeType}} varijante zbirke "{{collection}}" na zahtjev, a izvorna se datoteka ne pohranjuje.',
+    transformKeyNotAppliedAtRequest_one:
+      'Nijedan konfigurirani transformator ne primjenjuje ovaj ključ pri prijenosu. {{owners}} izrađuje {{mimeType}} varijante zbirke "{{collection}}" na zahtjev, ali ne primjenjuje ovaj ključ u trenutku zahtjeva.',
+    transformKeyNotAppliedAtRequest_other:
+      'Nijedan konfigurirani transformator ne primjenjuje ovaj ključ pri prijenosu. {{owners}} izrađuju {{mimeType}} varijante zbirke "{{collection}}" na zahtjev, ali ne primjenjuju ovaj ključ u trenutku zahtjeva.',
+    transformKeySkippedByCompleteStage:
+      'Transformator "{{completedTransformer}}" vratio je complete, pa transformator "{{skippedTransformer}}", koji primjenjuje ovaj ključ, nije pokrenut.',
     uploadFileMismatch: 'Odabrana datoteka ne odgovara prekinutom prijenosu.',
     uploadingFile: 'Prijenos datoteke {{filename}}',
     uploadingFileProgress: 'Prijenos datoteke {{filename}}: {{percent}} %',
@@ -766,6 +785,8 @@ export const hrTranslations: DefaultTranslationsObject = {
     draft: 'Nacrt',
     draftHasPublishedVersion: 'Nacrt (ima objavljenu verziju)',
     draftSavedSuccessfully: 'Nacrt uspješno spremljen.',
+    duplicateScheduledEvent:
+      'Ovaj je događaj već zakazan za ovo vrijeme. Odaberite drugo vrijeme ili izbrišite postojeći događaj.',
     lastSavedAgo: 'Spremljeno prije {{distance}}',
     modifiedOnly: 'Samo modificirano',
     moreVersions: 'Više verzija...',
@@ -793,6 +814,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Vrati na objavljeno',
     revertUnsuccessful: 'Povratak neuspješan. Nije pronađena prethodno objavljena verzija.',
     saveDraft: 'Sačuvaj nacrt',
+    scheduleAs: 'Zakaži kao',
     scheduledSuccessfully: 'Uspješno zakazano.',
     schedulePublish: 'Raspored objavljivanja',
     selectLocales: 'Odaberite jezike',
