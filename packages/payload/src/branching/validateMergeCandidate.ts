@@ -31,6 +31,7 @@ export const validateMergeCandidate = async ({
   branch,
   candidate,
   deferredFilterOptionTargets,
+  overrideAccess,
   req,
   source,
 }: {
@@ -38,6 +39,7 @@ export const validateMergeCandidate = async ({
   branch?: string
   candidate: BranchMergeValidationCandidate
   deferredFilterOptionTargets?: DeferredFilterOptionTargets
+  overrideAccess: boolean
   req: PayloadRequest
   source?: JsonObject
 }): Promise<ValidationResult> => {
@@ -172,7 +174,7 @@ export const validateMergeCandidate = async ({
     originalDoc,
     // Target-write access is enforced independently, even for a replacement content validator.
     // Do not strip fields using access.validate or require that separate permission here.
-    overrideAccess: false,
+    overrideAccess,
     req: validationReq,
     saveValidation: {
       fieldsToValidate: shouldLimitValidationToSubmittedFields

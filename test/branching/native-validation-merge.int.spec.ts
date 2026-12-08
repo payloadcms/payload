@@ -1,5 +1,5 @@
 import { createPayloadRequest } from 'payload'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import {
@@ -25,9 +25,55 @@ test.suite(
   () => {
     test.afterEach(() => {
       nativeLifecycleEvents.length = 0
+      vi.restoreAllMocks()
     })
 
     for (const delegated of [false, true]) {
+      test(`should pass the merge's overrideAccess to ${delegated ? 'delegated' : 'native'} field validation`, async ({
+        payload,
+      }) => {
+        const trusted = createTrustedPayload(payload)
+        const user = await trusted.create({
+          collection: 'users',
+          data: { email: 'import@example.com', password: 'test' },
+        })
+        await trusted.create({ collection: branchesSlug, data: { name: branch } })
+        const doc = await trusted.create({
+          branch,
+          collection: nativeValidationSlug,
+          data: { ...validData, custom: 'batch-import' },
+        })
+
+        if (delegated) {
+          const defaultValidate = payload.config.branching.validate
+          vi.spyOn(payload.config.branching, 'validate').mockImplementation((args) =>
+            defaultValidate(args),
+          )
+        }
+
+        const preview = await payload.branches.merge({
+          branch,
+          dryRun: true,
+          user: { ...user, collection: 'users' },
+        })
+        expect(preview.validationErrors).toContainEqual(
+          expect.objectContaining({
+            path: 'data.custom',
+            message: 'Batch imports require overrideAccess',
+          }),
+        )
+
+        const options = { branch, overrideAccess: true }
+        const trustedPreview = await payload.branches.merge({ ...options, dryRun: true })
+        expect(trustedPreview.validationErrors).toEqual([])
+        expect(trustedPreview.canMerge).toBe(true)
+
+        const result = await payload.branches.merge(options)
+        expect(result.merged.map(({ docID }) => docID)).toEqual([doc.id])
+        const merged = await trusted.findByID({ id: doc.id, collection: nativeValidationSlug })
+        expect(merged.custom).toBe('batch-import')
+      })
+
       const scenario = delegated
         ? 'when a replacement delegates validation'
         : 'after the source cache fills'

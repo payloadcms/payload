@@ -405,6 +405,7 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
     try {
       const result = await validatePendingMerge({
         branch,
+        overrideAccess: false,
         payload,
         pending,
         pendingGlobals: [],

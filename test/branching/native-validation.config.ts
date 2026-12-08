@@ -87,8 +87,14 @@ const fields: Field[] = [
   {
     name: 'custom',
     type: 'text',
-    validate: (value, { operation }) =>
-      operation === 'validate' && value === 'invalid' ? 'Rejected by native validator' : true,
+    hasMany: false,
+    validate: (value, { operation, overrideAccess }) => {
+      if (value === 'batch-import' && !overrideAccess) {
+        return 'Batch imports require overrideAccess'
+      }
+
+      return operation === 'validate' && value === 'invalid' ? 'Rejected by native validator' : true
+    },
   },
 ]
 

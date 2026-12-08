@@ -256,12 +256,14 @@ const delegatedValidation = new WeakMap<
   PayloadRequest,
   {
     deferredFilterOptionTargets: DeferredFilterOptionTargets
+    overrideAccess: boolean
     validationSources?: MergeValidationSources
   }
 >()
 
 export async function validatePendingMerge({
   branch,
+  overrideAccess,
   payload,
   pending,
   pendingGlobals,
@@ -269,6 +271,7 @@ export async function validatePendingMerge({
   validationSources,
 }: {
   branch: string
+  overrideAccess: boolean
   validationSources?: MergeValidationSources
 } & PendingValidation): Promise<BranchMergeValidationResult> {
   const validate = payload.config.branching.validate
@@ -278,7 +281,13 @@ export async function validatePendingMerge({
     changes: pending.filter(({ writes }) => writes.some(({ operation }) => operation === 'create')),
   })
   if (native) {
-    return validateCandidates({ candidates, deferredFilterOptionTargets, req, validationSources })
+    return validateCandidates({
+      candidates,
+      deferredFilterOptionTargets,
+      overrideAccess,
+      req,
+      validationSources,
+    })
   }
 
   const customCandidates: BranchMergeValidationCandidate[] = []
@@ -286,7 +295,11 @@ export async function validatePendingMerge({
     customCandidates.push(candidate)
   }
   const validationReq = createBranchMergeValidationRequest({ req })
-  delegatedValidation.set(validationReq, { deferredFilterOptionTargets, validationSources })
+  delegatedValidation.set(validationReq, {
+    deferredFilterOptionTargets,
+    overrideAccess,
+    validationSources,
+  })
   try {
     return await validate({
       branch,
@@ -309,6 +322,7 @@ export const defaultBranchMergeValidation: BranchMergeValidate = ({ branch, cand
       collectDeferredFilterOptionTargets({
         changes: candidates.filter(({ data, operation }) => data && operation === 'create'),
       }),
+    overrideAccess: delegated?.overrideAccess ?? false,
     req,
     validationSources: delegated?.validationSources,
   })
@@ -318,12 +332,14 @@ async function validateCandidates({
   branch,
   candidates,
   deferredFilterOptionTargets,
+  overrideAccess,
   req,
   validationSources,
 }: {
   branch?: string
   candidates: AsyncIterable<PreparedCandidate> | Iterable<PreparedCandidate>
   deferredFilterOptionTargets: DeferredFilterOptionTargets
+  overrideAccess: boolean
   req: PayloadRequest
   validationSources?: MergeValidationSources
 }): Promise<BranchMergeValidationResult> {
@@ -345,6 +361,7 @@ async function validateCandidates({
       branch,
       candidate,
       deferredFilterOptionTargets,
+      overrideAccess,
       req,
       source: source ?? authorized?.source,
     })

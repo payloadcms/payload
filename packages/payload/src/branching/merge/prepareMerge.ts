@@ -289,6 +289,7 @@ async function checkPendingMerge({
     : undefined
   const validation = await validatePendingMerge({
     branch,
+    overrideAccess,
     payload,
     pending: blockedChangeIDs
       ? resolved.filter(({ change }) => !blockedChangeIDs.has(String(change.id)))
