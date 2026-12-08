@@ -2,9 +2,39 @@ import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
-import { articlesSlug, hierarchyTestCases, localizedPagesSlug, pagesSlug } from './shared.js'
+import {
+  articlesSlug,
+  hierarchyTestCases,
+  localizedPagesSlug,
+  pagesSlug,
+  usersSlug,
+} from './shared.js'
 
 test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
+  test('should include the collection in an already-trashed auth child returned by bulk update', async ({
+    payload,
+  }) => {
+    const parent = await payload.create({
+      collection: usersSlug,
+      data: { email: 'parent@example.com', password: 'test1234' },
+      overrideAccess: true,
+    })
+    const child = await payload.create({
+      collection: usersSlug,
+      data: { email: 'child@example.com', parent: parent.id, password: 'test1234' },
+      overrideAccess: true,
+    })
+    const result = await payload.update({
+      collection: usersSlug,
+      data: { deletedAt: new Date().toISOString() },
+      overrideAccess: true,
+      sort: 'id',
+      where: { id: { in: [parent.id, child.id] } },
+    })
+    expect(result.errors).toEqual([])
+    expect(result.docs).toHaveLength(2)
+    expect(result.docs.find(({ id }) => id === child.id)?.collection).toBe(usersSlug)
+  })
   for (const { collection, parentField } of hierarchyTestCases) {
     test(`should cascade only hierarchy descendants for ${collection}`, async ({ payload }) => {
       const root = await payload.create({ collection, data: { title: 'Root' } })

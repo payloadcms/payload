@@ -157,6 +157,7 @@ export interface UserAuthOperations {
  */
 export interface User {
   id: string;
+  parent?: (string | null) | User;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -167,6 +168,9 @@ export interface User {
   } | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
+  _h_slugPath?: string | null;
+  _h_titlePath?: string | null;
   email: string;
   resetPasswordToken?: string | null;
   resetPasswordExpiration?: string | null;
@@ -483,10 +487,14 @@ export interface PayloadLlmInstruction {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  parent?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
+  _h_slugPath?: T;
+  _h_titlePath?: T;
   email?: T;
   resetPasswordToken?: T;
   resetPasswordExpiration?: T;
