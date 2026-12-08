@@ -50,9 +50,9 @@ export function beginHierarchyOperation({ req }: { req: PayloadRequest }) {
       return () => {
         for (const key of ['deleted', 'trashed', 'traversedTrash'] as const) {
           let index = 0
-          for (const identity of state[key]) {
+          for (const docKey of state[key]) {
             if (index++ >= checkpoint[key]) {
-              state[key].delete(identity)
+              state[key].delete(docKey)
             }
           }
         }
@@ -63,7 +63,7 @@ export function beginHierarchyOperation({ req }: { req: PayloadRequest }) {
   }
 }
 
-export function getHierarchyDocumentIdentity({
+export function getHierarchyDocumentKey({
   id,
   collectionSlug,
 }: {

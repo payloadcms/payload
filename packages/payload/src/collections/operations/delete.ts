@@ -18,7 +18,7 @@ import { APIError, Locked } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import {
   beginHierarchyOperation,
-  getHierarchyDocumentIdentity,
+  getHierarchyDocumentKey,
 } from '../../hierarchy/hierarchyOperationScope.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
@@ -228,9 +228,9 @@ export const deleteOperation = async <
             : []),
         ])
         if (deletedFilesByID.get(doc.id)?.length) {
-          const identity = JSON.stringify([collectionConfig.slug, String(doc.id)])
-          managedDeletedUploads.add(identity)
-          markedManagedDeletes.add(identity)
+          const docKey = JSON.stringify([collectionConfig.slug, String(doc.id)])
+          managedDeletedUploads.add(docKey)
+          markedManagedDeletes.add(docKey)
         }
       }
 
@@ -307,11 +307,11 @@ export const deleteOperation = async <
 
     /** Finish hierarchy writes sequentially, or commit each document on its own when required. */
     const deleteDocumentIndividually = async (doc: Doc): Promise<null | ResultDoc> => {
-      const identity = getHierarchyDocumentIdentity({
+      const docKey = getHierarchyDocumentKey({
         id: doc.id,
         collectionSlug: collectionConfig.slug,
       })
-      if (hierarchyScope?.state.deleted.has(identity)) {
+      if (hierarchyScope?.state.deleted.has(docKey)) {
         return runAfterDeleteWork({ doc, skipDeleteHooks: true })
       }
       const hasIndividualFileScope = Boolean(collectionConfig.upload)
@@ -382,7 +382,7 @@ export const deleteOperation = async <
           await completeFileOperationScope({ req })
         }
 
-        hierarchyScope?.state.deleted.add(identity)
+        hierarchyScope?.state.deleted.add(docKey)
         return result
       } catch (error) {
         await killTransaction(req)
@@ -627,8 +627,8 @@ export const deleteOperation = async <
     const managedDeletedUploads = args.req.context?._payloadManagedDeletedUploads as
       | Set<string>
       | undefined
-    for (const identity of markedManagedDeletes) {
-      managedDeletedUploads?.delete(identity)
+    for (const docKey of markedManagedDeletes) {
+      managedDeletedUploads?.delete(docKey)
     }
     if (managedDeletedUploads?.size === 0) {
       delete args.req.context._payloadManagedDeletedUploads

@@ -21,7 +21,7 @@ import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError, NotFound } from '../../errors/index.js'
 import {
   beginHierarchyOperation,
-  getHierarchyDocumentIdentity,
+  getHierarchyDocumentKey,
 } from '../../hierarchy/hierarchyOperationScope.js'
 import { type CollectionSlug, type FindOptions } from '../../index.js'
 import { copyTempFileForDocument } from '../../uploads/copyTempFileForDocument.js'
@@ -346,7 +346,7 @@ export const updateOperation = async <
       let currentDoc = incomingDoc
       let docWithLocales = currentDoc
       const { id } = currentDoc
-      const identity = getHierarchyDocumentIdentity({ id, collectionSlug: collectionConfig.slug })
+      const docKey = getHierarchyDocumentKey({ id, collectionSlug: collectionConfig.slug })
       const canSkipRepeatedTrash =
         isTrashAttempt &&
         Object.keys(bulkUpdateData).length === 1 &&
@@ -355,7 +355,7 @@ export const updateOperation = async <
         !autosave &&
         !publishAllLocalesArg &&
         !unpublishAllLocalesArg &&
-        hierarchyScope?.state.trashed.has(identity)
+        hierarchyScope?.state.trashed.has(docKey)
 
       if (canSkipRepeatedTrash) {
         return readAlreadyTrashedHierarchyDocument<TSlug, TSelect>({
@@ -521,7 +521,7 @@ export const updateOperation = async <
         }
 
         if (isTrashAttempt) {
-          hierarchyScope?.state.trashed.add(identity)
+          hierarchyScope?.state.trashed.add(docKey)
         }
         return updatedDoc
       } catch (error) {
