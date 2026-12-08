@@ -20,6 +20,7 @@ import {
   HydratePreferences,
 } from '../../exports/client/index.js'
 /* eslint-enable payload/no-imports-from-exports-dir */
+import { getDocumentLayout } from '../List/getDocumentLayout.js'
 import { getListViewProps } from '../List/getListViewProps.js'
 import { getListViewQuery } from '../List/getListViewQuery.js'
 import { getHierarchyListParent } from './getHierarchyListParent.js'
@@ -41,6 +42,7 @@ export async function renderHierarchyListView(args: RenderListViewArgs): Promise
     args,
     collectionPreferences,
     data,
+    documentLayout: getDocumentLayout({ collectionConfig, collectionPreferences }),
     limit: query.limit,
   })
 
