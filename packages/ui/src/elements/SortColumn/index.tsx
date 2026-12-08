@@ -47,6 +47,7 @@ export const SortColumn: React.FC<SortColumnProps> = (props) => {
   const rootRef = useRef<HTMLDivElement>(null)
 
   useAriaSort({
+    label: resolvedLabel,
     labelledBy: labelId,
     ref: rootRef,
     value: sort === asc ? 'ascending' : sort === desc ? 'descending' : undefined,

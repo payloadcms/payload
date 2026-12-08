@@ -237,7 +237,7 @@ export async function gotoFirstPost({
   postsURL: AdminUrlUtil
   serverURL: string
 }) {
-  await gotoPostsList({ page, postsURL })
+  await page.goto(`${postsURL.list}?locale=en&limit=100`)
   const postLink = page.locator('tbody tr .cell-title a', { hasText: 'Example post one' })
   await expect(postLink).toHaveAttribute('href')
   const href = await postLink.getAttribute('href')

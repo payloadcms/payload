@@ -50,6 +50,10 @@ export const DateDiffComponent: React.FC<DateFieldDiffClientProps> = ({
   const escapedToDate = escapeDiffHTML(formattedToDate)
 
   const { From, To } = getHTMLDiffComponents({
+    deletionLabels: {
+      end: i18n.t('version:endDeletedText'),
+      start: i18n.t('version:deletedText'),
+    },
     fromHTML:
       `<div class="${baseClass}" data-enable-match="true" data-date="${escapedFromDate}"><p>` +
       escapedFromDate +

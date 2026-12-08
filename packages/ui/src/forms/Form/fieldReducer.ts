@@ -226,7 +226,13 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
       })
 
       if (prevStateRef) {
-        prevStateRef.current = newState
+        // Merge into the last synchronized snapshot, not local edits made during the request.
+        // Otherwise the debounce treats pending rows as synchronized and never loads them.
+        prevStateRef.current = mergeServerFormState({
+          acceptValues,
+          currentState: prevStateRef.current,
+          incomingState: serverState,
+        })
       }
 
       return newState

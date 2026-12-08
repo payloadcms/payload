@@ -28,6 +28,7 @@ interface HtmlDiffConfig {
     deleteBlock: string
     deleteInline: string
   }
+  deletionBoundaryHTML?: { end: string; start: string }
   greedyBoundary: number
   greedyMatch: boolean
   minMatchedSize: number
@@ -44,6 +45,8 @@ export interface HtmlDiffOptions {
     deleteBlock?: string
     deleteInline?: string
   }>
+  /** Spoken boundaries supplied as escaped, visually hidden HTML. Enables word-level diffing. */
+  deletionBoundaryHTML?: { end: string; start: string }
   /**
    * @defaultValue 1000
    */
@@ -96,6 +99,7 @@ export class HtmlDiff {
         deleteBlock: 'html-diff-delete-block-wrapper',
         deleteInline: 'html-diff-delete-inline-wrapper',
       },
+      deletionBoundaryHTML,
       greedyBoundary = 1000,
       greedyMatch = true,
       minMatchedSize = 2,
@@ -111,6 +115,7 @@ export class HtmlDiff {
         deleteInline: 'html-diff-delete-inline-wrapper',
         ...classNames,
       },
+      deletionBoundaryHTML,
       greedyBoundary,
       greedyMatch,
       minMatchedSize,
@@ -133,7 +138,11 @@ export class HtmlDiff {
     }
 
     // step1: split HTML to tokens(atomic tokens)
-    const tokenizeFn = tokenizeByCharacter ? this.tokenizeByCharacter : this.tokenizeByWord
+    const tokenizeFn = deletionBoundaryHTML
+      ? this.tokenizeForDeletionSpeech
+      : tokenizeByCharacter
+        ? this.tokenizeByCharacter
+        : this.tokenizeByWord
     this.oldTokens = tokenizeFn(oldHtml)
     this.newTokens = tokenizeFn(newHtml)
     // step2: find matched blocks
@@ -309,7 +318,9 @@ export class HtmlDiff {
       return `<span data-match-type="create">${text}</span>`
     }
     if (type === 'delete') {
-      return `<span data-match-type="delete">${text}</span>`
+      const boundaries = this.config.deletionBoundaryHTML
+
+      return `<span data-match-type="delete">${boundaries?.start ?? ''}${text}${boundaries?.end ?? ''}</span>`
     }
     return ''
   }
@@ -465,7 +476,7 @@ export class HtmlDiff {
    * tokenize("<a> Hello World </a>")
    * ["<a>", " ", "H", "e", "l", "l", "o", " ", "W", "o", "r", "l", "d", " ", "</a>"]
    */
-  private tokenizeByCharacter(html: string): string[] {
+  private tokenizeByCharacter(this: void, html: string): string[] {
     // First, identify HTML tags and preserve them as complete tokens
     const tokens: string[] = []
     let currentPos = 0
@@ -504,12 +515,31 @@ export class HtmlDiff {
    * tokenize("<a> Hello World </a>")
    * ["<a>"," ", "Hello", " ", "World", " ", "</a>"]
    */
-  private tokenizeByWord(html: string): string[] {
+  private tokenizeByWord(this: void, html: string): string[] {
     // atomic token: html tag、continuous numbers or letters、blank spaces、other symbol
     return (
       html.match(
         /<picture[^>]*>.*?<\/picture>|<video[^>]*>.*?<\/video>|<[^>]+>|\w+\b|\s+|[^<>\w]/gs,
       ) || []
+    )
+  }
+
+  private tokenizeForDeletionSpeech(this: void, html: string): string[] {
+    // Keep words, dates and times intact so spoken boundaries do not split their characters.
+    const tokens =
+      html.match(
+        /<picture[^>]*>.*?<\/picture>|<video[^>]*>.*?<\/video>|<[^>]+>|[\p{L}\p{M}\p{N}_]+(?:[:./’'-][\p{L}\p{M}\p{N}_]+)*|\s+|[^<>]/gsu,
+      ) || []
+
+    // Retain character-level precision for scripts that do not separate words with spaces.
+    return tokens.flatMap((token) =>
+      token.startsWith('<')
+        ? token
+        : token
+            .split(
+              /([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}])/u,
+            )
+            .filter(Boolean),
     )
   }
 

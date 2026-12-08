@@ -19,6 +19,7 @@ import { ClipboardPlugin } from './plugins/ClipboardPlugin/index.js'
 import { DecoratorPlugin } from './plugins/DecoratorPlugin/index.js'
 import { AddBlockHandlePlugin } from './plugins/handles/AddBlockHandlePlugin/index.js'
 import { DraggableBlockPlugin } from './plugins/handles/DraggableBlockPlugin/index.js'
+import { KeyboardLineControls } from './plugins/handles/KeyboardLineControls/index.js'
 import { InsertParagraphAtEndPlugin } from './plugins/InsertParagraphAtEnd/index.js'
 import { MarkdownShortcutPlugin } from './plugins/MarkdownShortcut/index.js'
 import { NodeViewOverridePlugin } from './plugins/NodeViewOverridePlugin/index.js'
@@ -144,6 +145,11 @@ export const LexicalEditor: React.FC<
         )}
         {floatingAnchorElem && (
           <React.Fragment>
+            {isEditable &&
+              (!editorConfig.admin?.hideDraggableBlockElement ||
+                !editorConfig.admin?.hideAddBlockButton) && (
+                <KeyboardLineControls anchorElem={floatingAnchorElem} />
+              )}
             {!isSmallWidthViewport && isEditable && (
               <React.Fragment>
                 {editorConfig.admin?.hideDraggableBlockElement ? null : (

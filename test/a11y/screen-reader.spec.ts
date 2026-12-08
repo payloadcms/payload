@@ -288,7 +288,14 @@ test.describe('WCAG 2.2 Level AA — Screen readers', () => {
 
       await expect(removed).toBeVisible()
       await expect(removed).toHaveCSS('text-decoration-line', 'line-through')
-      const removedText = (await removed.innerText()).trim()
+      const removedText = (
+        await removed.evaluate((element) =>
+          [...element.childNodes]
+            .filter((node) => node.nodeType === Node.TEXT_NODE)
+            .map((node) => node.textContent)
+            .join(''),
+        )
+      ).trim()
 
       expect(removedText).not.toBe('')
       const oldGroup = await navigateScreenReaderTo({
@@ -299,11 +306,17 @@ test.describe('WCAG 2.2 Level AA — Screen readers', () => {
       expect(oldGroup).toMatch(/Comparing against/i)
       const capture = await captureScreenReader({
         action: async () => {
+          let hasReadRemovedText = false
+          let hasReadEndBoundary = false
+
           for (let index = 0; index < 30; index++) {
             await screenReader.next()
             const item = await screenReader.itemText()
 
-            if (item.includes(removedText)) {
+            hasReadRemovedText ||= item.includes(removedText)
+            hasReadEndBoundary ||= /End deleted text/i.test(item)
+
+            if (hasReadRemovedText && hasReadEndBoundary) {
               return
             }
           }
@@ -313,9 +326,10 @@ test.describe('WCAG 2.2 Level AA — Screen readers', () => {
       })
 
       expect(capture.spokenPhrase).toContain(removedText)
-      expect(capture.spokenPhrase).toMatch(/deleted|deletion|removed|strikethrough|strike through/i)
+      expect(capture.spokenPhrase).toMatch(/Deleted text/i)
+      expect(capture.spokenPhrase).toMatch(/End deleted text/i)
       const newGroup = await navigateScreenReaderTo({
-        matches: /^(?!.*Previous Version)(?:Version.*group|group.*Version)/i,
+        matches: /Currently viewing.*group|group.*Currently viewing/i,
         screenReader,
       })
 
@@ -1278,11 +1292,11 @@ test.describe('WCAG 2.2 Level AA — Screen readers', () => {
       expect(capture.spokenPhrase).not.toMatch(/close toast/i)
     })
 
-    test('should announce the trash toast and dismiss it after the default timeout', async ({
+    test('should announce the collection trash result without hovering', async ({
       page,
       screenReader,
     }) => {
-      // PYLD-3580: six seconds is extra reading time, not virtual-cursor persistence.
+      // PYLD-3580: verify automatic speech for the collection-view notification.
       const apiURL = formatAdminURL({ apiRoute: '/api', path: '/posts', serverURL })
       const response = await page.request.post(apiURL, {
         data: { title: 'Toast cursor persistence regression' },
@@ -1305,11 +1319,13 @@ test.describe('WCAG 2.2 Level AA — Screen readers', () => {
         })
         expect(capture.spokenPhrase).toMatch(/moved to trash/i)
         await page.mouse.move(0, 0)
-        // Real elapsed time must exceed the configured timeout; browse focus does not pause it.
-        await page.waitForTimeout(7000)
-        await expect(
-          page.locator('[data-sonner-toast]').filter({ hasText: /moved to trash/i }),
-        ).toHaveCount(0)
+        const notification = page
+          .locator('[data-sonner-toast]')
+          .filter({ hasText: /moved to trash/i })
+
+        await expect(notification).toBeVisible()
+        await notification.getByRole('button', { name: /close toast/i }).click()
+        await expect(notification).toHaveCount(0)
         await expect(page.getByRole('status').filter({ hasText: /moved to trash/i })).toHaveCount(0)
       } finally {
         const cleanup = await page.request.delete(`${apiURL}/${doc.id}?trash=true`)

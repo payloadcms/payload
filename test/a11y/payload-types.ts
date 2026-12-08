@@ -97,7 +97,7 @@ export type LexicalNodes_2AE36179 =
   | SerializedTabNode
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalNodes_2AE36179>
-  | SerializedBlockNode<Callout | NestedRichText | NoHandle>
+  | SerializedBlockNode<Callout | NestedRichText | NoHandle | KeyboardFields>
   | SerializedTableNode<LexicalNodes_2AE36179>
   | SerializedTableCellNode<LexicalNodes_2AE36179>
   | SerializedTableRowNode<LexicalNodes_2AE36179>
@@ -196,14 +196,14 @@ export interface Config {
   db: {
     defaultIDType: string;
   };
-  fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'es') | ('en' | 'es')[];
+  fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'es' | 'fr') | ('en' | 'es' | 'fr')[];
   globals: {
     menu: Menu;
   };
   globalsSelect: {
     menu: MenuSelect<false> | MenuSelect<true>;
   };
-  locale: 'en' | 'es';
+  locale: 'en' | 'es' | 'fr';
   widgets: {
     welcome: WelcomeWidget;
     collections: CollectionsWidget;
@@ -1077,6 +1077,17 @@ export interface NestedRichText {
 export interface NoHandle {
   id: string;
   blockType: 'noHandle';
+  blockName?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "KeyboardFields".
+ */
+export interface KeyboardFields {
+  id: string;
+  blockType: 'keyboardFields';
+  selection?: ('one' | 'two') | null;
+  tags?: string[] | null;
   blockName?: string | null;
 }
 /**

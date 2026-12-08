@@ -1,0 +1,64 @@
+@layer payload-default {
+  .keyboard-line-controls {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 0;
+    pointer-events: none;
+  }
+
+  .keyboard-line-controls__actions {
+    display: flex;
+    align-items: center;
+    opacity: 0;
+    border-radius: var(--radius-medium);
+    background: var(--color-bg);
+
+    &:focus-within {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  .keyboard-line-controls__button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-medium);
+    background: transparent;
+    color: var(--color-icon);
+    inline-size: var(--spacer-4);
+    block-size: var(--spacer-4);
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--accessibility-outline);
+    }
+
+    > span {
+      display: block;
+      inline-size: var(--spacer-3);
+      block-size: var(--spacer-4);
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: contain;
+    }
+  }
+
+  .keyboard-line-controls__move > span {
+    background-image: url(../../../ui/icons/DraggableBlock/index.svg);
+
+    html[data-theme='dark'] & {
+      background-image: url(../../../ui/icons/DraggableBlock/light.svg);
+    }
+  }
+
+  .keyboard-line-controls__add > span {
+    background-image: url(../../../ui/icons/Add/index.svg);
+
+    html[data-theme='dark'] & {
+      background-image: url(../../../ui/icons/Add/light.svg);
+    }
+  }
+}
