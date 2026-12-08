@@ -424,8 +424,6 @@ Existing SQL projects with legacy relational array/block tables must migrate, ev
 
 If a custom table uses an array or block row ID as a key and another table references that key, write a custom migration. For example, if a note references an annotation by its array row ID, your migration must update both references. The predefined migration reports the affected tables during generation.
 
-Written with AI
-
 Keep the generated snapshot with the migration. This conversion is forward-only; restoring a pre-upgrade backup or writing a custom migration is required to undo it.
 
 MongoDB, collection document IDs, blocks stored as JSON, and version tables already using both columns are unaffected.
