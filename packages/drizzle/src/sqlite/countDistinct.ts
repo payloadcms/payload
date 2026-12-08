@@ -16,10 +16,15 @@ export const countDistinct: CountDistinct = async function countDistinct(
   const canMultiplyRows =
     joins.length > 0 && (locale === 'all' || joins.some((join) => join.fansOut))
 
-  // No join can duplicate a base row, so every matching row is counted exactly once: a plain
-  // COUNT(*) (or COUNT(DISTINCT column)) with the joins applied is correct and far cheaper than the
-  // GROUP BY below. This also covers the no-join case.
-  if (!canMultiplyRows) {
+  // `findDistinct` passes the column whose distinct values are counted. The GROUP BY path treats a
+  // NULL value as its own group, but `COUNT(DISTINCT column)` drops NULLs — so when a column is
+  // selected alongside joins, keep grouping to preserve a NULL value in the total.
+  const mustGroupForDistinctColumn = joins.length > 0 && Boolean(column)
+
+  // Otherwise no join can duplicate a base row, so every matching row is counted exactly once: a
+  // plain COUNT(*) (or COUNT(DISTINCT column) for the no-join case) is correct and far cheaper than
+  // the GROUP BY below.
+  if (!canMultiplyRows && !mustGroupForDistinctColumn) {
     let query: SQLiteSelect = db
       .select({
         count: column ? count(sql`DISTINCT ${column}`) : count(),

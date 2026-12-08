@@ -118,4 +118,44 @@ test.suite('Count with joins', { config: './config.ts' }, () => {
       expect(totalDocs).toBe(1)
     },
   )
+
+  // `findDistinct` reaches a localized field through a locales-table join and counts a NULL value
+  // as its own distinct result. `COUNT(DISTINCT column)` would drop it, so a to-one join with a
+  // selected column must still group.
+  test.options(
+    'findDistinct counts a null value among distinct results reached through a join',
+    { db: 'drizzle' },
+    async ({ payload }) => {
+      await payload.create({
+        collection: postsSlug,
+        data: { localized: 'x', title: 'A' },
+        locale: 'en',
+        overrideAccess: true,
+      })
+      await payload.create({
+        collection: postsSlug,
+        data: { localized: 'y', title: 'B' },
+        locale: 'en',
+        overrideAccess: true,
+      })
+      // No localized value in this locale, so the joined locales row contributes a NULL value.
+      await payload.create({
+        collection: postsSlug,
+        data: { title: 'C' },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      const { totalDocs } = await payload.findDistinct({
+        collection: postsSlug,
+        field: 'localized',
+        limit: 1,
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      // 'x', 'y', and the null value — three distinct results.
+      expect(totalDocs).toBe(3)
+    },
+  )
 })
