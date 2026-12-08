@@ -62,6 +62,36 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_59470CCA".
+ */
+export type LexicalNodes_59470CCA =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<LexicalNodes_59470CCA>
+  | SerializedBlockNode<Caption>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_4688DB06".
+ */
+export type LexicalNodes_4688DB06 =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<LexicalNodes_4688DB06>
+  | SerializedBlockNode<Column>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_C45F547F".
+ */
+export type LexicalNodes_C45F547F =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<LexicalNodes_C45F547F>
+  | SerializedBlockNode<Section>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_8FF504BA".
  */
 export type LexicalNodes_8FF504BA =
@@ -639,7 +669,7 @@ export interface VirtualBlock {
  * via the `definition` "BlockFourth".
  */
 export interface BlockFourth {
-  nested?: unknown[] | null;
+  nested?: BlockFirst[] | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'block-fourth';
@@ -650,6 +680,7 @@ export interface BlockFourth {
  */
 export interface BlockFirst {
   text?: string | null;
+  richText?: LexicalRichText<LexicalNodes_C45F547F> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'block-first';
@@ -1794,7 +1825,18 @@ export interface PostsSelect<T extends boolean = true> {
                     'block-fourth'?:
                       | T
                       | {
-                          nested?: T | {};
+                          nested?:
+                            | T
+                            | {
+                                'block-first'?:
+                                  | T
+                                  | {
+                                      text?: T;
+                                      richText?: T;
+                                      id?: T;
+                                      blockName?: T;
+                                    };
+                              };
                           id?: T;
                           blockName?: T;
                         };
@@ -1846,6 +1888,7 @@ export interface PostsSelect<T extends boolean = true> {
           | T
           | {
               text?: T;
+              richText?: T;
               id?: T;
               blockName?: T;
             };
@@ -2847,6 +2890,36 @@ export interface ActivityWidget {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "Caption".
+ */
+export interface Caption {
+  id: string;
+  blockType: 'caption';
+  text?: string | null;
+  blockName?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "Column".
+ */
+export interface Column {
+  id: string;
+  blockType: 'column';
+  content?: LexicalRichText<LexicalNodes_59470CCA> | null;
+  blockName?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "Section".
+ */
+export interface Section {
+  id: string;
+  blockType: 'section';
+  content?: LexicalRichText<LexicalNodes_4688DB06> | null;
+  blockName?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "MyBlock".
  */
 export interface MyBlock {
@@ -2950,6 +3023,19 @@ export type SerializedInlineBlockNode<TFields extends { blockType: string }> = T
   fields: { id: string } & Omit<TFields, 'id'>;
 } : never;
 
+/** Shape of a Lexical `richText` field. */
+export interface LexicalRichText<TNode> {
+  root: {
+    children: TNode[];
+    direction: LexicalElementDirection;
+    format: LexicalElementFormat;
+    indent: number;
+    type: 'root';
+    /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+    version: number;
+  };
+}
+
 export interface SerializedHeadingNode<
   TChildren,
   TTag extends 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6',
@@ -3021,19 +3107,6 @@ export type SerializedRelationshipNode<TSlugs extends keyof Config['collections'
     value: Config['collections'][TSlug]['id'] | Config['collections'][TSlug];
   };
 }[TSlugs];
-
-/** Shape of a Lexical `richText` field. */
-export interface LexicalRichText<TNode> {
-  root: {
-    children: TNode[];
-    direction: LexicalElementDirection;
-    format: LexicalElementFormat;
-    indent: number;
-    type: 'root';
-    /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-    version: number;
-  };
-}
 
 
 declare module 'payload' {
