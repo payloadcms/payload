@@ -3,14 +3,7 @@ import type { DeepPartial } from 'ts-essentials'
 import fs from 'node:fs/promises'
 
 import type { AccessResult } from '../../config/types.js'
-import type {
-  PayloadRequest,
-  PopulateType,
-  SelectType,
-  Sort,
-  TransformCollectionWithSelect,
-  Where,
-} from '../../types/index.js'
+import type { PayloadRequest, PopulateType, SelectType, Sort, Where } from '../../types/index.js'
 import type {
   BulkOperationResult,
   Collection,
@@ -26,7 +19,6 @@ import { validateQueryPaths } from '../../database/queryValidation/validateQuery
 import { validateSortQuery } from '../../database/queryValidation/validateSortQuery.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError, NotFound } from '../../errors/index.js'
-import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import {
   beginHierarchyOperation,
   getHierarchyDocumentIdentity,
@@ -73,6 +65,7 @@ import { getLatestCollectionVersion } from '../../versions/getLatestCollectionVe
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
 import { copyDataWithFreshRowIDs } from './utilities/copyDataWithFreshRowIDs.js'
+import { readAlreadyTrashedHierarchyDocument } from './utilities/readAlreadyTrashedHierarchyDocument.js'
 import { sanitizeSortQuery } from './utilities/sanitizeSortQuery.js'
 import { updateDocument } from './utilities/update.js'
 
@@ -354,7 +347,7 @@ export const updateOperation = async <
       let docWithLocales = currentDoc
       const { id } = currentDoc
       const identity = getHierarchyDocumentIdentity({ id, collectionSlug: collectionConfig.slug })
-      if (
+      const canSkipRepeatedTrash =
         isTrashAttempt &&
         Object.keys(bulkUpdateData).length === 1 &&
         !req.file &&
@@ -363,57 +356,20 @@ export const updateOperation = async <
         !publishAllLocalesArg &&
         !unpublishAllLocalesArg &&
         hierarchyScope?.state.trashed.has(identity)
-      ) {
-        const storedDoc = await payload.db.findOne<DataFromCollectionSlug<TSlug>>({
-          collection: collectionConfig.slug,
-          locale: locale!,
-          req,
-          where: { id: { equals: id } },
-        })
-        if (!storedDoc) {
-          throw new NotFound(req.t)
-        }
 
-        const select = sanitizeSelect({
-          fields: collectionConfig.flattenedFields,
-          select: resolveSelect({
-            config: collectionConfig.select,
-            operation: 'update',
-            req,
-            select: incomingSelect,
-          }),
-        })
-        let result = await afterRead({
+      if (canSkipRepeatedTrash) {
+        return readAlreadyTrashedHierarchyDocument<TSlug, TSelect>({
+          id,
           collection: collectionConfig,
-          context: req.context,
           depth: depth!,
-          doc: storedDoc,
-          draft: false,
           fallbackLocale: fallbackLocale!,
-          global: null,
           locale: locale!,
-          overrideAccess: Boolean(overrideAccess),
+          overrideAccess,
           populate,
           req,
-          select,
+          select: incomingSelect,
           showHiddenFields: showHiddenFields!,
         })
-        if (collectionConfig.hooks?.afterRead?.length) {
-          for (const hook of collectionConfig.hooks.afterRead) {
-            result =
-              (await hook({
-                collection: collectionConfig,
-                context: req.context,
-                doc: result,
-                overrideAccess,
-                req,
-              })) || result
-          }
-        }
-        if (collectionConfig.auth) {
-          result = { ...result, collection: collectionConfig.slug }
-        }
-        return result as TransformCollectionWithSelect<TSlug, TSelect>
       }
       let documentTempFilePath: string | undefined
       let documentReq = req
