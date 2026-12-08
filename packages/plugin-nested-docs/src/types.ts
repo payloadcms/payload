@@ -33,10 +33,10 @@ export type NestedDocsPluginConfig = {
   collections: CollectionSlug[]
   generateLabel?: GenerateLabel
   /**
-   * Generates the `url` of each breadcrumb. Defaults to the `generateFrontendPath` of the collection,
+   * Generates the `url` of each breadcrumb. Defaults to the `generateFrontendURL` of the collection,
    * which receives the doc with its computed breadcrumbs, so it can return `doc.breadcrumbs.at(-1).path`.
    *
-   * @deprecated Add `generateFrontendPath` to your collections instead. Will be removed in v5.
+   * @deprecated Add `generateFrontendURL` to your collections instead. Will be removed in v5.
    */
   generateURL?: GenerateURL
   /**

@@ -64,7 +64,7 @@ const config = buildConfig({
   collections: [
     {
       slug: 'pages',
-      generateFrontendPath: ({ doc }) => doc.breadcrumbs?.at(-1)?.path ?? null,
+      generateFrontendURL: ({ doc }) => doc.breadcrumbs?.at(-1)?.path ?? null,
       fields: [
         {
           name: 'title',
@@ -106,7 +106,7 @@ level and stores the following fields.
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `label` | The label of the breadcrumb. This field is automatically set to either the `collection.admin.useAsTitle` (if defined) or is set to the `ID` of the document. You can also dynamically define the `label` by passing a function to the options property of [`generateLabel`](#generatelabel). |
 | `path`  | The slugs of the document and its parents joined with `/`, such as `/about-us/company/our-team`. It is undefined when any of them has no slug. The slug field can be changed with [`slugFieldSlug`](#slugfieldslug).                                                                         |
-| `url`   | The URL of the breadcrumb. By default, it is the result of the collection's [`generateFrontendPath`](../configuration/collections#frontend-path), which receives the document with its computed breadcrumbs, so it can return `doc.breadcrumbs.at(-1).path`.                                 |
+| `url`   | The URL of the breadcrumb. By default, it is the result of the collection's [`generateFrontendURL`](../configuration/collections#frontend-url), which receives the document with its computed breadcrumbs, so it can return `doc.breadcrumbs.at(-1).path`.                                   |
 
 ### Options
 
@@ -142,12 +142,12 @@ The function takes four arguments and returns a string:
 
 <Banner type="warning">
   `generateURL` is deprecated and will be removed in v5. Add
-  [`generateFrontendPath`](../configuration/collections#frontend-path) to your
+  [`generateFrontendURL`](../configuration/collections#frontend-url) to your
   collections instead.
 </Banner>
 
 A function that allows you to dynamically generate each breadcrumb `url`. When set, it is used instead of the
-collection's `generateFrontendPath`.
+collection's `generateFrontendURL`.
 
 ```ts
 // payload.config.ts
