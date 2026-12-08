@@ -285,6 +285,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Du er i ferd med å flytte {{count}} {{label}} til søppelkurven',
     accepts: 'Godtar',
     access: 'Tilgang',
+    accessibilitySettings: 'Innstillinger for tilgjengelighet',
     addBelow: 'Legg til under',
     addFilter: 'Legg til filter',
     adminTheme: 'Admin-tema',
@@ -525,6 +526,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     selectValue: 'Velg en verdi',
     settings: 'Innstillinger',
     showAllLabel: 'Vis alle {{label}}',
+    showHelpTooltips: 'Vis veiledningstips',
     shownInTable: 'Vist i tabell',
     showSidebar: 'Vis sidepanel',
     skipToContent: 'Hopp til innhold',
@@ -583,6 +585,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
+    folderLocation: 'Mappeplassering',
     goTo: 'Gå til "{{name}}"',
     itemsMovedTo: '{{title}} flyttet til {{destination}}',
     itemsMovedToRoot: '{{title}} flyttet til roten',
@@ -643,12 +646,20 @@ export const nbTranslations: DefaultTranslationsObject = {
     addFile: 'Legg til fil',
     addFiles: 'Legg til filer',
     bulkUpload: 'Bulk opplasting',
+    bulkUploadFailed: 'Kunne ikke laste opp {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Lastet opp {{count}} av {{total}} {{label}}. Rett resten og lagre på nytt.',
+    bulkUploadPosition: '{{current}} av {{total}}',
+    bulkUploadSucceeded: 'Lastet opp {{count}} {{label}}.',
+    cancelUpload: 'Avbryt opplasting',
     copyLinkToFile: 'Kopier lenke til fil',
     copyURL: 'Kopier URL',
     crop: 'Beskjær',
     cropBottom: 'Nedre beskjæringshåndtak',
     cropBottomLeft: 'Nedre venstre beskjæringshåndtak',
     cropBottomRight: 'Nedre høyre beskjæringshåndtak',
+    cropLargerThanImage:
+      'Beskjæringsområdet er større enn bildet. Beskjæringsområdet er {{cropWidth}} × {{cropHeight}} piksler, og bildet er {{imageWidth}} × {{imageHeight}} piksler.',
     cropLeft: 'Venstre beskjæringshåndtak',
     cropRight: 'Høyre beskjæringshåndtak',
     cropToolDescription:
@@ -660,10 +671,12 @@ export const nbTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Dra og slipp en fil',
     dragAndDropHere: 'eller dra og slipp en fil her',
     editImage: 'Rediger bilde',
+    file: 'Fil',
     fileName: 'Filnavn',
     fileSize: 'Filstørrelse',
     filesToUpload: 'Filer til opplasting',
     fileToUpload: 'Fil til opplasting',
+    finishSaving: 'Fullfør lagring',
     focalPoint: 'Fokuspunkt',
     focalPointDescription:
       'Dra fokuspunktet direkte på forhåndsvisningen eller juster verdiene nedenfor.',
@@ -676,14 +689,40 @@ export const nbTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Lim inn fra utklippstavle',
     pasteURL: 'Lim inn URL',
     previewSizes: 'Forhåndsvisningsstørrelser',
+    processingAndSavingFile: 'Behandler og lagrer {{filename}}…',
     renameFile: 'Gi nytt navn til fil',
     replaceFile: 'Erstatt fil',
+    resumingFile: 'Gjenopptar {{filename}}',
+    savingInBackground: 'Opplastingen fullføres i bakgrunnen, og dokumentet lagres da.',
     selectCollectionToBrowse: 'Velg en samling å bla i',
     selectFile: 'Velg en fil',
     setCropArea: 'Angi beskjæringsområde',
     setFocalPoint: 'Angi fokuspunkt',
     sizes: 'Størrelser',
     sizesFor: 'Størrelser for {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ingen konfigurert transformator anvender denne nøkkelen ved opplasting. {{owners}} lager {{mimeType}}-variantene av "{{collection}}" ved forespørsel, og originalfilen lagres ikke.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ingen konfigurert transformator anvender denne nøkkelen ved opplasting. {{owners}} lager {{mimeType}}-variantene av "{{collection}}" ved forespørsel, og originalfilen lagres ikke.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ingen konfigurert transformator anvender denne nøkkelen ved opplasting. {{owners}} lager {{mimeType}}-variantene av "{{collection}}" ved forespørsel, men anvender ikke denne nøkkelen på tidspunktet for forespørselen.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ingen konfigurert transformator anvender denne nøkkelen ved opplasting. {{owners}} lager {{mimeType}}-variantene av "{{collection}}" ved forespørsel, men anvender ikke denne nøkkelen på tidspunktet for forespørselen.',
+    transformKeySkippedByCompleteStage:
+      'Transformatoren "{{completedTransformer}}" returnerte complete, så transformatoren "{{skippedTransformer}}", som anvender denne nøkkelen, ble ikke kjørt.',
+    uploadFileMismatch: 'Den valgte filen samsvarer ikke med den avbrutte opplastingen.',
+    uploadingFile: 'Laster opp {{filename}}',
+    uploadingFileProgress: 'Laster opp {{filename}}: {{percent}} %',
+    uploadInProgressLeaveWarning:
+      'En opplasting pågår fortsatt. Hvis du forlater siden nå, avbrytes den.',
+    uploadInterrupted: 'Opplastingen av {{filename}} ble avbrutt.',
+    uploadInterruptedWillSave:
+      'Opplastingen av {{filename}} ble avbrutt. Dokumentet lagres når den er ferdig.',
+    uploadReadyToFinishSaving:
+      '{{filename}} er lastet opp. Åpne skjemaet for å fullføre lagringen.',
+    uploadSavedInBackground: 'Opplastingen er ferdig, og dokumentet ble lagret.',
+    uploadStorageRejectedSegments:
+      'Lagringen godtok ingen deler av opplastingen. Sjekk bucketens CORS-policy.',
     width: 'Bredde',
   },
   validation: {
@@ -719,6 +758,10 @@ export const nbTranslations: DefaultTranslationsObject = {
       'Du er i ferd med å publisere alle {{label}} i utvalget. Er du sikker?',
     aboutToRestore:
       'Du er i ferd med å gjenopprette {{label}} dokumentet til tilstanden det var i på {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Gjenopprett innholdet fra {{versionDate}} som et utkast. Publisert innhold forblir uendret til du publiserer fra redigeringsverktøyet.',
+    aboutToRestoreAsDraftAllLocales:
+      'Gjenopprett innholdet fra {{versionDate}} som et utkast for alle språk. Publisert innhold forblir uendret til du publiserer fra redigeringsverktøyet.',
     aboutToRestoreGlobal:
       'Du er i ferd med å gjenopprette det globale innholdet {{label}} til tilstanden det var i på {{versionDate}}.',
     aboutToRevertToPublished:
@@ -750,6 +793,8 @@ export const nbTranslations: DefaultTranslationsObject = {
     draft: 'Utkast',
     draftHasPublishedVersion: 'Utkast (har publisert versjon)',
     draftSavedSuccessfully: 'Utkast lagret.',
+    duplicateScheduledEvent:
+      'Denne hendelsen er allerede planlagt på dette tidspunktet. Velg et annet tidspunkt, eller slett den eksisterende hendelsen.',
     endDeletedText: 'Slutt på slettet tekst',
     lastSavedAgo: 'Lagret {{distance}} siden',
     modifiedOnly: 'Kun endret',
@@ -777,6 +822,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Tilbakestill til publisert',
     revertUnsuccessful: 'Angre ikke vellykket. Ingen tidligere publiserte versjon funnet.',
     saveDraft: 'Lagre utkast',
+    scheduleAs: 'Planlegg som',
     scheduledSuccessfully: 'Planlegging vellykket.',
     schedulePublish: 'Planlegg publisering',
     selectLocales: 'Velg språk å vise',

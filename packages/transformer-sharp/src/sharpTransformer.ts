@@ -1,16 +1,22 @@
-import type { Config, TransformFileArgs, TransformFileResult, UploadTransformer } from 'payload'
-import type { TransformerWithInternalBridge } from 'payload/internal'
+import type { Config, UploadTransformer } from 'payload'
 
-import { getUploadTransformerInternal, uploadTransformerInternal } from 'payload/internal'
 import bundledSharp from 'sharp'
 
+import type { SharpOwnership } from './sharpOwnership.js'
 import type { SharpDynamicDefaults, SharpDynamicOptions, SharpTransformerOptions } from './types.js'
 
+import { canTransformUpload } from './canTransformUpload.js'
 import { createHandleRequest } from './handleRequest.js'
 import { initSharpCollections } from './initSharpCollections.js'
 import { parseDynamicResize } from './parseDynamicResize.js'
-import { createPrepareLegacyUpload } from './prepareLegacyUpload.js'
+import {
+  getSharpInstanceCollections,
+  getSharpOwnership,
+  isSameSharpInstance,
+  markSharpInstance,
+} from './sharpOwnership.js'
 import { createTransformFile } from './transformFile.js'
+import { createTransformVariant } from './transformVariant.js'
 
 const DEFAULT_MIME_TYPES = [
   'image/jpeg',
@@ -49,30 +55,42 @@ function resolveSharpDynamicOptions(
 }
 
 /**
- * Payload's official Sharp-based file transformer: upload-time image processing,
- * plus opt-in (`dynamic`) request-time width/height/`withoutEnlargement` resizing.
+ * Payload's official Sharp-based file transformer. At upload, its `transformFile` stage crops and
+ * adjusts the main file, and its `transformVariant` makes each size. With `dynamic`, it also
+ * resizes at request time.
  */
-export function sharpTransformer(
-  options: SharpTransformerOptions = {},
-): TransformerWithInternalBridge & UploadTransformer {
+export function sharpTransformer(options: SharpTransformerOptions = {}): UploadTransformer {
   const dynamicOptions = resolveSharpDynamicOptions(options.dynamic)
   const dynamicDefaults = resolveSharpDynamicDefaults(dynamicOptions || undefined)
   const sharpDependency = options.sharp ?? bundledSharp
   const collections = options.collections ?? {}
-  const handlesCollection = ({ collectionSlug }: { collectionSlug: string }) =>
-    Boolean(collections[collectionSlug])
+  // Before `init`, the instance acts as the only one.
+  let ownership: SharpOwnership = {
+    isFallbackInstance: true,
+    listedCollectionSlugs: new Set(Object.keys(collections)),
+  }
 
-  const transformer: TransformerWithInternalBridge & UploadTransformer = {
+  const transformer: UploadTransformer = {
     slug: options.slug ?? 'sharp',
-    canTransform: (args) => {
-      // Upload-time eligibility is already decided by the MIME match that ran
-      // before `canTransform`; only dynamic request routing needs the query.
+    canTransform: async (args) => {
       if (args.operation === 'upload') {
-        return true
+        // The main file gets only the crop. The sizes use the focal point, and declare it when
+        // they are registered (see `initSharpCollections`). `crop` belongs to the main file, so
+        // Sharp declines every variant run: each variant's owner decides whether its variants get
+        // the crop, and a claim on a variant run would make the variant again on a crop change.
+        if (args.variantName !== undefined) {
+          return false
+        }
+
+        return (await canTransformUpload({ args, collections, ownership }))
+          ? { canTransform: true, handledTransformKeys: ['crop'] }
+          : false
       }
 
+      // Sharp applies saved transforms at upload time, so it resizes only for the request phase.
       if (
         !dynamicOptions ||
+        args.purpose === 'persisted-default' ||
         (dynamicOptions.collections && !dynamicOptions.collections.includes(args.collectionSlug))
       ) {
         return false
@@ -89,27 +107,21 @@ export function sharpTransformer(
     init: (config) => {
       assertDynamicCollectionsExist({ config, dynamicOptions })
       assertCollectionsOwnedOnce({ collections, config, transformer })
+      ownership = getSharpOwnership({ config, transformer })
 
-      return initSharpCollections({ collections, config })
+      return initSharpCollections({ collections, config, transformerSlug: transformer.slug })
     },
     mimeTypes: DEFAULT_MIME_TYPES,
-    [uploadTransformerInternal]: {
-      handlesCollection,
-      prepareUpload: createPrepareLegacyUpload({ collections, sharpDependency }),
-    },
-    // `options` here is always what this transformer computed via `prepareUpload`'s
-    // `transform` callback; the public contract's `unknown` just reflects that core never inspects it.
-    transformFile: createTransformFile({ sharpDependency }) as (
-      args: TransformFileArgs,
-    ) => Promise<TransformFileResult>,
+    transformFile: createTransformFile({ collections, sharpDependency }),
+    transformVariant: createTransformVariant({ collections, sharpDependency }),
   }
 
-  return transformer
+  return markSharpInstance({ collections, transformer })
 }
 
 /**
- * Core drives each upload through a single Sharp instance, so a collection's upload settings
- * split across instances would silently lose all but one of them.
+ * A collection's upload settings must live on one Sharp instance. Only one instance runs on an
+ * upload, so settings split across instances would lose all but one of them.
  */
 function assertCollectionsOwnedOnce({
   collections,
@@ -127,8 +139,8 @@ function assertCollectionsOwnedOnce({
 
     const owners = (config.upload?.transformers ?? []).filter(
       (candidate) =>
-        candidate === transformer ||
-        getUploadTransformerInternal(candidate)?.handlesCollection?.({ collectionSlug }),
+        isSameSharpInstance({ candidate, transformer }) ||
+        Boolean(getSharpInstanceCollections({ transformer: candidate })?.[collectionSlug]),
     )
 
     if (owners.length > 1) {

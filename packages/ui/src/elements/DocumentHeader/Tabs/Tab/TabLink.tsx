@@ -68,20 +68,18 @@ export const DocumentTabLink: React.FC<{
     (href !== docPath && pathname.startsWith(href)) ||
     isActiveFromProps
 
-  const isLink = !isActive || href !== pathname
-
   return (
     <Button
       aria-label={accessibleLabel}
       buttonStyle={isActive ? 'pill' : 'ghost'}
       className={[baseClass, isActive && `${baseClass}--active`].filter(Boolean).join(' ')}
-      disabled={isActive}
-      el={isLink ? 'link' : 'div'}
-      extraButtonProps={{ role: !isLink && accessibleLabel ? 'group' : undefined }}
+      el="link"
+      extraButtonProps={{ 'aria-current': isActive ? 'page' : false }}
       margin={false}
       newTab={newTab}
+      onClick={href === pathname && !newTab ? (event) => event.preventDefault() : undefined}
       size="medium"
-      to={!isActive || href !== pathname ? hrefWithLocale : undefined}
+      to={hrefWithLocale}
     >
       {accessibleLabel ? <span aria-hidden="true">{children}</span> : children}
     </Button>

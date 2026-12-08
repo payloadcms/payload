@@ -11,6 +11,7 @@ import { deleteFile } from './deleteFile.js'
 import { generateUploadInstructions } from './generateUploadInstructions.js'
 import { generateURL } from './generateURL.js'
 import { getFile } from './getFile.js'
+import { createSegmentedUpload } from './segmentedUpload.js'
 import { uploadFile } from './uploadFile.js'
 
 interface CreateGcsAdapterArgs {
@@ -30,6 +31,8 @@ export function createGcsAdapter({
 }: CreateGcsAdapterArgs): Adapter {
   const deleteStoredFile: DeleteFile = ({ storageFilePath }) =>
     deleteFile({ bucket, client: getStorageClient(), storageFilePath })
+
+  const clientUploadsAccess = typeof clientUploads === 'object' ? clientUploads.access : undefined
 
   return ({ collection, prefix = '' }): GeneratedAdapter => ({
     name: 'gcs',
@@ -51,13 +54,20 @@ export function createGcsAdapter({
     uploadInstructions: {
       enabled: Boolean(clientUploads),
       generate: generateUploadInstructions({
-        access: typeof clientUploads === 'object' ? clientUploads.access : undefined,
+        access: clientUploadsAccess,
         bucket,
         collectionPrefix: prefix,
         getStorageClient,
         useCompositePrefixes,
       }),
       requiresUploadReceipt: true,
+      segmented: createSegmentedUpload({
+        access: clientUploadsAccess,
+        bucket,
+        collectionPrefix: prefix,
+        getStorageClient,
+        useCompositePrefixes,
+      }),
       useInAdmin: true,
     },
 
@@ -76,7 +86,10 @@ export function createGcsAdapter({
       return data
     },
 
-    staticHandler: (req, { doc, headers, params: { filename, operation, uploadReference } }) =>
+    staticHandler: (
+      req,
+      { doc, headers, params: { filename, isOriginal, operation, uploadReference } },
+    ) =>
       getFile({
         bucket,
         client: getStorageClient(),
@@ -85,6 +98,7 @@ export function createGcsAdapter({
         doc,
         filename,
         incomingHeaders: headers,
+        isOriginal,
         operation,
         req,
         uploadReference,

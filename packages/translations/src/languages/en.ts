@@ -284,6 +284,7 @@ export const enTranslations = {
     aboutToTrashCount: 'You are about to move {{count}} {{label}} to the trash',
     accepts: 'Accepts',
     access: 'Access',
+    accessibilitySettings: 'Accessibility settings',
     addBelow: 'Add Below',
     addFilter: 'Add Filter',
     adminTheme: 'Admin Theme',
@@ -523,6 +524,7 @@ export const enTranslations = {
     selectValue: 'Select a value',
     settings: 'Settings',
     showAllLabel: 'Show all {{label}}',
+    showHelpTooltips: 'Show Guidance Tips',
     shownInTable: 'Shown in table',
     showSidebar: 'Show sidebar',
     skipToContent: 'Skip to content',
@@ -580,6 +582,7 @@ export const enTranslations = {
     yes: 'Yes',
   },
   hierarchy: {
+    folderLocation: 'Folder location',
     goTo: 'Go to "{{name}}"',
     itemsMovedTo: '{{title}} moved to {{destination}}',
     itemsMovedToRoot: '{{title}} moved to root',
@@ -640,12 +643,20 @@ export const enTranslations = {
     addFile: 'Add file',
     addFiles: 'Add files',
     bulkUpload: 'Bulk Upload',
+    bulkUploadFailed: 'Failed to upload {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Uploaded {{count}} of {{total}} {{label}}. Fix the others and save again.',
+    bulkUploadPosition: '{{current}} of {{total}}',
+    bulkUploadSucceeded: 'Uploaded {{count}} {{label}}.',
+    cancelUpload: 'Cancel upload',
     copyLinkToFile: 'Copy link to file',
     copyURL: 'Copy URL',
     crop: 'Crop',
     cropBottom: 'Bottom crop handle',
     cropBottomLeft: 'Bottom-left crop handle',
     cropBottomRight: 'Bottom-right crop handle',
+    cropLargerThanImage:
+      'The crop is larger than the image. The crop is {{cropWidth}} × {{cropHeight}} pixels, and the image is {{imageWidth}} × {{imageHeight}} pixels.',
     cropLeft: 'Left crop handle',
     cropRight: 'Right crop handle',
     cropToolDescription:
@@ -657,10 +668,12 @@ export const enTranslations = {
     dragAndDrop: 'Drag and drop a file',
     dragAndDropHere: 'or drag and drop a file here',
     editImage: 'Edit Image',
+    file: 'File',
     fileName: 'File Name',
     fileSize: 'File Size',
     filesToUpload: 'Files to Upload',
     fileToUpload: 'File to Upload',
+    finishSaving: 'Finish saving',
     focalPoint: 'Focal Point',
     focalPointDescription:
       'Drag the focal point directly on the preview or adjust the values below.',
@@ -673,14 +686,39 @@ export const enTranslations = {
     pasteFromClipboard: 'Paste from clipboard',
     pasteURL: 'Paste URL',
     previewSizes: 'Preview Sizes',
+    processingAndSavingFile: 'Processing and saving {{filename}}…',
     renameFile: 'Rename file',
     replaceFile: 'Replace file',
+    resumingFile: 'Resuming {{filename}}',
+    savingInBackground:
+      'The upload will finish in the background and the document will be saved then.',
     selectCollectionToBrowse: 'Select a Collection to Browse',
     selectFile: 'Select a file',
     setCropArea: 'Set crop area',
     setFocalPoint: 'Set focal point',
     sizes: 'Sizes',
     sizesFor: 'Sizes for {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'No configured transformer applies this key at upload. {{owners}} builds the {{mimeType}} variants of "{{collection}}" on request, and the original file is not stored.',
+    transformKeyNeedsStoredOriginal_other:
+      'No configured transformer applies this key at upload. {{owners}} build the {{mimeType}} variants of "{{collection}}" on request, and the original file is not stored.',
+    transformKeyNotAppliedAtRequest_one:
+      'No configured transformer applies this key at upload. {{owners}} builds the {{mimeType}} variants of "{{collection}}" on request, but does not apply this key at request time.',
+    transformKeyNotAppliedAtRequest_other:
+      'No configured transformer applies this key at upload. {{owners}} build the {{mimeType}} variants of "{{collection}}" on request, but do not apply this key at request time.',
+    transformKeySkippedByCompleteStage:
+      'The "{{completedTransformer}}" transformer returned complete, so the "{{skippedTransformer}}" transformer, which applies this key, did not run.',
+    uploadFileMismatch: 'The selected file does not match the interrupted upload.',
+    uploadingFile: 'Uploading {{filename}}',
+    uploadingFileProgress: 'Uploading {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning: 'An upload is still in progress. Leaving now will interrupt it.',
+    uploadInterrupted: 'Upload of {{filename}} was interrupted.',
+    uploadInterruptedWillSave:
+      'Upload of {{filename}} was interrupted. The document will be saved when it finishes.',
+    uploadReadyToFinishSaving: '{{filename}} finished uploading. Open the form to finish saving.',
+    uploadSavedInBackground: 'Upload finished and the document was saved.',
+    uploadStorageRejectedSegments:
+      'Storage did not accept any upload segments. Check the bucket CORS policy.',
     width: 'Width',
   },
   validation: {
@@ -716,6 +754,10 @@ export const enTranslations = {
       'You are about to publish all {{label}} in the selection. Are you sure?',
     aboutToRestore:
       'You are about to restore this {{label}} document to the state that it was in on {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Restore the content from {{versionDate}} as a draft. Published content will remain unchanged until you publish from the editor.',
+    aboutToRestoreAsDraftAllLocales:
+      'Restore the content from {{versionDate}} as a draft across all locales. Published content will remain unchanged until you publish from the editor.',
     aboutToRestoreGlobal:
       'You are about to restore the global {{label}} to the state that it was in on {{versionDate}}.',
     aboutToRevertToPublished:
@@ -746,6 +788,8 @@ export const enTranslations = {
     draft: 'Draft',
     draftHasPublishedVersion: 'Draft (has published version)',
     draftSavedSuccessfully: 'Draft saved successfully.',
+    duplicateScheduledEvent:
+      'This event is already scheduled for this time. Choose a different time or delete the existing event.',
     endDeletedText: 'End deleted text',
     lastSavedAgo: 'Saved {{distance}} ago',
     modifiedOnly: 'Modified only',
@@ -773,6 +817,7 @@ export const enTranslations = {
     revertToPublished: 'Revert to published',
     revertUnsuccessful: 'Revert unsuccessful. No previously published version found.',
     saveDraft: 'Save Draft',
+    scheduleAs: 'Schedule as',
     scheduledSuccessfully: 'Scheduled successfully.',
     schedulePublish: 'Schedule Publish',
     selectLocales: 'Select locales to display',

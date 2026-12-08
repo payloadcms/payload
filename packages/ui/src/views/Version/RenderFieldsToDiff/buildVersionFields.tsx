@@ -17,7 +17,13 @@ import {
   type SanitizedFieldsPermissions,
   type VersionField,
 } from 'payload'
-import { fieldIsID, fieldShouldBeLocalized, getFieldPaths, tabHasName } from 'payload/shared'
+import {
+  fieldAffectsData,
+  fieldIsID,
+  fieldShouldBeLocalized,
+  getFieldPaths,
+  tabHasName,
+} from 'payload/shared'
 
 import { RenderServerComponent } from '../../../elements/RenderServerComponent/index.js'
 import { diffComponents } from './fields/index.js'
@@ -31,6 +37,14 @@ export type BuildVersionFieldsArgs = {
   fields: Field[]
   fieldsPermissions: SanitizedFieldsPermissions
   i18n: I18nClient
+  /**
+   * When true, only fields whose value differs between the two versions are rendered.
+   * Fields with equal values are skipped, and so are layout fields (tabs, rows, collapsibles)
+   * that have no changed fields left inside them.
+   *
+   * Comes from the "Modified only" toggle in the version comparison view, which is on by default
+   * and is stored in the `modifiedOnly` URL search param.
+   */
   modifiedOnly: boolean
   nestingLevel?: number
   parentIndexPath: string
@@ -77,6 +91,13 @@ export const buildVersionFields = ({
     fieldIndex++
 
     if (fieldIsID(field)) {
+      continue
+    }
+
+    // Hidden data fields are stripped from API responses, so they have no values to diff.
+    // Unnamed layout fields still need to be traversed because their children remain readable.
+    // Fields with only `admin.hidden` also retain their values and remain diffable.
+    if (fieldAffectsData(field) && field.hidden) {
       continue
     }
 

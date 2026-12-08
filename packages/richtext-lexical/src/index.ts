@@ -26,7 +26,7 @@ import { richTextValidateHOC } from './validate/index.js'
 
 let checkedDependencies = false
 
-export const lexicalTargetVersion = '0.52.0'
+export const lexicalTargetVersion = '0.53.0'
 
 export function lexicalEditor(args?: LexicalEditorArgs): LexicalRichTextAdapterProvider {
   if (
@@ -169,7 +169,10 @@ export function lexicalEditor(args?: LexicalEditorArgs): LexicalRichTextAdapterP
       hooks: getLexicalHooks({
         editorConfig: finalSanitizedEditorConfig,
       }),
-      jsonSchema: getFieldToJSONSchema({ editorConfig: finalSanitizedEditorConfig }),
+      jsonSchema: getFieldToJSONSchema({
+        editorConfig: finalSanitizedEditorConfig,
+        interfaceName: args?.interfaceName,
+      }),
       presets: {
         llmInstructions: (presetArgs) =>
           lexicalEditor({ features: getLLMInstructionsFeatures })(presetArgs),

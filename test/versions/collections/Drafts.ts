@@ -1,5 +1,6 @@
 import type { CollectionConfig, Where } from 'payload'
 
+import { recordDraftHook } from '../draftHookCalls.js'
 import { draftCollectionSlug, secondaryAdminUserCollectionSlug } from '../slugs.js'
 
 const DraftPosts: CollectionConfig = {
@@ -65,6 +66,18 @@ const DraftPosts: CollectionConfig = {
     defaultColumns: ['title', 'description', 'createdAt', '_status'],
     useAsTitle: 'title',
   },
+  hooks: {
+    beforeValidate: [
+      ({ context, draft }) =>
+        recordDraftHook({ context, draft, stage: 'collection.beforeValidate' }),
+    ],
+    beforeChange: [
+      ({ context, draft }) => recordDraftHook({ context, draft, stage: 'collection.beforeChange' }),
+    ],
+    afterChange: [
+      ({ context, draft }) => recordDraftHook({ context, draft, stage: 'collection.afterChange' }),
+    ],
+  },
   fields: [
     {
       type: 'group',
@@ -73,6 +86,26 @@ const DraftPosts: CollectionConfig = {
           name: 'title',
           type: 'text',
           label: 'Title',
+          hooks: {
+            beforeValidate: [
+              ({ context, draft, value }) => {
+                recordDraftHook({ context, draft, stage: 'field.beforeValidate' })
+                return value
+              },
+            ],
+            beforeChange: [
+              ({ context, draft, value }) => {
+                recordDraftHook({ context, draft, stage: 'field.beforeChange' })
+                return value
+              },
+            ],
+            afterChange: [
+              ({ context, draft, value }) => {
+                recordDraftHook({ context, draft, stage: 'field.afterChange' })
+                return value
+              },
+            ],
+          },
           localized: true,
           required: true,
           unique: true,

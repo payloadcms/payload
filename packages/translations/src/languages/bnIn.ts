@@ -284,6 +284,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'আপনি চলে যাচ্ছেন {{count}} {{label}} ট্র্যাশে সরাতে',
     accepts: 'গৃহীত',
     access: 'প্রবেশাধিকার',
+    accessibilitySettings: 'অ্যাক্সেসিবিলিটি সেটিংস',
     addBelow: 'নিচে যোগ করুন',
     addFilter: 'ফিল্টার যোগ করুন',
     adminTheme: 'অ্যাডমিন থিম',
@@ -523,6 +524,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     selectValue: 'একটি মান নির্বাচন করুন',
     settings: 'সেটিংস',
     showAllLabel: 'সমস্ত {{label}} দেখান',
+    showHelpTooltips: 'নির্দেশনামূলক পরামর্শ দেখান',
     shownInTable: 'সারণিতে প্রদর্শিত',
     showSidebar: 'সাইডবার দেখান',
     skipToContent: 'বিষয়বস্তুতে যান',
@@ -581,6 +583,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     yes: 'হ্যাঁ',
   },
   hierarchy: {
+    folderLocation: 'ফোল্ডারের অবস্থান',
     goTo: '"{{name}}" তে যান',
     itemsMovedTo: '{{title}} টি {{destination}} এ সরিয়ে নেওয়া হলো।',
     itemsMovedToRoot: '{{title}} মূলে সরিয়ে নেওয়া হয়েছে',
@@ -641,12 +644,20 @@ export const bnInTranslations: DefaultTranslationsObject = {
     addFile: 'ফাইল যোগ করুন',
     addFiles: 'ফাইলগুলি যোগ করুন',
     bulkUpload: 'বাল্ক আপলোড',
+    bulkUploadFailed: '{{count}}টি {{label}} আপলোড করা যায়নি।',
+    bulkUploadPartiallySucceeded:
+      '{{total}}টির মধ্যে {{count}}টি {{label}} আপলোড হয়েছে। বাকিগুলো ঠিক করে আবার সংরক্ষণ করুন।',
+    bulkUploadPosition: '{{total}}টির মধ্যে {{current}}টি',
+    bulkUploadSucceeded: '{{count}}টি {{label}} আপলোড হয়েছে।',
+    cancelUpload: 'আপলোড বাতিল করুন',
     copyLinkToFile: 'ফাইলের লিঙ্ক অনুলিপি করুন',
     copyURL: 'URL অনুলিপি করুন',
     crop: 'ক্রপ করুন',
     cropBottom: 'ছাঁটাইয়ের নীচের হ্যান্ডেল',
     cropBottomLeft: 'ছাঁটাইয়ের নীচের বাঁ হ্যান্ডেল',
     cropBottomRight: 'ছাঁটাইয়ের নীচের ডান হ্যান্ডেল',
+    cropLargerThanImage:
+      'ছাঁটাই অংশটি ছবির থেকে বড়। ছাঁটাই অংশটি {{cropWidth}} × {{cropHeight}} পিক্সেল, এবং ছবিটি {{imageWidth}} × {{imageHeight}} পিক্সেল।',
     cropLeft: 'ছাঁটাইয়ের বাঁ হ্যান্ডেল',
     cropRight: 'ছাঁটাইয়ের ডান হ্যান্ডেল',
     cropToolDescription: 'নির্বাচিত অঞ্চলের কোণগুলি টানুন, একটি নতুন অঞ্চল আঁকুন বা নিচের মানগুলি সামঞ্জস্য করুন।',
@@ -657,10 +668,12 @@ export const bnInTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'একটি ফাইল টেনে এনে ছেড়ে দিন',
     dragAndDropHere: 'অথবা একটি ফাইল টেনে এনে এখানে ছেড়ে দিন',
     editImage: 'ছবি সম্পাদনা করুন',
+    file: 'ফাইল',
     fileName: 'ফাইলের নাম',
     fileSize: 'ফাইলের আকার',
     filesToUpload: 'আপলোড করার ফাইলগুলি',
     fileToUpload: 'আপলোড করার ফাইল',
+    finishSaving: 'সংরক্ষণ সম্পূর্ণ করুন',
     focalPoint: 'ফোকাল পয়েন্ট',
     focalPointDescription: 'প্রিভিউতে সরাসরি ফোকাল পয়েন্ট টানুন বা নিচের মানগুলি সামঞ্জস্য করুন।',
     fromURL: 'URL থেকে ফাইল আপলোড করুন',
@@ -672,14 +685,37 @@ export const bnInTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'ক্লিপবোর্ড থেকে পেস্ট করুন',
     pasteURL: 'URL পেস্ট করুন',
     previewSizes: 'প্রিভিউ আকারগুলি',
+    processingAndSavingFile: '{{filename}} প্রক্রিয়া ও সংরক্ষণ করা হচ্ছে…',
     renameFile: 'ফাইলের নাম পরিবর্তন করুন',
     replaceFile: 'ফাইল প্রতিস্থাপন করুন',
+    resumingFile: '{{filename}} আবার শুরু হচ্ছে',
+    savingInBackground: 'আপলোডটি ব্যাকগ্রাউন্ডে শেষ হবে এবং তখন ডকুমেন্টটি সংরক্ষিত হবে।',
     selectCollectionToBrowse: 'ব্রাউজ করার জন্য একটি সংগ্রহ নির্বাচন করুন',
     selectFile: 'একটি ফাইল নির্বাচন করুন',
     setCropArea: 'ক্রপ অঞ্চল সেট করুন',
     setFocalPoint: 'ফোকাল পয়েন্ট সেট করুন',
     sizes: 'আকারগুলি',
     sizesFor: '{{label}} এর জন্য আকারগুলি',
+    transformKeyNeedsStoredOriginal_one:
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, এবং মূল ফাইলটি সংরক্ষিত হয় না।',
+    transformKeyNeedsStoredOriginal_other:
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, এবং মূল ফাইলটি সংরক্ষিত হয় না।',
+    transformKeyNotAppliedAtRequest_one:
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, কিন্তু অনুরোধের সময় এই কী প্রয়োগ করে না।',
+    transformKeyNotAppliedAtRequest_other:
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, কিন্তু অনুরোধের সময় এই কী প্রয়োগ করে না।',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" ট্রান্সফর্মারটি complete ফেরত দিয়েছে, তাই এই কী প্রয়োগকারী "{{skippedTransformer}}" ট্রান্সফর্মারটি চলেনি।',
+    uploadFileMismatch: 'নির্বাচিত ফাইলটি বাধাপ্রাপ্ত আপলোডের সঙ্গে মেলে না।',
+    uploadingFile: '{{filename}} আপলোড হচ্ছে',
+    uploadingFileProgress: '{{filename}} আপলোড হচ্ছে: {{percent}}%',
+    uploadInProgressLeaveWarning: 'একটি আপলোড এখনও চলছে। এখন চলে গেলে এটি বাধাপ্রাপ্ত হবে।',
+    uploadInterrupted: '{{filename}}-এর আপলোড বাধাপ্রাপ্ত হয়েছে।',
+    uploadInterruptedWillSave:
+      '{{filename}}-এর আপলোড বাধাপ্রাপ্ত হয়েছে। এটি শেষ হলে ডকুমেন্টটি সংরক্ষিত হবে।',
+    uploadReadyToFinishSaving: '{{filename}} আপলোড সম্পূর্ণ হয়েছে। সংরক্ষণ শেষ করতে ফর্মটি খুলুন।',
+    uploadSavedInBackground: 'আপলোড সম্পূর্ণ হয়েছে এবং ডকুমেন্টটি সংরক্ষিত হয়েছে।',
+    uploadStorageRejectedSegments: 'স্টোরেজ কোনো আপলোড অংশ গ্রহণ করেনি। বাকেটের CORS নীতি যাচাই করুন।',
     width: 'প্রস্থ',
   },
   validation: {
@@ -713,6 +749,10 @@ export const bnInTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'আপনি নির্বাচনে সমস্ত {{label}} প্রকাশ করতে চলেছেন। আপনি কি নিশ্চিত?',
     aboutToRestore:
       'আপনি এই {{label}} ডকুমেন্টটি {{versionDate}} তারিখে যে অবস্থায় ছিল সেই অবস্থায় পুনরুদ্ধার করতে চলেছেন।',
+    aboutToRestoreAsDraft:
+      '{{versionDate}} তারিখের বিষয়বস্তু খসড়া হিসেবে পুনরুদ্ধার করুন। সম্পাদক থেকে প্রকাশ না করা পর্যন্ত প্রকাশিত বিষয়বস্তু অপরিবর্তিত থাকবে।',
+    aboutToRestoreAsDraftAllLocales:
+      '{{versionDate}} তারিখের বিষয়বস্তু সব ভাষায় খসড়া হিসেবে পুনরুদ্ধার করুন। সম্পাদক থেকে প্রকাশ না করা পর্যন্ত প্রকাশিত বিষয়বস্তু অপরিবর্তিত থাকবে।',
     aboutToRestoreGlobal:
       'আপনি গ্লোবাল {{label}} কে {{versionDate}} তারিখে যে অবস্থায় ছিল সেই অবস্থায় পুনরুদ্ধার করতে চলেছেন।',
     aboutToRevertToPublished:
@@ -742,6 +782,8 @@ export const bnInTranslations: DefaultTranslationsObject = {
     draft: 'খসড়া',
     draftHasPublishedVersion: 'খসড়া (প্রকাশিত সংস্করণ রয়েছে)',
     draftSavedSuccessfully: 'খসড়া সফলভাবে সংরক্ষিত হয়েছে।',
+    duplicateScheduledEvent:
+      'এই ইভেন্টটি ইতিমধ্যে এই সময়ের জন্য নির্ধারিত আছে। অন্য সময় বেছে নিন অথবা বিদ্যমান ইভেন্টটি মুছে দিন।',
     endDeletedText: 'মুছে ফেলা পাঠ্যের শেষ',
     lastSavedAgo: '{{distance}} আগে সংরক্ষণ করা হয়েছে',
     modifiedOnly: 'শুধুমাত্র পরিবর্তিত',
@@ -769,6 +811,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     revertToPublished: 'প্রকাশিত সংস্করণে ফিরে যান',
     revertUnsuccessful: 'পূর্বাবস্থায় ফেরাঁ অসফল। কোনো পূর্বে প্রকাশিত সংস্করণ পাওয়া যায়নি।',
     saveDraft: 'খসড়া সংরক্ষণ করুন',
+    scheduleAs: 'হিসেবে নির্ধারণ করুন',
     scheduledSuccessfully: 'সফলভাবে নির্ধারিত হয়েছে।',
     schedulePublish: 'প্রকাশের সময়সূচী নির্ধারণ করুন',
     selectLocales: 'প্রদর্শনের জন্য লোকেল নির্বাচন করুন',

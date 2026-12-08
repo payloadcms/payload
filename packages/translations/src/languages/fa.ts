@@ -278,6 +278,7 @@ export const faTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'آیا می‌خواهید {{count}} {{label}} به سطل زباله منتقل شوند؟',
     accepts: 'می‌پذیرد',
     access: 'دسترسی',
+    accessibilitySettings: 'تنظیمات دسترس‌پذیری',
     addBelow: 'افزودن در زیر',
     addFilter: 'افزودن فیلتر',
     adminTheme: 'پوسته پنل مدیریت',
@@ -514,6 +515,7 @@ export const faTranslations: DefaultTranslationsObject = {
     selectValue: 'یک مقدار انتخاب کنید',
     settings: 'تنظیمات',
     showAllLabel: 'نمایش همه {{label}}',
+    showHelpTooltips: 'نمایش نکات راهنما',
     shownInTable: 'نمایش داده شده در جدول',
     showSidebar: 'نمایش نوار کناری',
     skipToContent: 'رفتن به محتوا',
@@ -573,6 +575,7 @@ export const faTranslations: DefaultTranslationsObject = {
     yes: 'بله',
   },
   hierarchy: {
+    folderLocation: 'محل پوشه',
     goTo: 'به "{{name}}" بروید.',
     itemsMovedTo: '{{title}} به {{destination}} منتقل شد.',
     itemsMovedToRoot: '{{title}} به ریشه منتقل شد',
@@ -633,12 +636,20 @@ export const faTranslations: DefaultTranslationsObject = {
     addFile: 'افزودن فایل',
     addFiles: 'افزودن فایل‌ها',
     bulkUpload: 'آپلود گروهی',
+    bulkUploadFailed: 'بارگذاری {{count}} {{label}} ناموفق بود.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} از {{total}} {{label}} بارگذاری شد. بقیه را اصلاح کنید و دوباره ذخیره کنید.',
+    bulkUploadPosition: '{{current}} از {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} بارگذاری شد.',
+    cancelUpload: 'لغو بارگذاری',
     copyLinkToFile: 'کپی پیوند به فایل',
     copyURL: 'کپی URL',
     crop: 'برش',
     cropBottom: 'دستگیرهٔ پایین برش',
     cropBottomLeft: 'دستگیرهٔ پایین چپ برش',
     cropBottomRight: 'دستگیرهٔ پایین راست برش',
+    cropLargerThanImage:
+      'ناحیه برش بزرگ‌تر از تصویر است. ناحیه برش {{cropWidth}} × {{cropHeight}} پیکسل و تصویر {{imageWidth}} × {{imageHeight}} پیکسل است.',
     cropLeft: 'دستگیرهٔ چپ برش',
     cropRight: 'دستگیرهٔ راست برش',
     cropToolDescription:
@@ -650,10 +661,12 @@ export const faTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'یک فایل را اینجا بکشید و رها کنید',
     dragAndDropHere: 'یا یک فایل را اینجا بکشید و رها کنید',
     editImage: 'ویرایش تصویر',
+    file: 'فایل',
     fileName: 'نام فایل',
     fileSize: 'حجم فایل',
     filesToUpload: 'فایل‌ها برای آپلود',
     fileToUpload: 'فایل برای آپلود',
+    finishSaving: 'پایان ذخیره‌سازی',
     focalPoint: 'نقطه کانونی',
     focalPointDescription: 'نقطه کانونی را مستقیماً روی تصویر بکشید یا مقادیر زیر را تنظیم کنید.',
     fromURL: 'بارگذاری فایل از طریق نشانی اینترنتی',
@@ -665,14 +678,39 @@ export const faTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'جای‌گذاری از کلیپ‌بورد',
     pasteURL: 'جای‌گذاری URL',
     previewSizes: 'اندازه‌های پیش‌نمایش',
+    processingAndSavingFile: 'در حال پردازش و ذخیره {{filename}}…',
     renameFile: 'تغییر نام فایل',
     replaceFile: 'جایگزینی فایل',
+    resumingFile: 'در حال ازسرگیری {{filename}}',
+    savingInBackground: 'بارگذاری در پس‌زمینه تمام می‌شود و سپس سند ذخیره خواهد شد.',
     selectCollectionToBrowse: 'یک مجموعه را برای مرور انتخاب کنید',
     selectFile: 'انتخاب فایل',
     setCropArea: 'تنظیم ناحیه برش',
     setFocalPoint: 'تنظیم نقطه کانونی',
     sizes: 'اندازه‌ها',
     sizesFor: 'اندازه‌ها برای {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'هیچ مبدل پیکربندی‌شده‌ای این کلید را هنگام بارگذاری اعمال نمی‌کند. {{owners}} گونه‌های {{mimeType}} مجموعه "{{collection}}" را هنگام درخواست می‌سازد و فایل اصلی ذخیره نمی‌شود.',
+    transformKeyNeedsStoredOriginal_other:
+      'هیچ مبدل پیکربندی‌شده‌ای این کلید را هنگام بارگذاری اعمال نمی‌کند. {{owners}} گونه‌های {{mimeType}} مجموعه "{{collection}}" را هنگام درخواست می‌سازند و فایل اصلی ذخیره نمی‌شود.',
+    transformKeyNotAppliedAtRequest_one:
+      'هیچ مبدل پیکربندی‌شده‌ای این کلید را هنگام بارگذاری اعمال نمی‌کند. {{owners}} گونه‌های {{mimeType}} مجموعه "{{collection}}" را هنگام درخواست می‌سازد، اما این کلید را در زمان درخواست اعمال نمی‌کند.',
+    transformKeyNotAppliedAtRequest_other:
+      'هیچ مبدل پیکربندی‌شده‌ای این کلید را هنگام بارگذاری اعمال نمی‌کند. {{owners}} گونه‌های {{mimeType}} مجموعه "{{collection}}" را هنگام درخواست می‌سازند، اما این کلید را در زمان درخواست اعمال نمی‌کنند.',
+    transformKeySkippedByCompleteStage:
+      'مبدل "{{completedTransformer}}" مقدار complete را برگرداند، بنابراین مبدل "{{skippedTransformer}}" که این کلید را اعمال می‌کند، اجرا نشد.',
+    uploadFileMismatch: 'فایل انتخاب‌شده با بارگذاری قطع‌شده مطابقت ندارد.',
+    uploadingFile: 'در حال بارگذاری {{filename}}',
+    uploadingFileProgress: 'در حال بارگذاری {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'یک بارگذاری هنوز در حال انجام است. خروج در این لحظه آن را قطع می‌کند.',
+    uploadInterrupted: 'بارگذاری {{filename}} قطع شد.',
+    uploadInterruptedWillSave: 'بارگذاری {{filename}} قطع شد. سند پس از پایان آن ذخیره خواهد شد.',
+    uploadReadyToFinishSaving:
+      'بارگذاری {{filename}} تمام شد. برای پایان ذخیره‌سازی، فرم را باز کنید.',
+    uploadSavedInBackground: 'بارگذاری تمام شد و سند ذخیره شد.',
+    uploadStorageRejectedSegments:
+      'فضای ذخیره‌سازی هیچ بخشی از بارگذاری را نپذیرفت. سیاست CORS باکت را بررسی کنید.',
     width: 'عرض',
   },
   validation: {
@@ -707,6 +745,10 @@ export const faTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'آیا از انتشار تمام {{label}} انتخاب شده مطمئن هستید؟',
     aboutToRestore:
       'شما در حال بازگردانی این {{label}} به نسخه‌ای هستید که در تاریخ {{versionDate}} ذخیره شده است. آیا ادامه می‌دهید؟',
+    aboutToRestoreAsDraft:
+      'محتوای {{versionDate}} را به‌صورت پیش‌نویس بازیابی کنید. محتوای منتشرشده تا زمانی که از ویرایشگر منتشر نکنید، بدون تغییر باقی می‌ماند.',
+    aboutToRestoreAsDraftAllLocales:
+      'محتوای {{versionDate}} را در همه زبان‌ها به‌صورت پیش‌نویس بازیابی کنید. محتوای منتشرشده تا زمانی که از ویرایشگر منتشر نکنید، بدون تغییر باقی می‌ماند.',
     aboutToRestoreGlobal:
       'شما در حال بازگردانی {{label}} به نسخه مربوط به تاریخ {{versionDate}} هستید. آیا ادامه می‌دهید؟',
     aboutToRevertToPublished:
@@ -736,6 +778,8 @@ export const faTranslations: DefaultTranslationsObject = {
     draft: 'پیش‌نویس',
     draftHasPublishedVersion: 'پیش‌نویس (نسخه منتشر شده دارد)',
     draftSavedSuccessfully: 'پیش‌نویس با موفقیت ذخیره شد.',
+    duplicateScheduledEvent:
+      'این رویداد قبلاً برای این زمان برنامه‌ریزی شده است. زمان دیگری انتخاب کنید یا رویداد موجود را حذف کنید.',
     endDeletedText: 'پایان متن حذف‌شده',
     lastSavedAgo: 'ذخیره شده {{distance}} پیش',
     modifiedOnly: 'فقط موارد تغییر کرده',
@@ -763,6 +807,7 @@ export const faTranslations: DefaultTranslationsObject = {
     revertToPublished: 'بازگردانی به نسخه منتشر شده',
     revertUnsuccessful: 'بازگشت ناموفق بود. نسخه منتشر شده قبلی یافت نشد.',
     saveDraft: 'ذخیره پیش‌نویس',
+    scheduleAs: 'زمان‌بندی به‌عنوان',
     scheduledSuccessfully: 'با موفقیت زمان‌بندی شد.',
     schedulePublish: 'زمان‌بندی انتشار',
     selectLocales: 'زبان‌ها را برای نمایش انتخاب کنید',

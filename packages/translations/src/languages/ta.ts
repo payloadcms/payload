@@ -281,6 +281,7 @@ export const taTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: '{{count}} {{label}}-ஐ குப்பைக்கு நகர்த்தவிருக்கிறீர்கள்',
     accepts: 'ஏற்றுக்கொள்கிறது',
     access: 'அணுகல்',
+    accessibilitySettings: 'அணுகல்தன்மை அமைப்புகள்',
     addBelow: 'கீழே சேர்க்கவும்',
     addFilter: 'வடிகட்டியைச் சேர்க்கவும்',
     adminTheme: 'நிர்வாக கருப்பொருள்',
@@ -515,6 +516,7 @@ export const taTranslations: DefaultTranslationsObject = {
     selectValue: 'ஒரு மதிப்பைத் தேர்ந்தெடு',
     settings: 'அமைப்புகள்',
     showAllLabel: 'அனைத்து {{label}}-ஐக் காட்டு',
+    showHelpTooltips: 'வழிகாட்டுதல் குறிப்புகளைக் காட்டு',
     shownInTable: 'அட்டவணையில் காண்பிக்கப்பட்டுள்ளது',
     showSidebar: 'விளைவு பட்டியலை காட்டு',
     skipToContent: 'உள்ளடக்கத்திற்குச் செல்லவும்',
@@ -573,6 +575,7 @@ export const taTranslations: DefaultTranslationsObject = {
     yes: 'ஆம்',
   },
   hierarchy: {
+    folderLocation: 'கோப்புறையின் இருப்பிடம்',
     goTo: '"{{name}}"க்கு செல்லுங்கள்',
     itemsMovedTo: '{{title}} ஐ {{destination}} க்கு நகர்த்தினோம்',
     itemsMovedToRoot: '{{title}} மூலத்திற்கு நகர்த்தப்பட்டது',
@@ -633,12 +636,20 @@ export const taTranslations: DefaultTranslationsObject = {
     addFile: 'கோப்பை சேர்க்கவும்',
     addFiles: 'கோப்புகளை சேர்க்கவும்',
     bulkUpload: 'மொத்தமாக பதிவேற்றம்',
+    bulkUploadFailed: '{{count}} {{label}} பதிவேற்ற முடியவில்லை.',
+    bulkUploadPartiallySucceeded:
+      '{{total}} {{label}} இல் {{count}} பதிவேற்றப்பட்டன. மீதமுள்ளவற்றைச் சரிசெய்து மீண்டும் சேமிக்கவும்.',
+    bulkUploadPosition: '{{total}} இல் {{current}}',
+    bulkUploadSucceeded: '{{count}} {{label}} பதிவேற்றப்பட்டன.',
+    cancelUpload: 'பதிவேற்றத்தை ரத்துசெய்',
     copyLinkToFile: 'கோப்புக்கான இணைப்பை நகலெடுக்கவும்',
     copyURL: 'URL-ஐ நகலெடுக்கவும்',
     crop: 'வெட்டுக',
     cropBottom: 'செதுக்கலின் கீழ் கைப்பிடி',
     cropBottomLeft: 'செதுக்கலின் கீழ் இடது கைப்பிடி',
     cropBottomRight: 'செதுக்கலின் கீழ் வலது கைப்பிடி',
+    cropLargerThanImage:
+      'வெட்டும் பகுதி படத்தை விடப் பெரியது. வெட்டும் பகுதி {{cropWidth}} × {{cropHeight}} பிக்சல்கள், படம் {{imageWidth}} × {{imageHeight}} பிக்சல்கள்.',
     cropLeft: 'செதுக்கலின் இடது கைப்பிடி',
     cropRight: 'செதுக்கலின் வலது கைப்பிடி',
     cropToolDescription:
@@ -650,10 +661,12 @@ export const taTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'கோப்பை இழுத்து விடுக',
     dragAndDropHere: 'அல்லது கோப்பை இங்கே இழுத்து விடுக',
     editImage: 'படத்தை திருத்துக',
+    file: 'கோப்பு',
     fileName: 'கோப்புப் பெயர்',
     fileSize: 'கோப்பின் அளவு',
     filesToUpload: 'பதிவேற்ற வேண்டிய கோப்புகள்',
     fileToUpload: 'பதிவேற்ற வேண்டிய கோப்பு',
+    finishSaving: 'சேமிப்பை முடி',
     focalPoint: 'கவனம் செலுத்தும் புள்ளி',
     focalPointDescription:
       'முன்னோட்டத்தில் புள்ளியை நேரடியாக இழுத்து விடவும் அல்லது கீழே உள்ள மதிப்புகளை மாற்றவும்.',
@@ -666,14 +679,38 @@ export const taTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'பிடிப்புப் பலகையிலிருந்து ஒட்டுக',
     pasteURL: 'URL ஒட்டுக',
     previewSizes: 'முன்னோட்ட அளவுகள்',
+    processingAndSavingFile: '{{filename}} செயலாக்கப்பட்டுச் சேமிக்கப்படுகிறது…',
     renameFile: 'கோப்பை மறுபெயரிடு',
     replaceFile: 'கோப்பை மாற்றவும்',
+    resumingFile: '{{filename}} மீண்டும் தொடங்குகிறது',
+    savingInBackground: 'பதிவேற்றம் பின்னணியில் முடிவடையும், அப்போது ஆவணம் சேமிக்கப்படும்.',
     selectCollectionToBrowse: 'உலாவ தொகுப்பைத் தேர்ந்தெடுக்கவும்',
     selectFile: 'கோப்பைத் தேர்ந்தெடுக்கவும்',
     setCropArea: 'வெட்டும் பகுதியை அமைக்கவும்',
     setFocalPoint: 'கவனப்புள்ளியை அமைக்கவும்',
     sizes: 'அளவுகள்',
     sizesFor: '{{label}} க்கான அளவுகள்',
+    transformKeyNeedsStoredOriginal_one:
+      'பதிவேற்றத்தின்போது இந்த விசையைப் பயன்படுத்தும் கட்டமைக்கப்பட்ட மாற்றி எதுவும் இல்லை. {{owners}} "{{collection}}" இன் {{mimeType}} மாறுபாடுகளைக் கோரிக்கையின்போது உருவாக்குகிறது, மேலும் அசல் கோப்பு சேமிக்கப்படுவதில்லை.',
+    transformKeyNeedsStoredOriginal_other:
+      'பதிவேற்றத்தின்போது இந்த விசையைப் பயன்படுத்தும் கட்டமைக்கப்பட்ட மாற்றி எதுவும் இல்லை. {{owners}} "{{collection}}" இன் {{mimeType}} மாறுபாடுகளைக் கோரிக்கையின்போது உருவாக்குகின்றன, மேலும் அசல் கோப்பு சேமிக்கப்படுவதில்லை.',
+    transformKeyNotAppliedAtRequest_one:
+      'பதிவேற்றத்தின்போது இந்த விசையைப் பயன்படுத்தும் கட்டமைக்கப்பட்ட மாற்றி எதுவும் இல்லை. {{owners}} "{{collection}}" இன் {{mimeType}} மாறுபாடுகளைக் கோரிக்கையின்போது உருவாக்குகிறது, ஆனால் கோரிக்கை நேரத்தில் இந்த விசையைப் பயன்படுத்துவதில்லை.',
+    transformKeyNotAppliedAtRequest_other:
+      'பதிவேற்றத்தின்போது இந்த விசையைப் பயன்படுத்தும் கட்டமைக்கப்பட்ட மாற்றி எதுவும் இல்லை. {{owners}} "{{collection}}" இன் {{mimeType}} மாறுபாடுகளைக் கோரிக்கையின்போது உருவாக்குகின்றன, ஆனால் கோரிக்கை நேரத்தில் இந்த விசையைப் பயன்படுத்துவதில்லை.',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" மாற்றி complete ஐத் திருப்பியது, எனவே இந்த விசையைப் பயன்படுத்தும் "{{skippedTransformer}}" மாற்றி இயங்கவில்லை.',
+    uploadFileMismatch: 'தேர்ந்தெடுத்த கோப்பு தடைபட்ட பதிவேற்றத்துடன் பொருந்தவில்லை.',
+    uploadingFile: '{{filename}} பதிவேற்றப்படுகிறது',
+    uploadingFileProgress: '{{filename}} பதிவேற்றப்படுகிறது: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'ஒரு பதிவேற்றம் இன்னும் நடந்துகொண்டிருக்கிறது. இப்போது வெளியேறினால் அது தடைபடும்.',
+    uploadInterrupted: '{{filename}} பதிவேற்றம் தடைபட்டது.',
+    uploadInterruptedWillSave: '{{filename}} பதிவேற்றம் தடைபட்டது. அது முடிந்ததும் ஆவணம் சேமிக்கப்படும்.',
+    uploadReadyToFinishSaving: '{{filename}} பதிவேற்றம் முடிந்தது. சேமிப்பை முடிக்க படிவத்தைத் திறக்கவும்.',
+    uploadSavedInBackground: 'பதிவேற்றம் முடிந்தது, ஆவணம் சேமிக்கப்பட்டது.',
+    uploadStorageRejectedSegments:
+      'சேமிப்பகம் எந்தப் பதிவேற்றப் பகுதியையும் ஏற்கவில்லை. bucket-இன் CORS கொள்கையைச் சரிபார்க்கவும்.',
     width: 'அகலம்',
   },
   validation: {
@@ -708,6 +745,10 @@ export const taTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'நீங்கள் தேர்வில் உள்ள அனைத்து {{label}}-ஐ வெளியிடப் போகிறீர்கள். உறுதியா?',
     aboutToRestore:
       'நீங்கள் இந்த {{label}} ஆவணத்தை {{versionDate}} அன்று இருந்த நிலைக்கு மீட்டமைக்கப் போகிறீர்கள்.',
+    aboutToRestoreAsDraft:
+      '{{versionDate}} தேதியின் உள்ளடக்கத்தை வரைவாக மீட்டமைக்கவும். திருத்தியிலிருந்து வெளியிடும் வரை வெளியிடப்பட்ட உள்ளடக்கம் மாறாமல் இருக்கும்.',
+    aboutToRestoreAsDraftAllLocales:
+      '{{versionDate}} தேதியின் உள்ளடக்கத்தை அனைத்து மொழிகளிலும் வரைவாக மீட்டமைக்கவும். திருத்தியிலிருந்து வெளியிடும் வரை வெளியிடப்பட்ட உள்ளடக்கம் மாறாமல் இருக்கும்.',
     aboutToRestoreGlobal:
       'நீங்கள் உலகளாவிய {{label}}-ஐ {{versionDate}} அன்று இருந்த நிலைக்கு மீட்டமைக்கப் போகிறீர்கள்.',
     aboutToRevertToPublished: 'இந்த ஆவணத்தின் மாற்றங்களை வெளியிடப்பட்ட நிலைக்கு மாற்றப்போகிறீர்கள். உறுதியா?',
@@ -738,6 +779,8 @@ export const taTranslations: DefaultTranslationsObject = {
     draft: 'வரைவு',
     draftHasPublishedVersion: 'வரைவு (வெளியிடப்பட்ட பதிப்பு உள்ளது)',
     draftSavedSuccessfully: 'வரைவு வெற்றிகரமாக சேமிக்கப்பட்டது.',
+    duplicateScheduledEvent:
+      'இந்த நிகழ்வு ஏற்கனவே இந்த நேரத்திற்குத் திட்டமிடப்பட்டுள்ளது. வேறு நேரத்தைத் தேர்ந்தெடுக்கவும் அல்லது ஏற்கனவே உள்ள நிகழ்வை நீக்கவும்.',
     endDeletedText: 'நீக்கப்பட்ட உரையின் முடிவு',
     lastSavedAgo: '{{distance}} முன்பு சேமிக்கப்பட்டது',
     modifiedOnly: 'மாற்றப்பட்டவை மட்டும்',
@@ -766,6 +809,7 @@ export const taTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'மீளமைப்பு வெற்றிகரமாக செயல்படவில்லை. முன்புவே வெளியிடப்பட்ட பதிப்புகள் எதுவும் காணப்படவில்லை.',
     saveDraft: 'வரைவை சேமிக்கவும்',
+    scheduleAs: 'இவ்வாறு அட்டவணைப்படுத்து',
     scheduledSuccessfully: 'அட்டவணைப்படுத்தப்பட்டது வெற்றிகரமாக.',
     schedulePublish: 'வெளியீட்டை அட்டவணைப்படுத்தவும்',
     selectLocales: 'காண்பிக்க மொழிகளைத் தேர்வு செய்க',

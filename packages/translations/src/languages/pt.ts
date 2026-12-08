@@ -286,6 +286,7 @@ export const ptTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Estás prestes a mover {{count}} {{label}} para o lixo',
     accepts: 'Aceita',
     access: 'Acesso',
+    accessibilitySettings: 'Configurações de acessibilidade',
     addBelow: 'Adicionar abaixo',
     addFilter: 'Adicionar Filtro',
     adminTheme: 'Tema do Admin',
@@ -527,6 +528,7 @@ export const ptTranslations: DefaultTranslationsObject = {
     selectValue: 'Selecione um valor',
     settings: 'Configurações',
     showAllLabel: 'Mostre todos {{label}}',
+    showHelpTooltips: 'Mostrar dicas de orientação',
     shownInTable: 'Exibido em tabela',
     showSidebar: 'Mostrar barra lateral',
     skipToContent: 'Saltar para o conteúdo',
@@ -585,6 +587,7 @@ export const ptTranslations: DefaultTranslationsObject = {
     yes: 'Sim',
   },
   hierarchy: {
+    folderLocation: 'Localização da pasta',
     goTo: 'Ir para "{{name}}"',
     itemsMovedTo: '{{title}} foi movido para {{destination}}',
     itemsMovedToRoot: '{{title}} movido para a raiz',
@@ -645,12 +648,20 @@ export const ptTranslations: DefaultTranslationsObject = {
     addFile: 'Adicionar arquivo',
     addFiles: 'Adicionar Arquivos',
     bulkUpload: 'Upload em Massa',
+    bulkUploadFailed: 'Falha ao enviar {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} de {{total}} {{label}} enviados. Corrija os demais e salve novamente.',
+    bulkUploadPosition: '{{current}} de {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} enviados.',
+    cancelUpload: 'Cancelar envio',
     copyLinkToFile: 'Copiar link para o arquivo',
     copyURL: 'Copiar URL',
     crop: 'Cultura',
     cropBottom: 'Alça de recorte inferior',
     cropBottomLeft: 'Alça de recorte inferior esquerda',
     cropBottomRight: 'Alça de recorte inferior direita',
+    cropLargerThanImage:
+      'A área de recorte é maior do que a imagem. A área de recorte tem {{cropWidth}} × {{cropHeight}} pixels e a imagem tem {{imageWidth}} × {{imageHeight}} pixels.',
     cropLeft: 'Alça de recorte esquerda',
     cropRight: 'Alça de recorte direita',
     cropToolDescription:
@@ -662,10 +673,12 @@ export const ptTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Arraste e solte um arquivo',
     dragAndDropHere: 'ou arraste um arquivo aqui',
     editImage: 'Editar imagem',
+    file: 'Arquivo',
     fileName: 'Nome do Arquivo',
     fileSize: 'Tamanho do Arquivo',
     filesToUpload: 'Arquivos para Carregar',
     fileToUpload: 'Arquivo para upload',
+    finishSaving: 'Concluir salvamento',
     focalPoint: 'Ponto Focal',
     focalPointDescription:
       'Arraste o ponto focal diretamente na pré-visualização ou ajuste os valores abaixo.',
@@ -678,14 +691,40 @@ export const ptTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Colar da área de transferência',
     pasteURL: 'Colar URL',
     previewSizes: 'Tamanhos de Pré-visualização',
+    processingAndSavingFile: 'Processando e salvando {{filename}}…',
     renameFile: 'Renomear arquivo',
     replaceFile: 'Substituir arquivo',
+    resumingFile: 'Retomando {{filename}}',
+    savingInBackground:
+      'O envio será concluído em segundo plano e o documento será salvo nesse momento.',
     selectCollectionToBrowse: 'Selecione uma Coleção para Navegar',
     selectFile: 'Selecione um arquivo',
     setCropArea: 'Definir área de corte',
     setFocalPoint: 'Definir ponto focal',
     sizes: 'Tamanhos',
     sizesFor: 'Tamanhos para {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Nenhum transformador configurado aplica esta chave durante o envio. {{owners}} gera as variantes {{mimeType}} de "{{collection}}" sob demanda, e o arquivo original não é armazenado.',
+    transformKeyNeedsStoredOriginal_other:
+      'Nenhum transformador configurado aplica esta chave durante o envio. {{owners}} geram as variantes {{mimeType}} de "{{collection}}" sob demanda, e o arquivo original não é armazenado.',
+    transformKeyNotAppliedAtRequest_one:
+      'Nenhum transformador configurado aplica esta chave durante o envio. {{owners}} gera as variantes {{mimeType}} de "{{collection}}" sob demanda, mas não aplica esta chave no momento da solicitação.',
+    transformKeyNotAppliedAtRequest_other:
+      'Nenhum transformador configurado aplica esta chave durante o envio. {{owners}} geram as variantes {{mimeType}} de "{{collection}}" sob demanda, mas não aplicam esta chave no momento da solicitação.',
+    transformKeySkippedByCompleteStage:
+      'O transformador "{{completedTransformer}}" retornou complete, portanto o transformador "{{skippedTransformer}}", que aplica esta chave, não foi executado.',
+    uploadFileMismatch: 'O arquivo selecionado não corresponde ao envio interrompido.',
+    uploadingFile: 'Enviando {{filename}}',
+    uploadingFileProgress: 'Enviando {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning: 'Um envio ainda está em andamento. Sair agora irá interrompê-lo.',
+    uploadInterrupted: 'O envio de {{filename}} foi interrompido.',
+    uploadInterruptedWillSave:
+      'O envio de {{filename}} foi interrompido. O documento será salvo quando ele terminar.',
+    uploadReadyToFinishSaving:
+      '{{filename}} terminou de ser enviado. Abra o formulário para concluir o salvamento.',
+    uploadSavedInBackground: 'O envio foi concluído e o documento foi salvo.',
+    uploadStorageRejectedSegments:
+      'O armazenamento não aceitou nenhuma parte do envio. Verifique a política CORS do bucket.',
     width: 'Largura',
   },
   validation: {
@@ -721,6 +760,10 @@ export const ptTranslations: DefaultTranslationsObject = {
       'Você está prestes a publicar todos os {{label}} da seleção. Tem certeza?',
     aboutToRestore:
       'Você está prestes a restaurar o documento {{label}} para o estado em que ele se encontrava em {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Restaure o conteúdo de {{versionDate}} como rascunho. O conteúdo publicado permanecerá inalterado até que o publique a partir do editor.',
+    aboutToRestoreAsDraftAllLocales:
+      'Restaure o conteúdo de {{versionDate}} como rascunho em todos os idiomas. O conteúdo publicado permanecerá inalterado até que o publique a partir do editor.',
     aboutToRestoreGlobal:
       'Você está prestes a restaurar o Global {{label}} para o estado em que ele se encontrava em {{versionDate}}.',
     aboutToRevertToPublished:
@@ -751,6 +794,8 @@ export const ptTranslations: DefaultTranslationsObject = {
     draft: 'Rascunho',
     draftHasPublishedVersion: 'Rascunho (tem versão publicada)',
     draftSavedSuccessfully: 'Rascunho salvo com sucesso.',
+    duplicateScheduledEvent:
+      'Este evento já está agendado para este horário. Escolha outro horário ou exclua o evento existente.',
     endDeletedText: 'Fim do texto eliminado',
     lastSavedAgo: 'Gravado há {{distance}}',
     modifiedOnly: 'Modificado apenas',
@@ -779,6 +824,7 @@ export const ptTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Reversão não bem-sucedida. Nenhuma versão publicada anteriormente encontrada.',
     saveDraft: 'Salvar rascunho',
+    scheduleAs: 'Agendar como',
     scheduledSuccessfully: 'Agendado com sucesso.',
     schedulePublish: 'Agendar Publicação',
     selectLocales: 'Selecione as localizações para exibir',

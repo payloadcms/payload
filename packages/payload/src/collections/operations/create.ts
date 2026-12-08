@@ -39,7 +39,7 @@ import {
   runFileCreationPlan,
   stageLocalUploadFiles,
 } from '../../uploads/fileVersioning/fileOperationManager.js'
-import { generateFileData } from '../../uploads/generateFileData.js'
+import { generateFileData } from '../../uploads/generateFileData/index.js'
 import {
   getExternalUploadSource,
   getUploadDestination,
@@ -62,8 +62,8 @@ import { sanitizeInternalFields } from '../../utilities/sanitizeInternalFields.j
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
 import {
   buildAllLocalesPublicationHookDoc,
+  canApplyAllLocalesStatusChange,
   getAllLocalesPublicationStatus,
-  hasAuthorizedAllLocalesPublicationStatus,
   normalizeAllLocalesPublicationStatus,
   reconcileAllLocalesPublicationStatus,
 } from '../../versions/allLocalesPublicationStatus.js'
@@ -297,6 +297,7 @@ export const createOperation = async <
       data,
       doc: duplicatedFromDoc,
       docForHooks: publicationFieldPolicyDoc,
+      draft: isSavingDraft,
       global: null,
       onFieldAccess: ({ accessResult, path }) => {
         if (path === '_status') {
@@ -328,6 +329,7 @@ export const createOperation = async <
             collection: collectionConfig,
             context: req.context,
             data,
+            draft: isSavingDraft,
             operation: 'create',
             originalDoc: publicationHookDoc,
             req,
@@ -346,6 +348,7 @@ export const createOperation = async <
             collection: collectionConfig,
             context: req.context,
             data,
+            draft: isSavingDraft,
             operation: 'create',
             originalDoc: publicationHookDoc,
             req,
@@ -370,6 +373,7 @@ export const createOperation = async <
       data,
       doc: publicationHookDoc,
       docWithLocales: docWithLocalesForFields,
+      draft: isSavingDraft,
       global: null,
       onDataProcessed: (processedData) => {
         statusFieldValue = processedData._status
@@ -380,16 +384,16 @@ export const createOperation = async <
       skipValidation: isSavingDraft && !hasDraftValidationEnabled(collectionConfig),
     })
 
-    const hasAuthorizedPublicationStatus = hasAuthorizedAllLocalesPublicationStatus({
-      data: publicationData,
-      fieldAccessDenied: !statusFieldAccess,
-      fieldValue: statusFieldValue,
-      status: allLocalesPublicationStatus,
+    const shouldApplyAllLocalesStatusChange = canApplyAllLocalesStatusChange({
+      canUpdateStatus: statusFieldAccess,
+      requestedStatus: allLocalesPublicationStatus,
+      statusAfterDocumentHooks: publicationData._status,
+      statusAfterFieldHooks: statusFieldValue,
     })
 
     if (
       allLocalesPublicationStatus &&
-      !hasAuthorizedPublicationStatus &&
+      !shouldApplyAllLocalesStatusChange &&
       statusFieldAccess &&
       typeof statusFieldValue === 'undefined' &&
       typeof duplicatedFromDocWithLocales._status === 'object' &&
@@ -409,7 +413,7 @@ export const createOperation = async <
       const statusStr = dataWithLocales._status
 
       if (
-        hasAuthorizedPublicationStatus &&
+        shouldApplyAllLocalesStatusChange &&
         typeof duplicatedFromDocWithLocales._status === 'object' &&
         duplicatedFromDocWithLocales._status !== null
       ) {
@@ -418,7 +422,7 @@ export const createOperation = async <
         dataWithLocales._status = {}
       }
 
-      if (!hasAuthorizedPublicationStatus) {
+      if (!shouldApplyAllLocalesStatusChange) {
         for (const localeCode of config.localization.localeCodes) {
           ;(dataWithLocales._status as Record<string, unknown>)[localeCode] = statusStr
         }
@@ -428,7 +432,7 @@ export const createOperation = async <
     if (
       config.localization &&
       hasLocalizeStatusEnabled(collectionConfig) &&
-      hasAuthorizedPublicationStatus
+      shouldApplyAllLocalesStatusChange
     ) {
       let accessibleLocaleCodes = config.localization.localeCodes
 
@@ -466,7 +470,7 @@ export const createOperation = async <
       config.localization &&
       hasDraftsEnabled(collectionConfig) &&
       publishAllLocales &&
-      (!hasLocalizeStatusEnabled(collectionConfig) || hasAuthorizedPublicationStatus)
+      (!hasLocalizeStatusEnabled(collectionConfig) || shouldApplyAllLocalesStatusChange)
     ) {
       const validationResult = await validateLocalWithLocaleKeyedData({
         operation: 'create',
@@ -661,6 +665,7 @@ export const createOperation = async <
       context: req.context,
       data,
       doc: result,
+      draft: isSavingDraft,
       global: null,
       operation: 'create',
       previousDoc: {},
@@ -679,6 +684,7 @@ export const createOperation = async <
             context: req.context,
             data,
             doc: result,
+            draft: isSavingDraft,
             operation: 'create',
             overrideAccess,
             previousDoc: {},

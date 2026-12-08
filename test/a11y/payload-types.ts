@@ -62,18 +62,95 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_CBA0F1D6".
+ * via the `definition` "UploadTransforms".
  */
-export type LexicalNodes_CBA0F1D6 =
+export type UploadTransforms = {
+  /**
+   * Time range on the original, in milliseconds. Start inclusive, end exclusive.
+   */
+  clip?: {
+    endMs: number;
+    startMs: number;
+  };
+  /**
+   * Rectangle in original-file pixels, applied before resize and encoding.
+   */
+  crop?: {
+    height: number;
+    width: number;
+    x: number;
+    y: number;
+  };
+  /**
+   * Encoding settings for the output format. Does not select the format.
+   */
+  encoding?: {
+    [k: string]: unknown;
+  };
+  /**
+   * Mirror the image on one or both axes.
+   */
+  flip?: {
+    horizontal?: boolean;
+    vertical?: boolean;
+  };
+  /**
+   * Preferred point as percentages of the original, from 0 to 100.
+   */
+  focalPoint?: {
+    x: number;
+    y: number;
+  };
+  /**
+   * Keep or remove metadata embedded in the output file.
+   */
+  metadataPolicy?: {
+    mode: 'preserve' | 'strip';
+  };
+  /**
+   * One-based, inclusive page range on the original document.
+   */
+  pageRange?: {
+    endPage: number;
+    startPage: number;
+  };
+  /**
+   * Video frame to use as the poster, in milliseconds on the original.
+   */
+  posterFrame?: {
+    timestampMs: number;
+  };
+  /**
+   * Target size for visual media.
+   */
+  resize?: {
+    fit?: 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
+    height?: number;
+    width?: number;
+    withoutEnlargement?: boolean;
+  };
+  /**
+   * Clockwise rotation in degrees.
+   */
+  rotate?: {
+    angle: number;
+  };
+  [k: string]: unknown;
+} | null;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_8813AD90".
+ */
+export type LexicalNodes_8813AD90 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_CBA0F1D6>
+  | SerializedParagraphNode<LexicalNodes_8813AD90>
   | SerializedBlockNode<Callout>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'media-alt'>
-  | SerializedQuoteNode<LexicalNodes_CBA0F1D6>
+  | SerializedQuoteNode<LexicalNodes_8813AD90>
   | SerializedRelationshipNode<
       | 'users'
       | 'payload-folders'
@@ -83,28 +160,28 @@ export type LexicalNodes_CBA0F1D6 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_CBA0F1D6, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_CBA0F1D6, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_CBA0F1D6>
-  | SerializedListItemNode<LexicalNodes_CBA0F1D6>
-  | SerializedHeadingNode<LexicalNodes_CBA0F1D6>;
+  | SerializedAutoLinkNode<LexicalNodes_8813AD90, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_8813AD90, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_8813AD90>
+  | SerializedListItemNode<LexicalNodes_8813AD90>
+  | SerializedHeadingNode<LexicalNodes_8813AD90>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_2AE36179".
+ * via the `definition` "LexicalNodes_85013457".
  */
-export type LexicalNodes_2AE36179 =
+export type LexicalNodes_85013457 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_2AE36179>
+  | SerializedParagraphNode<LexicalNodes_85013457>
   | SerializedBlockNode<Callout | NestedRichText | NoHandle | KeyboardFields>
-  | SerializedTableNode<LexicalNodes_2AE36179>
-  | SerializedTableCellNode<LexicalNodes_2AE36179>
-  | SerializedTableRowNode<LexicalNodes_2AE36179>
+  | SerializedTableNode<LexicalNodes_85013457>
+  | SerializedTableCellNode<LexicalNodes_85013457>
+  | SerializedTableRowNode<LexicalNodes_85013457>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'media-alt'>
-  | SerializedQuoteNode<LexicalNodes_2AE36179>
+  | SerializedQuoteNode<LexicalNodes_85013457>
   | SerializedRelationshipNode<
       | 'users'
       | 'payload-folders'
@@ -114,24 +191,24 @@ export type LexicalNodes_2AE36179 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_2AE36179, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_2AE36179, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_2AE36179>
-  | SerializedListItemNode<LexicalNodes_2AE36179>
-  | SerializedHeadingNode<LexicalNodes_2AE36179>;
+  | SerializedAutoLinkNode<LexicalNodes_85013457, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_85013457, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_85013457>
+  | SerializedListItemNode<LexicalNodes_85013457>
+  | SerializedHeadingNode<LexicalNodes_85013457>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_9A5B20AD".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_9A5B20AD =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_9A5B20AD>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'media-alt'>
-  | SerializedQuoteNode<LexicalNodes_9A5B20AD>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'users'
       | 'payload-folders'
@@ -141,11 +218,11 @@ export type LexicalNodes_9A5B20AD =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_9A5B20AD, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_9A5B20AD, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_9A5B20AD>
-  | SerializedListItemNode<LexicalNodes_9A5B20AD>
-  | SerializedHeadingNode<LexicalNodes_9A5B20AD>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -178,7 +255,7 @@ export interface Config {
   };
   collectionsJoins: {
     'payload-folders': {
-      documentsAndFolders: 'payload-folders' | 'posts';
+      _h_contents: 'payload-folders' | 'posts';
     };
   };
   collectionsSelect: {
@@ -199,9 +276,11 @@ export interface Config {
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'es' | 'fr') | ('en' | 'es' | 'fr')[];
   globals: {
     menu: Menu;
+    'workflow-menu': WorkflowMenu;
   };
   globalsSelect: {
     menu: MenuSelect<false> | MenuSelect<true>;
+    'workflow-menu': WorkflowMenuSelect<false> | WorkflowMenuSelect<true>;
   };
   locale: 'en' | 'es' | 'fr';
   widgets: {
@@ -267,6 +346,13 @@ export interface User {
         id: string;
         createdAt?: string | null;
         expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -292,7 +378,7 @@ export interface PayloadFolder {
   createdAt: string;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
-  documentsAndFolders?: {
+  _h_contents?: {
     docs?: (
       | {
           relationTo?: 'payload-folders';
@@ -318,10 +404,13 @@ export interface Post {
    * A subtitle field to test focus indicators in the admin UI, helps us detect exiting out of rich text editor properly.
    */
   subtitle?: string | null;
+  showConditionalNote?: boolean | null;
+  conditionalNote?: string | null;
   accessibilitySelect: 'one' | 'two';
   accessibilitySortableSelect?: ('one' | 'two')[] | null;
   accessibilityDisabledSelect?: ('one' | 'two') | null;
   requiredTags: string[];
+  relatedPosts?: (string | Post)[] | null;
   relatedPost?: (string | null) | Post;
   contrastRelationships?: (string | Post)[] | null;
   contrastDisabledSelect?: ('one' | 'two')[] | null;
@@ -345,7 +434,7 @@ export interface Post {
   };
   status?: ('draft' | 'published') | null;
   publishedOn?: string | null;
-  content?: LexicalRichText<LexicalNodes_2AE36179> | null;
+  content?: LexicalRichText<LexicalNodes_85013457> | null;
   items?:
     | {
         label?: string | null;
@@ -442,6 +531,8 @@ export interface Media {
   filesize?: number | null;
   width?: number | null;
   height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
     url?: string | null;
@@ -451,6 +542,7 @@ export interface Media {
     height?: number | null;
     prefix?: string | null;
     _objectKey?: string | null;
+    _stored?: boolean | null;
   };
   focalX?: number | null;
   focalY?: number | null;
@@ -464,6 +556,7 @@ export interface Media {
       filename?: string | null;
       prefix?: string | null;
       _objectKey?: string | null;
+      _stored?: boolean | null;
     };
     medium?: {
       url?: string | null;
@@ -474,6 +567,7 @@ export interface Media {
       filename?: string | null;
       prefix?: string | null;
       _objectKey?: string | null;
+      _stored?: boolean | null;
     };
     large?: {
       url?: string | null;
@@ -484,6 +578,7 @@ export interface Media {
       filename?: string | null;
       prefix?: string | null;
       _objectKey?: string | null;
+      _stored?: boolean | null;
     };
   };
 }
@@ -492,7 +587,7 @@ export interface Media {
  * via the `definition` "TextBlock".
  */
 export interface TextBlock {
-  body?: LexicalRichText<LexicalNodes_9A5B20AD> | null;
+  body?: LexicalRichText<LexicalNodes_A61051A9> | null;
   text?: string | null;
   date?: string | null;
   id?: string | null;
@@ -532,6 +627,8 @@ export interface MediaAlt {
   filesize?: number | null;
   width?: number | null;
   height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
     url?: string | null;
@@ -541,6 +638,7 @@ export interface MediaAlt {
     height?: number | null;
     prefix?: string | null;
     _objectKey?: string | null;
+    _stored?: boolean | null;
   };
   focalX?: number | null;
   focalY?: number | null;
@@ -679,6 +777,11 @@ export interface UsersSelect<T extends boolean = true> {
         id?: T;
         createdAt?: T;
         expiresAt?: T;
+        refreshCount?: T;
+        refreshedAt?: T;
+        label?: T;
+        type?: T;
+        metadata?: T;
       };
 }
 /**
@@ -694,7 +797,7 @@ export interface PayloadFoldersSelect<T extends boolean = true> {
   createdAt?: T;
   _h_slugPath?: T;
   _h_titlePath?: T;
-  documentsAndFolders?: T;
+  _h_contents?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -703,10 +806,13 @@ export interface PayloadFoldersSelect<T extends boolean = true> {
 export interface PostsSelect<T extends boolean = true> {
   title?: T;
   subtitle?: T;
+  showConditionalNote?: T;
+  conditionalNote?: T;
   accessibilitySelect?: T;
   accessibilitySortableSelect?: T;
   accessibilityDisabledSelect?: T;
   requiredTags?: T;
+  relatedPosts?: T;
   relatedPost?: T;
   contrastRelationships?: T;
   contrastDisabledSelect?: T;
@@ -805,6 +911,8 @@ export interface MediaSelect<T extends boolean = true> {
   filesize?: T;
   width?: T;
   height?: T;
+  _stored?: T;
+  _transforms?: T;
   original?:
     | T
     | {
@@ -816,6 +924,7 @@ export interface MediaSelect<T extends boolean = true> {
         height?: T;
         prefix?: T;
         _objectKey?: T;
+        _stored?: T;
       };
   focalX?: T;
   focalY?: T;
@@ -833,6 +942,7 @@ export interface MediaSelect<T extends boolean = true> {
               filename?: T;
               prefix?: T;
               _objectKey?: T;
+              _stored?: T;
             };
         medium?:
           | T
@@ -845,6 +955,7 @@ export interface MediaSelect<T extends boolean = true> {
               filename?: T;
               prefix?: T;
               _objectKey?: T;
+              _stored?: T;
             };
         large?:
           | T
@@ -857,6 +968,7 @@ export interface MediaSelect<T extends boolean = true> {
               filename?: T;
               prefix?: T;
               _objectKey?: T;
+              _stored?: T;
             };
       };
 }
@@ -876,6 +988,8 @@ export interface MediaAltSelect<T extends boolean = true> {
   filesize?: T;
   width?: T;
   height?: T;
+  _stored?: T;
+  _transforms?: T;
   original?:
     | T
     | {
@@ -887,6 +1001,7 @@ export interface MediaAltSelect<T extends boolean = true> {
         height?: T;
         prefix?: T;
         _objectKey?: T;
+        _stored?: T;
       };
   focalX?: T;
   focalY?: T;
@@ -971,6 +1086,24 @@ export interface Menu {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-menu".
+ */
+export interface WorkflowMenu {
+  id: string;
+  globalText?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "menu_select".
  */
 export interface MenuSelect<T extends boolean = true> {
@@ -981,6 +1114,18 @@ export interface MenuSelect<T extends boolean = true> {
         title?: T;
         description?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-menu_select".
+ */
+export interface WorkflowMenuSelect<T extends boolean = true> {
+  globalText?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1067,7 +1212,7 @@ export interface Callout {
 export interface NestedRichText {
   id: string;
   blockType: 'nestedRichText';
-  body?: LexicalRichText<LexicalNodes_CBA0F1D6> | null;
+  body?: LexicalRichText<LexicalNodes_8813AD90> | null;
   blockName?: string | null;
 }
 /**

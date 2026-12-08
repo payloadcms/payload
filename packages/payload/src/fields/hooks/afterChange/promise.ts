@@ -19,6 +19,7 @@ type Args = {
   context: RequestContext
   data: JsonObject
   doc: JsonObject
+  draft: boolean
   field: Field | TabAsField
   fieldIndex: number
   global: null | SanitizedGlobalConfig
@@ -44,6 +45,7 @@ export const promise = async ({
   context,
   data,
   doc,
+  draft,
   field,
   fieldIndex,
   global,
@@ -86,6 +88,7 @@ export const promise = async ({
           collection,
           context,
           data,
+          draft,
           field,
           global,
           indexPath: indexPathSegments,
@@ -125,6 +128,7 @@ export const promise = async ({
               context,
               data,
               doc,
+              draft,
               fields: field.fields,
               global,
               operation,
@@ -155,11 +159,13 @@ export const promise = async ({
         rows.forEach((row, rowIndex) => {
           const blockTypeToMatch = (row as JsonObject).blockType
 
+          const fieldBlock = field.blocks.find((curBlock) =>
+            typeof curBlock === 'string'
+              ? curBlock === blockTypeToMatch
+              : curBlock.slug === blockTypeToMatch,
+          )
           const block: Block | undefined =
-            req.payload.blocks[blockTypeToMatch] ??
-            (field.blocks.find(
-              (curBlock) => typeof curBlock !== 'string' && curBlock.slug === blockTypeToMatch,
-            ) as Block | undefined)
+            typeof fieldBlock === 'string' ? req.payload.blocks[fieldBlock] : fieldBlock
 
           if (block) {
             promises.push(
@@ -169,6 +175,7 @@ export const promise = async ({
                 context,
                 data,
                 doc,
+                draft,
                 fields: block.fields,
                 global,
                 operation,
@@ -200,6 +207,7 @@ export const promise = async ({
         context,
         data,
         doc,
+        draft,
         fields: field.fields,
         global,
         operation,
@@ -225,6 +233,7 @@ export const promise = async ({
           context,
           data,
           doc,
+          draft,
           fields: field.fields,
           global,
           operation,
@@ -245,6 +254,7 @@ export const promise = async ({
           context,
           data,
           doc,
+          draft,
           fields: field.fields,
           global,
           operation,
@@ -280,6 +290,7 @@ export const promise = async ({
             collection,
             context,
             data,
+            draft,
             field,
             global,
             indexPath: indexPathSegments,
@@ -324,6 +335,7 @@ export const promise = async ({
         context,
         data,
         doc,
+        draft,
         fields: field.fields,
         global,
         operation,
@@ -348,6 +360,7 @@ export const promise = async ({
         context,
         data,
         doc,
+        draft,
         fields: field.tabs.map((tab) => ({ ...tab, type: 'tab' })),
         global,
         operation,

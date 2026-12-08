@@ -3,7 +3,15 @@
 import type { ComponentProps } from 'react'
 
 import { Modal as FacelessModal, useModal } from '@faceless-ui/modal'
-import React, { useEffect, useMemo } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+
+import { useModalFocus } from '../../providers/ModalFocus/index.js'
+import {
+  getDeepestActiveElement,
+  getRootNode,
+  isWithinInertTree,
+} from '../../utilities/shadowDom.js'
+import './index.css'
 
 export { useModal } from '@faceless-ui/modal'
 
@@ -17,14 +25,24 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
     trapFocus = true,
   } = props
   const modalID = id || slug
-  const { modalState } = useModal()
+  const { containerRef, modalState } = useModal()
   const isOpen = Boolean(modalState[slug]?.isOpen)
+  const popupFocusTargetsRef = useRef<readonly HTMLElement[]>([])
+  const { getReturnFocusTargets } = useModalFocus()
+
+  useLayoutEffect(() => {
+    if (isOpen) {
+      // Freeze each modal's targets before focus moves into it or a nested modal.
+      popupFocusTargetsRef.current = getReturnFocusTargets()
+    }
+  }, [getReturnFocusTargets, isOpen])
   const options = useMemo(
     () => ({
       escapeDeactivates: false,
       initialFocus: () => {
-        const modal = document.getElementById(modalID)
-        const activeElement = document.activeElement
+        const root = getRootNode({ element: containerRef.current })
+        const modal = root.getElementById(modalID)
+        const activeElement = getDeepestActiveElement({ root })
 
         if (
           activeElement instanceof HTMLElement &&
@@ -41,9 +59,20 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
         }
         return heading ?? modal
       },
+      setReturnFocus: (opener: HTMLElement) =>
+        (popupFocusTargetsRef.current.length ? popupFocusTargetsRef.current : [opener]).find(
+          (element) =>
+            element?.isConnected &&
+            element !== document.body &&
+            element !== document.documentElement &&
+            !isWithinInertTree({ element }) &&
+            !element.matches(':disabled') &&
+            element.getClientRects().length > 0 &&
+            getComputedStyle(element).visibility !== 'hidden',
+        ) ?? false,
       ...focusTrapOptions,
     }),
-    [modalID, focusTrapOptions],
+    [containerRef, modalID, focusTrapOptions],
   )
 
   useEffect(() => {
@@ -52,9 +81,10 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
     }
 
     let hasResolvedInitialFocus = false
+    const root = getRootNode({ element: containerRef.current })
 
     const updateTitle = () => {
-      const modal = document.getElementById(modalID)
+      const modal = root.getElementById(modalID)
       const heading = modal?.querySelector<HTMLElement>('h1, h2, h3, h4, h5, h6')
 
       if (modal && heading) {
@@ -71,8 +101,9 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
           shouldResolveInitialFocus &&
           trapFocus &&
           focusTrapOptions?.initialFocus === undefined &&
-          !modal.closest('[inert]') &&
-          (document.activeElement === modal || document.activeElement === document.body)
+          !isWithinInertTree({ element: modal }) &&
+          (getDeepestActiveElement({ root }) === modal ||
+            getDeepestActiveElement({ root }) === modal.ownerDocument.body)
         ) {
           heading.tabIndex = -1
           heading.focus({ preventScroll: true })
@@ -82,9 +113,21 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
 
     updateTitle()
     const observer = new MutationObserver(updateTitle)
-    observer.observe(document.body, { childList: true, subtree: true })
+    observer.observe(root instanceof Document ? root.body : root, {
+      childList: true,
+      subtree: true,
+    })
     return () => observer.disconnect()
-  }, [isOpen, modalID, slug, ariaLabel, ariaLabelledBy, trapFocus, focusTrapOptions?.initialFocus])
+  }, [
+    containerRef,
+    isOpen,
+    modalID,
+    slug,
+    ariaLabel,
+    ariaLabelledBy,
+    trapFocus,
+    focusTrapOptions?.initialFocus,
+  ])
 
   return (
     <FacelessModal

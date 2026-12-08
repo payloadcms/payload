@@ -80,14 +80,16 @@ You can specify more options within the Local API vs. REST or GraphQL due to the
 | `showHiddenFields`   | Opt-in to receiving hidden fields. By default, they are hidden from returned documents in accordance to your config.                                                                                                                                                                                                                                                  |
 | `pagination`         | Set to `false` to disable pagination calculations and document count queries. Payload still applies any positive `limit`.                                                                                                                                                                                                                                             |
 | `context`            | [Context](/docs/hooks/context), which will then be passed to `context` and `req.context`, which can be read by hooks. Useful if you want to pass additional information to the hooks which shouldn't be necessarily part of the document, for example a `triggerBeforeChange` option which can be read by the BeforeChange hook to determine if it should run or not. |
-| `disableErrors`      | When set to `true`, errors will not be thrown. Instead, the `findByID` operation will return `null`, and the `find` operation will return an empty documents array.                                                                                                                                                                                                   |
+| `disableErrors`      | When set to `true`, errors will not be thrown. Instead, the `findByID` and `findOne` operations will return `null`, and the `find` operation will return an empty documents array.                                                                                                                                                                                    |
 | `disableTransaction` | When set to `true`, a [database transactions](../database/transactions) will not be initialized.                                                                                                                                                                                                                                                                      |
 
 _There are more options available on an operation by operation basis outlined below._
 
 ## Transactions
 
-When your database uses transactions you need to thread req through to all local operations. Postgres uses transactions and MongoDB uses transactions when you are using replica sets. Passing req without transactions is still recommended.
+Pass `req` to nested Local API operations so they share the active transaction, if any. Postgres and MongoDB with replica sets use transactions by default unless disabled in the adapter configuration.
+
+SQLite transactions are disabled by default and should remain disabled because enabling them can cause locking issues. Passing `req` is still recommended to preserve request context, but it does not enable transactions or provide atomicity or rollback across operations when transactions are disabled. See [Transactions](../database/transactions) for details.
 
 ```js
 const post = await payload.find({
@@ -186,6 +188,30 @@ const result = await payload.findByID({
   showHiddenFields: true,
 })
 ```
+
+### Find One#collection-find-one
+
+```js
+// Result will be the first Post matching the query, or `null` if none matches.
+const result = await payload.findOne({
+  collection: 'posts', // required
+  where: { slug: { equals: 'hello-world' } }, // pass a `where` query here
+  sort: '-createdAt', // determines which document is "first"
+  depth: 2,
+  locale: 'en',
+  fallbackLocale: false,
+  user: dummyUser,
+  overrideAccess: false,
+  showHiddenFields: true,
+  unique: false, // set to `true` to throw if more than one document matches
+})
+```
+
+`findOne` runs the `find` operation with `limit: 1` and `pagination: false`, so the same hooks and access control apply and no count query is executed. It accepts all `find` options except `limit`, `page` and `pagination`.
+
+Pass `unique: true` when the query should only ever match one document, such as a lookup by slug or external ID. If more than one document matches, `findOne` throws an error instead of silently returning the first one. Combine it with `disableErrors: true` to get `null` instead.
+
+`unique` only sees the documents this query can see. Documents hidden by access control, or excluded by `draft`, `locale` or `trash`, don't count as duplicates, so it isn't a database-wide uniqueness guarantee.
 
 ### Count#collection-count
 

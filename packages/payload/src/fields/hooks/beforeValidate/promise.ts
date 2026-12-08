@@ -10,7 +10,7 @@ import type {
 } from '../../../types/index.js'
 import type { Block, Field, TabAsField } from '../../config/types.js'
 
-import { MissingEditorProp } from '../../../errors/index.js'
+import { MissingEditorProp, ValidationError } from '../../../errors/index.js'
 import { fieldAffectsData, tabHasName, valueIsValueWithRelation } from '../../config/types.js'
 import { getFieldPaths } from '../../getFieldPaths.js'
 import { getExistingRowDoc } from '../beforeChange/getExistingRowDoc.js'
@@ -31,6 +31,7 @@ type Args<T> = {
    */
   doc: T
   docForHooks?: T
+  draft: boolean | undefined
   field: Field | TabAsField
   fieldIndex: number
   global: null | SanitizedGlobalConfig
@@ -66,6 +67,7 @@ export const promise = async <T>({
   data,
   doc,
   docForHooks,
+  draft,
   field,
   fieldIndex,
   global,
@@ -304,6 +306,7 @@ export const promise = async <T>({
           collection,
           context,
           data: data as Partial<T>,
+          draft,
           field,
           global,
           indexPath: indexPathSegments,
@@ -399,6 +402,7 @@ export const promise = async <T>({
               context,
               data,
               doc,
+              draft,
               fields: field.fields,
               global,
               onFieldAccess,
@@ -437,11 +441,32 @@ export const promise = async <T>({
           const rowSiblingDoc = getExistingRowDoc(row, siblingDoc[field.name])
           const blockTypeToMatch = row.blockType || rowSiblingDoc.blockType
 
+          const fieldBlock = field.blocks.find((fieldBlock) =>
+            typeof fieldBlock === 'string'
+              ? fieldBlock === blockTypeToMatch
+              : fieldBlock.slug === blockTypeToMatch,
+          )
+
+          if (!fieldBlock) {
+            throw new ValidationError(
+              {
+                id,
+                collection: collection?.slug,
+                errors: [
+                  {
+                    message: req.t('validation:invalidBlock', { block: blockTypeToMatch }),
+                    path: `${path}.${rowIndex}.blockType`,
+                  },
+                ],
+                global: global?.slug,
+                req,
+              },
+              req.t,
+            )
+          }
+
           const block: Block | undefined =
-            req.payload.blocks[blockTypeToMatch] ??
-            (field.blocks.find(
-              (curBlock) => typeof curBlock !== 'string' && curBlock.slug === blockTypeToMatch,
-            ) as Block | undefined)
+            typeof fieldBlock === 'string' ? req.payload.blocks[fieldBlock] : fieldBlock
 
           if (block) {
             row.blockType = blockTypeToMatch
@@ -454,6 +479,7 @@ export const promise = async <T>({
                 context,
                 data,
                 doc,
+                draft,
                 fields: block.fields,
                 global,
                 onFieldAccess,
@@ -486,6 +512,7 @@ export const promise = async <T>({
         context,
         data,
         doc,
+        draft,
         fields: field.fields,
         global,
         onFieldAccess,
@@ -529,6 +556,7 @@ export const promise = async <T>({
         context,
         data,
         doc,
+        draft,
         fields: field.fields,
         global,
         onFieldAccess,
@@ -563,6 +591,7 @@ export const promise = async <T>({
             collection,
             context,
             data: data as Partial<T>,
+            draft,
             field,
             global,
             indexPath: indexPathSegments,
@@ -616,6 +645,7 @@ export const promise = async <T>({
         context,
         data,
         doc,
+        draft,
         fields: field.fields,
         global,
         onFieldAccess,
@@ -641,6 +671,7 @@ export const promise = async <T>({
         context,
         data,
         doc,
+        draft,
         fields: field.tabs.map((tab) => ({ ...tab, type: 'tab' })),
         global,
         onFieldAccess,

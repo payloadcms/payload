@@ -285,6 +285,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Na korak ste od premještanja {{count}} {{label}} u smeće',
     accepts: 'Prihvaća',
     access: 'Pristup',
+    accessibilitySettings: 'Postavke pristupačnosti',
     addBelow: 'Dodaj ispod',
     addFilter: 'Dodaj filter',
     adminTheme: 'Administratorska tema',
@@ -522,6 +523,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     selectValue: 'Odaberi vrijednost',
     settings: 'Postavke',
     showAllLabel: 'Prikaži sve {{label}}',
+    showHelpTooltips: 'Prikaži savjete za korištenje',
     shownInTable: 'Prikazano u tablici',
     showSidebar: 'Prikaži bočnu traku',
     skipToContent: 'Prijeđi na sadržaj',
@@ -580,6 +582,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     yes: 'Da',
   },
   hierarchy: {
+    folderLocation: 'Lokacija mape',
     goTo: 'Idite na "{{name}}"',
     itemsMovedTo: '{{title}} premješten na {{destination}}',
     itemsMovedToRoot: '{{title}} premješten u korijen',
@@ -640,12 +643,20 @@ export const hrTranslations: DefaultTranslationsObject = {
     addFile: 'Dodaj datoteku',
     addFiles: 'Dodaj datoteke',
     bulkUpload: 'Masovno dodavanje',
+    bulkUploadFailed: 'Prijenos {{count}} {{label}} nije uspio.',
+    bulkUploadPartiallySucceeded:
+      'Preneseno {{count}} od {{total}} {{label}}. Ispravite ostale i ponovno spremite.',
+    bulkUploadPosition: '{{current}} od {{total}}',
+    bulkUploadSucceeded: 'Preneseno {{count}} {{label}}.',
+    cancelUpload: 'Otkaži prijenos',
     copyLinkToFile: 'Kopirajte poveznicu na datoteku',
     copyURL: 'Kopirajte URL',
     crop: 'Izreži',
     cropBottom: 'Donja ručica za obrezivanje',
     cropBottomLeft: 'Donja lijeva ručica za obrezivanje',
     cropBottomRight: 'Donja desna ručica za obrezivanje',
+    cropLargerThanImage:
+      'Područje obrezivanja veće je od slike. Područje obrezivanja ima {{cropWidth}} × {{cropHeight}} piksela, a slika ima {{imageWidth}} × {{imageHeight}} piksela.',
     cropLeft: 'Lijeva ručica za obrezivanje',
     cropRight: 'Desna ručica za obrezivanje',
     cropToolDescription:
@@ -657,10 +668,12 @@ export const hrTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Povucite i ispustite datoteku',
     dragAndDropHere: 'ili povucite i ispustite datoteku ovdje',
     editImage: 'Uredi sliku',
+    file: 'Datoteka',
     fileName: 'Ime datoteke',
     fileSize: 'Veličina datoteke',
     filesToUpload: 'Datoteke za učitavanje',
     fileToUpload: 'Datoteka za prijenos',
+    finishSaving: 'Dovrši spremanje',
     focalPoint: 'Središnja točka',
     focalPointDescription:
       'Povucite središnju točku izravno na pregledu ili prilagodite vrijednosti ispod.',
@@ -673,14 +686,39 @@ export const hrTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Zalijepi iz međuspremnika',
     pasteURL: 'Zalijepi URL',
     previewSizes: 'Veličine pregleda',
+    processingAndSavingFile: 'Obrada i spremanje datoteke {{filename}}…',
     renameFile: 'Preimenujte datoteku',
     replaceFile: 'Zamijenite datoteku',
+    resumingFile: 'Nastavljanje {{filename}}',
+    savingInBackground: 'Prijenos će završiti u pozadini i dokument će tada biti spremljen.',
     selectCollectionToBrowse: 'Odaberite kolekciju za pregled',
     selectFile: 'Odaberite datoteku',
     setCropArea: 'Postavi područje usjeva',
     setFocalPoint: 'Postavi fokusnu točku',
     sizes: 'Veličine',
     sizesFor: 'Veličine za {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Nijedan konfigurirani transformator ne primjenjuje ovaj ključ pri prijenosu. {{owners}} izrađuje {{mimeType}} varijante zbirke "{{collection}}" na zahtjev, a izvorna se datoteka ne pohranjuje.',
+    transformKeyNeedsStoredOriginal_other:
+      'Nijedan konfigurirani transformator ne primjenjuje ovaj ključ pri prijenosu. {{owners}} izrađuju {{mimeType}} varijante zbirke "{{collection}}" na zahtjev, a izvorna se datoteka ne pohranjuje.',
+    transformKeyNotAppliedAtRequest_one:
+      'Nijedan konfigurirani transformator ne primjenjuje ovaj ključ pri prijenosu. {{owners}} izrađuje {{mimeType}} varijante zbirke "{{collection}}" na zahtjev, ali ne primjenjuje ovaj ključ u trenutku zahtjeva.',
+    transformKeyNotAppliedAtRequest_other:
+      'Nijedan konfigurirani transformator ne primjenjuje ovaj ključ pri prijenosu. {{owners}} izrađuju {{mimeType}} varijante zbirke "{{collection}}" na zahtjev, ali ne primjenjuju ovaj ključ u trenutku zahtjeva.',
+    transformKeySkippedByCompleteStage:
+      'Transformator "{{completedTransformer}}" vratio je complete, pa transformator "{{skippedTransformer}}", koji primjenjuje ovaj ključ, nije pokrenut.',
+    uploadFileMismatch: 'Odabrana datoteka ne odgovara prekinutom prijenosu.',
+    uploadingFile: 'Prijenos datoteke {{filename}}',
+    uploadingFileProgress: 'Prijenos datoteke {{filename}}: {{percent}} %',
+    uploadInProgressLeaveWarning: 'Prijenos je još u tijeku. Ako sada odete, bit će prekinut.',
+    uploadInterrupted: 'Prijenos datoteke {{filename}} je prekinut.',
+    uploadInterruptedWillSave:
+      'Prijenos datoteke {{filename}} je prekinut. Dokument će biti spremljen kada završi.',
+    uploadReadyToFinishSaving:
+      'Datoteka {{filename}} je prenesena. Otvorite obrazac da dovršite spremanje.',
+    uploadSavedInBackground: 'Prijenos je završen i dokument je spremljen.',
+    uploadStorageRejectedSegments:
+      'Pohrana nije prihvatila nijedan dio prijenosa. Provjerite CORS pravila bucketa.',
     width: 'Širina',
   },
   validation: {
@@ -714,6 +752,10 @@ export const hrTranslations: DefaultTranslationsObject = {
     type: 'Tip',
     aboutToPublishSelection: 'Upravo ćete objaviti sve {{label}} u izboru. Jeste li sigurni?',
     aboutToRestore: 'Vratit ćete {{label}} dokument u stanje u kojem je bio {{versionDate}}',
+    aboutToRestoreAsDraft:
+      'Vratite sadržaj od {{versionDate}} kao skicu. Objavljeni sadržaj ostat će nepromijenjen dok ga ne objavite iz uređivača.',
+    aboutToRestoreAsDraftAllLocales:
+      'Vratite sadržaj od {{versionDate}} kao skicu za sve jezike. Objavljeni sadržaj ostat će nepromijenjen dok ga ne objavite iz uređivača.',
     aboutToRestoreGlobal: 'Vratit ćete globalni {{label}} u stanje u kojem je bio {{versionDate}}.',
     aboutToRevertToPublished:
       'Vratit ćete promjene u dokumentu u objavljeno stanje. Jeste li sigurni? ',
@@ -744,6 +786,8 @@ export const hrTranslations: DefaultTranslationsObject = {
     draft: 'Nacrt',
     draftHasPublishedVersion: 'Nacrt (ima objavljenu verziju)',
     draftSavedSuccessfully: 'Nacrt uspješno spremljen.',
+    duplicateScheduledEvent:
+      'Ovaj je događaj već zakazan za ovo vrijeme. Odaberite drugo vrijeme ili izbrišite postojeći događaj.',
     endDeletedText: 'Kraj izbrisanog teksta',
     lastSavedAgo: 'Spremljeno prije {{distance}}',
     modifiedOnly: 'Samo modificirano',
@@ -772,6 +816,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Vrati na objavljeno',
     revertUnsuccessful: 'Povratak neuspješan. Nije pronađena prethodno objavljena verzija.',
     saveDraft: 'Sačuvaj nacrt',
+    scheduleAs: 'Zakaži kao',
     scheduledSuccessfully: 'Uspješno zakazano.',
     schedulePublish: 'Raspored objavljivanja',
     selectLocales: 'Odaberite jezike',

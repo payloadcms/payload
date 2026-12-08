@@ -28,6 +28,7 @@ interface HtmlDiffConfig {
     deleteBlock: string
     deleteInline: string
   }
+  deletedLabel?: string
   deletionBoundaryHTML?: { end: string; start: string }
   greedyBoundary: number
   greedyMatch: boolean
@@ -45,6 +46,8 @@ export interface HtmlDiffOptions {
     deleteBlock?: string
     deleteInline?: string
   }>
+  /** Escaped, translated label read before deleted content. */
+  deletedLabel?: string
   /** Spoken boundaries supplied as escaped, visually hidden HTML. Enables word-level diffing. */
   deletionBoundaryHTML?: { end: string; start: string }
   /**
@@ -99,6 +102,7 @@ export class HtmlDiff {
         deleteBlock: 'html-diff-delete-block-wrapper',
         deleteInline: 'html-diff-delete-inline-wrapper',
       },
+      deletedLabel,
       deletionBoundaryHTML,
       greedyBoundary = 1000,
       greedyMatch = true,
@@ -115,6 +119,7 @@ export class HtmlDiff {
         deleteInline: 'html-diff-delete-inline-wrapper',
         ...classNames,
       },
+      deletedLabel,
       deletionBoundaryHTML,
       greedyBoundary,
       greedyMatch,
@@ -223,7 +228,7 @@ export class HtmlDiff {
       return `<div class="${this.config.classNames.createBlock}">${token}</div>`
     }
     if (type === 'delete') {
-      return `<div class="${this.config.classNames.deleteBlock}">${token}</div>`
+      return `<div class="${this.config.classNames.deleteBlock}">${this.getDeletionCue()}${token}</div>`
     }
     return ''
   }
@@ -289,7 +294,7 @@ export class HtmlDiff {
       return `<span class="${this.config.classNames.createInline}">${token}</span>`
     }
     if (type === 'delete') {
-      return `<span class="${this.config.classNames.deleteInline}">${token}</span>`
+      return `<span class="${this.config.classNames.deleteInline}">${this.getDeletionCue()}${token}</span>`
     }
     return ''
   }
@@ -320,9 +325,18 @@ export class HtmlDiff {
     if (type === 'delete') {
       const boundaries = this.config.deletionBoundaryHTML
 
-      return `<span data-match-type="delete">${boundaries?.start ?? ''}${text}${boundaries?.end ?? ''}</span>`
+      if (boundaries) {
+        return `<span data-match-type="delete">${boundaries.start}${text}${boundaries.end}</span>`
+      }
+      return `<del data-match-type="delete">${this.getDeletionCue()}${text}</del>`
     }
     return ''
+  }
+
+  private getDeletionCue(): string {
+    return this.config.deletedLabel
+      ? `<span class="sr-only">${this.config.deletedLabel}: </span>`
+      : ''
   }
 
   /**

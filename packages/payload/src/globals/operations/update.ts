@@ -41,14 +41,15 @@ import { resolveSelect } from '../../utilities/resolveSelect.js'
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
 import {
   buildAllLocalesPublicationHookDoc,
+  canApplyAllLocalesStatusChange,
   getAllLocalesPublicationStatus,
-  hasAuthorizedAllLocalesPublicationStatus,
   normalizeAllLocalesPublicationStatus,
   reconcileAllLocalesPublicationStatus,
   validateAllLocalesPublicationFlags,
 } from '../../versions/allLocalesPublicationStatus.js'
 import { buildLocalizedPublishData } from '../../versions/buildSingleLocalePublishData.js'
 import { getLatestGlobalVersion } from '../../versions/getLatestGlobalVersion.js'
+import { resolveLocalizedStatus } from '../../versions/resolveLocalizedStatus.js'
 import { saveVersion } from '../../versions/saveVersion.js'
 import { validateGlobalLocalWithLocaleKeyedData } from './local/validate.js'
 type Args<TSlug extends GlobalSlug> = {
@@ -220,14 +221,18 @@ export const updateOperation = async <
       req,
       where: query,
     })
-    const { global, globalExists } = globalVersionResult || {}
+    const { global, globalExists, hasGlobalAccess, hasLatestVersionAccess, latestVersionExists } =
+      globalVersionResult
 
-    if (
-      hasWhereAccessResult(accessResults) &&
-      globalExists &&
-      (!global || Object.keys(global).length === 0)
-    ) {
-      throw new Forbidden(req.t)
+    if (hasWhereAccessResult(accessResults)) {
+      if (latestVersionExists && !hasLatestVersionAccess) {
+        throw new Forbidden(req.t)
+      }
+
+      // Require main-global access when overwriting it or creating a draft without a prior version.
+      if (globalExists && !hasGlobalAccess && (!isSavingDraft || !latestVersionExists)) {
+        throw new Forbidden(req.t)
+      }
     }
 
     let globalJSON: JsonObject = {}
@@ -283,6 +288,7 @@ export const updateOperation = async <
       data,
       doc: originalDoc,
       docForHooks: publicationFieldPolicyDoc,
+      draft: isSavingDraft,
       global: globalConfig,
       onFieldAccess: ({ accessResult, path }) => {
         if (path === '_status') {
@@ -313,6 +319,7 @@ export const updateOperation = async <
           (await hook({
             context: req.context,
             data,
+            draft: isSavingDraft,
             global: globalConfig,
             operation: 'update',
             originalDoc: publicationHookDoc,
@@ -332,6 +339,7 @@ export const updateOperation = async <
           (await hook({
             context: req.context,
             data,
+            draft: isSavingDraft,
             global: globalConfig,
             operation: 'update',
             originalDoc: publicationHookDoc,
@@ -353,6 +361,7 @@ export const updateOperation = async <
       data,
       doc: publicationHookDoc,
       docWithLocales: globalJSON,
+      draft: isSavingDraft,
       fieldsToValidate: submittedTopLevelFieldNames,
       global: globalConfig,
       operation: 'update',
@@ -369,45 +378,46 @@ export const updateOperation = async <
       },
     })
 
-    const hasAuthorizedPublicationStatus = hasAuthorizedAllLocalesPublicationStatus({
-      data: publicationData,
-      fieldAccessDenied: !statusFieldAccess,
-      fieldValue: statusFieldValue,
-      status: allLocalesPublicationStatus,
+    const shouldApplyAllLocalesStatusChange = canApplyAllLocalesStatusChange({
+      canUpdateStatus: statusFieldAccess,
+      requestedStatus: allLocalesPublicationStatus,
+      statusAfterDocumentHooks: publicationData._status,
+      statusAfterFieldHooks: statusFieldValue,
     })
+    const shouldUnpublishAllLocales =
+      unpublishAllLocales &&
+      (!hasLocalizeStatusEnabled(globalConfig) || shouldApplyAllLocalesStatusChange)
 
     if (
       allLocalesPublicationStatus &&
-      !hasAuthorizedPublicationStatus &&
+      !shouldApplyAllLocalesStatusChange &&
       typeof statusFieldValue === 'undefined' &&
       typeof globalJSON._status === 'object' &&
       globalJSON._status !== null
     ) {
+      // Keep the current locale statuses when the all-locale change cannot be applied.
       result._status = { ...globalJSON._status }
     }
 
-    if (
-      config?.localization &&
-      hasLocalizeStatusEnabled(globalConfig) &&
-      typeof result._status === 'string'
-    ) {
-      const statusStr = result._status
+    const localization =
+      config?.localization && hasLocalizeStatusEnabled(globalConfig)
+        ? config.localization
+        : undefined
 
-      if (
-        hasAuthorizedPublicationStatus &&
-        typeof globalJSON._status === 'object' &&
-        globalJSON._status !== null
-      ) {
-        result._status = { ...globalJSON._status }
-      } else {
-        result._status = {}
-      }
-
-      if (!hasAuthorizedPublicationStatus) {
-        for (const localeCode of config.localization.localeCodes) {
-          ;(result._status as Record<string, unknown>)[localeCode] = statusStr
-        }
-      }
+    if (localization && config) {
+      result._status = await resolveLocalizedStatus({
+        configBlockReferences: config.blocks,
+        existingDoc: globalJSON,
+        fields: globalConfig.fields,
+        isSavingDraft,
+        locale: locale!,
+        localization,
+        req,
+        result,
+        shouldApplyAllLocalesStatusChange,
+        statusFieldAccess,
+        unpublishAllLocales,
+      })
     }
 
     // /////////////////////////////////////
@@ -418,33 +428,8 @@ export const updateOperation = async <
 
     if (config && config.localization && globalConfig.versions) {
       if (hasLocalizeStatusEnabled(globalConfig)) {
-        if (hasAuthorizedPublicationStatus) {
-          let accessibleLocaleCodes = config.localization.localeCodes
-
-          if (config.localization.filterAvailableLocales) {
-            const filteredLocales = await config.localization.filterAvailableLocales({
-              locales: config.localization.locales,
-              req,
-            })
-            accessibleLocaleCodes = filteredLocales.map((locale) =>
-              typeof locale === 'string' ? locale : locale.code,
-            )
-          }
-
-          if (typeof result._status !== 'object' || result._status === null) {
-            result._status = {}
-          }
-
-          for (const localeCode of accessibleLocaleCodes) {
-            result._status[localeCode] = unpublishAllLocales ? 'draft' : 'published'
-          }
-        } else if (
-          !isSavingDraft &&
-          result._status &&
-          typeof result._status === 'object' &&
-          !Array.isArray(result._status) &&
-          (result._status as Record<string, unknown>)[locale!] === 'published'
-        ) {
+        if (!shouldApplyAllLocalesStatusChange && !isSavingDraft && locale !== 'all') {
+          // Fetch every locale so publishing one does not overwrite the others.
           const currentGlobal = await payload.db.findGlobal({
             slug: globalConfig.slug,
             locale: 'all',
@@ -468,7 +453,7 @@ export const updateOperation = async <
       hasDraftsEnabled(globalConfig) &&
       publishAllLocales &&
       !unpublishAllLocales &&
-      (!hasLocalizeStatusEnabled(globalConfig) || hasAuthorizedPublicationStatus)
+      (!hasLocalizeStatusEnabled(globalConfig) || shouldApplyAllLocalesStatusChange)
     ) {
       const validationResult = await validateGlobalLocalWithLocaleKeyedData({
         operation: 'update',
@@ -569,7 +554,7 @@ export const updateOperation = async <
         payload,
         req,
         select,
-        unpublish: unpublishAllLocales,
+        unpublish: shouldUnpublishAllLocales,
       })
 
       resultWithLocales = {
@@ -637,6 +622,7 @@ export const updateOperation = async <
       context: req.context,
       data,
       doc: result,
+      draft: isSavingDraft,
       global: globalConfig,
       operation: 'update',
       previousDoc: originalDoc,
@@ -654,6 +640,7 @@ export const updateOperation = async <
             context: req.context,
             data,
             doc: result,
+            draft: isSavingDraft,
             global: globalConfig,
             operation: 'update',
             overrideAccess,

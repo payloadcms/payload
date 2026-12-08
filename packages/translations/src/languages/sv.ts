@@ -284,6 +284,7 @@ export const svTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Du håller på att flytta {{count}} {{label}} till papperskorgen',
     accepts: 'Accepterar',
     access: 'Åtkomst',
+    accessibilitySettings: 'Tillgänglighetsinställningar',
     addBelow: 'Lägg till nedanför',
     addFilter: 'Lägg till filter',
     adminTheme: 'Adminutseende',
@@ -524,6 +525,7 @@ export const svTranslations: DefaultTranslationsObject = {
     selectValue: 'Välj ett värde',
     settings: 'Inställningar',
     showAllLabel: 'Visa alla {{label}}',
+    showHelpTooltips: 'Visa vägledningstips',
     shownInTable: 'Visas i tabell',
     showSidebar: 'Visa sidofält',
     skipToContent: 'Hoppa till innehåll',
@@ -582,6 +584,7 @@ export const svTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
+    folderLocation: 'Mappens plats',
     goTo: 'Gå till "{{name}}"',
     itemsMovedTo: '{{title}} flyttades till {{destination}}',
     itemsMovedToRoot: '{{title}} flyttad till rot',
@@ -642,12 +645,20 @@ export const svTranslations: DefaultTranslationsObject = {
     addFile: 'Lägg till fil',
     addFiles: 'Lägg till filer',
     bulkUpload: 'Massuppladdning',
+    bulkUploadFailed: 'Det gick inte att ladda upp {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Laddade upp {{count}} av {{total}} {{label}}. Åtgärda resten och spara igen.',
+    bulkUploadPosition: '{{current}} av {{total}}',
+    bulkUploadSucceeded: 'Laddade upp {{count}} {{label}}.',
+    cancelUpload: 'Avbryt uppladdning',
     copyLinkToFile: 'Kopiera länk till fil',
     copyURL: 'Kopiera URL',
     crop: 'Beskär',
     cropBottom: 'Nedre beskärningshandtag',
     cropBottomLeft: 'Nedre vänstra beskärningshandtag',
     cropBottomRight: 'Nedre högra beskärningshandtag',
+    cropLargerThanImage:
+      'Beskärningsområdet är större än bilden. Beskärningsområdet är {{cropWidth}} × {{cropHeight}} pixlar och bilden är {{imageWidth}} × {{imageHeight}} pixlar.',
     cropLeft: 'Vänstra beskärningshandtag',
     cropRight: 'Högra beskärningshandtag',
     cropToolDescription:
@@ -659,10 +670,12 @@ export const svTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Dra och släpp en fil',
     dragAndDropHere: 'eller dra och släpp en fil här',
     editImage: 'Redigera bild',
+    file: 'Fil',
     fileName: 'Filnamn',
     fileSize: 'Filstorlek',
     filesToUpload: 'Filer att ladda upp',
     fileToUpload: 'Fil att ladda upp',
+    finishSaving: 'Slutför sparande',
     focalPoint: 'Fokuspunkt',
     focalPointDescription:
       'Dra fokuspunkten direkt på förhandsgranskningen eller justera värdena nedan.',
@@ -675,14 +688,40 @@ export const svTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Klistra in från urklipp',
     pasteURL: 'Klistra in URL',
     previewSizes: 'Förhandsgranska storlekar',
+    processingAndSavingFile: 'Bearbetar och sparar {{filename}}…',
     renameFile: 'Byt namn på fil',
     replaceFile: 'Ersätt fil',
+    resumingFile: 'Återupptar {{filename}}',
+    savingInBackground: 'Uppladdningen slutförs i bakgrunden och dokumentet sparas då.',
     selectCollectionToBrowse: 'Välj en samling att bläddra i',
     selectFile: 'Välj en fil',
     setCropArea: 'Ange beskärning',
     setFocalPoint: 'Ställ in fokuspunkt',
     sizes: 'Storlekar',
     sizesFor: 'Storlekar för {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ingen konfigurerad transformator tillämpar den här nyckeln vid uppladdning. {{owners}} skapar {{mimeType}}-varianterna av "{{collection}}" vid begäran, och originalfilen lagras inte.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ingen konfigurerad transformator tillämpar den här nyckeln vid uppladdning. {{owners}} skapar {{mimeType}}-varianterna av "{{collection}}" vid begäran, och originalfilen lagras inte.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ingen konfigurerad transformator tillämpar den här nyckeln vid uppladdning. {{owners}} skapar {{mimeType}}-varianterna av "{{collection}}" vid begäran, men tillämpar inte den här nyckeln vid tidpunkten för begäran.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ingen konfigurerad transformator tillämpar den här nyckeln vid uppladdning. {{owners}} skapar {{mimeType}}-varianterna av "{{collection}}" vid begäran, men tillämpar inte den här nyckeln vid tidpunkten för begäran.',
+    transformKeySkippedByCompleteStage:
+      'Transformatorn "{{completedTransformer}}" returnerade complete, så transformatorn "{{skippedTransformer}}", som tillämpar den här nyckeln, kördes inte.',
+    uploadFileMismatch: 'Den valda filen matchar inte den avbrutna uppladdningen.',
+    uploadingFile: 'Laddar upp {{filename}}',
+    uploadingFileProgress: 'Laddar upp {{filename}}: {{percent}} %',
+    uploadInProgressLeaveWarning:
+      'En uppladdning pågår fortfarande. Om du lämnar sidan nu avbryts den.',
+    uploadInterrupted: 'Uppladdningen av {{filename}} avbröts.',
+    uploadInterruptedWillSave:
+      'Uppladdningen av {{filename}} avbröts. Dokumentet sparas när den är klar.',
+    uploadReadyToFinishSaving:
+      '{{filename}} har laddats upp. Öppna formuläret för att slutföra sparandet.',
+    uploadSavedInBackground: 'Uppladdningen är klar och dokumentet har sparats.',
+    uploadStorageRejectedSegments:
+      'Lagringen tog inte emot några delar av uppladdningen. Kontrollera bucketens CORS-policy.',
     width: 'Bredd',
   },
   validation: {
@@ -717,6 +756,10 @@ export const svTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'Du kommer publicera alla {{label}} i urvalet. Är du säker?',
     aboutToRestore:
       'Du kommer återställa detta {{label}} dokumentet till det tillståndet som det var den {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Återställ innehållet från {{versionDate}} som ett utkast. Publicerat innehåll förblir oförändrat tills du publicerar från redigeraren.',
+    aboutToRestoreAsDraftAllLocales:
+      'Återställ innehållet från {{versionDate}} som ett utkast för alla språk. Publicerat innehåll förblir oförändrat tills du publicerar från redigeraren.',
     aboutToRestoreGlobal:
       'Du kommer återställa det globala {{label}} till det tillståndet som det var den {{versionDate}}.',
     aboutToRevertToPublished:
@@ -747,6 +790,8 @@ export const svTranslations: DefaultTranslationsObject = {
     draft: 'Utkast',
     draftHasPublishedVersion: 'Utkast (har publicerad version)',
     draftSavedSuccessfully: 'Utkastet sparades',
+    duplicateScheduledEvent:
+      'Den här händelsen är redan schemalagd för den här tiden. Välj en annan tid eller ta bort den befintliga händelsen.',
     endDeletedText: 'Slut på borttagen text',
     lastSavedAgo: 'Sparad för {{distance}} sedan',
     modifiedOnly: 'Endast ändringar',
@@ -774,6 +819,7 @@ export const svTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Återställ publicerad',
     revertUnsuccessful: 'Återställning misslyckades. Ingen tidigare publicerad version hittades.',
     saveDraft: 'Spara utkast',
+    scheduleAs: 'Schemalägg som',
     scheduledSuccessfully: 'Schemalagt',
     schedulePublish: 'Schemalägg publicering',
     selectLocales: 'Välj språk att visa',

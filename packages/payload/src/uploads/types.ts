@@ -3,6 +3,8 @@ import type { PayloadComponent } from '../config/types.js'
 import type { UploadCollectionSlug } from '../index.js'
 import type { PayloadRequest } from '../types/index.js'
 import type { StagedObject } from './fileVersioning/fileOperationManager.js'
+import type { StoredFileRole } from './fileVersioning/types.js'
+import type { SegmentedUploadCapability, UploadSessionTransferConfig } from './sessions/types.js'
 
 export type OriginalFileData = {
   _objectKey?: string
@@ -17,6 +19,8 @@ export type OriginalFileData = {
 
 export type FileSize = {
   _objectKey?: string
+  /** `false` when the size has no stored file, because it is built when it is requested. */
+  _stored?: false | null
   filename: null | string
   filesize: null | number
   height: null | number
@@ -32,6 +36,8 @@ export type FileSizes = {
 
 export type FileData = {
   _objectKey?: string
+  /** `false` when no default file is stored, because it is built when it is requested. */
+  _stored?: false | null
   filename: string
   filesize: number
   focalX?: number
@@ -107,6 +113,28 @@ type ImageSizeOptions = keyof RegisteredImageSizeOptions extends never
   : RegisteredImageSizeOptions[keyof RegisteredImageSizeOptions]
 
 export type ImageSize = ImageSizeBase & ImageSizeOptions
+
+/** A variant that a transformer registers with `registerUploadVariants`. */
+export type UploadVariantRegistration = {
+  /**
+   * The saved `_transforms` keys that this variant is built from, for example `['focalPoint']`.
+   * Without it, the variant is made again each time the file is rebuilt.
+   *
+   * With it, the variant depends only on these keys:
+   * - A change to one of them rebuilds the file, also for `focalPoint` or a custom key, which do
+   *   not change the main file.
+   * - When an update with no new file rebuilds the file and none of these keys changed, the
+   *   stored variant is kept, and its hook is not called. A change to a key that a later stage
+   *   claims when it runs on the variant makes the variant again.
+   *
+   * This is not a claim: another transformer can use or claim the same key, and a key that
+   * changes the file still needs a stage that applies it.
+   *
+   * @experimental This option can change in a minor release while transformers move onto the
+   * planned variants hook.
+   */
+  usesTransformKeys?: string[]
+} & ImageSize
 
 export type GetAdminThumbnail = (args: { doc: Record<string, unknown> }) => false | null | string
 
@@ -294,6 +322,11 @@ export type UploadConfig = {
       params: {
         collection: string
         filename: string
+        /**
+         * True when the request asks for the original with `?original=true`. The original and
+         * the main file can share a filename, so the filename alone does not say which to serve.
+         */
+        isOriginal?: boolean
         /** @default 'read' */
         operation?: FileHandlerOperation
         prefix?: string
@@ -352,6 +385,11 @@ export type UploadConfig = {
    */
   staticDir?: string
   /**
+   * Per-collection transfer preferences for segmented browser uploads.
+   * @experimental
+   */
+  transfer?: UploadSessionTransferConfig
+  /**
    * Adapter-provided upload instructions.
    * @internal
    */
@@ -394,6 +432,22 @@ export type UploadInstructions = {
     }
 )
 
+/**
+ * Bytes the browser has sent for one upload request: to Payload for regular uploads, or to the
+ * storage provider for client uploads. Server-side processing is not included.
+ * @experimental
+ */
+export type UploadTransferProgress = {
+  loadedBytes: number
+  totalBytes: number
+}
+
+/**
+ * Reports browser upload progress. Called with cumulative, never decreasing byte counts.
+ * @experimental
+ */
+export type OnUploadProgress = (progress: UploadTransferProgress) => void
+
 export type GenerateUploadInstructions = (
   args: { overrideAccess?: boolean; req: PayloadRequest } & UploadInstructionsRequest,
 ) => Promise<UploadInstructions> | UploadInstructions
@@ -401,8 +455,17 @@ export type GenerateUploadInstructions = (
 export type UploadInstructionsCapability = {
   /** Generates upload instructions. The generator or supporting endpoint must check access. */
   generate: GenerateUploadInstructions
-  /** Require a signed server-issued reference before invoking upload handlers. @internal */
+  /**
+   * Require a receipt signed by `resolveSignedURLKey` before invoking upload handlers. Client
+   * uploads keep an `original` and file history only when a receipt is verified.
+   * @see https://payloadcms.com/docs/upload/storage-adapters#custom-upload-receipts
+   */
   requiresUploadReceipt?: boolean
+  /**
+   * Native multipart or resumable transfer used by durable upload sessions.
+   * @experimental
+   */
+  segmented?: SegmentedUploadCapability
   /**
    * Whether the Admin panel should use these instructions before saving a document.
    * This can still be useful when upload chunks pass through Payload.
@@ -414,11 +477,44 @@ export type checkFileRestrictionsParams = {
   checkFileContents?: boolean
   collection: CollectionConfig
   file: File
+  /**
+   * The result of an ISO base media box check that the caller ran over byte ranges, for a client
+   * upload whose `file.data` holds only its first bytes. Set, it replaces the check of `file.data`.
+   */
+  hasValidISOBaseMediaBoxes?: boolean
   req: PayloadRequest
+}
+
+/**
+ * A transformer that registered variants on a collection with `registerUploadVariants`.
+ *
+ * @experimental This shape can change in a minor release while transformers move onto the
+ * planned variants hook.
+ */
+export type VariantsOwner = {
+  /** The MIME patterns it makes variants for: its transformer's `mimeTypes`. */
+  mimeTypes: string[]
+  /** The transformer's `slug`. */
+  slug: string
+  /** The names of the variants it makes. */
+  variantNames: string[]
+  /**
+   * The `usesTransformKeys` of each variant that declares them, by variant name. A variant that
+   * is not listed declares none.
+   */
+  variantTransformKeys?: Record<string, string[]>
 }
 
 export type SanitizedUploadConfig = {
   staticDir: UploadConfig['staticDir']
+  /**
+   * The transformers that registered `variants`, in the order they registered. Each variant name
+   * has at most one owner for a MIME type. Written at startup by `registerUploadVariants`.
+   *
+   * @experimental This shape can change in a minor release while transformers move onto the
+   * planned variants hook.
+   */
+  variantOwners?: VariantsOwner[]
   /**
    * The collection's image sizes, as written at startup by a registered transformer such as
    * `sharpTransformer({ collections: { <slug>: { variants } } })`. Names and admin options
@@ -450,7 +546,13 @@ export type File = {
   tempFilePath?: string
 }
 
-export type FileToSave =
+export type FileToSave = {
+  /**
+   * Which document field describes this file. Storage uses it to find the file's location,
+   * because the main file and the original can share a filename.
+   */
+  role?: StoredFileRole
+} & (
   | {
       /**
        * The buffer of the file.
@@ -472,8 +574,9 @@ export type FileToSave =
        */
       sourcePath: string
     }
+)
 
-type Crop = {
+export type Crop = {
   height: number
   unit: '%' | 'px'
   width: number

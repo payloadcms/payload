@@ -25,6 +25,7 @@ const baseClass = 'view-version'
 
 export const DefaultVersionView: React.FC<DefaultVersionsViewProps> = ({
   canUpdate,
+  FileComparison,
   modifiedOnly: modifiedOnlyProp,
   RenderedDiff,
   selectedLocales: selectedLocalesFromProps,
@@ -35,7 +36,6 @@ export const DefaultVersionView: React.FC<DefaultVersionsViewProps> = ({
   versionToCreatedAtFormatted,
   VersionToCreatedAtLabel,
   versionToID,
-  versionToStatus,
 }) => {
   const { config, getEntityConfig } = useConfig()
   const locale = useLocale()
@@ -226,7 +226,6 @@ export const DefaultVersionView: React.FC<DefaultVersionsViewProps> = ({
                   globalConfig={globalConfig}
                   label={collectionConfig?.labels.singular || globalConfig?.label}
                   originalDocID={originalDocID}
-                  status={versionToStatus}
                   versionDateFormatted={versionToCreatedAtFormatted}
                   versionID={versionToID}
                 />
@@ -245,6 +244,7 @@ export const DefaultVersionView: React.FC<DefaultVersionsViewProps> = ({
       />
       <Gutter className={`${baseClass}__diff-wrap`}>
         <SelectedLocalesContext value={{ selectedLocales: locales.map((locale) => locale.name) }}>
+          {versionToCreatedAt && FileComparison}
           {versionToCreatedAt && RenderedDiff}
         </SelectedLocalesContext>
       </Gutter>

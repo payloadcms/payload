@@ -3,7 +3,7 @@ import type { LabelFunction, StaticLabel } from 'payload'
 import './index.css'
 
 import { getTranslation, type I18nClient } from '@payloadcms/translations'
-import React, { useId } from 'react'
+import React from 'react'
 
 import { FieldDiffLabel } from '../FieldDiffLabel/index.js'
 
@@ -31,18 +31,19 @@ export const FieldDiffContainer: React.FC<{
     To,
   } = args
 
-  const labelID = useId()
-  const hasLabel = label !== false && Boolean(label || locale)
+  const labelID = React.useId()
+  const labelText = label !== false ? getTranslation(label || '', i18n) : ''
+  const a11yID = locale || labelText ? labelID : undefined
 
   return (
     <div
-      aria-labelledby={hasLabel ? labelID : undefined}
+      aria-labelledby={a11yID}
       className={`${baseClass}-container${className ? ` ${className}` : ''} nested-level-${nestingLevel}`}
-      role={hasLabel ? 'group' : undefined}
+      role={a11yID ? 'group' : undefined}
     >
-      <FieldDiffLabel id={labelID}>
+      <FieldDiffLabel id={a11yID}>
         {locale && <span className={`${baseClass}__locale-label`}>{locale}</span>}
-        {label !== false && getTranslation(label || '', i18n)}
+        {labelText}
       </FieldDiffLabel>
       <div
         className={`${baseClass}-content`}

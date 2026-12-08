@@ -1,15 +1,39 @@
 import type { PayloadRequest } from 'payload'
 
+import { createFileSource } from 'payload/internal'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
-import type { SharpUploadTaskOptions } from './types.js'
+import type { SharpCollectionConfig } from './types.js'
 
 import { createTransformFile } from './transformFile.js'
 
 const makeReq = (): PayloadRequest => ({}) as PayloadRequest
 
 const toBuffer = async (file: File): Promise<Buffer> => Buffer.from(await file.arrayBuffer())
+
+const runMain = ({
+  doc = {},
+  file,
+  sharpConfig,
+}: {
+  doc?: Record<string, unknown>
+  file: File
+  sharpConfig: SharpCollectionConfig
+}) => {
+  const source = createFileSource({ file })
+
+  return createTransformFile({ collections: { media: sharpConfig }, sharpDependency: sharp })({
+    collectionSlug: 'media',
+    doc,
+    file,
+    options: undefined,
+    originalDoc: doc,
+    originalSource: source,
+    req: makeReq(),
+    source,
+  })
+}
 
 const makeImageBuffer = async ({
   background = { b: 0, g: 128, r: 255 },
@@ -23,40 +47,6 @@ const makeImageBuffer = async ({
   sharp({ create: { background, channels: 3, height, width } })
     .png()
     .toBuffer()
-
-/**
- * A two-colour image split along `splitAxis` (red/blue halves) — proves the
- * focal-point extract region in `transformSize` lands where the math says,
- * not just that the output dimensions are right.
- */
-const makeTwoColorImage = async ({
-  height,
-  splitAxis,
-  width,
-}: {
-  height: number
-  splitAxis: 'x' | 'y'
-  width: number
-}): Promise<Buffer> => {
-  const raw = Buffer.alloc(width * height * 3)
-
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const idx = (y * width + x) * 3
-      const isFirstHalf = splitAxis === 'x' ? x < width / 2 : y < height / 2
-
-      if (isFirstHalf) {
-        raw[idx] = 255 // red
-      } else {
-        raw[idx + 2] = 255 // blue
-      }
-    }
-  }
-
-  return sharp(raw, { raw: { channels: 3, height, width } })
-    .png()
-    .toBuffer()
-}
 
 const sampleRawPixel = ({
   data,
@@ -88,16 +78,8 @@ describe('createTransformFile', () => {
         .png()
         .toBuffer()
       const file = new File([framed], 'photo.png', { type: 'image/png' })
-      const transformFile = createTransformFile({ sharpDependency: sharp })
 
-      const result = await transformFile({
-        file,
-        options: {
-          collectionUpload: { trimOptions: {} },
-          kind: 'main',
-        } satisfies SharpUploadTaskOptions,
-        req: makeReq(),
-      })
+      const result = await runMain({ file, sharpConfig: { trimOptions: {} } })
 
       const metadata = await sharp(await toBuffer(result.file!)).metadata()
       expect(metadata.width).toBe(20)
@@ -113,21 +95,11 @@ describe('createTransformFile', () => {
       async ({ expectedSize, resizeOptions }) => {
         const buffer = await makeImageBuffer({ height: 100, width: 100 })
         const file = new File([buffer], 'photo.png', { type: 'image/png' })
-        const transformFile = createTransformFile({ sharpDependency: sharp })
 
-        const result = await transformFile({
+        const result = await runMain({
+          doc: { _transforms: { crop: { height: 40, width: 40, x: 25, y: 25 } } },
           file,
-          options: {
-            collectionUpload: { resizeOptions },
-            crop: {
-              cropData: { height: 40, unit: '%', width: 40, x: 25, y: 25 },
-              heightInPixels: 40,
-              originalDimensions: { height: 100, width: 100 },
-              widthInPixels: 40,
-            },
-            kind: 'main',
-          } satisfies SharpUploadTaskOptions,
-          req: makeReq(),
+          sharpConfig: { resizeOptions },
         })
 
         const metadata = await sharp(await toBuffer(result.file!)).metadata()
@@ -137,54 +109,42 @@ describe('createTransformFile', () => {
     )
   })
 
-  describe('size (transformSize)', () => {
-    // Each original forces one resize-priority branch, and a focal point at 80% pushes the
-    // 50px extract window against the clamped far edge, so a correct crop is entirely blue.
-    it.each([
-      {
-        focalPoint: { x: 80, y: 50 },
-        original: { height: 100, splitAxis: 'x' as const, width: 200 },
-        samples: [
-          { x: 10, y: 25 },
-          { x: 40, y: 25 },
-        ],
-      },
-      {
-        focalPoint: { x: 50, y: 80 },
-        original: { height: 200, splitAxis: 'y' as const, width: 100 },
-        samples: [
-          { x: 25, y: 10 },
-          { x: 25, y: 40 },
-        ],
-      },
-    ])(
-      'should extract the focal-point region along the $original.splitAxis axis',
-      async ({ focalPoint, original, samples }) => {
-        const buffer = await makeTwoColorImage(original)
-        const file = new File([buffer], 'photo.png', { type: 'image/png' })
-        const transformFile = createTransformFile({ sharpDependency: sharp })
+  describe('main crop', () => {
+    const cropMain = async ({
+      crop,
+      image,
+    }: {
+      crop?: { height: number; width: number; x: number; y: number }
+      image: Buffer
+    }) => {
+      const result = await runMain({
+        doc: crop ? { _transforms: { crop } } : {},
+        file: new File([image], 'photo.png', { type: 'image/png' }),
+        sharpConfig: {},
+      })
 
-        const result = await transformFile({
-          file,
-          options: {
-            collectionUpload: {},
-            focalPoint,
-            imageResizeConfig: { name: 'thumb', height: 50, width: 50 },
-            kind: 'size',
-            originalDimensions: { height: original.height, width: original.width },
-          } satisfies SharpUploadTaskOptions,
-          req: makeReq(),
-        })
+      return sharp(await toBuffer(result.file!))
+    }
 
-        const { data, info } = await sharp(await toBuffer(result.file!))
-          .raw()
-          .toBuffer({ resolveWithObject: true })
-        expect(info.width).toBe(50)
-        expect(info.height).toBe(50)
-        for (const { x, y } of samples) {
-          expect(sampleRawPixel({ data, info, x, y })).toEqual({ b: 255, g: 0, r: 0 })
-        }
-      },
-    )
+    it('should start the crop at the saved pixel, not 1px before it', async () => {
+      // Red columns 0-28, blue from column 29. The crop is read from `doc._transforms` in pixels,
+      // so it starts on the first blue column.
+      const blue = await makeImageBuffer({
+        background: { b: 255, g: 0, r: 0 },
+        height: 10,
+        width: 71,
+      })
+      const image = await sharp({
+        create: { background: { b: 0, g: 0, r: 255 }, channels: 3, height: 10, width: 100 },
+      })
+        .composite([{ input: blue, left: 29, top: 0 }])
+        .png()
+        .toBuffer()
+
+      const cropped = await cropMain({ crop: { height: 10, width: 10, x: 29, y: 0 }, image })
+
+      const raw = await cropped.raw().toBuffer({ resolveWithObject: true })
+      expect(sampleRawPixel({ ...raw, x: 0, y: 0 })).toEqual({ b: 255, g: 0, r: 0 })
+    })
   })
 })

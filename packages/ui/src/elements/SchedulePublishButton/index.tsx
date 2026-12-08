@@ -21,7 +21,6 @@ export const SchedulePublishButton: React.FC<{ disabled?: boolean }> = ({ disabl
     hasPublishPermission,
     hasScheduledPublish,
     setHasScheduledPublish,
-    unpublishedVersionCount,
   } = useDocumentInfo()
 
   const { getEntityConfig } = useConfig()
@@ -50,7 +49,6 @@ export const SchedulePublishButton: React.FC<{ disabled?: boolean }> = ({ disabl
   )
 
   const drawerSlug = `schedule-publish-${id}`
-  const hasNewerVersions = unpublishedVersionCount > 0
 
   if (!canSchedulePublish) {
     return null
@@ -66,8 +64,10 @@ export const SchedulePublishButton: React.FC<{ disabled?: boolean }> = ({ disabl
         style={{ position: 'relative' }}
       >
         <Button
+          aria-label={label}
           buttonStyle="ghost"
           disabled={disabled}
+          extraButtonProps={{ title: undefined }}
           icon={<ScheduleIcon active={hasScheduledPublish} />}
           id="schedule-publish-button"
           onClick={() => toggleModal(drawerSlug)}
@@ -78,7 +78,6 @@ export const SchedulePublishButton: React.FC<{ disabled?: boolean }> = ({ disabl
       </span>
       {isModalOpen(drawerSlug) && (
         <ScheduleDrawer
-          defaultType={!hasNewerVersions ? 'unpublish' : 'publish'}
           onUpcomingChange={setHasScheduledPublish}
           schedulePublishConfig={
             scheduledPublishEnabled &&

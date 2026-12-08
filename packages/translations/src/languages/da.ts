@@ -283,6 +283,7 @@ export const daTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Du er ved at flytte {{count}} {{label}} til skraldespanden',
     accepts: 'Accepterer',
     access: 'Adgang',
+    accessibilitySettings: 'Indstillinger for tilgængelighed',
     addBelow: 'Tilføj under',
     addFilter: 'Tilføj filter',
     adminTheme: 'Admin tema',
@@ -522,6 +523,7 @@ export const daTranslations: DefaultTranslationsObject = {
     selectValue: 'Vælg en værdi',
     settings: 'Indstillinger',
     showAllLabel: 'Vis alle {{label}}',
+    showHelpTooltips: 'Vis vejledningstips',
     shownInTable: 'Vises i tabel',
     showSidebar: 'Vis sidepanel',
     skipToContent: 'Spring til indhold',
@@ -580,6 +582,7 @@ export const daTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
+    folderLocation: 'Mappeplacering',
     goTo: 'Gå til "{{name}}"',
     itemsMovedTo: '{{title}} flyttet til {{destination}}',
     itemsMovedToRoot: '{{title}} flyttet til rod',
@@ -640,12 +643,20 @@ export const daTranslations: DefaultTranslationsObject = {
     addFile: 'Tilføj fil',
     addFiles: 'Tilføj Filer',
     bulkUpload: 'Masseupload',
+    bulkUploadFailed: 'Kunne ikke uploade {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Uploadede {{count}} af {{total}} {{label}}. Ret resten, og gem igen.',
+    bulkUploadPosition: '{{current}} af {{total}}',
+    bulkUploadSucceeded: 'Uploadede {{count}} {{label}}.',
+    cancelUpload: 'Annuller upload',
     copyLinkToFile: 'Kopier link til fil',
     copyURL: 'Kopier URL',
     crop: 'Beskær',
     cropBottom: 'Nederste beskæringshåndtag',
     cropBottomLeft: 'Nederste venstre beskæringshåndtag',
     cropBottomRight: 'Nederste højre beskæringshåndtag',
+    cropLargerThanImage:
+      'Beskæringsområdet er større end billedet. Beskæringsområdet er {{cropWidth}} × {{cropHeight}} pixels, og billedet er {{imageWidth}} × {{imageHeight}} pixels.',
     cropLeft: 'Venstre beskæringshåndtag',
     cropRight: 'Højre beskæringshåndtag',
     cropToolDescription:
@@ -657,10 +668,12 @@ export const daTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Træk og slip en fil',
     dragAndDropHere: 'Eller træk og slip en fil her',
     editImage: 'Rediger billede',
+    file: 'Fil',
     fileName: 'Filnavn',
     fileSize: 'Filstørrelse',
     filesToUpload: 'Filer til upload',
     fileToUpload: 'Fil til upload',
+    finishSaving: 'Afslut gemning',
     focalPoint: 'Fokuspunkt',
     focalPointDescription:
       'Træk fokuspunktet direkte på forhåndsvisningen eller juster værdierne nedenfor.',
@@ -673,14 +686,40 @@ export const daTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Indsæt fra udklipsholder',
     pasteURL: 'Indsæt URL',
     previewSizes: 'Forhåndsvisningsstørrelser',
+    processingAndSavingFile: 'Behandler og gemmer {{filename}}…',
     renameFile: 'Omdøb fil',
     replaceFile: 'Erstat fil',
+    resumingFile: 'Genoptager {{filename}}',
+    savingInBackground: 'Uploaden afsluttes i baggrunden, og dokumentet gemmes derefter.',
     selectCollectionToBrowse: 'Vælg en samling for at browse',
     selectFile: 'Vælg en fil',
     setCropArea: 'Indstil beskæringsområde',
     setFocalPoint: 'Indstil fokuspunkt',
     sizes: 'Størrelse',
     sizesFor: 'Størrelse for {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} opretter {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, og den originale fil gemmes ikke.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} opretter {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, og den originale fil gemmes ikke.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} opretter {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, men anvender ikke denne nøgle på tidspunktet for forespørgslen.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} opretter {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, men anvender ikke denne nøgle på tidspunktet for forespørgslen.',
+    transformKeySkippedByCompleteStage:
+      'Transformeren "{{completedTransformer}}" returnerede complete, så transformeren "{{skippedTransformer}}", som anvender denne nøgle, blev ikke kørt.',
+    uploadFileMismatch: 'Den valgte fil matcher ikke den afbrudte upload.',
+    uploadingFile: 'Uploader {{filename}}',
+    uploadingFileProgress: 'Uploader {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'En upload er stadig i gang. Hvis du forlader siden nu, afbrydes den.',
+    uploadInterrupted: 'Upload af {{filename}} blev afbrudt.',
+    uploadInterruptedWillSave:
+      'Upload af {{filename}} blev afbrudt. Dokumentet gemmes, når den er færdig.',
+    uploadReadyToFinishSaving:
+      '{{filename}} er uploadet. Åbn formularen for at afslutte gemningen.',
+    uploadSavedInBackground: 'Uploaden er færdig, og dokumentet blev gemt.',
+    uploadStorageRejectedSegments:
+      'Lageret accepterede ingen dele af uploaden. Tjek bucketens CORS-politik.',
     width: 'Bredde',
   },
   validation: {
@@ -716,6 +755,10 @@ export const daTranslations: DefaultTranslationsObject = {
       'Du er ved at offentliggøre alt {{label}} i denne sektion. Er du sikker?',
     aboutToRestore:
       'Du er ved at gendanne dette {{label}} dokument til den tilstand, det var i den {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Gendan indholdet fra {{versionDate}} som en kladde. Det udgivne indhold forbliver uændret, indtil du udgiver fra editoren.',
+    aboutToRestoreAsDraftAllLocales:
+      'Gendan indholdet fra {{versionDate}} som en kladde for alle sprog. Det udgivne indhold forbliver uændret, indtil du udgiver fra editoren.',
     aboutToRestoreGlobal:
       'Du er ved at gendanne den globale {{label}} til den tilstand, den var i den {{versionDate}}.',
     aboutToRevertToPublished:
@@ -746,6 +789,8 @@ export const daTranslations: DefaultTranslationsObject = {
     draft: 'Kladde',
     draftHasPublishedVersion: 'Udkast (har offentliggjort version)',
     draftSavedSuccessfully: 'Kladde gemt.',
+    duplicateScheduledEvent:
+      'Denne begivenhed er allerede planlagt til dette tidspunkt. Vælg et andet tidspunkt, eller slet den eksisterende begivenhed.',
     endDeletedText: 'Slut på slettet tekst',
     lastSavedAgo: 'Gemt for {{distance}} siden',
     modifiedOnly: 'Kun ændret',
@@ -773,6 +818,7 @@ export const daTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Tilbagerul til offentliggjort',
     revertUnsuccessful: 'Gendan mislykkedes. Ingen tidligere offentliggjort version fundet.',
     saveDraft: 'Gem kladde',
+    scheduleAs: 'Planlæg som',
     scheduledSuccessfully: 'Planlagt med succes.',
     schedulePublish: 'Planlæg offentliggørelse',
     selectLocales: 'Vælg lokaliteter, der skal vises',

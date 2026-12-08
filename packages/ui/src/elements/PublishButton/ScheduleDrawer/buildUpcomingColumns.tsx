@@ -36,14 +36,14 @@ export const buildUpcomingColumns = ({
         name: '',
         type: 'text',
       },
-      Heading: <span>{t('version:type')}</span>,
+      Heading: <span>{t('version:scheduleAs')}</span>,
       renderedCells: docs.map((doc) => {
         const type = doc.input?.type
 
         return (
           <Pill key={doc.id} pillStyle={type === 'publish' ? 'success' : 'warning'} size="small">
-            {type === 'publish' && t('version:publish')}
-            {type === 'unpublish' && t('version:unpublish')}
+            {type === 'publish' && t('version:published')}
+            {type === 'unpublish' && t('version:draft')}
           </Pill>
         )
       }),
@@ -121,6 +121,7 @@ export const buildUpcomingColumns = ({
     Heading: <span>{t('general:delete')}</span>,
     renderedCells: docs.map((doc) => (
       <Button
+        aria-label={t('general:delete')}
         buttonStyle="ghost"
         className="schedule-publish__delete"
         icon="x"

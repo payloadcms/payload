@@ -10,6 +10,7 @@ export { escapeDiffHTML, unescapeDiffHTML } from './escapeHtml.js'
 const baseClass = 'html-diff'
 
 export const getHTMLDiffComponents = ({
+  deletedLabel,
   deletionLabels,
   fromHTML,
   fromLabel,
@@ -18,6 +19,7 @@ export const getHTMLDiffComponents = ({
   tokenizeByCharacter,
   toLabel,
 }: {
+  deletedLabel?: string
   /** Spoken boundaries around each deleted word or phrase. */
   deletionLabels?: { end: string; start: string }
   fromHTML: string
@@ -35,6 +37,7 @@ export const getHTMLDiffComponents = ({
   To: React.ReactNode
 } => {
   const diffHTML = new HtmlDiff(fromHTML, toHTML, {
+    deletedLabel: deletedLabel ? unescapeDiffHTML(escapeDiffHTML(deletedLabel)) : undefined,
     deletionBoundaryHTML: deletionLabels
       ? {
           end: `<span class="sr-only">. ${unescapeDiffHTML(escapeDiffHTML(deletionLabels.end))}. </span>`,

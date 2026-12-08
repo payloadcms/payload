@@ -1,6 +1,6 @@
 {
   "name": "@payloadcms/tanstack-start",
-  "version": "4.0.0-beta.3",
+  "version": "4.0.0-beta.12",
   "description": "TanStack Start framework adapter for Payload",
   "homepage": "https://payloadcms.com",
   "license": "MIT",
@@ -39,6 +39,11 @@
       "types": "./src/exports/server.ts",
       "default": "./src/exports/server.ts"
     },
+    "./routes": {
+      "import": "./src/exports/routes.ts",
+      "types": "./src/exports/routes.ts",
+      "default": "./src/exports/routes.ts"
+    },
     "./shared": {
       "import": "./src/exports/shared.ts",
       "types": "./src/exports/shared.ts",
@@ -75,6 +80,11 @@
         "types": "./dist/exports/server.d.ts",
         "default": "./dist/exports/server.js"
       },
+      "./routes": {
+        "import": "./dist/exports/routes.js",
+        "types": "./dist/exports/routes.d.ts",
+        "default": "./dist/exports/routes.js"
+      },
       "./shared": {
         "import": "./dist/exports/shared.js",
         "types": "./dist/exports/shared.d.ts",
@@ -107,15 +117,16 @@
     "@payloadcms/translations": "workspace:*",
     "@payloadcms/ui": "workspace:*",
     "graphql-http": "1.22.4",
+    "graphql-playground-html": "1.6.30",
     "qs-esm": "^7.0.2"
   },
   "devDependencies": {
-    "@tanstack/react-router": "^1.170.44",
-    "@tanstack/react-start": "^1.169.1",
+    "@tanstack/react-router": "1.170.44",
+    "@tanstack/react-start": "1.169.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.0",
-    "@vitejs/plugin-rsc": "^0.5.21",
+    "@vitejs/plugin-rsc": "^0.5.38",
     "payload": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -125,11 +136,11 @@
     "@tanstack/react-router": "^1.170.44",
     "@tanstack/react-start": "^1.169.1",
     "@vitejs/plugin-react": "^6.0.0",
-    "@vitejs/plugin-rsc": "^0.5.21",
+    "@vitejs/plugin-rsc": "^0.5.38",
     "graphql": "^16.8.1",
     "payload": "workspace:*",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "vite": ">=8.0.0"
   },
   "peerDependenciesMeta": {
@@ -144,6 +155,6 @@
     }
   },
   "engines": {
-    "node": "^18.20.2 || >=20.9.0"
+    "node": "^24.22.3 || >=26.13.1"
   }
 }

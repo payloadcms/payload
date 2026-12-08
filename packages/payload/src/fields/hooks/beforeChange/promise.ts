@@ -37,6 +37,7 @@ type Args = {
   data: JsonObject
   doc: JsonObject
   docWithLocales: JsonObject
+  draft: boolean | undefined
   errors: ValidationFieldError[]
   field: Field | TabAsField
   fieldIndex: number
@@ -83,6 +84,7 @@ export const promise = async ({
   data,
   doc,
   docWithLocales,
+  draft,
   errors,
   field,
   fieldIndex,
@@ -158,6 +160,7 @@ export const promise = async ({
           collection,
           context,
           data,
+          draft,
           field,
           global,
           indexPath: indexPathSegments,
@@ -425,6 +428,7 @@ export const promise = async ({
               data,
               doc,
               docWithLocales,
+              draft,
               errors,
               fieldLabelPath:
                 field?.label === false
@@ -478,11 +482,22 @@ export const promise = async ({
 
           const blockTypeToMatch = (row as JsonObject).blockType || rowSiblingDoc.blockType
 
+          const fieldBlock = field.blocks.find((fieldBlock) =>
+            typeof fieldBlock === 'string'
+              ? fieldBlock === blockTypeToMatch
+              : fieldBlock.slug === blockTypeToMatch,
+          )
+
+          if (!fieldBlock) {
+            errors.push({
+              message: req.t('validation:invalidBlock', { block: blockTypeToMatch }),
+              path: `${path}.${rowIndex}.blockType`,
+            })
+            return
+          }
+
           const block: Block | undefined =
-            req.payload.blocks[blockTypeToMatch] ??
-            (field.blocks.find(
-              (curBlock) => typeof curBlock !== 'string' && curBlock.slug === blockTypeToMatch,
-            ) as Block | undefined)
+            typeof fieldBlock === 'string' ? req.payload.blocks[fieldBlock] : fieldBlock
 
           const blockLabelPath =
             field?.label === false
@@ -503,6 +518,7 @@ export const promise = async ({
                 data,
                 doc,
                 docWithLocales,
+                draft,
                 errors,
                 fieldLabelPath: blockLabelPath,
 
@@ -545,6 +561,7 @@ export const promise = async ({
         data,
         doc,
         docWithLocales,
+        draft,
         errors,
         fieldLabelPath:
           field.type === 'row' || field?.label === false
@@ -622,6 +639,7 @@ export const promise = async ({
         data,
         doc,
         docWithLocales,
+        draft,
         errors,
         fieldLabelPath:
           field?.label === false
@@ -686,6 +704,7 @@ export const promise = async ({
             context,
             data,
             docWithLocales,
+            draft,
             errors,
             field,
             fieldLabelPath:
@@ -756,6 +775,7 @@ export const promise = async ({
         data,
         doc,
         docWithLocales,
+        draft,
         errors,
         fieldLabelPath:
           field?.label === false
@@ -796,6 +816,7 @@ export const promise = async ({
         data,
         doc,
         docWithLocales,
+        draft,
         errors,
         fieldLabelPath:
           field?.label === false

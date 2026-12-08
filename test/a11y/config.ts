@@ -29,11 +29,7 @@ const FolderCollection = {
       required: true,
     },
   ],
-  folders: {
-    joinField: {
-      name: 'documentsAndFolders',
-    },
-  },
+  folders: true,
 } satisfies CollectionConfig
 
 const MediaAltCollection = {
@@ -58,6 +54,10 @@ export default buildConfigWithDefaults({
           BreadcrumbCurrentPage: {
             Component: '/components/BreadcrumbCurrentPage/index.js#BreadcrumbCurrentPage',
             path: '/breadcrumb-current-page',
+          },
+          CustomResponseForm: {
+            Component: '/components/CustomResponseForm/index.js#CustomResponseForm',
+            path: '/custom-response-form',
           },
           CustomIDModals: {
             Component: '/components/CustomIDModals/index.js#CustomIDModals',
@@ -106,6 +106,12 @@ export default buildConfigWithDefaults({
     globals: [
       // ...add more globals here
       MenuGlobal,
+      {
+        ...MenuGlobal,
+        slug: 'workflow-menu',
+        admin: { hidden: ({ user }) => !user?.email?.startsWith('workflow-') },
+        versions: false,
+      },
     ],
     indexSortableFields: true,
     localization: {

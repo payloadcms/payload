@@ -1,11 +1,4 @@
-import type {
-  FocalPoint,
-  ImageSize,
-  PayloadRequest,
-  ProbedImageSize,
-  UploadCollectionSlug,
-  UploadEdits,
-} from 'payload'
+import type { ImageSize, PayloadRequest, UploadCollectionSlug } from 'payload'
 import type { FitEnum, ResizeOptions, Sharp, Metadata as SharpMetadata, SharpOptions } from 'sharp'
 
 /**
@@ -161,27 +154,3 @@ export type SharpTransformerOptions = {
   /** @default 'sharp' */
   slug?: string
 }
-
-/**
- * `options` for the one-file-in/one-file-out `transformFile` primitive, computed
- * by `prepareLegacyUpload` for each task it hands to the injected `transform`
- * callback: the main file (optionally a crop), or one named legacy image size.
- */
-export type SharpUploadTaskOptions =
-  | {
-      collectionUpload: SharpCollectionConfig
-      crop?: {
-        cropData: NonNullable<UploadEdits['crop']>
-        heightInPixels: number
-        originalDimensions: ProbedImageSize
-        widthInPixels: number
-      }
-      kind: 'main'
-    }
-  | {
-      collectionUpload: SharpCollectionConfig
-      focalPoint?: FocalPoint
-      imageResizeConfig: ImageSize
-      kind: 'size'
-      originalDimensions: ProbedImageSize
-    }

@@ -39,6 +39,15 @@ export const PostsCollection: CollectionConfig = {
       },
     },
     {
+      name: 'showConditionalNote',
+      type: 'checkbox',
+    },
+    {
+      name: 'conditionalNote',
+      type: 'text',
+      admin: { condition: (_, siblingData) => Boolean(siblingData.showConditionalNote) },
+    },
+    {
       name: 'accessibilitySelect',
       type: 'select',
       defaultValue: 'one',
@@ -88,6 +97,12 @@ export const PostsCollection: CollectionConfig = {
           Field: '/components/NonSearchableSelect/index.js#NonSearchableSelect',
         },
       },
+    },
+    {
+      name: 'relatedPosts',
+      type: 'relationship',
+      hasMany: true,
+      relationTo: postsSlug,
     },
     {
       name: 'relatedPost',

@@ -1,91 +1,40 @@
-import type { Config, SanitizedUploadConfig } from 'payload'
+import type { Config, SanitizedUploadConfig, UploadVariantRegistration } from 'payload'
+
+import { registerUploadVariants } from 'payload'
 
 import type { SharpCollectionConfig } from './types.js'
 
-const RESERVED_IMAGE_SIZE_NAMES = [
-  'filename',
-  'mimeType',
-  'filesize',
-  'width',
-  'height',
-  'url',
-  'thumbnailURL',
-  'variants',
-  'focalX',
-  'focalY',
-]
+/**
+ * The saved keys that each Sharp size is built from. Sharp makes its sizes from the uncropped
+ * retained original and uses only the focal point, so a crop change keeps the stored sizes.
+ */
+const SHARP_SIZE_TRANSFORM_KEYS = ['focalPoint']
 
 /**
- * Validates `sharpTransformer({ collections })` against the config's real
- * collections, then writes a narrowed, Sharp-agnostic projection of
- * `variants`/`crop`/`focalPoint`/`hasImageAdjustments` back onto each
- * targeted collection's sanitized `upload` config, so core's own field
- * generation and Admin UI keep working without knowing about Sharp.
+ * Registers the `variants` of `sharpTransformer({ collections })` with `registerUploadVariants`,
+ * which checks each collection and size name. Each size declares the keys it uses (see
+ * `SHARP_SIZE_TRANSFORM_KEYS`). Then writes `crop`/`focalPoint`/
+ * `hasImageAdjustments` onto each targeted collection's sanitized `upload` config, so core's own
+ * field generation and Admin UI keep working without knowing about Sharp.
  */
 export function initSharpCollections({
   collections,
   config,
+  transformerSlug,
 }: {
   collections: Partial<Record<string, SharpCollectionConfig>>
   config: Config
+  transformerSlug: string
 }): Config {
-  const errors: string[] = []
-
-  for (const [slug, sharpConfig] of Object.entries(collections)) {
-    if (!sharpConfig) {
-      continue
-    }
-
-    const collection = config.collections?.find((candidate) => candidate.slug === slug)
-
-    if (!collection) {
-      errors.push(
-        `sharpTransformer collections."${slug}" does not match any configured collection slug.`,
-      )
-      continue
-    }
-
-    if (!collection.upload) {
-      errors.push(
-        `sharpTransformer collections."${slug}" targets a collection whose \`upload\` option is not set. Enable uploads on "${slug}" first.`,
-      )
-      continue
-    }
-
-    const seenSizeNames = new Set<string>()
-
-    for (const size of sharpConfig.variants ?? []) {
-      if (typeof size.name !== 'string' || size.name.trim().length === 0) {
-        errors.push(
-          `sharpTransformer collections."${slug}".variants has an entry missing a valid \`name\`.`,
-        )
-        continue
-      }
-
-      if (seenSizeNames.has(size.name)) {
-        errors.push(
-          `sharpTransformer collections."${slug}".variants has a duplicate size name: "${size.name}".`,
-        )
-      }
-      seenSizeNames.add(size.name)
-
-      if (RESERVED_IMAGE_SIZE_NAMES.includes(size.name)) {
-        errors.push(
-          `sharpTransformer collections."${slug}".variants uses reserved name "${size.name}", which collides with a built-in upload field. Choose a different name.`,
-        )
-      }
-    }
-  }
-
-  if (errors.length > 0) {
-    throw new Error(
-      `Invalid \`sharpTransformer({ collections })\` configuration:\n${errors.join('\n')}`,
-    )
-  }
+  const registeredConfig = registerUploadVariants({
+    collections: getVariantRegistrations({ collections }),
+    config,
+    transformerSlug,
+  })
 
   // Write onto copies, never the caller's config or collection objects: a rebuilt config (e.g. on
   // a dev reload) would otherwise see `upload.variants` on the collection and reject it as authored.
-  const sanitizedCollections = config.collections?.map((collection) => {
+  const sanitizedCollections = registeredConfig.collections?.map((collection) => {
     const sharpConfig = collections[collection.slug]
 
     if (!sharpConfig || !collection.upload) {
@@ -107,15 +56,28 @@ export function initSharpCollections({
         sharpConfig.constructorOptions ||
         sharpConfig.withMetadata,
       ),
-      variants: sharpConfig.variants?.map(({ name, admin, generateImageName }) => ({
-        name,
-        admin,
-        generateImageName,
-      })),
     }
 
     return { ...collection, upload }
   })
 
-  return { ...config, collections: sanitizedCollections }
+  return { ...registeredConfig, collections: sanitizedCollections }
+}
+
+function getVariantRegistrations({
+  collections,
+}: {
+  collections: Partial<Record<string, SharpCollectionConfig>>
+}): Partial<Record<string, { variants?: UploadVariantRegistration[] }>> {
+  return Object.fromEntries(
+    Object.entries(collections).map(([collectionSlug, sharpConfig]) => [
+      collectionSlug,
+      sharpConfig && {
+        variants: sharpConfig.variants?.map((variant) => ({
+          ...variant,
+          usesTransformKeys: [...SHARP_SIZE_TRANSFORM_KEYS],
+        })),
+      },
+    ]),
+  )
 }
