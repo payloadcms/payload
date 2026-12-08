@@ -1,6 +1,10 @@
 'use client'
 
+import type { ViewTypes } from 'payload'
+
 import React, { Fragment, useMemo } from 'react'
+
+import type { DeleteManyProps } from '../../../elements/DeleteMany/index.js'
 
 import { DeleteMany } from '../../../elements/DeleteMany/index.js'
 import { useDocumentDrawer } from '../../../elements/DocumentDrawer/index.js'
@@ -9,6 +13,7 @@ import { MoveMany } from '../../../elements/Hierarchy/MoveMany/index.js'
 import { ListSelection_v4, ListSelectionButton } from '../../../elements/ListSelection/index.js'
 import { PublishMany } from '../../../elements/PublishMany/index.js'
 import { UnpublishMany } from '../../../elements/UnpublishMany/index.js'
+import { useAuth } from '../../../providers/Auth/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentSelection } from '../../../providers/DocumentSelection/index.js'
 import { useHierarchy } from '../../../providers/Hierarchy/index.js'
@@ -25,6 +30,7 @@ export type DocumentListSelectionProps = {
   /** Icon to display in the move drawer */
   hierarchyIcon?: React.ReactNode
   hierarchySlug?: string
+  viewType?: ViewTypes
 }
 
 /**
@@ -50,11 +56,43 @@ const SingleHierarchyEdit: React.FC<{
   )
 }
 
+function DeleteSelectedDocuments({
+  afterDelete,
+  selections,
+  viewType,
+}: Pick<DeleteManyProps, 'afterDelete' | 'selections' | 'viewType'>) {
+  const { permissions } = useAuth()
+  const { config } = useConfig()
+  const collectionSlugs = Object.keys(selections)
+  const canDelete = collectionSlugs.every((slug) =>
+    Boolean(permissions?.collections?.[slug]?.delete),
+  )
+
+  if (!canDelete) {
+    return null
+  }
+
+  return (
+    <DeleteMany
+      afterDelete={afterDelete}
+      hasDeletePermission={canDelete}
+      hasTrashPermission={canDelete}
+      modalPrefix="hierarchy-list"
+      selections={selections}
+      trash={collectionSlugs.every((slug) =>
+        Boolean(config.collections.find((collection) => collection.slug === slug)?.trash),
+      )}
+      viewType={viewType}
+    />
+  )
+}
+
 export const DocumentListSelection: React.FC<DocumentListSelectionProps> = ({
   disableBulkDelete,
   disableBulkEdit,
   hierarchyIcon,
   hierarchySlug,
+  viewType,
 }) => {
   const { clearAll, getSelectionsForActions, getSelectionsWithMetadata, getTotalCount } =
     useDocumentSelection()
@@ -179,11 +217,11 @@ export const DocumentListSelection: React.FC<DocumentListSelectionProps> = ({
             </Fragment>
           ),
         !disableBulkDelete && (
-          <DeleteMany
+          <DeleteSelectedDocuments
             afterDelete={handleActionSuccess}
             key="bulk-delete"
-            modalPrefix="hierarchy-list"
             selections={groupedSelections}
+            viewType={viewType}
           />
         ),
         hierarchySlug && (

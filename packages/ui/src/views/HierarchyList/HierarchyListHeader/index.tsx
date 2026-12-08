@@ -56,6 +56,7 @@ export function HierarchyListHeader({
           hierarchyIcon={HierarchyIcon}
           hierarchySlug={collectionConfig.slug}
           key="document-list-selection"
+          viewType={viewType}
         />,
         <DefaultListViewTabs
           collectionConfig={collectionConfig}
