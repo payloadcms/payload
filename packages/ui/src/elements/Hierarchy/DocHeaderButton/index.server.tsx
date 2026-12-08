@@ -29,31 +29,23 @@ export const HierarchyButton: React.FC<HierarchyButtonServerProps> = ({
       : undefined
   const IconComponent = hierarchyConfig?.admin.components.Icon
 
-  const fallbackIcon = <FolderIcon size={16} />
-  let pickerIcon: React.ReactNode = fallbackIcon
-  let buttonIcon: React.ReactNode = fallbackIcon
-
-  if (IconComponent && IconComponent !== '@payloadcms/ui#FolderIcon') {
-    pickerIcon = RenderServerComponent({
-      Component: IconComponent,
-      importMap: payload.importMap,
-      key: `hierarchy-icon-${hierarchyCollectionSlug}`,
-    })
-    buttonIcon = RenderServerComponent({
-      clientProps: { size: 16 },
-      Component: IconComponent,
-      importMap: payload.importMap,
-      key: `hierarchy-button-icon-${hierarchyCollectionSlug}`,
-    })
-  }
+  const icon =
+    !IconComponent || IconComponent === '@payloadcms/ui#FolderIcon' ? (
+      <FolderIcon size={16} />
+    ) : (
+      RenderServerComponent({
+        Component: IconComponent,
+        importMap: payload.importMap,
+        key: `hierarchy-icon-${hierarchyCollectionSlug}`,
+      })
+    )
 
   return (
     <HierarchyButtonClient
-      buttonIcon={buttonIcon}
       fieldName={fieldName}
       hasMany={hasMany}
       hierarchyCollectionSlug={hierarchyCollectionSlug}
-      Icon={pickerIcon}
+      Icon={icon}
     />
   )
 }

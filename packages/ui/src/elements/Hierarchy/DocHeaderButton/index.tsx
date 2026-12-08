@@ -22,7 +22,6 @@ import './index.css'
 const baseClass = 'hierarchy-button'
 
 export type HierarchyButtonClientProps = {
-  buttonIcon?: React.ReactNode
   fieldName: string
   hasMany?: boolean
   hierarchyCollectionSlug: string
@@ -31,7 +30,6 @@ export type HierarchyButtonClientProps = {
 }
 
 export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
-  buttonIcon,
   fieldName,
   hasMany = false,
   hierarchyCollectionSlug,
@@ -241,7 +239,7 @@ export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
             className={buttonClassName}
             disabled={readOnly}
             extraButtonProps={triggerProps?.extraButtonProps}
-            icon={buttonIcon ?? Icon}
+            icon={Icon}
             iconPosition="left"
             margin={false}
             onClick={triggerProps?.onClick ?? handleClick}

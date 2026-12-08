@@ -1408,7 +1408,7 @@ test.describe('Hierarchy Sidebar', () => {
       // Wait for the button to be visible (it loads async after the document)
       const folderButton = page.getByRole('button', { name: childFolderName })
       await expect(folderButton).toBeVisible()
-      await expect(folderButton.locator('.color-circle-icon')).toHaveAttribute('width', '16')
+      await expect(folderButton.locator('.color-circle-icon')).toHaveAttribute('width', '24')
       await folderButton.focus()
       await folderButton.press('Enter')
 
@@ -1505,7 +1505,7 @@ test.describe('Hierarchy Sidebar', () => {
 
         const folderCell = productRow.locator('.hierarchy-cell__button')
 
-        await expect(folderCell.locator('.color-circle-icon')).toHaveAttribute('width', '16')
+        await expect(folderCell.locator('.color-circle-icon')).toHaveAttribute('width', '24')
         await folderCell.click()
 
         await expect(page.getByRole('menuitem', { name: 'Mover a...' })).toBeVisible()
