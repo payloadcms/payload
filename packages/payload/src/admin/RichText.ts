@@ -137,6 +137,8 @@ export type BaseRichTextHookArgs<
   context: RequestContext
   /** The data passed to update the document within create and update operations, and the full document itself in the afterRead hook. */
   data?: Partial<TData>
+  /** For write hooks, whether this operation saves a draft version. */
+  draft?: boolean
   /** The field which the hook is running against. */
   field: FieldAffectingData
   /** The global which the field belongs to. If the field belongs to a collection, this will be null. */
