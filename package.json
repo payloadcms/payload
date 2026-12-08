@@ -153,8 +153,8 @@
     "translateNewKeys": "pnpm --filter @tools/scripts run generateTranslations:core"
   },
   "devDependencies": {
-    "@ai-sdk/anthropic": "3.0.84",
-    "@ai-sdk/openai": "3.0.71",
+    "@ai-sdk/anthropic": "4.0.115",
+    "@ai-sdk/openai": "4.0.130",
     "@axe-core/playwright": "4.13.0",
     "@clack/prompts": "1.2.0",
     "@guidepup/guidepup": "0.36.4",
@@ -179,7 +179,7 @@
     "@typescript/native": "catalog:",
     "@vitest/browser-playwright": "5.0.1",
     "@vitest/ui": "5.0.1",
-    "ai": "6.0.206",
+    "ai": "7.1.1",
     "axe-core": "4.13.0",
     "chalk": "^4.1.2",
     "comment-json": "^4.2.3",
