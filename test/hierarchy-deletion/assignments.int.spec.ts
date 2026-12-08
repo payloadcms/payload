@@ -38,6 +38,21 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
           collection: contentSlug,
           data: { [fieldName]: assignment, title: 'Assigned content' },
         })
+        const descendantContent = await payload.create({
+          collection: contentSlug,
+          data: {
+            [fieldName]: collection === foldersSlug ? child.id : [child.id, ...otherTagIDs],
+            title: 'Descendant content',
+          },
+        })
+        const otherAssignment = collection === foldersSlug ? root.id : otherTag!.id
+        const otherContent = await payload.create({
+          collection: contentSlug,
+          data: {
+            [fieldName]: collection === foldersSlug ? otherAssignment : [otherAssignment],
+            title: 'Other content',
+          },
+        })
 
         if (operation === 'delete') {
           await payload.delete({ id: parent.id, collection })
@@ -60,6 +75,26 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
         )
         expect(assignedContent.docs[0]?.[fieldName]).toEqual(
           collection === tagsSlug ? otherTagIDs : undefined,
+        )
+        const survivingDescendantContent = await payload.find({
+          collection: contentSlug,
+          depth: 0,
+          where: { id: { equals: descendantContent.id } },
+        })
+        expect(survivingDescendantContent.docs).toHaveLength(collection === tagsSlug ? 1 : 0)
+        expect(survivingDescendantContent.docs[0]?.title).toBe(
+          collection === tagsSlug ? 'Descendant content' : undefined,
+        )
+        expect(survivingDescendantContent.docs[0]?.[fieldName]).toEqual(
+          collection === tagsSlug ? otherTagIDs : undefined,
+        )
+        const unaffectedContent = await payload.findByID({
+          id: otherContent.id,
+          collection: contentSlug,
+          depth: 0,
+        })
+        expect(unaffectedContent[fieldName]).toEqual(
+          collection === foldersSlug ? otherAssignment : [otherAssignment],
         )
         await expect(payload.findByID({ id: child.id, collection })).rejects.toThrow()
       })
