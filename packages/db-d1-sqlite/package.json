@@ -109,11 +109,18 @@
     "uuid": "14.0.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20260716.1",
     "@types/pg": "8.20.0",
     "@types/to-snake-case": "1.0.0",
     "payload": "workspace:*"
   },
   "peerDependencies": {
+    "@cloudflare/workers-types": ">=4",
     "payload": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@cloudflare/workers-types": {
+      "optional": true
+    }
   }
 }
