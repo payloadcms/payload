@@ -11,6 +11,10 @@ type HierarchyContext = {
   _payloadHierarchyOperation?: HierarchyOperationState
 } & PayloadRequest['context']
 
+/**
+ * Shares cascade tracking across nested Local API calls and provides cleanup callbacks
+ * for the request and for failed transactions.
+ */
 export function beginHierarchyOperation({ req }: { req: PayloadRequest }) {
   const context: HierarchyContext = req.context
   const existing = context._payloadHierarchyOperation

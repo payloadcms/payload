@@ -57,6 +57,10 @@ async function findHierarchyChildren({
   return [...children.values()]
 }
 
+/**
+ * Deletes or trashes descendants linked through stored or latest draft parent relationships.
+ * The caller handles the starting document. Trash also traverses already-trashed children.
+ */
 export async function cascadeHierarchyDescendants({
   id,
   action,
@@ -67,15 +71,15 @@ export async function cascadeHierarchyDescendants({
   req,
 }: Args): Promise<void> {
   const docKey = getHierarchyDocumentKey({ id, collectionSlug: collection.slug })
-  const path = req.context._payloadHierarchyDeletionPath
-  const ancestors = Array.isArray(path)
-    ? path.filter((value): value is string => typeof value === 'string')
+  const pathFromContext = req.context._payloadHierarchyCascadePath
+  const ancestorDocKeys = Array.isArray(pathFromContext)
+    ? pathFromContext.filter((value): value is string => typeof value === 'string')
     : []
 
-  if (ancestors.includes(docKey)) {
+  if (ancestorDocKeys.includes(docKey)) {
     throw new APIError('Cannot cascade through a circular hierarchy', 400)
   }
-  const deletionPath = [...ancestors, docKey]
+  const cascadePath = [...ancestorDocKeys, docKey]
 
   const hierarchyScope = beginHierarchyOperation({ req })
   const { state } = hierarchyScope
@@ -86,7 +90,7 @@ export async function cascadeHierarchyDescendants({
     }
 
     const childReq = isolateObjectProperty(req, 'context')
-    childReq.context = { ...req.context, _payloadHierarchyDeletionPath: deletionPath }
+    childReq.context = { ...req.context, _payloadHierarchyCascadePath: cascadePath }
     shareFileOperationScope({ owner: req, req: childReq })
 
     const children = await findHierarchyChildren({ id, collection, parentFieldName, req })
@@ -98,7 +102,7 @@ export async function cascadeHierarchyDescendants({
       })
       // Check the active path before completed work so a circular published/draft
       // union still fails instead of silently cutting the cycle.
-      if (deletionPath.includes(childDocKey)) {
+      if (cascadePath.includes(childDocKey)) {
         throw new APIError('Cannot cascade through a circular hierarchy', 400)
       }
 
