@@ -1,5 +1,6 @@
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 import type { ValidationResult } from '../types/validation.js'
+import type { MergeValidationRelationshipTargets } from './mergeValidationRelationships.js'
 import type { BranchMergeValidationCandidate } from './validation.js'
 
 import { ensureUsernameOrEmail } from '../auth/ensureUsernameOrEmail.js'
@@ -17,6 +18,7 @@ import {
 import { runValidationLifecycle } from '../utilities/runValidationLifecycle.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
 import { getLatestGlobalVersion } from '../versions/getLatestGlobalVersion.js'
+import { attachMergeValidationRelationshipTargets } from './mergeValidationRelationships.js'
 import { getMergeValidationSource } from './mergeValidationSources.js'
 import { branchField, MAIN_BRANCH } from './types.js'
 import { createBranchMergeValidationRequest } from './validation.js'
@@ -27,9 +29,11 @@ import { createBranchMergeValidationRequest } from './validation.js'
  */
 export const validateMergeCandidate = async ({
   candidate,
+  relationshipTargets,
   req,
 }: {
   candidate: BranchMergeValidationCandidate
+  relationshipTargets?: MergeValidationRelationshipTargets
   req: PayloadRequest
 }): Promise<ValidationResult> => {
   const validationReq = await createPayloadRequest({
@@ -38,6 +42,7 @@ export const validateMergeCandidate = async ({
     req: createBranchMergeValidationRequest({ req }),
   })
   validationReq.operation = 'validate'
+  attachMergeValidationRelationshipTargets({ req: validationReq, targets: relationshipTargets })
 
   const { payload } = validationReq
   const collection = candidate.collectionSlug
@@ -76,7 +81,6 @@ export const validateMergeCandidate = async ({
             config: global!,
             locale: validationReq.locale!,
             payload,
-            published: !candidate.draft,
             req: validationReq,
             storageWhere: { [branchField]: { equals: MAIN_BRANCH } },
             where: {},
