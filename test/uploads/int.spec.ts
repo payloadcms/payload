@@ -3207,31 +3207,18 @@ test.suite('Collections - Uploads', suiteOptions, () => {
     })
 
     test.for([
-      { extension: 'jpg', format: 'jpeg', mimeType: 'image/jpeg' },
-      { extension: 'png', format: 'png', mimeType: 'image/png' },
-      { extension: 'webp', format: 'webp', mimeType: 'image/webp' },
+      { extension: 'jpg', format: 'jpeg', mimeType: 'image/jpeg', orientation: 6, topIsRed: true },
+      { extension: 'jpg', format: 'jpeg', mimeType: 'image/jpeg', orientation: 5, topIsRed: true },
+      { extension: 'jpg', format: 'jpeg', mimeType: 'image/jpeg', orientation: 7, topIsRed: false },
+      { extension: 'png', format: 'png', mimeType: 'image/png', orientation: 6, topIsRed: true },
+      { extension: 'avif', format: 'avif', mimeType: 'image/avif', orientation: 6, topIsRed: true },
+      { extension: 'tiff', format: 'tiff', mimeType: 'image/tiff', orientation: 6, topIsRed: true },
+      // Sharp turns every WebP when it saves it, so the saved file is upright
+      { extension: 'webp', format: 'webp', mimeType: 'image/webp', orientation: 6, topIsRed: true },
     ] as const)(
-      'should save the displayed size and crop of a $format photo turned by its EXIF orientation',
-      async ({ extension, format, mimeType }, { payload, restClient }) => {
-        // Stored as 1200 × 800 with EXIF orientation 6, so it shows as 800 × 1200. The stored left
-        // half (red) shows as the top half.
-        const data = await sharp({
-          create: { background: '#0000ff', channels: 3, height: 800, width: 1200 },
-        })
-          .composite([
-            {
-              input: await sharp({
-                create: { background: '#ff0000', channels: 3, height: 800, width: 600 },
-              })
-                .png()
-                .toBuffer(),
-              left: 0,
-              top: 0,
-            },
-          ])
-          .toFormat(format)
-          .withMetadata({ orientation: 6 })
-          .toBuffer()
+      'should save the displayed size and crop of a $format photo with EXIF orientation $orientation',
+      async ({ extension, format, mimeType, orientation, topIsRed }, { payload, restClient }) => {
+        const data = await createTurnedPhoto({ format, orientation })
 
         const doc = await payload.create({
           collection: 'crop-only',
@@ -3270,14 +3257,70 @@ test.suite('Collections - Uploads', suiteOptions, () => {
           const { channels } = await croppedFile.stats()
 
           expect(autoOrient).toEqual({ height: 600, width: 800 })
-          // Only the red top half is left
-          expect(channels[0]!.mean).toBeGreaterThan(245)
-          expect(channels[2]!.mean).toBeLessThan(10)
+          // Only the top half of the photo as it is shown is left
+          expect(channels[0]!.mean).toBeCloseTo(topIsRed ? 255 : 0, -1)
+          expect(channels[2]!.mean).toBeCloseTo(topIsRed ? 0 : 255, -1)
         } finally {
           await payload.delete({ id: doc.id, collection: 'crop-only', overrideAccess: true })
         }
       },
     )
+
+    test.for([
+      { extension: 'jpg', format: 'jpeg', mimeType: 'image/jpeg' },
+      { extension: 'avif', format: 'avif', mimeType: 'image/avif' },
+    ] as const)(
+      'should save the displayed size of a $format photo uploaded to a temp file',
+      async ({ extension, format, mimeType }, { payload, restClient }) => {
+        const data = await createTurnedPhoto({ format, orientation: 6 })
+        const file = new File([new Uint8Array(data)], `orientation-${randomUUID()}.${extension}`, {
+          type: mimeType,
+        })
+        const formData = new FormData()
+        formData.append('file', file)
+
+        const uploadConfig = payload.config.upload
+        const originalUseTempFiles = uploadConfig.useTempFiles
+        uploadConfig.useTempFiles = true
+
+        try {
+          const response = await restClient.POST('/crop-only', { body: formData, file })
+          const { doc } = await response.json()
+
+          expect(response.status).toBe(201)
+          expect(doc).toMatchObject({ height: 1200, width: 800 })
+
+          await payload.delete({ id: doc.id, collection: 'crop-only', overrideAccess: true })
+        } finally {
+          uploadConfig.useTempFiles = originalUseTempFiles
+        }
+      },
+    )
+
+    test('should make focal point sizes of a photo turned by its EXIF orientation', async ({
+      payload,
+    }) => {
+      const data = await createTurnedPhoto({ format: 'jpeg', orientation: 6 })
+
+      const doc = await payload.create({
+        collection: focalOnlySlug,
+        data: {},
+        file: {
+          name: `orientation-${randomUUID()}.jpg`,
+          data,
+          mimetype: 'image/jpeg',
+          size: data.length,
+        },
+        overrideAccess: true,
+      })
+
+      try {
+        expect(doc).toMatchObject({ height: 1200, width: 800 })
+        expect(doc.variants?.focalTest).toMatchObject({ height: 300, width: 400 })
+      } finally {
+        await payload.delete({ id: doc.id, collection: focalOnlySlug, overrideAccess: true })
+      }
+    })
 
     test('should enlarge images if resize options `withoutEnlargement` is set to false', async ({
       payload,
@@ -4566,4 +4609,28 @@ async function fileExists(fileName: string): Promise<boolean> {
   } catch (_err) {
     return false
   }
+}
+
+/**
+ * A photo stored as 1200 × 800 with an EXIF orientation. With orientation 6 it shows as
+ * 800 × 1200, and the stored left half (red) shows as the top half.
+ */
+async function createTurnedPhoto({
+  format,
+  orientation,
+}: {
+  format: 'avif' | 'jpeg' | 'png' | 'tiff' | 'webp'
+  orientation: number
+}): Promise<Buffer> {
+  const redHalf = await sharp({
+    create: { background: '#ff0000', channels: 3, height: 800, width: 600 },
+  })
+    .png()
+    .toBuffer()
+
+  return sharp({ create: { background: '#0000ff', channels: 3, height: 800, width: 1200 } })
+    .composite([{ input: redHalf, left: 0, top: 0 }])
+    .toFormat(format)
+    .withMetadata({ orientation })
+    .toBuffer()
 }

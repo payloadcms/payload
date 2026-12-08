@@ -548,7 +548,14 @@ export default buildConfigWithDefaults({
         slug: 'crop-only',
         fields: [],
         upload: {
-          mimeTypes: ['image/png', 'image/jpg', 'image/jpeg', 'image/webp'],
+          mimeTypes: [
+            'image/png',
+            'image/jpg',
+            'image/jpeg',
+            'image/webp',
+            'image/avif',
+            'image/tiff',
+          ],
           staticDir: path.resolve(dirname, './crop-only'),
         },
         versions: false,
