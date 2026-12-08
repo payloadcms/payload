@@ -7,17 +7,59 @@ import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { beginHierarchyOperation, getHierarchyDocumentIdentity } from './hierarchyOperationScope.js'
 
-type Args = {
+type FindHierarchyChildrenArgs = {
   collection: SanitizedCollectionConfig
-  deletedAt?: string
   id: number | string
-  overrideAccess?: boolean
   parentFieldName: string
   req: PayloadRequest
 }
 
+type DeletionAction =
+  | { action: 'delete'; deletedAt?: never }
+  | { action: 'trash'; deletedAt: string }
+
+type Args = { overrideAccess?: boolean } & DeletionAction & FindHierarchyChildrenArgs
+
+type HierarchyChild = { id: number | string; needsTrash: boolean }
+
+async function findHierarchyChildren({
+  id,
+  collection,
+  parentFieldName,
+  req,
+}: FindHierarchyChildrenArgs): Promise<HierarchyChild[]> {
+  const childFindOptions = {
+    collection: collection.slug,
+    depth: 0,
+    overrideAccess: true,
+    pagination: false,
+    req,
+    select: { id: true, deletedAt: true } as const,
+    showHiddenFields: true,
+    sort: 'id',
+    trash: true,
+    where: { [parentFieldName]: { equals: id } },
+  }
+  const storedChildren = (await req.payload.find(childFindOptions)).docs
+  const draftViewChildren = hasDraftsEnabled(collection)
+    ? (await req.payload.find({ ...childFindOptions, draft: true })).docs
+    : []
+  const children = new Map<string, HierarchyChild>()
+  // Include children linked in either view. A trash cascade updates a child if either view is active.
+  for (const child of [...storedChildren, ...draftViewChildren]) {
+    const key = String(child.id)
+    children.set(key, {
+      id: child.id,
+      needsTrash: children.get(key)?.needsTrash === true || !child.deletedAt,
+    })
+  }
+
+  return [...children.values()]
+}
+
 export async function cascadeHierarchyDescendants({
   id,
+  action,
   collection,
   deletedAt,
   overrideAccess,
@@ -33,56 +75,34 @@ export async function cascadeHierarchyDescendants({
   if (ancestors.includes(identity)) {
     throw new APIError('Cannot cascade through a circular hierarchy', 400)
   }
+  const deletionPath = [...ancestors, identity]
 
   const hierarchyScope = beginHierarchyOperation({ req })
   const { state } = hierarchyScope
 
   try {
-    if (deletedAt && state.traversedTrash.has(identity)) {
+    if (action === 'trash' && state.traversedTrash.has(identity)) {
       return
     }
 
     const childReq = isolateObjectProperty(req, 'context')
-    childReq.context = { ...req.context, _payloadHierarchyDeletionPath: [...ancestors, identity] }
+    childReq.context = { ...req.context, _payloadHierarchyDeletionPath: deletionPath }
     shareFileOperationScope({ owner: req, req: childReq })
 
-    const childFindOptions = {
-      collection: collection.slug,
-      depth: 0,
-      overrideAccess: true,
-      pagination: false,
-      req,
-      select: { id: true, deletedAt: true } as const,
-      showHiddenFields: true,
-      sort: 'id',
-      trash: true,
-      where: { [parentFieldName]: { equals: id } },
-    }
-    const stored = await req.payload.find(childFindOptions)
-    const latest = hasDraftsEnabled(collection)
-      ? await req.payload.find({ ...childFindOptions, draft: true })
-      : stored
-    const children = new Map<string, { id: number | string; needsTrash: boolean }>()
-    for (const child of [...stored.docs, ...latest.docs]) {
-      const key = String(child.id)
-      children.set(key, {
-        id: child.id,
-        needsTrash: children.get(key)?.needsTrash === true || !child.deletedAt,
-      })
-    }
+    const children = await findHierarchyChildren({ id, collection, parentFieldName, req })
 
-    for (const child of children.values()) {
+    for (const child of children) {
       const childIdentity = getHierarchyDocumentIdentity({
         id: child.id,
         collectionSlug: collection.slug,
       })
       // Check the active path before completed work so a circular published/draft
       // union still fails instead of silently cutting the cycle.
-      if ([...ancestors, identity].includes(childIdentity)) {
+      if (deletionPath.includes(childIdentity)) {
         throw new APIError('Cannot cascade through a circular hierarchy', 400)
       }
 
-      if (deletedAt) {
+      if (action === 'trash') {
         if (state.trashed.has(childIdentity)) {
           continue
         }
@@ -102,6 +122,7 @@ export async function cascadeHierarchyDescendants({
         // beforeChange hook from recognizing a stored document's trash transition.
         await cascadeHierarchyDescendants({
           id: child.id,
+          action,
           collection,
           deletedAt,
           overrideAccess,
@@ -124,7 +145,7 @@ export async function cascadeHierarchyDescendants({
         state.deleted.add(childIdentity)
       }
     }
-    if (deletedAt) {
+    if (action === 'trash') {
       state.traversedTrash.add(identity)
     }
   } finally {
