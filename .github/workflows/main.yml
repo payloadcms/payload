@@ -925,16 +925,17 @@ jobs:
       - name: Generate GraphQL schema file
         run: pnpm dev:generate-graphql-schema graphql-schema-gen
 
-  # Test content-api integration with packed packages. Each job runs its own
+  # Test content-api integration. Each job runs its own
   # ephemeral Content API instance pulled from Figma's ECR, backed by a Postgres
   # service container, a Valkey container (required at startup for rate
   # limiting and stale collections), and a LocalStack container for S3 storage tests. This
   # gives each run an isolated sandbox, avoiding data collisions between
   # concurrent CI runs and removing the need for shared credentials.
+  # Like `tests-int`, it runs from source and doesn't wait for `build`.
   tests-content-api:
-    name: Content API Tests
+    name: Content API Tests (${{ matrix.shard }}/${{ matrix.total-shards }})
     runs-on: ubuntu-26.04
-    needs: [changes, build]
+    needs: [changes]
     # Skip fork PRs, bot PRs and audit fix branches. This job assumes an AWS role, and a bot PR
     # runs dependency versions that no person has reviewed.
     if: >-
@@ -943,9 +944,14 @@ jobs:
       && github.event.pull_request.user.type != 'Bot'
       && !startsWith(github.head_ref, 'ci/audit-deps-fix-')
     # Non-blocking while adapter coverage is incomplete. Once the full suite
-    # passes, migrate to the `tests-int` matrix pattern (`pnpm test:int`
-    # with --shard); `test:int:summary` cannot shard.
+    # passes, move it into the `tests-int` matrix (`pnpm test:int`).
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # The suites take about 25 minutes in one job, which made this the slowest job in CI
+        shard: [1, 2, 3]
+        total-shards: [3]
     env:
       # Only high-integrity figma/figma CI pushes to the `release-` copy. The
       # non-release repository also gets images built from unmerged branches.
@@ -993,8 +999,6 @@ jobs:
 
       - name: Node setup
         uses: ./.github/actions/setup
-        with:
-          restore-build: true
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
@@ -1078,7 +1082,7 @@ jobs:
 
       - name: Run Content API Integration Tests
         continue-on-error: true
-        run: pnpm test:int:summary
+        run: pnpm test:int:summary --shard=${{ matrix.shard }}/${{ matrix.total-shards }}
         env:
           NODE_OPTIONS: ${{ env.NODE_HEAP_HIGH }}
           PAYLOAD_DATABASE: content-api
