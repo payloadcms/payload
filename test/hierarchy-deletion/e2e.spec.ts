@@ -72,7 +72,7 @@ test('bulk deleting a hierarchy item trashes it and its descendants', async ({ p
       .toBeTruthy()
   } finally {
     await payload
-      .delete({ collection: foldersSlug, id: parent.id, overrideAccess: true })
+      .delete({ collection: foldersSlug, id: parent.id, overrideAccess: true, trash: true })
       .catch(() => {})
   }
 })
