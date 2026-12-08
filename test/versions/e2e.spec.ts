@@ -1963,12 +1963,14 @@ describe('Versions', () => {
       await expect(page.locator('#schedule-publish')).toBeHidden()
 
       // save draft then try to schedule publish
-      await saveDocAndAssert(page)
+      await saveDocAndAssert(page, '#action-save-draft')
+      await page.reload()
       await page.locator('#action-save-popup').click()
       await page.locator('#schedule-publish').click()
 
       // drawer should open
       await expect(page.locator('.schedule-publish__drawer-header')).toBeVisible()
+      await expect(page.getByRole('radio', { name: 'Published', exact: true })).toBeChecked()
       // nothing in scheduled
       await expect(page.locator('.drawer__content')).toContainText('No upcoming events scheduled.')
 
@@ -1986,6 +1988,19 @@ describe('Versions', () => {
       await expect(
         page.locator('.payload-toast-item:has-text("Deleted successfully.")'),
       ).toBeVisible()
+    })
+
+    test('should default to publish when scheduling a published document', async () => {
+      await page.goto(url.create)
+      await page.locator('#field-title').fill('scheduled publish')
+      await page.locator('#field-description').fill('scheduled publish description')
+      await saveDocAndAssert(page)
+      await page.reload()
+      await page.locator('#action-save-popup').click()
+      await page.locator('#schedule-publish').click()
+
+      await expect(page.locator('.schedule-publish__drawer-header')).toBeVisible()
+      await expect(page.getByRole('radio', { name: 'Published', exact: true })).toBeChecked()
     })
 
     test('schedule publish config is respected', async () => {

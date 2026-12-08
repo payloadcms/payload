@@ -622,6 +622,7 @@ export const etTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Taasta avaldatud seisund',
     revertUnsuccessful: 'Tagasipöördumine ebaõnnestus. Eelnevalt avaldatud versiooni ei leitud.',
     saveDraft: 'Salvesta mustand',
+    scheduleAs: 'Planeeri kui',
     scheduledSuccessfully: 'Planeeritud edukalt.',
     schedulePublish: 'Planeeri avaldamine',
     selectLocales: 'Vali kuvatavad keeled',

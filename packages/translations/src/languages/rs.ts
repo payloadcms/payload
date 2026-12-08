@@ -625,6 +625,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Врати на објављено',
     revertUnsuccessful: 'Povratak nije uspeo. Nije pronađena prethodno objavljena verzija.',
     saveDraft: 'Сачувај нацрт',
+    scheduleAs: 'Закажи као',
     scheduledSuccessfully: 'Успешно заказано.',
     schedulePublish: 'Planiranje publikovanja',
     selectLocales: 'Одаберите језике',
