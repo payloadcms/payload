@@ -3297,6 +3297,65 @@ test.suite('Collections - Uploads', suiteOptions, () => {
       },
     )
 
+    test('should measure the stored original when cropping a doc saved with its unturned size', async ({
+      payload,
+      restClient,
+    }) => {
+      const data = await createTurnedPhoto({ format: 'jpeg', orientation: 6 })
+
+      const doc = await payload.create({
+        collection: 'crop-only',
+        data: {},
+        file: {
+          name: `orientation-${randomUUID()}.jpg`,
+          data,
+          mimetype: 'image/jpeg',
+          size: data.length,
+        },
+        overrideAccess: true,
+      })
+
+      try {
+        // A doc saved before sizes followed the EXIF orientation has the stored pixel size
+        await payload.db.updateOne({
+          id: doc.id,
+          collection: 'crop-only',
+          data: {
+            height: 800,
+            original: { ...doc.original, height: 800, width: 1200 },
+            width: 1200,
+          },
+        })
+
+        // The admin crop editor sends the bottom half of the photo as it is shown
+        const response = await restClient.PATCH(`/crop-only/${doc.id}`, {
+          body: JSON.stringify({}),
+          query: {
+            uploadEdits: {
+              crop: { height: 50, unit: '%', width: 100, x: 0, y: 50 },
+              heightInPixels: 600,
+              widthInPixels: 800,
+            },
+          },
+        })
+        const { doc: cropped } = await response.json()
+
+        expect(response.status).toBe(200)
+        expect(cropped._transforms.crop).toEqual({ height: 600, width: 800, x: 0, y: 600 })
+        expect(cropped.original).toMatchObject({ height: 1200, width: 800 })
+
+        const croppedFile = sharp(path.join(dirname, './crop-only', cropped.filename)).rotate()
+        const { channels } = await croppedFile.stats()
+
+        expect((await croppedFile.metadata()).autoOrient).toEqual({ height: 600, width: 800 })
+        // Only the blue bottom half is left
+        expect(channels[0]!.mean).toBeLessThan(10)
+        expect(channels[2]!.mean).toBeGreaterThan(245)
+      } finally {
+        await payload.delete({ id: doc.id, collection: 'crop-only', overrideAccess: true })
+      }
+    })
+
     test('should make focal point sizes of a photo turned by its EXIF orientation', async ({
       payload,
     }) => {

@@ -21,13 +21,13 @@ import { buildUploadOutput } from './output/buildUploadOutput.js'
 import { planSourceRebuild } from './plan/planSourceRebuild.js'
 import { planUploadStages, withoutAppliedKeys } from './plan/planUploadStages.js'
 import { runHookOwnersOnSource, runUploadTransformers } from './runUploadTransformers.js'
+import { createUploadSourceReader } from './source/createUploadSourceReader.js'
 import { downloadClientUpload, needsFullClientUpload } from './source/downloadClientUpload.js'
 import {
   getCheckedClientUploadSource,
   hasDeferredContentChecks,
   shouldReadClientUploadByRanges,
 } from './source/readClientUploadByRanges.js'
-import { readUploadSource } from './source/readUploadSource.js'
 import { getStoredOriginal, selectUploadSource } from './source/selectUploadSource.js'
 import { checkFileAndUseDetectedType } from './utils/checkFileAndUseDetectedType.js'
 import { getUploadStorage } from './utils/getUploadStorage.js'
@@ -124,10 +124,35 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
   // the transformers' changes.
   const docToSave =
     operation === 'update' ? { ...originalDoc, ...data } : isDuplicating ? originalDoc : data
+  // The source is selected first, so a crop written without a new file can measure the stored
+  // original. Nothing is read unless that happens.
+  const selectedSource = selectUploadSource({
+    currentFileData,
+    externalUploadSource,
+    isDuplicating,
+    newFile,
+    operation,
+  })
+  const storedMimeType =
+    (selectedSource.type === 'retainedOriginal' ? selectedSource.original.mimeType : undefined) ??
+    currentFileData?.mimeType
+  const sourceReader =
+    selectedSource.type !== 'newUpload' && selectedSource.type !== 'none'
+      ? createUploadSourceReader({
+          collection,
+          currentFilename: currentFileData?.filename,
+          originalDoc,
+          req,
+          source: selectedSource,
+          storedMimeType,
+        })
+      : undefined
+
   // A create from a URL reads its file later, so a saved crop is checked once the file is read.
   let edits = await resolveUploadEdits({
     ...editArgs,
     canWaitForFile: operation === 'create' && !req.file,
+    readStoredOriginalSize: sourceReader?.readSize,
   })
   let uploadEdits = edits.uploadEdits
   let pipelineDoc = createPipelineDoc({ doc: docToSave, edits, hasTransformers })
@@ -137,17 +162,16 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
     req,
   })
 
-  // 2. Select the source and decide whether it is processed. Nothing is read yet.
-  const source = selectUploadSource({
-    currentFileData,
-    externalUploadSource,
-    isDuplicating,
-    newFile,
-    operation,
-  })
+  // 2. Decide whether the source is processed. A retained original that was measured above keeps
+  // the measured size, so it is saved in place of a size saved before sizes followed the EXIF
+  // orientation.
+  const { storedOriginalSize } = edits
+  const source =
+    selectedSource.type === 'retainedOriginal' && storedOriginalSize
+      ? { ...selectedSource, original: { ...selectedSource.original, ...storedOriginalSize } }
+      : selectedSource
   const retainedOriginal = source.type === 'retainedOriginal' ? source.original : undefined
   const storedOriginal = getStoredOriginal({ source })
-  const storedMimeType = retainedOriginal?.mimeType ?? currentFileData?.mimeType
 
   // A rebuild reads the stored original, so planning sees its size and type, as the stages
   // will after the read. The name stays the main file's, as for the file that is read.
@@ -215,7 +239,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
   let file = newFile
   let shouldOverwriteExistingFiles = Boolean(args.overwriteExistingFiles)
 
-  if (rebuild.shouldReadSource && source.type !== 'newUpload' && source.type !== 'none') {
+  if (rebuild.shouldReadSource && sourceReader) {
     if (storedOriginal) {
       uploadEdits = withSavedEdits({
         edits: uploadEdits,
@@ -224,14 +248,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
       })
     }
 
-    const read = await readUploadSource({
-      collection,
-      currentFilename: currentFileData?.filename,
-      originalDoc,
-      req,
-      source,
-      storedMimeType,
-    })
+    const read = await sourceReader.read()
 
     file = read.file
     shouldOverwriteExistingFiles = read.shouldOverwriteExistingFiles ?? shouldOverwriteExistingFiles

@@ -1,5 +1,5 @@
 import type { Document, PayloadRequest } from '../../../types/index.js'
-import type { TransformState } from '../../transformState/transformStateInput.js'
+import type { Dimensions, TransformState } from '../../transformState/transformStateInput.js'
 import type { UploadEdits } from '../../types.js'
 
 import { ValidationError } from '../../../errors/ValidationError.js'
@@ -37,6 +37,7 @@ export async function resolveUploadEdits({
   isDuplicating,
   operation,
   originalDoc,
+  readStoredOriginalSize,
   req,
 }: {
   /**
@@ -53,10 +54,18 @@ export async function resolveUploadEdits({
   isDuplicating?: boolean
   operation: 'create' | 'update'
   originalDoc: unknown
+  /**
+   * Measures the stored original from its bytes. Called only when an update without a new file
+   * writes a crop: a doc saved before sizes followed the EXIF orientation has the stored pixel
+   * size in its fields, and the crop must use the size the image is shown at.
+   */
+  readStoredOriginalSize?: () => Promise<Dimensions | undefined>
   req: PayloadRequest
 }): Promise<{
   applyTransformState: <T>(fileData: T) => T
   isWaitingForFile?: boolean
+  /** The stored original's size measured by `readStoredOriginalSize`, when it was called. */
+  storedOriginalSize?: Dimensions
   uploadEdits: UploadEdits
 }> {
   const parsedEdits = parseLegacyUploadEdits({
@@ -84,10 +93,17 @@ export async function resolveUploadEdits({
   // Crop coordinates belong to the replaced file, so a new file starts without them.
   const previous: TransformState = hasNewFile ? null : (current?._transforms ?? null)
   const submitted = readSubmittedTransformState({ collectionSlug, incoming, req })
-  const hasCrop = Boolean(submitted?.crop || queryEdits?.crop || previous?.crop)
-  const original = hasCrop ? await getOriginalDimensions({ current, file }) : undefined
+  const isWritingCrop = Boolean(submitted?.crop || queryEdits?.crop)
+  const hasCrop = isWritingCrop || Boolean(previous?.crop)
+  const storedOriginalSize =
+    isWritingCrop && !hasNewFile && operation === 'update'
+      ? await readStoredOriginalSize?.()
+      : undefined
+  const original = hasCrop
+    ? (storedOriginalSize ?? (await getOriginalDimensions({ current, file })))
+    : undefined
 
-  if ((submitted?.crop || queryEdits?.crop) && !original && canWaitForFile) {
+  if (isWritingCrop && !original && canWaitForFile) {
     return {
       applyTransformState: (fileData) => fileData,
       isWaitingForFile: true,
@@ -155,7 +171,7 @@ export async function resolveUploadEdits({
     _transforms: next,
   })
 
-  return { applyTransformState, uploadEdits }
+  return { applyTransformState, storedOriginalSize, uploadEdits }
 }
 
 /**
