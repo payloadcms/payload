@@ -182,6 +182,7 @@ export const updateByIDOperation = async <
     }
 
     let { data } = args
+    const trashFields = isTrashOnly ? Object.keys(data) : undefined
 
     validateAllLocalesPublicationFlags({
       publishAllLocales: publishAllLocalesArg,
@@ -352,6 +353,7 @@ export const updateByIDOperation = async <
       select: select!,
       shouldManageLocalFiles: true,
       showHiddenFields: showHiddenFields!,
+      trashFields: isTrashOnly && isTrashAttempt ? trashFields : undefined,
       trashOnly: isTrashOnly && isTrashAttempt,
       unpublishAllLocales,
     } as const

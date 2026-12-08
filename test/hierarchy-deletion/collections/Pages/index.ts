@@ -9,13 +9,18 @@ export const Pages: CollectionConfig = {
     delete: ({ id, req }) =>
       req.context.denyPageDeletes !== true &&
       (req.context.denyDeleteID === undefined || id !== req.context.denyDeleteID),
-    read: () => true,
+    read: ({ req }) => req.context.denyPageReads !== true,
     update: ({ id, req }) =>
       req.context.denyUpdateID === undefined || req.context.denyUpdateID !== id,
   },
   admin: { useAsTitle: 'title' },
   fields: [
-    { name: 'title', type: 'text', required: true },
+    {
+      name: 'title',
+      type: 'text',
+      required: true,
+      access: { read: ({ req }) => req.context.denyTitleRead !== true },
+    },
     {
       name: 'parent',
       type: 'relationship',
@@ -27,6 +32,9 @@ export const Pages: CollectionConfig = {
   hooks: {
     beforeChange: [
       ({ data, originalDoc, req }) => {
+        if (data.deletedAt && req.context.setTitleOnTrash === true) {
+          data.title = 'Title from beforeChange'
+        }
         if (data.deletedAt && originalDoc) {
           const trashEvents = req.context.trashEvents as (number | string)[] | undefined
           trashEvents?.push(originalDoc.id)

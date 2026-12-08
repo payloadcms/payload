@@ -3,7 +3,14 @@ import type { DeepPartial } from 'ts-essentials'
 import fs from 'node:fs/promises'
 
 import type { AccessResult } from '../../config/types.js'
-import type { PayloadRequest, PopulateType, SelectType, Sort, Where } from '../../types/index.js'
+import type {
+  PayloadRequest,
+  PopulateType,
+  SelectType,
+  Sort,
+  TransformCollectionWithSelect,
+  Where,
+} from '../../types/index.js'
 import type {
   BulkOperationResult,
   Collection,
@@ -19,6 +26,7 @@ import { validateQueryPaths } from '../../database/queryValidation/validateQuery
 import { validateSortQuery } from '../../database/queryValidation/validateSortQuery.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError, NotFound } from '../../errors/index.js'
+import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import {
   beginHierarchyOperation,
   getHierarchyDocumentIdentity,
@@ -365,17 +373,53 @@ export const updateOperation = async <
         !unpublishAllLocalesArg &&
         hierarchyScope?.state.trashed.has(identity)
       ) {
-        return payload.findByID({
-          id,
+        const storedDoc = await payload.db.findOne<DataFromCollectionSlug<TSlug>>({
           collection: collectionConfig.slug,
-          depth,
-          overrideAccess: true,
+          locale: locale!,
+          req,
+          where: { id: { equals: id } },
+        })
+        if (!storedDoc) {
+          throw new NotFound(req.t)
+        }
+
+        const select = sanitizeSelect({
+          fields: collectionConfig.flattenedFields,
+          select: resolveSelect({
+            config: collectionConfig.select,
+            operation: 'update',
+            req,
+            select: incomingSelect,
+          }),
+        })
+        let result = await afterRead({
+          collection: collectionConfig,
+          context: req.context,
+          depth: depth!,
+          doc: storedDoc,
+          draft: false,
+          fallbackLocale: fallbackLocale!,
+          global: null,
+          locale: locale!,
+          overrideAccess: Boolean(overrideAccess),
           populate,
           req,
-          select: incomingSelect,
-          showHiddenFields,
-          trash: true,
+          select,
+          showHiddenFields: showHiddenFields!,
         })
+        if (collectionConfig.hooks?.afterRead?.length) {
+          for (const hook of collectionConfig.hooks.afterRead) {
+            result =
+              (await hook({
+                collection: collectionConfig,
+                context: req.context,
+                doc: result,
+                overrideAccess,
+                req,
+              })) || result
+          }
+        }
+        return result as TransformCollectionWithSelect<TSlug, TSelect>
       }
       let documentTempFilePath: string | undefined
       let documentReq = req
@@ -499,6 +543,7 @@ export const updateOperation = async <
           select: select!,
           shouldManageLocalFiles: true,
           showHiddenFields: showHiddenFields!,
+          trashFields: isTrashOnly && isTrashAttempt ? Object.keys(bulkUpdateData) : undefined,
           trashOnly: isTrashOnly && isTrashAttempt,
           unpublishAllLocales,
         } as const

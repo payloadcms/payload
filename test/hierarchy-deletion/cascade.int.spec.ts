@@ -105,6 +105,64 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
     expect(pending).toMatchObject({ _status: 'draft', deletedAt, title: 'Pending child' })
   })
 
+  test('should write fields changed by beforeChange when trashing a published document', async ({
+    payload,
+  }) => {
+    for (const bulk of [false, true]) {
+      const page = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', title: 'Original title' },
+      })
+      const data = { deletedAt: new Date().toISOString() }
+      if (bulk) {
+        await payload.update({
+          collection: pagesSlug,
+          context: { setTitleOnTrash: true },
+          data,
+          where: { id: { equals: page.id } },
+        })
+      } else {
+        await payload.update({
+          id: page.id,
+          collection: pagesSlug,
+          context: { setTitleOnTrash: true },
+          data,
+        })
+      }
+
+      const stored = await payload.db.findOne({
+        collection: pagesSlug,
+        where: { id: { equals: page.id } },
+      })
+      expect(stored?.title).toBe('Title from beforeChange')
+    }
+  })
+
+  test('should redact fields in the result when a bulk trash includes a descendant', async ({
+    payload,
+  }) => {
+    const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
+    const child = await payload.create({
+      collection: pagesSlug,
+      data: { parent: parent.id, title: 'Private child' },
+    })
+
+    const result = await payload.update({
+      collection: pagesSlug,
+      context: { denyPageReads: true, denyTitleRead: true },
+      data: { deletedAt: new Date().toISOString() },
+      overrideAccess: false,
+      sort: 'id',
+      where: { id: { in: [parent.id, child.id] } },
+    })
+
+    expect(result.errors).toEqual([])
+    expect(result.docs).toHaveLength(2)
+    for (const doc of result.docs) {
+      expect(doc.title).toBeUndefined()
+    }
+  })
+
   test('should retain localized publication status when trashing a branch', async ({ payload }) => {
     const parent = await payload.create({
       collection: localizedPagesSlug,
@@ -135,10 +193,11 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
       where: { parent: { equals: child.id } },
     })
 
+    const deletedAt = new Date().toISOString()
     await payload.update({
       id: parent.id,
       collection: localizedPagesSlug,
-      data: { deletedAt: new Date().toISOString() },
+      data: { deletedAt },
     })
 
     const published = await payload.db.findOne({
@@ -154,12 +213,14 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
     })
     expect(published).toMatchObject({
       _status: { en: 'published', es: 'published' },
+      deletedAt,
       title: { en: 'Published English', es: 'Published Spanish' },
     })
     expect(latestAfter.docs).toHaveLength(latestBefore.docs.length + 1)
     expect(latestAfter.docs.filter(({ latest }) => latest)).toHaveLength(1)
     expect(latestAfter.docs.find(({ latest }) => latest)?.version).toMatchObject({
       _status: { en: 'published', es: 'draft' },
+      deletedAt,
       title: { en: 'Published English', es: 'Pending Spanish' },
     })
   })
@@ -495,6 +556,13 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
         await payload.create({ collection: pagesSlug, data: { title: 'First root' } }),
         await payload.create({ collection: pagesSlug, data: { title: 'Second root' } }),
       ]
+      for (const [index, root] of roots.entries()) {
+        await payload.db.updateOne({
+          id: root.id,
+          collection: pagesSlug,
+          data: { createdAt: `2025-01-0${index + 1}T00:00:00.000Z` },
+        })
+      }
       const where = { id: { in: roots.map(({ id }) => id) } }
       const { docs: orderedRoots } = await payload.db.find({ collection: pagesSlug, where })
       const firstChild = await payload.create({

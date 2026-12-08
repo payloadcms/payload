@@ -1,5 +1,7 @@
 import type { DeepPartial } from 'ts-essentials'
 
+import { isDeepStrictEqual } from 'node:util'
+
 import type { UserSession } from '../../../auth/types.js'
 import type { Args } from '../../../fields/hooks/beforeChange/index.js'
 import type {
@@ -74,6 +76,7 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   select: SelectType
   shouldManageLocalFiles: boolean
   showHiddenFields: boolean
+  trashFields?: string[]
   trashOnly?: boolean
   unpublishAllLocales?: boolean
 } & Pick<Required<SharedLocalAPIOptions>, 'overrideAccess'>
@@ -115,6 +118,7 @@ export const updateDocument = async <
   select,
   shouldManageLocalFiles,
   showHiddenFields,
+  trashFields,
   trashOnly,
   unpublishAllLocales: unpublishAllLocalesArg,
 }: SharedUpdateDocumentArgs<TSlug>): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
@@ -279,6 +283,7 @@ export const updateDocument = async <
   // beforeChange - Collection
   // /////////////////////////////////////
 
+  const trashDataBeforeChange = trashOnly ? deepCopyObjectSimple(data) : null
   if (collectionConfig.hooks?.beforeChange?.length) {
     for (const hook of collectionConfig.hooks.beforeChange) {
       data =
@@ -499,10 +504,24 @@ export const updateDocument = async <
       if (trashOnly) {
         // Trashing is a metadata change. Keep the published document's content
         // while the new version retains any pending draft content and status.
+        // Only write submitted or hook-changed fields from the pending draft snapshot.
+        const trashData: JsonObject = {
+          deletedAt: dataToUpdate.deletedAt,
+          updatedAt: dataToUpdate.updatedAt,
+        }
+        for (const fieldName of new Set([...Object.keys(data), ...(trashFields ?? [])])) {
+          if (
+            fieldName in dataToUpdate &&
+            (trashFields?.includes(fieldName) ||
+              !isDeepStrictEqual(trashDataBeforeChange?.[fieldName], data[fieldName]))
+          ) {
+            trashData[fieldName] = dataToUpdate[fieldName]
+          }
+        }
         await req.payload.db.updateOne({
           id,
           collection: collectionConfig.slug,
-          data: { deletedAt: dataToUpdate.deletedAt, updatedAt: dataToUpdate.updatedAt },
+          data: trashData,
           locale,
           req,
         })
