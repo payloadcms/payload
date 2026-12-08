@@ -16,7 +16,11 @@ type GitHubRelease = {
 const REPO = 'payloadcms/payload'
 const PER_PAGE = 100
 
-export const createDraftGitHubRelease = async ({
+/**
+ * Creates the GitHub release for `tag` as published, or publishes an existing draft
+ * for it with these notes.
+ */
+export const publishGitHubRelease = async ({
   branch,
   fetchImpl = fetch,
   releaseNotes,
@@ -33,7 +37,7 @@ export const createDraftGitHubRelease = async ({
   }
 
   if (existing) {
-    console.log(`📝 Found existing draft release for ${tag}; updating it.`)
+    console.log(`📝 Found existing draft release for ${tag}; updating and publishing it.`)
   }
 
   // https://docs.github.com/en/rest/releases/releases?apiVersion=2022-11-28
@@ -44,11 +48,11 @@ export const createDraftGitHubRelease = async ({
   const res = await fetchImpl(url, {
     body: JSON.stringify(
       existing
-        ? { body: releaseNotes, name: tag }
+        ? { body: releaseNotes, draft: false, name: tag }
         : {
             name: tag,
             body: releaseNotes,
-            draft: true,
+            draft: false,
             generate_release_notes: false,
             // A prerelease is never marked "Latest", so it cannot displace the stable line.
             prerelease: semver.prerelease(tag) !== null,

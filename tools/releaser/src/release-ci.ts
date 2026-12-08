@@ -2,13 +2,13 @@
  * Publish-workflow entry point. Reads the committed version from the checked-out
  * tag, builds, publishes to npm (fail-fast, idempotent, topological order), moves
  * `latest` for packages without a stable release, then generates release notes and
- * upserts a DRAFT GitHub release. No version bump — the bump workflow already
+ * publishes the GitHub release. No version bump — the bump workflow already
  * committed and tagged the version this run publishes.
  *
  * Usage: pnpm release-ci [--dry-run]
  *
- * In --dry-run, build/publish/draft are skipped (logged); the read-only notes
- * preview still runs.
+ * In --dry-run, build, npm publish, and the GitHub release are skipped (logged); the
+ * read-only notes preview still runs.
  */
 import minimist from 'minimist'
 import semver from 'semver'
@@ -24,8 +24,8 @@ import { listReleaseTags } from './lib/listReleaseTags.js'
 import { PINNED_MAJOR } from './lib/pinnedMajor.js'
 import { isPreid, PREIDS } from './lib/preids.js'
 import { isSecurityReleaseCommit, prependSecurityNotice } from './lib/securityRelease.js'
-import { createDraftGitHubRelease } from './utils/createDraftGitHubRelease.js'
 import { generateReleaseNotes } from './utils/generateReleaseNotes.js'
+import { publishGitHubRelease } from './utils/publishGitHubRelease.js'
 
 /**
  * Packages first published in v4, so they have no stable release for `latest`. A
@@ -43,11 +43,6 @@ const DIST_TAG_ATTEMPTS = 2
 
 type ReleaseCiDeps = {
   addDistTag: (args: { name: string; tag: string; version: string }) => Promise<void>
-  createDraftGitHubRelease: (args: {
-    branch: string
-    releaseNotes: string
-    tag: string
-  }) => Promise<{ releaseUrl: string }>
   findChangelogBaseTag: (args: { version: string }) => Promise<string | undefined>
   generateReleaseNotes: (args: {
     fromVersion?: string
@@ -57,6 +52,11 @@ type ReleaseCiDeps = {
   /** Whether the release commit has the `Security-Release: true` trailer */
   isSecurityRelease: boolean
   log: (message: string) => void
+  publishGitHubRelease: (args: {
+    branch: string
+    releaseNotes: string
+    tag: string
+  }) => Promise<{ releaseUrl: string }>
   /** Tag that triggered the workflow (`GITHUB_REF_NAME`). Required unless dry-run. */
   triggerTag: string | undefined
   workspace: Pick<Workspace, 'build' | 'publish' | 'version'>
@@ -71,17 +71,17 @@ export const runReleaseCi = async ({
 }): Promise<void> => {
   const {
     addDistTag,
-    createDraftGitHubRelease,
     findChangelogBaseTag,
     generateReleaseNotes,
     hasGithubToken,
     isSecurityRelease,
     log,
+    publishGitHubRelease,
     triggerTag,
     workspace,
   } = deps
 
-  // Fail fast before publishing: release notes and the draft release both need a
+  // Fail fast before publishing: release notes and the GitHub release both need a
   // token, so a missing one must abort up front rather than after packages ship.
   if (!hasGithubToken) {
     throw new Error('GITHUB_TOKEN env var is required')
@@ -144,7 +144,7 @@ export const runReleaseCi = async ({
     for (const name of v4OnlyPackagesToTag) {
       log(`[dry-run] would point dist-tag 'latest' at ${name}@${version}`)
     }
-    log(`[dry-run] would create/upsert draft GitHub release for ${releaseTag}`)
+    log(`[dry-run] would publish GitHub release for ${releaseTag}`)
     return
   }
 
@@ -157,12 +157,12 @@ export const runReleaseCi = async ({
     await tagLatest({ addDistTag, log, name, version })
   }
 
-  const { releaseUrl: draftUrl } = await createDraftGitHubRelease({
+  const { releaseUrl: publishedUrl } = await publishGitHubRelease({
     branch: 'main',
     releaseNotes,
     tag: releaseTag,
   })
-  log(`Draft release: ${draftUrl}`)
+  log(`GitHub release: ${publishedUrl}`)
 }
 
 async function main(): Promise<void> {
@@ -172,7 +172,6 @@ async function main(): Promise<void> {
   await runReleaseCi({
     deps: {
       addDistTag,
-      createDraftGitHubRelease,
       findChangelogBaseTag: ({ version }) =>
         findChangelogBaseTag({
           isPublished: isVersionPublished,
@@ -183,6 +182,7 @@ async function main(): Promise<void> {
       hasGithubToken: Boolean(process.env.GITHUB_TOKEN),
       isSecurityRelease: isSecurityReleaseCommit('HEAD'),
       log: console.log,
+      publishGitHubRelease,
       triggerTag: process.env.GITHUB_REF_NAME,
       workspace: getWorkspace(),
     },

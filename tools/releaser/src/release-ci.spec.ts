@@ -7,7 +7,6 @@ const defaultTriggerTag: string | undefined = 'v4.0.0-beta.10'
 
 const baseDeps = () => ({
   addDistTag: vi.fn(async (_args: { name: string; tag: string; version: string }) => {}),
-  createDraftGitHubRelease: vi.fn(async () => ({ releaseUrl: 'https://gh/release' })),
   findChangelogBaseTag: vi.fn(async () => 'v4.0.0-beta.9'),
   generateReleaseNotes: vi.fn(async () => ({
     releaseNotes: 'notes',
@@ -16,6 +15,7 @@ const baseDeps = () => ({
   hasGithubToken: true,
   isSecurityRelease: false,
   log: vi.fn(),
+  publishGitHubRelease: vi.fn(async () => ({ releaseUrl: 'https://gh/release' })),
   triggerTag: defaultTriggerTag,
   workspace: {
     build: vi.fn(async () => {}),
@@ -31,7 +31,7 @@ const makeDeps = (
 const betaVersion = '4.0.0-beta.10'
 
 describe('runReleaseCi', () => {
-  it('should build, publish, generate notes, and create a draft in order', async () => {
+  it('should build, publish, generate notes, and publish the GitHub release in order', async () => {
     const deps = makeDeps()
 
     await runReleaseCi({ deps, dryRun: false })
@@ -43,7 +43,7 @@ describe('runReleaseCi', () => {
       fromVersion: 'v4.0.0-beta.9',
       toVersion: 'v4.0.0-beta.10',
     })
-    expect(deps.createDraftGitHubRelease).toHaveBeenCalledWith({
+    expect(deps.publishGitHubRelease).toHaveBeenCalledWith({
       branch: 'main',
       releaseNotes: 'notes',
       tag: 'v4.0.0-beta.10',
@@ -61,7 +61,7 @@ describe('runReleaseCi', () => {
 
     await runReleaseCi({ deps, dryRun: false })
 
-    expect(deps.createDraftGitHubRelease).toHaveBeenCalledWith({
+    expect(deps.publishGitHubRelease).toHaveBeenCalledWith({
       branch: 'main',
       releaseNotes: `${SECURITY_RELEASE_NOTICE}\n\nnotes`,
       tag: 'v4.0.0-beta.10',
@@ -81,9 +81,9 @@ describe('runReleaseCi', () => {
 
     const publishOrder = deps.workspace.publish.mock.invocationCallOrder[0]
     const tagOrder = deps.addDistTag.mock.invocationCallOrder[0]
-    const draftOrder = deps.createDraftGitHubRelease.mock.invocationCallOrder[0]
+    const releaseOrder = deps.publishGitHubRelease.mock.invocationCallOrder[0]
     expect(tagOrder).toBeGreaterThan(publishOrder)
-    expect(draftOrder).toBeGreaterThan(tagOrder)
+    expect(releaseOrder).toBeGreaterThan(tagOrder)
   })
 
   it('should retry a failed dist-tag once', async () => {
@@ -102,7 +102,7 @@ describe('runReleaseCi', () => {
     )
   })
 
-  it('should warn per package and still create the draft when dist-tag keeps failing', async () => {
+  it('should warn per package and still publish the GitHub release when dist-tag keeps failing', async () => {
     const addDistTag = vi.fn(async (_args: { name: string; tag: string; version: string }) => {
       throw new Error('E401')
     })
@@ -119,7 +119,7 @@ describe('runReleaseCi', () => {
         `npm dist-tag add @payloadcms/transformer-sharp@${betaVersion} latest`,
       ),
     )
-    expect(deps.createDraftGitHubRelease).toHaveBeenCalledOnce()
+    expect(deps.publishGitHubRelease).toHaveBeenCalledOnce()
   })
 
   it('should keep the dist-tag warning annotation on one line', async () => {
@@ -245,7 +245,7 @@ describe('runReleaseCi', () => {
     await expect(runReleaseCi({ deps, dryRun: true })).rejects.toThrow(/does not match/)
   })
 
-  it('should skip build, publish, and draft in dry-run but still generate notes', async () => {
+  it('should skip build, publish, and the GitHub release in dry-run but still generate notes', async () => {
     const deps = makeDeps()
 
     await runReleaseCi({ deps, dryRun: true })
@@ -253,7 +253,7 @@ describe('runReleaseCi', () => {
     expect(deps.workspace.build).not.toHaveBeenCalled()
     expect(deps.workspace.publish).not.toHaveBeenCalled()
     expect(deps.addDistTag).not.toHaveBeenCalled()
-    expect(deps.createDraftGitHubRelease).not.toHaveBeenCalled()
+    expect(deps.publishGitHubRelease).not.toHaveBeenCalled()
     expect(deps.generateReleaseNotes).toHaveBeenCalledOnce()
   })
 

@@ -17,7 +17,7 @@
  * the version bump is still written to local package.json (bumpVersion has no
  * dry-run path). Discarded on ephemeral CI; locally revert with
  * `git checkout -- packages package.json`. The dry run also previews the release
- * notes CI drafts for the tag, in the log and the job summary.
+ * notes CI publishes for the tag, in the log and the job summary.
  */
 import { PROJECT_ROOT } from '@tools/constants'
 import { execSync } from 'child_process'
@@ -131,7 +131,7 @@ export const runReleaseBump = async ({
   log(`\n  ${validated.version} => ${nextVersion}  (tag ${tag})\n`)
 
   // The tag's range differs from base..HEAD only by its own bump commit, which the notes
-  // filter drops, so for the same commits this preview has the same entries as the CI draft.
+  // filter drops, so for the same commits this preview has the same entries as the published notes.
   if (dryRun) {
     const fromVersion = await findChangelogBaseTag({ version: nextVersion })
     if (!fromVersion) {
