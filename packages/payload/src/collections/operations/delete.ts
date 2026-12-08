@@ -18,7 +18,7 @@ import { APIError, Locked } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import {
   beginHierarchyOperation,
-  getHierarchyDocumentIdentity,
+  getHierarchyDocumentKey,
 } from '../../hierarchy/hierarchyOperationScope.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
@@ -309,11 +309,11 @@ export const deleteOperation = async <
 
     /** Finish hierarchy writes sequentially, or commit each document on its own when required. */
     const deleteDocumentIndividually = async (doc: Doc): Promise<null | ResultDoc> => {
-      const identity = getHierarchyDocumentIdentity({
+      const docKey = getHierarchyDocumentKey({
         id: doc.id,
         collectionSlug: collectionConfig.slug,
       })
-      if (hierarchyScope?.state.deleted.has(identity)) {
+      if (hierarchyScope?.state.deleted.has(docKey)) {
         return runAfterDeleteWork({ doc, skipDeleteHooks: true })
       }
       const hasIndividualFileScope = Boolean(collectionConfig.upload)
@@ -384,7 +384,7 @@ export const deleteOperation = async <
           await completeFileOperationScope({ req })
         }
 
-        hierarchyScope?.state.deleted.add(identity)
+        hierarchyScope?.state.deleted.add(docKey)
         return result
       } catch (error) {
         await killTransaction(req)

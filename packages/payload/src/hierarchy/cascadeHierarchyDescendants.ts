@@ -5,7 +5,7 @@ import { APIError } from '../errors/index.js'
 import { shareFileOperationScope } from '../uploads/fileVersioning/fileOperationManager.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
-import { beginHierarchyOperation, getHierarchyDocumentIdentity } from './hierarchyOperationScope.js'
+import { beginHierarchyOperation, getHierarchyDocumentKey } from './hierarchyOperationScope.js'
 
 type FindHierarchyChildrenArgs = {
   collection: SanitizedCollectionConfig
@@ -66,22 +66,22 @@ export async function cascadeHierarchyDescendants({
   parentFieldName,
   req,
 }: Args): Promise<void> {
-  const identity = getHierarchyDocumentIdentity({ id, collectionSlug: collection.slug })
+  const docKey = getHierarchyDocumentKey({ id, collectionSlug: collection.slug })
   const path = req.context._payloadHierarchyDeletionPath
   const ancestors = Array.isArray(path)
     ? path.filter((value): value is string => typeof value === 'string')
     : []
 
-  if (ancestors.includes(identity)) {
+  if (ancestors.includes(docKey)) {
     throw new APIError('Cannot cascade through a circular hierarchy', 400)
   }
-  const deletionPath = [...ancestors, identity]
+  const deletionPath = [...ancestors, docKey]
 
   const hierarchyScope = beginHierarchyOperation({ req })
   const { state } = hierarchyScope
 
   try {
-    if (action === 'trash' && state.traversedTrash.has(identity)) {
+    if (action === 'trash' && state.traversedTrash.has(docKey)) {
       return
     }
 
@@ -92,18 +92,18 @@ export async function cascadeHierarchyDescendants({
     const children = await findHierarchyChildren({ id, collection, parentFieldName, req })
 
     for (const child of children) {
-      const childIdentity = getHierarchyDocumentIdentity({
+      const childDocKey = getHierarchyDocumentKey({
         id: child.id,
         collectionSlug: collection.slug,
       })
       // Check the active path before completed work so a circular published/draft
       // union still fails instead of silently cutting the cycle.
-      if (deletionPath.includes(childIdentity)) {
+      if (deletionPath.includes(childDocKey)) {
         throw new APIError('Cannot cascade through a circular hierarchy', 400)
       }
 
       if (action === 'trash') {
-        if (state.trashed.has(childIdentity)) {
+        if (state.trashed.has(childDocKey)) {
           continue
         }
 
@@ -129,9 +129,9 @@ export async function cascadeHierarchyDescendants({
           parentFieldName,
           req: childReq,
         })
-        state.trashed.add(childIdentity)
+        state.trashed.add(childDocKey)
       } else {
-        if (state.deleted.has(childIdentity)) {
+        if (state.deleted.has(childDocKey)) {
           continue
         }
         await req.payload.delete({
@@ -142,11 +142,11 @@ export async function cascadeHierarchyDescendants({
           trash: true,
           user: req.user,
         })
-        state.deleted.add(childIdentity)
+        state.deleted.add(childDocKey)
       }
     }
     if (action === 'trash') {
-      state.traversedTrash.add(identity)
+      state.traversedTrash.add(docKey)
     }
   } finally {
     hierarchyScope.close()
