@@ -41,7 +41,7 @@ pnpm payload migrate:create
 3. Set the secret: `pnpm wrangler secret put PAYLOAD_SECRET`
 4. `pnpm run deploy`
 
-`deploy` builds the app, runs your migrations against the remote D1 (`PAYLOAD_CLOUDFLARE_REMOTE=true payload migrate`), and then deploys it with `wrangler deploy`, so a failed build never leaves a migrated database behind. To try the production build locally first, run `pnpm preview`.
+`deploy` builds the app, runs your migrations against the remote D1 and R2 (`PAYLOAD_CLOUDFLARE_REMOTE=true payload migrate`), and then deploys it with `wrangler deploy`, so a failed build never leaves a migrated database behind. To try the production build locally first, run `pnpm preview`.
 
 Wrangler can't read secrets back from Cloudflare, so the migrations use the `PAYLOAD_SECRET` in your shell, or the one in `.dev.vars` if it isn't set. Run them with the Worker's secret, like `PAYLOAD_SECRET=<your secret> pnpm run deploy`, so anything a migration encrypts or signs works in the app. In CI, like Workers Builds, set `PAYLOAD_SECRET` as a build variable.
 

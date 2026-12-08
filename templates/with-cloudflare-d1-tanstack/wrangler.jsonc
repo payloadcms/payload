@@ -31,6 +31,8 @@
     {
       "binding": "R2",
       "bucket_name": "my-app",
+      // Like D1, so files a migration uploads land in the deployed bucket
+      "remote": true,
     },
   ],
   // Here's how to configure an additional environment.
@@ -39,7 +41,7 @@
   //   "staging": {
   //     "name": "my-app-staging",
   //     "d1_databases": [{ "binding": "D1", "database_id": "DATABASE_ID", "database_name": "my-app-staging", "remote": true }],
-  //     "r2_buckets": [{ "binding": "R2", "bucket_name": "my-app-staging" }],
+  //     "r2_buckets": [{ "binding": "R2", "bucket_name": "my-app-staging", "remote": true }],
   //   },
   // },
 }
