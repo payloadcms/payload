@@ -34,8 +34,8 @@ export async function cascadeHierarchyDescendants({
     throw new APIError('Cannot cascade through a circular hierarchy', 400)
   }
 
-  const scope = beginHierarchyOperation({ req })
-  const { state } = scope
+  const hierarchyScope = beginHierarchyOperation({ req })
+  const { state } = hierarchyScope
 
   try {
     if (deletedAt && state.traversedTrash.has(identity)) {
@@ -128,6 +128,6 @@ export async function cascadeHierarchyDescendants({
       state.traversedTrash.add(identity)
     }
   } finally {
-    scope.end()
+    hierarchyScope.close()
   }
 }

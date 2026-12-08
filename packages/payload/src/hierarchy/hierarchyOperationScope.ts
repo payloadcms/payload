@@ -24,7 +24,13 @@ export function beginHierarchyOperation({ req }: { req: PayloadRequest }) {
   context._payloadHierarchyOperation = state
 
   return {
-    checkpoint: () => {
+    close: () => {
+      if (!existing) {
+        delete context._payloadHierarchyOperation
+        delete req.context._payloadHierarchyOperation
+      }
+    },
+    createTrackingRollback: () => {
       const transactionID = req.transactionID
       if (!transactionID || transactionID instanceof Promise) {
         return () => undefined
@@ -51,12 +57,6 @@ export function beginHierarchyOperation({ req }: { req: PayloadRequest }) {
           }
         }
         state.checkpoints.delete(transactionID)
-      }
-    },
-    end: () => {
-      if (!existing) {
-        delete context._payloadHierarchyOperation
-        delete req.context._payloadHierarchyOperation
       }
     },
     state,
