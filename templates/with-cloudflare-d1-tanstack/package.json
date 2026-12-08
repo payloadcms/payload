@@ -8,7 +8,7 @@
     "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=8000\" payload build",
     "deploy": "pnpm run build && pnpm run deploy:database && wrangler deploy",
     "deploy:app": "pnpm run build && wrangler deploy",
-    "deploy:database": "cross-env NODE_ENV=production PAYLOAD_SECRET=ignore PAYLOAD_CLOUDFLARE_REMOTE=true payload migrate && wrangler d1 execute D1 --command \"PRAGMA optimize\" --remote",
+    "deploy:database": "cross-env NODE_ENV=production PAYLOAD_CLOUDFLARE_REMOTE=true payload migrate && wrangler d1 execute D1 --command \"PRAGMA optimize\" --remote",
     "dev": "cross-env NODE_OPTIONS=--no-deprecation vite dev",
     "devsafe": "rm -rf dist && cross-env NODE_OPTIONS=--no-deprecation vite dev",
     "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation payload generate:importmap",

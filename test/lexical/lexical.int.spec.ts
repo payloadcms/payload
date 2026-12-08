@@ -2310,6 +2310,35 @@ test.describe('Lexical node union naming', () => {
     expect(afterSchemas).toContain("'documents'")
   })
 
+  test('keeps the output node union name when the first collections are added', () => {
+    const articles = () => ({
+      slug: 'articles',
+      fields: [
+        {
+          name: 'content',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [RelationshipFeature({ disabledCollections: ['articles'] }), UploadFeature()],
+          }),
+        },
+      ],
+    })
+    const getOutputUnionNames = (collections: Record<string, unknown>[]) =>
+      Object.keys(getNodeUnionDefinitions({ collections })).filter(
+        (name) => !name.endsWith('_Input'),
+      )
+
+    const before = getOutputUnionNames([articles()])
+    const after = getOutputUnionNames([
+      articles(),
+      { slug: 'pages', fields: [] },
+      { slug: 'media', fields: [], upload: true },
+    ])
+
+    expect(before).toHaveLength(1)
+    expect(after).toEqual(before)
+  })
+
   test('gives editors that reference different collections distinct node unions', () => {
     const definitions = getNodeUnionDefinitions({
       collections: [
