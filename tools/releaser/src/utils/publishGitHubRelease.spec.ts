@@ -84,7 +84,8 @@ describe('publishGitHubRelease', () => {
     log.mockRestore()
   })
 
-  it('should refuse to overwrite an already-published release', async () => {
+  it('should leave an already-published release unchanged and return its URL', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(
@@ -93,17 +94,19 @@ describe('publishGitHubRelease', () => {
         ]),
       )
 
-    await expect(
-      publishGitHubRelease({
-        branch: 'main',
-        tag: 'v4.0.0-canary.10',
-        releaseNotes: 'notes',
-        fetchImpl: fetchImpl as unknown as typeof fetch,
-      }),
-    ).rejects.toThrow(/already-published/)
+    const { releaseUrl } = await publishGitHubRelease({
+      branch: 'main',
+      tag: 'v4.0.0-canary.10',
+      releaseNotes: 'notes',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    })
 
+    expect(releaseUrl).toBe('https://github.com/payloadcms/payload/releases/tag/v4.0.0-canary.10')
     // Only the list call happened — no PATCH/POST was attempted.
     expect(fetchImpl).toHaveBeenCalledTimes(1)
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^::warning .*left unchanged/))
+
+    log.mockRestore()
   })
 
   it('should throw when the release response has no html_url', async () => {

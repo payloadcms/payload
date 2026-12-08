@@ -18,7 +18,7 @@ const PER_PAGE = 100
 
 /**
  * Creates the GitHub release for `tag` as published, or publishes an existing draft
- * for it with these notes.
+ * for it with these notes. An already-published release is left unchanged.
  */
 export const publishGitHubRelease = async ({
   branch,
@@ -28,12 +28,13 @@ export const publishGitHubRelease = async ({
 }: Args): Promise<{ releaseUrl: string }> => {
   const existing = await findReleaseByTag({ fetchImpl, tag })
 
-  // Only a still-draft release is safe to overwrite. A matching PUBLISHED release
-  // means this tag already shipped — refuse rather than clobber its live notes.
+  // Only a still-draft release is safe to overwrite. A published one means this is a
+  // re-run after success: keep its live notes, and return so the SBOM jobs still run.
   if (existing && !existing.draft) {
-    throw new Error(
-      `Refusing to overwrite the already-published GitHub release for ${tag}. Edit it manually if the update is intended.`,
+    console.log(
+      `::warning title=GitHub release already published::${tag} is already published and was left unchanged. Edit it manually if an update is intended.`,
     )
+    return { releaseUrl: `https://github.com/${REPO}/releases/tag/${tag}` }
   }
 
   if (existing) {
