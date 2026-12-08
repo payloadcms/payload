@@ -21,6 +21,7 @@ import { useTranslation } from '../../providers/Translation/index.js'
 import { requests } from '../../utilities/api.js'
 import { shouldPermanentlyDelete } from '../../utilities/shouldPermanentlyDelete.js'
 import { ConfirmationModal } from '../ConfirmationModal/index.js'
+import { HierarchyDeletionWarning } from '../HierarchyDeletionWarning/index.js'
 import { PopupList } from '../Popup/index.js'
 import { Translation } from '../Translation/index.js'
 
@@ -63,11 +64,12 @@ export const DeleteDocument: React.FC<Props> = (props) => {
   const { i18n, t } = useTranslation()
   const { title } = useDocumentTitle()
   const { startRouteTransition } = useRouteTransition()
-  const { openModal } = useModal()
+  const { isModalOpen, openModal } = useModal()
   const { reportUpdate } = useDocumentEvents()
 
   const modalSlug = `delete-${id}`
   const descriptionID = `${modalSlug}-description`
+  const warningID = `${modalSlug}-hierarchy-warning`
   const focusTrapOptions = useMemo(
     () => ({ initialFocus: () => document.getElementById(`${modalSlug}-cancel`) ?? false }),
     [modalSlug],
@@ -195,9 +197,13 @@ export const DeleteDocument: React.FC<Props> = (props) => {
                     '1': ({ children }) => <strong>{children}</strong>,
                   }}
                   i18nKey={
-                    collectionConfig.trash && hasTrashPermission
-                      ? 'general:aboutToTrash'
-                      : 'general:aboutToDelete'
+                    shouldPermanentlyDelete({
+                      deletePermanently,
+                      hasDeletePermission,
+                      hasTrashPermission,
+                    })
+                      ? 'general:aboutToDelete'
+                      : 'general:aboutToTrash'
                   }
                   t={t}
                   variables={{
@@ -206,6 +212,17 @@ export const DeleteDocument: React.FC<Props> = (props) => {
                   }}
                 />
               </span>
+              <HierarchyDeletionWarning
+                collections={[collectionConfig]}
+                id={warningID}
+                isOpen={isModalOpen(modalSlug)}
+                permanentlyDelete={shouldPermanentlyDelete({
+                  deletePermanently,
+                  hasDeletePermission,
+                  hasTrashPermission,
+                })}
+                selections={{ [collectionSlug]: { ids: [id] } }}
+              />
               {collectionConfig.trash && hasTrashPermission && hasDeletePermission && (
                 <CheckboxInput
                   checked={deletePermanently}
@@ -218,7 +235,9 @@ export const DeleteDocument: React.FC<Props> = (props) => {
               )}
             </Fragment>
           }
-          className={baseClass}
+          className={
+            collectionConfig.hierarchy ? `${baseClass} hierarchy-deletion-dialog` : baseClass
+          }
           confirmingLabel={t('general:deleting')}
           focusTrapOptions={focusTrapOptions}
           heading={t('general:confirmDeletion')}

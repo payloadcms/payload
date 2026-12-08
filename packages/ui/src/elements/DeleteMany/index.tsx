@@ -15,6 +15,7 @@ import { useTranslation } from '../../providers/Translation/index.js'
 import { requests } from '../../utilities/api.js'
 import { shouldPermanentlyDelete } from '../../utilities/shouldPermanentlyDelete.js'
 import { ConfirmationModal } from '../ConfirmationModal/index.js'
+import { HierarchyDeletionWarning } from '../HierarchyDeletionWarning/index.js'
 import { ListSelectionButton } from '../ListSelection/index.js'
 import { Translation } from '../Translation/index.js'
 
@@ -105,10 +106,13 @@ export function DeleteMany({
   const currentLocale = useLocale()
   const locale = currentLocale?.code
   const { i18n } = useTranslation()
-  const { openModal } = useModal()
+  const { isModalOpen, openModal } = useModal()
 
   const [deletePermanently, setDeletePermanently] = React.useState(false)
   const confirmManyDeleteDrawerSlug = `${modalPrefix ? `${modalPrefix}-` : ''}confirm-delete-many-docs`
+  const descriptionID = `${confirmManyDeleteDrawerSlug}-description`
+  const trashWarningID = `${confirmManyDeleteDrawerSlug}-trash-warning`
+  const deleteWarningID = `${confirmManyDeleteDrawerSlug}-delete-warning`
 
   const handleDelete = React.useCallback(async () => {
     const deletingOneCollection = Object.keys(selections).length === 1
@@ -307,6 +311,27 @@ export function DeleteMany({
     },
   )
 
+  const selectedHierarchyCollections = collections.filter(
+    (collection) => collection.hierarchy && selections[collection.slug],
+  )
+  const permanentlyDeletedHierarchyCollections = selectedHierarchyCollections.filter((collection) =>
+    shouldPermanentlyDelete({
+      deletePermanently,
+      hasDeletePermission,
+      hasTrashPermission: Boolean(collection.trash) && hasTrashPermission,
+      isTrashView: viewType === 'trash',
+    }),
+  )
+  const trashedHierarchyCollections = selectedHierarchyCollections.filter(
+    (collection) => !permanentlyDeletedHierarchyCollections.includes(collection),
+  )
+  const permanentlyDeleteSelection = shouldPermanentlyDelete({
+    deletePermanently,
+    hasDeletePermission,
+    hasTrashPermission: Boolean(trash) && hasTrashPermission,
+    isTrashView: viewType === 'trash',
+  })
+
   return (
     <React.Fragment>
       <ListSelectionButton
@@ -319,30 +344,49 @@ export function DeleteMany({
         {t('general:delete')}
       </ListSelectionButton>
       <ConfirmationModal
+        aria-describedby={descriptionID}
         body={
           <React.Fragment>
-            <p>
-              {trash && hasTrashPermission ? (
-                viewType === 'trash' ? (
-                  <Translation
-                    elements={{
-                      '0': ({ children }) => <strong>{children}</strong>,
-                      '1': ({ children }) => <strong>{children}</strong>,
-                    }}
-                    i18nKey="general:aboutToPermanentlyDeleteTrash"
-                    t={t}
-                    variables={{
-                      count: labelCount ?? 0,
-                      label: labelString,
-                    }}
-                  />
-                ) : (
-                  t('general:aboutToTrashCount', { count: labelCount, label: labelString })
-                )
+            <p id={descriptionID}>
+              {viewType === 'trash' && trash && hasTrashPermission ? (
+                <Translation
+                  elements={{
+                    '0': ({ children }) => <strong>{children}</strong>,
+                    '1': ({ children }) => <strong>{children}</strong>,
+                  }}
+                  i18nKey="general:aboutToPermanentlyDeleteTrash"
+                  t={t}
+                  variables={{
+                    count: labelCount ?? 0,
+                    label: labelString,
+                  }}
+                />
+              ) : !permanentlyDeleteSelection ? (
+                t('general:aboutToTrashCount', { count: labelCount, label: labelString })
               ) : (
                 t('general:aboutToDeleteCount', { count: labelCount, label: labelString })
               )}
             </p>
+            <HierarchyDeletionWarning
+              collections={trashedHierarchyCollections}
+              id={trashWarningID}
+              isOpen={isModalOpen(confirmManyDeleteDrawerSlug)}
+              permanentlyDelete={false}
+              search={search}
+              selections={selections}
+              viewType={viewType === 'trash' ? 'trash' : undefined}
+              where={where}
+            />
+            <HierarchyDeletionWarning
+              collections={permanentlyDeletedHierarchyCollections}
+              id={deleteWarningID}
+              isOpen={isModalOpen(confirmManyDeleteDrawerSlug)}
+              permanentlyDelete
+              search={search}
+              selections={selections}
+              viewType={viewType === 'trash' ? 'trash' : undefined}
+              where={where}
+            />
             {trash && hasTrashPermission && hasDeletePermission && viewType !== 'trash' && (
               <CheckboxInput
                 checked={deletePermanently}
@@ -354,6 +398,7 @@ export function DeleteMany({
             )}
           </React.Fragment>
         }
+        className={selectedHierarchyCollections.length ? 'hierarchy-deletion-dialog' : undefined}
         confirmingLabel={t('general:deleting')}
         heading={t('general:confirmDeletion')}
         modalSlug={confirmManyDeleteDrawerSlug}

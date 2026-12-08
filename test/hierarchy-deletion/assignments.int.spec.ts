@@ -1,6 +1,10 @@
+import { createPayloadRequest } from 'payload'
 import { expect } from 'vitest'
 
+// eslint-disable-next-line payload/no-relative-monorepo-imports -- Exercise the internal preview against real hierarchy data.
+import { getHierarchyDeletionPreview } from '../../packages/payload/src/hierarchy/getHierarchyDeletionPreview.js'
 import { test } from '../__helpers/int/vitest.js'
+import { devUser } from '../credentials.js'
 import {
   contentSlug,
   folderFieldName,
@@ -8,9 +12,104 @@ import {
   localizedPagesSlug,
   tagFieldName,
   tagsSlug,
+  usersSlug,
 } from './shared.js'
 
 test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () => {
+  test('previews the actual nested and assigned documents', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const parent = await payload.create({ collection: foldersSlug, data: { title: 'Campaigns' } })
+    const child = await payload.create({
+      collection: foldersSlug,
+      data: { [folderFieldName]: parent.id, title: 'Spring launch' },
+    })
+    await payload.create({
+      collection: contentSlug,
+      data: { [folderFieldName]: child.id, title: 'Launch notes' },
+    })
+    const landingPage = await payload.create({
+      collection: localizedPagesSlug,
+      data: { [folderFieldName]: parent.id, title: 'Landing page' },
+    })
+    await payload.create({
+      collection: localizedPagesSlug,
+      data: { parent: landingPage.id, title: 'Nested page' },
+    })
+
+    const selections = { [foldersSlug]: { ids: [parent.id, child.id] } }
+    const trashed = await getHierarchyDeletionPreview({
+      permanentlyDelete: false,
+      req,
+      selections,
+    })
+    expect(trashed).toMatchObject([
+      {
+        action: 'trash',
+        title: 'Campaigns',
+        children: [
+          {
+            action: 'trash',
+            title: 'Spring launch',
+            children: [{ action: 'delete', title: 'Launch notes' }],
+          },
+          {
+            action: 'trash',
+            title: 'Landing page',
+            children: [{ action: 'trash', title: 'Nested page' }],
+          },
+        ],
+      },
+    ])
+
+    const deleted = await getHierarchyDeletionPreview({
+      permanentlyDelete: true,
+      req,
+      selections,
+    })
+    expect(deleted[0]?.action).toBe('delete')
+    expect(deleted[0]?.children[0]?.action).toBe('delete')
+    expect(deleted[0]?.children[1]?.action).toBe('trash')
+  })
+
+  test('previews a document assigned only in its latest draft', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const publishedFolder = await payload.create({
+      collection: foldersSlug,
+      data: { title: 'Published folder' },
+    })
+    const draftFolder = await payload.create({
+      collection: foldersSlug,
+      data: { title: 'Draft folder' },
+    })
+    const page = await payload.create({
+      collection: localizedPagesSlug,
+      data: { [folderFieldName]: publishedFolder.id, title: 'Published page' },
+    })
+    await payload.update({
+      id: page.id,
+      collection: localizedPagesSlug,
+      data: { [folderFieldName]: draftFolder.id, title: 'Pending page' },
+      draft: true,
+    })
+
+    const preview = await getHierarchyDeletionPreview({
+      permanentlyDelete: false,
+      req,
+      selections: { [foldersSlug]: { ids: [draftFolder.id] } },
+    })
+    expect(preview[0]?.children).toMatchObject([{ action: 'trash', title: 'Pending page' }])
+  })
+
   for (const collection of [foldersSlug, tagsSlug]) {
     for (const operation of ['delete', 'trash'] as const) {
       const action = operation === 'delete' ? 'deleting' : 'trashing'

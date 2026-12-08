@@ -732,6 +732,8 @@ Live descendant deletes and trash updates run their hooks and use the caller's `
 
 Documents with a single-value relationship to a deleted or trashed hierarchy item follow the same action: deleting the hierarchy item permanently deletes them, while trashing it moves them to Trash when their collection supports Trash. If the assigned collection does not support Trash, its documents are permanently deleted. This applies when the relationship exists in either the stored document or its latest draft. Their normal delete or update hooks run. Multi-value relationships use Payload's normal behavior: trashing an item retains its references so they reappear if the item is restored, while permanent deletion follows the database adapter's relationship cleanup behavior. Hierarchy does not update the assigned documents or run their hooks.
 
+The Admin delete confirmation lists the affected hierarchy items and assigned documents with the action for each one.
+
 **Example:**
 
 ```ts

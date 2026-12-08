@@ -1,5 +1,6 @@
 import type { ServerFunction } from 'payload'
 
+import { renderHierarchyDeletionIcons } from '../elements/HierarchyDeletionWarning/renderIcons.server.js'
 import { renderTabHandler } from '../elements/Nav/SidebarTabs/renderTabServerFn.js'
 import { _internal_renderFieldHandler } from '../forms/fieldSchemasToFormState/serverFunctions/renderFieldServerFn.js'
 import { getDefaultLayoutHandler, renderWidgetHandler } from '../views/Dashboard/serverFunctions.js'
@@ -36,6 +37,7 @@ export const sharedServerFunctions: Record<string, ServerFunction<any, any>> = {
   'render-document': renderDocumentHandler,
   'render-document-slots': renderDocumentSlotsHandler,
   'render-field': _internal_renderFieldHandler,
+  'render-hierarchy-deletion-icons': renderHierarchyDeletionIcons,
   'render-list': renderListHandler,
   'render-tab': renderTabHandler,
   'render-widget': renderWidgetHandler,
