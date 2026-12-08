@@ -300,6 +300,129 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     expect(main._status).toBe('published')
   })
 
+  test('should check a shared relationship only in the locale of the create', async ({
+    payload,
+  }) => {
+    reference.filterOptions = ({ req }) => req.locale === 'en'
+    const { dependent, req, target, trusted } = await prepareRelatedDocuments({
+      payload,
+      targetOnMain: true,
+    })
+    const options = { branch, overrideAccess: false, req }
+
+    expect((await trusted.branches.merge({ ...options, dryRun: true })).canMerge).toBe(true)
+    const result = await trusted.branches.merge(options)
+    expect(result.merged.map(({ docID }) => docID)).toEqual([dependent.id])
+    const main = await trusted.findByID({
+      id: dependent.id,
+      branch: 'main',
+      collection: nativeValidationSlug,
+      depth: 0,
+    })
+    expect(main.link.reference.value).toBe(target.id)
+  })
+
+  test('should promote a required filtered relationship stored only in English', async ({
+    payload,
+  }) => {
+    const trusted = createTrustedPayload(payload)
+    const collection = nativeValidationSlug
+    const user = await trusted.create({
+      collection: 'users',
+      data: { email: 'translated-relationship@example.com', password: 'test' },
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: 'users' } })
+    const options = { branch, overrideAccess: false, req }
+    const target = await trusted.create({
+      collection,
+      data: { ...validData, title: 'Eligible target' },
+    })
+    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    const related = payload.collections[collection]!.config.fields.find(
+      (field): field is RelationshipField =>
+        field.type === 'relationship' && field.name === 'related',
+    )!
+    const wasRequired = related.required
+
+    try {
+      related.required = true
+      const dependent = await trusted.create({
+        branch,
+        collection,
+        data: {
+          ...validData,
+          link: { type: 'internal', reference: { relationTo: collection, value: target.id } },
+          related: target.id,
+        },
+        locale: 'en',
+      })
+      expect((await trusted.branches.merge({ ...options, dryRun: true })).canMerge).toBe(true)
+
+      const result = await trusted.branches.merge(options)
+      expect(result.merged.map(({ docID }) => docID)).toEqual([dependent.id])
+      const main = await trusted.findByID({
+        id: dependent.id,
+        branch: 'main',
+        collection,
+        depth: 0,
+        locale: 'en',
+      })
+      expect(main.related).toBe(target.id)
+    } finally {
+      related.required = wasRequired
+    }
+  })
+
+  test('should only check filter membership for a stored translation on promotion', async ({
+    payload,
+  }) => {
+    const { dependent, trusted } = await prepareTranslatedRelationship({ payload })
+    const field = payload.collections[nativeDraftValidationSlug]!.config.fields.find(
+      (field): field is RelationshipField =>
+        field.type === 'relationship' && field.name === 'related',
+    )!
+    const validate = vi.spyOn(field, 'validate')
+
+    const result = await trusted.branches.merge({ branch })
+    expect(result.merged.map(({ docID }) => docID)).toContain(dependent.id)
+    const createLocales = validate.mock.calls
+      .filter(([, options]) => options.operation === 'create')
+      .map(([, options]) => options.req.locale)
+    expect(createLocales).not.toContain('fr')
+  })
+
+  test('should check a filtered relationship inside a translated array row', async ({
+    payload,
+  }) => {
+    const { dependent, target, trusted } = await prepareTranslatedRelationship({ payload })
+    await trusted.update({
+      id: dependent.id,
+      branch,
+      collection: nativeDraftValidationSlug,
+      data: {
+        _status: 'published',
+        items: [{ label: 'Translated row', related: target.id }],
+        related: null,
+      },
+      locale: 'fr',
+    })
+    await trusted.update({
+      id: target.id,
+      branch,
+      collection: nativeValidationSlug,
+      data: { title: 'Ineligible target' },
+    })
+
+    await expect(trusted.branches.merge({ branch })).rejects.toMatchObject({
+      name: 'ValidationError',
+      data: {
+        errors: expect.arrayContaining([
+          expect.objectContaining({ locale: 'fr', path: 'items.0.related' }),
+        ]),
+      },
+    })
+  })
+
   test('should enforce an explicit false polymorphic filter during the ordered write', async ({
     payload,
   }) => {
@@ -344,6 +467,60 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     expect(result.validationErrors).toEqual([])
     expect(result.merged.map(({ docID }) => docID)).toEqual([target.id, dependent.id])
   })
+
+  for (const excludedFirst of [true, false]) {
+    test(`should return blocked changes for a cycle with an unselected target created ${excludedFirst ? 'first' : 'last'}`, async ({
+      payload,
+    }) => {
+      const trusted = createTrustedPayload(payload)
+      const collection = nativeValidationSlug
+      await trusted.create({ collection: branchesSlug, data: { name: branch } })
+      const createDocument = () =>
+        trusted.create({ branch, collection, data: { ...validData, title: 'Eligible target' } })
+      const first = await createDocument()
+      const earlierTarget = await createDocument()
+      const laterTarget = await createDocument()
+      const [excluded, second] = excludedFirst
+        ? [earlierTarget, laterTarget]
+        : [laterTarget, earlierTarget]
+
+      await trusted.update({
+        id: first.id,
+        branch,
+        collection,
+        data: {
+          link: { type: 'internal', reference: { relationTo: collection, value: second.id } },
+          related: excluded.id,
+        },
+      })
+      await trusted.update({
+        id: second.id,
+        branch,
+        collection,
+        data: {
+          link: { type: 'internal', reference: { relationTo: collection, value: first.id } },
+        },
+      })
+      const { docs: selected } = await trusted.find({
+        collection: branchChangesSlug,
+        depth: 0,
+        pagination: false,
+        where: {
+          and: [{ branch: { equals: branch } }, { 'doc.value': { in: [first.id, second.id] } }],
+        },
+      })
+      expect(selected).toHaveLength(2)
+      const options = { branch, changes: selected.map(({ id }) => id) }
+      const preview = await trusted.branches.merge({ ...options, dryRun: true })
+      expect(preview.canMerge).toBe(false)
+      expect(preview.blocked.map(({ docID }) => docID)).toEqual(
+        expect.arrayContaining([first.id, second.id]),
+      )
+
+      const result = await trusted.branches.merge(options)
+      expect(result).toMatchObject({ blocked: preview.blocked, canMerge: false, merged: [] })
+    })
+  }
 
   test('should report both documents in a filtered dependency cycle during preview', async ({
     payload,
