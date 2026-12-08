@@ -77,7 +77,7 @@ test('bulk deleting a hierarchy item trashes it and its descendants', async ({ p
   }
 })
 
-test('bulk deleting a hierarchy page previews its descendants', async ({ page }) => {
+test('bulk deleting a hierarchy page previews and trashes its descendants', async ({ page }) => {
   const parent = await payload.create({
     collection: pagesSlug,
     data: { title: 'Bulk preview parent' },
@@ -99,6 +99,13 @@ test('bulk deleting a hierarchy page previews its descendants', async ({ page })
     await expect(
       confirmation.locator('.hierarchy-deletion-warning__title', { hasText: child.title }),
     ).toBeVisible()
+    await confirmation.locator('[data-dialog-action="confirm"]').click()
+    await expect
+      .poll(
+        async () =>
+          (await payload.findByID({ collection: pagesSlug, id: child.id, trash: true })).deletedAt,
+      )
+      .toBeTruthy()
   } finally {
     await payload
       .delete({ collection: pagesSlug, id: parent.id, overrideAccess: true, trash: true })
