@@ -194,7 +194,7 @@ export async function getHierarchyDeletionPreview({
   viewType,
   where,
 }: Args): Promise<HierarchyDeletionPreviewItem[]> {
-  const items: HierarchyDeletionPreviewItem[] = []
+  const topLevelItems = new Map<string, HierarchyDeletionPreviewItem>()
   const visitedHierarchy = new Set<string>()
   const assignedItems = new Map<string, HierarchyDeletionPreviewItem>()
 
@@ -220,6 +220,11 @@ export async function getHierarchyDeletionPreview({
       throw new APIError('Cannot preview a circular hierarchy', 400)
     }
     if (visitedHierarchy.has(key)) {
+      const topLevelItem = topLevelItems.get(key)
+      if (path.size && topLevelItem) {
+        topLevelItems.delete(key)
+        return topLevelItem
+      }
       return undefined
     }
     visitedHierarchy.add(key)
@@ -353,10 +358,10 @@ export async function getHierarchyDeletionPreview({
         path: new Set(),
       })
       if (item) {
-        items.push(item)
+        topLevelItems.set(`${collectionSlug}:${root.id}`, item)
       }
     }
   }
 
-  return items
+  return [...topLevelItems.values()]
 }
