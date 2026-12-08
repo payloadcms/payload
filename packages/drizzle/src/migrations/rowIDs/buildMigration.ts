@@ -1,6 +1,8 @@
 import type { DrizzleAdapter, RequireDrizzleKit } from '../../types.js'
 import type { RowIDMigrationPlan, RowIDSnapshot } from './types.js'
 
+import { getArrayRowIDIndexName } from '../../schema/getArrayRowIDIndexName.js'
+
 /** Prepare the row-key conversion separately from unrelated config changes. */
 export async function buildRowIDMigration({
   adapter,
@@ -58,6 +60,14 @@ export async function buildRowIDMigration({
 
     columns.id = structuredClone(target.columns.id)
     columns._uuid = structuredClone(target.columns._uuid)
+
+    const indexName = getArrayRowIDIndexName({
+      adapter: { name: before.dialect === 'postgresql' ? 'postgres' : 'sqlite' },
+      tableName: target.name,
+    })
+    if (target.indexes[indexName]) {
+      snapshot.tables[key].indexes[indexName] = structuredClone(target.indexes[indexName])
+    }
   }
 
   if (!conversions.size) {

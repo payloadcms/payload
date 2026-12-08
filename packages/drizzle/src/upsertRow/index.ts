@@ -744,7 +744,9 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
 
     for (const [selectTableName, tableRows] of Object.entries(selectsToInsert)) {
       const selectTable = adapter.tables[selectTableName]
-      if (operation === 'update') {
+      const parentTableName = adapter.rawRelations[selectTableName]?.parent?.to
+      // Replacing array or block rows already deletes their selections through the foreign key.
+      if (operation === 'update' && parentTableName === tableName) {
         await adapter.deleteWhere({
           db,
           tableName: selectTableName,
@@ -752,7 +754,6 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         })
       }
 
-      const parentTableName = adapter.rawRelations[selectTableName]?.parent?.to
       const parentIDs = arraysBlocksUUIDMap.get(parentTableName)
 
       if (parentIDs) {
