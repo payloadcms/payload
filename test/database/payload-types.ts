@@ -332,6 +332,14 @@ export interface RowIdStorage {
         label?: string | null;
       }[]
     | null;
+  case_parent_uuid?: string | null;
+  caseItems?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  referenceBlocks?: RowReference[] | null;
   indexedItems?:
     | {
         parent_uuid?: string | null;
@@ -358,6 +366,18 @@ export interface Content {
   id?: string | null;
   blockName?: string | null;
   blockType: 'content';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "RowReference".
+ */
+export interface RowReference {
+  uuid?: string | null;
+  _order?: number | null;
+  colors?: ('red' | 'blue')[] | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'row-reference';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1649,6 +1669,26 @@ export interface RowIdStorageSelect<T extends boolean = true> {
     | {
         id?: T;
         label?: T;
+      };
+  case_parent_uuid?: T;
+  caseItems?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  referenceBlocks?:
+    | T
+    | {
+        'row-reference'?:
+          | T
+          | {
+              uuid?: T;
+              _order?: T;
+              colors?: T;
+              id?: T;
+              blockName?: T;
+            };
       };
   indexedItems?:
     | T

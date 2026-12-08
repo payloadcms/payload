@@ -6184,6 +6184,14 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       { db: 'drizzle' },
       async ({ onTestFinished, payload }) => {
         const collection = 'select-has-many'
+        if (payload.db.name === 'sqlite') {
+          // Rows with equal positions can be returned in either order with this index.
+          const execute = (raw: string) => payload.db.execute({ drizzle: payload.db.drizzle, raw })
+          await execute('CREATE INDEX review_row_positions ON select_has_many_rows (_parent_id, _order, _uuid DESC)')
+          onTestFinished(async () => {
+            await execute('DROP INDEX review_row_positions')
+          })
+        }
         const childID = 7
         const firstRow = {
           id: '000000000000000000000002',

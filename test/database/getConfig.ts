@@ -68,6 +68,27 @@ export const getConfig: () => Partial<Config> = () => ({
       slug: rowIDStorageSlug,
       fields: [
         ...getRowIDFields(),
+        { name: 'case_parent_uuid', type: 'text', index: true },
+        {
+          name: 'caseItems',
+          type: 'array',
+          dbName: 'row_id_storage_Case',
+          fields: [{ name: 'label', type: 'text' }],
+        },
+        {
+          name: 'referenceBlocks',
+          type: 'blocks',
+          blocks: [
+            {
+              slug: 'row-reference',
+              fields: [
+                { name: 'uuid', type: 'text' },
+                { name: '_order', type: 'number' },
+                { name: 'colors', type: 'select', hasMany: true, options: ['red', 'blue'] },
+              ],
+            },
+          ],
+        },
         {
           name: 'indexedItems',
           type: 'array',

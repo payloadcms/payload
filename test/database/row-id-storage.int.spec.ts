@@ -101,6 +101,101 @@ test.suite(
       })
     })
 
+    test('keeps both indexes when a field index and a row ID index differ only in case', async ({
+      payload,
+    }) => {
+      const collection = rowIDStorageSlug
+      const item = { id: 'case-row', label: 'Original' }
+      const { id } = await payload.create({
+        collection,
+        data: { case_parent_uuid: 'indexed', caseItems: [item] },
+        overrideAccess: true,
+      })
+
+      const { generateDrizzleJson } = await payload.db.requireDrizzleKit()
+      const { tables } = await generateDrizzleJson(payload.db.schema)
+      const postgres = payload.db.name === 'postgres'
+      const prefix = postgres ? `${payload.db.schemaName || 'public'}.` : ''
+      const arrayTableName = 'row_id_storage_Case'
+      const rowIDIndex = postgres
+        ? `${arrayTableName}_parent_uuid_idx`
+        : `${arrayTableName}_parent_uuid_1_idx`
+      expect(
+        tables[`${prefix}row_id_storage`]?.indexes.row_id_storage_case_parent_uuid_idx,
+      ).toMatchObject({ isUnique: false })
+      expect(tables[`${prefix}${arrayTableName}`]?.indexes[rowIDIndex]).toMatchObject({
+        isUnique: true,
+      })
+
+      await expect(
+        payload.db.updateOne({ collection, id, data: { caseItems: { $push: item } } }),
+      ).rejects.toThrow()
+      const saved = await payload.findByID({ collection, id, overrideAccess: true })
+      expect(saved.caseItems).toEqual([item])
+    })
+
+    test('preserves a configured uuid field alongside the public block ID', async ({ payload }) => {
+      const collection = rowIDStorageSlug
+      const block = { id: 'first-block', blockType: 'row-reference' as const, uuid: 'ref-42' }
+      const { id } = await payload.create({
+        collection,
+        data: { referenceBlocks: [block] },
+        overrideAccess: true,
+      })
+      const saved = await payload.findByID({ collection, id, overrideAccess: true })
+      expect(saved.referenceBlocks).toMatchObject([block])
+    })
+
+    test('keeps selections on their own block when configured positions repeat', async ({
+      payload,
+    }) => {
+      const collection = rowIDStorageSlug
+      const { id } = await payload.create({
+        collection,
+        data: {
+          referenceBlocks: [
+            { id: 'first-block', blockType: 'row-reference', _order: 1, colors: ['red'] },
+            { id: 'second-block', blockType: 'row-reference', _order: 1, colors: ['blue'] },
+          ],
+        },
+        overrideAccess: true,
+      })
+      const saved = await payload.findByID({ collection, id, overrideAccess: true })
+      expect(
+        Object.fromEntries(saved.referenceBlocks!.map((block) => [block.id, block.colors])),
+      ).toEqual({
+        'first-block': ['red'],
+        'second-block': ['blue'],
+      })
+    })
+
+    test('rolls back the whole array append when its last row has a duplicate ID', async ({
+      payload,
+    }) => {
+      const collection = rowIDStorageSlug
+      const original = { id: 'existing', label: 'Original' }
+      const { id } = await payload.create({
+        collection,
+        data: { items: [original] },
+        overrideAccess: true,
+      })
+      const additions = Array.from({ length: 100 }, (_, i) => ({
+        id: `new-${i}`,
+        label: `New ${i}`,
+      }))
+      const append = (items: typeof additions) =>
+        payload.db.updateOne({ collection, id, data: { items: { $push: items } } })
+
+      await expect(append([...additions, original])).rejects.toThrow()
+      const afterConflict = await payload.findByID({ collection, id, overrideAccess: true })
+      expect(afterConflict.items).toEqual([original])
+
+      await append(additions)
+      const retried = await payload.findByID({ collection, id, overrideAccess: true })
+      expect(retried.items).toHaveLength(additions.length + 1)
+      expect(retried.items).toEqual(expect.arrayContaining([original, ...additions]))
+    })
+
     test('concurrent appends can reuse an ID across documents but only once per array', async ({
       payload,
     }) => {
