@@ -25,8 +25,8 @@ export type CreatePayloadLinkTransformerArgs = {
    *
    * Without this, internal links will export as `[text]()` with an empty href.
    *
-   * @deprecated Add `generateFrontendPath` to the linked collections instead. Internal links then
-   * use `fields.doc.frontendPath`, and this is only used for links without one. Will be removed in v5.
+   * @deprecated Add `generateFrontendURL` to the linked collections instead. Internal links then
+   * use `fields.doc.frontendURL`, and this is only used for links without one. Will be removed in v5.
    */
   internalDocToHref?: (args: { linkNode: SerializedLinkNode }) => string
 }
@@ -66,23 +66,23 @@ export const createPayloadLinkTransformer = (
     let url: string
 
     if (fields.linkType === 'internal') {
-      const frontendPath = fields.doc?.frontendPath
+      const frontendURL = fields.doc?.frontendURL
 
-      if (frontendPath !== undefined) {
+      if (frontendURL !== undefined) {
         if (args?.internalDocToHref && !hasWarnedAboutInternalDocToHref) {
           hasWarnedAboutInternalDocToHref = true
           // eslint-disable-next-line no-console
           console.warn(
-            'Lexical → Markdown converter: internalDocToHref is ignored for links that have a frontend path from generateFrontendPath, and only used for the rest. internalDocToHref is deprecated and will be removed in v5',
+            'Lexical → Markdown converter: internalDocToHref is ignored for links that have a frontend URL from generateFrontendURL, and only used for the rest. internalDocToHref is deprecated and will be removed in v5',
           )
         }
-        url = sanitizeUrl(frontendPath ?? '')
+        url = sanitizeUrl(frontendURL ?? '')
       } else if (args?.internalDocToHref) {
         url = sanitizeUrl(args.internalDocToHref({ linkNode: node.exportJSON() }))
       } else {
         // eslint-disable-next-line no-console
         console.warn(
-          'Lexical → Markdown converter: found internal link without a frontend path, so the link will have an empty href. Add generateFrontendPath to the linked collection and fetch the document with a depth of at least 1 (the default)',
+          'Lexical → Markdown converter: found internal link without a frontend URL, so the link will have an empty href. Add generateFrontendURL to the linked collection and fetch the document with a depth of at least 1 (the default)',
         )
         url = ''
       }

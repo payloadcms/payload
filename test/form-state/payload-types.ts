@@ -62,13 +62,13 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_4BE93F0E".
+ * via the `definition` "LexicalNodes_B5431691".
  */
-export type LexicalNodes_4BE93F0E =
+export type LexicalNodes_B5431691 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_4BE93F0E>
+  | SerializedParagraphNode<LexicalNodes_B5431691>
   | SerializedHorizontalRuleNode
   | {
       type: 'upload';
@@ -79,7 +79,7 @@ export type LexicalNodes_4BE93F0E =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_4BE93F0E>
+  | SerializedQuoteNode<LexicalNodes_B5431691>
   | SerializedRelationshipNode<
       | 'autosave-reorder-corruption'
       | 'posts'
@@ -92,11 +92,11 @@ export type LexicalNodes_4BE93F0E =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_4BE93F0E, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_4BE93F0E, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_4BE93F0E>
-  | SerializedListItemNode<LexicalNodes_4BE93F0E>
-  | SerializedHeadingNode<LexicalNodes_4BE93F0E>;
+  | SerializedAutoLinkNode<LexicalNodes_B5431691, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_B5431691, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_B5431691>
+  | SerializedListItemNode<LexicalNodes_B5431691>
+  | SerializedHeadingNode<LexicalNodes_B5431691>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -205,7 +205,7 @@ export interface AutosaveReorderCorruption {
  */
 export interface Section {
   title: string;
-  content?: LexicalRichText<LexicalNodes_4BE93F0E> | null;
+  content?: LexicalRichText<LexicalNodes_B5431691> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'section';
@@ -993,7 +993,7 @@ export type SerializedRelationshipNode<TSlugs extends keyof Config['collections'
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
-    frontendPath?: null | string;
+    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

@@ -62,13 +62,13 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_B17ED511".
+ * via the `definition` "LexicalNodes_B93825AC".
  */
-export type LexicalNodes_B17ED511 =
+export type LexicalNodes_B93825AC =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_B17ED511>
+  | SerializedParagraphNode<LexicalNodes_B93825AC>
   | SerializedHorizontalRuleNode
   | {
       type: 'upload';
@@ -79,7 +79,7 @@ export type LexicalNodes_B17ED511 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_B17ED511>
+  | SerializedQuoteNode<LexicalNodes_B93825AC>
   | SerializedRelationshipNode<
       | 'pages'
       | 'posts'
@@ -92,11 +92,11 @@ export type LexicalNodes_B17ED511 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_B17ED511, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_B17ED511, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_B17ED511>
-  | SerializedListItemNode<LexicalNodes_B17ED511>
-  | SerializedHeadingNode<LexicalNodes_B17ED511>;
+  | SerializedAutoLinkNode<LexicalNodes_B93825AC, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_B93825AC, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_B93825AC>
+  | SerializedListItemNode<LexicalNodes_B93825AC>
+  | SerializedHeadingNode<LexicalNodes_B93825AC>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -208,8 +208,8 @@ export interface Post {
   id: string;
   title: string;
   localizedField?: string | null;
-  richText?: LexicalRichText<LexicalNodes_B17ED511> | null;
-  richTextInTab?: LexicalRichText<LexicalNodes_B17ED511> | null;
+  richText?: LexicalRichText<LexicalNodes_B93825AC> | null;
+  richTextInTab?: LexicalRichText<LexicalNodes_B93825AC> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -749,7 +749,7 @@ export type SerializedRelationshipNode<TSlugs extends keyof Config['collections'
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
-    frontendPath?: null | string;
+    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

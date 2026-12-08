@@ -139,17 +139,17 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_9F002216".
+ * via the `definition` "LexicalNodes_00F3DEE5".
  */
-export type LexicalNodes_9F002216 =
+export type LexicalNodes_00F3DEE5 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_9F002216>
+  | SerializedParagraphNode<LexicalNodes_00F3DEE5>
   | SerializedBlockNode<BlockWithRelationship>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedQuoteNode<LexicalNodes_9F002216>
+  | SerializedQuoteNode<LexicalNodes_00F3DEE5>
   | SerializedRelationshipNode<
       | 'tenants'
       | 'users'
@@ -165,11 +165,11 @@ export type LexicalNodes_9F002216 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_9F002216, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_9F002216, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_9F002216>
-  | SerializedListItemNode<LexicalNodes_9F002216>
-  | SerializedHeadingNode<LexicalNodes_9F002216>;
+  | SerializedAutoLinkNode<LexicalNodes_00F3DEE5, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_00F3DEE5, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_00F3DEE5>
+  | SerializedListItemNode<LexicalNodes_00F3DEE5>
+  | SerializedHeadingNode<LexicalNodes_00F3DEE5>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -352,7 +352,7 @@ export interface FoodItem {
   tenant?: (string | null) | Tenant;
   name: string;
   localizedName?: string | null;
-  content?: LexicalRichText<LexicalNodes_9F002216> | null;
+  content?: LexicalRichText<LexicalNodes_00F3DEE5> | null;
   polymorphicRelationship?:
     | ({
         relationTo: 'relationships';
@@ -1156,7 +1156,7 @@ export type SerializedRelationshipNode<TSlugs extends keyof Config['collections'
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
-    frontendPath?: null | string;
+    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

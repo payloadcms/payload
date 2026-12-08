@@ -139,16 +139,16 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_667FC753".
+ * via the `definition` "LexicalNodes_0778359C".
  */
-export type LexicalNodes_667FC753 =
+export type LexicalNodes_0778359C =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_667FC753>
+  | SerializedParagraphNode<LexicalNodes_0778359C>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedQuoteNode<LexicalNodes_667FC753>
+  | SerializedQuoteNode<LexicalNodes_0778359C>
   | SerializedRelationshipNode<
       | 'posts'
       | 'pages'
@@ -158,11 +158,11 @@ export type LexicalNodes_667FC753 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_667FC753, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_667FC753, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_667FC753>
-  | SerializedListItemNode<LexicalNodes_667FC753>
-  | SerializedHeadingNode<LexicalNodes_667FC753>;
+  | SerializedAutoLinkNode<LexicalNodes_0778359C, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_0778359C, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_0778359C>
+  | SerializedListItemNode<LexicalNodes_0778359C>
+  | SerializedHeadingNode<LexicalNodes_0778359C>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -8650,7 +8650,7 @@ export interface Block_599 {
 export interface Post {
   id: string;
   title?: string | null;
-  content?: LexicalRichText<LexicalNodes_667FC753> | null;
+  content?: LexicalRichText<LexicalNodes_0778359C> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -36246,7 +36246,7 @@ export type SerializedRelationshipNode<TSlugs extends keyof Config['collections'
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
-    frontendPath?: null | string;
+    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

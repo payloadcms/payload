@@ -508,7 +508,7 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       expect(linkNode.fields.doc.value.text).toStrictEqual(textDoc.text)
     })
 
-    test('should render populated internal links with their frontend path', async ({ payload }) => {
+    test('should render populated internal links with their frontend URL', async ({ payload }) => {
       const richTextDoc = await payload.findByID({
         id: createdRichTextDocID,
         collection: richTextFieldsSlug,
@@ -516,17 +516,17 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         overrideAccess: true,
       })
 
-      const frontendPath = `/${textFieldsSlug}/${createdTextDocID}`
+      const frontendURL = `/${textFieldsSlug}/${createdTextDocID}`
       const linkNode = (richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode)
         .children[3] as SerializedLinkNode
 
-      expect(linkNode.fields.doc?.frontendPath).toBe(frontendPath)
+      expect(linkNode.fields.doc?.frontendURL).toBe(frontendURL)
       expect(convertLexicalToHTML({ data: richTextDoc.lexicalCustomFields })).toContain(
-        `href="${frontendPath}"`,
+        `href="${frontendURL}"`,
       )
     })
 
-    test('should add the frontend path to internal links in GraphQL', async ({ restClient }) => {
+    test('should add the frontend URL to internal links in GraphQL', async ({ restClient }) => {
       const { data } = await restClient
         .GRAPHQL_POST({
           body: JSON.stringify({
@@ -541,10 +541,10 @@ test.suite('Lexical', { config: './config.ts' }, () => {
 
       const linkNode = data.RichTextField.lexicalCustomFields.root.children[1].children[3]
 
-      expect(linkNode.fields.doc.frontendPath).toBe(`/${textFieldsSlug}/${createdTextDocID}`)
+      expect(linkNode.fields.doc.frontendURL).toBe(`/${textFieldsSlug}/${createdTextDocID}`)
     })
 
-    test('should not save the frontend path of internal links', async ({ payload }) => {
+    test('should not save the frontend URL of internal links', async ({ payload }) => {
       const richTextDoc = await payload.findByID({
         id: createdRichTextDocID,
         collection: richTextFieldsSlug,
@@ -555,7 +555,7 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode
       ).children[3] as SerializedLinkNode
 
-      linkNodeToSave.fields.doc!.frontendPath = '/stale-path'
+      linkNodeToSave.fields.doc!.frontendURL = '/stale-path'
 
       await payload.update({
         id: createdRichTextDocID,
@@ -573,10 +573,10 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       const linkNode = (savedDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode)
         .children[3] as SerializedLinkNode
 
-      expect(linkNode.fields.doc).not.toHaveProperty('frontendPath')
+      expect(linkNode.fields.doc).not.toHaveProperty('frontendURL')
     })
 
-    test('should not save the frontend path of internal links when creating a document', async ({
+    test('should not save the frontend URL of internal links when creating a document', async ({
       payload,
     }) => {
       const richTextDoc = await payload.findByID({
@@ -589,7 +589,7 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode
       ).children[3] as SerializedLinkNode
 
-      linkNodeToSave.fields.doc!.frontendPath = '/stale-path'
+      linkNodeToSave.fields.doc!.frontendURL = '/stale-path'
 
       const createdDoc = await payload.create({
         collection: richTextFieldsSlug,
@@ -606,7 +606,7 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       const linkNode = (savedDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode)
         .children[3] as SerializedLinkNode
 
-      expect(linkNode.fields.doc).not.toHaveProperty('frontendPath')
+      expect(linkNode.fields.doc).not.toHaveProperty('frontendURL')
     })
 
     test('should populate relationship node', async ({ payload }) => {
@@ -1414,12 +1414,12 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       ).toEqual('Spanish text in block')
     })
 
-    test('should generate the frontend path of internal links in each locale', async ({
+    test('should generate the frontend URL of internal links in each locale', async ({
       payload,
     }) => {
       const textCollection = payload.collections[textFieldsSlug].config
-      const { generateFrontendPath } = textCollection
-      textCollection.generateFrontendPath = ({ doc, req }) =>
+      const { generateFrontendURL } = textCollection
+      textCollection.generateFrontendURL = ({ doc, req }) =>
         `/${req.locale}/${textFieldsSlug}/${doc.id}`
 
       const editorStateWithLink = (text: string) => ({
@@ -1475,14 +1475,14 @@ test.suite('Lexical', { config: './config.ts' }, () => {
           locale: 'all',
           overrideAccess: true,
         })
-        const frontendPath = (locale: string) =>
+        const frontendURL = (locale: string) =>
           (docWithAllLocales.lexicalBlocksLocalized as any)[locale].root.children[0].children[0]
-            .fields.doc.frontendPath
+            .fields.doc.frontendURL
 
-        expect(frontendPath('en')).toBe(`/en/${textFieldsSlug}/${createdTextDocID}`)
-        expect(frontendPath('es')).toBe(`/es/${textFieldsSlug}/${createdTextDocID}`)
+        expect(frontendURL('en')).toBe(`/en/${textFieldsSlug}/${createdTextDocID}`)
+        expect(frontendURL('es')).toBe(`/es/${textFieldsSlug}/${createdTextDocID}`)
       } finally {
-        textCollection.generateFrontendPath = generateFrontendPath
+        textCollection.generateFrontendURL = generateFrontendURL
         await payload.delete({
           id: doc.id,
           collection: lexicalLocalizedFieldsSlug,
