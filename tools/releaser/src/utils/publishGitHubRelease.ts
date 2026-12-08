@@ -46,17 +46,20 @@ export const publishGitHubRelease = async ({
     ? `https://api.github.com/repos/${REPO}/releases/${existing.id}`
     : `https://api.github.com/repos/${REPO}/releases`
 
+  // A prerelease is never marked "Latest", so it cannot displace the stable line. A
+  // hand-made draft can carry the wrong flag, so the PATCH sets it too.
+  const isPrerelease = semver.prerelease(tag) !== null
+
   const res = await fetchImpl(url, {
     body: JSON.stringify(
       existing
-        ? { body: releaseNotes, draft: false, name: tag }
+        ? { body: releaseNotes, draft: false, name: tag, prerelease: isPrerelease }
         : {
             name: tag,
             body: releaseNotes,
             draft: false,
             generate_release_notes: false,
-            // A prerelease is never marked "Latest", so it cannot displace the stable line.
-            prerelease: semver.prerelease(tag) !== null,
+            prerelease: isPrerelease,
             tag_name: tag,
             target_commitish: branch,
           },

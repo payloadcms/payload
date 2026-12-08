@@ -78,6 +78,7 @@ describe('publishGitHubRelease', () => {
       body: 'notes',
       draft: false,
       name: 'v4.0.0-canary.10',
+      prerelease: true,
     })
     expect(log).toHaveBeenCalledWith(expect.stringContaining('existing draft release'))
 
