@@ -16,10 +16,7 @@ import { validateQueryPaths } from '../../database/queryValidation/validateQuery
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError, Locked } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
-import {
-  beginHierarchyOperation,
-  getHierarchyDocumentKey,
-} from '../../hierarchy/hierarchyOperationScope.js'
+import { beginHierarchyOperation } from '../../hierarchy/hierarchyOperationScope.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
 import {
@@ -310,7 +307,7 @@ export const deleteOperation = async <
 
     /** Finish hierarchy writes sequentially, or commit each document on its own when required. */
     const deleteDocumentIndividually = async (doc: Doc): Promise<null | ResultDoc> => {
-      const docKey = getHierarchyDocumentKey({
+      const docKey = getDocumentKey({
         id: doc.id,
         collectionSlug: collectionConfig.slug,
       })
