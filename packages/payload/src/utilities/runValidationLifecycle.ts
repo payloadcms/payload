@@ -1,4 +1,5 @@
 import type { SanitizedCollectionConfig } from '../collections/config/types.js'
+import type { GetFieldValidator } from '../fields/hooks/beforeChange/index.js'
 import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 import type { ValidationResult } from '../types/validation.js'
@@ -36,7 +37,11 @@ type RunValidationLifecycleArgs = {
   overrideAccess: boolean
   req: PayloadRequest
   /** Applies save-time field scope, draft validation, and untranslated-locale allowances. */
-  saveValidation?: { fieldsToValidate?: ReadonlySet<string>; skipValidation: boolean }
+  saveValidation?: {
+    fieldsToValidate?: ReadonlySet<string>
+    getFieldValidator?: GetFieldValidator
+    skipValidation: boolean
+  }
   skipFieldAccess?: boolean
   skipMutationHooks?: boolean
   validateData?: (args: { data: JsonObject; dataWithLocales: JsonObject }) => Promise<void> | void
@@ -158,6 +163,7 @@ export async function runValidationLifecycle(
       doc: originalDoc,
       docWithLocales,
       fieldsToValidate: saveValidation?.fieldsToValidate,
+      getFieldValidator: saveValidation?.getFieldValidator,
       global,
       isValidationOperation: true,
       onDataProcessed: (result) => {

@@ -1,13 +1,8 @@
-import { validateJSONSchema } from '#validateJSONSchema'
-import ObjectIdImport from 'bson-objectid'
-
-const ObjectId = 'default' in ObjectIdImport ? ObjectIdImport.default : ObjectIdImport
-
 import type { TFunction } from '@payloadcms/translations'
 
+import { validateJSONSchema } from '#validateJSONSchema'
+
 import type { RichTextAdapter } from '../admin/types.js'
-import type { CollectionSlug } from '../index.js'
-import type { Where } from '../types/index.js'
 import type {
   ArrayField,
   BlocksField,
@@ -33,9 +28,9 @@ import type {
   ValueWithRelation,
 } from './config/types.js'
 
-import { getDeferredFilterOptionTargets } from '../branching/deferredFilterOptionTargets.js'
 import { isNumber } from '../utilities/isNumber.js'
 import { isValidID } from '../utilities/isValidID.js'
+import { validateFilterOptions } from './validateFilterOptions.js'
 
 export type TextFieldValidation = Validate<string, unknown, unknown, TextField>
 
@@ -597,168 +592,6 @@ export const blocks: BlocksFieldValidation = async (
     if (invalidBlockSlugs?.length) {
       return t('validation:invalidBlocks', { blocks: invalidBlockSlugs.join(', ') })
     }
-  }
-
-  return true
-}
-
-const validateFilterOptions: Validate<
-  unknown,
-  unknown,
-  unknown,
-  RelationshipField | UploadField
-> = async (
-  value,
-  {
-    id,
-    blockData,
-    data,
-    filterOptions,
-    overrideAccess,
-    relationTo,
-    req,
-    req: { t, user },
-    siblingData,
-  },
-) => {
-  if (typeof filterOptions !== 'undefined' && value) {
-    const options: {
-      [collection: string]: (number | string)[]
-    } = {}
-
-    const falseCollections: CollectionSlug[] = []
-    const collections = !Array.isArray(relationTo) ? [relationTo] : relationTo
-    const values = Array.isArray(value) ? value : [value]
-
-    for (const collection of collections) {
-      try {
-        let optionFilter =
-          typeof filterOptions === 'function'
-            ? await filterOptions({
-                id: id!,
-                blockData,
-                data,
-                relationTo: collection,
-                req,
-                siblingData,
-                user,
-              })
-            : filterOptions
-
-        if (optionFilter === true) {
-          optionFilter = null
-        }
-
-        const valueIDs: (number | string)[] = []
-
-        values.forEach((val) => {
-          if (typeof val === 'object') {
-            if (val?.value) {
-              valueIDs.push(val.value)
-            } else if (ObjectId.isValid(val)) {
-              valueIDs.push(new ObjectId(val).toHexString())
-            }
-          }
-
-          if (typeof val === 'string' || typeof val === 'number') {
-            valueIDs.push(val)
-          }
-        })
-
-        if (valueIDs.length > 0) {
-          const findWhere: Where = {
-            and: [{ id: { in: valueIDs } }],
-          }
-
-          // @ts-expect-error - I don't understand why optionFilter is inferred as `false | Where | null` instead of `boolean | Where | null`
-          if (optionFilter && optionFilter !== true) {
-            findWhere.and?.push(optionFilter)
-          }
-
-          if (optionFilter === false) {
-            falseCollections.push(collection)
-          }
-
-          const result = await req.payloadDataLoader.find({
-            collection,
-            depth: 0,
-            disableErrors: true,
-            limit: 0,
-            overrideAccess: overrideAccess ?? false,
-            pagination: false,
-            req,
-            where: findWhere,
-          })
-
-          options[collection] = result.docs.map((doc) => doc.id)
-
-          if (optionFilter !== false) {
-            const deferredTargets = getDeferredFilterOptionTargets({
-              collectionSlug: collection,
-              req,
-            })
-
-            // These documents do not exist on main until their selected creates run. Keep
-            // ordinary main lookups and defer only their membership checks to the writes.
-            for (const id of valueIDs) {
-              if (deferredTargets?.has(String(id))) {
-                options[collection].push(id)
-              }
-            }
-          }
-        } else {
-          options[collection] = []
-        }
-      } catch (err) {
-        req.payload.logger.error({
-          err,
-          msg: `Error validating filter options for collection ${collection}`,
-        })
-        options[collection] = []
-      }
-    }
-
-    const invalidRelationships = values.filter((val) => {
-      let collection: string
-      let requestedID: number | string
-
-      if (typeof relationTo === 'string') {
-        collection = relationTo
-
-        if (typeof val === 'string' || typeof val === 'number') {
-          requestedID = val
-        }
-
-        if (typeof val === 'object' && ObjectId.isValid(val)) {
-          requestedID = new ObjectId(val).toHexString()
-        }
-      }
-
-      if (Array.isArray(relationTo) && typeof val === 'object' && val?.relationTo) {
-        collection = val.relationTo
-        requestedID = val.value
-      }
-
-      if (falseCollections.find((slug) => relationTo === slug)) {
-        return true
-      }
-
-      if (!options[collection!]) {
-        return true
-      }
-
-      return options[collection!]!.indexOf(requestedID!) === -1
-    })
-
-    if (invalidRelationships.length > 0) {
-      return invalidRelationships.reduce((err, invalid, i) => {
-        return `${err} ${JSON.stringify(invalid)}${
-          invalidRelationships.length === i + 1 ? ',' : ''
-        } `
-      }, t('validation:invalidSelections')) as string
-    }
-
-    return true
   }
 
   return true

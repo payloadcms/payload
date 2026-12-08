@@ -20,6 +20,7 @@ import {
   readBranchGlobalWrite,
   resolveGlobalMergeWrites,
 } from './globalMergeWrites.js'
+import { orderMergeDependencies } from './orderMergeDependencies.js'
 import { readLocalizedBranchWrite } from './readLocalizedBranchWrite.js'
 import { isolateBranchState } from './resolveBranch.js'
 import { stripBranchMergeData, stripBranchMergeGlobalData } from './stripBranchMergeData.js'
@@ -69,7 +70,8 @@ type DependencyCandidate = {
 
 type MergeDependencyPreflightResult = {
   blocked: BlockedChange[]
-  dependencyChangeIDsByChangeID: Map<string, Set<string>>
+  isBlockedOnlyByCycle: boolean
+  orderedChanges: ResolvedChange['change'][]
 }
 
 type RunMergeDependencyPreflightArgs = {
@@ -554,31 +556,6 @@ export const runGlobalMergePreflight = async ({
   return blocked
 }
 
-/**
- * Blocks selected changes that would make main refer to content which only exists on a branch.
- *
- * Dependencies are resolved as a group. This also handles chains: if one selected create is
- * blocked, every selected change which depends on that create becomes blocked in turn.
- */
-export const runMergeDependencyPreflight = async ({
-  availableChangeIDs,
-  initiallyBlocked,
-  payload,
-  pending,
-  pendingGlobals,
-  req,
-}: RunMergeDependencyPreflightArgs): Promise<BlockedChange[]> =>
-  (
-    await resolveMergeDependencies({
-      availableChangeIDs,
-      initiallyBlocked,
-      payload,
-      pending,
-      pendingGlobals,
-      req,
-    })
-  ).blocked
-
 export const hasUnavailableBranchCreatedDependency = async ({
   availableChangeIDs,
   collectionSlug,
@@ -641,6 +618,12 @@ export const hasUnavailableBranchCreatedDependency = async ({
   )
 }
 
+/**
+ * Blocks selected changes that would make main refer to content which only exists on a branch.
+ *
+ * Dependencies are resolved as a group. This also handles chains: if one selected create is
+ * blocked, every selected change which depends on that create becomes blocked in turn.
+ */
 export const resolveMergeDependencies = async ({
   availableChangeIDs,
   initiallyBlocked,
@@ -649,8 +632,9 @@ export const resolveMergeDependencies = async ({
   pendingGlobals,
   req,
 }: RunMergeDependencyPreflightArgs): Promise<MergeDependencyPreflightResult> => {
+  const changes = pending.map(({ change }) => change)
   if (!hasPendingRelationshipValues({ payload, pending, pendingGlobals })) {
-    return { blocked: [], dependencyChangeIDsByChangeID: new Map() }
+    return { blocked: [], isBlockedOnlyByCycle: false, orderedChanges: changes }
   }
 
   // Deliberately spans every branch. A stored relationship can name a document
@@ -659,12 +643,11 @@ export const resolveMergeDependencies = async ({
   const branchCreates = await findPendingBranchCreates({ collectionSlugs, payload, req })
 
   if (!branchCreates.length) {
-    return { blocked: [], dependencyChangeIDsByChangeID: new Map() }
+    return { blocked: [], isBlockedOnlyByCycle: false, orderedChanges: changes }
   }
 
   const blockedChangeIDs = new Set(initiallyBlocked.map(({ changeID }) => String(changeID)))
   const selectedChangeIDs = new Set([
-    ...(availableChangeIDs ?? []),
     ...pending.map(({ change }) => String(change.id)),
     ...pendingGlobals.map(({ id }) => String(id)),
   ])
@@ -793,39 +776,39 @@ export const resolveMergeDependencies = async ({
     }
   }
 
-  const dependencyBlocked: BlockedChange[] = []
-  const dependencyChangeIDsByChangeID = new Map(
+  const dependencies = new Map(
     candidates.map(({ blockedChange, dependencyChangeIDs }) => [
       String(blockedChange.changeID),
       dependencyChangeIDs,
     ]),
   )
-  let hasNewlyBlockedChange = true
+  const {
+    blockedChangeIDs: unavailableChangeIDs,
+    isBlockedOnlyByCycle,
+    orderedIDs,
+  } = orderMergeDependencies({
+    availableChangeIDs,
+    dependencies,
+    initiallyBlockedChangeIDs: blockedChangeIDs,
+    selectedChangeIDs,
+  })
 
-  while (hasNewlyBlockedChange) {
-    hasNewlyBlockedChange = false
-
-    for (const candidate of candidates) {
-      const changeID = String(candidate.blockedChange.changeID)
-
-      if (blockedChangeIDs.has(changeID)) {
-        continue
-      }
-
-      const hasUnavailableDependency = [...candidate.dependencyChangeIDs].some(
-        (dependencyChangeID) =>
-          !selectedChangeIDs.has(dependencyChangeID) || blockedChangeIDs.has(dependencyChangeID),
-      )
-
-      if (hasUnavailableDependency) {
-        blockedChangeIDs.add(changeID)
-        dependencyBlocked.push(candidate.blockedChange)
-        hasNewlyBlockedChange = true
-      }
+  const changesByID = new Map(changes.map((change) => [String(change.id), change]))
+  const orderedChanges: ResolvedChange['change'][] = []
+  for (const changeID of orderedIDs) {
+    const change = changesByID.get(changeID)
+    if (change) {
+      orderedChanges.push(change)
     }
   }
 
-  return { blocked: dependencyBlocked, dependencyChangeIDsByChangeID }
+  return {
+    blocked: candidates
+      .filter(({ blockedChange }) => unavailableChangeIDs.has(String(blockedChange.changeID)))
+      .map(({ blockedChange }) => blockedChange),
+    isBlockedOnlyByCycle,
+    orderedChanges,
+  }
 }
 
 const hasPendingRelationshipValues = ({
