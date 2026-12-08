@@ -114,11 +114,19 @@ export const handleLivePreview = async ({
 
   if (typeof livePreviewConfig?.url === 'function' && operation !== 'create') {
     try {
-      const frontendURL = await req.payload.generateFrontendURL({
-        ...(collectionSlug ? { collection: collectionSlug } : { global: globalSlug! }),
-        doc: data,
-        req,
-      })
+      const frontendURL = await req.payload
+        .generateFrontendURL({
+          ...(collectionSlug ? { collection: collectionSlug } : { global: globalSlug! }),
+          doc: data,
+          req,
+        })
+        .catch((err: unknown) => {
+          req.payload.logger.error({
+            err,
+            msg: `There was an error generating the frontend URL for ${collectionSlug || globalSlug}`,
+          })
+          return null
+        })
       const result = await livePreviewConfig.url({
         collectionConfig,
         data,
