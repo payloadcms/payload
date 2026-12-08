@@ -9,20 +9,10 @@ export type ArrayRowToInsert = {
     [locale: string]: Record<string, unknown>
   }
   row: Record<string, unknown>
+  selects: RowToInsert['selects']
 }
 
-export type BlockRowToInsert = {
-  arrays: {
-    [tableName: string]: ArrayRowToInsert[]
-  }
-  arraysToPush: {
-    [tableName: string]: ArrayRowToInsert[]
-  }
-  locales: {
-    [locale: string]: Record<string, unknown>
-  }
-  row: Record<string, unknown>
-}
+export type BlockRowToInsert = ArrayRowToInsert
 
 export type RelationshipToDelete = {
   itemToRemove?: any // For $remove operations - stores the item data to match

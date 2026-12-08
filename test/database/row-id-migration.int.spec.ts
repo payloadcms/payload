@@ -1,4 +1,5 @@
 import type { PostgresAdapter } from '@payloadcms/db-postgres'
+import type { SQL, SQLWrapper } from '@payloadcms/db-postgres/drizzle'
 import type {
   DrizzleAdapter,
   migrateSQLRowIDs,
@@ -6,12 +7,22 @@ import type {
   PostgresDB,
   SQLiteDB,
 } from '@payloadcms/drizzle'
-import type { SQL, SQLWrapper } from 'drizzle-orm'
+import type { SerializedBlockNode } from '@payloadcms/richtext-lexical'
 import type { Payload } from 'payload'
 
 /* eslint-disable payload/no-relative-monorepo-imports -- Exercise internal migration planning and drift checks without adding public exports. */
-import { sql } from 'drizzle-orm'
-import { integer, PgDialect, pgSchema, pgTable, serial, varchar } from 'drizzle-orm/pg-core'
+import { sql } from '@payloadcms/db-postgres/drizzle'
+import {
+  integer,
+  PgDialect,
+  pgSchema,
+  pgTable,
+  serial,
+  uniqueIndex,
+  varchar,
+} from '@payloadcms/db-postgres/drizzle/pg-core'
+import * as sqlite from '@payloadcms/db-sqlite/drizzle/sqlite-core'
+import { buildEditorState } from '@payloadcms/richtext-lexical'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -44,14 +55,189 @@ test.suite(
       adapter === 'd1',
   },
   () => {
+    for (const localizedBefore of [false, true]) {
+      test.options(
+        `should migrate row IDs before ${localizedBefore ? 'removing' : 'adding'} array localization`,
+        { db: (adapter) => adapter.startsWith('sqlite') || adapter === 'd1' },
+        async ({ payload }) => {
+          const adapter: Pick<DrizzleAdapter, 'drizzle' | 'requireDrizzleKit'> = payload.db
+          const db = adapter.drizzle as SQLiteDB
+          const { generateDrizzleJson, generateMigration } = await adapter.requireDrizzleKit()
+          const tableName = 'row_id_migration_items'
+          const indexName = localizedBefore
+            ? 'row_id_migration_items_parent_uuid_1_idx'
+            : 'row_id_migration_items_parent_uuid_idx'
+          const columns = {
+            _order: sqlite.integer('_order').notNull(),
+            _parent_id: sqlite.integer('_parent_id').notNull(),
+            ...(localizedBefore && { _path: sqlite.text('_path') }),
+          }
+          const locale = { _locale: sqlite.text('_locale').notNull() }
+          const before = await generateDrizzleJson({
+            rows: sqlite.sqliteTable(tableName, {
+              ...columns,
+              ...(localizedBefore && locale),
+              id: sqlite.text('id').primaryKey(),
+            }),
+          })
+          const converted = {
+            ...columns,
+            _uuid: sqlite.text('_uuid'),
+            id: sqlite.integer('id').primaryKey(),
+          }
+          const after = await generateDrizzleJson({
+            rows: localizedBefore
+              ? sqlite.sqliteTable(tableName, converted, (row) => [
+                  sqlite.uniqueIndex(indexName).on(row._parent_id, row._uuid),
+                ])
+              : sqlite.sqliteTable(tableName, { ...converted, ...locale }, (row) => [
+                  sqlite.uniqueIndex(indexName).on(row._parent_id, row._locale, row._uuid),
+                ]),
+          })
+          const table = sql.identifier(tableName)
+          const readIndexColumns = async () =>
+            (
+              await db.all<{ name: string }>(
+                sql`SELECT name FROM pragma_index_info(${indexName}) ORDER BY seqno`,
+              )
+            ).map(({ name }) => name)
+
+          try {
+            for (const statement of await generateMigration(
+              await generateDrizzleJson({}),
+              before,
+            )) {
+              await db.run(sql.raw(statement))
+            }
+            await db.run(
+              localizedBefore
+                ? sql`INSERT INTO ${table} (_order, _parent_id, id, _locale) VALUES (1, 1, 'public-id', 'en')`
+                : sql`INSERT INTO ${table} (_order, _parent_id, id) VALUES (1, 1, 'public-id')`,
+            )
+            const { plan, snapshot } = await buildRowIDMigration({
+              adapter: { idType: 'number' },
+              after,
+              before,
+              generateMigration,
+            })
+
+            if (!plan) {
+              throw new Error('Expected a row ID conversion plan')
+            }
+            const { migrateSQLRowIDs } = await import('@payloadcms/db-sqlite/migration-utils')
+            await migrateSQLRowIDs({ db, plan })
+
+            const globalColumns = ['_parent_id', '_uuid']
+            const localizedColumns = ['_parent_id', '_locale', '_uuid']
+            expect(await readIndexColumns()).toEqual(
+              localizedBefore ? localizedColumns : globalColumns,
+            )
+            expect(await db.all(sql`SELECT _uuid FROM ${table}`)).toEqual([{ _uuid: 'public-id' }])
+
+            let previous = snapshot as typeof before
+            if (!localizedBefore) {
+              // The application chooses a locale for existing data before enforcing NOT NULL.
+              const nullableLocale = await generateDrizzleJson({
+                rows: sqlite.sqliteTable(
+                  tableName,
+                  { ...converted, _locale: sqlite.text('_locale') },
+                  (row) => [sqlite.uniqueIndex(indexName).on(row._parent_id, row._uuid)],
+                ),
+              })
+              for (const statement of await generateMigration(previous, nullableLocale)) {
+                await db.run(sql.raw(statement))
+              }
+              await db.run(sql`UPDATE ${table} SET _locale = 'en' WHERE _locale IS NULL`)
+              previous = nullableLocale
+            }
+            for (const statement of await generateMigration(previous, after)) {
+              await db.run(sql.raw(statement))
+            }
+            expect(await readIndexColumns()).toEqual(
+              localizedBefore ? globalColumns : localizedColumns,
+            )
+            expect(await db.all(sql`SELECT _uuid FROM ${table}`)).toEqual([{ _uuid: 'public-id' }])
+          } finally {
+            await db.run(sql`DROP TABLE IF EXISTS ${table}`)
+          }
+        },
+      )
+    }
+
     test.options(
-      'should preserve cross-schema references to public row tables',
+      'should preserve a v3 unique field index when the new row ID index uses its name',
+      { db: (adapter) => adapter.startsWith('sqlite') || adapter === 'd1' },
+      async ({ payload }) => {
+        const adapter: Pick<DrizzleAdapter, 'drizzle' | 'requireDrizzleKit'> = payload.db
+        const db = adapter.drizzle as SQLiteDB
+        const { generateDrizzleJson, generateMigration } = await adapter.requireDrizzleKit()
+        const columns = {
+          _order: sqlite.integer('_order').notNull(),
+          _parent_id: sqlite.integer('_parent_id').notNull(),
+          parent_uuid: sqlite.text('parent_uuid'),
+        }
+        const tableName = 'row_id_migration_items'
+        const indexName = 'row_id_migration_items_parent_uuid_idx'
+        const before = await generateDrizzleJson({
+          rows: sqlite.sqliteTable(
+            tableName,
+            { ...columns, id: sqlite.text('id').primaryKey() },
+            (row) => [sqlite.uniqueIndex(indexName).on(row.parent_uuid)],
+          ),
+        })
+        const after = await generateDrizzleJson({
+          rows: sqlite.sqliteTable(
+            tableName,
+            { ...columns, id: sqlite.integer('id').primaryKey(), _uuid: sqlite.text('_uuid') },
+            (row) => [sqlite.uniqueIndex(indexName).on(row._parent_id, row._uuid)],
+          ),
+        })
+        const table = sql.identifier(tableName)
+        try {
+          for (const statement of await generateMigration(await generateDrizzleJson({}), before)) {
+            await db.run(sql.raw(statement))
+          }
+          await db.run(
+            sql`INSERT INTO ${table} (_order, _parent_id, id, parent_uuid) VALUES (1, 1, 'original', 'field-value')`,
+          )
+          const { plan, snapshot } = await buildRowIDMigration({
+            adapter: { idType: 'number' },
+            after,
+            before,
+            generateMigration,
+          })
+          if (!plan) {
+            throw new Error('Expected a row ID conversion plan')
+          }
+          const { migrateSQLRowIDs } = await import('@payloadcms/db-sqlite/migration-utils')
+          await migrateSQLRowIDs({ db, plan })
+          const duplicateField = sql`INSERT INTO ${table} (_order, _parent_id, _uuid, parent_uuid) VALUES (2, 1, 'second', 'field-value')`
+          const duplicateRowID = sql`INSERT INTO ${table} (_order, _parent_id, _uuid, parent_uuid) VALUES (2, 1, 'original', 'another-value')`
+          await expect(db.run(duplicateField)).rejects.toThrow()
+          await expect(db.run(duplicateRowID)).rejects.toThrow()
+          for (const statement of await generateMigration(snapshot as typeof before, after)) {
+            await db.run(sql.raw(statement))
+          }
+          await db.run(duplicateField)
+          await expect(db.run(duplicateRowID)).rejects.toThrow()
+        } finally {
+          await db.run(sql`DROP TABLE IF EXISTS ${table}`)
+        }
+      },
+    )
+
+    test.options(
+      'should preserve cross-schema references to public row tables when removing array localization',
       { db: (adapter) => adapter.startsWith('postgres') },
       async ({ payload }) => {
-        const adapter = payload.db as PostgresAdapter
+        const adapter = payload.db as Pick<
+          PostgresAdapter,
+          'defaultDrizzleSnapshot' | 'drizzle' | 'requireDrizzleKit'
+        >
         const { generateDrizzleJson, generateMigration } = await adapter.requireDrizzleKit()
         const referenceSchema = pgSchema('row_id_migration_references')
         const rows = pgTable('row_id_cross_schema_items', {
+          _locale: varchar('_locale').notNull().default('en'),
           _order: integer('_order').notNull(),
           _parent_id: integer('_parent_id').notNull(),
           id: varchar('id').primaryKey(),
@@ -60,12 +246,18 @@ test.suite(
           id: integer('id').primaryKey(),
           row: varchar('row').references(() => rows.id),
         })
-        const convertedRows = pgTable('row_id_cross_schema_items', {
-          _order: integer('_order').notNull(),
-          _parent_id: integer('_parent_id').notNull(),
-          _uuid: varchar('_uuid'),
-          id: serial('id').primaryKey(),
-        })
+        const convertedRows = pgTable(
+          'row_id_cross_schema_items',
+          {
+            _order: integer('_order').notNull(),
+            _parent_id: integer('_parent_id').notNull(),
+            _uuid: varchar('_uuid'),
+            id: serial('id').primaryKey(),
+          },
+          (row) => [
+            uniqueIndex('row_id_cross_schema_items_parent_uuid_idx').on(row._parent_id, row._uuid),
+          ],
+        )
         const convertedReferences = referenceSchema.table('row_references', {
           id: integer('id').primaryKey(),
           row: integer('row').references(() => convertedRows.id),
@@ -87,8 +279,8 @@ test.suite(
           await adapter.drizzle.execute(
             sql`INSERT INTO row_id_migration_references.row_references (id, "row") VALUES (1, 'public-row-id')`,
           )
-          const { plan } = await buildRowIDMigration({
-            adapter: { idType: 'number' },
+          const { plan, snapshot } = await buildRowIDMigration({
+            adapter: { idType: 'serial' },
             before,
             after,
             generateMigration,
@@ -110,6 +302,25 @@ test.suite(
           await expect(
             adapter.drizzle.execute(
               sql`INSERT INTO row_id_migration_references.row_references (id, "row") VALUES (2, -1)`,
+            ),
+          ).rejects.toThrow()
+          await adapter.drizzle.execute(
+            sql`INSERT INTO public.row_id_cross_schema_items (_order, _parent_id, _uuid, _locale) VALUES (1, 1, 'public-row-id', 'es')`,
+          )
+          await expect(
+            adapter.drizzle.execute(
+              sql`INSERT INTO public.row_id_cross_schema_items (_order, _parent_id, _uuid, _locale) VALUES (2, 1, 'public-row-id', 'es')`,
+            ),
+          ).rejects.toThrow()
+          await adapter.drizzle.execute(
+            sql`DELETE FROM public.row_id_cross_schema_items WHERE _locale = 'es'`,
+          )
+          for (const statement of await generateMigration(snapshot as typeof before, after)) {
+            await adapter.drizzle.execute(sql.raw(statement))
+          }
+          await expect(
+            adapter.drizzle.execute(
+              sql`INSERT INTO public.row_id_cross_schema_items (_order, _parent_id, _uuid) VALUES (2, 1, 'public-row-id')`,
             ),
           ).rejects.toThrow()
         } finally {
@@ -162,6 +373,14 @@ test.suite(
           })
 
           expect(found.items).toEqual([{ id: 'public-id', label: 'Original' }])
+          const storageID =
+            typeof documentID === 'string' ? '019b3534-0000-7000-8000-000000000002' : 100
+          await expect(
+            query({
+              statement: sql`INSERT INTO ${items} (id, _order, _parent_id, _uuid, label) VALUES (${storageID}, 2, ${documentID}, 'public-id', 'Another item')`,
+            }),
+          ).rejects.toThrow()
+
           const nested = await payload.findByID({
             collection: writeInputSlug,
             id: documentID,
@@ -211,6 +430,79 @@ test.suite(
               { foreign_keys: 1 },
             ])
           }
+        },
+      })
+    })
+
+    test('preserves three levels of SQL blocks and three levels of embedded Lexical blocks', async ({
+      payload,
+    }) => {
+      await withV3Database({
+        payload,
+        includeBlockRichText: true,
+        run: async ({ adapter, query, table, upgrade }) => {
+          const postID =
+            adapter.defaultIDType === 'number' ? 1 : '019b3534-0000-7000-8000-000000000001'
+          const post = table({ name: 'posts' })
+          const outer = table({ name: 'posts_blocks_block_third' })
+          const middle = table({ name: 'posts_blocks_block_fourth' })
+          const leaf = table({ name: 'posts_blocks_block_first' })
+
+          const richText = lexicalBlockDocument({
+            id: 'section-id',
+            blockType: 'section',
+            content: lexicalBlockDocument({
+              id: 'column-id',
+              blockType: 'column',
+              content: lexicalBlockDocument({
+                id: 'caption-id',
+                blockType: 'caption',
+                text: 'Deep caption',
+              }),
+            }),
+          })
+
+          await query({
+            statement: sql`INSERT INTO ${post} (id, title) VALUES (${postID}, 'Nested blocks')`,
+          })
+          await query({
+            statement: sql`INSERT INTO ${outer} (_parent_id, _path, _order, id) VALUES (${postID}, 'blocks', 1, 'outer')`,
+          })
+          await query({
+            statement: sql`INSERT INTO ${middle} (_parent_id, _path, _order, id) VALUES (${postID}, 'blocks.0.nested', 1, 'middle')`,
+          })
+          // Insert siblings in reverse order so the read must honor their stored positions.
+          await query({
+            statement: sql`INSERT INTO ${leaf} (_parent_id, _path, _order, id, text, rich_text) VALUES
+            (${postID}, 'blocks.0.nested.0.nested', 2, 'second-leaf', 'Second', NULL),
+            (${postID}, 'blocks.0.nested.0.nested', 1, 'first-leaf', 'First', ${JSON.stringify(richText)})`,
+          })
+
+          await upgrade()
+          const found = await payload.findByID({
+            collection: 'posts',
+            id: postID,
+            overrideAccess: true,
+            select: {
+              blocks: { 'block-third': { nested: { 'block-fourth': { nested: true } } } },
+            },
+          })
+          expect(found.blocks).toMatchObject([
+            {
+              id: 'outer',
+              blockType: 'block-third',
+              nested: [
+                {
+                  id: 'middle',
+                  blockType: 'block-fourth',
+                  nested: [
+                    { id: 'first-leaf', blockType: 'block-first', text: 'First', richText },
+                    { id: 'second-leaf', blockType: 'block-first', text: 'Second', richText: null },
+                  ],
+                },
+              ],
+            },
+          ])
         },
       })
     })
@@ -568,11 +860,19 @@ test.suite(
   },
 )
 
+function lexicalBlockDocument(fields: { blockType: string; id: string } & Record<string, unknown>) {
+  return buildEditorState<SerializedBlockNode>({
+    nodes: [{ type: 'block', fields, format: '', version: 2 }],
+  })
+}
+
 async function withV3Database({
+  includeBlockRichText,
   referenceTable,
   payload,
   run,
 }: {
+  includeBlockRichText?: boolean
   payload: Payload
   referenceTable?: 'drift' | 'snapshot'
   run: (fixture: {
@@ -630,6 +930,18 @@ async function withV3Database({
     const before = JSON.parse(
       readFileSync(path.join(baselineDirectory, baselineName.replace('.ts', '.json')), 'utf8'),
     ) as RowIDSnapshot
+    if (includeBlockRichText) {
+      // Extend this fixture with the same rich-text column definition generated by v3.
+      const leaf = Object.values(before.tables).find(
+        ({ name }) => name === 'posts_blocks_block_first',
+      )!
+      const relation = Object.values(before.tables).find(({ name }) => name === 'relation_a')!
+      const richTextColumn = relation.columns.rich_text!
+      leaf.columns.rich_text = structuredClone(richTextColumn)
+      await query({
+        statement: sql`ALTER TABLE ${table({ name: leaf.name })} ADD COLUMN rich_text ${sql.raw(richTextColumn.type)}`,
+      })
+    }
     if (referenceTable) {
       const auditKey =
         adapter.name === 'postgres'
