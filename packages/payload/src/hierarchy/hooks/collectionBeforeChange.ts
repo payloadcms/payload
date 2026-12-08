@@ -14,7 +14,7 @@ type Args = {
 
 export const hierarchyCollectionBeforeChange =
   ({ parentFieldName }: Args): CollectionBeforeChangeHook =>
-  async ({ collection, data, operation, originalDoc, req }) => {
+  async ({ collection, data, draft, operation, originalDoc, req }) => {
     const newParentID =
       data[parentFieldName] !== undefined ? data[parentFieldName] : originalDoc?.[parentFieldName]
     const hasParentChanged =
@@ -38,7 +38,7 @@ export const hierarchyCollectionBeforeChange =
         parentFieldName,
         parentId,
         req,
-        shouldValidatePublished: data._status !== 'draft',
+        shouldValidatePublished: draft === undefined ? data._status !== 'draft' : !draft,
       })
     }
 

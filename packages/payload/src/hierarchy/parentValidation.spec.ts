@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { CollectionConfig } from '../collections/config/types.js'
+import type { CollectionBeforeChangeHook, CollectionConfig } from '../collections/config/types.js'
 import type { Config } from '../config/types.js'
-import type { CollectionBeforeChangeHook } from '../collections/config/types.js'
 
 import { NotFound } from '../errors/NotFound.js'
 import { hierarchyCollectionBeforeChange } from './hooks/collectionBeforeChange.js'
@@ -14,12 +13,14 @@ const hook = hierarchyCollectionBeforeChange({ parentFieldName: 'parent' })
 
 function makeArgs({
   data = { parent: 'other' },
+  draft,
   findByID = vi.fn().mockResolvedValue({ id: 'other', parent: null }),
   operation = 'update',
   originalDoc = { id: 'current', parent: null },
   versions,
 }: {
   data?: Record<string, unknown>
+  draft?: HookArgs['draft']
   findByID?: ReturnType<typeof vi.fn>
   operation?: HookArgs['operation']
   originalDoc?: Record<string, unknown>
@@ -28,6 +29,7 @@ function makeArgs({
   return {
     collection: { slug: 'pages', hierarchy: { parentFieldName: 'parent' }, versions },
     data,
+    draft,
     operation,
     originalDoc,
     req: { payload: { findByID } },
@@ -138,6 +140,7 @@ describe('hierarchy parent validation', () => {
     await hook(
       makeArgs({
         data: { _status: 'published' },
+        draft: false,
         findByID,
         originalDoc: { id: 'current', parent: 'other' },
         versions: { drafts: true },
@@ -165,7 +168,7 @@ describe('hierarchy parent validation', () => {
     ).rejects.toThrow('Document cannot be nested beneath one of its descendants')
   })
 
-  it('should validate the latest graph without rejecting a draft-only move against the published graph', async () => {
+  it('should use the submitted draft status during validation-only calls', async () => {
     const findByID = vi.fn().mockImplementation(async ({ draft }) => ({
       id: 'other',
       parent: draft ? null : 'current',
@@ -175,11 +178,41 @@ describe('hierarchy parent validation', () => {
       makeArgs({
         data: { _status: 'draft', parent: 'other' },
         findByID,
+        operation: 'validate',
         versions: { drafts: true },
       }),
     )
 
     expect(findByID.mock.calls.map(([args]) => args.draft)).toEqual([true])
+  })
+
+  it('should skip published ancestry when saving a draft without a submitted status', async () => {
+    const findByID = vi.fn().mockImplementation(async ({ draft }) => ({
+      id: 'other',
+      parent: draft ? null : 'current',
+    }))
+
+    await hook(makeArgs({ draft: true, findByID, versions: { drafts: true } }))
+
+    expect(findByID.mock.calls.map(([args]) => args.draft)).toEqual([true])
+  })
+
+  it('should reject a published cycle when a main write submits draft status', async () => {
+    const findByID = vi.fn().mockImplementation(async ({ draft }) => ({
+      id: 'other',
+      parent: draft ? null : 'current',
+    }))
+
+    await expect(
+      hook(
+        makeArgs({
+          data: { _status: 'draft', parent: 'other' },
+          draft: false,
+          findByID,
+          versions: { drafts: true },
+        }),
+      ),
+    ).rejects.toThrow('Document cannot be nested beneath one of its descendants')
   })
 
   it('should follow a zero-valued ancestor link', async () => {
