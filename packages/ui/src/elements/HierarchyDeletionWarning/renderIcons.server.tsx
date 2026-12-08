@@ -29,9 +29,9 @@ export const renderHierarchyDeletionIcons: ServerFunction<Args, Result> = ({
       continue
     }
 
-    const component = hierarchy.admin.components.SmallIcon ?? hierarchy.admin.components.Icon
+    const component = hierarchy.admin.components.Icon
     icons[collectionSlug] = RenderServerComponent({
-      clientProps: { size: 16 },
+      clientProps: { size: 16, sizeVariant: 'small' },
       Component: component,
       importMap: req.payload.importMap,
       key: `hierarchy-deletion-icon-${collectionSlug}`,
