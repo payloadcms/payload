@@ -723,8 +723,14 @@ If the title field (from `admin.useAsTitle`) is localized, path fields are autom
 Hierarchy maintains parent-child relationships through a simple `parent` field:
 
 1. Validates there are no circular references when parent changes
-2. Cleans up orphaned children when a parent is deleted (sets their parent to null)
-3. No cascade updates needed - paths are always computed fresh
+2. Deletes nested hierarchy items when a parent is deleted, or moves them to the trash when the parent is trashed
+3. Computes paths on read, so changing a parent or title needs no descendant path updates
+
+Cascade follows both stored and latest draft parent relationships. Saving `deletedAt` in a draft version alone does not change the live hierarchy. When the main document is trashed, Payload updates each descendant through its normal update operation, preserving published content and pending drafts separately. Permanent deletion removes each descendant and its versions.
+
+Descendant deletes and trash updates run their hooks and use the caller's `overrideAccess` setting. A denied descendant or failing hook aborts the operation; rollback requires an adapter with transactions enabled.
+
+Documents with a single-value relationship to a deleted or trashed hierarchy item are deleted with it. If their collection has Trash enabled, they move to the trash instead of being permanently deleted. This applies when the relationship exists in either the stored document or its latest draft. Their normal delete or update hooks run. For multi-value relationships, Payload preserves the document and removes only the deleted item's reference from stored documents and latest versions. That reference cleanup does not run the assigned document's update hooks.
 
 **Example:**
 

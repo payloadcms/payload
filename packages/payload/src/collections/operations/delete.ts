@@ -16,6 +16,10 @@ import { validateQueryPaths } from '../../database/queryValidation/validateQuery
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError, Locked } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
+import {
+  beginHierarchyOperation,
+  getHierarchyDocumentIdentity,
+} from '../../hierarchy/hierarchyOperationScope.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
 import {
@@ -78,6 +82,9 @@ export const deleteOperation = async <
   const hasFileOperationScope =
     Boolean(args.collection.config.upload) && !args.req.payload.db.bulkOperationsSingleTransaction
   const markedManagedDeletes = new Set<string>()
+  const hierarchyScope = args.collection.config.hierarchy
+    ? beginHierarchyOperation({ req: args.req })
+    : undefined
 
   if (hasFileOperationScope) {
     beginFileOperationScope({ req: args.req })
@@ -207,6 +214,7 @@ export const deleteOperation = async <
             id: doc.id,
             collection: collectionConfig,
             context: req.context,
+            overrideAccess,
             req,
           })
         }
@@ -239,7 +247,13 @@ export const deleteOperation = async <
     // afterRead - Fields, afterRead - Collection, afterDelete - Collection
     // /////////////////////////////////////
 
-    const runAfterDeleteWork = async (doc: Doc): Promise<ResultDoc> => {
+    const runAfterDeleteWork = async ({
+      doc,
+      skipDeleteHooks = false,
+    }: {
+      doc: Doc
+      skipDeleteHooks?: boolean
+    }): Promise<ResultDoc> => {
       let result = await afterRead({
         collection: collectionConfig,
         context: req.context,
@@ -275,7 +289,7 @@ export const deleteOperation = async <
         }
       }
 
-      if (collectionConfig.hooks?.afterDelete?.length) {
+      if (!skipDeleteHooks && collectionConfig.hooks?.afterDelete?.length) {
         for (const hook of collectionConfig.hooks.afterDelete) {
           result =
             (await hook({
@@ -291,20 +305,25 @@ export const deleteOperation = async <
       return result as ResultDoc
     }
 
-    /**
-     * One transaction and one set of database calls per document. Only used when
-     * `bulkOperationsSingleTransaction` is enabled, which requires each document to be committed
-     * on its own and therefore cannot share a batched write with the rest of the operation.
-     */
+    /** Finish hierarchy writes sequentially, or commit each document on its own when required. */
     const deleteDocumentIndividually = async (doc: Doc): Promise<null | ResultDoc> => {
+      const identity = getHierarchyDocumentIdentity({
+        id: doc.id,
+        collectionSlug: collectionConfig.slug,
+      })
+      if (hierarchyScope?.state.deleted.has(identity)) {
+        return runAfterDeleteWork({ doc, skipDeleteHooks: true })
+      }
       const hasIndividualFileScope = Boolean(collectionConfig.upload)
 
       if (hasIndividualFileScope) {
         beginFileOperationScope({ req })
       }
 
+      let rollbackHierarchy: (() => void) | undefined
       try {
         const docShouldCommit = await initTransaction(req)
+        rollbackHierarchy = hierarchyScope?.checkpoint()
 
         await checkDocumentLockStatus({
           id: doc.id,
@@ -353,7 +372,7 @@ export const deleteOperation = async <
           })
         }
 
-        const result = await runAfterDeleteWork(doc)
+        const result = await runAfterDeleteWork({ doc })
 
         if (docShouldCommit) {
           await commitTransaction(req)
@@ -363,11 +382,16 @@ export const deleteOperation = async <
           await completeFileOperationScope({ req })
         }
 
+        hierarchyScope?.state.deleted.add(identity)
         return result
       } catch (error) {
         await killTransaction(req)
+        rollbackHierarchy?.()
         if (hasIndividualFileScope) {
           await abortFileOperationScope({ req })
+        }
+        if (collectionConfig.hierarchy && !req.payload.db.bulkOperationsSingleTransaction) {
+          throw error
         }
         pushError(doc.id, error)
 
@@ -416,16 +440,25 @@ export const deleteOperation = async <
 
       const deletable: { doc: Doc; index: number }[] = []
 
-      await Promise.all(
-        unlocked.map(async (entry) => {
-          try {
-            await runBeforeDeleteWork(entry.doc)
-            deletable.push(entry)
-          } catch (error) {
-            pushError(entry.doc.id, error)
+      const prepareDocument = async (entry: { doc: Doc; index: number }) => {
+        try {
+          await runBeforeDeleteWork(entry.doc)
+          deletable.push(entry)
+        } catch (error) {
+          if (collectionConfig.hierarchy) {
+            throw error
           }
-        }),
-      )
+          pushError(entry.doc.id, error)
+        }
+      }
+
+      if (collectionConfig.hierarchy) {
+        for (const entry of unlocked) {
+          await prepareDocument(entry)
+        }
+      } else {
+        await Promise.all(unlocked.map(prepareDocument))
+      }
 
       if (!deletable.length) {
         return results
@@ -505,7 +538,7 @@ export const deleteOperation = async <
       await Promise.all(
         deletable.map(async (entry) => {
           try {
-            results[entry.index] = await runAfterDeleteWork(entry.doc)
+            results[entry.index] = await runAfterDeleteWork({ doc: entry.doc })
           } catch (error) {
             pushError(entry.doc.id, error)
           }
@@ -517,11 +550,27 @@ export const deleteOperation = async <
 
     let awaitedDocs: (null | ResultDoc)[]
 
-    if (req.payload.db.bulkOperationsSingleTransaction) {
-      // Process sequentially so that each document's transaction is isolated from the next
+    if (collectionConfig.hierarchy || req.payload.db.bulkOperationsSingleTransaction) {
+      // A hierarchy hook can delete another selected document. Finish each write
+      // before advancing so neither selection order repeats that document's hooks.
       awaitedDocs = []
+      const lockedIds = req.payload.db.bulkOperationsSingleTransaction
+        ? new Set<string>()
+        : await getLockedDocumentIds({
+            collectionSlug: collectionConfig.slug,
+            ids: docs.map(({ id }) => id),
+            overrideLock,
+            req,
+          })
 
       for (const doc of docs) {
+        if (lockedIds.has(String(doc.id))) {
+          pushError(
+            doc.id,
+            new Locked(`Document with ID ${doc.id} is currently locked and cannot be deleted.`),
+          )
+          continue
+        }
         awaitedDocs.push(await deleteDocumentIndividually(doc))
       }
     } else {
@@ -574,6 +623,7 @@ export const deleteOperation = async <
     }
     throw error
   } finally {
+    hierarchyScope?.end()
     const managedDeletedUploads = args.req.context?._payloadManagedDeletedUploads as
       | Set<string>
       | undefined

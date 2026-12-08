@@ -18,7 +18,11 @@ import { combineQueries } from '../../database/combineQueries.js'
 import { validateQueryPaths } from '../../database/queryValidation/validateQueryPaths.js'
 import { validateSortQuery } from '../../database/queryValidation/validateSortQuery.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
-import { APIError } from '../../errors/index.js'
+import { APIError, NotFound } from '../../errors/index.js'
+import {
+  beginHierarchyOperation,
+  getHierarchyDocumentIdentity,
+} from '../../hierarchy/hierarchyOperationScope.js'
 import { type CollectionSlug, type FindOptions } from '../../index.js'
 import { copyTempFileForDocument } from '../../uploads/copyTempFileForDocument.js'
 import { createSharedClientUploadDownload } from '../../uploads/createSharedClientUploadDownload.js'
@@ -57,6 +61,7 @@ import {
 } from '../../versions/allLocalesPublicationStatus.js'
 import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
 import { getQueryDraftsSort } from '../../versions/drafts/getQueryDraftsSort.js'
+import { getLatestCollectionVersion } from '../../versions/getLatestCollectionVersion.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
 import { copyDataWithFreshRowIDs } from './utilities/copyDataWithFreshRowIDs.js'
@@ -108,6 +113,16 @@ export const updateOperation = async <
   if (hasFileOperationScope) {
     beginFileOperationScope({ req: args.req })
   }
+  const hierarchyScope = args.collection.config.hierarchy
+    ? beginHierarchyOperation({ req: args.req })
+    : undefined
+  const isTrashOnly =
+    Boolean(args.collection.config.trash) &&
+    typeof args.data === 'object' &&
+    args.data !== null &&
+    'deletedAt' in args.data &&
+    args.data.deletedAt != null &&
+    Object.keys(args.data).length === 1
 
   try {
     const shouldCommit = !args.disableTransaction && (await initTransaction(args.req))
@@ -140,6 +155,7 @@ export const updateOperation = async <
         args.req.payload.config.localization && hasLocalizeStatusEnabled(initialCollectionConfig),
       ),
       publishAllLocales:
+        !isTrashOnly &&
         !args.draft &&
         (args.publishAllLocales ??
           !(hasLocalizeStatusEnabled(initialCollectionConfig) && args.req.locale !== 'all')),
@@ -206,6 +222,7 @@ export const updateOperation = async <
         config.localization && hasLocalizeStatusEnabled(collectionConfig),
       ),
       publishAllLocales:
+        !isTrashOnly &&
         !draftArg &&
         (publishAllLocalesArg ?? !(hasLocalizeStatusEnabled(collectionConfig) && locale !== 'all')),
       unpublishAllLocales: Boolean(unpublishAllLocalesArg),
@@ -217,9 +234,8 @@ export const updateOperation = async <
     })
     const publicationIntentSurvivedBeforeOperation =
       !requestedAllLocalesPublicationStatus || Boolean(allLocalesPublicationStatus)
-    const publishAllLocales = publicationIntentSurvivedBeforeOperation
-      ? publishAllLocalesArg
-      : false
+    const publishAllLocales =
+      !isTrashOnly && publicationIntentSurvivedBeforeOperation ? publishAllLocalesArg : false
     const unpublishAllLocales = publicationIntentSurvivedBeforeOperation
       ? unpublishAllLocalesArg
       : false
@@ -335,16 +351,65 @@ export const updateOperation = async <
     const sharedClientUploadDownload = createSharedClientUploadDownload()
 
     const processDocument = async (incomingDoc: (typeof docs)[number]) => {
-      let docWithLocales = incomingDoc
-      const { id } = docWithLocales
+      let currentDoc = incomingDoc
+      let docWithLocales = currentDoc
+      const { id } = currentDoc
+      const identity = getHierarchyDocumentIdentity({ id, collectionSlug: collectionConfig.slug })
+      if (
+        isTrashAttempt &&
+        Object.keys(bulkUpdateData).length === 1 &&
+        !req.file &&
+        !draftArg &&
+        !autosave &&
+        !publishAllLocalesArg &&
+        !unpublishAllLocalesArg &&
+        hierarchyScope?.state.trashed.has(identity)
+      ) {
+        return payload.findByID({
+          id,
+          collection: collectionConfig.slug,
+          depth,
+          overrideAccess: true,
+          populate,
+          req,
+          select: incomingSelect,
+          showHiddenFields,
+          trash: true,
+        })
+      }
       let documentTempFilePath: string | undefined
       let documentReq = req
+      let rollbackHierarchy: (() => void) | undefined
 
       try {
         // Each document gets its own transaction when singleTransaction is enabled
         let docShouldCommit = false
         if (req.payload.db.bulkOperationsSingleTransaction) {
           docShouldCommit = await initTransaction(req)
+        }
+        rollbackHierarchy = hierarchyScope?.checkpoint()
+
+        // Earlier selected ancestors can trash this document before its own turn.
+        if (collectionConfig.hierarchy && isTrashAttempt) {
+          const latestDoc = await getLatestCollectionVersion<DataFromCollectionSlug<TSlug>>({
+            id,
+            config: collectionConfig,
+            payload,
+            query: {
+              collection: collectionConfig.slug,
+              locale: locale!,
+              req,
+              where: { id: { equals: id } },
+            },
+            req,
+          })
+
+          if (!latestDoc) {
+            throw new NotFound(req.t)
+          }
+
+          currentDoc = latestDoc
+          docWithLocales = latestDoc
         }
 
         const documentFile = req.file ? { ...req.file } : undefined
@@ -434,6 +499,7 @@ export const updateOperation = async <
           select: select!,
           shouldManageLocalFiles: true,
           showHiddenFields: showHiddenFields!,
+          trashOnly: isTrashOnly && isTrashAttempt,
           unpublishAllLocales,
         } as const
         const write = () => updateDocument(updateArgs)
@@ -441,7 +507,7 @@ export const updateOperation = async <
           ? await runCloudFileUpdate({
               id,
               collection: collectionConfig,
-              current: incomingDoc,
+              current: currentDoc,
               data: updateArgs.data,
               files: generatedFileData.files,
               req: documentReq,
@@ -461,12 +527,24 @@ export const updateOperation = async <
           await commitTransaction(documentReq)
         }
 
+        if (isTrashAttempt) {
+          hierarchyScope?.state.trashed.add(identity)
+        }
         return updatedDoc
       } catch (error) {
+        if (
+          collectionConfig.hierarchy &&
+          isTrashAttempt &&
+          !req.payload.db.bulkOperationsSingleTransaction
+        ) {
+          throw error
+        }
+
         const isPublic = error instanceof Error ? isErrorPublic(error, config) : false
 
         if (req.payload.db.bulkOperationsSingleTransaction) {
           await killTransaction(documentReq)
+          rollbackHierarchy?.()
         }
         errors.push({
           id,
@@ -496,7 +574,9 @@ export const updateOperation = async <
     // (`req.file`); metadata-only bulk updates use isolated per-document request state and can
     // stay parallel. Other bulk updates retain their existing parallel behavior.
     const processSequentially =
-      req.payload.db.bulkOperationsSingleTransaction || Boolean(collectionConfig.upload && req.file)
+      req.payload.db.bulkOperationsSingleTransaction ||
+      Boolean(collectionConfig.upload && req.file) ||
+      Boolean(collectionConfig.hierarchy && isTrashAttempt)
     let awaitedDocs: (DataFromCollectionSlug<TSlug> | null)[]
     try {
       if (processSequentially) {
@@ -563,5 +643,7 @@ export const updateOperation = async <
       await abortFileOperationScope({ req: args.req })
     }
     throw error
+  } finally {
+    hierarchyScope?.end()
   }
 }

@@ -74,6 +74,7 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   select: SelectType
   shouldManageLocalFiles: boolean
   showHiddenFields: boolean
+  trashOnly?: boolean
   unpublishAllLocales?: boolean
 } & Pick<Required<SharedLocalAPIOptions>, 'overrideAccess'>
 
@@ -114,6 +115,7 @@ export const updateDocument = async <
   select,
   shouldManageLocalFiles,
   showHiddenFields,
+  trashOnly,
   unpublishAllLocales: unpublishAllLocalesArg,
 }: SharedUpdateDocumentArgs<TSlug>): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
   const nextFileData =
@@ -287,6 +289,7 @@ export const updateDocument = async <
           draft: isSavingDraft,
           operation: 'update',
           originalDoc: publicationHookDoc,
+          overrideAccess,
           req,
         })) || data
     }
@@ -493,7 +496,18 @@ export const updateDocument = async <
     if (!isSavingDraft) {
       // Ensure updatedAt date is always updated
       dataToUpdate.updatedAt = new Date().toISOString()
-      if (localizedPublishData) {
+      if (trashOnly) {
+        // Trashing is a metadata change. Keep the published document's content
+        // while the new version retains any pending draft content and status.
+        await req.payload.db.updateOne({
+          id,
+          collection: collectionConfig.slug,
+          data: { deletedAt: dataToUpdate.deletedAt, updatedAt: dataToUpdate.updatedAt },
+          locale,
+          req,
+        })
+        resultWithLocales = { ...result, updatedAt: dataToUpdate.updatedAt }
+      } else if (localizedPublishData) {
         // Single-locale publish: save filtered data to main doc but keep full locale data for
         // the version so draft fetches (replaceWithDraftIfAvailable) return complete data.
         await req.payload.db.updateOne({

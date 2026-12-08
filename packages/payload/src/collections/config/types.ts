@@ -219,6 +219,8 @@ export type BeforeChangeHook<T extends TypeWithID = any> = (args: {
    * `undefined` on 'create' operation
    */
   originalDoc?: T
+  /** Whether access control is bypassed for this operation. */
+  overrideAccess?: boolean
   req: PayloadRequest
 }) => any
 
@@ -276,6 +278,8 @@ export type BeforeDeleteHook = (args: {
   collection: SanitizedCollectionConfig
   context: RequestContext
   id: number | string
+  /** Whether access control is bypassed for this operation. */
+  overrideAccess?: boolean
   req: PayloadRequest
 }) => any
 

@@ -146,6 +146,7 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
           id,
           collection: collectionConfig,
           context: req.context,
+          overrideAccess,
           req,
         })
       }
