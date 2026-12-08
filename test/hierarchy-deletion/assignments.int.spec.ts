@@ -23,10 +23,16 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
       overrideAccess: true,
     })
     const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
-    const parent = await payload.create({ collection: foldersSlug, data: { title: 'Campaigns' } })
+    // Give the selected child a lower ID so it is discovered before its parent.
     const child = await payload.create({
       collection: foldersSlug,
-      data: { [folderFieldName]: parent.id, title: 'Spring launch' },
+      data: { title: 'Spring launch' },
+    })
+    const parent = await payload.create({ collection: foldersSlug, data: { title: 'Campaigns' } })
+    await payload.update({
+      id: child.id,
+      collection: foldersSlug,
+      data: { [folderFieldName]: parent.id },
     })
     await payload.create({
       collection: contentSlug,
