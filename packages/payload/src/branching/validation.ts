@@ -1,7 +1,7 @@
 import type { Field } from '../fields/config/types.js'
 import type { JsonObject, Payload, PayloadRequest } from '../types/index.js'
+import type { DeferredFilterOptionTargets } from './deferredFilterOptionTargets.js'
 import type { EffectiveOperation, ResolvedChange } from './effectiveOperations.js'
-import type { MergeValidationRelationshipTargets } from './mergeValidationRelationships.js'
 import type { MergeValidationSources } from './mergeValidationSources.js'
 
 import { getDataLoader } from '../collections/dataloader.js'
@@ -9,12 +9,12 @@ import { fieldIsVirtual, tabHasName } from '../fields/config/types.js'
 import { cloneValidationRequest } from '../utilities/cloneValidationRequest.js'
 import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
 import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
+import { collectDeferredFilterOptionTargets } from './deferredFilterOptionTargets.js'
 import {
   getGlobalMergeLocales,
   readBranchGlobalWrite,
   resolveGlobalMergeWrites,
 } from './globalMergeWrites.js'
-import { collectMergeValidationRelationshipTargets } from './mergeValidationRelationships.js'
 import {
   branchMergeValidationContextKey,
   isBranchMergeValidationRequest,
@@ -271,7 +271,7 @@ export async function validatePendingMerge({
   if (native) {
     return validateCandidates({
       candidates,
-      relationshipTargets: collectMergeValidationRelationshipTargets({
+      deferredFilterOptionTargets: collectDeferredFilterOptionTargets({
         changes: pending.filter(({ writes }) =>
           writes.some(({ operation }) => operation === 'create'),
         ),
@@ -305,7 +305,7 @@ export const defaultBranchMergeValidation: BranchMergeValidate = ({ branch, cand
   validateCandidates({
     branch: isBranchMergeValidationRequest({ req }) ? branch : undefined,
     candidates: candidates.map((candidate) => ({ candidate })),
-    relationshipTargets: collectMergeValidationRelationshipTargets({
+    deferredFilterOptionTargets: collectDeferredFilterOptionTargets({
       changes: candidates.filter(({ data, operation }) => data && operation === 'create'),
     }),
     req,
@@ -315,13 +315,13 @@ export const defaultBranchMergeValidation: BranchMergeValidate = ({ branch, cand
 async function validateCandidates({
   branch,
   candidates,
-  relationshipTargets,
+  deferredFilterOptionTargets,
   req,
   validationSources,
 }: {
   branch?: string
   candidates: AsyncIterable<PreparedCandidate> | Iterable<PreparedCandidate>
-  relationshipTargets: MergeValidationRelationshipTargets
+  deferredFilterOptionTargets: DeferredFilterOptionTargets
   req: PayloadRequest
   validationSources?: MergeValidationSources
 }): Promise<BranchMergeValidationResult> {
@@ -342,7 +342,7 @@ async function validateCandidates({
       accessWhere: authorized?.where,
       branch,
       candidate,
-      relationshipTargets,
+      deferredFilterOptionTargets,
       req,
       source: source ?? authorized?.source,
     })
