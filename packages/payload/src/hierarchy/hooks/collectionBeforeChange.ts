@@ -10,6 +10,8 @@ import { NotFound } from '../../errors/NotFound.js'
 import { ValidationError } from '../../errors/ValidationError.js'
 import { extractID } from '../../utilities/extractID.js'
 import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
+import { cascadeHierarchyDescendants } from '../cascadeHierarchyDescendants.js'
+import { handleHierarchyAssignmentsOnDelete } from '../handleHierarchyAssignmentsOnDelete.js'
 
 type Args = {
   parentFieldName: string
@@ -17,7 +19,31 @@ type Args = {
 
 export const hierarchyCollectionBeforeChange =
   ({ parentFieldName }: Args): CollectionBeforeChangeHook =>
-  async ({ collection, data, draft, operation, originalDoc, req }) => {
+  async ({ collection, data, draft, operation, originalDoc, overrideAccess, req }) => {
+    if (
+      collection.trash &&
+      operation === 'update' &&
+      !draft &&
+      data.deletedAt &&
+      !originalDoc?.deletedAt
+    ) {
+      await cascadeHierarchyDescendants({
+        id: originalDoc.id,
+        collection,
+        deletedAt: data.deletedAt,
+        overrideAccess,
+        parentFieldName,
+        req,
+      })
+      await handleHierarchyAssignmentsOnDelete({
+        id: originalDoc.id,
+        collection,
+        deletedAt: data.deletedAt,
+        overrideAccess,
+        req,
+      })
+    }
+
     const originalParent = originalDoc?.[parentFieldName]
     const submittedParent = data[parentFieldName]
     const parent = submittedParent !== undefined ? submittedParent : originalParent

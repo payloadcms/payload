@@ -1,0 +1,264 @@
+import { expect } from 'vitest'
+
+import { test } from '../__helpers/int/vitest.js'
+import {
+  contentSlug,
+  folderFieldName,
+  foldersSlug,
+  localizedPagesSlug,
+  tagFieldName,
+  tagsSlug,
+} from './shared.js'
+
+test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () => {
+  for (const collection of [foldersSlug, tagsSlug]) {
+    for (const operation of ['delete', 'trash'] as const) {
+      const action = operation === 'delete' ? 'deleting' : 'trashing'
+      test(`should handle assigned content when ${action} a hierarchy item in ${collection}`, async ({
+        payload,
+      }) => {
+        const parentField = collection === foldersSlug ? folderFieldName : tagFieldName
+        const root = await payload.create({ collection, data: { title: 'Root' } })
+        const parent = await payload.create({
+          collection,
+          data: { [parentField]: root.id, title: 'Parent' },
+        })
+        const child = await payload.create({
+          collection,
+          data: { [parentField]: parent.id, title: 'Child' },
+        })
+        const otherTag =
+          collection === tagsSlug
+            ? await payload.create({ collection: tagsSlug, data: { title: 'Other tag' } })
+            : null
+        const fieldName = collection === foldersSlug ? folderFieldName : tagFieldName
+        const otherTagIDs = otherTag ? [otherTag.id] : []
+        const assignment = collection === foldersSlug ? parent.id : [parent.id, ...otherTagIDs]
+        const content = await payload.create({
+          collection: contentSlug,
+          data: { [fieldName]: assignment, title: 'Assigned content' },
+        })
+
+        if (operation === 'delete') {
+          await payload.delete({ id: parent.id, collection })
+        } else {
+          await payload.update({
+            id: parent.id,
+            collection,
+            data: { deletedAt: new Date().toISOString() },
+          })
+        }
+
+        const assignedContent = await payload.find({
+          collection: contentSlug,
+          depth: 0,
+          where: { id: { equals: content.id } },
+        })
+        expect(assignedContent.docs).toHaveLength(collection === foldersSlug ? 0 : 1)
+        expect(assignedContent.docs[0]?.title).toBe(
+          collection === tagsSlug ? 'Assigned content' : undefined,
+        )
+        expect(assignedContent.docs[0]?.[fieldName]).toEqual(
+          collection === tagsSlug ? otherTagIDs : undefined,
+        )
+        await expect(payload.findByID({ id: child.id, collection })).rejects.toThrow()
+      })
+    }
+  }
+
+  for (const operation of ['delete', 'trash'] as const) {
+    test(`should clear tag assignments and trash folder contents on ${operation}`, async ({
+      payload,
+    }) => {
+      const removedFolder = await payload.create({
+        collection: foldersSlug,
+        data: { title: 'Removed folder' },
+      })
+      const draftFolder = await payload.create({
+        collection: foldersSlug,
+        data: { title: 'Draft folder' },
+      })
+      const removedTag = await payload.create({
+        collection: tagsSlug,
+        data: { title: 'Removed tag' },
+      })
+      const retainedTag = await payload.create({
+        collection: tagsSlug,
+        data: { title: 'Retained tag' },
+      })
+      const page = await payload.create({
+        collection: localizedPagesSlug,
+        data: {
+          _status: 'published',
+          [folderFieldName]: removedFolder.id,
+          [tagFieldName]: [retainedTag.id],
+          title: 'Published title',
+        },
+      })
+      const childPage = await payload.create({
+        collection: localizedPagesSlug,
+        data: { parent: page.id, title: 'Nested page' },
+      })
+
+      await payload.update({
+        id: page.id,
+        collection: localizedPagesSlug,
+        data: {
+          [folderFieldName]: draftFolder.id,
+          [tagFieldName]: [removedTag.id, retainedTag.id],
+          title: 'Draft title',
+        },
+        draft: true,
+        locale: 'es',
+      })
+
+      const versionsBefore = await payload.db.findVersions({
+        collection: localizedPagesSlug,
+        locale: 'all',
+        pagination: false,
+        where: { parent: { equals: page.id } },
+      })
+
+      if (operation === 'delete') {
+        await payload.delete({ id: removedTag.id, collection: tagsSlug })
+      } else {
+        await payload.update({
+          id: removedTag.id,
+          collection: tagsSlug,
+          data: { deletedAt: new Date().toISOString() },
+        })
+      }
+
+      const published = await payload.findByID({
+        id: page.id,
+        collection: localizedPagesSlug,
+        depth: 0,
+        locale: 'en',
+      })
+      const draft = await payload.findByID({
+        id: page.id,
+        collection: localizedPagesSlug,
+        depth: 0,
+        draft: true,
+        locale: 'es',
+      })
+      const versionsAfter = await payload.db.findVersions({
+        collection: localizedPagesSlug,
+        locale: 'all',
+        pagination: false,
+        where: { parent: { equals: page.id } },
+      })
+
+      expect(published[folderFieldName]).toBe(removedFolder.id)
+      expect(published[tagFieldName]).toEqual([retainedTag.id])
+      expect(published.title).toBe('Published title')
+      expect(draft[folderFieldName]).toBe(draftFolder.id)
+      expect(draft[tagFieldName]).toEqual([retainedTag.id])
+      expect(draft.title).toBe('Draft title')
+      expect(versionsAfter.docs).toHaveLength(versionsBefore.docs.length)
+      expect(versionsAfter.docs.find(({ latest }) => latest)?.version._status).toEqual(
+        versionsBefore.docs.find(({ latest }) => latest)?.version._status,
+      )
+
+      if (operation === 'delete') {
+        await payload.delete({ id: removedFolder.id, collection: foldersSlug })
+      } else {
+        await payload.update({
+          id: removedFolder.id,
+          collection: foldersSlug,
+          data: { deletedAt: new Date().toISOString() },
+        })
+      }
+
+      await expect(
+        payload.findByID({ id: page.id, collection: localizedPagesSlug }),
+      ).rejects.toThrow()
+      await expect(
+        payload.findByID({ id: childPage.id, collection: localizedPagesSlug }),
+      ).rejects.toThrow()
+      expect(
+        (await payload.findByID({ id: page.id, collection: localizedPagesSlug, trash: true }))
+          .deletedAt,
+      ).toBeTruthy()
+      expect(
+        (await payload.findByID({ id: childPage.id, collection: localizedPagesSlug, trash: true }))
+          .deletedAt,
+      ).toBeTruthy()
+      const trashedDraft = await payload.findByID({
+        id: page.id,
+        collection: localizedPagesSlug,
+        depth: 0,
+        draft: true,
+        locale: 'es',
+        trash: true,
+      })
+      expect(trashedDraft).toMatchObject({
+        _status: 'draft',
+        title: 'Draft title',
+      })
+      expect(trashedDraft[folderFieldName]).toBe(draftFolder.id)
+      expect(trashedDraft.deletedAt).toBeTruthy()
+      const trashedVersions = await payload.db.findVersions({
+        collection: localizedPagesSlug,
+        locale: 'all',
+        pagination: false,
+        where: { parent: { equals: page.id } },
+      })
+      expect(trashedVersions.docs.find(({ latest }) => latest)?.version._status).toEqual(
+        versionsAfter.docs.find(({ latest }) => latest)?.version._status,
+      )
+    })
+  }
+
+  test('should trash a page assigned to a folder only in its latest draft', async ({ payload }) => {
+    const publishedFolder = await payload.create({
+      collection: foldersSlug,
+      data: { title: 'Published folder' },
+    })
+    const draftFolder = await payload.create({
+      collection: foldersSlug,
+      data: { title: 'Draft folder' },
+    })
+    const page = await payload.create({
+      collection: localizedPagesSlug,
+      data: {
+        _status: 'published',
+        [folderFieldName]: publishedFolder.id,
+        title: 'Published page',
+      },
+    })
+    await payload.update({
+      id: page.id,
+      collection: localizedPagesSlug,
+      data: { [folderFieldName]: draftFolder.id, title: 'Pending page' },
+      draft: true,
+    })
+
+    await payload.update({
+      id: draftFolder.id,
+      collection: foldersSlug,
+      data: { deletedAt: new Date().toISOString() },
+    })
+
+    await expect(
+      payload.findByID({ id: page.id, collection: localizedPagesSlug }),
+    ).rejects.toThrow()
+    const published = await payload.findByID({
+      id: page.id,
+      collection: localizedPagesSlug,
+      depth: 0,
+      trash: true,
+    })
+    const pending = await payload.findByID({
+      id: page.id,
+      collection: localizedPagesSlug,
+      depth: 0,
+      draft: true,
+      trash: true,
+    })
+    expect(published[folderFieldName]).toBe(publishedFolder.id)
+    expect(pending[folderFieldName]).toBe(draftFolder.id)
+    expect(published.deletedAt).toBeTruthy()
+    expect(pending.deletedAt).toBeTruthy()
+  })
+})
