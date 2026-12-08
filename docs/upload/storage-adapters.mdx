@@ -666,7 +666,7 @@ const signedReceipt = resignClientUploadReceipt({
 
 Client uploads keep an [original and file history](./overview#file-versioning) only when a receipt is verified. On collections with shared files, without `requiresUploadReceipt`, Payload does not verify `_objectKey`, `prefix`, or `signedReceipt`, and the upload has no original or file history.
 
-For localized uploads, custom managed client uploads must supply a signed receipt. Existing receipts issued before file localization was enabled require fresh instructions. Resumable uploads retain their original locale when an editor returns to finish saving.
+For localized uploads, set `uploadInstructions.requiresUploadReceipt: true` on custom client upload adapters. Payload rejects a configuration that omits this setting. For HTTP uploads, return the signed receipt in the instructions. A dispatch handler can supply it during transfer. Existing receipts issued before file localization was enabled require fresh instructions. Resumable uploads retain their original locale when an editor returns to finish saving.
 
 ## Plugin options
 

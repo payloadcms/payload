@@ -28,6 +28,7 @@ import {
   getStoredCloudFiles,
   localizedCloudAdapter,
   publicVersionedCloudURL,
+  referencedVersionedCloudAdapter,
   versionedCloudCalls,
   versionedCloudFailure,
   versionedCloudFiles,
@@ -144,6 +145,66 @@ test.suite('versioned cloud storage', { config: './config.ts' }, () => {
     versionedCloudFailure.beforeUpload = undefined
     versionedCloudFailure.deleteKey = undefined
     versionedCloudFailure.uploadNumber = 0
+  })
+
+  test('rejects unsigned custom client uploads during localized collection initialization', async () => {
+    const configure = (localized: boolean) =>
+      buildConfigWithDefaults({
+        config: {
+          collections: [Users, { slug: 'custom-uploads', fields: [], upload: { localized } }],
+          localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
+          plugins: [
+            cloudStoragePlugin({
+              collections: { 'custom-uploads': { adapter: referencedVersionedCloudAdapter } },
+            }),
+          ],
+        },
+        suite: 'custom-upload-receipts',
+      }).then(() => undefined)
+    await expect(configure(false)).resolves.toBeUndefined()
+    await expect(configure(true)).rejects.toThrow(/custom-uploads.*requiresUploadReceipt/)
+  })
+
+  test('rejects unsigned custom HTTP instructions before returning a storage URL', async ({
+    payload,
+    restClient,
+  }) => {
+    const collectionSlug = 'localized-cloud'
+    const capability = payload.collections[collectionSlug].config.upload.uploadInstructions!
+    const generate = capability.generate
+    try {
+      capability.generate = ({ filename, filesize, mimeType }) => ({
+        type: 'http',
+        file: { filename, mimeType, size: filesize, uploadReference: {} },
+        request: { method: 'PUT', url: 'https://storage.example.test/file' },
+      })
+      const issueInstructions = () =>
+        restClient.POST('/upload-instructions?locale=fr', {
+          body: JSON.stringify({
+            collectionSlug,
+            filename: 'custom.png',
+            filesize: 10,
+            mimeType: 'image/png',
+          }),
+        })
+      const result = await issueInstructions()
+      expect(result.status).toBe(400)
+      expect(await result.json()).toMatchObject({
+        errors: [{ message: 'Invalid upload reference.' }],
+      })
+      capability.generate = async (args) => ({
+        type: 'http',
+        file: (await generate(args)).file,
+        request: { method: 'PUT', url: 'https://storage.example.test/file' },
+      })
+      const signed = await issueInstructions()
+      expect(signed.status).toBe(200)
+      expect(await signed.json()).toMatchObject({
+        file: { uploadReference: { signedReceipt: expect.any(String) } },
+      })
+    } finally {
+      capability.generate = generate
+    }
   })
 
   test('rejects a nested adapter metadata path during collection initialization', async () => {

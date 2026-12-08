@@ -413,6 +413,14 @@ export const sanitizeCollection = (
           `Collection "${sanitized.slug}": upload.localized requires project localization.`,
         )
       }
+      if (
+        sanitized.upload.uploadInstructions &&
+        !sanitized.upload.uploadInstructions.requiresUploadReceipt
+      ) {
+        throw new Error(
+          `Collection "${sanitized.slug}": custom client uploads with upload.localized require uploadInstructions.requiresUploadReceipt: true and a signed upload receipt.`,
+        )
+      }
       validateFileSpecificFields({
         fields: sanitized.fields,
         names: sanitized.upload.fileSpecificFields,
