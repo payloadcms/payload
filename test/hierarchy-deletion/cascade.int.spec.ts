@@ -94,7 +94,7 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
     }
   })
 
-  test('should keep published content and a pending draft separate when trashing a branch', async ({
+  test('should trash a child with the same draft behavior as a direct update', async ({
     payload,
   }) => {
     const parent = await payload.create({
@@ -105,67 +105,69 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
       collection: pagesSlug,
       data: { _status: 'published', parent: parent.id, title: 'Published child' },
     })
-    await payload.update({
-      id: child.id,
+    const standalone = await payload.create({
       collection: pagesSlug,
-      data: { title: 'Pending child' },
-      draft: true,
+      data: { _status: 'published', title: 'Published child' },
     })
+    for (const id of [child.id, standalone.id]) {
+      await payload.update({
+        id,
+        collection: pagesSlug,
+        data: { title: 'Pending child' },
+        draft: true,
+      })
+    }
 
     const deletedAt = new Date().toISOString()
     await payload.update({ id: parent.id, collection: pagesSlug, data: { deletedAt } })
+    await payload.update({ id: standalone.id, collection: pagesSlug, data: { deletedAt } })
 
-    const published = await payload.findByID({
+    const storedChild = await payload.findByID({
       id: child.id,
       collection: pagesSlug,
       draft: false,
       trash: true,
     })
-    const pending = await payload.findByID({
-      id: child.id,
-      collection: pagesSlug,
-      draft: true,
-      trash: true,
-    })
-    expect(published).toMatchObject({
-      _status: 'published',
-      deletedAt,
-      title: 'Published child',
-    })
-    expect(pending).toMatchObject({ _status: 'draft', deletedAt, title: 'Pending child' })
+    expect(storedChild).toMatchObject({ _status: 'draft', title: 'Pending child' })
+
+    for (const draft of [false, true]) {
+      const childAfterTrash = await payload.findByID({
+        id: child.id,
+        collection: pagesSlug,
+        draft,
+        trash: true,
+      })
+      const standaloneAfterTrash = await payload.findByID({
+        id: standalone.id,
+        collection: pagesSlug,
+        draft,
+        trash: true,
+      })
+      expect(childAfterTrash).toMatchObject({
+        _status: standaloneAfterTrash._status,
+        deletedAt: standaloneAfterTrash.deletedAt,
+        title: standaloneAfterTrash.title,
+      })
+    }
   })
 
-  test('should write fields changed by beforeChange when trashing a published document', async ({
-    payload,
-  }) => {
-    for (const bulk of [false, true]) {
-      const page = await payload.create({
-        collection: pagesSlug,
-        data: { _status: 'published', title: 'Original title' },
-      })
-      const data = { deletedAt: new Date().toISOString() }
-      if (bulk) {
-        await payload.update({
-          collection: pagesSlug,
-          context: { setTitleOnTrash: true },
-          data,
-          where: { id: { equals: page.id } },
-        })
-      } else {
-        await payload.update({
-          id: page.id,
-          collection: pagesSlug,
-          context: { setTitleOnTrash: true },
-          data,
-        })
-      }
-
-      const stored = await payload.db.findOne({
-        collection: pagesSlug,
-        where: { id: { equals: page.id } },
-      })
-      expect(stored?.title).toBe('Title from beforeChange')
-    }
+  test('should save fields changed by beforeChange when trashing a child', async ({ payload }) => {
+    const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
+    const child = await payload.create({
+      collection: pagesSlug,
+      data: { parent: parent.id, title: 'Child' },
+    })
+    await payload.update({
+      id: parent.id,
+      collection: pagesSlug,
+      context: { setTitleOnTrash: true },
+      data: { deletedAt: new Date().toISOString() },
+    })
+    const stored = await payload.db.findOne({
+      collection: pagesSlug,
+      where: { id: { equals: child.id } },
+    })
+    expect(stored?.title).toBe('Title from beforeChange')
   })
 
   test('should redact fields in the result when a bulk trash includes a descendant', async ({

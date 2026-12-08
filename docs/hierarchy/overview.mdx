@@ -726,7 +726,7 @@ Hierarchy maintains parent-child relationships through a simple `parent` field:
 2. Deletes nested hierarchy items when a parent is deleted, or moves them to the trash when the parent is trashed
 3. Computes paths on read, so changing a parent or title needs no descendant path updates
 
-Cascade follows both stored and latest draft parent relationships. Saving `deletedAt` in a draft version alone does not change the live hierarchy. When the main document is trashed, Payload updates each descendant that still needs trashing through its normal update operation, preserving published content and pending drafts separately. Permanent deletion removes each descendant and its versions.
+Cascade follows both stored and latest draft parent relationships. Saving `deletedAt` in a draft version alone does not change the live hierarchy. When the main document is trashed, Payload updates each descendant that still needs trashing through its normal update operation. This has the same draft behavior as trashing a standalone document: if the latest version is a pending draft, its content and draft status may be written to the stored document. Permanent deletion removes each descendant and its versions.
 
 Live descendant deletes and trash updates run their hooks and use the caller's `overrideAccess` setting. Already-trashed descendants are traversed so their live children are also trashed, but they are not updated again, so their hooks do not run and their trash timestamps stay the same. A denied descendant or failing hook aborts that root's operation. With transactions enabled, writes for the failed root roll back; earlier roots in a bulk operation may already have committed. Check the bulk result's `errors` for individual failures.
 

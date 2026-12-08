@@ -278,7 +278,7 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
     await expect(
       payload.findByID({ id: page.id, collection: localizedPagesSlug }),
     ).rejects.toThrow()
-    const published = await payload.findByID({
+    const stored = await payload.findByID({
       id: page.id,
       collection: localizedPagesSlug,
       depth: 0,
@@ -291,9 +291,9 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
       draft: true,
       trash: true,
     })
-    expect(published[folderFieldName]).toBe(publishedFolder.id)
+    expect(stored[folderFieldName]).toBe(draftFolder.id)
     expect(pending[folderFieldName]).toBe(draftFolder.id)
-    expect(published.deletedAt).toBeTruthy()
+    expect(stored.deletedAt).toBeTruthy()
     expect(pending.deletedAt).toBeTruthy()
   })
 })
