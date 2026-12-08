@@ -276,32 +276,30 @@ export const getTableColumnFromPath = ({
           const blockConstraints = []
           const blockSelectFields = {}
 
+          // Fields that allow the same block share one table, told apart by `_path`. Alias the
+          // table per field and constrain `_path` (once a matching field is found below) so a
+          // query matches only this field's rows, and two such fields can be combined with `and` /
+          // `or` without reusing the same alias.
+          const { newAliasTable: blockTable } = getTableAlias({ adapter, tableName: newTableName })
+
           let blockJoin: BuildQueryJoinAliases[0]
           if (isFieldLocalized && adapter.payload.config.localization) {
-            const conditions = [
-              eq(
-                (aliasTable || adapter.tables[tableName]).id,
-                adapter.tables[newTableName]._parentID,
-              ),
-            ]
+            const conditions = [eq((aliasTable || adapter.tables[tableName]).id, blockTable._parentID)]
 
             if (locale !== 'all') {
-              conditions.push(eq(adapter.tables[newTableName]._locale, locale))
+              conditions.push(eq(blockTable._locale, locale))
             }
 
             blockJoin = {
               condition: and(...conditions),
               fansOut: true,
-              table: adapter.tables[newTableName],
+              table: blockTable,
             }
           } else {
             blockJoin = {
-              condition: eq(
-                (aliasTable || adapter.tables[tableName]).id,
-                adapter.tables[newTableName]._parentID,
-              ),
+              condition: eq((aliasTable || adapter.tables[tableName]).id, blockTable._parentID),
               fansOut: true,
-              table: adapter.tables[newTableName],
+              table: blockTable,
             }
           }
 
@@ -311,6 +309,7 @@ export const getTableColumnFromPath = ({
           try {
             result = getTableColumnFromPath({
               adapter,
+              aliasTable: blockTable,
               collectionPath,
               constraintPath: `${fieldStoragePath}.`,
               constraints: blockConstraints,
@@ -318,7 +317,7 @@ export const getTableColumnFromPath = ({
               joins: newJoins,
               locale,
               // Relationship and hasMany rows belong to the document, so they join on its table.
-              parentAliasTable: parentAliasTable ?? aliasTable,
+              parentAliasTable: parentAliasTable ?? aliasTable ?? adapter.tables[rootTableName],
               parentIsLocalized: parentIsLocalized || field.localized,
               pathSegments: pathSegments.slice(1),
               rootTableName,
@@ -334,6 +333,12 @@ export const getTableColumnFromPath = ({
             return
           }
           blockTableColumn = result
+          // Restrict the shared block table to the rows that belong to this field.
+          blockConstraints.push({
+            columnName: '_path',
+            table: blockTable,
+            value: `${constraintPath}${field.name}`,
+          })
           constraints = constraints.concat(blockConstraints)
           selectFields = { ...selectFields, ...blockSelectFields }
 

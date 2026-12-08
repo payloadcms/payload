@@ -1,4 +1,4 @@
-import type { Config, TextField } from 'payload'
+import type { Block, Config, TextField } from 'payload'
 
 import { randomUUID } from 'crypto'
 import { fileURLToPath } from 'node:url'
@@ -25,6 +25,13 @@ const defaultValueField: TextField = {
   name: 'defaultValue',
   type: 'text',
   defaultValue: 'default value from database',
+}
+
+// One block reused by two fields in the same collection, so the drizzle adapters store both
+// fields' rows in one table told apart by `_path`.
+const sharedCalloutBlock: Block = {
+  slug: 'sharedCallout',
+  fields: [{ name: 'text', type: 'text' }],
 }
 
 const filename = fileURLToPath(import.meta.url)
@@ -1098,6 +1105,26 @@ export const getConfig: () => Partial<Config> = () => ({
           name: 'slugField',
           type: 'text',
           unique: true,
+        },
+      ],
+      versions: false,
+    },
+    {
+      slug: 'blocks-same-table',
+      fields: [
+        {
+          name: 'title',
+          type: 'text',
+        },
+        {
+          name: 'blocksAbove',
+          type: 'blocks',
+          blocks: [sharedCalloutBlock],
+        },
+        {
+          name: 'blocksBelow',
+          type: 'blocks',
+          blocks: [sharedCalloutBlock],
         },
       ],
       versions: false,
