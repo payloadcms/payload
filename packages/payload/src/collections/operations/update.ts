@@ -419,6 +419,9 @@ export const updateOperation = async <
               })) || result
           }
         }
+        if (collectionConfig.auth) {
+          result = { ...result, collection: collectionConfig.slug }
+        }
         return result as TransformCollectionWithSelect<TSlug, TSelect>
       }
       let documentTempFilePath: string | undefined
