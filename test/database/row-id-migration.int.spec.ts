@@ -14,11 +14,13 @@ import type { Payload } from 'payload'
 import { sql } from '@payloadcms/db-postgres/drizzle'
 import {
   integer,
+  numeric,
   PgDialect,
   pgSchema,
   pgTable,
   serial,
   uniqueIndex,
+  uuid,
   varchar,
 } from '@payloadcms/db-postgres/drizzle/pg-core'
 import * as sqlite from '@payloadcms/db-sqlite/drizzle/sqlite-core'
@@ -434,7 +436,64 @@ test.suite(
       })
     })
 
-    test('preserves three levels of SQL blocks and three levels of embedded Lexical blocks', async ({
+    test('preserves the owner and order of every nested array item and translation across documents', async ({
+      payload,
+    }) => {
+      await withV3Database({
+        payload,
+        run: async ({ adapter, query, table, upgrade }) => {
+          const documents = table({ name: 'write_input' })
+          const blocks = table({ name: 'write_input_blocks_content' })
+          const items = table({ name: 'write_input_blocks_content_items' })
+          const translations = table({ name: 'write_input_blocks_content_items_locales' })
+          const documentIDs =
+            adapter.defaultIDType === 'number'
+              ? [1, 2]
+              : ['019b3534-0000-7000-8000-000000000001', '019b3534-0000-7000-8000-000000000002']
+
+          for (const documentID of documentIDs) {
+            await query({ statement: sql`INSERT INTO ${documents} (id) VALUES (${documentID})` })
+            for (const blockOrder of [3, 1, 5, 2, 4]) {
+              const blockID = `${documentID}-block-${6 - blockOrder}`
+              await query({
+                statement: sql`INSERT INTO ${blocks} (id, _parent_id, _path, _order) VALUES (${blockID}, ${documentID}, 'layout', ${blockOrder})`,
+              })
+              const itemRows: SQL[] = []
+              const translationRows: SQL[] = []
+              for (const itemOrder of [5, 2, 4, 1, 3]) {
+                const itemID = `${blockID}-item-${6 - itemOrder}`
+                itemRows.push(sql`(${itemID}, ${blockID}, ${itemOrder}, ${`Label for ${itemID}`})`)
+                for (const locale of ['en', 'es']) {
+                  translationRows.push(sql`(${itemID}, ${locale}, ${`${locale}: ${itemID}`})`)
+                }
+              }
+              await query({
+                statement: sql`INSERT INTO ${items} (id, _parent_id, _order, settings_label) VALUES ${sql.join(itemRows, sql`, `)}`,
+              })
+              await query({
+                statement: sql`INSERT INTO ${translations} (_parent_id, _locale, translations_label) VALUES ${sql.join(translationRows, sql`, `)}`,
+              })
+            }
+          }
+
+          const readOwners = ({ publicID }: { publicID: '_uuid' | 'id' }) =>
+            query({
+              statement: sql`SELECT b._parent_id AS document_id, b.${sql.identifier(publicID)} AS block_id,
+              b._order AS block_order, i.${sql.identifier(publicID)} AS item_id, i._order AS item_order,
+              i.settings_label, t._locale, t.translations_label
+              FROM ${blocks} b JOIN ${items} i ON i._parent_id = b.id
+              JOIN ${translations} t ON t._parent_id = i.id
+              ORDER BY b._parent_id, b._order, i._order, t._locale`,
+            })
+          const before = await readOwners({ publicID: 'id' })
+          expect(before).toHaveLength(100) // 2 documents × 5 blocks × 5 items × 2 locales
+          await upgrade()
+          expect(await readOwners({ publicID: '_uuid' })).toEqual(before)
+        },
+      })
+    })
+
+    test('preserves five sibling blocks with three levels of SQL blocks and three levels of embedded Lexical blocks', async ({
       payload,
     }) => {
       await withV3Database({
@@ -448,35 +507,63 @@ test.suite(
           const middle = table({ name: 'posts_blocks_block_fourth' })
           const leaf = table({ name: 'posts_blocks_block_first' })
 
-          const richText = lexicalBlockDocument({
-            id: 'section-id',
-            blockType: 'section',
-            content: lexicalBlockDocument({
-              id: 'column-id',
-              blockType: 'column',
-              content: lexicalBlockDocument({
-                id: 'caption-id',
-                blockType: 'caption',
-                text: 'Deep caption',
+          const expectedBlocks = [4, 1, 5, 2, 3].map((outerID) => ({
+            id: `outer-${outerID}`,
+            blockType: 'block-third',
+            nested: [2, 1].map((middleID) => ({
+              id: `middle-${outerID}-${middleID}`,
+              blockType: 'block-fourth',
+              nested: ['first', 'second'].map((position) => {
+                const id = `leaf-${outerID}-${middleID}-${position}`
+                return {
+                  id,
+                  blockType: 'block-first',
+                  text: `Text for ${id}`,
+                  richText:
+                    position === 'first'
+                      ? lexicalBlockDocument({
+                          id: `section-${id}`,
+                          blockType: 'section',
+                          content: lexicalBlockDocument({
+                            id: `column-${id}`,
+                            blockType: 'column',
+                            content: lexicalBlockDocument({
+                              id: `caption-${id}`,
+                              blockType: 'caption',
+                              text: `Caption for ${id}`,
+                            }),
+                          }),
+                        })
+                      : null,
+                }
               }),
-            }),
-          })
-
+            })),
+          }))
           await query({
             statement: sql`INSERT INTO ${post} (id, title) VALUES (${postID}, 'Nested blocks')`,
           })
-          await query({
-            statement: sql`INSERT INTO ${outer} (_parent_id, _path, _order, id) VALUES (${postID}, 'blocks', 1, 'outer')`,
-          })
-          await query({
-            statement: sql`INSERT INTO ${middle} (_parent_id, _path, _order, id) VALUES (${postID}, 'blocks.0.nested', 1, 'middle')`,
-          })
-          // Insert siblings in reverse order so the read must honor their stored positions.
-          await query({
-            statement: sql`INSERT INTO ${leaf} (_parent_id, _path, _order, id, text, rich_text) VALUES
-            (${postID}, 'blocks.0.nested.0.nested', 2, 'second-leaf', 'Second', NULL),
-            (${postID}, 'blocks.0.nested.0.nested', 1, 'first-leaf', 'First', ${JSON.stringify(richText)})`,
-          })
+          // Stored order, insertion order, and public ID order differ.
+          for (const [blockIndex, block] of [...expectedBlocks.entries()].reverse()) {
+            await query({
+              statement: sql`INSERT INTO ${outer} (_parent_id, _path, _order, id) VALUES (${postID}, 'blocks', ${blockIndex + 1}, ${block.id})`,
+            })
+            for (const [childIndex, child] of [...block.nested.entries()].reverse()) {
+              const childPath = `blocks.${blockIndex}.nested`
+              await query({
+                statement: sql`INSERT INTO ${middle} (_parent_id, _path, _order, id) VALUES (${postID}, ${childPath}, ${childIndex + 1}, ${child.id})`,
+              })
+              const leafPath = `${childPath}.${childIndex}.nested`
+              const leaves = child.nested
+                .map(
+                  ({ id, text, richText }, leafIndex) =>
+                    sql`(${postID}, ${leafPath}, ${leafIndex + 1}, ${id}, ${text}, ${richText && JSON.stringify(richText)})`,
+                )
+                .reverse()
+              await query({
+                statement: sql`INSERT INTO ${leaf} (_parent_id, _path, _order, id, text, rich_text) VALUES ${sql.join(leaves, sql`, `)}`,
+              })
+            }
+          }
 
           await upgrade()
           const found = await payload.findByID({
@@ -487,22 +574,7 @@ test.suite(
               blocks: { 'block-third': { nested: { 'block-fourth': { nested: true } } } },
             },
           })
-          expect(found.blocks).toMatchObject([
-            {
-              id: 'outer',
-              blockType: 'block-third',
-              nested: [
-                {
-                  id: 'middle',
-                  blockType: 'block-fourth',
-                  nested: [
-                    { id: 'first-leaf', blockType: 'block-first', text: 'First', richText },
-                    { id: 'second-leaf', blockType: 'block-first', text: 'Second', richText: null },
-                  ],
-                },
-              ],
-            },
-          ])
+          expect(found.blocks).toMatchObject(expectedBlocks)
         },
       })
     })
@@ -547,6 +619,120 @@ test.suite(
         },
       })
     })
+
+    for (const legacyNoteKey of ['integer', 'numeric'] as const) {
+      test.options(
+        `requires a custom migration for a foreign key that references a remapped column (v3 ${legacyNoteKey} foreign key)`,
+        { db: (adapter) => adapter.startsWith('sqlite') || adapter.startsWith('postgres') },
+        async ({ payload }) => {
+          const adapter: Pick<DrizzleAdapter, 'drizzle' | 'idType' | 'name' | 'requireDrizzleKit'> =
+            payload.db
+          const query = async ({ statement }: { statement: SQL }) =>
+            adapter.name === 'postgres'
+              ? (await (adapter.drizzle as PostgresDB).execute(statement)).rows
+              : (adapter.drizzle as SQLiteDB).all(statement)
+          const { generateDrizzleJson, generateMigration } = await adapter.requireDrizzleKit()
+          const useUUID = adapter.idType === 'uuid' || adapter.idType === 'uuidv7'
+          const makeSchema = ({ legacy }: { legacy: boolean }) => {
+            if (adapter.name === 'postgres') {
+              const storageID = useUUID ? uuid('id') : serial('id')
+              const itemReference = useUUID ? uuid('item_id') : integer('item_id')
+              const noteReference =
+                useUUID && !legacy ? uuid('annotation_id') : integer('annotation_id')
+              const items = pgTable('row_id_reference_items', {
+                id: (legacy ? numeric('id') : storageID).primaryKey(),
+                _order: integer('_order').notNull(),
+                _parent_id: integer('_parent_id').notNull(),
+                label: varchar('label').notNull(),
+                ...(!legacy && { _uuid: numeric('_uuid') }),
+              })
+              const annotations = pgTable('row_id_annotations', {
+                item_id: (legacy ? numeric('item_id') : itemReference)
+                  .primaryKey()
+                  .references(() => items.id),
+              })
+              const notes = pgTable('row_id_notes', {
+                id: integer('id').primaryKey(),
+                annotation_id: (legacy && legacyNoteKey === 'numeric'
+                  ? numeric('annotation_id')
+                  : noteReference
+                )
+                  .notNull()
+                  .references(() => annotations.item_id),
+              })
+              return { items, annotations, notes }
+            }
+            const storageID = useUUID ? sqlite.text('id', { length: 36 }) : sqlite.integer('id')
+            const itemReference = useUUID ? sqlite.text('item_id') : sqlite.integer('item_id')
+            const noteReference =
+              useUUID && !legacy ? sqlite.text('annotation_id') : sqlite.integer('annotation_id')
+            const items = sqlite.sqliteTable('row_id_reference_items', {
+              id: (legacy ? sqlite.numeric('id') : storageID).primaryKey(),
+              _order: sqlite.integer('_order').notNull(),
+              _parent_id: sqlite.integer('_parent_id').notNull(),
+              label: sqlite.text('label').notNull(),
+              ...(!legacy && { _uuid: sqlite.numeric('_uuid') }),
+            })
+            const annotations = sqlite.sqliteTable('row_id_annotations', {
+              item_id: (legacy ? sqlite.numeric('item_id') : itemReference)
+                .primaryKey()
+                .references(() => items.id),
+            })
+            const notes = sqlite.sqliteTable('row_id_notes', {
+              id: sqlite.integer('id').primaryKey(),
+              annotation_id: (legacy && legacyNoteKey === 'numeric'
+                ? sqlite.numeric('annotation_id')
+                : noteReference
+              )
+                .notNull()
+                .references(() => annotations.item_id),
+            })
+            return { items, annotations, notes }
+          }
+          const before = await generateDrizzleJson(makeSchema({ legacy: true }))
+          const after = await generateDrizzleJson(makeSchema({ legacy: false }))
+          const readNoteTarget = () =>
+            query({
+              statement: sql`
+              SELECT CAST(item.id AS INTEGER) AS public_id, item.label
+              FROM row_id_notes AS note
+              JOIN row_id_annotations AS annotation ON note.annotation_id = annotation.item_id
+              JOIN row_id_reference_items AS item ON annotation.item_id = item.id
+              WHERE note.id = 100`,
+            })
+          try {
+            for (const statement of await generateMigration(
+              await generateDrizzleJson({}),
+              before,
+            )) {
+              await query({ statement: sql.raw(statement) })
+            }
+            // With integer storage IDs, the stale reference to 2 can resolve to the second item.
+            await query({
+              statement: sql`INSERT INTO row_id_reference_items (id, _order, _parent_id, label)
+              VALUES (2, 1, 10, 'First item'), (3, 2, 10, 'Second item')`,
+            })
+            await query({
+              statement: sql`INSERT INTO row_id_annotations (item_id) VALUES (2), (3)`,
+            })
+            await query({
+              statement: sql`INSERT INTO row_id_notes (id, annotation_id) VALUES (100, 2)`,
+            })
+            const originalTarget = await readNoteTarget()
+            expect(originalTarget).toEqual([{ public_id: 2, label: 'First item' }])
+
+            await expect(
+              buildRowIDMigration({ adapter, before, after, generateMigration }),
+            ).rejects.toThrow(/row_id_notes.*row_id_annotations\.item_id.*custom migration/i)
+            expect(await readNoteTarget()).toEqual(originalTarget)
+          } finally {
+            await query({ statement: sql`DROP TABLE IF EXISTS row_id_notes` })
+            await query({ statement: sql`DROP TABLE IF EXISTS row_id_annotations` })
+            await query({ statement: sql`DROP TABLE IF EXISTS row_id_reference_items` })
+          }
+        },
+      )
+    }
 
     test('should preserve hook-defined references included in the previous snapshot', async ({
       payload,
