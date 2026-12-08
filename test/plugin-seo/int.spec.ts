@@ -25,7 +25,7 @@ const generationEndpoints = [
   {
     body: { slug: 'example-page' },
     endpoint: '/plugin-seo/generate-url',
-    expectedResult: '/en/example-page',
+    expectedResult: expect.stringMatching(/^https?:\/\/[^/]+\/en\/example-page$/),
   },
   {
     body: { title: 'Example page' },
