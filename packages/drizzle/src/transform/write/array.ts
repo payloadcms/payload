@@ -1,6 +1,5 @@
 import type { FlattenedArrayField } from 'payload'
 
-import { APIError } from 'payload'
 import { fieldShouldBeLocalized } from 'payload/shared'
 
 import type { DrizzleAdapter } from '../../types.js'
@@ -14,6 +13,7 @@ import type {
 } from './types.js'
 
 import { isArrayOfRows } from '../../utilities/isArrayOfRows.js'
+import { takePublicRowID } from './takePublicRowID.js'
 import { traverseFields } from './traverseFields.js'
 
 type Args = {
@@ -34,9 +34,6 @@ type Args = {
   pathPrefixesToDelete: RowToInsert['pathPrefixesToDelete']
   relationships: Record<string, unknown>[]
   relationshipsToDelete: RelationshipToDelete[]
-  selects: {
-    [tableName: string]: Record<string, unknown>[]
-  }
   texts: Record<string, unknown>[]
   textsToDelete: TextToDelete[]
   /**
@@ -62,12 +59,12 @@ export const transformArray = ({
   pathPrefixesToDelete,
   relationships,
   relationshipsToDelete,
-  selects,
   texts,
   textsToDelete,
   withinArrayOrBlockLocale,
 }: Args) => {
   const newRows: ArrayRowToInsert[] = []
+  const publicIDs = new Set<string>()
 
   const hasUUID = adapter.tables[arrayTableName]._uuid
 
@@ -80,19 +77,11 @@ export const transformArray = ({
         row: {
           _order: i + 1,
         },
+        selects: {},
       }
 
-      // If we have declared a _uuid field on arrays,
-      // that means the ID has to be unique,
-      // and our ids within arrays are not unique.
-      // So move the ID to a uuid field for storage
-      // and allow the database to generate a serial id automatically
       if (hasUUID) {
-        if (arrayRow.id === null || arrayRow.id === undefined) {
-          throw new APIError('Array and block rows require a public ID.', 400)
-        }
-        newRow.row._uuid = arrayRow.id
-        delete arrayRow.id
+        newRow.row._uuid = takePublicRowID({ publicIDs, row: arrayRow, tableName: arrayTableName })
       }
 
       if (locale) {
@@ -132,7 +121,7 @@ export const transformArray = ({
         relationshipsToAppend: [],
         relationshipsToDelete,
         row: newRow.row,
-        selects,
+        selects: newRow.selects,
         texts,
         textsToDelete,
         withinArrayOrBlockLocale,
