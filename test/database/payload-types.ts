@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_8FF504BA".
+ * via the `definition` "LexicalNodes_E37CCFBD".
  */
-export type LexicalNodes_8FF504BA =
+export type LexicalNodes_E37CCFBD =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_8FF504BA>
+  | SerializedParagraphNode<LexicalNodes_E37CCFBD>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_8FF504BA>
+  | SerializedHeadingNode<LexicalNodes_E37CCFBD>
   | {
       type: 'upload';
       /**
@@ -80,11 +80,11 @@ export type LexicalNodes_8FF504BA =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_8FF504BA>
-  | SerializedListNode<LexicalNodes_8FF504BA>
-  | SerializedListItemNode<LexicalNodes_8FF504BA>
-  | SerializedAutoLinkNode<LexicalNodes_8FF504BA, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_8FF504BA, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_E37CCFBD>
+  | SerializedListNode<LexicalNodes_E37CCFBD>
+  | SerializedListItemNode<LexicalNodes_E37CCFBD>
+  | SerializedAutoLinkNode<LexicalNodes_E37CCFBD, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_E37CCFBD, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'row-id-storage'
       | 'versioned-row-id-storage'
@@ -106,6 +106,7 @@ export type LexicalNodes_8FF504BA =
       | 'virtual-relations'
       | 'fields-persistance'
       | 'custom-ids'
+      | 'custom-id-with-uuid'
       | 'fake-custom-ids'
       | 'relationships-migration'
       | 'compound-indexes'
@@ -163,6 +164,7 @@ export interface Config {
     'virtual-relations': VirtualRelation;
     'fields-persistance': FieldsPersistance;
     'custom-ids': CustomId;
+    'custom-id-with-uuid': CustomIdWithUuid;
     'fake-custom-ids': FakeCustomId;
     'relationships-migration': RelationshipsMigration;
     'compound-indexes': CompoundIndex;
@@ -208,6 +210,7 @@ export interface Config {
     'virtual-relations': VirtualRelationsSelect<false> | VirtualRelationsSelect<true>;
     'fields-persistance': FieldsPersistanceSelect<false> | FieldsPersistanceSelect<true>;
     'custom-ids': CustomIdsSelect<false> | CustomIdsSelect<true>;
+    'custom-id-with-uuid': CustomIdWithUuidSelect<false> | CustomIdWithUuidSelect<true>;
     'fake-custom-ids': FakeCustomIdsSelect<false> | FakeCustomIdsSelect<true>;
     'relationships-migration': RelationshipsMigrationSelect<false> | RelationshipsMigrationSelect<true>;
     'compound-indexes': CompoundIndexesSelect<false> | CompoundIndexesSelect<true>;
@@ -779,7 +782,7 @@ export interface DefaultValue {
 export interface RelationA {
   id: string;
   title?: string | null;
-  richText?: LexicalRichText<LexicalNodes_8FF504BA> | null;
+  richText?: LexicalRichText<LexicalNodes_E37CCFBD> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -799,7 +802,7 @@ export interface RelationB {
   id: string;
   title?: string | null;
   relationship?: (string | null) | RelationA;
-  richText?: LexicalRichText<LexicalNodes_8FF504BA> | null;
+  richText?: LexicalRichText<LexicalNodes_E37CCFBD> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1026,6 +1029,24 @@ export interface BlockWithVirtual {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom-id-with-uuid".
+ */
+export interface CustomIdWithUuid {
+  id: string;
+  _uuid?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "fake-custom-ids".
  */
 export interface FakeCustomId {
@@ -1174,6 +1195,12 @@ export interface UniqueField {
  */
 export interface SelectHasMany {
   id: string;
+  rows?:
+    | {
+        colors?: ('red' | 'green' | 'blue')[] | null;
+        id?: string | null;
+      }[]
+    | null;
   roles?: ('user' | 'admin' | 'editor')[] | null;
   food?: ('apple' | 'bananabread' | 'banana')[] | null;
   createdBy?: {
@@ -1428,6 +1455,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'custom-ids';
         value: string | CustomId;
+      } | null)
+    | ({
+        relationTo: 'custom-id-with-uuid';
+        value: string | CustomIdWithUuid;
       } | null)
     | ({
         relationTo: 'fake-custom-ids';
@@ -2087,6 +2118,18 @@ export interface CustomIdsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom-id-with-uuid_select".
+ */
+export interface CustomIdWithUuidSelect<T extends boolean = true> {
+  id?: T;
+  _uuid?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "fake-custom-ids_select".
  */
 export interface FakeCustomIdsSelect<T extends boolean = true> {
@@ -2205,6 +2248,12 @@ export interface UniqueFieldsSelect<T extends boolean = true> {
  * via the `definition` "select-has-many_select".
  */
 export interface SelectHasManySelect<T extends boolean = true> {
+  rows?:
+    | T
+    | {
+        colors?: T;
+        id?: T;
+      };
   roles?: T;
   food?: T;
   createdBy?: T;
@@ -2771,6 +2820,7 @@ export interface CollectionQueryWidget {
       | 'virtual-relations'
       | 'fields-persistance'
       | 'custom-ids'
+      | 'custom-id-with-uuid'
       | 'fake-custom-ids'
       | 'relationships-migration'
       | 'compound-indexes'
@@ -2827,6 +2877,7 @@ export interface ActivityWidget {
           | 'virtual-relations'
           | 'fields-persistance'
           | 'custom-ids'
+          | 'custom-id-with-uuid'
           | 'fake-custom-ids'
           | 'relationships-migration'
           | 'compound-indexes'

@@ -162,6 +162,14 @@ test.suite(
           })
 
           expect(found.items).toEqual([{ id: 'public-id', label: 'Original' }])
+          const storageID =
+            typeof documentID === 'string' ? '019b3534-0000-7000-8000-000000000002' : 100
+          await expect(
+            query({
+              statement: sql`INSERT INTO ${items} (id, _order, _parent_id, _uuid, label) VALUES (${storageID}, 2, ${documentID}, 'public-id', 'Another item')`,
+            }),
+          ).rejects.toThrow()
+
           const nested = await payload.findByID({
             collection: writeInputSlug,
             id: documentID,

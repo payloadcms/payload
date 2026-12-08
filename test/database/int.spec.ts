@@ -194,6 +194,38 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       expect(updated.id).toStrictEqual(created.doc.id)
     })
 
+    test('filtering by a custom document ID uses the id field when the collection also has a _uuid field', async ({
+      onTestFinished,
+      payload,
+    }) => {
+      const collection = 'custom-id-with-uuid'
+      await payload.create({
+        collection,
+        data: { id: 'first', _uuid: 'second' },
+        overrideAccess: true,
+      })
+      await payload.create({
+        collection,
+        data: { id: 'second', _uuid: 'first' },
+        overrideAccess: true,
+      })
+
+      onTestFinished(async () => {
+        await payload.delete({
+          collection,
+          where: { _uuid: { in: ['first', 'second'] } },
+          overrideAccess: true,
+        })
+      })
+      const found = await payload.find({
+        collection,
+        where: { id: { equals: 'first' } },
+        overrideAccess: true,
+      })
+
+      expect(found.docs.map(({ id }) => id)).toEqual(['first'])
+    })
+
     test('should create with generated ID text from hook', async ({ payload }) => {
       const doc = await payload.create({
         collection: 'custom-ids',
@@ -1055,6 +1087,45 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
         }
       },
     )
+  })
+
+  test('saving one document preserves nested selections on another document', async ({
+    onTestFinished,
+    payload,
+  }) => {
+    const collection = 'select-has-many'
+    // With integer storage keys, the second document and the first document's second row share a key.
+    const pageA = await payload.create({
+      collection,
+      data: { rows: [{ colors: ['red'] }, { colors: ['green'] }] },
+      overrideAccess: true,
+    })
+    const pageB = await payload.create({
+      collection,
+      data: { rows: [{ colors: ['red'] }] },
+      overrideAccess: true,
+    })
+    onTestFinished(async () => {
+      await payload.delete({
+        collection,
+        where: { id: { in: [pageA.id, pageB.id] } },
+        overrideAccess: true,
+      })
+    })
+    const pageBRowID = pageB.rows![0]!.id
+    const readPageA = () => payload.findByID({ collection, id: pageA.id, overrideAccess: true })
+    const before = await readPageA()
+    expect(before.rows?.map(({ colors }) => colors)).toEqual([['red'], ['green']])
+
+    const saved = await payload.update({
+      collection,
+      id: pageB.id,
+      data: { rows: [{ id: pageBRowID, colors: ['blue'] }] },
+      overrideAccess: true,
+    })
+
+    expect(saved.rows).toEqual([{ id: pageBRowID, colors: ['blue'] }])
+    expect((await readPageA()).rows).toEqual(before.rows)
   })
 
   test('should query hasMany select field with contains operator', async ({ payload }) => {
@@ -6098,6 +6169,41 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
   })
 
   test.describe('array $push', () => {
+    test.options(
+      'appending a duplicate row ID is rejected and the document can still be saved',
+      { db: 'drizzle' },
+      async ({ onTestFinished, payload }) => {
+        const collection = 'posts'
+        const page = await payload.create({
+          collection,
+          data: { title: 'Duplicate row ID', arrayWithIDs: [{ text: 'Original' }] },
+          overrideAccess: true,
+        })
+        onTestFinished(async () => {
+          await payload.delete({ collection, id: page.id, overrideAccess: true })
+        })
+        const originalRow = page.arrayWithIDs![0]!
+        const append = payload.db.updateOne({
+          collection,
+          id: page.id,
+          data: { arrayWithIDs: { $push: { id: originalRow.id, text: 'Duplicate' } } },
+          returning: false,
+        })
+        await expect.soft(append).rejects.toThrow()
+
+        const reloaded = await payload.findByID({ collection, id: page.id, overrideAccess: true })
+        expect.soft(reloaded.arrayWithIDs).toEqual([originalRow])
+        await expect(
+          payload.update({
+            collection,
+            id: page.id,
+            data: { arrayWithIDs: reloaded.arrayWithIDs },
+            overrideAccess: true,
+          }),
+        ).resolves.toMatchObject({ arrayWithIDs: [originalRow] })
+      },
+    )
+
     test('should allow atomic array updates and $inc', async ({ payload }) => {
       const post = await payload.create({
         collection: 'posts',

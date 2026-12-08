@@ -62,6 +62,29 @@ test.suite(
       expect(found.numericItems).toEqual([{ id: 0, label: 'Zero' }])
     })
 
+    test('concurrent appends can reuse an ID across documents but only once per array', async ({
+      payload,
+    }) => {
+      const collection = rowIDStorageSlug
+      const first = await payload.create({ collection, data: {}, overrideAccess: true })
+      const second = await payload.create({ collection, data: {}, overrideAccess: true })
+      const rowID = '507f1f77bcf86cd799439011'
+      const append = (id: typeof first.id) =>
+        payload.db.updateOne({
+          collection,
+          id,
+          data: { items: { $push: { id: rowID, label: 'Shared ID' } } },
+        })
+
+      await append(second.id)
+      const attempts = await Promise.allSettled([append(first.id), append(first.id)])
+      expect(attempts.filter(({ status }) => status === 'fulfilled')).toHaveLength(1)
+      for (const id of [first.id, second.id]) {
+        const document = await payload.findByID({ collection, id, overrideAccess: true })
+        expect(document.items).toEqual([{ id: rowID, label: 'Shared ID' }])
+      }
+    })
+
     test('should find documents by public array row ID', async ({ payload }) => {
       const publicID = '507f1f77bcf86cd799439011'
       const created = await payload.create({

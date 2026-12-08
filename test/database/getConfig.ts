@@ -949,6 +949,13 @@ export const getConfig: () => Partial<Config> = () => ({
       versions: { drafts: true },
     },
     {
+      slug: 'custom-id-with-uuid',
+      fields: [
+        { name: 'id', type: 'text', required: true },
+        { name: '_uuid', type: 'text' },
+      ],
+    },
+    {
       slug: fakeCustomIDsSlug,
       fields: [
         {
@@ -1111,6 +1118,13 @@ export const getConfig: () => Partial<Config> = () => ({
     {
       slug: 'select-has-many',
       fields: [
+        {
+          name: 'rows',
+          type: 'array',
+          fields: [
+            { name: 'colors', type: 'select', hasMany: true, options: ['red', 'green', 'blue'] },
+          ],
+        },
         {
           name: 'roles',
           type: 'select',
