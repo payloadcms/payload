@@ -29,6 +29,7 @@ export const hierarchyCollectionBeforeChange =
     ) {
       await cascadeHierarchyDescendants({
         id: originalDoc.id,
+        action: 'trash',
         collection,
         deletedAt: data.deletedAt,
         overrideAccess,
