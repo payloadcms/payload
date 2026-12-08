@@ -477,6 +477,32 @@ describe('generateReleaseNotes', () => {
     expect(releaseNotes).not.toContain(attribution)
   })
 
+  it('should keep a trailing breaking change line that starts with an attribution phrase', async () => {
+    const instruction =
+      'Generated with AI SDK v4, existing clients must be regenerated before upgrading.'
+    vi.mocked(getLatestCommits).mockResolvedValueOnce([
+      {
+        ...featureCommit,
+        body: [
+          '## Breaking Changes',
+          '',
+          'Rename the `foo` option to `bar`.',
+          '',
+          instruction,
+        ].join('\n'),
+        isBreaking: true,
+      },
+    ])
+    stubGitHub({})
+
+    const { releaseNotes } = await generateReleaseNotes({
+      fromVersion: 'v4.0.0-beta.1',
+      toVersion: 'v4.0.0-beta.2',
+    })
+
+    expect(releaseNotes).toContain(instruction)
+  })
+
   it('should drop an AI attribution line from first-paragraph breaking change notes', async () => {
     vi.mocked(getLatestCommits).mockResolvedValueOnce([
       {
