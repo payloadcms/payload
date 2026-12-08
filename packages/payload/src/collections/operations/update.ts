@@ -379,7 +379,7 @@ export const updateOperation = async <
       }
       let documentTempFilePath: string | undefined
       let documentReq = req
-      let rollbackHierarchy: (() => void) | undefined
+      let rollbackHierarchyTracking: (() => void) | undefined
 
       try {
         // Each document gets its own transaction when singleTransaction is enabled
@@ -387,7 +387,7 @@ export const updateOperation = async <
         if (req.payload.db.bulkOperationsSingleTransaction) {
           docShouldCommit = await initTransaction(req)
         }
-        rollbackHierarchy = hierarchyScope?.checkpoint()
+        rollbackHierarchyTracking = hierarchyScope?.createTrackingRollback()
 
         // Earlier selected ancestors can trash this document before its own turn.
         if (collectionConfig.hierarchy && isTrashAttempt) {
@@ -544,7 +544,7 @@ export const updateOperation = async <
 
         if (req.payload.db.bulkOperationsSingleTransaction) {
           await killTransaction(documentReq)
-          rollbackHierarchy?.()
+          rollbackHierarchyTracking?.()
         }
         errors.push({
           id,
@@ -644,6 +644,6 @@ export const updateOperation = async <
     }
     throw error
   } finally {
-    hierarchyScope?.end()
+    hierarchyScope?.close()
   }
 }
