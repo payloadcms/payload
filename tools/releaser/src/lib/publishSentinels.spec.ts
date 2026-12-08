@@ -80,23 +80,26 @@ describe('waitForSentinelVersions', () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining('503 Service Unavailable'))
   })
 
-  it('should throw with the pending sentinels when the timeout passes', async () => {
+  it('should warn with the pending sentinels and return when the timeout passes', async () => {
     const clock = fakeClock()
+    const log = vi.fn()
     const isPublished = vi.fn(
       async ({ name }: { name: string; version: string }) => name !== 'payload',
     )
 
-    await expect(
-      waitForSentinelVersions({
-        ...clock,
-        intervalMs: 10_000,
-        isPublished,
-        log: vi.fn(),
-        sentinelNames,
-        timeoutMs: 30_000,
-        version,
-      }),
-    ).rejects.toThrow(/^payload did not resolve 4\.0\.0-beta\.10 on npm within 30s/)
+    await waitForSentinelVersions({
+      ...clock,
+      intervalMs: 10_000,
+      isPublished,
+      log,
+      sentinelNames,
+      timeoutMs: 30_000,
+      version,
+    })
+
     expect(clock.sleep).toHaveBeenCalledTimes(3)
+    expect(log).toHaveBeenLastCalledWith(
+      '::warning title=npm version not resolved::payload did not resolve 4.0.0-beta.10 on npm within 30s; continuing.',
+    )
   })
 })

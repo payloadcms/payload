@@ -100,18 +100,6 @@ describe('runReleaseCi', () => {
     expect(releaseOrder).toBeGreaterThan(waitOrder ?? 0)
   })
 
-  it('should not publish the GitHub release when npm does not resolve the version', async () => {
-    const deps = makeDeps({
-      waitForSentinelVersions: vi.fn(async (_args: { version: string }) => {
-        throw new Error('payload did not resolve 4.0.0-beta.10 on npm within 600s')
-      }),
-    })
-
-    await expect(runReleaseCi({ deps, dryRun: false })).rejects.toThrow(/did not resolve/)
-
-    expect(deps.publishGitHubRelease).not.toHaveBeenCalled()
-  })
-
   it('should retry a failed dist-tag once', async () => {
     const addDistTag = vi
       .fn(async (_args: { name: string; tag: string; version: string }) => {})

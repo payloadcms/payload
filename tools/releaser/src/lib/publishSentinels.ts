@@ -21,7 +21,9 @@ export const getSentinelShortNames = ({
 
 /**
  * Polls npm until every sentinel has `version`, because npm accepts a publish before
- * the version resolves. A registry error counts as not published yet. Throws on timeout.
+ * the version resolves. A registry error counts as not published yet. On timeout it
+ * logs a warning and returns: the packages are already live, so the release must not
+ * wait for a re-run.
  */
 export const waitForSentinelVersions = async ({
   intervalMs = WAIT_INTERVAL_MS,
@@ -64,9 +66,10 @@ export const waitForSentinelVersions = async ({
       break
     }
     if (now() >= deadline) {
-      throw new Error(
-        `${pendingNames.join(', ')} did not resolve ${version} on npm within ${timeoutMs / 1000}s. Re-run the publish job: npm publish skips packages that are already published.`,
+      log(
+        `::warning title=npm version not resolved::${pendingNames.join(', ')} did not resolve ${version} on npm within ${timeoutMs / 1000}s; continuing.`,
       )
+      return
     }
     log(`Waiting for ${version} of ${pendingNames.join(', ')} to resolve on npm...`)
     await sleep(intervalMs)

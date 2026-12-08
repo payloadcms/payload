@@ -1,9 +1,10 @@
 /**
  * Publish-workflow entry point. Reads the committed version from the checked-out
  * tag, builds, publishes to npm (fail-fast, idempotent, topological order), moves
- * `latest` for packages without a stable release, waits until npm resolves the new
- * version, then publishes the GitHub release with generated notes. No version bump —
- * the bump workflow already committed and tagged the version this run publishes.
+ * `latest` for packages without a stable release, waits up to 10 minutes for npm to
+ * resolve the new version, then publishes the GitHub release with generated notes.
+ * No version bump — the bump workflow already committed and tagged the version this
+ * run publishes.
  *
  * Usage: pnpm release-ci [--dry-run]
  *
@@ -62,7 +63,7 @@ type ReleaseCiDeps = {
   }) => Promise<{ releaseUrl: string }>
   /** Tag that triggered the workflow (`GITHUB_REF_NAME`). Required unless dry-run. */
   triggerTag: string | undefined
-  /** Resolves when the sentinel packages resolve `version` on npm; throws on timeout */
+  /** Resolves when the sentinel packages resolve `version` on npm, or on timeout with a warning */
   waitForSentinelVersions: (args: { version: string }) => Promise<void>
   workspace: Pick<Workspace, 'build' | 'publish' | 'version'>
 }
