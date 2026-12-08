@@ -1,5 +1,7 @@
 import type { CollectionAfterChangeHook } from 'payload'
 
+import { getRequestOrigin } from 'payload'
+
 import type { Email, FormattedEmail, FormBuilderPluginConfig } from '../../../types.js'
 
 import { serializeLexical } from '../../../utilities/lexical/serializeLexical.js'
@@ -67,7 +69,7 @@ export const sendEmail = async (
             const serializedMessage = await serializeLexical(
               message,
               submissionData,
-              payload.config.serverURL || req.origin,
+              getRequestOrigin({ config: payload.config, req }),
             )
 
             return {

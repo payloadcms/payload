@@ -579,13 +579,15 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
                 submissionData: [{ field: 'name', value: 'Test Submission' }],
               },
               overrideAccess: true,
+              req: {
+                headers: new Headers({ host: 'attacker.example' }),
+                url: 'https://attacker.example/api/form-submissions',
+              },
             })
 
             expect(sendEmail).toHaveBeenCalledWith(
               expect.objectContaining({
-                html: expect.stringMatching(
-                  /<a href="https?:\/\/[^"/]+\/email-link-target">Read more<\/a>/,
-                ),
+                html: expect.stringContaining('<a href="/email-link-target">Read more</a>'),
               }),
             )
           } finally {
