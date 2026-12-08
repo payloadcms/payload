@@ -51,7 +51,7 @@ type ReleaseCiDeps = {
   generateReleaseNotes: (args: {
     fromVersion?: string
     toVersion?: string
-  }) => Promise<{ releaseNotes: string; releaseUrl: string }>
+  }) => Promise<{ releaseNotes: string }>
   hasGithubToken: boolean
   /** Whether the release commit has the `Security-Release: true` trailer */
   isSecurityRelease: boolean
@@ -132,12 +132,11 @@ export const runReleaseCi = async ({
     throw new Error(`Could not determine changelog base tag for v${version}`)
   }
 
-  const { releaseNotes: generatedNotes, releaseUrl } = await generateReleaseNotes({
+  const { releaseNotes: generatedNotes } = await generateReleaseNotes({
     fromVersion,
     toVersion: releaseTag,
   })
   const releaseNotes = prependSecurityNotice({ isSecurityRelease, releaseNotes: generatedNotes })
-  log(`Release URL: ${releaseUrl}`)
   if (isSecurityRelease) {
     log(`Security release: the notes start with the security notice`)
   }
@@ -152,7 +151,7 @@ export const runReleaseCi = async ({
       log(`[dry-run] would point dist-tag 'latest' at ${name}@${version}`)
     }
     log(`[dry-run] would wait for ${version} to resolve on npm`)
-    log(`[dry-run] would publish GitHub release for ${releaseTag}`)
+    log(`[dry-run] would publish GitHub release for ${releaseTag} with notes:\n${releaseNotes}`)
     return
   }
 

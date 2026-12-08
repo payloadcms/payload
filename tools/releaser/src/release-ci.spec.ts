@@ -272,6 +272,16 @@ describe('runReleaseCi', () => {
     expect(deps.generateReleaseNotes).toHaveBeenCalledOnce()
   })
 
+  it('should log the final notes with the security notice in dry-run', async () => {
+    const deps = makeDeps({ isSecurityRelease: true })
+
+    await runReleaseCi({ deps, dryRun: true })
+
+    expect(deps.log).toHaveBeenCalledWith(
+      `[dry-run] would publish GitHub release for v4.0.0-beta.10 with notes:\n${SECURITY_RELEASE_NOTICE}\n\nnotes`,
+    )
+  })
+
   it('should log the planned latest moves without tagging in dry-run', async () => {
     const deps = makeDeps()
 
