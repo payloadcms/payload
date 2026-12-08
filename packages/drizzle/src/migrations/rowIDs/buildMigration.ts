@@ -1,5 +1,5 @@
 import type { DrizzleAdapter, RequireDrizzleKit } from '../../types.js'
-import type { RowIDMigrationPlan, RowIDSnapshot } from './types.js'
+import type { RowIDMigrationPlan, RowIDSnapshot, RowIDTable } from './types.js'
 
 /** Prepare the row-key conversion separately from unrelated config changes. */
 export async function buildRowIDMigration({
@@ -8,7 +8,7 @@ export async function buildRowIDMigration({
   before: previousSnapshot,
   generateMigration,
 }: {
-  adapter: Pick<DrizzleAdapter, 'idType'>
+  adapter: { idType: 'number' | DrizzleAdapter['idType'] }
   after: unknown
   before: unknown
   generateMigration: Awaited<ReturnType<RequireDrizzleKit>>['generateMigration']
@@ -20,6 +20,33 @@ export async function buildRowIDMigration({
     string,
     NonNullable<RowIDMigrationPlan['tables'][number]['conversion']>
   >()
+  const relationKey = ({ name, schema }: { name: string; schema?: string }) =>
+    before.dialect === 'postgresql'
+      ? `${schema || 'public'}\0${name}`
+      : name.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
+  const relationNames = ({ sequences, tables, views }: RowIDSnapshot) => [
+    ...Object.values(tables).flatMap((table) =>
+      [
+        table.name,
+        ...Object.keys(table.indexes),
+        ...Object.keys(table.uniqueConstraints ?? {}),
+        ...Object.keys(table.compositePrimaryKeys ?? {}),
+      ].map((name) => relationKey({ name, schema: table.schema })),
+    ),
+    ...Object.values(views ?? {}).map(relationKey),
+    ...Object.values(sequences ?? {}).map(relationKey),
+  ]
+  const previousNames = new Set(relationNames(before))
+  const usedNames = new Set([...previousNames, ...relationNames(after)])
+  let counter = 0
+  const reserve = ({ prefix, schema }: { prefix: string; schema?: string }) => {
+    let name: string
+    do {
+      name = `${prefix}${counter++}`
+    } while (usedNames.has(relationKey({ name, schema })))
+    usedNames.add(relationKey({ name, schema }))
+    return name
+  }
 
   for (const [key, table] of Object.entries(before.tables)) {
     const target = after.tables[key]
@@ -58,6 +85,15 @@ export async function buildRowIDMigration({
 
     columns.id = structuredClone(target.columns.id)
     columns._uuid = structuredClone(target.columns._uuid)
+
+    const rowIDIndex = getArrayRowIDIndex({ table, target })
+    if (rowIDIndex) {
+      // The normal migration may remove a relation that still owns the final index name.
+      if (previousNames.has(relationKey({ name: rowIDIndex.name, schema: table.schema }))) {
+        rowIDIndex.name = reserve({ prefix: '__payload_row_id_idx_', schema: table.schema })
+      }
+      snapshot.tables[key].indexes[rowIDIndex.name] = rowIDIndex
+    }
   }
 
   if (!conversions.size) {
@@ -131,19 +167,6 @@ export async function buildRowIDMigration({
     visit({ key })
   }
 
-  const usedNames = new Set(
-    [...Object.values(before.tables), ...Object.values(after.tables)].map(({ name }) => name),
-  )
-  let counter = 0
-  const reserve = ({ prefix }: { prefix: string }) => {
-    let name: string
-
-    do {
-      name = `${prefix}${counter++}`
-    } while (usedNames.has(name))
-    usedNames.add(name)
-    return name
-  }
   const tables: RowIDMigrationPlan['tables'] = ordered.map((key) => {
     const table = snapshot.tables[key]
 
@@ -170,12 +193,12 @@ export async function buildRowIDMigration({
       }),
       key,
       knownIndexes: Object.keys(before.tables[key].indexes),
-      mapping: reserve({ prefix: '__payload_row_map_' }),
+      mapping: reserve({ prefix: '__payload_row_map_', schema: table.schema }),
       schema: table.schema,
       serialColumns: Object.values(table.columns)
         .filter(({ type }) => type === 'serial')
         .map(({ name }) => name),
-      temporary: reserve({ prefix: '__payload_rows_' }),
+      temporary: reserve({ prefix: '__payload_rows_', schema: table.schema }),
     }
   })
   const clones = structuredClone(snapshot)
@@ -226,4 +249,38 @@ export async function buildRowIDMigration({
     },
     snapshot,
   }
+}
+
+function getArrayRowIDIndex({ table, target }: { table: RowIDTable; target: RowIDTable }) {
+  const index = Object.values(target.indexes).find(({ columns, isUnique, where }) => {
+    const rowIDColumns =
+      columns.length === 3 ? ['_parent_id', '_locale', '_uuid'] : ['_parent_id', '_uuid']
+    return (
+      isUnique &&
+      !where &&
+      columns.length === rowIDColumns.length &&
+      columns.every((column, i) =>
+        typeof column === 'string'
+          ? column === rowIDColumns[i]
+          : !column.isExpression && column.expression === rowIDColumns[i],
+      )
+    )
+  })
+  if (!index) {
+    return
+  }
+
+  // Localization is applied by the next migration. The row ID index must match the current table.
+  const rowIDIndex = structuredClone(index)
+  if (table.columns._locale && !target.columns._locale) {
+    const parent = rowIDIndex.columns[0]!
+    rowIDIndex.columns.splice(
+      1,
+      0,
+      typeof parent === 'string' ? '_locale' : { ...parent, expression: '_locale' },
+    )
+  } else if (!table.columns._locale && rowIDIndex.columns.length === 3) {
+    rowIDIndex.columns.splice(1, 1)
+  }
+  return rowIDIndex
 }
