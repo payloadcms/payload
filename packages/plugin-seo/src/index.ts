@@ -360,7 +360,7 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
                     ? { collection: collectionConfig.slug }
                     : { global: globalConfig!.slug }),
                   absolute: true,
-                  doc: data.doc,
+                  doc: data.id === undefined ? data.doc : { ...data.doc, id: data.id },
                   req,
                 })) ?? ''
             }

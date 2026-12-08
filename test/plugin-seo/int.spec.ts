@@ -25,7 +25,7 @@ const generationEndpoints = [
   {
     body: { slug: 'example-page' },
     endpoint: '/plugin-seo/generate-url',
-    expectedResult: expect.stringMatching(/^https?:\/\/[^/]+\/en\/example-page$/),
+    expectedResult: '/en/example-page',
   },
   {
     body: { title: 'Example page' },
@@ -168,6 +168,29 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
     expect(results).toEqual(
       generationEndpoints.map(({ expectedResult }) => ({ result: expectedResult })),
     )
+  })
+
+  test('should pass the document ID to generateFrontendURL', async ({ payload, restClient }) => {
+    await restClient.login({ slug: 'users' })
+
+    const pagesCollection = payload.collections[pagesSlug].config
+    const { generateFrontendURL } = pagesCollection
+    pagesCollection.generateFrontendURL = ({ doc }) => `/pages/${doc.id}`
+
+    try {
+      const response = await restClient.POST('/plugin-seo/generate-url', {
+        body: JSON.stringify({
+          id: page.id,
+          collectionSlug: pagesSlug,
+          doc: { slug: 'test-page' },
+        }),
+      })
+
+      expect(response.status).toBe(200)
+      expect((await response.json()).result).toMatch(new RegExp(`/pages/${page.id}$`))
+    } finally {
+      pagesCollection.generateFrontendURL = generateFrontendURL
+    }
   })
 
   test('should generate metadata for collections with manually configured SEO fields', async ({
