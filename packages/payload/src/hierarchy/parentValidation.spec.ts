@@ -15,6 +15,7 @@ function makeArgs({
   data = { parent: 'other' },
   draft,
   findByID = vi.fn().mockResolvedValue({ id: 'other', parent: null }),
+  findOne,
   operation = 'update',
   originalDoc = { id: 'current', parent: null },
   versions,
@@ -22,6 +23,7 @@ function makeArgs({
   data?: Record<string, unknown>
   draft?: HookArgs['draft']
   findByID?: ReturnType<typeof vi.fn>
+  findOne?: ReturnType<typeof vi.fn>
   operation?: HookArgs['operation']
   originalDoc?: Record<string, unknown>
   versions?: CollectionConfig['versions']
@@ -32,7 +34,7 @@ function makeArgs({
     draft,
     operation,
     originalDoc,
-    req: { payload: { findByID } },
+    req: { payload: { db: { findOne }, findByID } },
   } as unknown as HookArgs
 }
 
@@ -214,6 +216,32 @@ describe('hierarchy parent validation', () => {
       ),
     ).rejects.toThrow('Document cannot be nested beneath one of its descendants')
   })
+
+  it.each([undefined, 'draft'])(
+    'should check the stored parent of a main write with status %s when the parent matches the latest draft',
+    async (_status) => {
+      const findOne = vi.fn().mockResolvedValue({ id: 'current', parent: null })
+      const findByID = vi.fn().mockImplementation(async ({ draft }) => ({
+        id: 'other',
+        parent: draft ? null : 'current',
+      }))
+
+      await expect(
+        hook(
+          makeArgs({
+            data: { _status, parent: 'other' },
+            draft: false,
+            findByID,
+            findOne,
+            originalDoc: { id: 'current', parent: 'other' },
+            versions: { drafts: true },
+          }),
+        ),
+      ).rejects.toThrow('Document cannot be nested beneath one of its descendants')
+
+      expect(findByID).toHaveBeenCalledWith(expect.objectContaining({ draft: false }))
+    },
+  )
 
   it('should follow a zero-valued ancestor link', async () => {
     const findByID = vi.fn().mockImplementation(async ({ id }) => ({

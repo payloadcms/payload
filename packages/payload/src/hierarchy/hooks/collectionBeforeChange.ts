@@ -3,6 +3,7 @@ import type {
   CollectionConfig,
   JsonObject,
   PayloadRequest,
+  TypeWithID,
 } from '../../index.js'
 
 import { NotFound } from '../../errors/NotFound.js'
@@ -15,32 +16,59 @@ type Args = {
 export const hierarchyCollectionBeforeChange =
   ({ parentFieldName }: Args): CollectionBeforeChangeHook =>
   async ({ collection, data, draft, operation, originalDoc, req }) => {
-    const newParentID =
-      data[parentFieldName] !== undefined ? data[parentFieldName] : originalDoc?.[parentFieldName]
+    const submittedParent = data[parentFieldName]
+    const parent = submittedParent !== undefined ? submittedParent : originalDoc?.[parentFieldName]
+
+    if (parent == null) {
+      return data
+    }
+
+    const documentId = originalDoc?.id ?? data.id
+    const parentId = typeof parent === 'object' && 'id' in parent ? parent.id : parent
+    const hasDrafts = hasDraftsEnabled(collection)
     const hasParentChanged =
       (operation === 'create' || operation === 'update' || operation === 'validate') &&
-      data[parentFieldName] !== undefined &&
-      data[parentFieldName] !== originalDoc?.[parentFieldName]
-    const isPublishing =
-      hasDraftsEnabled(collection) && data._status !== undefined && data._status !== 'draft'
+      submittedParent !== undefined &&
+      submittedParent !== originalDoc?.[parentFieldName]
+    const isPublishing = hasDrafts && data._status !== undefined && data._status !== 'draft'
 
-    if ((hasParentChanged || isPublishing) && newParentID !== null && newParentID !== undefined) {
-      const parentId =
-        typeof newParentID === 'object' && 'id' in newParentID ? newParentID.id : newParentID
-
-      if (parentId === (originalDoc?.id ?? data.id)) {
-        throw new Error('Document cannot be its own parent')
+    if (!hasParentChanged && !isPublishing) {
+      if (
+        draft !== false ||
+        operation !== 'update' ||
+        !hasDrafts ||
+        submittedParent === undefined ||
+        documentId == null
+      ) {
+        return data
       }
 
-      await validateNoCircularReference({
-        collection,
-        currentDocId: originalDoc?.id ?? data.id,
-        parentFieldName,
-        parentId,
+      // For draft-enabled collections, originalDoc can be the latest draft.
+      const storedDoc = await req.payload.db.findOne<JsonObject & TypeWithID>({
+        collection: collection.slug,
+        joins: false,
         req,
-        shouldValidatePublished: draft === undefined ? data._status !== 'draft' : !draft,
+        select: { [parentFieldName]: true },
+        where: { id: { equals: documentId } },
       })
+
+      if (storedDoc?.[parentFieldName] === parentId) {
+        return data
+      }
     }
+
+    if (parentId === documentId) {
+      throw new Error('Document cannot be its own parent')
+    }
+
+    await validateNoCircularReference({
+      collection,
+      currentDocId: documentId,
+      parentFieldName,
+      parentId,
+      req,
+      shouldValidatePublished: draft === undefined ? data._status !== 'draft' : !draft,
+    })
 
     return data
   }
