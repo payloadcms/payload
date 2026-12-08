@@ -444,6 +444,9 @@ describe('generateReleaseNotes', () => {
     '_Written with AI_',
     '> Drafted with AI',
     'Written by AI',
+    'Redacted with AI',
+    'Written with AI (Claude Code).',
+    'Generated with Claude Code',
     '> Written by AI (Claude Code). The measurements were also run by AI.',
     '🤖 Generated with [Claude Code](https://claude.com/claude-code)',
   ])('should drop a trailing "%s" line from breaking change notes', async (attribution) => {
@@ -482,6 +485,7 @@ describe('generateReleaseNotes', () => {
     'Generated with AI, existing clients must be regenerated before upgrading.',
     'Generated with Claude SDK v4? Regenerate your clients before upgrading.',
     'Written with AI (Claude Code). Regenerate your clients before upgrading.',
+    'Generated with AI. Existing clients must be regenerated.',
   ])('should keep migration instructions: %s', async (instruction) => {
     vi.mocked(getLatestCommits).mockResolvedValueOnce([
       {
