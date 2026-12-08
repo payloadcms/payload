@@ -6,10 +6,10 @@ import { defaultHTMLConverters } from './defaultConverters.js'
 export async function serializeLexical(
   data?: any,
   submissionData?: any,
-  serverURL?: string,
+  baseURL?: string,
 ): Promise<string> {
-  const converters: HTMLConverter[] = serverURL
-    ? [createLinkHTMLConverter({ serverURL }), ...defaultHTMLConverters]
+  const converters: HTMLConverter[] = baseURL
+    ? [createLinkHTMLConverter({ baseURL }), ...defaultHTMLConverters]
     : defaultHTMLConverters
 
   if (data?.root?.children?.length) {

@@ -26,7 +26,7 @@ export const sendEmail = async (
       const form = await payload.findByID({
         id: formID,
         collection: formOverrides?.slug || 'forms',
-        // Internal links in email messages need their documents populated to get a frontend path.
+        // Internal links in email messages need their documents populated to get a frontend URL.
         depth: Math.max(payload.config.defaultDepth, 1),
         locale,
         overrideAccess: true,
@@ -67,7 +67,7 @@ export const sendEmail = async (
             const serializedMessage = await serializeLexical(
               message,
               submissionData,
-              payload.config.serverURL,
+              payload.config.serverURL || req.origin,
             )
 
             return {
