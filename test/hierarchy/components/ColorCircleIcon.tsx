@@ -11,16 +11,18 @@ export const ColorCircleIcon: React.FC<ColorCircleIconProps> = ({
   color = '#888888',
   size = 24,
 }) => {
+  const center = size / 2
+
   return (
     <svg
       aria-hidden="true"
       className="color-circle-icon"
       height={size}
-      viewBox="0 0 24 24"
+      viewBox={`0 0 ${size} ${size}`}
       width={size}
       xmlns="http://www.w3.org/2000/svg"
     >
-      <circle cx="12" cy="12" fill={color} r="8" />
+      <circle cx={center} cy={center} fill={color} r={size === 16 ? 5 : 6} />
     </svg>
   )
 }
