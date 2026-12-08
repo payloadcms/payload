@@ -1,6 +1,7 @@
 import type { Field } from '../fields/config/types.js'
 import type { JsonObject, Payload, PayloadRequest } from '../types/index.js'
 import type { EffectiveOperation, ResolvedChange } from './effectiveOperations.js'
+import type { MergeValidationRelationshipTargets } from './mergeValidationRelationships.js'
 import type { MergeValidationSources } from './mergeValidationSources.js'
 
 import { getDataLoader } from '../collections/dataloader.js'
@@ -13,6 +14,7 @@ import {
   readBranchGlobalWrite,
   resolveGlobalMergeWrites,
 } from './globalMergeWrites.js'
+import { collectMergeValidationRelationshipTargets } from './mergeValidationRelationships.js'
 import {
   branchMergeValidationContextKey,
   isBranchMergeValidationRequest,
@@ -267,7 +269,16 @@ export async function validatePendingMerge({
   const native = validate === defaultBranchMergeValidation
   const candidates = prepareCandidates({ native, payload, pending, pendingGlobals, req })
   if (native) {
-    return validateCandidates({ candidates, req, validationSources })
+    return validateCandidates({
+      candidates,
+      relationshipTargets: collectMergeValidationRelationshipTargets({
+        changes: pending.filter(({ writes }) =>
+          writes.some(({ operation }) => operation === 'create'),
+        ),
+      }),
+      req,
+      validationSources,
+    })
   }
 
   const customCandidates: BranchMergeValidationCandidate[] = []
@@ -294,6 +305,9 @@ export const defaultBranchMergeValidation: BranchMergeValidate = ({ branch, cand
   validateCandidates({
     branch: isBranchMergeValidationRequest({ req }) ? branch : undefined,
     candidates: candidates.map((candidate) => ({ candidate })),
+    relationshipTargets: collectMergeValidationRelationshipTargets({
+      changes: candidates.filter(({ data, operation }) => data && operation === 'create'),
+    }),
     req,
     validationSources: delegatedValidationSources.get(req),
   })
@@ -301,11 +315,13 @@ export const defaultBranchMergeValidation: BranchMergeValidate = ({ branch, cand
 async function validateCandidates({
   branch,
   candidates,
+  relationshipTargets,
   req,
   validationSources,
 }: {
   branch?: string
   candidates: AsyncIterable<PreparedCandidate> | Iterable<PreparedCandidate>
+  relationshipTargets: MergeValidationRelationshipTargets
   req: PayloadRequest
   validationSources?: MergeValidationSources
 }): Promise<BranchMergeValidationResult> {
@@ -326,6 +342,7 @@ async function validateCandidates({
       accessWhere: authorized?.where,
       branch,
       candidate,
+      relationshipTargets,
       req,
       source: source ?? authorized?.source,
     })
