@@ -107,6 +107,14 @@ Replace the collection-level `folders` or `tags` property with `hierarchy.preset
 
 Use `HierarchyConfig` instead of the previous `FoldersConfig` and `TagsConfig` types. Preset selection does not change the generated field names or stored documents when you keep the same options.
 
+To migrate the v4 prerelease hierarchy presets automatically, run:
+
+```bash
+npx @payloadcms/codemod --transform migrate-hierarchy-presets
+```
+
+The codemod handles typed collection configs and inline collections in `buildConfig`, preserves inline options, removes disabled flags, and updates the removed config type imports. This migration requires explicit invocation and is excluded from automatic v3 upgrades because v3 used `folders` for a different feature. Review its notes for dynamic or type-wrapped values and conflicting configuration, migrate untyped standalone collections manually, and run your formatter afterward.
+
 ## Auto-Generated Fields
 
 When hierarchy is enabled, virtual path fields are automatically added to your collection. These fields are computed on-demand when requested and are not stored in the database.

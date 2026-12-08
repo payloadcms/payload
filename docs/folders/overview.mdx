@@ -82,3 +82,9 @@ Replace `folders: true` on the folder collection with `hierarchy: { preset: 'fol
 ```
 
 Replace the `FoldersConfig` type with `HierarchyConfig`. Keep the same collection slug and field options to preserve generated field names and stored documents. See [Folder and Tag Presets](../hierarchy/overview#folder-and-tag-presets) for the tag preset and migration examples.
+
+To migrate v4 prerelease hierarchy presets in typed collections and inline collections in `buildConfig`, run the codemod and review its notes for any manual changes:
+
+```bash
+npx @payloadcms/codemod --transform migrate-hierarchy-presets
+```
