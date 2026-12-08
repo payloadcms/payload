@@ -4,7 +4,7 @@ import type { SerializedLinkNode } from './schema.js'
 
 import { recursivelyPopulateFieldsForGraphQL } from '../../../populateGraphQL/recursivelyPopulateFieldsForGraphQL.js'
 import { chainPopulationPromises } from '../../../utilities/chainPopulationPromises.js'
-import { attachFrontendPath } from './frontendPath.js'
+import { attachFrontendURL } from './frontendURL.js'
 
 export const linkPopulationPromiseHOC = (
   props: LinkFeatureServerProps,
@@ -48,7 +48,7 @@ export const linkPopulationPromiseHOC = (
         overrideAccess,
         parentIsLocalized: parentIsLocalized || field.localized || false,
         populationPromises: chainPopulationPromises({
-          afterPopulate: () => attachFrontendPath({ node, req }),
+          afterPopulate: () => attachFrontendURL({ node, req }),
           populationPromises,
         }),
         req,

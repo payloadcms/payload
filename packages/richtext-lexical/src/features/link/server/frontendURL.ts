@@ -23,7 +23,7 @@ const withLocale = (req: PayloadRequest, locale: string): PayloadRequest => {
   })
 }
 
-export const attachFrontendPath = async ({
+export const attachFrontendURL = async ({
   locale,
   node,
   req,
@@ -38,19 +38,19 @@ export const attachFrontendPath = async ({
     node.fields?.linkType !== 'internal' ||
     !doc?.value ||
     typeof doc.value !== 'object' ||
-    !req.payload.collections[doc.relationTo]?.config.generateFrontendPath
+    !req.payload.collections[doc.relationTo]?.config.generateFrontendURL
   ) {
     return
   }
 
-  doc.frontendPath = await req.payload.generateFrontendPath({
+  doc.frontendURL = await req.payload.generateFrontendURL({
     collection: doc.relationTo,
     doc: doc.value,
     req: locale ? withLocale(req, locale) : req,
   })
 }
 
-export const stripFrontendPaths = ({
+export const stripFrontendURLs = ({
   value,
 }: {
   value?: null | SerializedEditorState
@@ -61,7 +61,7 @@ export const stripFrontendPaths = ({
 
   for (const node of flattenedNodes) {
     if (node.type === 'link') {
-      delete (node as SerializedLinkNode).fields?.doc?.frontendPath
+      delete (node as SerializedLinkNode).fields?.doc?.frontendURL
     }
   }
 

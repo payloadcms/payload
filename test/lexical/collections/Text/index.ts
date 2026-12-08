@@ -8,7 +8,7 @@ const TextFields: CollectionConfig = {
     useAsTitle: 'text',
   },
   defaultSort: 'id',
-  generateFrontendPath: ({ doc }) => `/${textFieldsSlug}/${doc.id}`,
+  generateFrontendURL: ({ doc }) => `/${textFieldsSlug}/${doc.id}`,
   fields: [
     {
       name: 'text',
