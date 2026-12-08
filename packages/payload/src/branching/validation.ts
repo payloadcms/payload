@@ -252,7 +252,13 @@ function isPromotedTranslation({
 
 // Only the replacement callback receives this request. Keep access conditions private to its
 // invocation when it delegates to the default validator, including with copied candidates.
-const delegatedValidationSources = new WeakMap<PayloadRequest, MergeValidationSources>()
+const delegatedValidation = new WeakMap<
+  PayloadRequest,
+  {
+    deferredFilterOptionTargets: DeferredFilterOptionTargets
+    validationSources?: MergeValidationSources
+  }
+>()
 
 export async function validatePendingMerge({
   branch,
@@ -268,17 +274,11 @@ export async function validatePendingMerge({
   const validate = payload.config.branching.validate
   const native = validate === defaultBranchMergeValidation
   const candidates = prepareCandidates({ native, payload, pending, pendingGlobals, req })
+  const deferredFilterOptionTargets = collectDeferredFilterOptionTargets({
+    changes: pending.filter(({ writes }) => writes.some(({ operation }) => operation === 'create')),
+  })
   if (native) {
-    return validateCandidates({
-      candidates,
-      deferredFilterOptionTargets: collectDeferredFilterOptionTargets({
-        changes: pending.filter(({ writes }) =>
-          writes.some(({ operation }) => operation === 'create'),
-        ),
-      }),
-      req,
-      validationSources,
-    })
+    return validateCandidates({ candidates, deferredFilterOptionTargets, req, validationSources })
   }
 
   const customCandidates: BranchMergeValidationCandidate[] = []
@@ -286,9 +286,7 @@ export async function validatePendingMerge({
     customCandidates.push(candidate)
   }
   const validationReq = createBranchMergeValidationRequest({ req })
-  if (validationSources) {
-    delegatedValidationSources.set(validationReq, validationSources)
-  }
+  delegatedValidation.set(validationReq, { deferredFilterOptionTargets, validationSources })
   try {
     return await validate({
       branch,
@@ -297,20 +295,24 @@ export async function validatePendingMerge({
       target: MAIN_BRANCH,
     })
   } finally {
-    delegatedValidationSources.delete(validationReq)
+    delegatedValidation.delete(validationReq)
   }
 }
 
-export const defaultBranchMergeValidation: BranchMergeValidate = ({ branch, candidates, req }) =>
-  validateCandidates({
+export const defaultBranchMergeValidation: BranchMergeValidate = ({ branch, candidates, req }) => {
+  const delegated = delegatedValidation.get(req)
+  return validateCandidates({
     branch: isBranchMergeValidationRequest({ req }) ? branch : undefined,
     candidates: candidates.map((candidate) => ({ candidate })),
-    deferredFilterOptionTargets: collectDeferredFilterOptionTargets({
-      changes: candidates.filter(({ data, operation }) => data && operation === 'create'),
-    }),
+    deferredFilterOptionTargets:
+      delegated?.deferredFilterOptionTargets ??
+      collectDeferredFilterOptionTargets({
+        changes: candidates.filter(({ data, operation }) => data && operation === 'create'),
+      }),
     req,
-    validationSources: delegatedValidationSources.get(req),
+    validationSources: delegated?.validationSources,
   })
+}
 
 async function validateCandidates({
   branch,

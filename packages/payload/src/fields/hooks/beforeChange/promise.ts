@@ -4,6 +4,7 @@ import type { ValidationFieldError } from '../../../errors/index.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
 import type { FieldOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
 import type { Block, Field, TabAsField, Validate } from '../../config/types.js'
+import type { GetFieldValidator } from './index.js'
 
 import { MissingEditorProp } from '../../../errors/index.js'
 import { type RequestContext, validateBlocksFilterOptions } from '../../../index.js'
@@ -47,6 +48,7 @@ type Args = {
    * @example "Group Field > Tab Field > Text Field"
    */
   fieldLabelPath: string
+  getFieldValidator?: GetFieldValidator
   global: null | SanitizedGlobalConfig
   id?: number | string
   isValidationOperation: boolean
@@ -89,6 +91,7 @@ export const promise = async ({
   field,
   fieldIndex,
   fieldLabelPath,
+  getFieldValidator,
   global,
   isValidationOperation,
   mergeLocaleActions,
@@ -183,7 +186,18 @@ export const promise = async ({
       }
     }
 
-    if (hasInvalidFieldValueShape({ field, value: siblingData[field.name!] })) {
+    const fieldName = field.name!
+    const valueToValidate = siblingData[fieldName]
+    const validator = getFieldValidator
+      ? getFieldValidator({ field, parentIsLocalized, value: valueToValidate })
+      : 'validate' in field
+        ? field.validate
+        : undefined
+
+    if (
+      (!getFieldValidator || validator) &&
+      hasInvalidFieldValueShape({ field, value: valueToValidate })
+    ) {
       errors.push({
         label: buildFieldLabel(
           fieldLabelPath,
@@ -196,9 +210,7 @@ export const promise = async ({
     }
 
     // Validate
-    if (!skipValidationFromHere && 'validate' in field && field.validate) {
-      const valueToValidate = siblingData[field.name]
-
+    if (!skipValidationFromHere && validator) {
       // With `locale: 'all'` a localized scalar is a locale-keyed object; validate each locale, not the
       // wrapper. Containers (`group`/`array`/`blocks`) are excluded - per-locale child validation is a follow-up.
       const isLocaleKeyedValue =
@@ -231,7 +243,7 @@ export const promise = async ({
         }
       }
 
-      const validateFn: Validate<object, object, object, object> = field.validate as Validate<
+      const validateFn: Validate<object, object, object, object> = validator as Validate<
         object,
         object,
         object,
@@ -293,8 +305,8 @@ export const promise = async ({
           path: pathSegments,
           preferences: { fields: {} },
           previousValue: locale
-            ? (siblingDoc[field.name] as JsonObject)?.[locale]
-            : siblingDoc[field.name],
+            ? (siblingDoc[fieldName] as JsonObject)?.[locale]
+            : siblingDoc[fieldName],
           req: validationReq,
           siblingData: localeContext.siblingData,
         })
@@ -437,6 +449,7 @@ export const promise = async ({
                       `${getTranslatedLabel(field?.label || field?.name, req.i18n)} ${rowIndex + 1}`,
                     ),
               fields: field.fields,
+              getFieldValidator,
               global,
               isValidationOperation,
               mergeLocaleActions,
@@ -522,6 +535,7 @@ export const promise = async ({
 
                 allowLocalizedFallback,
                 fields: block.fields,
+                getFieldValidator,
                 global,
                 isValidationOperation,
                 mergeLocaleActions,
@@ -570,6 +584,7 @@ export const promise = async ({
                 getTranslatedLabel(field?.label || field?.type, req.i18n),
               ),
         fields: field.fields,
+        getFieldValidator,
         global,
         isValidationOperation,
         mergeLocaleActions,
@@ -645,6 +660,7 @@ export const promise = async ({
             ? fieldLabelPath
             : buildFieldLabel(fieldLabelPath, getTranslatedLabel(fallbackLabel, req.i18n)),
         fields: field.fields,
+        getFieldValidator,
         global,
         isValidationOperation,
         mergeLocaleActions,
@@ -783,6 +799,7 @@ export const promise = async ({
                 getTranslatedLabel(field?.label || field.name, req.i18n),
               ),
         fields: field.fields,
+        getFieldValidator,
         global,
         isValidationOperation,
         mergeLocaleActions,
@@ -821,6 +838,7 @@ export const promise = async ({
             ? fieldLabelPath
             : buildFieldLabel(fieldLabelPath, getTranslatedLabel(field?.label || '', req.i18n)),
         fields: field.tabs.map((tab) => ({ ...tab, type: 'tab' })),
+        getFieldValidator,
         global,
         isValidationOperation,
         mergeLocaleActions,

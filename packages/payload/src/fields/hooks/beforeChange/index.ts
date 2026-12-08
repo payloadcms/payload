@@ -3,11 +3,18 @@ import type { ValidationFieldError } from '../../../errors/index.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
 import type { RequestContext } from '../../../index.js'
 import type { FieldOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
+import type { FieldAffectingData } from '../../config/types.js'
 
 import { ValidationError } from '../../../errors/index.js'
 import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
 import { recordNewDoc } from '../../baseFields/authorship/index.js'
 import { traverseFields } from './traverseFields.js'
+
+export type GetFieldValidator = (args: {
+  field: FieldAffectingData
+  parentIsLocalized: boolean
+  value: unknown
+}) => Extract<FieldAffectingData, { validate?: unknown }>['validate']
 
 export type Args<T extends JsonObject> = {
   allowLocalizedFallback?: boolean
@@ -21,6 +28,7 @@ export type Args<T extends JsonObject> = {
    * top-level fields and validates all nested fields below each submitted field.
    */
   fieldsToValidate?: ReadonlySet<string>
+  getFieldValidator?: GetFieldValidator
   global: null | SanitizedGlobalConfig
   id?: number | string
   isValidationOperation?: boolean
@@ -50,6 +58,7 @@ export const beforeChange = async <T extends JsonObject>({
   doc,
   docWithLocales,
   fieldsToValidate: submittedTopLevelFieldNames,
+  getFieldValidator,
   global,
   isValidationOperation,
   onDataProcessed,
@@ -78,6 +87,7 @@ export const beforeChange = async <T extends JsonObject>({
     errors,
     fieldLabelPath: '',
     fields: (collection?.fields || global?.fields)!,
+    getFieldValidator,
     global,
     isValidationOperation,
     mergeLocaleActions,
