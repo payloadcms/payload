@@ -46,7 +46,7 @@ export async function cascadeHierarchyDescendants({
     childReq.context = { ...req.context, _payloadHierarchyDeletionPath: [...ancestors, identity] }
     shareFileOperationScope({ owner: req, req: childReq })
 
-    const findArgs = {
+    const childFindOptions = {
       collection: collection.slug,
       depth: 0,
       overrideAccess: true,
@@ -58,9 +58,9 @@ export async function cascadeHierarchyDescendants({
       trash: true,
       where: { [parentFieldName]: { equals: id } },
     }
-    const stored = await req.payload.find(findArgs)
+    const stored = await req.payload.find(childFindOptions)
     const latest = hasDraftsEnabled(collection)
-      ? await req.payload.find({ ...findArgs, draft: true })
+      ? await req.payload.find({ ...childFindOptions, draft: true })
       : stored
     const children = new Map<string, { id: number | string; needsTrash: boolean }>()
     for (const child of [...stored.docs, ...latest.docs]) {
