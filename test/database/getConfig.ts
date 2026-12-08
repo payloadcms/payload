@@ -1,5 +1,6 @@
-import type { Config, Field, TextField } from 'payload'
+import type { Block, Config, Field, RichTextField, TextField } from 'payload'
 
+import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import { randomUUID } from 'crypto'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
@@ -19,16 +20,38 @@ import {
   relationASlug,
   relationBSlug,
   relationshipsMigrationSlug,
-  rowIDStorageSlug,
-  versionedRowIDStorageSlug,
   rowIDStorageGlobalSlug,
+  rowIDStorageSlug,
   versionedRowIDStorageGlobalSlug,
+  versionedRowIDStorageSlug,
 } from './shared.js'
 
 const defaultValueField: TextField = {
   name: 'defaultValue',
   type: 'text',
   defaultValue: 'default value from database',
+}
+
+function richTextWithBlock({
+  block,
+  name = 'content',
+}: {
+  block: Block
+  name?: string
+}): RichTextField {
+  return {
+    name,
+    type: 'richText',
+    editor: lexicalEditor({ features: [BlocksFeature({ blocks: [block] })] }),
+  }
+}
+
+const caption: Block = { slug: 'caption', fields: [{ name: 'text', type: 'text' }] }
+const column: Block = { slug: 'column', fields: [richTextWithBlock({ block: caption })] }
+const section: Block = { slug: 'section', fields: [richTextWithBlock({ block: column })] }
+const blockFirst: Block = {
+  slug: 'block-first',
+  fields: [{ name: 'text', type: 'text' }, richTextWithBlock({ name: 'richText', block: section })],
 }
 
 const filename = fileURLToPath(import.meta.url)
@@ -317,7 +340,7 @@ export const getConfig: () => Partial<Config> = () => ({
                         {
                           name: 'nested',
                           type: 'blocks',
-                          blocks: [],
+                          blocks: [blockFirst],
                         },
                       ],
                     },
@@ -465,17 +488,7 @@ export const getConfig: () => Partial<Config> = () => ({
         {
           name: 'blocksWithIDs',
           type: 'blocks',
-          blocks: [
-            {
-              slug: 'block-first',
-              fields: [
-                {
-                  name: 'text',
-                  type: 'text',
-                },
-              ],
-            },
-          ],
+          blocks: [blockFirst],
         },
         {
           name: 'group',
