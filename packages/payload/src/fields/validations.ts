@@ -33,6 +33,7 @@ import type {
   ValueWithRelation,
 } from './config/types.js'
 
+import { getMergeValidationRelationshipTargets } from '../branching/mergeValidationRelationships.js'
 import { isNumber } from '../utilities/isNumber.js'
 import { isValidID } from '../utilities/isValidID.js'
 
@@ -690,6 +691,21 @@ const validateFilterOptions: Validate<
           })
 
           options[collection] = result.docs.map((doc) => doc.id)
+
+          if (optionFilter !== false) {
+            const selectedTargets = getMergeValidationRelationshipTargets({
+              collectionSlug: collection,
+              req,
+            })
+
+            // These documents do not exist on main until their selected creates run. Keep
+            // ordinary main lookups and defer only their membership checks to the writes.
+            for (const id of valueIDs) {
+              if (selectedTargets?.has(String(id))) {
+                options[collection].push(id)
+              }
+            }
+          }
         } else {
           options[collection] = []
         }

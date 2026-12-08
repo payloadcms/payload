@@ -242,28 +242,17 @@ export const updateOperation = async <
       locale: publishAllLocales || unpublishAllLocales ? 'all' : locale!,
       payload,
       req,
+      requirePublishedAccess: !isSavingDraft,
       storageWhere: mainStorageQuery,
       where: query,
     })
-    const { global, globalExists, globalMatchesAccess, latestVersionExists } =
-      globalVersionResult || {}
+    const { global, globalExists, latestVersionExists } = globalVersionResult || {}
 
     if (
       hasWhereAccessResult(accessResults) &&
       (globalExists || latestVersionExists) &&
       (!global || Object.keys(global).length === 0)
     ) {
-      throw new Forbidden(req.t)
-    }
-
-    if (
-      !isSavingDraft &&
-      hasDraftsEnabled(globalConfig) &&
-      globalExists &&
-      hasWhereAccessResult(accessResults) &&
-      !globalMatchesAccess
-    ) {
-      // Draft access does not authorize overwriting an inaccessible main document.
       throw new Forbidden(req.t)
     }
 

@@ -168,6 +168,7 @@ export type BranchingConfig = {
    * draft-validation policy.
    * Uniqueness checks inspect current main; they neither defer selected deletes nor simulate
    * conflicts between selected candidates. Prepared hook transformations are discarded.
+   * Relationship filter membership for selected creates is deferred to their ordered writes.
    * Target-write access remains mandatory independently of this callback. Ordinary write
    * validation, hooks and database constraints still apply during execution.
    */

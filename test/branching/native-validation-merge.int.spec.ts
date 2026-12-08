@@ -3,6 +3,7 @@ import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import {
+  nativeDraftValidationSlug,
   nativeLifecycleEvents,
   nativeValidationGlobalSlug,
   nativeValidationSlug,
@@ -24,6 +25,185 @@ test.suite(
   () => {
     test.afterEach(() => {
       nativeLifecycleEvents.length = 0
+    })
+
+    for (const delegated of [false, true]) {
+      const scenario = delegated
+        ? 'when a replacement delegates validation'
+        : 'after the source cache fills'
+
+      test(`should use the original document that passed update access ${scenario}`, async ({
+        payload: instance,
+      }) => {
+        const payload = createTrustedPayload(instance)
+        const user = await payload.create({
+          collection: 'users',
+          data: { email: 'merge-access@example.com', password: 'test' },
+        })
+        await payload.create({ collection: branchesSlug, data: { name: branch } })
+
+        // Each document has two locales. Seventeen documents exceed the 32-source cache.
+        const documentCount = delegated ? 1 : 17
+        for (let index = 0; index < documentCount; index++) {
+          const doc = await payload.create({
+            collection: nativeDraftValidationSlug,
+            data: { ...validData, _status: 'published', custom: 'eligible' },
+            locale: 'en',
+          })
+          await payload.update({
+            id: doc.id,
+            branch,
+            collection: nativeDraftValidationSlug,
+            data: { _status: 'draft', title: 'Branch draft' },
+            draft: true,
+            locale: 'en',
+          })
+          await payload.update({
+            id: doc.id,
+            collection: nativeDraftValidationSlug,
+            data: { _status: 'draft', custom: 'ineligible' },
+            draft: true,
+            locale: 'en',
+          })
+        }
+
+        const config = instance.collections[nativeDraftValidationSlug]!.config
+        const originalUpdateAccess = config.access.update
+        const originalBeforeChange = config.hooks.beforeChange
+        const originalValidate = instance.config.branching.validate
+        const originalValues: unknown[] = []
+        config.access.update = () => ({ custom: { equals: 'eligible' } })
+        config.hooks.beforeChange = [
+          ...originalBeforeChange,
+          ({ operation, originalDoc, req }) => {
+            if (operation === 'validate' && req.locale === 'en') {
+              originalValues.push(originalDoc?.custom)
+            }
+          },
+        ]
+        if (delegated) {
+          instance.config.branching.validate = (args) =>
+            originalValidate({
+              ...args,
+              candidates: args.candidates.map((candidate) => ({ ...candidate })),
+            })
+        }
+
+        try {
+          const result = await instance.branches.merge({
+            branch,
+            dryRun: true,
+            user: { ...user, collection: 'users' },
+          })
+
+          expect(result.blocked).toEqual([])
+          expect(result.canMerge).toBe(true)
+          expect(originalValues).toEqual(Array(documentCount).fill('eligible'))
+        } finally {
+          config.access.update = originalUpdateAccess
+          config.hooks.beforeChange = originalBeforeChange
+          instance.config.branching.validate = originalValidate
+        }
+      })
+    }
+
+    test('should let a replacement validator reject a translation of a branch-created collection document', async ({
+      payload: instance,
+    }) => {
+      const payload = createTrustedPayload(instance)
+
+      await payload.create({ collection: branchesSlug, data: { name: branch } })
+      const doc = await payload.create({
+        branch,
+        collection: nativeValidationSlug,
+        data: validData,
+        locale: 'en',
+      })
+      const originalValidate = instance.config.branching.validate
+      instance.config.branching.validate = (args) => {
+        const errors = args.candidates
+          .filter(
+            ({ data, locale }) =>
+              locale === 'fr' &&
+              Array.isArray(data?.items) &&
+              data.items[0]?.label === 'Pending review',
+          )
+          .map(({ changeID, locale }) => ({
+            changeID,
+            locale,
+            message: 'Translation needs review',
+          }))
+
+        return errors.length ? { errors, valid: false } : originalValidate(args)
+      }
+
+      try {
+        const untranslated = await payload.branches.merge({ branch, dryRun: true })
+
+        expect(untranslated.canMerge).toBe(true)
+        await payload.update({
+          id: doc.id,
+          branch,
+          collection: nativeValidationSlug,
+          data: { items: [{ label: 'Pending review' }] },
+          locale: 'fr',
+        })
+        const preview = await payload.branches.merge({ branch, dryRun: true })
+
+        expect(preview.validationErrors).toEqual([
+          expect.objectContaining({ locale: 'fr', message: 'Translation needs review' }),
+        ])
+        expect(preview.canMerge).toBe(false)
+      } finally {
+        instance.config.branching.validate = originalValidate
+      }
+    })
+
+    test('should pass the stored row as the original document when merging a newer draft of a branch-created document', async ({
+      payload: instance,
+    }) => {
+      const payload = createTrustedPayload(instance)
+
+      await payload.create({ collection: branchesSlug, data: { name: branch } })
+      const doc = await payload.create({
+        branch,
+        collection: nativeDraftValidationSlug,
+        data: { ...validData, _status: 'published', title: 'Published title' },
+        locale: 'en',
+      })
+      await payload.update({
+        id: doc.id,
+        branch,
+        collection: nativeDraftValidationSlug,
+        data: { _status: 'draft', title: 'Newer draft' },
+        draft: true,
+        locale: 'en',
+      })
+
+      const hooks = instance.collections[nativeDraftValidationSlug]!.config.hooks
+      const beforeChange = hooks.beforeChange
+      const observedTitles: { operation: string; originalTitle: unknown; title: unknown }[] = []
+      hooks.beforeChange = [
+        ...beforeChange,
+        ({ data, operation, originalDoc, req }) => {
+          if (req.locale === 'en') {
+            observedTitles.push({ operation, originalTitle: originalDoc?.title, title: data.title })
+          }
+        },
+      ]
+
+      try {
+        const result = await payload.branches.merge({ branch })
+
+        expect(result.merged).toHaveLength(1)
+        expect(observedTitles).toEqual([
+          { operation: 'validate', originalTitle: 'Published title', title: 'Newer draft' },
+          { operation: 'validate', originalTitle: 'Published title', title: 'Newer draft' },
+          { operation: 'create', originalTitle: 'Published title', title: 'Newer draft' },
+        ])
+      } finally {
+        hooks.beforeChange = beforeChange
+      }
     })
 
     test('should preview and merge a link with an unused internal reference', async ({

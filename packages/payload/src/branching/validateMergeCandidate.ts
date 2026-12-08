@@ -1,12 +1,13 @@
-import type { JsonObject, PayloadRequest } from '../types/index.js'
+import type { JsonObject, PayloadRequest, Where } from '../types/index.js'
 import type { ValidationResult } from '../types/validation.js'
+import type { MergeValidationRelationshipTargets } from './mergeValidationRelationships.js'
 import type { BranchMergeValidationCandidate } from './validation.js'
 
 import { ensureUsernameOrEmail } from '../auth/ensureUsernameOrEmail.js'
 import { validateUniqueConstraints } from '../collections/operations/utilities/validateUniqueConstraints.js'
-import { NotFound } from '../errors/index.js'
+import { Forbidden, NotFound } from '../errors/index.js'
 import { afterRead } from '../fields/hooks/afterRead/index.js'
-import { createPayloadRequest } from '../utilities/createPayloadRequest.js'
+import { setRequestLocale } from '../utilities/createPayloadRequest.js'
 import { deepCopyObjectSimple } from '../utilities/deepCopyObject.js'
 import { getTopLevelFieldNames } from '../utilities/getTopLevelFieldNames.js'
 import {
@@ -17,7 +18,7 @@ import {
 import { runValidationLifecycle } from '../utilities/runValidationLifecycle.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
 import { getLatestGlobalVersion } from '../versions/getLatestGlobalVersion.js'
-import { getMergeValidationSource } from './mergeValidationSources.js'
+import { attachMergeValidationRelationshipTargets } from './mergeValidationRelationships.js'
 import { branchField, MAIN_BRANCH } from './types.js'
 import { createBranchMergeValidationRequest } from './validation.js'
 
@@ -26,20 +27,25 @@ import { createBranchMergeValidationRequest } from './validation.js'
  * Prepared values are discarded; writes rerun their own hooks. Other selected changes are not simulated.
  */
 export const validateMergeCandidate = async ({
+  accessWhere,
+  branch,
   candidate,
+  relationshipTargets,
   req,
+  source,
 }: {
+  accessWhere?: Where
+  branch?: string
   candidate: BranchMergeValidationCandidate
+  relationshipTargets?: MergeValidationRelationshipTargets
   req: PayloadRequest
+  source?: JsonObject
 }): Promise<ValidationResult> => {
-  const validationReq = await createPayloadRequest({
-    locale: candidate.locale,
-    payload: req.payload,
-    req: createBranchMergeValidationRequest({ req }),
-  })
-  validationReq.operation = 'validate'
-
+  const validationReq = createBranchMergeValidationRequest({ req })
   const { payload } = validationReq
+  setRequestLocale({ locale: candidate.locale, payload, req: validationReq })
+  attachMergeValidationRelationshipTargets({ req: validationReq, targets: relationshipTargets })
+
   const collection = candidate.collectionSlug
     ? payload.collections[candidate.collectionSlug]!.config
     : null
@@ -48,40 +54,55 @@ export const validateMergeCandidate = async ({
     : payload.globals.config.find(({ slug }) => slug === candidate.globalSlug)!
   const entity = collection ?? global!
   const isCreate = candidate.operation === 'create'
-  const docWithLocales: JsonObject =
-    getMergeValidationSource({ candidate }) ??
-    (collection
-      ? isCreate || candidate.docID === undefined
-        ? {}
-        : ((await getLatestCollectionVersion({
-            id: candidate.docID,
-            config: collection,
-            payload,
-            query: {
-              branch: false,
-              collection: collection.slug,
-              locale: validationReq.locale!,
-              where: {
-                and: [
-                  { id: { equals: candidate.docID } },
-                  { [branchField]: { equals: MAIN_BRANCH } },
-                ],
-              },
-            },
-            req: validationReq,
-          })) ?? {})
-      : ((
-          await getLatestGlobalVersion({
-            slug: global!.slug,
-            config: global!,
-            locale: validationReq.locale!,
-            payload,
-            published: !candidate.draft,
-            req: validationReq,
-            storageWhere: { [branchField]: { equals: MAIN_BRANCH } },
-            where: {},
-          })
-        ).global ?? {}))
+  let docWithLocales = source
+  if (!docWithLocales && collection && candidate.docID !== undefined) {
+    const where: Where = {
+      and: [
+        ...(accessWhere ? [accessWhere] : []),
+        { id: { equals: candidate.docID } },
+        { [branchField]: { equals: isCreate ? branch : MAIN_BRANCH } },
+      ],
+    }
+    const query = {
+      branch: false as const,
+      collection: collection.slug,
+      locale: validationReq.locale!,
+      where,
+    }
+    if (!isCreate) {
+      docWithLocales = await getLatestCollectionVersion({
+        id: candidate.docID,
+        config: collection,
+        payload,
+        query,
+        req: validationReq,
+      })
+    } else if (branch) {
+      // A replacement validator can delegate with a copy of a prepared candidate.
+      // Promotion reads the stored branch row after retiring its version chain.
+      docWithLocales = (await payload.db.findOne({ ...query, req: validationReq })) ?? undefined
+    }
+  } else if (!docWithLocales && global) {
+    const latest = await getLatestGlobalVersion({
+      slug: global.slug,
+      config: global,
+      locale: validationReq.locale!,
+      payload,
+      req: validationReq,
+      requirePublishedAccess: !candidate.draft,
+      storageWhere: { [branchField]: { equals: MAIN_BRANCH } },
+      where: accessWhere,
+    })
+    if (
+      accessWhere &&
+      (latest.globalExists || latest.latestVersionExists) &&
+      !Object.keys(latest.global ?? {}).length
+    ) {
+      throw new Forbidden(validationReq.t)
+    }
+    docWithLocales = latest.global
+  }
+  docWithLocales ??= {}
   if (
     collection &&
     !isCreate &&
