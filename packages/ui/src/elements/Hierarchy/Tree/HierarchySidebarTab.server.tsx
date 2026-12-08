@@ -47,7 +47,7 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
   const IconComponent = hierarchyConfig?.admin?.components?.Icon
   const icon = IconComponent ? (
     RenderServerComponent({
-      clientProps: { size: 16 },
+      clientProps: { size: 16, variant: 'small' },
       Component: IconComponent,
       importMap: payload.importMap,
       key: `hierarchy-sidebar-icon-${hierarchyCollectionSlug}`,

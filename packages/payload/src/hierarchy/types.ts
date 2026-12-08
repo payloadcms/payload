@@ -16,7 +16,8 @@ export type HierarchyConfig = {
      */
     components?: {
       /**
-       * Custom icon component for hierarchy items. Receives `size: 16` in the sidebar tree.
+       * Custom icon component for hierarchy items.
+       * The sidebar tree passes `variant: 'small'` and `size: 16`.
        */
       Icon?: PayloadComponent
     }
