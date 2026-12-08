@@ -88,9 +88,9 @@ const config = buildConfig({
     // ...
     livePreview: {
       // highlight-start
-      url: ({ data, frontendPath, req }) =>
-        frontendPath
-          ? `${data.tenant.url}${frontendPath}?locale=${req.locale}`
+      url: ({ data, frontendURL, req }) =>
+        frontendURL
+          ? `${new URL(frontendURL, data.tenant.url).href}?locale=${req.locale}`
           : null,
       collections: ['pages', 'posts'],
     },
@@ -101,14 +101,14 @@ const config = buildConfig({
 
 The following arguments are provided to the `url` function:
 
-| Path                   | Description                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **`data`**             | The data of the Document being edited. This includes changes that have not yet been saved.                                                             |
-| **`frontendPath`**     | The path returned by the [`generateFrontendPath`](../configuration/collections#frontend-path) of the Collection or Global, or `null` if there is none. |
-| **`req`**              | The Payload Request object.                                                                                                                            |
-| **`locale`**           | Deprecated, use `req.locale` instead. Will be removed in v5.                                                                                           |
-| **`collectionConfig`** | Deprecated, use `frontendPath` instead. Will be removed in v5.                                                                                         |
-| **`globalConfig`**     | Deprecated, use `frontendPath` instead. Will be removed in v5.                                                                                         |
+| Path                   | Description                                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`data`**             | The data of the Document being edited. This includes changes that have not yet been saved.                                                          |
+| **`frontendURL`**      | The URL returned by the [`generateFrontendURL`](../configuration/collections#frontend-url) of the Collection or Global, or `null` if there is none. |
+| **`req`**              | The Payload Request object.                                                                                                                         |
+| **`locale`**           | Deprecated, use `req.locale` instead. Will be removed in v5.                                                                                        |
+| **`collectionConfig`** | Deprecated, use `frontendURL` instead. Will be removed in v5.                                                                                       |
+| **`globalConfig`**     | Deprecated, use `frontendURL` instead. Will be removed in v5.                                                                                       |
 
 You can return either an absolute URL or relative URL from this function. If you don't know the URL of your frontend at build-time, you can return a relative URL, and in that case, Payload will automatically construct an absolute URL by injecting the protocol, domain, and port from your browser window. Returning a relative URL is helpful for platforms like Vercel where you may have preview deployment URLs that are unknown at build time.
 

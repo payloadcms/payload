@@ -114,7 +114,7 @@ export const handleLivePreview = async ({
 
   if (typeof livePreviewConfig?.url === 'function' && operation !== 'create') {
     try {
-      const frontendPath = await req.payload.generateFrontendPath({
+      const frontendURL = await req.payload.generateFrontendURL({
         ...(collectionSlug ? { collection: collectionSlug } : { global: globalSlug! }),
         doc: data,
         req,
@@ -122,7 +122,7 @@ export const handleLivePreview = async ({
       const result = await livePreviewConfig.url({
         collectionConfig,
         data,
-        frontendPath,
+        frontendURL,
         globalConfig,
         locale: { code: req.locale, label: '' },
         payload: req.payload,

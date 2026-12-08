@@ -4,11 +4,11 @@ export const ConditionalURL: CollectionConfig = {
   slug: 'conditional-url',
   admin: {
     livePreview: {
-      url: ({ frontendPath }) => frontendPath,
+      url: ({ frontendURL }) => frontendURL,
     },
-    preview: (_doc, { frontendPath }) => frontendPath,
+    preview: (_doc, { frontendURL }) => frontendURL,
   },
-  generateFrontendPath: ({ doc }) => (doc?.enabled ? '/live-preview/static' : null),
+  generateFrontendURL: ({ doc }) => (doc?.enabled ? '/live-preview/static' : null),
   fields: [
     {
       name: 'title',
