@@ -343,7 +343,7 @@ function findBox(
 
   for (let i = 0; i < 1000 && offset < endOffset; i++) {
     const box = readBoxHeader(data, offset)
-    if (!box) {
+    if (!box || box.offset + box.size > endOffset) {
       return null
     }
     if (box.name === name) {
@@ -366,7 +366,7 @@ function findAllBoxes(
 
   for (let i = 0; i < 1000 && offset < endOffset; i++) {
     const box = readBoxHeader(data, offset)
-    if (!box) {
+    if (!box || box.offset + box.size > endOffset) {
       break
     }
     if (box.name === name) {
@@ -596,8 +596,13 @@ function readHEIFRotation(data: Buffer): number | undefined {
       return undefined
     }
 
+    // A full box: a 4-byte version and flags, then a 2-byte (version 0) or 4-byte item ID
+    const itemIDLength = data[pitm.bodyOffset] === 0 ? 2 : 4
+    if (pitm.bodyOffset + 4 + itemIDLength > pitm.offset + pitm.size) {
+      return undefined
+    }
     const primaryItemID =
-      data[pitm.bodyOffset] === 0
+      itemIDLength === 2
         ? data.readUInt16BE(pitm.bodyOffset + 4)
         : data.readUInt32BE(pitm.bodyOffset + 4)
 
@@ -618,7 +623,7 @@ function readHEIFRotation(data: Buffer): number | undefined {
 
 /**
  * The `irot` rotation of an item from one `ipma` box: 0 when the item has no `irot`, and
- * `undefined` when the box does not list the item.
+ * `undefined` when the box does not list the item or a field does not fit inside the box.
  */
 function readItemRotation({
   data,
@@ -631,29 +636,45 @@ function readItemRotation({
   ipma: Box
   itemID: number
 }): number | undefined {
+  const ipmaEnd = ipma.offset + ipma.size
+  // A 4-byte version and flags, then a 4-byte entry count
+  if (ipma.bodyOffset + 8 > ipmaEnd) {
+    return undefined
+  }
+
   const ipmaVersion = data[ipma.bodyOffset]!
   const hasLargeIndexes = (data[ipma.bodyOffset + 3]! & 1) === 1
-  const ipmaEnd = ipma.offset + ipma.size
+  const itemIDLength = ipmaVersion < 1 ? 2 : 4
+  const indexLength = hasLargeIndexes ? 2 : 1
   let offset = ipma.bodyOffset + 4
   const entryCount = data.readUInt32BE(offset)
   offset += 4
 
-  for (let i = 0; i < entryCount && i < 1000 && offset < ipmaEnd; i++) {
-    const entryItemID = ipmaVersion < 1 ? data.readUInt16BE(offset) : data.readUInt32BE(offset)
-    offset += ipmaVersion < 1 ? 2 : 4
+  for (let i = 0; i < entryCount && i < 1000; i++) {
+    // The item ID, then a 1-byte association count
+    if (offset + itemIDLength + 1 > ipmaEnd) {
+      return undefined
+    }
+    const entryItemID = itemIDLength === 2 ? data.readUInt16BE(offset) : data.readUInt32BE(offset)
+    offset += itemIDLength
     const associationCount = data[offset]!
     offset++
+
+    if (offset + associationCount * indexLength > ipmaEnd) {
+      return undefined
+    }
 
     for (let j = 0; j < associationCount; j++) {
       // The top bit marks the property as essential; the other bits are its 1-based index
       const propertyIndex = hasLargeIndexes
         ? data.readUInt16BE(offset) & 0x7fff
         : data[offset]! & 0x7f
-      offset += hasLargeIndexes ? 2 : 1
+      offset += indexLength
 
       if (entryItemID === itemID) {
         const property = getChildBox({ data, index: propertyIndex, parent: ipco })
-        if (property?.name === 'irot') {
+        // `irot` holds one byte: the rotation in its 2 low bits
+        if (property?.name === 'irot' && property.bodyOffset < property.offset + property.size) {
           return data[property.bodyOffset]! & 0x03
         }
       }
@@ -682,7 +703,7 @@ function getChildBox({
 
   for (let i = 1; i <= index && i <= 1000 && offset < parentEnd; i++) {
     const box = readBoxHeader(data, offset)
-    if (!box) {
+    if (!box || box.offset + box.size > parentEnd) {
       return null
     }
     if (i === index) {
