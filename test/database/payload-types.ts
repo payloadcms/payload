@@ -302,6 +302,12 @@ export interface RowIdStorage {
         label?: string | null;
       }[]
     | null;
+  indexedItems?:
+    | {
+        parent_uuid?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -642,6 +648,8 @@ export interface VirtualBlock {
  * via the `definition` "BlockFourth".
  */
 export interface BlockFourth {
+  label?: string | null;
+  colors?: ('red' | 'blue')[] | null;
   nested?: unknown[] | null;
   id?: string | null;
   blockName?: string | null;
@@ -1198,6 +1206,13 @@ export interface SelectHasMany {
   rows?:
     | {
         colors?: ('red' | 'green' | 'blue')[] | null;
+        children?:
+          | {
+              id?: number | null;
+              label?: string | null;
+              colors?: ('red' | 'blue')[] | null;
+            }[]
+          | null;
         id?: string | null;
       }[]
     | null;
@@ -1604,6 +1619,12 @@ export interface RowIdStorageSelect<T extends boolean = true> {
         id?: T;
         label?: T;
       };
+  indexedItems?:
+    | T
+    | {
+        parent_uuid?: T;
+        id?: T;
+      };
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1825,6 +1846,8 @@ export interface PostsSelect<T extends boolean = true> {
                     'block-fourth'?:
                       | T
                       | {
+                          label?: T;
+                          colors?: T;
                           nested?: T | {};
                           id?: T;
                           blockName?: T;
@@ -2252,6 +2275,13 @@ export interface SelectHasManySelect<T extends boolean = true> {
     | T
     | {
         colors?: T;
+        children?:
+          | T
+          | {
+              id?: T;
+              label?: T;
+              colors?: T;
+            };
         id?: T;
       };
   roles?: T;

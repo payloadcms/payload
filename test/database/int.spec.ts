@@ -104,6 +104,17 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
               },
             ],
           },
+          {
+            id: '000000000000000000000003',
+            blockType: 'content',
+            items: [
+              {
+                id: '000000000000000000000002',
+                settings: { label: 'Second block' },
+                translations: { en: { label: 'Second' }, es: { label: 'Segundo' } },
+              },
+            ],
+          },
         ],
       }
 
@@ -1094,7 +1105,6 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     payload,
   }) => {
     const collection = 'select-has-many'
-    // With integer storage keys, the second document and the first document's second row share a key.
     const pageA = await payload.create({
       collection,
       data: { rows: [{ colors: ['red'] }, { colors: ['green'] }] },
@@ -1124,7 +1134,7 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       overrideAccess: true,
     })
 
-    expect(saved.rows).toEqual([{ id: pageBRowID, colors: ['blue'] }])
+    expect(saved.rows).toMatchObject([{ id: pageBRowID, colors: ['blue'] }])
     expect((await readPageA()).rows).toEqual(before.rows)
   })
 
@@ -6166,6 +6176,164 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     })) as unknown as Post
 
     expect(res2.number).toBe(8)
+  })
+
+  test.describe('public row IDs', () => {
+    test.options(
+      'saves children with the same public ID under different array rows',
+      { db: 'drizzle' },
+      async ({ onTestFinished, payload }) => {
+        const collection = 'select-has-many'
+        const childID = 7
+        const firstRow = {
+          id: '000000000000000000000002',
+          children: [{ id: childID, colors: ['red'], label: { en: 'Red', es: 'Rojo' } }],
+        }
+        const secondRow = {
+          id: '000000000000000000000003',
+          children: [{ id: childID, colors: ['blue'], label: { en: 'Blue', es: 'Azul' } }],
+        }
+        const { id } = await payload.db.create({ collection, data: { rows: [firstRow] } })
+        onTestFinished(async () => {
+          await payload.delete({ id, collection, overrideAccess: true })
+        })
+        await payload.db.updateOne({
+          id,
+          collection,
+          data: { rows: { $push: secondRow } },
+        })
+
+        const readRows = async () =>
+          (await payload.findByID({ id, collection, locale: 'all', overrideAccess: true })).rows
+        expect(await readRows()).toMatchObject([firstRow, secondRow])
+        const english = await payload.findByID({
+          id,
+          collection,
+          locale: 'en',
+          overrideAccess: true,
+        })
+        await payload.update({
+          id,
+          collection,
+          data: { rows: [...english.rows!].reverse() },
+          overrideAccess: true,
+        })
+        expect(await readRows()).toMatchObject([secondRow, firstRow])
+
+        await expect(
+          payload.db.updateOne({
+            id,
+            collection,
+            data: {
+              rows: [{ ...firstRow, children: [...firstRow.children, ...secondRow.children] }],
+            },
+          }),
+        ).rejects.toThrow()
+        expect(await readRows()).toMatchObject([secondRow, firstRow])
+
+        const cleared = { ...firstRow, children: [{ ...firstRow.children[0], colors: [] }] }
+        await payload.db.updateOne({ id, collection, data: { rows: [secondRow, cleared] } })
+        expect(await readRows()).toMatchObject([secondRow, cleared])
+      },
+    )
+
+    test.options(
+      'preserves nested selections when SQL normalizes a supplied numeric or UUID key',
+      { db: 'drizzle' },
+      async ({ onTestFinished, payload }) => {
+        const collection = 'select-has-many'
+        const { id } = await payload.db.create({ collection, data: {} })
+        onTestFinished(async () => {
+          await payload.delete({ id, collection, overrideAccess: true })
+        })
+        const documentID =
+          typeof id === 'number'
+            ? String(id).padStart(6, '0')
+            : payload.db.name === 'postgres'
+              ? id.toUpperCase()
+              : id
+        await payload.db.updateOne({
+          id: documentID,
+          collection,
+          data: {
+            rows: [
+              { id: '01', children: [{ id: '07', colors: ['red'] }] },
+              { id: '1', children: [{ id: 7, colors: ['blue'] }] },
+            ],
+          },
+        })
+        const saved = await payload.findByID({ id, collection, overrideAccess: true })
+        expect(saved.rows).toMatchObject([
+          { id: '01', children: [{ id: 7, colors: ['red'] }] },
+          { id: '1', children: [{ id: 7, colors: ['blue'] }] },
+        ])
+      },
+    )
+
+    test.options(
+      'saves rows with the same public ID in different locales',
+      { db: 'drizzle' },
+      async ({ onTestFinished, payload }) => {
+        const collection = postsSlug
+        const { id } = await payload.create({
+          collection,
+          data: { title: 'Localized array row IDs' },
+          overrideAccess: true,
+        })
+        onTestFinished(async () => {
+          await payload.delete({ id, collection, overrideAccess: true })
+        })
+        const rowID = '000000000000000000000001'
+        const rows = {
+          en: [{ id: rowID, text: 'English' }],
+          es: [{ id: rowID, text: 'Spanish' }],
+        }
+        await payload.db.updateOne({ id, collection, data: { arrayWithIDsLocalized: rows } })
+        const saved = await payload.findByID({
+          id,
+          collection,
+          locale: 'all',
+          overrideAccess: true,
+        })
+        expect(saved.arrayWithIDsLocalized).toMatchObject(rows)
+      },
+    )
+
+    test.options(
+      'keeps selections and translations on blocks with the same public ID under different parents',
+      { db: 'drizzle' },
+      async ({ onTestFinished, payload }) => {
+        const collection = postsSlug
+        const child = { id: '000000000000000000000001', blockType: 'block-fourth' }
+        const first = {
+          id: '000000000000000000000002',
+          blockType: 'block-third',
+          nested: [{ ...child, colors: ['red'], label: { en: 'Red' } }],
+        }
+        const second = {
+          id: '000000000000000000000003',
+          blockType: 'block-third',
+          nested: [{ ...child, colors: ['blue'], label: { es: 'Azul' } }],
+        }
+        const { id } = await payload.db.create({
+          collection,
+          data: { blocks: [first, second], title: 'Nested block row IDs' },
+        })
+        onTestFinished(async () => {
+          await payload.delete({ id, collection, overrideAccess: true })
+        })
+        const read = () => payload.findByID({ id, collection, locale: 'all', overrideAccess: true })
+        expect((await read()).blocks).toMatchObject([first, second])
+        await expect(
+          payload.db.updateOne({
+            id,
+            collection,
+            data: { blocks: [{ ...first, nested: [...first.nested, ...second.nested] }] },
+          }),
+        ).rejects.toThrow()
+        expect((await read()).blocks).toMatchObject([first, second])
+      },
+    )
   })
 
   test.describe('array $push', () => {
