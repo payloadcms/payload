@@ -60,7 +60,7 @@ test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () 
         const slugify = (text: string) => text.toUpperCase()
         const hierarchy: Exclude<CollectionConfig['hierarchy'], boolean | undefined> = {
           admin: {
-            components: { Icon: '/CustomIcon.js#Icon', SmallIcon: '/CustomIcon.js#SmallIcon' },
+            components: { Icon: '/CustomIcon.js#Icon' },
             injectSidebarTab: false,
             treeLimit: 7,
             useHeaderButton: false,
@@ -92,7 +92,7 @@ test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () 
         expect(collection.admin.group).toBe('Content')
         expect(collection.hierarchy).toMatchObject({
           admin: {
-            components: { Icon: '/CustomIcon.js#Icon', SmallIcon: '/CustomIcon.js#SmallIcon' },
+            components: { Icon: '/CustomIcon.js#Icon' },
             injectSidebarTab: false,
             treeLimit: 7,
             useHeaderButton: false,
