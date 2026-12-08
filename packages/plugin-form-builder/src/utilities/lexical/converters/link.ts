@@ -6,7 +6,21 @@ import type { HTMLConverter } from '../types.js'
 import { replaceDoubleCurlys } from '../../replaceDoubleCurlys.js'
 import { convertLexicalNodesToHTML } from '../serializeLexical.js'
 
-export const createLinkHTMLConverter = ({ serverURL }: { serverURL: string }): HTMLConverter => ({
+const getInternalHref = ({
+  baseURL,
+  frontendURL,
+}: {
+  baseURL: string
+  frontendURL: unknown
+}): string => {
+  if (typeof frontendURL !== 'string') {
+    return ''
+  }
+
+  return baseURL ? new URL(frontendURL, baseURL).href : frontendURL
+}
+
+export const createLinkHTMLConverter = ({ baseURL }: { baseURL: string }): HTMLConverter => ({
   async converter({ converters, node, parent, submissionData }) {
     const childrenText = await convertLexicalNodesToHTML({
       converters,
@@ -18,14 +32,10 @@ export const createLinkHTMLConverter = ({ serverURL }: { serverURL: string }): H
       submissionData,
     })
 
-    const frontendPath = node.fields.doc?.frontendPath
-
     let href: string =
       node.fields.linkType === 'custom'
         ? (node.fields.url ?? '')
-        : typeof frontendPath === 'string'
-          ? `${serverURL}${frontendPath}`
-          : ''
+        : getInternalHref({ baseURL, frontendURL: node.fields.doc?.frontendURL })
 
     if (submissionData) {
       href = replaceDoubleCurlys(href, submissionData)
@@ -38,4 +48,4 @@ export const createLinkHTMLConverter = ({ serverURL }: { serverURL: string }): H
   nodeTypes: ['autolink', 'link'],
 })
 
-export const LinkHTMLConverter: HTMLConverter = createLinkHTMLConverter({ serverURL: '' })
+export const LinkHTMLConverter: HTMLConverter = createLinkHTMLConverter({ baseURL: '' })

@@ -499,11 +499,22 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
 
           expect(
             await serializeLexical(
-              internalLink({ frontendPath: '/posts/hello', relationTo: 'posts', value: { id: 1 } }),
+              internalLink({ frontendURL: '/posts/hello', relationTo: 'posts', value: { id: 1 } }),
               [],
               'https://example.com',
             ),
           ).toBe('<a href="https://example.com/posts/hello">Read more</a>')
+          expect(
+            await serializeLexical(
+              internalLink({
+                frontendURL: 'https://my-website.com/posts/hello',
+                relationTo: 'posts',
+                value: { id: 1 },
+              }),
+              [],
+              'https://example.com',
+            ),
+          ).toBe('<a href="https://my-website.com/posts/hello">Read more</a>')
           expect(
             await serializeLexical(internalLink({ relationTo: 'posts', value: { id: 1 } }), []),
           ).toBe('<a href="">Read more</a>')
@@ -572,8 +583,8 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
 
             expect(sendEmail).toHaveBeenCalledWith(
               expect.objectContaining({
-                html: expect.stringContaining(
-                  `<a href="${payload.config.serverURL}/email-link-target">Read more</a>`,
+                html: expect.stringMatching(
+                  /<a href="https?:\/\/[^"/]+\/email-link-target">Read more<\/a>/,
                 ),
               }),
             )
