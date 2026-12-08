@@ -6204,6 +6204,42 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       },
     )
 
+    test.options(
+      'MongoDB can save an array after appending a row with an existing ID',
+      { db: 'mongo' },
+      async ({ onTestFinished, payload }) => {
+        const collection = postsSlug
+        const post = await payload.create({
+          collection,
+          data: { title: 'Array update', arrayWithIDs: [{ text: 'Original' }] },
+          overrideAccess: true,
+        })
+        onTestFinished(async () => {
+          await payload.delete({ collection, id: post.id, overrideAccess: true })
+        })
+        const rowID = post.arrayWithIDs![0]!.id
+        await payload.db.updateOne({
+          collection,
+          id: post.id,
+          data: { arrayWithIDs: { $push: { id: rowID, text: 'Appended' } } },
+        })
+        const read = () => payload.findByID({ collection, id: post.id, overrideAccess: true })
+        const reloaded = await read()
+        expect(reloaded.arrayWithIDs).toMatchObject([
+          { id: rowID, text: 'Original' },
+          { id: rowID, text: 'Appended' },
+        ])
+
+        await payload.update({
+          collection,
+          id: post.id,
+          data: { arrayWithIDs: reloaded.arrayWithIDs },
+          overrideAccess: true,
+        })
+        expect((await read()).arrayWithIDs).toEqual(reloaded.arrayWithIDs)
+      },
+    )
+
     test('should allow atomic array updates and $inc', async ({ payload }) => {
       const post = await payload.create({
         collection: 'posts',
