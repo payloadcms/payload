@@ -3,8 +3,9 @@ import {
   type LivePreviewMessageEvent,
   mergeData as mergeDataImport,
 } from '@payloadcms/live-preview'
+import { handleLivePreview, handlePreview } from '@payloadcms/ui/rsc'
 import path from 'path'
-import { getFileByPath } from 'payload'
+import { createPayloadRequest, getFileByPath } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
@@ -971,5 +972,31 @@ test.suite('Collections - Live Preview', suiteOptions, () => {
 
     // Check that the block has been removed
     expect(merge3.layout).toHaveLength(0)
+  })
+
+  test('should still call the preview functions when generateFrontendURL throws', async ({
+    payload,
+  }) => {
+    const pagesCollection = payload.collections[pagesSlug].config
+    const { generateFrontendURL } = pagesCollection
+    pagesCollection.generateFrontendURL = () => {
+      throw new Error('Frontend URL error')
+    }
+
+    try {
+      const req = await createPayloadRequest({ payload })
+      const args = {
+        collectionSlug: pagesSlug,
+        config: payload.config,
+        data: { slug: 'hello' },
+        operation: 'update' as const,
+        req,
+      }
+
+      expect((await handlePreview(args)).previewURL).toBe('/live-preview/hello')
+      expect((await handleLivePreview(args)).livePreviewURL).toContain('/live-preview')
+    } finally {
+      pagesCollection.generateFrontendURL = generateFrontendURL
+    }
   })
 })

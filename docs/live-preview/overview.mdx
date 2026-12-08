@@ -88,10 +88,19 @@ const config = buildConfig({
     // ...
     livePreview: {
       // highlight-start
-      url: ({ data, frontendURL, req }) =>
-        frontendURL
-          ? `${new URL(frontendURL, data.tenant.url).href}?locale=${req.locale}`
-          : null,
+      url: ({ data, frontendURL, req }) => {
+        if (!frontendURL) {
+          return null
+        }
+
+        const url = new URL(frontendURL, data.tenant.url)
+
+        if (req.locale) {
+          url.searchParams.set('locale', req.locale)
+        }
+
+        return url.href
+      },
       collections: ['pages', 'posts'],
     },
     // highlight-end
