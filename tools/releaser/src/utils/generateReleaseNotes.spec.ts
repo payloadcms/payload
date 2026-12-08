@@ -437,6 +437,65 @@ describe('generateReleaseNotes', () => {
     expect(releaseUrl).toContain('prerelease=1')
   })
 
+  it.each([
+    'Written with AI',
+    'Written with AI.',
+    '🤖 Written with AI',
+    '_Written with AI_',
+    '> Drafted with AI',
+    'Written by AI',
+    '> Written by AI (Claude Code). The measurements were also run by AI.',
+    '🤖 Generated with [Claude Code](https://claude.com/claude-code)',
+  ])('should drop a trailing "%s" line from breaking change notes', async (attribution) => {
+    vi.mocked(getLatestCommits).mockResolvedValueOnce([
+      {
+        ...featureCommit,
+        body: [
+          'Some context.',
+          '',
+          '## Breaking Changes',
+          '',
+          'Rename the `foo` option to `bar`.',
+          '',
+          attribution,
+          '',
+          '---------',
+          '',
+          'Co-authored-by: Dev <dev@example.com>',
+        ].join('\n'),
+        isBreaking: true,
+      },
+    ])
+    stubGitHub({})
+
+    const { releaseNotes } = await generateReleaseNotes({
+      fromVersion: 'v4.0.0-beta.1',
+      toVersion: 'v4.0.0-beta.2',
+    })
+
+    expect(releaseNotes).toContain('Rename the `foo` option to `bar`.')
+    expect(releaseNotes).not.toContain(attribution)
+  })
+
+  it('should drop an AI attribution line from first-paragraph breaking change notes', async () => {
+    vi.mocked(getLatestCommits).mockResolvedValueOnce([
+      {
+        ...featureCommit,
+        body: 'Rename the `foo` option to `bar`.\nWritten with AI',
+        isBreaking: true,
+      },
+    ])
+    stubGitHub({})
+
+    const { releaseNotes } = await generateReleaseNotes({
+      fromVersion: 'v4.0.0-beta.1',
+      toVersion: 'v4.0.0-beta.2',
+    })
+
+    expect(releaseNotes).toContain('Rename the `foo` option to `bar`.')
+    expect(releaseNotes).not.toContain('Written with AI')
+  })
+
   it('should drop release bump commits from a HEAD range', async () => {
     vi.mocked(getLatestCommits).mockResolvedValueOnce([releaseBumpCommit, featureCommit])
     stubGitHub({ authorsByHash: { '1234567': [actor({ login: 'dev', name: 'Dev' })] } })

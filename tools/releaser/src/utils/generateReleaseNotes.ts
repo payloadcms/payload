@@ -373,6 +373,9 @@ const SECTION_END_PATTERN = /^(?:#{1,2}\s|-{3,}\s*$)/
 const CODE_FENCE_PATTERN = /^\s*(?:```|~~~)/
 /** changelogen runs `git log --name-status`, which appends `M\tpath` lines to each body */
 const NAME_STATUS_PATTERN = /^[ACDMRTUXB]\d*\t/
+/** PR bodies end with a line such as `Written with AI`, `🤖 Written with AI` or `> Drafted with AI.` */
+const AI_ATTRIBUTION_PATTERN =
+  /^[\s>*_]*(?:🤖\s*)?(?:drafted|generated|redacted|written)\s+(?:by|with)\s+(?:ai(?![a-z])|\[?claude)/iu
 
 /**
  * Returns the text under the body's `## Breaking Changes` heading, up to the next
@@ -387,7 +390,7 @@ function getBreakingChangeNotes(commit: GitCommit): string {
     console.log(
       `WARNING: Breaking commit ${commit.shortHash} has no '## Breaking Changes' section, using first paragraph`,
     )
-    const firstParagraph = commit.body.split('\n\n')[0]?.trim() ?? ''
+    const firstParagraph = dropTrailingAiAttribution(commit.body.split('\n\n')[0] ?? '')
     // Remove random trailing quotes that sometimes appear
     return firstParagraph.endsWith('"') ? firstParagraph.slice(0, -1) : firstParagraph
   }
@@ -407,7 +410,21 @@ function getBreakingChangeNotes(commit: GitCommit): string {
     sectionLines.push(line)
   }
 
-  return sectionLines.join('\n').trim()
+  return dropTrailingAiAttribution(sectionLines.join('\n'))
+}
+
+/** Trims the text and removes AI attribution lines at its end */
+function dropTrailingAiAttribution(text: string): string {
+  const lines = text.split('\n')
+  let end = lines.length
+  while (end > 0 && isBlankOrAiAttribution(lines[end - 1] ?? '')) {
+    end--
+  }
+  return lines.slice(0, end).join('\n').trim()
+}
+
+function isBlankOrAiAttribution(line: string): boolean {
+  return !line.trim() || AI_ATTRIBUTION_PATTERN.test(line)
 }
 
 // module import workaround for ejs
