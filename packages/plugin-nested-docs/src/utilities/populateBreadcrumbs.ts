@@ -60,10 +60,10 @@ export const populateBreadcrumbs = async ({
     }),
   )
 
-  if (!generateURL && collection.generateFrontendPath) {
+  if (!generateURL && collection.generateFrontendURL) {
     await Promise.all(
       breadcrumbs.map(async (breadcrumb, i) => {
-        const frontendPath = await req.payload.generateFrontendPath({
+        const frontendURL = await req.payload.generateFrontendURL({
           collection: collection.slug,
           doc: {
             ...allParentDocuments[i],
@@ -72,7 +72,7 @@ export const populateBreadcrumbs = async ({
           req,
         })
 
-        breadcrumb.url = frontendPath ?? undefined
+        breadcrumb.url = frontendURL ?? undefined
       }),
     )
   }
