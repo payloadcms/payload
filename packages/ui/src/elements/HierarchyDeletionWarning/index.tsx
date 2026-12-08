@@ -108,24 +108,23 @@ export function HierarchyDeletionWarning({
           throw new Error('Could not load hierarchy deletion preview')
         }
         const result = (await response.json()) as { items: PreviewItem[] }
-        let icons: Record<string, React.ReactNode> = {}
+        if (!controller.signal.aborted) {
+          setPreview({ icons: {}, items: result.items, request: previewRequest, status: 'ready' })
+        }
         try {
           const iconResult = (await serverFunction({
             name: 'render-hierarchy-deletion-icons',
             args: { collectionSlugs: getCollectionSlugs(result.items) },
           })) as { icons: Record<string, React.ReactNode> }
-          icons = iconResult.icons
+          if (!controller.signal.aborted) {
+            setPreview((current) =>
+              current.request === previewRequest
+                ? { ...current, icons: iconResult.icons }
+                : current,
+            )
+          }
         } catch {
           // Keep the impact list available if a configured icon cannot render.
-          icons = {}
-        }
-        if (!controller.signal.aborted) {
-          setPreview({
-            icons,
-            items: result.items,
-            request: previewRequest,
-            status: 'ready',
-          })
         }
       } catch {
         if (!controller.signal.aborted) {

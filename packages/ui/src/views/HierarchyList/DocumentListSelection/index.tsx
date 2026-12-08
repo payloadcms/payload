@@ -10,6 +10,7 @@ import { DeleteMany } from '../../../elements/DeleteMany/index.js'
 import { useDocumentDrawer } from '../../../elements/DocumentDrawer/index.js'
 import { EditMany } from '../../../elements/EditMany/index.js'
 import { MoveMany } from '../../../elements/Hierarchy/MoveMany/index.js'
+import { HierarchyDeletionWarning } from '../../../elements/HierarchyDeletionWarning/index.js'
 import { ListSelection_v4, ListSelectionButton } from '../../../elements/ListSelection/index.js'
 import { PublishMany } from '../../../elements/PublishMany/index.js'
 import { UnpublishMany } from '../../../elements/UnpublishMany/index.js'
@@ -23,6 +24,7 @@ import {
   getEffectiveHierarchyCollections,
   getHierarchyCollectionRestrictions,
 } from '../../../utilities/hierarchyCollectionRestrictions.js'
+import { shouldPermanentlyDelete } from '../../../utilities/shouldPermanentlyDelete.js'
 
 export type DocumentListSelectionProps = {
   disableBulkDelete?: boolean
@@ -72,12 +74,55 @@ function DeleteSelectedDocuments({
     return null
   }
 
+  const selectedHierarchyCollections = config.collections.filter(
+    (collection) => collection.hierarchy && selections[collection.slug],
+  )
+
   return (
     <DeleteMany
       afterDelete={afterDelete}
+      confirmationClassName={
+        selectedHierarchyCollections.length > 0 ? 'hierarchy-deletion-dialog' : undefined
+      }
       hasDeletePermission={canDelete}
       hasTrashPermission={canDelete}
       modalPrefix="hierarchy-list"
+      renderConfirmationContent={
+        selectedHierarchyCollections.length > 0
+          ? ({ deletePermanently, isOpen }) => {
+              const collectionsToDelete = selectedHierarchyCollections.filter((collection) =>
+                shouldPermanentlyDelete({
+                  deletePermanently,
+                  hasDeletePermission: canDelete,
+                  hasTrashPermission: Boolean(collection.trash) && canDelete,
+                  isTrashView: viewType === 'trash',
+                }),
+              )
+              const collectionsToTrash = selectedHierarchyCollections.filter(
+                (collection) => !collectionsToDelete.includes(collection),
+              )
+
+              return (
+                <>
+                  <HierarchyDeletionWarning
+                    collections={collectionsToTrash}
+                    isOpen={isOpen}
+                    permanentlyDelete={false}
+                    selections={selections}
+                    viewType={viewType === 'trash' ? 'trash' : undefined}
+                  />
+                  <HierarchyDeletionWarning
+                    collections={collectionsToDelete}
+                    isOpen={isOpen}
+                    permanentlyDelete
+                    selections={selections}
+                    viewType={viewType === 'trash' ? 'trash' : undefined}
+                  />
+                </>
+              )
+            }
+          : undefined
+      }
       selections={selections}
       trash={collectionSlugs.every((slug) =>
         Boolean(config.collections.find((collection) => collection.slug === slug)?.trash),

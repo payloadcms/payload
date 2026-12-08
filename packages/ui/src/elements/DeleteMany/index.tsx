@@ -15,7 +15,6 @@ import { useTranslation } from '../../providers/Translation/index.js'
 import { requests } from '../../utilities/api.js'
 import { shouldPermanentlyDelete } from '../../utilities/shouldPermanentlyDelete.js'
 import { ConfirmationModal } from '../ConfirmationModal/index.js'
-import { HierarchyDeletionWarning } from '../HierarchyDeletionWarning/index.js'
 import { ListSelectionButton } from '../ListSelection/index.js'
 import { Translation } from '../Translation/index.js'
 
@@ -32,6 +31,7 @@ export type DeleteManyProps = {
    * A callback function to be called after the delete request is completed.
    */
   afterDelete?: (result: AfterDeleteResult) => void
+  confirmationClassName?: string
   /**
    * Whether the user has permission to permanently delete documents.
    * When false, the "delete permanently" checkbox will be hidden.
@@ -46,6 +46,10 @@ export type DeleteManyProps = {
    * When multiple DeleteMany components are rendered on the page, this will differentiate them.
    */
   modalPrefix?: string
+  renderConfirmationContent?: (args: {
+    deletePermanently: boolean
+    isOpen: boolean
+  }) => React.ReactNode
   /**
    * Optionally pass a search string to filter the documents to be deleted.
    *
@@ -85,9 +89,11 @@ export type DeleteManyProps = {
  */
 export function DeleteMany({
   afterDelete,
+  confirmationClassName,
   hasDeletePermission = false,
   hasTrashPermission = false,
   modalPrefix,
+  renderConfirmationContent,
   search,
   selections,
   trash,
@@ -111,8 +117,6 @@ export function DeleteMany({
   const [deletePermanently, setDeletePermanently] = React.useState(false)
   const confirmManyDeleteDrawerSlug = `${modalPrefix ? `${modalPrefix}-` : ''}confirm-delete-many-docs`
   const descriptionID = `${confirmManyDeleteDrawerSlug}-description`
-  const trashWarningID = `${confirmManyDeleteDrawerSlug}-trash-warning`
-  const deleteWarningID = `${confirmManyDeleteDrawerSlug}-delete-warning`
 
   const handleDelete = React.useCallback(async () => {
     const deletingOneCollection = Object.keys(selections).length === 1
@@ -311,20 +315,6 @@ export function DeleteMany({
     },
   )
 
-  const selectedHierarchyCollections = collections.filter(
-    (collection) => collection.hierarchy && selections[collection.slug],
-  )
-  const permanentlyDeletedHierarchyCollections = selectedHierarchyCollections.filter((collection) =>
-    shouldPermanentlyDelete({
-      deletePermanently,
-      hasDeletePermission,
-      hasTrashPermission: Boolean(collection.trash) && hasTrashPermission,
-      isTrashView: viewType === 'trash',
-    }),
-  )
-  const trashedHierarchyCollections = selectedHierarchyCollections.filter(
-    (collection) => !permanentlyDeletedHierarchyCollections.includes(collection),
-  )
   const permanentlyDeleteSelection = shouldPermanentlyDelete({
     deletePermanently,
     hasDeletePermission,
@@ -367,26 +357,10 @@ export function DeleteMany({
                 t('general:aboutToDeleteCount', { count: labelCount, label: labelString })
               )}
             </p>
-            <HierarchyDeletionWarning
-              collections={trashedHierarchyCollections}
-              id={trashWarningID}
-              isOpen={isModalOpen(confirmManyDeleteDrawerSlug)}
-              permanentlyDelete={false}
-              search={search}
-              selections={selections}
-              viewType={viewType === 'trash' ? 'trash' : undefined}
-              where={where}
-            />
-            <HierarchyDeletionWarning
-              collections={permanentlyDeletedHierarchyCollections}
-              id={deleteWarningID}
-              isOpen={isModalOpen(confirmManyDeleteDrawerSlug)}
-              permanentlyDelete
-              search={search}
-              selections={selections}
-              viewType={viewType === 'trash' ? 'trash' : undefined}
-              where={where}
-            />
+            {renderConfirmationContent?.({
+              deletePermanently,
+              isOpen: isModalOpen(confirmManyDeleteDrawerSlug),
+            })}
             {trash && hasTrashPermission && hasDeletePermission && viewType !== 'trash' && (
               <CheckboxInput
                 checked={deletePermanently}
@@ -398,7 +372,7 @@ export function DeleteMany({
             )}
           </React.Fragment>
         }
-        className={selectedHierarchyCollections.length ? 'hierarchy-deletion-dialog' : undefined}
+        className={confirmationClassName}
         confirmingLabel={t('general:deleting')}
         heading={t('general:confirmDeletion')}
         modalSlug={confirmManyDeleteDrawerSlug}
