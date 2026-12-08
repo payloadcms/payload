@@ -6,12 +6,17 @@ import type { PayloadRequest } from '../types/index.js'
 import { APIError } from '../errors/index.js'
 import { createPayloadRequest } from './createPayloadRequest.js'
 
-export type GenerateFrontendPathOptions<
+export type GenerateFrontendURLOptions<
   TSlug extends CollectionSlug = CollectionSlug,
   TGlobalSlug extends GlobalSlug = GlobalSlug,
 > = {
   /**
-   * The `PayloadRequest` object. Pass it from hooks or endpoints so that `generateFrontendPath`
+   * Resolve paths into full URLs, against `serverURL` or, when it isn't set, the origin of `req`.
+   * Full URLs returned by `generateFrontendURL` keep their own origin.
+   */
+  absolute?: boolean
+  /**
+   * The `PayloadRequest` object. Pass it from hooks or endpoints so that `generateFrontendURL`
    * receives the current locale, user and transaction.
    */
   req?: Partial<PayloadRequest>
@@ -28,14 +33,34 @@ export type GenerateFrontendPathOptions<
     }
 )
 
-export async function generateFrontendPathLocal<
+export async function generateFrontendURLLocal<
   TSlug extends CollectionSlug,
   TGlobalSlug extends GlobalSlug,
 >(
   payload: Payload,
-  options: GenerateFrontendPathOptions<TSlug, TGlobalSlug>,
+  options: GenerateFrontendURLOptions<TSlug, TGlobalSlug>,
 ): Promise<null | string> {
-  const { collection: collectionSlug, doc, global: globalSlug } = options
+  const { absolute, collection: collectionSlug, doc, global: globalSlug } = options
+
+  const resolve = async (
+    generate: (
+      req: PayloadRequest,
+    ) => null | Promise<null | string | undefined> | string | undefined,
+  ): Promise<null | string> => {
+    const req = await createPayloadRequest({
+      fallbackLocale: options.req?.fallbackLocale,
+      payload,
+      req: options.req,
+    })
+
+    const url = await generate(req)
+
+    if (!url) {
+      return null
+    }
+
+    return absolute ? new URL(url, payload.config.serverURL || req.origin).href : url
+  }
 
   if (collectionSlug) {
     const collection = payload.collections[collectionSlug]?.config
@@ -44,22 +69,18 @@ export async function generateFrontendPathLocal<
       throw new APIError(`The collection with slug ${String(collectionSlug)} can't be found.`)
     }
 
-    if (!collection.generateFrontendPath) {
+    const { generateFrontendURL } = collection
+
+    if (!generateFrontendURL) {
       return null
     }
 
-    const req = await createPayloadRequest({
-      fallbackLocale: options.req?.fallbackLocale,
-      payload,
-      req: options.req,
-    })
-
-    return (
-      (await collection.generateFrontendPath({
+    return resolve((req) =>
+      generateFrontendURL({
         collection,
         doc: doc as Partial<DataFromCollectionSlug<CollectionSlug>>,
         req,
-      })) ?? null
+      }),
     )
   }
 
@@ -69,21 +90,17 @@ export async function generateFrontendPathLocal<
     throw new APIError(`The global with slug ${String(globalSlug)} can't be found.`)
   }
 
-  if (!global.generateFrontendPath) {
+  const { generateFrontendURL } = global
+
+  if (!generateFrontendURL) {
     return null
   }
 
-  const req = await createPayloadRequest({
-    fallbackLocale: options.req?.fallbackLocale,
-    payload,
-    req: options.req,
-  })
-
-  return (
-    (await global.generateFrontendPath({
+  return resolve((req) =>
+    generateFrontendURL({
       doc: doc as Partial<DataFromGlobalSlug<GlobalSlug>>,
       global,
       req,
-    })) ?? null
+    }),
   )
 }

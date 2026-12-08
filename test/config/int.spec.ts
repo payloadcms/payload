@@ -131,12 +131,25 @@ test.suite('Config', { config: './config.ts' }, () => {
       expect(collection?.labels).toEqual({ plural: 'Pages', singular: 'Page' })
     })
 
-    test('should generate the frontend path of a document', async ({ payload }) => {
+    test('should generate the frontend URL of a document', async ({ payload }) => {
       expect(
-        await payload.generateFrontendPath({ collection: 'pages', doc: { title: 'hello' } }),
+        await payload.generateFrontendURL({ collection: 'pages', doc: { title: 'hello' } }),
       ).toBe('/pages/hello')
-      expect(await payload.generateFrontendPath({ collection: 'pages', doc: {} })).toBeNull()
-      expect(await payload.generateFrontendPath({ collection: 'users', doc: {} })).toBeNull()
+      expect(await payload.generateFrontendURL({ collection: 'pages', doc: {} })).toBeNull()
+      expect(await payload.generateFrontendURL({ collection: 'users', doc: {} })).toBeNull()
+    })
+
+    test('should resolve frontend paths against the request origin when absolute', async ({
+      payload,
+    }) => {
+      expect(
+        await payload.generateFrontendURL({
+          absolute: true,
+          collection: 'pages',
+          doc: { title: 'hello' },
+          req: { url: 'https://cms.example.com/api/pages' },
+        }),
+      ).toBe('https://cms.example.com/pages/hello')
     })
   })
 
@@ -162,8 +175,18 @@ test.suite('Config', { config: './config.ts' }, () => {
       })
     })
 
-    test('should generate the frontend path of a global', async ({ payload }) => {
-      expect(await payload.generateFrontendPath({ global: 'my-global', doc: {} })).toBe('/')
+    test('should keep the origin of full frontend URLs when absolute', async ({ payload }) => {
+      expect(await payload.generateFrontendURL({ global: 'my-global', doc: {} })).toBe(
+        'https://my-website.com/',
+      )
+      expect(
+        await payload.generateFrontendURL({
+          absolute: true,
+          doc: {},
+          global: 'my-global',
+          req: { url: 'https://cms.example.com/api/globals/my-global' },
+        }),
+      ).toBe('https://my-website.com/')
     })
   })
 

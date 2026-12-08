@@ -38,7 +38,7 @@ export type DataFromGlobalSlug<TSlug extends GlobalSlug> = TypedGlobal[TSlug]
 
 export type SelectFromGlobalSlug<TSlug extends GlobalSlug> = TypedGlobalSelect[TSlug]
 
-export type GenerateGlobalFrontendPath<TSlug extends GlobalSlug = any> = (args: {
+export type GenerateGlobalFrontendURL<TSlug extends GlobalSlug = any> = (args: {
   /** Partial because previews pass the unsaved form state. */
   doc: IsAny<TSlug> extends true ? any : Partial<DataFromGlobalSlug<TSlug>>
   global: SanitizedGlobalConfig
@@ -257,13 +257,17 @@ export type GlobalConfig<TSlug extends GlobalSlug = any> = {
   endpoints?: false | Omit<Endpoint, 'root'>[]
   fields: Field[]
   /**
-   * Returns the frontend path of the global, such as `/` for a home page global. Payload uses it for
-   * previews and plugins, and you can call it yourself with `payload.generateFrontendPath`.
+   * Returns the frontend URL of the global. Payload uses it for previews and plugins, and you can call
+   * it yourself with `payload.generateFrontendURL`.
+   *
+   * Return a path such as `/` for a home page global when the frontend shares a domain with Payload,
+   * or a full URL such as `https://my-website.com/` when it doesn't. Where Payload needs a full URL,
+   * it resolves paths against `serverURL`, or the origin of the request when `serverURL` isn't set.
    *
    * Return `null` or `undefined` when the global has no frontend page.
-   * @see https://payloadcms.com/docs/configuration/globals#frontend-path
+   * @see https://payloadcms.com/docs/configuration/globals#frontend-url
    */
-  generateFrontendPath?: GenerateGlobalFrontendPath<TSlug>
+  generateFrontendURL?: GenerateGlobalFrontendURL<TSlug>
   graphQL?:
     | {
         disableMutations?: true

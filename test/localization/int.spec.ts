@@ -6347,11 +6347,11 @@ test.suite('Localization', { config: './config.ts', resetBetweenTests: false }, 
     })
   })
 
-  test.describe('generateFrontendPath', () => {
+  test.describe('generateFrontendURL', () => {
     test('should keep the fallbackLocale of the request', async ({ payload }) => {
       const req = await createPayloadRequest({ fallbackLocale: false, payload })
 
-      await payload.generateFrontendPath({
+      await payload.generateFrontendURL({
         collection: localizedPostsSlug,
         doc: { title: 'hello' },
         req,

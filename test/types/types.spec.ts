@@ -29,7 +29,7 @@ import type {
   FieldOperation,
   FieldPermissions,
   FieldServerProps,
-  GenerateCollectionFrontendPath,
+  GenerateCollectionFrontendURL,
   GeneratedTypes,
   GlobalAfterChangeHook,
   GlobalBeforeChangeHook,
@@ -969,28 +969,28 @@ describe('Types testing', () => {
     })
   })
 
-  describe('generateFrontendPath', () => {
+  describe('generateFrontendURL', () => {
     test('should type doc from the collection slug', () => {
-      expect(payload.generateFrontendPath).type.toBeCallableWith({
+      expect(payload.generateFrontendURL).type.toBeCallableWith({
         collection: 'posts',
         doc: { title: 'Title' },
       })
-      expect(payload.generateFrontendPath).type.not.toBeCallableWith({
+      expect(payload.generateFrontendURL).type.not.toBeCallableWith({
         collection: 'posts',
         doc: { title: 1 },
       })
     })
 
     test('should type doc from the global slug', () => {
-      expect(payload.generateFrontendPath).type.toBeCallableWith({ doc: {}, global: 'menu' })
-      expect(payload.generateFrontendPath).type.not.toBeCallableWith({
+      expect(payload.generateFrontendURL).type.toBeCallableWith({ doc: {}, global: 'menu' })
+      expect(payload.generateFrontendURL).type.not.toBeCallableWith({
         doc: { text: 1 },
         global: 'menu',
       })
     })
 
     test('should pass a partial doc to the config function', () => {
-      expect<Parameters<GenerateCollectionFrontendPath<'posts'>>[0]['doc']>().type.toBe<
+      expect<Parameters<GenerateCollectionFrontendURL<'posts'>>[0]['doc']>().type.toBe<
         Partial<Post>
       >()
     })
