@@ -74,6 +74,13 @@ type Args = {
    * The raw value of the query before sanitization
    */
   value: unknown
+  /**
+   * `true` when the current table is a `<collection>_blocks_<block>` table shared by two block
+   * fields and therefore aliased per field. Localized and nested child joins must then be aliased
+   * too, so each field's locale rows stay bound to its own block alias instead of collapsing onto a
+   * single join via `addJoinTable`.
+   */
+  withinSharedBlockTable?: boolean
 }
 /**
  * Resolves a field path to the database table and column that store its value.
@@ -106,6 +113,7 @@ export const getTableColumnFromPath = ({
   tableName,
   tableNameSuffix = '',
   value,
+  withinSharedBlockTable,
 }: Args): TableColumn => {
   const fieldPath = incomingSegments[0]
   let locale = incomingLocale
@@ -204,7 +212,10 @@ export const getTableColumnFromPath = ({
           fields: field.flattenedFields,
           joins,
           locale,
-          parentAliasTable: aliasTable,
+          // `_texts`/`_numbers`/`_rels` rows store the document id in `parent`, so a hasMany or
+          // relationship leaf nested in this array must resolve its owner to the document, not the
+          // array (or an enclosing block) alias.
+          parentAliasTable: tableContainingField,
           parentIsLocalized: false,
           pathSegments: pathSegments.slice(1),
           rootTableName,
@@ -325,6 +336,9 @@ export const getTableColumnFromPath = ({
               selectLocale,
               tableName: newTableName,
               value,
+              // The shared block table is aliased per field, so localized and nested child joins
+              // must be aliased too (see `withinSharedBlockTable`).
+              withinSharedBlockTable: true,
             })
           } catch (_) {
             // this is fine, not every block will have the field
@@ -366,6 +380,8 @@ export const getTableColumnFromPath = ({
       }
 
       case 'group': {
+        let groupAliasTable = aliasTable
+        let groupParentAliasTable = parentAliasTable
         if (
           locale &&
           isFieldLocalized &&
@@ -374,21 +390,39 @@ export const getTableColumnFromPath = ({
         ) {
           newTableName = `${tableName}${adapter.localesSuffix}`
 
-          let condition = eq(adapter.tables[tableName].id, adapter.tables[newTableName]._parentID)
+          // Bind the locales row to the current table's own row — its alias when the group lives in
+          // an aliased (shared block) table, since the physical table is not part of the query.
+          const localesOwner = aliasTable || adapter.tables[tableName]
+
+          // A shared block table is joined once per field under its own alias, so its locales table
+          // must be aliased too; otherwise `addJoinTable` collapses both fields onto one join and
+          // every field reads the first block's locale row.
+          let localesTable = adapter.tables[newTableName]
+          if (withinSharedBlockTable) {
+            const { newAliasTable } = getTableAlias({ adapter, tableName: newTableName })
+            localesTable = newAliasTable
+          }
+
+          let condition = eq(localesOwner.id, localesTable._parentID)
 
           if (locale !== 'all') {
-            condition = and(condition, eq(adapter.tables[newTableName]._locale, locale))
+            condition = and(condition, eq(localesTable._locale, locale))
           }
 
           addJoinTable({
             condition,
             joins,
-            table: adapter.tables[newTableName],
+            table: localesTable,
           })
+
+          // The group's fields now resolve from the locales table, while hasMany and relationship
+          // rows beneath it still belong to the document.
+          groupAliasTable = localesTable
+          groupParentAliasTable = parentAliasTable ?? adapter.tables[rootTableName]
         }
         return getTableColumnFromPath({
           adapter,
-          aliasTable,
+          aliasTable: groupAliasTable,
           collectionPath,
           columnPrefix: `${columnPrefix}${field.name}_`,
           constraintPath: `${fieldStoragePath}.`,
@@ -396,7 +430,7 @@ export const getTableColumnFromPath = ({
           fields: field.flattenedFields,
           joins,
           locale,
-          parentAliasTable,
+          parentAliasTable: groupParentAliasTable,
           parentIsLocalized: parentIsLocalized || field.localized,
           pathSegments: pathSegments.slice(1),
           rootTableName,
@@ -405,6 +439,7 @@ export const getTableColumnFromPath = ({
           tableName: newTableName,
           tableNameSuffix: `${tableNameSuffix}${toSnakeCase(field.name)}_`,
           value,
+          withinSharedBlockTable,
         })
       }
 
@@ -1056,6 +1091,7 @@ export const getTableColumnFromPath = ({
             tableName: newTableName,
             tableNameSuffix: `${tableNameSuffix}${toSnakeCase(field.name)}_`,
             value,
+            withinSharedBlockTable,
           })
         }
         return getTableColumnFromPath({
@@ -1077,6 +1113,7 @@ export const getTableColumnFromPath = ({
           tableName: newTableName,
           tableNameSuffix,
           value,
+          withinSharedBlockTable,
         })
       }
 
@@ -1094,8 +1131,11 @@ export const getTableColumnFromPath = ({
       const parentTable = aliasTable || adapter.tables[tableName]
       newTableName = `${tableName}${adapter.localesSuffix}`
 
-      // use an alias because the same query may contain constraints with different locale value
-      if (localizedPathQuery) {
+      // Alias the locales table when the same query may join it more than once: an explicit locale
+      // path segment can pin different locales, and a shared block table is joined once per field
+      // under its own alias, so each field's locale row must stay bound to that alias rather than
+      // being collapsed onto a single shared join by `addJoinTable`.
+      if (localizedPathQuery || withinSharedBlockTable) {
         const { newAliasTable } = getTableAlias({ adapter, tableName: newTableName })
         newTable = newAliasTable
       } else {

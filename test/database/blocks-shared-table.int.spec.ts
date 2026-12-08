@@ -70,4 +70,103 @@ test.suite('Blocks fields sharing a table', { config: './config.ts' }, () => {
       }),
     ).resolves.toEqual(['both'])
   })
+
+  // `getTableColumnFromPath` aliases a block table per field. The joins reached through that alias
+  // — a localized field's locales join, a nested localized group's locales join, and an array's
+  // hasMany `_texts` join — must each stay bound to that alias and keep hasMany rows owned by the
+  // document, rather than collapsing onto a sibling field or binding to the block row. These run on
+  // the drizzle adapters, which store blocks in these relational tables.
+  test.options(
+    'resolves a localized field on each of two blocks fields sharing a table',
+    { db: 'drizzle' },
+    async ({ payload }) => {
+      await payload.create({
+        collection: slug,
+        data: {
+          blocksAbove: [{ blockType: 'sharedCallout', localizedText: 'x' }],
+          blocksBelow: [{ blockType: 'sharedCallout', localizedText: 'y' }],
+          title: 'match',
+        },
+        locale: 'en',
+        overrideAccess: true,
+      })
+      // Decoy: `blocksBelow.localizedText` is 'x', so it only matches if the two fields share one
+      // locales join and the `blocksBelow` predicate reads the `blocksAbove` locale row.
+      await payload.create({
+        collection: slug,
+        data: {
+          blocksAbove: [{ blockType: 'sharedCallout', localizedText: 'x' }],
+          blocksBelow: [{ blockType: 'sharedCallout', localizedText: 'x' }],
+          title: 'decoy',
+        },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      await expect(
+        findTitles(payload, {
+          and: [
+            { 'blocksAbove.localizedText': { equals: 'x' } },
+            { 'blocksBelow.localizedText': { equals: 'y' } },
+          ],
+        }),
+      ).resolves.toEqual(['match'])
+    },
+  )
+
+  test.options(
+    'resolves a localized group field nested in a blocks field',
+    { db: 'drizzle' },
+    async ({ payload }) => {
+      await payload.create({
+        collection: slug,
+        data: {
+          nested: [{ blockType: 'nestedCallout', details: { label: 'hello' } }],
+          title: 'match',
+        },
+        locale: 'en',
+        overrideAccess: true,
+      })
+      await payload.create({
+        collection: slug,
+        data: {
+          nested: [{ blockType: 'nestedCallout', details: { label: 'other' } }],
+          title: 'other',
+        },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      await expect(
+        findTitles(payload, { 'nested.details.label': { equals: 'hello' } }),
+      ).resolves.toEqual(['match'])
+    },
+  )
+
+  test.options(
+    'resolves a hasMany field inside an array nested in a blocks field',
+    { db: 'drizzle' },
+    async ({ payload }) => {
+      await payload.create({
+        collection: slug,
+        data: {
+          nested: [{ blockType: 'nestedCallout', items: [{ tags: ['red', 'blue'] }] }],
+          title: 'match',
+        },
+        overrideAccess: true,
+      })
+      await payload.create({
+        collection: slug,
+        data: {
+          nested: [{ blockType: 'nestedCallout', items: [{ tags: ['green'] }] }],
+          title: 'other',
+        },
+        overrideAccess: true,
+      })
+
+      await expect(
+        findTitles(payload, { 'nested.items.tags': { equals: 'red' } }),
+      ).resolves.toEqual(['match'])
+    },
+  )
 })

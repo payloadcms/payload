@@ -28,10 +28,35 @@ const defaultValueField: TextField = {
 }
 
 // One block reused by two fields in the same collection, so the drizzle adapters store both
-// fields' rows in one table told apart by `_path`.
+// fields' rows in one table told apart by `_path`. A localized field is included so a query at the
+// default locale joins the shared locales table once per field — each must stay bound to its own
+// block's row rather than collapsing onto a single join.
 const sharedCalloutBlock: Block = {
   slug: 'sharedCallout',
-  fields: [{ name: 'text', type: 'text' }],
+  fields: [
+    { name: 'text', type: 'text' },
+    { name: 'localizedText', type: 'text', localized: true },
+  ],
+}
+
+// A second block, used by a single field, nesting a localized group and an array of a hasMany
+// field. Its sub-tables (locales, array and `_texts`) are reached through the per-field block
+// alias, so each join must bind to that alias and keep hasMany rows owned by the document.
+const nestedCalloutBlock: Block = {
+  slug: 'nestedCallout',
+  fields: [
+    {
+      name: 'details',
+      type: 'group',
+      fields: [{ name: 'label', type: 'text' }],
+      localized: true,
+    },
+    {
+      name: 'items',
+      type: 'array',
+      fields: [{ name: 'tags', type: 'text', hasMany: true }],
+    },
+  ],
 }
 
 const filename = fileURLToPath(import.meta.url)
@@ -1125,6 +1150,11 @@ export const getConfig: () => Partial<Config> = () => ({
           name: 'blocksBelow',
           type: 'blocks',
           blocks: [sharedCalloutBlock],
+        },
+        {
+          name: 'nested',
+          type: 'blocks',
+          blocks: [nestedCalloutBlock],
         },
       ],
       versions: false,
