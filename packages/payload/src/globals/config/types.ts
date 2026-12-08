@@ -262,7 +262,8 @@ export type GlobalConfig<TSlug extends GlobalSlug = any> = {
    *
    * Return a path such as `/` for a home page global when the frontend shares a domain with Payload,
    * or a full URL such as `https://my-website.com/` when it doesn't. Where Payload needs a full URL,
-   * it resolves paths against `serverURL`, or the origin of the request when `serverURL` isn't set.
+   * it resolves paths against `serverURL`, or the origin of the request when `serverURL` isn't set and
+   * the origin is listed in `cors` or `csrf`.
    *
    * Return `null` or `undefined` when the global has no frontend page.
    * @see https://payloadcms.com/docs/configuration/globals#frontend-url

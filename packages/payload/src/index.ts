@@ -711,7 +711,7 @@ export class BasePayload {
 
   /**
    * @description Returns the frontend URL of a document or global using its `generateFrontendURL` config
-   * @returns the path or full URL, or `null` when there is no frontend page. With `absolute: true`, always a full URL
+   * @returns the path or full URL, or `null` when there is no frontend page. With `absolute: true`, paths are resolved into full URLs when there is a trusted origin
    */
   generateFrontendURL = async <TSlug extends CollectionSlug, TGlobalSlug extends GlobalSlug>(
     options: GenerateFrontendURLOptions<TSlug, TGlobalSlug>,
@@ -2163,6 +2163,7 @@ export { getCollectionIDFieldTypes } from './utilities/getCollectionIDFieldTypes
 export { getFieldByPath } from './utilities/getFieldByPath.js'
 export { getObjectDotNotation } from './utilities/getObjectDotNotation.js'
 export { getRequestLanguage } from './utilities/getRequestLanguage.js'
+export { getRequestOrigin } from './utilities/getRequestOrigin.js'
 export { getUniqueFieldValue } from './utilities/getUniqueFieldValue.js'
 export { hasDraftsEnabled, hasDraftValidationEnabled } from './utilities/getVersionsConfig.js'
 export {

@@ -110,7 +110,7 @@ Fields define the schema of the Documents within a Collection. To learn more, go
 
 Use `generateFrontendURL` to tell Payload where each document lives on your frontend. It receives `collection`, `doc` and `req`, and returns the URL of the document, or `null` / `undefined` when the document has no page. Define it once, and Payload and plugins can reuse it wherever they need a link to the document.
 
-It can return either a path, like `/posts/hello`, or a full URL, like `https://my-website.com/posts/hello`. Return a path when your frontend shares a domain with Payload, and a full URL when it doesn't, for example when it's on another domain or each tenant has its own. Where Payload needs a full URL, like in SEO previews or emails, it resolves paths against your `serverURL`, or the origin of the request when `serverURL` isn't set.
+It can return either a path, like `/posts/hello`, or a full URL, like `https://my-website.com/posts/hello`. Return a path when your frontend shares a domain with Payload, and a full URL when it doesn't, for example when it's on another domain or each tenant has its own. Where Payload needs a full URL, like in SEO previews or emails, it resolves paths against your `serverURL`, or the origin of the request when `serverURL` isn't set and that origin is listed in your `cors` or `csrf` config. Without a trusted origin, paths stay relative.
 
 ```ts
 import type { CollectionConfig } from 'payload'
@@ -144,7 +144,7 @@ const url = await payload.generateFrontendURL({
 })
 ```
 
-It returns exactly what your function returned. Pass `absolute: true` to always get a full URL, with paths resolved the same way Payload does.
+It returns exactly what your function returned. Pass `absolute: true` to get a full URL, with paths resolved the same way Payload does.
 
 ### Orderable
 

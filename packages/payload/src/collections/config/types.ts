@@ -681,7 +681,8 @@ export type CollectionConfig<TSlug extends CollectionSlug = any> = {
    *
    * Return a path such as `/posts/hello` when the frontend shares a domain with Payload, or a full URL
    * such as `https://my-website.com/posts/hello` when it doesn't. Where Payload needs a full URL, it
-   * resolves paths against `serverURL`, or the origin of the request when `serverURL` isn't set.
+   * resolves paths against `serverURL`, or the origin of the request when `serverURL` isn't set and the
+   * origin is listed in `cors` or `csrf`.
    *
    * Return `null` or `undefined` when the document has no frontend page.
    * @see https://payloadcms.com/docs/configuration/collections#frontend-url

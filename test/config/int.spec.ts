@@ -139,7 +139,24 @@ test.suite('Config', { config: './config.ts' }, () => {
       expect(await payload.generateFrontendURL({ collection: 'users', doc: {} })).toBeNull()
     })
 
-    test('should resolve frontend paths against the request origin when absolute', async ({
+    test('should resolve frontend paths against serverURL when absolute', async ({ payload }) => {
+      const { serverURL } = payload.config
+      payload.config.serverURL = 'https://cms.example.com'
+
+      try {
+        expect(
+          await payload.generateFrontendURL({
+            absolute: true,
+            collection: 'pages',
+            doc: { title: 'hello' },
+          }),
+        ).toBe('https://cms.example.com/pages/hello')
+      } finally {
+        payload.config.serverURL = serverURL
+      }
+    })
+
+    test('should not resolve frontend paths against an untrusted request origin', async ({
       payload,
     }) => {
       expect(
@@ -147,9 +164,12 @@ test.suite('Config', { config: './config.ts' }, () => {
           absolute: true,
           collection: 'pages',
           doc: { title: 'hello' },
-          req: { url: 'https://cms.example.com/api/pages' },
+          req: {
+            headers: new Headers({ host: 'attacker.example' }),
+            url: 'https://attacker.example/api/pages',
+          },
         }),
-      ).toBe('https://cms.example.com/pages/hello')
+      ).toBe('/pages/hello')
     })
   })
 
@@ -184,7 +204,10 @@ test.suite('Config', { config: './config.ts' }, () => {
           absolute: true,
           doc: {},
           global: 'my-global',
-          req: { url: 'https://cms.example.com/api/globals/my-global' },
+          req: {
+            headers: new Headers({ host: 'attacker.example' }),
+            url: 'https://attacker.example/api/globals/my-global',
+          },
         }),
       ).toBe('https://my-website.com/')
     })
