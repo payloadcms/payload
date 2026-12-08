@@ -33,7 +33,7 @@ import type {
   ValueWithRelation,
 } from './config/types.js'
 
-import { getMergeValidationRelationshipTargets } from '../branching/mergeValidationRelationships.js'
+import { getDeferredFilterOptionTargets } from '../branching/deferredFilterOptionTargets.js'
 import { isNumber } from '../utilities/isNumber.js'
 import { isValidID } from '../utilities/isValidID.js'
 
@@ -693,7 +693,7 @@ const validateFilterOptions: Validate<
           options[collection] = result.docs.map((doc) => doc.id)
 
           if (optionFilter !== false) {
-            const selectedTargets = getMergeValidationRelationshipTargets({
+            const deferredTargets = getDeferredFilterOptionTargets({
               collectionSlug: collection,
               req,
             })
@@ -701,7 +701,7 @@ const validateFilterOptions: Validate<
             // These documents do not exist on main until their selected creates run. Keep
             // ordinary main lookups and defer only their membership checks to the writes.
             for (const id of valueIDs) {
-              if (selectedTargets?.has(String(id))) {
+              if (deferredTargets?.has(String(id))) {
                 options[collection].push(id)
               }
             }
