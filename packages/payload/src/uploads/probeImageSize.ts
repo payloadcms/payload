@@ -17,6 +17,10 @@ import type { ProbedImageSize } from './types.js'
  * Replaces the archived `image-size` package, whose ICNS/HEIF parsers shipped
  * unpatched denial-of-service vulnerabilities (CVE-2025-71330, CVE-2025-71319).
  *
+ * Returns the size the image is shown at. `image-dimensions` returns the stored pixel size, so
+ * the orientation is read here (EXIF in JPEG, TIFF, PNG and WebP, `irot` in HEIF and AVIF) and
+ * width and height are swapped for an image turned by 90° or 270°, as Sharp's `autoOrient` does.
+ *
  * Two edge cases changed behavior compared to the previous hand-rolled parser:
  * - JPEG files using arithmetic coding or hierarchical encoding (SOF markers
  *   5-7, 9-11, 13-15) are no longer read; `image-dimensions` only recognizes
@@ -39,14 +43,16 @@ export function probeImageSize(data: Buffer): ProbedImageSize {
     throw new Error('Unsupported image type: unable to determine dimensions')
   }
 
-  return dimensions
+  return isQuarterTurned(data) ? { height: dimensions.width, width: dimensions.height } : dimensions
 }
 
 /**
- * Bytes read from the start of the file to detect a legacy/JXL format from
- * its header; comfortably covers every signature `detectLegacyType` checks.
+ * Bytes read from the start of the file. Comfortably covers every signature
+ * `detectLegacyType` checks, and the orientation in JPEG, TIFF, PNG, HEIF and
+ * AVIF headers, which come before the image data. WebP keeps its orientation
+ * after the image data, so it is read separately.
  */
-const HEADER_SNIFF_LENGTH = 4096
+const HEADER_SNIFF_LENGTH = 256 * 1024
 
 /**
  * Probe used when the file lives on disk via `tempFilePath`. PNG, JPEG, GIF,
@@ -54,7 +60,8 @@ const HEADER_SNIFF_LENGTH = 4096
  * which reads only as many bytes as are needed to find the header, so a
  * large file's data is never pulled into memory. BMP, ICO/CUR, SVG, TIFF and
  * JPEG XL are detected from a small header sniff and, only then, read in
- * full for `probeImageSize` to parse.
+ * full for `probeImageSize` to parse. The orientation is read from the same
+ * header sniff, except a WebP's, which is read from its `EXIF` chunk.
  *
  * @throws if the file is not a recognized/parseable image format
  */
@@ -70,7 +77,13 @@ export async function probeImageSizeFromPath(tempFilePath: string): Promise<Prob
   )
 
   if (modernDimensions) {
-    return { height: modernDimensions.height, width: modernDimensions.width }
+    const quarterTurned = isWebP(headerSniff)
+      ? isQuarterTurnOrientation(await readWebPFileOrientation(tempFilePath))
+      : isQuarterTurned(headerSniff)
+
+    return quarterTurned
+      ? { height: modernDimensions.width, width: modernDimensions.height }
+      : { height: modernDimensions.height, width: modernDimensions.width }
   }
 
   return probeImageSize(await fs.readFile(tempFilePath))
@@ -320,10 +333,15 @@ function readBoxHeader(data: Buffer, offset: number): Box | null {
 
 // Bounded to the same 1000-entry cap used elsewhere in this file so a
 // malformed chain of boxes can never block the event loop
-function findBox(data: Buffer, name: string, startOffset: number): Box | null {
+function findBox(
+  data: Buffer,
+  name: string,
+  startOffset: number,
+  endOffset: number = data.length,
+): Box | null {
   let offset = startOffset
 
-  for (let i = 0; i < 1000 && offset < data.length; i++) {
+  for (let i = 0; i < 1000 && offset < endOffset; i++) {
     const box = readBoxHeader(data, offset)
     if (!box) {
       return null
@@ -337,11 +355,16 @@ function findBox(data: Buffer, name: string, startOffset: number): Box | null {
   return null
 }
 
-function findAllBoxes(data: Buffer, name: string): Box[] {
+function findAllBoxes(
+  data: Buffer,
+  name: string,
+  startOffset: number = 0,
+  endOffset: number = data.length,
+): Box[] {
   const boxes: Box[] = []
-  let offset = 0
+  let offset = startOffset
 
-  for (let i = 0; i < 1000 && offset < data.length; i++) {
+  for (let i = 0; i < 1000 && offset < endOffset; i++) {
     const box = readBoxHeader(data, offset)
     if (!box) {
       break
@@ -353,6 +376,322 @@ function findAllBoxes(data: Buffer, name: string): Box[] {
   }
 
   return boxes
+}
+
+/**
+ * Whether the image is shown turned by 90° or 270°, which swaps its shown width and height.
+ * Reads EXIF orientation 5–8 in JPEG, TIFF, PNG and WebP, and an `irot` of 90° or 270° on the
+ * primary item in HEIF and AVIF. `false` when no orientation is found in `data`.
+ */
+function isQuarterTurned(data: Buffer): boolean {
+  if (data[0] === 0xff && data[1] === 0xd8) {
+    return isQuarterTurnOrientation(readJPEGOrientation(data))
+  }
+  if (detectLegacyType(data) === 'tiff') {
+    return isQuarterTurnOrientation(readTIFFOrientation(data))
+  }
+  if (isPNG(data)) {
+    return isQuarterTurnOrientation(readPNGOrientation(data))
+  }
+  if (isWebP(data)) {
+    return isQuarterTurnOrientation(readWebPOrientation(data))
+  }
+  if (data.length >= 12 && data.toString('ascii', 4, 8) === 'ftyp') {
+    const rotation = readHEIFRotation(data)
+    return rotation === 1 || rotation === 3
+  }
+
+  return false
+}
+
+// EXIF orientations 5–8 turn the image by 90° or 270°, with or without a mirror
+const isQuarterTurnOrientation = (orientation: number | undefined): boolean =>
+  orientation !== undefined && orientation >= 5 && orientation <= 8
+
+/** The EXIF orientation in a JPEG's `APP1` Exif segment. */
+function readJPEGOrientation(data: Buffer): number | undefined {
+  let offset = 2
+
+  for (let i = 0; i < 1000 && offset + 4 <= data.length; i++) {
+    if (data[offset] !== 0xff) {
+      return undefined
+    }
+
+    const marker = data[offset + 1]!
+
+    // A marker may be padded with extra 0xFF bytes
+    if (marker === 0xff) {
+      offset++
+      continue
+    }
+    // Start of scan or end of image: no header segments follow
+    if (marker === 0xda || marker === 0xd9) {
+      return undefined
+    }
+
+    const length = data.readUInt16BE(offset + 2)
+
+    if (marker === 0xe1 && data.toString('latin1', offset + 4, offset + 10) === 'Exif\0\0') {
+      return readTIFFOrientation(data.subarray(offset + 10, offset + 2 + length))
+    }
+
+    offset += 2 + length
+  }
+
+  return undefined
+}
+
+const isPNG = (data: Buffer): boolean =>
+  data.length >= 8 && data.readUInt32BE(0) === 0x89504e47 && data.readUInt32BE(4) === 0x0d0a1a0a
+
+/**
+ * The EXIF orientation in a PNG's `eXIf` chunk. Only chunks before the image data are read,
+ * which is where Sharp writes it.
+ */
+function readPNGOrientation(data: Buffer): number | undefined {
+  let offset = 8
+
+  for (let i = 0; i < 1000 && offset + 8 <= data.length; i++) {
+    const length = data.readUInt32BE(offset)
+    const type = data.toString('latin1', offset + 4, offset + 8)
+
+    if (type === 'IDAT' || type === 'IEND') {
+      return undefined
+    }
+    if (type === 'eXIf') {
+      return readExifOrientation(data.subarray(offset + 8, offset + 8 + length))
+    }
+
+    // Length, type, data and CRC
+    offset += 12 + length
+  }
+
+  return undefined
+}
+
+const isWebP = (data: Buffer): boolean =>
+  data.length >= 12 &&
+  data.toString('latin1', 0, 4) === 'RIFF' &&
+  data.toString('latin1', 8, 12) === 'WEBP'
+
+/** The EXIF orientation in a WebP's `EXIF` chunk, which comes after the image data. */
+function readWebPOrientation(data: Buffer): number | undefined {
+  let offset = 12
+
+  for (let i = 0; i < 1000 && offset + 8 <= data.length; i++) {
+    const size = data.readUInt32LE(offset + 4)
+
+    if (data.toString('latin1', offset, offset + 4) === 'EXIF') {
+      return readExifOrientation(data.subarray(offset + 8, offset + 8 + size))
+    }
+
+    // A chunk is padded to an even size
+    offset += 8 + size + (size % 2)
+  }
+
+  return undefined
+}
+
+/**
+ * Bytes read from a WebP file's `EXIF` chunk. The orientation is in the first IFD, near the
+ * start of the chunk.
+ */
+const WEBP_EXIF_READ_LENGTH = 64 * 1024
+
+/**
+ * `readWebPOrientation` for a file on disk. The `EXIF` chunk comes after the image data, past
+ * the header sniff, so only the chunk headers and the start of the `EXIF` chunk are read.
+ */
+async function readWebPFileOrientation(tempFilePath: string): Promise<number | undefined> {
+  const handle = await fs.open(tempFilePath, 'r')
+
+  try {
+    const header = Buffer.alloc(8)
+    let offset = 12
+
+    for (let i = 0; i < 1000; i++) {
+      const { bytesRead } = await handle.read(header, 0, 8, offset)
+      if (bytesRead < 8) {
+        return undefined
+      }
+
+      const size = header.readUInt32LE(4)
+
+      if (header.toString('latin1', 0, 4) === 'EXIF') {
+        const exif = Buffer.alloc(Math.min(size, WEBP_EXIF_READ_LENGTH))
+        const { bytesRead: exifBytesRead } = await handle.read(exif, 0, exif.length, offset + 8)
+        return readExifOrientation(exif.subarray(0, exifBytesRead))
+      }
+
+      offset += 8 + size + (size % 2)
+    }
+
+    return undefined
+  } finally {
+    await handle.close()
+  }
+}
+
+/** The EXIF orientation in an Exif block, with or without the `Exif\0\0` header before it. */
+function readExifOrientation(exif: Buffer): number | undefined {
+  return readTIFFOrientation(exif.toString('latin1', 0, 6) === 'Exif\0\0' ? exif.subarray(6) : exif)
+}
+
+/** The orientation tag (0x0112) in the first IFD of a TIFF structure, as in a TIFF file or Exif block. */
+function readTIFFOrientation(tiff: Buffer): number | undefined {
+  if (tiff.length < 8) {
+    return undefined
+  }
+
+  const isLittleEndian = tiff[0] === 0x49 && tiff[1] === 0x49
+  if (!isLittleEndian && !(tiff[0] === 0x4d && tiff[1] === 0x4d)) {
+    return undefined
+  }
+
+  const readU16 = (offset: number) =>
+    isLittleEndian ? tiff.readUInt16LE(offset) : tiff.readUInt16BE(offset)
+  const ifdOffset = isLittleEndian ? tiff.readUInt32LE(4) : tiff.readUInt32BE(4)
+
+  if (ifdOffset + 2 > tiff.length) {
+    return undefined
+  }
+
+  const entryCount = readU16(ifdOffset)
+
+  for (let i = 0; i < entryCount && i < 1000; i++) {
+    const entry = ifdOffset + 2 + i * 12
+    if (entry + 12 > tiff.length) {
+      return undefined
+    }
+    if (readU16(entry) === 0x0112) {
+      return readU16(entry + 8)
+    }
+  }
+
+  return undefined
+}
+
+/**
+ * The `irot` rotation (0–3, in 90° steps) of a HEIF or AVIF image's primary item: the
+ * `ipma` box in `meta` > `iprp` links the `pitm` item to its properties in `ipco`.
+ */
+function readHEIFRotation(data: Buffer): number | undefined {
+  try {
+    const meta = findBox(data, 'meta', 0)
+    if (!meta) {
+      return undefined
+    }
+
+    // `meta` is a full box: a 4-byte version and flags come before its children
+    const metaEnd = meta.offset + meta.size
+    const pitm = findBox(data, 'pitm', meta.bodyOffset + 4, metaEnd)
+    const iprp = findBox(data, 'iprp', meta.bodyOffset + 4, metaEnd)
+    if (!pitm || !iprp) {
+      return undefined
+    }
+
+    const iprpEnd = iprp.offset + iprp.size
+    const ipco = findBox(data, 'ipco', iprp.bodyOffset, iprpEnd)
+    if (!ipco) {
+      return undefined
+    }
+
+    const primaryItemID =
+      data[pitm.bodyOffset] === 0
+        ? data.readUInt16BE(pitm.bodyOffset + 4)
+        : data.readUInt32BE(pitm.bodyOffset + 4)
+
+    // `iprp` may hold one `ipma` per version and flags pair. An item is listed in only one.
+    for (const ipma of findAllBoxes(data, 'ipma', iprp.bodyOffset, iprpEnd)) {
+      const rotation = readItemRotation({ data, ipco, ipma, itemID: primaryItemID })
+      if (rotation !== undefined) {
+        return rotation
+      }
+    }
+
+    return undefined
+  } catch {
+    // A box that claims more bytes than `data` holds
+    return undefined
+  }
+}
+
+/**
+ * The `irot` rotation of an item from one `ipma` box: 0 when the item has no `irot`, and
+ * `undefined` when the box does not list the item.
+ */
+function readItemRotation({
+  data,
+  ipco,
+  ipma,
+  itemID,
+}: {
+  data: Buffer
+  ipco: Box
+  ipma: Box
+  itemID: number
+}): number | undefined {
+  const ipmaVersion = data[ipma.bodyOffset]!
+  const hasLargeIndexes = (data[ipma.bodyOffset + 3]! & 1) === 1
+  const ipmaEnd = ipma.offset + ipma.size
+  let offset = ipma.bodyOffset + 4
+  const entryCount = data.readUInt32BE(offset)
+  offset += 4
+
+  for (let i = 0; i < entryCount && i < 1000 && offset < ipmaEnd; i++) {
+    const entryItemID = ipmaVersion < 1 ? data.readUInt16BE(offset) : data.readUInt32BE(offset)
+    offset += ipmaVersion < 1 ? 2 : 4
+    const associationCount = data[offset]!
+    offset++
+
+    for (let j = 0; j < associationCount; j++) {
+      // The top bit marks the property as essential; the other bits are its 1-based index
+      const propertyIndex = hasLargeIndexes
+        ? data.readUInt16BE(offset) & 0x7fff
+        : data[offset]! & 0x7f
+      offset += hasLargeIndexes ? 2 : 1
+
+      if (entryItemID === itemID) {
+        const property = getChildBox({ data, index: propertyIndex, parent: ipco })
+        if (property?.name === 'irot') {
+          return data[property.bodyOffset]! & 0x03
+        }
+      }
+    }
+
+    if (entryItemID === itemID) {
+      return 0
+    }
+  }
+
+  return undefined
+}
+
+/** The child box at a 1-based index inside `parent`, as `ipma` indexes the `ipco` properties. */
+function getChildBox({
+  data,
+  index,
+  parent,
+}: {
+  data: Buffer
+  index: number
+  parent: Box
+}): Box | null {
+  const parentEnd = parent.offset + parent.size
+  let offset = parent.bodyOffset
+
+  for (let i = 1; i <= index && i <= 1000 && offset < parentEnd; i++) {
+    const box = readBoxHeader(data, offset)
+    if (!box) {
+      return null
+    }
+    if (i === index) {
+      return box
+    }
+    offset += box.size
+  }
+
+  return null
 }
 
 /**

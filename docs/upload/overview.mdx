@@ -271,6 +271,8 @@ Setting `crop: false` and `focalPoint: false` in your Upload config will be disa
 
 Image cropping occurs before any resizing, the resized images will therefore be generated from the cropped image (**not** the original image).
 
+Sizes and crops use the image as it is shown, after its orientation (EXIF, or `irot` in HEIF and AVIF). A photo stored as 1200 × 800 pixels that is shown turned by 90° has a `width` of 800 and a `height` of 1200, and its crop is measured in those pixels.
+
 If no resizing options are specified (`imageSizes` or `resizeOptions`), the focal point selector will not be displayed.
 
 ## Disabling Local Upload Storage
