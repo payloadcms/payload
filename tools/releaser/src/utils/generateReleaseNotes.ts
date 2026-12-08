@@ -375,7 +375,7 @@ const CODE_FENCE_PATTERN = /^\s*(?:```|~~~)/
 const NAME_STATUS_PATTERN = /^[ACDMRTUXB]\d*\t/
 /** Match whole attribution lines so migration instructions with a similar opening stay. */
 const AI_ATTRIBUTION_PATTERN =
-  /^(?:drafted|generated|redacted|written)\s+(?:by|with)\s+(?:AI(?:\s+\(Claude Code\))?(?:\. The measurements were also run by AI)?|Claude(?: Code)?|\[Claude Code\]\(https?:\/\/[^\s)]+\))[.!]?$/iu
+  /^(?:drafted|generated|redacted|written)\s+(?:by|with)\s+(?:AI(?:\s+\((?:Claude Code|Codex)\))?(?:\. The measurements were also run by AI)?|Claude(?: Code)?|\[Claude Code\]\(https?:\/\/[^\s)]+\))[.!]?$/iu
 
 /**
  * Returns the text under the body's `## Breaking Changes` heading, up to the next
