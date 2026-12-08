@@ -7,6 +7,7 @@ import { createServer } from 'http'
 import os from 'os'
 import path from 'path'
 import { _internal_safeFetchGlobal, createPayloadRequest, getFileByPath } from 'payload'
+import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 import { promisify } from 'util'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vitest } from 'vitest'
@@ -2838,8 +2839,6 @@ describe('Collections - Uploads', () => {
      * left half (red) shows as the top half.
      */
     const createTurnedPhoto = async (): Promise<Buffer> => {
-      const { sharp } = payload.config
-
       return sharp({
         create: { background: '#0000ff', channels: 3, height: 800, width: 1200 },
       })
@@ -2903,7 +2902,7 @@ describe('Collections - Uploads', () => {
         expect(channels[0]!.mean).toBeGreaterThan(245)
         expect(channels[2]!.mean).toBeLessThan(10)
       } finally {
-        await payload.delete({ collection: 'crop-only', id: doc.id })
+        await payload.delete({ id: doc.id, collection: 'crop-only' })
       }
     })
 
@@ -2925,7 +2924,7 @@ describe('Collections - Uploads', () => {
         expect(doc).toMatchObject({ height: 1200, width: 800 })
         expect(doc.sizes?.focalTest).toMatchObject({ height: 300, width: 400 })
       } finally {
-        await payload.delete({ collection: focalOnlySlug, id: doc.id })
+        await payload.delete({ id: doc.id, collection: focalOnlySlug })
       }
     })
   })
