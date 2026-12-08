@@ -5,6 +5,7 @@ import type { MergeValidationSources } from './mergeValidationSources.js'
 import { executeAccess } from '../auth/executeAccess.js'
 import { hasWhereAccessResult } from '../auth/types.js'
 import { getAccessOperationRequest } from '../utilities/getAccessOperationRequest.js'
+import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
@@ -516,8 +517,9 @@ export const runGlobalMergePreflight = async ({
           break
         }
 
-        // Always share current-main source, never a speculative preceding candidate.
-        if (!previousData) {
+        // A published-write authorization source can differ from the latest main draft
+        // used by updateGlobal. Let validation load that latest source independently.
+        if (!previousData && (write.draft || !hasDraftsEnabled(globalConfig))) {
           validationSources?.set(
             getMergeValidationSourceKey({
               changeID: change.id as number | string,

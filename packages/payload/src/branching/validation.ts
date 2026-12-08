@@ -1,6 +1,7 @@
 import type { Field } from '../fields/config/types.js'
 import type { Payload, PayloadRequest } from '../types/index.js'
 import type { EffectiveOperation, ResolvedChange } from './effectiveOperations.js'
+import type { MergeValidationRelationshipTargets } from './mergeValidationRelationships.js'
 import type { MergeValidationSources } from './mergeValidationSources.js'
 
 import { fieldIsVirtual, tabHasName } from '../fields/config/types.js'
@@ -228,6 +229,21 @@ export const prepareBranchMergeValidationCandidates = async ({
 /** Checks every locale's prepared content under its draft-validation policy. */
 export const defaultBranchMergeValidation: BranchMergeValidate = async ({ candidates, req }) => {
   const errors: BranchMergeValidationError[] = []
+  const relationshipTargets: MergeValidationRelationshipTargets = new Map()
+
+  for (const candidate of candidates) {
+    if (
+      candidate.operation === 'create' &&
+      candidate.collectionSlug &&
+      candidate.docID !== undefined &&
+      candidate.data
+    ) {
+      const targets = relationshipTargets.get(candidate.collectionSlug) ?? new Set<string>()
+
+      targets.add(String(candidate.docID))
+      relationshipTargets.set(candidate.collectionSlug, targets)
+    }
+  }
 
   // Sequential passes preserve caller-owned transaction/session semantics.
   for (const candidate of candidates) {
@@ -235,7 +251,7 @@ export const defaultBranchMergeValidation: BranchMergeValidate = async ({ candid
       continue
     }
 
-    const result = await validateMergeCandidate({ candidate, req })
+    const result = await validateMergeCandidate({ candidate, relationshipTargets, req })
 
     // A branch-scoped unique index also reports its internal discriminator. Keep the
     // actionable content errors, retaining the original errors if none remain.
