@@ -13,7 +13,7 @@ export const revalidatePost: CollectionAfterChangeHook<Post> = async ({
 
   if (!context.disableRevalidate) {
     if (doc._status === 'published') {
-      const path = await payload.generateFrontendPath({ collection: 'posts', doc, req })
+      const path = await payload.generateFrontendURL({ collection: 'posts', doc, req })
 
       if (path) {
         payload.logger.info(`Revalidating post at path: ${path}`)
@@ -25,7 +25,7 @@ export const revalidatePost: CollectionAfterChangeHook<Post> = async ({
 
     // If the post was previously published, we need to revalidate the old path
     if (previousDoc._status === 'published' && doc._status !== 'published') {
-      const oldPath = await payload.generateFrontendPath({
+      const oldPath = await payload.generateFrontendURL({
         collection: 'posts',
         doc: previousDoc,
         req,
@@ -44,7 +44,7 @@ export const revalidatePost: CollectionAfterChangeHook<Post> = async ({
 
 export const revalidateDelete: CollectionAfterDeleteHook<Post> = async ({ doc, req }) => {
   if (!req.context.disableRevalidate) {
-    const path = await req.payload.generateFrontendPath({ collection: 'posts', doc, req })
+    const path = await req.payload.generateFrontendURL({ collection: 'posts', doc, req })
 
     if (path) {
       revalidatePath(path)

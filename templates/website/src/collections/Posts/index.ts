@@ -49,13 +49,13 @@ export const Posts: CollectionConfig = {
       description: true,
     },
   },
-  generateFrontendPath: ({ doc }) => (doc.slug ? `/posts/${encodeURIComponent(doc.slug)}` : null),
+  generateFrontendURL: ({ doc }) => (doc.slug ? `/posts/${encodeURIComponent(doc.slug)}` : null),
   admin: {
     defaultColumns: ['title', 'slug', 'updatedAt'],
     livePreview: {
-      url: ({ frontendPath }) => generatePreviewPath({ path: frontendPath }),
+      url: ({ frontendURL }) => generatePreviewPath({ path: frontendURL }),
     },
-    preview: (_doc, { frontendPath }) => generatePreviewPath({ path: frontendPath }),
+    preview: (_doc, { frontendURL }) => generatePreviewPath({ path: frontendURL }),
     useAsTitle: 'title',
   },
   fields: [

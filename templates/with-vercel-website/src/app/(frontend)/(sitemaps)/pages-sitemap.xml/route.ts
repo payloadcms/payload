@@ -44,7 +44,7 @@ const getPagesSitemap = unstable_cache(
 
     const sitemap = await Promise.all(
       results.docs.map(async (page) => ({
-        loc: await payload.generateFrontendPath({ collection: 'pages', doc: page }),
+        loc: await payload.generateFrontendURL({ collection: 'pages', doc: page }),
         lastmod: page.updatedAt || dateFallback,
       })),
     )

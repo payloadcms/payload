@@ -38,7 +38,7 @@ export const Pages: CollectionConfig = {
     title: true,
     slug: true,
   },
-  generateFrontendPath: ({ doc }) => {
+  generateFrontendURL: ({ doc }) => {
     if (!doc.slug) return null
 
     return doc.slug === 'home' ? '/' : `/${encodeURIComponent(doc.slug)}`
@@ -46,9 +46,9 @@ export const Pages: CollectionConfig = {
   admin: {
     defaultColumns: ['title', 'slug', 'updatedAt'],
     livePreview: {
-      url: ({ frontendPath }) => generatePreviewPath({ path: frontendPath }),
+      url: ({ frontendURL }) => generatePreviewPath({ path: frontendURL }),
     },
-    preview: (_doc, { frontendPath }) => generatePreviewPath({ path: frontendPath }),
+    preview: (_doc, { frontendURL }) => generatePreviewPath({ path: frontendURL }),
     useAsTitle: 'title',
   },
   fields: [
