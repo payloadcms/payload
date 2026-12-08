@@ -1,10 +1,27 @@
-import { expect } from 'vitest'
+import type { Payload } from 'payload'
 
-import { test } from '../__helpers/int/vitest.js'
+import { fileURLToPath } from 'node:url'
+import path from 'path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
 import { numberFieldsSlug } from './slugs.js'
 
-test.suite('Number field validation', { config: './config.ts' }, () => {
-  test('should reject a non-numeric value for an optional number field', async ({ payload }) => {
+let payload: Payload
+
+const filename = fileURLToPath(import.meta.url)
+const dirname = path.dirname(filename)
+
+describe('Number field validation', () => {
+  beforeAll(async () => {
+    ;({ payload } = await initPayloadInt(dirname))
+  })
+
+  afterAll(async () => {
+    await payload.destroy()
+  })
+
+  it('should reject a non-numeric value for an optional number field', async () => {
     await expect(
       payload.create({
         collection: numberFieldsSlug,
