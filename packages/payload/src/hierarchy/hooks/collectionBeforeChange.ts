@@ -17,21 +17,24 @@ type Args = {
 export const hierarchyCollectionBeforeChange =
   ({ parentFieldName }: Args): CollectionBeforeChangeHook =>
   async ({ collection, data, draft, operation, originalDoc, req }) => {
+    const originalParent = originalDoc?.[parentFieldName]
     const submittedParent = data[parentFieldName]
-    const parent = submittedParent !== undefined ? submittedParent : originalDoc?.[parentFieldName]
+    const parent = submittedParent !== undefined ? submittedParent : originalParent
 
     if (parent == null) {
       return data
     }
 
-    const documentId = originalDoc?.id ?? data.id
     const parentId = extractID(parent)
-    const hasDrafts = hasDraftsEnabled(collection)
     const hasParentChanged =
       (operation === 'create' || operation === 'update' || operation === 'validate') &&
       submittedParent !== undefined &&
-      submittedParent !== originalDoc?.[parentFieldName]
-    const isPublishing = hasDrafts && data._status !== undefined && data._status !== 'draft'
+      submittedParent !== originalParent
+
+    const hasDrafts = hasDraftsEnabled(collection)
+    const isPublishing = hasDrafts && data._status === 'published'
+
+    const documentId = originalDoc?.id ?? data.id
 
     if (!hasParentChanged && !isPublishing) {
       if (
