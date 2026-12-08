@@ -187,7 +187,7 @@
     "create-payload-app": "workspace:*",
     "cross-env": "catalog:",
     "dotenv": "catalog:",
-    "drizzle-kit": "https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@ee63315",
+    "drizzle-kit": "https://pkg.pr.new/drizzle-team/drizzle-orm/drizzle-kit@65e6c2f",
     "drizzle-orm": "1.0.0-rc.5",
     "escape-html": "^1.0.3",
     "execa": "5.1.1",

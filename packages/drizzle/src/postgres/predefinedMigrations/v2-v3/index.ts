@@ -58,7 +58,6 @@ export const migratePostgresV2toV3 = async ({ debug, payload, req }: Args) => {
   const drizzleJsonBefore = await readPreviousSchemaState({
     dir,
     kit,
-    payload,
     shouldIncludeFile: (fileName) => !fileName.endsWith('relationships_v2_v3.json'),
   })
 

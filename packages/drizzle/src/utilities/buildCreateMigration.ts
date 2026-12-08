@@ -79,7 +79,7 @@ export const buildCreateMigration = ({
 
     if (!upSQL) {
       const drizzleJsonBefore =
-        (await readPreviousSchemaState({ dir, kit, payload })) ??
+        (await readPreviousSchemaState({ dir, kit })) ??
         (this.defaultDrizzleSnapshot as DrizzleSnapshotJSON)
 
       payload.logger.info('Starting migration: generating UP statements...')
@@ -116,7 +116,7 @@ export const buildCreateMigration = ({
         downSQL = sanitizeStatements({ sqlExecute, statements: sqlStatementsDown })
       }
 
-      if (!upSQL?.length && !downSQL?.length && !forceAcceptWarning) {
+      if (!upSQL?.length && !downSQL?.length && (skipEmpty || !forceAcceptWarning)) {
         if (skipEmpty || !shouldPrompt) {
           return { created: false }
         }

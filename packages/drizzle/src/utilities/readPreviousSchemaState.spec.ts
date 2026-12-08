@@ -1,11 +1,9 @@
-import type { Payload } from 'payload'
-
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core'
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import type { DrizzleSnapshotJSON } from '../types.js'
 
@@ -28,8 +26,6 @@ const makeMigrationDir = (snapshots: Record<string, unknown>) => {
 
   return dir
 }
-
-const makePayload = () => ({ logger: { warn: vi.fn() } }) as unknown as Payload
 
 const columnNames = (state: DrizzleSnapshotJSON | undefined) =>
   (state?.ddl ?? []).filter(({ entityType }) => entityType === 'columns').map(({ name }) => name)
@@ -81,7 +77,7 @@ describe('readPreviousSchemaState', () => {
     const dir = makeMigrationDir({ 'notes.json': { unrelated: true } })
 
     await expect(
-      readPreviousSchemaState({ dir, kit: await requirePostgresKit(), payload: makePayload() }),
+      readPreviousSchemaState({ dir, kit: await requirePostgresKit() }),
     ).resolves.toBeUndefined()
   })
 
@@ -92,7 +88,7 @@ describe('readPreviousSchemaState', () => {
       '20250101_000000.json': legacySnapshot,
       '20260101_000000.json': fullState,
     })
-    const previous = await readPreviousSchemaState({ dir, kit, payload: makePayload() })
+    const previous = await readPreviousSchemaState({ dir, kit })
     const { snapshot } = await kit.generateMigration(
       previous!,
       await kit.generateDrizzleJson(posts({ body: pgText(), slug: pgText() })),
@@ -100,7 +96,7 @@ describe('readPreviousSchemaState', () => {
 
     fs.writeFileSync(path.join(dir, '20260102_000000.json'), JSON.stringify(snapshot))
 
-    const state = await readPreviousSchemaState({ dir, kit, payload: makePayload() })
+    const state = await readPreviousSchemaState({ dir, kit })
 
     expect(snapshot?.type).toBe('diff')
     expect(columnNames(state)).toEqual(['id', 'title', 'body', 'slug'])
@@ -109,7 +105,7 @@ describe('readPreviousSchemaState', () => {
     )
   })
 
-  it('should build on the newest branch and warn when migrations were created on separate branches', async () => {
+  it('should combine migrations from separate branches and preserve both parents', async () => {
     const kit = await requirePostgresKit()
     const { snapshot: base } = await kit.generateMigration(
       defaultDrizzleSnapshot,
@@ -124,19 +120,32 @@ describe('readPreviousSchemaState', () => {
       baseState,
       await kit.generateDrizzleJson(posts({ fromB: pgText() })),
     )
-    const payload = makePayload()
     const dir = makeMigrationDir({
       '20260101_000000.json': base,
       '20260102_000000_a.json': branchA,
       '20260102_000001_b.json': branchB,
     })
 
-    const state = await readPreviousSchemaState({ dir, kit, payload })
+    const state = await readPreviousSchemaState({ dir, kit })
 
-    expect(columnNames(state)).toEqual(['id', 'title', 'fromB'])
-    expect(payload.logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('were created on separate branches'),
+    expect(columnNames(state)).toEqual(expect.arrayContaining(['id', 'title', 'fromA', 'fromB']))
+    expect(state?.leafIds).toEqual(expect.arrayContaining([branchA!.id, branchB!.id]))
+
+    const { snapshot, sqlStatements } = await kit.generateMigration(
+      state!,
+      await kit.generateDrizzleJson(posts({ fromA: pgText(), fromB: pgText(), next: pgText() })),
     )
+
+    expect(sqlStatements).toHaveLength(1)
+    expect(sqlStatements[0]).toContain('ADD COLUMN "next"')
+    expect(snapshot?.prevIds).toEqual(expect.arrayContaining([branchA!.id, branchB!.id]))
+
+    fs.writeFileSync(path.join(dir, '20260103_000000.json'), JSON.stringify(snapshot))
+
+    const merged = await readPreviousSchemaState({ dir, kit })
+
+    expect(merged?.leafIds).toEqual([snapshot!.id])
+    expect(columnNames(merged)).toEqual(expect.arrayContaining(['fromA', 'fromB', 'next']))
   })
 
   it('should return the newest SQLite full state, upgraded to the current format', async () => {
@@ -149,7 +158,7 @@ describe('readPreviousSchemaState', () => {
     })
     const dir = makeMigrationDir({ '20260101_000000.json': first, '20260102_000000.json': latest })
 
-    const state = await readPreviousSchemaState({ dir, kit, payload: makePayload() })
+    const state = await readPreviousSchemaState({ dir, kit })
 
     expect(columnNames(state)).toEqual(['id', 'title'])
   })

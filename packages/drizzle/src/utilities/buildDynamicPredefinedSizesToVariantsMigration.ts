@@ -87,7 +87,6 @@ async function readLatestSnapshot({
   return (await readPreviousSchemaState({
     dir: adapter.migrationDir,
     kit: await adapter.requireDrizzleKit(),
-    payload: adapter.payload,
   })) as Snapshot | undefined
 }
 

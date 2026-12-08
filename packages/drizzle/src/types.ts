@@ -48,6 +48,8 @@ export type DrizzleSnapshotJSON = {
   }[]
   dialect: 'postgres' | 'postgresql' | 'sqlite'
   id: string
+  /** Leaves combined by reconstruct; preserve these as the next migration's parents. */
+  leafIds?: string[]
   prevId?: string
   prevIds?: string[]
   tables?: Record<string, unknown>
