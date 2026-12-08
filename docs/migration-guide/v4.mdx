@@ -422,6 +422,8 @@ If you also enable localization on an existing array during the upgrade, assign 
 
 Existing SQL projects with legacy relational array/block tables must migrate, even without branching or versions enabled. Follow the ordered [database migration workflow](#database-migrations) above: establish the matching snapshot on v3, disable schema push, and generate this predefined conversion **before** other predefined conversions and the ordinary v4 schema migration. Apply migrations in that same order and finish all required schema changes before serving the upgraded application.
 
+If a custom table uses an array or block row ID as a key and another table references that key, write a custom migration. For example, if a note references an annotation by its array row ID, your migration must update both references. The predefined migration reports the affected tables during generation.
+
 Keep the generated snapshot with the migration. This conversion is forward-only; restoring a pre-upgrade backup or writing a custom migration is required to undo it.
 
 MongoDB, collection document IDs, blocks stored as JSON, and version tables already using both columns are unaffected.
