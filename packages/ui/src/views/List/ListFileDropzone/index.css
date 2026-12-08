@@ -1,0 +1,10 @@
+@layer payload-default {
+  /* Higher specificity than `.dropzone.dropzone--style-outline`, which unsets all styles */
+  .dropzone.dropzone--style-outline.list-file-dropzone {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    border-radius: var(--radius-medium);
+  }
+}

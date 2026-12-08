@@ -3,6 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import ts from 'typescript'
 import { fileURLToPath } from 'url'
+import { parseArgs } from 'util'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -487,11 +488,34 @@ function formatDuration(ms: number): string {
   return `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`
 }
 
+/** Reads `--shard=<index>/<count>`, which splits the suites across CI jobs like `vitest --shard` */
+function getShard(): { count: number; index: number } {
+  const { values } = parseArgs({ options: { shard: { type: 'string' } } })
+
+  if (!values.shard) {
+    return { count: 1, index: 1 }
+  }
+
+  const match = /^(\d+)\/(\d+)$/.exec(values.shard)
+  const index = Number(match?.[1])
+  const count = Number(match?.[2])
+
+  if (!match || index < 1 || index > count) {
+    throw new Error(`--shard must look like 1/3, got "${values.shard}"`)
+  }
+
+  return { count, index }
+}
+
 function main() {
   console.log('🧪 Running integration tests suite by suite...\n')
 
-  const testDirs = getTestDirectories()
-  console.log(`Found ${testDirs.length} test suites\n`)
+  const shard = getShard()
+  // Every nth suite instead of a contiguous block, so slow neighbors like queues and relationships
+  // land on different shards
+  const testDirs = getTestDirectories().filter((_, i) => i % shard.count === shard.index - 1)
+  const shardLabel = shard.count > 1 ? ` in shard ${shard.index}/${shard.count}` : ''
+  console.log(`Found ${testDirs.length} test suites${shardLabel}\n`)
 
   const results: SuiteResult[] = []
   const overallStart = Date.now()

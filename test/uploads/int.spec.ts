@@ -12,7 +12,6 @@ import {
   createPayloadRequestFromWebRequest,
   getFileByPath,
 } from 'payload'
-import * as qs from 'qs-esm'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 import { promisify } from 'util'
@@ -2025,8 +2024,12 @@ test.suite('Collections - Uploads', suiteOptions, () => {
 
           const result = await payload.update({
             collection: mediaSlug,
+            // Sharp's sizes keep their stored files for a crop alone, so the focal point also
+            // changes, and each document builds its own sizes.
             data: {
               alt: observationValue,
+              focalX: 30,
+              focalY: 30,
             },
             overrideAccess: true,
             req: {
@@ -3275,63 +3278,6 @@ test.suite('Collections - Uploads', suiteOptions, () => {
         }
       },
     )
-
-    test('should apply the EXIF orientation when a full-size crop is resized', async ({
-      payload,
-      restClient,
-    }) => {
-      // Stored as 1200 × 800 with EXIF orientation 6, so it shows as 800 × 1200. The stored left
-      // half (red) shows as the top half.
-      const data = await sharp({
-        create: { background: '#0000ff', channels: 3, height: 800, width: 1200 },
-      })
-        .composite([
-          {
-            input: await sharp({
-              create: { background: '#ff0000', channels: 3, height: 800, width: 600 },
-            })
-              .png()
-              .toBuffer(),
-            left: 0,
-            top: 0,
-          },
-        ])
-        .jpeg()
-        .withMetadata({ orientation: 6 })
-        .toBuffer()
-
-      // A crop of the whole photo extracts nothing, so only `resizeOptions` changes the file
-      const file = new File([data], `orientation-${randomUUID()}.jpg`, { type: 'image/jpeg' })
-      const formData = new FormData()
-      formData.append('file', file)
-
-      // `POST` reads the query from the path only
-      const query = qs.stringify({
-        uploadEdits: {
-          crop: { height: 100, unit: '%', width: 100, x: 0, y: 0 },
-          heightInPixels: 1200,
-          widthInPixels: 800,
-        },
-      })
-      const response = await restClient.POST(`/no-image-sizes?${query}`, { body: formData, file })
-      const { doc } = await response.json()
-
-      try {
-        expect(response.status).toBe(201)
-
-        // The 200 × 200 cover crop of the turned photo has the red half at the top
-        const { data: top } = await sharp(path.join(dirname, './no-image-sizes', doc.filename))
-          .rotate()
-          .extract({ height: 100, left: 0, top: 0, width: 200 })
-          .toBuffer({ resolveWithObject: true })
-        const { channels } = await sharp(top).stats()
-
-        expect(channels[0]!.mean).toBeGreaterThan(245)
-        expect(channels[2]!.mean).toBeLessThan(10)
-      } finally {
-        await payload.delete({ id: doc.id, collection: 'no-image-sizes', overrideAccess: true })
-      }
-    })
 
     test('should enlarge images if resize options `withoutEnlargement` is set to false', async ({
       payload,

@@ -656,6 +656,8 @@ export const viTranslations: DefaultTranslationsObject = {
     cropBottom: 'Tay nắm cắt phía dưới',
     cropBottomLeft: 'Tay nắm cắt góc dưới bên trái',
     cropBottomRight: 'Tay nắm cắt góc dưới bên phải',
+    cropLargerThanImage:
+      'Vùng cắt lớn hơn hình ảnh. Vùng cắt có kích thước {{cropWidth}} × {{cropHeight}} pixel, còn hình ảnh có kích thước {{imageWidth}} × {{imageHeight}} pixel.',
     cropLeft: 'Tay nắm cắt bên trái',
     cropRight: 'Tay nắm cắt bên phải',
     cropToolDescription:
@@ -667,6 +669,7 @@ export const viTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Kéo và thả một tập tin',
     dragAndDropHere: 'hoặc kéo và thả file vào đây',
     editImage: 'Chỉnh sửa hình ảnh',
+    file: 'File',
     fileName: 'Tên file',
     fileSize: 'Dung lượng file',
     filesToUpload: 'Tệp để Tải lên',
@@ -696,6 +699,16 @@ export const viTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Đặt điểm tiêu điểm',
     sizes: 'Các độ phân giải',
     sizesFor: 'Kích thước cho {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Không có bộ chuyển đổi nào được cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" khi có yêu cầu, và tệp gốc không được lưu trữ.',
+    transformKeyNeedsStoredOriginal_other:
+      'Không có bộ chuyển đổi nào được cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" khi có yêu cầu, và tệp gốc không được lưu trữ.',
+    transformKeyNotAppliedAtRequest_one:
+      'Không có bộ chuyển đổi nào được cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" khi có yêu cầu, nhưng không áp dụng khóa này tại thời điểm yêu cầu.',
+    transformKeyNotAppliedAtRequest_other:
+      'Không có bộ chuyển đổi nào được cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" khi có yêu cầu, nhưng không áp dụng khóa này tại thời điểm yêu cầu.',
+    transformKeySkippedByCompleteStage:
+      'Bộ chuyển đổi "{{completedTransformer}}" đã trả về complete, vì vậy bộ chuyển đổi "{{skippedTransformer}}", vốn áp dụng khóa này, đã không được chạy.',
     uploadFileMismatch: 'Tệp đã chọn không khớp với lần tải lên bị gián đoạn.',
     uploadingFile: 'Đang tải lên {{filename}}',
     uploadingFileProgress: 'Đang tải lên {{filename}}: {{percent}}%',
@@ -773,6 +786,8 @@ export const viTranslations: DefaultTranslationsObject = {
     draft: 'Bản nháp',
     draftHasPublishedVersion: 'Bản nháp (có phiên bản đã xuất bản)',
     draftSavedSuccessfully: 'Bản nháp đã được lưu thành công.',
+    duplicateScheduledEvent:
+      'Sự kiện này đã được lên lịch vào thời điểm này. Hãy chọn thời điểm khác hoặc xóa sự kiện hiện có.',
     lastSavedAgo: 'Đã lưu {{distance}} trước',
     modifiedOnly: 'Chỉ được sửa đổi',
     moreVersions: 'Thêm phiên bản...',
@@ -800,6 +815,7 @@ export const viTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Khôi phục không thành công. Không tìm thấy phiên bản đã xuất bản trước đó.',
     saveDraft: 'Lưu bản nháp',
+    scheduleAs: 'Lên lịch dưới dạng',
     scheduledSuccessfully: 'Đã lên lịch thành công.',
     schedulePublish: 'Lịch xuất bản',
     selectLocales: 'Chọn ngôn ngữ để hiện thị',
