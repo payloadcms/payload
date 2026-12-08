@@ -1,9 +1,9 @@
 /**
  * Publish-workflow entry point. Reads the committed version from the checked-out
  * tag, builds, publishes to npm (fail-fast, idempotent, topological order), moves
- * `latest` for packages without a stable release, then generates release notes and
- * publishes the GitHub release. No version bump — the bump workflow already
- * committed and tagged the version this run publishes.
+ * `latest` for packages without a stable release, waits until npm resolves the new
+ * version, then publishes the GitHub release with generated notes. No version bump —
+ * the bump workflow already committed and tagged the version this run publishes.
  *
  * Usage: pnpm release-ci [--dry-run]
  *
@@ -18,11 +18,14 @@ import type { Workspace } from './lib/getWorkspace.js'
 
 import { addDistTag } from './lib/addDistTag.js'
 import { findChangelogBaseTag } from './lib/findChangelogBaseTag.js'
+import { getPackageDetails } from './lib/getPackageDetails.js'
 import { isVersionPublished } from './lib/getPackageRegistryVersions.js'
 import { getWorkspace } from './lib/getWorkspace.js'
 import { listReleaseTags } from './lib/listReleaseTags.js'
 import { PINNED_MAJOR } from './lib/pinnedMajor.js'
 import { isPreid, PREIDS } from './lib/preids.js'
+import { packagePublishList } from './lib/publishList.js'
+import { getSentinelShortNames, waitForSentinelVersions } from './lib/publishSentinels.js'
 import { isSecurityReleaseCommit, prependSecurityNotice } from './lib/securityRelease.js'
 import { generateReleaseNotes } from './utils/generateReleaseNotes.js'
 import { publishGitHubRelease } from './utils/publishGitHubRelease.js'
@@ -59,6 +62,8 @@ type ReleaseCiDeps = {
   }) => Promise<{ releaseUrl: string }>
   /** Tag that triggered the workflow (`GITHUB_REF_NAME`). Required unless dry-run. */
   triggerTag: string | undefined
+  /** Resolves when the sentinel packages resolve `version` on npm; throws on timeout */
+  waitForSentinelVersions: (args: { version: string }) => Promise<void>
   workspace: Pick<Workspace, 'build' | 'publish' | 'version'>
 }
 
@@ -78,6 +83,7 @@ export const runReleaseCi = async ({
     log,
     publishGitHubRelease,
     triggerTag,
+    waitForSentinelVersions,
     workspace,
   } = deps
 
@@ -144,6 +150,7 @@ export const runReleaseCi = async ({
     for (const name of v4OnlyPackagesToTag) {
       log(`[dry-run] would point dist-tag 'latest' at ${name}@${version}`)
     }
+    log(`[dry-run] would wait for ${version} to resolve on npm`)
     log(`[dry-run] would publish GitHub release for ${releaseTag}`)
     return
   }
@@ -157,6 +164,10 @@ export const runReleaseCi = async ({
     await tagLatest({ addDistTag, log, name, version })
   }
 
+  // The published release announces the version (issue comments, Discord, website),
+  // so it waits until users can install it.
+  await waitForSentinelVersions({ version })
+
   const { releaseUrl: publishedUrl } = await publishGitHubRelease({
     branch: 'main',
     releaseNotes,
@@ -168,6 +179,9 @@ export const runReleaseCi = async ({
 async function main(): Promise<void> {
   const argv = minimist(process.argv.slice(2))
   const dryRun = Boolean(argv['dry-run'])
+  const sentinelNames = (
+    await getPackageDetails(getSentinelShortNames({ publishList: packagePublishList }))
+  ).map((pkg) => pkg.name)
 
   await runReleaseCi({
     deps: {
@@ -184,6 +198,13 @@ async function main(): Promise<void> {
       log: console.log,
       publishGitHubRelease,
       triggerTag: process.env.GITHUB_REF_NAME,
+      waitForSentinelVersions: ({ version }) =>
+        waitForSentinelVersions({
+          isPublished: isVersionPublished,
+          log: console.log,
+          sentinelNames,
+          version,
+        }),
       workspace: getWorkspace(),
     },
     dryRun,

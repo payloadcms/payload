@@ -17,6 +17,7 @@ const baseDeps = () => ({
   log: vi.fn(),
   publishGitHubRelease: vi.fn(async () => ({ releaseUrl: 'https://gh/release' })),
   triggerTag: defaultTriggerTag,
+  waitForSentinelVersions: vi.fn(async (_args: { version: string }) => {}),
   workspace: {
     build: vi.fn(async () => {}),
     publish: vi.fn(async () => {}),
@@ -84,6 +85,31 @@ describe('runReleaseCi', () => {
     const releaseOrder = deps.publishGitHubRelease.mock.invocationCallOrder[0]
     expect(tagOrder).toBeGreaterThan(publishOrder)
     expect(releaseOrder).toBeGreaterThan(tagOrder)
+  })
+
+  it('should wait for npm to resolve the version after dist-tags and before the GitHub release', async () => {
+    const deps = makeDeps()
+
+    await runReleaseCi({ deps, dryRun: false })
+
+    expect(deps.waitForSentinelVersions).toHaveBeenCalledWith({ version: betaVersion })
+    const tagOrder = deps.addDistTag.mock.invocationCallOrder.at(-1) ?? 0
+    const waitOrder = deps.waitForSentinelVersions.mock.invocationCallOrder[0]
+    const releaseOrder = deps.publishGitHubRelease.mock.invocationCallOrder[0]
+    expect(waitOrder).toBeGreaterThan(tagOrder)
+    expect(releaseOrder).toBeGreaterThan(waitOrder ?? 0)
+  })
+
+  it('should not publish the GitHub release when npm does not resolve the version', async () => {
+    const deps = makeDeps({
+      waitForSentinelVersions: vi.fn(async (_args: { version: string }) => {
+        throw new Error('payload did not resolve 4.0.0-beta.10 on npm within 600s')
+      }),
+    })
+
+    await expect(runReleaseCi({ deps, dryRun: false })).rejects.toThrow(/did not resolve/)
+
+    expect(deps.publishGitHubRelease).not.toHaveBeenCalled()
   })
 
   it('should retry a failed dist-tag once', async () => {
@@ -253,6 +279,7 @@ describe('runReleaseCi', () => {
     expect(deps.workspace.build).not.toHaveBeenCalled()
     expect(deps.workspace.publish).not.toHaveBeenCalled()
     expect(deps.addDistTag).not.toHaveBeenCalled()
+    expect(deps.waitForSentinelVersions).not.toHaveBeenCalled()
     expect(deps.publishGitHubRelease).not.toHaveBeenCalled()
     expect(deps.generateReleaseNotes).toHaveBeenCalledOnce()
   })
