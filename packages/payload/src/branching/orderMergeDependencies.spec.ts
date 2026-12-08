@@ -13,7 +13,7 @@ describe('orderMergeDependencies', () => {
       selectedChangeIDs: new Set(ids),
     })
 
-    expect(result.hasCycle).toBe(false)
+    expect(result.isBlockedOnlyByCycle).toBe(false)
     expect([...result.orderedIDs]).toEqual(ids.reverse())
   })
 })

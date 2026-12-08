@@ -11,7 +11,16 @@ export function orderMergeDependencies({
 }) {
   const blockedChangeIDs = new Set(initiallyBlockedChangeIDs)
   const orderedIDs = new Set<string>()
-  let hasCycle = false
+  // An unselected target blocks the merge even if another dependency is part of a cycle.
+  for (const [changeID, dependencyIDs] of dependencies) {
+    for (const dependencyID of dependencyIDs) {
+      if (!selectedChangeIDs.has(dependencyID) && !availableChangeIDs?.has(dependencyID)) {
+        blockedChangeIDs.add(changeID)
+        break
+      }
+    }
+  }
+  const hasUnavailableDependencies = blockedChangeIDs.size > 0
 
   const getFrame = (id: string) => ({ id, remaining: dependencies.get(id)?.values() })
 
@@ -42,9 +51,7 @@ export function orderMergeDependencies({
         continue
       }
 
-      const isCycle = path.has(dependencyID)
-      if (isCycle || blockedChangeIDs.has(dependencyID) || !selectedChangeIDs.has(dependencyID)) {
-        hasCycle ||= isCycle
+      if (path.has(dependencyID) || blockedChangeIDs.has(dependencyID)) {
         for (const id of path) {
           blockedChangeIDs.add(id)
         }
@@ -56,5 +63,9 @@ export function orderMergeDependencies({
     }
   }
 
-  return { blockedChangeIDs, hasCycle, orderedIDs }
+  return {
+    blockedChangeIDs,
+    isBlockedOnlyByCycle: !hasUnavailableDependencies && blockedChangeIDs.size > 0,
+    orderedIDs,
+  }
 }

@@ -2,6 +2,7 @@ import type { SanitizedCollectionConfig } from '../collections/config/types.js'
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 
 import { ValidationError } from '../errors/index.js'
+import { validateFilterOptions } from '../fields/validateFilterOptions.js'
 import { deepCopyObjectSimple } from '../utilities/deepCopyObject.js'
 import { flattenDataByLocale } from '../utilities/flattenDataByLocale.js'
 import {
@@ -58,7 +59,7 @@ export async function validatePromotedLocales({
         data: incomingData,
         dataShape: 'flattened',
         fields: collection.flattenedFields,
-        onlyFiltered: true,
+        onlyLocalizedFilters: true,
         payloadBlocks: req.payload.blocks,
       })
     ) {
@@ -79,9 +80,16 @@ export async function validatePromotedLocales({
       req: validationReq,
       saveValidation: {
         fieldsToValidate,
-        shouldValidateField: (field) =>
+        getFieldValidator: ({ field, parentIsLocalized, value }) =>
           (field.type === 'relationship' || field.type === 'upload') &&
-          field.filterOptions !== undefined,
+          (parentIsLocalized || field.localized) &&
+          !field.virtual &&
+          field.filterOptions !== undefined &&
+          value != null &&
+          value !== '' &&
+          (!Array.isArray(value) || value.length > 0)
+            ? validateFilterOptions
+            : undefined,
         skipValidation: false,
       },
       skipMutationHooks: true,

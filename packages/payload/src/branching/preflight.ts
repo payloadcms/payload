@@ -4,7 +4,6 @@ import type { MergeValidationSources } from './mergeValidationSources.js'
 
 import { executeAccess } from '../auth/executeAccess.js'
 import { hasWhereAccessResult } from '../auth/types.js'
-import { APIError } from '../errors/index.js'
 import { getAccessOperationRequest } from '../utilities/getAccessOperationRequest.js'
 import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
@@ -71,7 +70,7 @@ type DependencyCandidate = {
 
 type MergeDependencyPreflightResult = {
   blocked: BlockedChange[]
-  hasCycle: boolean
+  isBlockedOnlyByCycle: boolean
   orderedChanges: ResolvedChange['change'][]
 }
 
@@ -557,25 +556,6 @@ export const runGlobalMergePreflight = async ({
   return blocked
 }
 
-/**
- * Blocks selected changes that would make main refer to content which only exists on a branch.
- *
- * Dependencies are resolved as a group. This also handles chains: if one selected create is
- * blocked, every selected change which depends on that create becomes blocked in turn.
- */
-export const runMergeDependencyPreflight = async ({
-  throwOnCycle = false,
-  ...args
-}: { throwOnCycle?: boolean } & RunMergeDependencyPreflightArgs): Promise<BlockedChange[]> => {
-  const { blocked, hasCycle } = await resolveMergeDependencies(args)
-
-  if (throwOnCycle && hasCycle && !args.initiallyBlocked.length) {
-    throw new APIError('The selected changes contain a circular dependency.', 409)
-  }
-
-  return blocked
-}
-
 export const hasUnavailableBranchCreatedDependency = async ({
   availableChangeIDs,
   collectionSlug,
@@ -638,6 +618,12 @@ export const hasUnavailableBranchCreatedDependency = async ({
   )
 }
 
+/**
+ * Blocks selected changes that would make main refer to content which only exists on a branch.
+ *
+ * Dependencies are resolved as a group. This also handles chains: if one selected create is
+ * blocked, every selected change which depends on that create becomes blocked in turn.
+ */
 export const resolveMergeDependencies = async ({
   availableChangeIDs,
   initiallyBlocked,
@@ -648,7 +634,7 @@ export const resolveMergeDependencies = async ({
 }: RunMergeDependencyPreflightArgs): Promise<MergeDependencyPreflightResult> => {
   const changes = pending.map(({ change }) => change)
   if (!hasPendingRelationshipValues({ payload, pending, pendingGlobals })) {
-    return { blocked: [], hasCycle: false, orderedChanges: changes }
+    return { blocked: [], isBlockedOnlyByCycle: false, orderedChanges: changes }
   }
 
   // Deliberately spans every branch. A stored relationship can name a document
@@ -657,7 +643,7 @@ export const resolveMergeDependencies = async ({
   const branchCreates = await findPendingBranchCreates({ collectionSlugs, payload, req })
 
   if (!branchCreates.length) {
-    return { blocked: [], hasCycle: false, orderedChanges: changes }
+    return { blocked: [], isBlockedOnlyByCycle: false, orderedChanges: changes }
   }
 
   const blockedChangeIDs = new Set(initiallyBlocked.map(({ changeID }) => String(changeID)))
@@ -798,7 +784,7 @@ export const resolveMergeDependencies = async ({
   )
   const {
     blockedChangeIDs: unavailableChangeIDs,
-    hasCycle,
+    isBlockedOnlyByCycle,
     orderedIDs,
   } = orderMergeDependencies({
     availableChangeIDs,
@@ -820,7 +806,7 @@ export const resolveMergeDependencies = async ({
     blocked: candidates
       .filter(({ blockedChange }) => unavailableChangeIDs.has(String(blockedChange.changeID)))
       .map(({ blockedChange }) => blockedChange),
-    hasCycle,
+    isBlockedOnlyByCycle,
     orderedChanges,
   }
 }

@@ -30,7 +30,6 @@ import {
   hasUnavailableBranchCreatedDependency,
   resolveMergeDependencies,
   runGlobalMergePreflight,
-  runMergeDependencyPreflight,
   runMergePreflight,
 } from '../preflight.js'
 import { readCollectionMergeSnapshot } from '../readMergeSnapshot.js'
@@ -382,7 +381,7 @@ export const executeMerge = async ({
           }
         }
 
-        const dependencyBlockedAtUse = await runMergeDependencyPreflight({
+        const { blocked: dependencyBlockedAtUse } = await resolveMergeDependencies({
           availableChangeIDs: appliedChangeIDs,
           initiallyBlocked: [],
           payload,
@@ -528,7 +527,7 @@ export const executeMerge = async ({
         }
       }) satisfies CaptureSavedVersionID
 
-      const dependencyBlockedAtUse = await runMergeDependencyPreflight({
+      const { blocked: dependencyBlockedAtUse } = await resolveMergeDependencies({
         availableChangeIDs: appliedChangeIDs,
         initiallyBlocked: [],
         payload,

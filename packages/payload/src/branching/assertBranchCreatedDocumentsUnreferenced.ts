@@ -467,14 +467,14 @@ export const hasConfiguredRelationshipValue = ({
   data,
   dataShape,
   fields,
-  onlyFiltered = false,
+  onlyLocalizedFilters = false,
   parentIsLocalized = false,
   payloadBlocks,
 }: {
   data: unknown
   dataShape: BranchCreatedReferenceArgs['dataShape']
   fields: FlattenedField[]
-  onlyFiltered?: boolean
+  onlyLocalizedFilters?: boolean
   parentIsLocalized?: boolean
   payloadBlocks: PayloadRequest['payload']['blocks']
 }): boolean => {
@@ -484,7 +484,7 @@ export const hasConfiguredRelationshipValue = ({
         data: entry,
         dataShape,
         fields,
-        onlyFiltered,
+        onlyLocalizedFilters,
         parentIsLocalized,
         payloadBlocks,
       }),
@@ -508,7 +508,7 @@ export const hasConfiguredRelationshipValue = ({
 
     if (field.type === 'relationship' || field.type === 'upload') {
       if (
-        (!onlyFiltered || field.filterOptions !== undefined) &&
+        (!onlyLocalizedFilters || (nestedParentIsLocalized && field.filterOptions !== undefined)) &&
         fieldValues.some((value) =>
           nestedValueMatches({
             matches: (nestedValue) =>
@@ -524,7 +524,10 @@ export const hasConfiguredRelationshipValue = ({
     }
 
     if (field.type === 'richText') {
-      if (!onlyFiltered && fieldValues.some((value) => value !== undefined && value !== null)) {
+      if (
+        !onlyLocalizedFilters &&
+        fieldValues.some((value) => value !== undefined && value !== null)
+      ) {
         return true
       }
 
@@ -538,7 +541,7 @@ export const hasConfiguredRelationshipValue = ({
             data: value,
             dataShape,
             fields: field.flattenedFields,
-            onlyFiltered,
+            onlyLocalizedFilters,
             parentIsLocalized: nestedParentIsLocalized,
             payloadBlocks,
           }),
@@ -570,11 +573,11 @@ export const hasConfiguredRelationshipValue = ({
                   data: rowRecord,
                   dataShape,
                   fields: block.flattenedFields,
-                  onlyFiltered,
+                  onlyLocalizedFilters,
                   parentIsLocalized: nestedParentIsLocalized,
                   payloadBlocks,
                 })
-              : !onlyFiltered
+              : !onlyLocalizedFilters
           },
           value,
         }),

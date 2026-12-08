@@ -1,5 +1,5 @@
 import type { SanitizedCollectionConfig } from '../collections/config/types.js'
-import type { Field, TabAsField } from '../fields/config/types.js'
+import type { GetFieldValidator } from '../fields/hooks/beforeChange/index.js'
 import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 import type { ValidationResult } from '../types/validation.js'
@@ -39,7 +39,7 @@ type RunValidationLifecycleArgs = {
   /** Applies save-time field scope, draft validation, and untranslated-locale allowances. */
   saveValidation?: {
     fieldsToValidate?: ReadonlySet<string>
-    shouldValidateField?: (field: Field | TabAsField) => boolean
+    getFieldValidator?: GetFieldValidator
     skipValidation: boolean
   }
   skipFieldAccess?: boolean
@@ -163,6 +163,7 @@ export async function runValidationLifecycle(
       doc: originalDoc,
       docWithLocales,
       fieldsToValidate: saveValidation?.fieldsToValidate,
+      getFieldValidator: saveValidation?.getFieldValidator,
       global,
       isValidationOperation: true,
       onDataProcessed: (result) => {
@@ -171,7 +172,6 @@ export async function runValidationLifecycle(
       operation: validationOperation,
       overrideAccess,
       req,
-      shouldValidateField: saveValidation?.shouldValidateField,
       skipHooks: skipMutationHooks,
       skipValidation: saveValidation?.skipValidation,
     })

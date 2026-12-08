@@ -4,13 +4,14 @@ import type { MergeResult } from '../merge.js'
 import type { BranchOperation, MergeableChange, MergeWarning } from '../types.js'
 import type { BranchMergeValidationError } from '../validation.js'
 
+import { APIError } from '../../errors/index.js'
 import { createPayloadRequest } from '../../utilities/createPayloadRequest.js'
 import { assertBranchActionAccess } from '../assertBranchActionAccess.js'
 import { resolveEffectiveOperations } from '../effectiveOperations.js'
 import { MergeValidationSources } from '../mergeValidationSources.js'
 import {
+  resolveMergeDependencies,
   runGlobalMergePreflight,
-  runMergeDependencyPreflight,
   runMergePreflight,
 } from '../preflight.js'
 import { withoutBranch } from '../resolveBranch.js'
@@ -111,15 +112,17 @@ export const prepareMerge = async ({
     (change) => change.entityType === 'global',
   ) as PreparedBranchChange[]
   const resolved = await resolveEffectiveOperations({ branch, changes: pending, payload, req })
-  const { blocked, validation } = await checkPendingMerge({
+  const { blocked, cycleError, validation } = await checkPendingMerge({
     branch,
-    dryRun,
     overrideAccess,
     payload,
     pendingGlobals,
     req,
     resolved,
   })
+  if (!dryRun && cycleError) {
+    throw cycleError
+  }
   const hasPreflightErrors = blocked.length > 0 || !validation.valid
   const applicable = hasPreflightErrors ? [] : pending
   const applicableGlobals = hasPreflightErrors ? [] : pendingGlobals
@@ -218,7 +221,7 @@ export const revalidatePreparedMerge = async ({
     payload,
     req,
   })
-  const { blocked, validation } = await checkPendingMerge({
+  const { blocked, cycleError, validation } = await checkPendingMerge({
     branch,
     overrideAccess,
     payload,
@@ -226,6 +229,10 @@ export const revalidatePreparedMerge = async ({
     req,
     resolved: refreshedResolved,
   })
+
+  if (cycleError) {
+    throw cycleError
+  }
 
   return {
     blocked,
@@ -236,7 +243,6 @@ export const revalidatePreparedMerge = async ({
 
 async function checkPendingMerge({
   branch,
-  dryRun = false,
   overrideAccess,
   payload,
   pendingGlobals,
@@ -244,7 +250,6 @@ async function checkPendingMerge({
   resolved,
 }: {
   branch: string
-  dryRun?: boolean
   overrideAccess: boolean
   payload: Payload
   pendingGlobals: PreparedBranchChange[]
@@ -270,16 +275,14 @@ async function checkPendingMerge({
       })
 
   blocked.push(...blockedGlobals)
-  blocked.push(
-    ...(await runMergeDependencyPreflight({
-      initiallyBlocked: blocked,
-      payload,
-      pending: resolved,
-      pendingGlobals,
-      req: targetReq,
-      throwOnCycle: !dryRun,
-    })),
-  )
+  const dependencies = await resolveMergeDependencies({
+    initiallyBlocked: blocked,
+    payload,
+    pending: resolved,
+    pendingGlobals,
+    req: targetReq,
+  })
+  blocked.push(...dependencies.blocked)
 
   const blockedChangeIDs = blocked.length
     ? new Set(blocked.map(({ changeID }) => String(changeID)))
@@ -296,5 +299,9 @@ async function checkPendingMerge({
     req: targetReq,
     validationSources,
   })
-  return { blocked, validation }
+  const cycleError =
+    dependencies.isBlockedOnlyByCycle && validation.valid
+      ? new APIError('The selected changes contain a circular dependency.', 409)
+      : undefined
+  return { blocked, cycleError, validation }
 }

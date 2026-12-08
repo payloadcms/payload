@@ -111,13 +111,13 @@ describe('hasConfiguredRelationshipValue', () => {
     ).toBe(true)
   })
 
-  it('should skip unfiltered relationships and rich text when checking only filtered fields', () => {
+  it('should skip unfiltered relationships and rich text when checking localized filters', () => {
     expect(
       hasConfiguredRelationshipValue({
         data: { category: 'category-id', content: { root: {} } },
         dataShape: 'flattened',
         fields: [...fields, { name: 'content', type: 'richText' } as FlattenedField],
-        onlyFiltered: true,
+        onlyLocalizedFilters: true,
         payloadBlocks,
       }),
     ).toBe(false)
