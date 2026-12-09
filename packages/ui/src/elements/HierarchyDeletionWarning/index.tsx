@@ -41,6 +41,7 @@ type Selection = Record<string, { all?: boolean; ids?: (number | string)[] }>
 
 type PreviewRequest = {
   permanentlyDelete: boolean
+  permanentlyDeleteAssignedDocuments?: boolean
   search?: string
   selections: Selection
   viewType?: 'trash'
@@ -52,6 +53,7 @@ type Props = {
   id?: string
   isOpen: boolean
   permanentlyDelete: boolean
+  permanentlyDeleteAssignedDocuments?: boolean
   permanentlyDeleteCollections?: string[]
   search?: string
   selections: Selection
@@ -64,6 +66,7 @@ export function HierarchyDeletionWarning({
   collections,
   isOpen,
   permanentlyDelete,
+  permanentlyDeleteAssignedDocuments,
   permanentlyDeleteCollections,
   search,
   selections,
@@ -105,6 +108,7 @@ export function HierarchyDeletionWarning({
       .map((deletePermanently): PreviewRequest => ({
         ...previewParams,
         permanentlyDelete: deletePermanently,
+        permanentlyDeleteAssignedDocuments: deletePermanently && permanentlyDeleteAssignedDocuments,
         selections: Object.fromEntries(
           collections
             .filter(({ slug, hierarchy }) => {

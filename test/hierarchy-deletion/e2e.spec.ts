@@ -48,7 +48,12 @@ test('bulk deleting a hierarchy item trashes it and its descendants', async ({ p
   try {
     await initPage({ page, serverURL })
     await page.goto(new AdminUrlUtil(serverURL, foldersSlug).hierarchy)
-    await page.locator('tr', { hasText: parent.title }).getByRole('checkbox').check()
+    await expect(async () => {
+      const checkbox = page.locator('tr', { hasText: parent.title }).getByRole('checkbox')
+      await checkbox.uncheck()
+      await checkbox.check()
+      await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
+    }).toPass()
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
 
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
@@ -92,7 +97,12 @@ test('bulk deleting a hierarchy page previews and trashes its descendants', asyn
   try {
     await initPage({ page, serverURL })
     await page.goto(new AdminUrlUtil(serverURL, pagesSlug).hierarchy)
-    await page.locator('tr', { hasText: parent.title }).getByRole('checkbox').check()
+    await expect(async () => {
+      const checkbox = page.locator('tr', { hasText: parent.title }).getByRole('checkbox')
+      await checkbox.uncheck()
+      await checkbox.check()
+      await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
+    }).toPass()
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
 
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
@@ -117,20 +127,25 @@ test('keeps the impact list visible while permanent deletion preview refreshes',
   page,
 }) => {
   const parent = await payload.create({
-    collection: localizedPagesSlug,
-    data: { title: 'Localized preview parent' },
+    collection: foldersSlug,
+    data: { title: 'Permanent preview folder' },
     overrideAccess: true,
   })
   const child = await payload.create({
     collection: localizedPagesSlug,
-    data: { title: 'Localized preview child', parent: parent.id },
+    data: { [folderFieldName]: parent.id, title: 'About page' },
     overrideAccess: true,
   })
 
   try {
     await initPage({ page, serverURL })
-    await page.goto(new AdminUrlUtil(serverURL, localizedPagesSlug).hierarchy)
-    await page.locator('tr', { hasText: parent.title }).getByRole('checkbox').check()
+    await page.goto(new AdminUrlUtil(serverURL, foldersSlug).hierarchy)
+    await expect(async () => {
+      const checkbox = page.locator('tr', { hasText: parent.title }).getByRole('checkbox')
+      await checkbox.uncheck()
+      await checkbox.check()
+      await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
+    }).toPass()
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
 
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
@@ -160,12 +175,26 @@ test('keeps the impact list visible while permanent deletion preview refreshes',
     }
 
     await expect(confirmation.locator('.hierarchy-deletion-warning__overlay')).toBeHidden()
+    await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Delete')
+    await confirmation.locator('[data-dialog-action="confirm"]').click()
+    await expect
+      .poll(
+        async () =>
+          (
+            await payload.find({
+              collection: localizedPagesSlug,
+              trash: true,
+              where: { id: { equals: child.id } },
+            })
+          ).docs.length,
+      )
+      .toBe(0)
   } finally {
     await payload
       .delete({ collection: localizedPagesSlug, id: child.id, overrideAccess: true, trash: true })
       .catch(() => {})
     await payload
-      .delete({ collection: localizedPagesSlug, id: parent.id, overrideAccess: true, trash: true })
+      .delete({ collection: foldersSlug, id: parent.id, overrideAccess: true, trash: true })
       .catch(() => {})
   }
 })
