@@ -3111,6 +3111,64 @@ test.suite('Auth', { config: './config.ts', resetBetweenTests: false }, () => {
   })
 
   test.describe('Sessions', () => {
+    const expectSessionOperationToPreserveConcurrentUpdate = async ({
+      operation,
+      payload,
+      userID,
+    }: {
+      operation: () => Promise<unknown>
+      payload: Payload
+      userID: number | string
+    }): Promise<void> => {
+      const concurrentValue = `concurrent-update-${Date.now()}`
+      const updateOne = payload.db.updateOne.bind(payload.db)
+      let concurrentUpdateInjected = false
+
+      const updateOneSpy = vitest
+        .spyOn(payload.db, 'updateOne')
+        .mockImplementation(async (args) => {
+          const isTargetSessionWrite =
+            !concurrentUpdateInjected &&
+            args.collection === slug &&
+            args.id === userID &&
+            args.returning === false &&
+            Array.isArray(args.data.sessions)
+
+          if (isTargetSessionWrite) {
+            concurrentUpdateInjected = true
+
+            await updateOne({
+              id: userID,
+              collection: slug,
+              data: {
+                custom: concurrentValue,
+              },
+              req: args.req,
+            })
+          }
+
+          return updateOne(args)
+        })
+
+      try {
+        await operation()
+      } finally {
+        updateOneSpy.mockRestore()
+      }
+
+      const updatedUser = await payload.findByID({
+        id: userID,
+        collection: slug,
+      })
+
+      expect(concurrentUpdateInjected).toBe(true)
+      expect(updatedUser).toMatchObject({
+        custom: concurrentValue,
+        loginMetadata: [{ info: 'preserve-session-metadata' }],
+        roles: ['user'],
+      })
+    }
+
     test('should set a session on a user', async ({ payload }) => {
       const authenticated = await payload.login({
         collection: slug,
@@ -3143,6 +3201,44 @@ test.suite('Auth', { config: './config.ts', resetBetweenTests: false }, () => {
       expect(matchedSession).toBeDefined()
       expect(matchedSession?.createdAt).toBeDefined()
       expect(matchedSession?.expiresAt).toBeDefined()
+    })
+
+    test('should preserve concurrent field updates when logging in', async ({ payload }) => {
+      expect.hasAssertions()
+
+      const testUser = await payload.create({
+        collection: slug,
+        data: {
+          custom: 'before-login',
+          email: `session-login-${Date.now()}@example.com`,
+          loginMetadata: [{ info: 'preserve-session-metadata' }],
+          password: 'test123',
+          roles: ['user'],
+        },
+      })
+
+      try {
+        await expectSessionOperationToPreserveConcurrentUpdate({
+          operation: async () => {
+            const result = await payload.login({
+              collection: slug,
+              data: {
+                email: testUser.email,
+                password: 'test123',
+              },
+            })
+
+            expect(result.token).toBeTruthy()
+          },
+          payload,
+          userID: testUser.id,
+        })
+      } finally {
+        await payload.delete({
+          id: testUser.id,
+          collection: slug,
+        })
+      }
     })
 
     test('should log out a user and delete only the session being logged out', async ({
@@ -3197,6 +3293,52 @@ test.suite('Auth', { config: './config.ts', resetBetweenTests: false }, () => {
       expect(existingSession?.id).toStrictEqual(decoded2.sid)
     })
 
+    test('should preserve concurrent field updates when logging out', async ({
+      payload,
+      restClient,
+    }) => {
+      expect.hasAssertions()
+
+      const testUser = await payload.create({
+        collection: slug,
+        data: {
+          custom: 'before-logout',
+          email: `session-logout-${Date.now()}@example.com`,
+          loginMetadata: [{ info: 'preserve-session-metadata' }],
+          password: 'test123',
+          roles: ['user'],
+        },
+      })
+      const authenticated = await payload.login({
+        collection: slug,
+        data: {
+          email: testUser.email,
+          password: 'test123',
+        },
+      })
+
+      try {
+        await expectSessionOperationToPreserveConcurrentUpdate({
+          operation: async () => {
+            const response = await restClient.POST(`/${slug}/logout`, {
+              headers: {
+                Authorization: `JWT ${authenticated.token}`,
+              },
+            })
+
+            expect(response.status).toBe(200)
+          },
+          payload,
+          userID: testUser.id,
+        })
+      } finally {
+        await payload.delete({
+          id: testUser.id,
+          collection: slug,
+        })
+      }
+    })
+
     test('should refresh an existing session', async ({ payload, restClient }) => {
       const authenticated = await payload.login({
         collection: slug,
@@ -3248,6 +3390,52 @@ test.suite('Auth', { config: './config.ts', resetBetweenTests: false }, () => {
       expect(new Date(matchedSession?.expiresAt as unknown as string).getTime()).toBeLessThan(
         new Date(matchedRefreshedSession?.expiresAt).getTime(),
       )
+    })
+
+    test('should preserve concurrent field updates when refreshing a session', async ({
+      payload,
+      restClient,
+    }) => {
+      expect.hasAssertions()
+
+      const testUser = await payload.create({
+        collection: slug,
+        data: {
+          custom: 'before-refresh',
+          email: `session-refresh-${Date.now()}@example.com`,
+          loginMetadata: [{ info: 'preserve-session-metadata' }],
+          password: 'test123',
+          roles: ['user'],
+        },
+      })
+      const authenticated = await payload.login({
+        collection: slug,
+        data: {
+          email: testUser.email,
+          password: 'test123',
+        },
+      })
+
+      try {
+        await expectSessionOperationToPreserveConcurrentUpdate({
+          operation: async () => {
+            const response = await restClient.POST(`/${slug}/refresh-token`, {
+              headers: {
+                Authorization: `JWT ${authenticated.token}`,
+              },
+            })
+
+            expect(response.status).toBe(200)
+          },
+          payload,
+          userID: testUser.id,
+        })
+      } finally {
+        await payload.delete({
+          id: testUser.id,
+          collection: slug,
+        })
+      }
     })
 
     test('should reject a refresh when its session is revoked after authentication', async ({
