@@ -58,6 +58,12 @@ export const sanitizeHierarchyCollection = (
       )
     }
 
+    if (existingParentField.relationTo !== collectionConfig.slug) {
+      throw new Error(
+        `Hierarchy parent field "${parentFieldName}" in collection "${collectionConfig.slug}" must use relationTo: "${collectionConfig.slug}"`,
+      )
+    }
+
     if (existingParentField.hasMany === true) {
       throw new Error(
         `Hierarchy parent field "${parentFieldName}" in collection "${collectionConfig.slug}" must have hasMany set to false`,
