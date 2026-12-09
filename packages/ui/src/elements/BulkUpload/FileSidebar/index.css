@@ -136,6 +136,7 @@
     font-weight: var(--text-body-small-font-weight);
     line-height: var(--text-body-small-line-height);
     color: var(--color-text-secondary);
+    text-align: start;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -195,6 +196,10 @@
     &:disabled {
       cursor: default;
       pointer-events: none;
+
+      .icon--x {
+        opacity: 0.3;
+      }
     }
   }
 
