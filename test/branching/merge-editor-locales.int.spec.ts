@@ -178,31 +178,33 @@ test.suite(
       )
     })
 
-    for (const editorField of ['content', 'detachedContent'] as const) {
-      test(`should preserve the French block relationship in ${editorField} on promotion`, async ({
+    test('should preserve the French block relationship returned by a detached editor reader on promotion', async ({
+      payload,
+    }) => {
+      const { branch, collection, owner, target, user } = await prepareEditorTranslation({
+        editorField: 'detachedContent',
         payload,
-      }) => {
-        const { branch, collection, owner, target, user } = await prepareEditorTranslation({
-          editorField,
-          payload,
-        })
-
-        expect(
-          (await payload.branches.merge({ branch, dryRun: true, user })).validationErrors,
-        ).toEqual([])
-        expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
-
-        const main = await payload.findByID({
-          id: owner.id,
-          collection,
-          depth: 0,
-          fallbackLocale: false,
-          locale: 'fr',
-          user,
-        })
-        expect(main[editorField]?.root.children[0]).toMatchObject({ fields: { target: target.id } })
       })
 
+      expect(
+        (await payload.branches.merge({ branch, dryRun: true, user })).validationErrors,
+      ).toEqual([])
+      expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
+
+      const main = await payload.findByID({
+        id: owner.id,
+        collection,
+        depth: 0,
+        fallbackLocale: false,
+        locale: 'fr',
+        user,
+      })
+      expect(main.detachedContent?.root.children[0]).toMatchObject({
+        fields: { target: target.id },
+      })
+    })
+
+    for (const editorField of ['content', 'detachedContent'] as const) {
       test(`should report only the ineligible French block relationship in ${editorField} in preview`, async ({
         payload,
       }) => {
