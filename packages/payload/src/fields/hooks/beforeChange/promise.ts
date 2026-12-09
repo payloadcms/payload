@@ -773,7 +773,13 @@ export const promise = async ({
 
       const editor: RichTextAdapter = field?.editor
 
-      if (skipHooks && getFieldValidator && !skipValidationFromHere && editor.getStoredSubFields) {
+      if (
+        skipHooks &&
+        getFieldValidator &&
+        !skipValidationFromHere &&
+        'getStoredSubFields' in editor &&
+        typeof editor.getStoredSubFields === 'function'
+      ) {
         const projectNode = readOnly ? projectDataByLocale : flattenDataByLocale
         for (const node of editor.getStoredSubFields({ req, value: siblingData[field.name] })) {
           const isLocalized = parentIsLocalized || Boolean(field.localized)

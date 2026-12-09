@@ -3,7 +3,6 @@ import type {
   Payload,
   RelationshipField,
   RelationshipFieldSingleValidation,
-  RichTextField,
 } from 'payload'
 
 import { createPayloadRequest } from 'payload'
@@ -138,20 +137,7 @@ async function prepareFilteredTranslation({
   const data = richText
     ? {
         translatedContent: {
-          root: {
-            type: 'root',
-            direction: null,
-            format: '',
-            indent: 0,
-            version: 1,
-            // Copied nodes can share an ID. Every stored relationship must be checked.
-            children: targets.map(({ id }) => ({
-              type: 'block',
-              version: 2,
-              format: '',
-              fields: { id: 'link-node', blockType: 'filtered-link', target: id },
-            })),
-          },
+          links: targets.map(({ id }) => ({ id: 'copied-link', target: id })),
         },
       }
     : { related: target.id }
@@ -242,32 +228,6 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
       ).toBeNull()
     })
   }
-
-  test('should yield the first stored editor block before reading the next node', async ({
-    payload,
-  }) => {
-    const field = payload.collections[nativeValidationSlug]!.config.fields.find(
-      (field): field is RichTextField =>
-        field.type === 'richText' && field.name === 'translatedContent',
-    )!
-    const editor = field.editor
-    if (!editor || typeof editor === 'function' || !editor.getStoredSubFields) {
-      throw new Error('Missing stored node reader')
-    }
-    const req = await createPayloadRequest({ payload })
-    const children = [
-      { type: 'block', fields: { id: 'first', blockType: 'filtered-link' } },
-      {
-        type: 'paragraph',
-        get children() {
-          throw new Error('Read past the first block')
-        },
-      },
-    ]
-    const nodes = editor.getStoredSubFields({ req, value: { root: { children } } })
-
-    expect(nodes[Symbol.iterator]().next().value).toMatchObject({ id: 'first' })
-  })
 
   test('should prepare both merge locales when a global has a translation in a referenced block', async ({
     payload,

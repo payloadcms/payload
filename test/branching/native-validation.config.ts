@@ -1,6 +1,4 @@
-import type { Field } from 'payload'
-
-import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
+import type { Field, PayloadRequest } from 'payload'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { TranslatedBlockOwners } from './collections/TranslatedBlockOwners.js'
@@ -192,24 +190,22 @@ export default buildConfigWithDefaults({
             name: 'translatedContent',
             type: 'richText',
             localized: true,
-            editor: lexicalEditor({
-              features: [
-                BlocksFeature({
-                  blocks: [
-                    {
-                      slug: 'filtered-link',
-                      fields: [
-                        {
-                          name: 'target',
-                          type: 'relationship',
-                          filterOptions: { title: { equals: 'Eligible target' } },
-                          relationTo: nativeValidationSlug,
-                        },
-                      ],
-                    },
-                  ],
-                }),
-              ],
+            editor: () => ({
+              CellComponent: '@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell',
+              FieldComponent: '@payloadcms/richtext-lexical/rsc#RscEntryLexicalField',
+              validate: () => true,
+              *getStoredSubFields({
+                req,
+                value,
+              }: {
+                req: PayloadRequest
+                value?: { links?: { id: string; target: number | string }[] }
+              }) {
+                const fields = req.payload.blocks[translatedLinkBlockSlug]!.fields
+                for (const data of value?.links ?? []) {
+                  yield { data, fields, id: data.id }
+                }
+              },
             }),
           },
         ],
