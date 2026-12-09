@@ -11,7 +11,7 @@ import { useNav } from '../context.js'
 export const NavSidebarToggle: React.FC<{
   baseClass?: string
 }> = ({ baseClass }) => {
-  const { navOpen, setNavOpen } = useNav()
+  const { navCloseRef, navOpen, setNavOpen } = useNav()
   const { t } = useTranslation()
 
   return (
@@ -22,6 +22,7 @@ export const NavSidebarToggle: React.FC<{
       onClick={() => {
         setNavOpen(false, true)
       }}
+      ref={navCloseRef}
       tabIndex={!navOpen ? -1 : undefined}
       type="button"
     >

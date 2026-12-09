@@ -8,10 +8,11 @@ import { usePathname } from '../../providers/RouterAdapter/index.js'
 
 type NavContextType = {
   hydrated: boolean
+  navCloseRef?: React.RefObject<HTMLButtonElement | null>
   navOpen: boolean
   navRef: React.RefObject<HTMLDivElement | null>
   navToggleRef?: React.RefObject<HTMLAnchorElement | HTMLButtonElement | null>
-  setNavOpen: (value: boolean, persist?: boolean) => void
+  setNavOpen: (isOpen: boolean, persist?: boolean) => void
 }
 
 /**
@@ -51,6 +52,7 @@ export const NavProvider: React.FC<{
 
   const { getPreference, setPreference } = usePreferences()
   const navRef = useRef<HTMLDivElement>(null)
+  const navCloseRef = useRef<HTMLButtonElement>(null)
   const navToggleRef = useRef<HTMLAnchorElement | HTMLButtonElement>(null)
   const shouldReturnFocus = useRef(false)
   const navPreferenceVersion = useRef(0)
@@ -61,18 +63,16 @@ export const NavProvider: React.FC<{
   const [navOpen, setNavOpenState] = React.useState(initialIsOpen)
 
   const setNavOpen = React.useCallback(
-    (value: boolean, persist = false) => {
-      if (!value) {
-        const nav = navRef.current?.parentElement
+    (isOpen: boolean, persist = false) => {
+      shouldReturnFocus.current = isOpen
+        ? navToggleRef.current === document.activeElement
+        : Boolean(navRef.current?.parentElement?.contains(document.activeElement))
 
-        shouldReturnFocus.current = Boolean(nav?.contains(nav.ownerDocument.activeElement))
-      }
-
-      setNavOpenState(value)
+      setNavOpenState(isOpen)
 
       if (persist) {
         navPreferenceVersion.current += 1
-        void setPreference(PREFERENCE_KEYS.NAV, { open: value }, true)
+        void setPreference(PREFERENCE_KEYS.NAV, { open: isOpen }, true)
       }
     },
     [setPreference],
@@ -81,17 +81,11 @@ export const NavProvider: React.FC<{
   const [hydrated, setHydrated] = React.useState(false)
 
   useEffect(() => {
-    if (!navOpen && shouldReturnFocus.current) {
+    if (shouldReturnFocus.current) {
       shouldReturnFocus.current = false
-      navToggleRef.current?.focus({ preventScroll: true })
-    } else if (
-      navOpen &&
-      navToggleRef.current === navToggleRef.current?.ownerDocument.activeElement &&
-      navToggleRef.current?.getClientRects().length === 0
-    ) {
-      navRef.current?.parentElement
-        ?.querySelector<HTMLButtonElement>('.nav__close')
-        ?.focus({ preventScroll: true })
+      const focusTarget = navOpen ? navCloseRef.current : navToggleRef.current
+
+      focusTarget?.focus({ preventScroll: true })
     }
   }, [navOpen])
 
@@ -168,7 +162,7 @@ export const NavProvider: React.FC<{
   }, [])
 
   return (
-    <NavContext value={{ hydrated, navOpen, navRef, navToggleRef, setNavOpen }}>
+    <NavContext value={{ hydrated, navCloseRef, navOpen, navRef, navToggleRef, setNavOpen }}>
       {children}
     </NavContext>
   )

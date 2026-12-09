@@ -1491,6 +1491,30 @@ test.describe('Admin accessibility', () => {
       await expect(nav.getByRole('button', { name: 'Hide sidebar', exact: true })).toBeFocused()
     })
 
+    test('should keep document focus when navigation automatically closes and reopens', async ({
+      page,
+    }) => {
+      const savedPreference = await page.request.post(`${serverURL}/api/payload-preferences/nav`, {
+        data: { value: { open: true } },
+      })
+
+      await expect(savedPreference).toBeOK()
+      await page.setViewportSize({ height: 900, width: 1280 })
+      await gotoCreatePost({ page, postsURL })
+      const nav = page.locator('aside.nav')
+      const title = page.locator('#field-title')
+
+      await expect(nav).toHaveClass(/nav--nav-open/)
+      await title.focus()
+      await page.setViewportSize({ height: 900, width: 1024 })
+      await expect(nav).not.toHaveClass(/nav--nav-open/)
+      await expect(title).toBeFocused()
+
+      await page.setViewportSize({ height: 900, width: 1280 })
+      await expect(nav).toHaveClass(/nav--nav-open/)
+      await expect(title).toBeFocused()
+    })
+
     test('should match the initial sidebar layout before and after hydration at 1024px', async ({
       browser,
       page,
