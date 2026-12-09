@@ -50,7 +50,6 @@ import {
 } from '../../../utilities/getVersionsConfig.js'
 import { resolvePublishAllLocales } from '../../../utilities/resolvePublishAllLocales.js'
 import { markTransactionWrite } from '../../../utilities/transactionMutationTracker.js'
-import { traverseForLocalizedFields } from '../../../utilities/traverseForLocalizedFields.js'
 import {
   buildAllLocalesPublicationHookDoc,
   canApplyAllLocalesStatusChange,
@@ -415,11 +414,7 @@ export const updateDocument = async <
     }
   }
 
-  if (
-    operation === 'create' &&
-    config.localization &&
-    traverseForLocalizedFields(collectionConfig.fields, req.payload.blocks)
-  ) {
+  if (operation === 'create' && config.localization && collectionConfig.hasLocalizedFields) {
     await validatePromotedLocales({
       id,
       collection: collectionConfig,

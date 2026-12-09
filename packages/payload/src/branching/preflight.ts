@@ -5,7 +5,6 @@ import type { MergeValidationSources } from './mergeValidationSources.js'
 import { executeAccess } from '../auth/executeAccess.js'
 import { hasWhereAccessResult } from '../auth/types.js'
 import { getAccessOperationRequest } from '../utilities/getAccessOperationRequest.js'
-import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
 import { getLatestGlobalVersion } from '../versions/getLatestGlobalVersion.js'
 import {
@@ -319,12 +318,11 @@ const getProposedWrites = async ({
     return [{ data: { deletedAt: item.write.data.deletedAt ?? null }, dataShape: 'flattened', req }]
   }
 
-  const fields = payload.collections[collectionSlug]!.config.fields
-  const localeCodes = payload.config.localization
-    ? traverseForLocalizedFields(fields, payload.blocks)
+  const { fields, hasLocalizedFields } = payload.collections[collectionSlug]!.config
+  const localeCodes =
+    payload.config.localization && hasLocalizedFields
       ? payload.config.localization.localeCodes
       : undefined
-    : undefined
   if (!localeCodes?.length) {
     return [
       {

@@ -2,7 +2,7 @@ import type { Field, FlattenedBlock } from '../fields/config/types.js'
 
 import { describe, expect, it } from 'vitest'
 
-import { flattenDataByLocale } from './flattenDataByLocale.js'
+import { flattenDataByLocale, projectDataByLocale } from './flattenDataByLocale.js'
 
 const localizedText = (name: string): Field => ({
   name,
@@ -10,6 +10,48 @@ const localizedText = (name: string): Field => ({
 })
 
 describe('flattenDataByLocale', () => {
+  it('should reuse untouched rows and editor values when reading one locale', () => {
+    const fields: Field[] = [
+      { name: 'rows', type: 'array', fields: [{ name: 'title', type: 'text', localized: true }] },
+      { name: 'body', type: 'richText', localized: true },
+    ]
+    const original = {
+      rows: [{ id: 'shared' }, { id: 'translated', title: { en: 'Hello', fr: 'Bonjour' } }],
+      body: { en: { root: {} }, fr: { root: {} } },
+    }
+    const view = projectDataByLocale({
+      configBlockReferences: [],
+      docWithLocales: original,
+      fields,
+      locale: 'fr',
+    })
+
+    expect(view.body).toBe(original.body.fr)
+    expect(view.rows[0]).toBe(original.rows[0])
+    expect(view.rows[1]).toEqual({ id: 'translated', title: 'Bonjour' })
+    expect(original.rows[1]?.title).toEqual({ en: 'Hello', fr: 'Bonjour' })
+  })
+
+  it('should copy only the selected locale and keep its mutable values isolated', () => {
+    const selected = { children: [{ text: 'French' }] }
+    const result = flattenDataByLocale({
+      configBlockReferences: [],
+      docWithLocales: {
+        content: {
+          get en() {
+            throw new Error('Read an unrelated translation')
+          },
+          fr: selected,
+        },
+      },
+      fields: [{ name: 'content', type: 'json', localized: true }],
+      locale: 'fr',
+    })
+
+    result.content.children[0].text = 'Changed by validation'
+    expect(selected.children[0].text).toBe('French')
+  })
+
   it('should recursively flatten localized arrays, blocks, groups, named tabs, and referenced blocks', () => {
     const referencedBlock = {
       fields: [localizedText('referencedText')],

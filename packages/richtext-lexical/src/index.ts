@@ -1,5 +1,4 @@
 import type { GenericLanguages, GenericTranslationsObject } from '@payloadcms/translations'
-import type { SerializedLexicalNode } from 'lexical'
 
 import { checkDependencies, deepMergeSimple } from 'payload'
 
@@ -23,7 +22,7 @@ import { featuresInputToEditorConfig } from './utilities/editorConfigFactory.js'
 import { getGenerateImportMap } from './utilities/generateImportMap.js'
 import { getGenerateSchemaMap } from './utilities/generateSchemaMap.js'
 import { getDefaultSanitizedEditorConfig } from './utilities/getDefaultSanitizedEditorConfig.js'
-import { recurseNodeTree } from './utilities/recurseNodeTree.js'
+import { iterateNodes } from './utilities/recurseNodeTree.js'
 import { richTextValidateHOC } from './validate/index.js'
 
 let checkedDependencies = false
@@ -136,9 +135,7 @@ export function lexicalEditor(args?: LexicalEditorArgs): LexicalRichTextAdapterP
         if (!getSubFields?.size || !getSubFieldsData?.size) {
           return
         }
-        const nodes: SerializedLexicalNode[] = []
-        recurseNodeTree({ flattenedNodes: nodes, nodes: value?.root?.children ?? [] })
-        for (const node of nodes) {
+        for (const node of iterateNodes(value?.root?.children ?? [])) {
           const fields = getSubFields.get(node.type)?.({ node, req })
           if (fields?.length) {
             const data = getSubFieldsData.get(node.type)?.({ node, req })

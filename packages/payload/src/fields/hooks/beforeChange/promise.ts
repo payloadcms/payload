@@ -8,13 +8,15 @@ import type { GetFieldValidator } from './index.js'
 
 import { MissingEditorProp } from '../../../errors/index.js'
 import { type RequestContext, validateBlocksFilterOptions } from '../../../index.js'
+import { cloneValidationData } from '../../../utilities/cloneValidationRequest.js'
 import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
 import { deepMergeWithSourceArrays } from '../../../utilities/deepMerge.js'
-import { flattenDataByLocale } from '../../../utilities/flattenDataByLocale.js'
+import { flattenDataByLocale, projectDataByLocale } from '../../../utilities/flattenDataByLocale.js'
 import { getTranslatedLabel } from '../../../utilities/getTranslatedLabel.js'
 import { isolateObjectProperty } from '../../../utilities/isolateObjectProperty.js'
 import { fieldAffectsData, fieldShouldBeLocalized, tabHasName } from '../../config/types.js'
 import { getFieldPaths } from '../../getFieldPaths.js'
+import { validateFilterOptions } from '../../validateFilterOptions.js'
 import { flattenValidationData } from './flattenValidationData.js'
 import { getExistingRowDoc } from './getExistingRowDoc.js'
 import { traverseFields } from './traverseFields.js'
@@ -61,6 +63,7 @@ type Args = {
   parentIsLocalized: boolean
   parentPath: string
   parentSchemaPath: string
+  readOnly?: boolean
   req: PayloadRequest
   siblingData: JsonObject
   siblingDoc: JsonObject
@@ -103,6 +106,7 @@ export const promise = async ({
   parentIsLocalized,
   parentPath,
   parentSchemaPath,
+  readOnly = false,
   req,
   siblingData,
   siblingDoc,
@@ -112,6 +116,30 @@ export const promise = async ({
   skipValidation,
   submittedTopLevelFieldNames,
 }: Args): Promise<void> => {
+  // A stored translation is already complete. Descend through containers and check selected leaves.
+  let storedValidator: ReturnType<GetFieldValidator>
+  if (readOnly) {
+    if (skipValidation) {
+      return
+    }
+    if (fieldAffectsData(field)) {
+      const value = siblingData[field.name!]
+      if (value == null) {
+        return
+      }
+      storedValidator = getFieldValidator?.({ field, parentIsLocalized, value })
+    }
+    if (
+      !storedValidator &&
+      !('fields' in field) &&
+      field.type !== 'blocks' &&
+      field.type !== 'tabs' &&
+      field.type !== 'richText'
+    ) {
+      return
+    }
+  }
+
   const { indexPath, path, schemaPath } = getFieldPaths({
     field,
     index: fieldIndex,
@@ -128,21 +156,29 @@ export const promise = async ({
   const schemaPathSegments = schemaPath ? schemaPath.split('.') : []
   const indexPathSegments = indexPath ? indexPath.split('-').filter(Boolean)?.map(Number) : []
 
-  const passesCondition = field.admin?.condition
-    ? Boolean(
-        field.admin.condition(data, siblingData, {
-          blockData: blockData!,
-          operation,
-          path: pathSegments,
-          user: req.user,
-        }),
-      )
-    : true
+  let passesCondition = true
+  if (field.admin?.condition) {
+    const context = readOnly
+      ? cloneValidationData({ data: { blockData, data, siblingData }, deferPropertyCopies: true })
+      : { blockData, data, siblingData }
+    passesCondition = Boolean(
+      field.admin.condition(context.data, context.siblingData, {
+        blockData: context.blockData!,
+        operation,
+        path: pathSegments,
+        user: req.user,
+      }),
+    )
+  }
   const isOutsideSubmittedFieldScope =
     submittedTopLevelFieldNames !== undefined &&
     fieldAffectsData(field) &&
     !submittedTopLevelFieldNames.has(pathSegments[0]!)
   let skipValidationFromHere = skipValidation || isOutsideSubmittedFieldScope || !passesCondition
+
+  if (readOnly && skipValidationFromHere) {
+    return
+  }
 
   if (fieldAffectsData(field)) {
     const shouldSkipValidationForLocalizedFallback =
@@ -190,11 +226,13 @@ export const promise = async ({
 
     const fieldName = field.name!
     const valueToValidate = siblingData[fieldName]
-    const validator = getFieldValidator
-      ? getFieldValidator({ field, parentIsLocalized, value: valueToValidate })
-      : 'validate' in field
-        ? field.validate
-        : undefined
+    const validator = readOnly
+      ? storedValidator
+      : getFieldValidator
+        ? getFieldValidator({ field, parentIsLocalized, value: valueToValidate })
+        : 'validate' in field
+          ? field.validate
+          : undefined
 
     if (
       (!getFieldValidator || validator) &&
@@ -255,8 +293,10 @@ export const promise = async ({
       let validationResult: string | true = true
       let failedLocale: string | undefined
 
-      const validationData = deepMergeWithSourceArrays<JsonObject>(doc, data)
-      const validationSiblingData = deepMergeWithSourceArrays<JsonObject>(siblingDoc, siblingData)
+      const validationData = readOnly ? data : deepMergeWithSourceArrays<JsonObject>(doc, data)
+      const validationSiblingData = readOnly
+        ? siblingData
+        : deepMergeWithSourceArrays<JsonObject>(siblingDoc, siblingData)
 
       for (const { locale, value } of localizedValuesToValidate) {
         // Scope `req.locale` to the locale being validated without mutating the shared request.
@@ -293,12 +333,30 @@ export const promise = async ({
             }
           : { blockData, data: validationData, siblingData: validationSiblingData }
 
-        validationResult = await validateFn(value as never, {
+        const input = {
+          ...localeContext,
+          previousValue: locale
+            ? (siblingDoc[fieldName] as JsonObject)?.[locale]
+            : siblingDoc[fieldName],
+          value,
+        }
+        // Each callback can mutate its inputs. Copy the properties it actually reads.
+        const needsPrivateContext =
+          readOnly &&
+          !(
+            validator === validateFilterOptions &&
+            'filterOptions' in field &&
+            typeof field.filterOptions !== 'function'
+          )
+        const context = needsPrivateContext
+          ? cloneValidationData({ data: input, deferPropertyCopies: true })
+          : input
+        validationResult = await validateFn(context.value as never, {
           ...field,
           id,
-          blockData: localeContext.blockData!,
+          blockData: context.blockData!,
           collectionSlug: collection?.slug,
-          data: localeContext.data,
+          data: context.data,
           event: 'submit',
           // @ts-expect-error generic validation options cannot infer JSON fields
           jsonError,
@@ -306,11 +364,9 @@ export const promise = async ({
           overrideAccess,
           path: pathSegments,
           preferences: { fields: {} },
-          previousValue: locale
-            ? (siblingDoc[fieldName] as JsonObject)?.[locale]
-            : siblingDoc[fieldName],
+          previousValue: context.previousValue,
           req: validationReq,
-          siblingData: localeContext.siblingData,
+          siblingData: context.siblingData,
         })
 
         if (typeof validationResult === 'string') {
@@ -385,7 +441,7 @@ export const promise = async ({
     }
 
     // Push merge locale action if applicable
-    if (localization && fieldShouldBeLocalized({ field, parentIsLocalized })) {
+    if (!readOnly && localization && fieldShouldBeLocalized({ field, parentIsLocalized })) {
       mergeLocaleActions.push(() => {
         const localeData: Record<string, unknown> = {}
 
@@ -461,13 +517,15 @@ export const promise = async ({
               parentIsLocalized: parentIsLocalized || field.localized,
               parentPath: path + '.' + rowIndex,
               parentSchemaPath: schemaPath,
+              readOnly,
               req,
               siblingData: row as JsonObject,
-              siblingDoc: getExistingRowDoc(row as JsonObject, siblingDoc[field.name]),
-              siblingDocWithLocales: getExistingRowDoc(
-                row as JsonObject,
-                siblingDocWithLocales?.[field.name],
-              ),
+              siblingDoc: readOnly
+                ? (row as JsonObject)
+                : getExistingRowDoc(row as JsonObject, siblingDoc[field.name]),
+              siblingDocWithLocales: readOnly
+                ? (row as JsonObject)
+                : getExistingRowDoc(row as JsonObject, siblingDocWithLocales?.[field.name]),
               skipHooks,
               skipValidation: skipValidationFromHere,
               submittedTopLevelFieldNames,
@@ -487,12 +545,16 @@ export const promise = async ({
         const promises: Promise<void>[] = []
 
         rows.forEach((row, rowIndex) => {
-          const rowSiblingDoc = getExistingRowDoc(row as JsonObject, siblingDoc[field.name])
+          const rowSiblingDoc = readOnly
+            ? (row as JsonObject)
+            : getExistingRowDoc(row as JsonObject, siblingDoc[field.name])
 
-          const rowSiblingDocWithLocales = getExistingRowDoc(
-            row as JsonObject,
-            siblingDocWithLocales ? siblingDocWithLocales[field.name] : {},
-          )
+          const rowSiblingDocWithLocales = readOnly
+            ? (row as JsonObject)
+            : getExistingRowDoc(
+                row as JsonObject,
+                siblingDocWithLocales ? siblingDocWithLocales[field.name] : {},
+              )
 
           const blockTypeToMatch = (row as JsonObject).blockType || rowSiblingDoc.blockType
 
@@ -547,6 +609,7 @@ export const promise = async ({
                 parentIsLocalized: parentIsLocalized || field.localized,
                 parentPath: path + '.' + rowIndex,
                 parentSchemaPath: schemaPath + '.' + block.slug,
+                readOnly,
                 req,
                 siblingData: row as JsonObject,
                 siblingDoc: rowSiblingDoc,
@@ -596,6 +659,7 @@ export const promise = async ({
         parentIsLocalized,
         parentPath,
         parentSchemaPath: schemaPath,
+        readOnly,
         req,
         siblingData,
         siblingDoc,
@@ -616,16 +680,8 @@ export const promise = async ({
       const isNamedGroup = fieldAffectsData(field)
 
       if (isNamedGroup) {
-        if (typeof siblingData[field.name] !== 'object') {
-          siblingData[field.name] = {}
-        }
-
-        if (typeof siblingDoc[field.name] !== 'object') {
-          siblingDoc[field.name] = {}
-        }
-
-        if (typeof siblingDocWithLocales![field.name] !== 'object') {
-          siblingDocWithLocales![field.name] = {}
+        if (readOnly && (!siblingData[field.name] || typeof siblingData[field.name] !== 'object')) {
+          break
         }
         if (typeof siblingData[field.name] !== 'object') {
           siblingData[field.name] = {}
@@ -638,7 +694,6 @@ export const promise = async ({
         if (typeof siblingDocWithLocales![field.name] !== 'object') {
           siblingDocWithLocales![field.name] = {}
         }
-
         groupSiblingData = siblingData[field.name] as JsonObject
         groupSiblingDoc = siblingDoc[field.name] as JsonObject
         groupSiblingDocWithLocales = siblingDocWithLocales![field.name] as JsonObject
@@ -672,6 +727,7 @@ export const promise = async ({
         parentIsLocalized: parentIsLocalized || field.localized,
         parentPath: isNamedGroup ? path : parentPath,
         parentSchemaPath: schemaPath,
+        readOnly,
         req,
         siblingData: groupSiblingData,
         siblingDoc: groupSiblingDoc,
@@ -685,6 +741,9 @@ export const promise = async ({
     }
 
     case 'point': {
+      if (readOnly) {
+        break
+      }
       // Transform point data for storage
       if (
         Array.isArray(siblingData[field.name]) &&
@@ -715,11 +774,12 @@ export const promise = async ({
       const editor: RichTextAdapter = field?.editor
 
       if (skipHooks && getFieldValidator && !skipValidationFromHere && editor.getStoredSubFields) {
+        const projectNode = readOnly ? projectDataByLocale : flattenDataByLocale
         for (const node of editor.getStoredSubFields({ req, value: siblingData[field.name] })) {
           const isLocalized = parentIsLocalized || Boolean(field.localized)
           const nodeData = isLocalized
             ? node.data
-            : flattenDataByLocale({
+            : projectNode({
                 configBlockReferences: req.payload.config.blocks,
                 docWithLocales: node.data,
                 fields: node.fields,
@@ -751,10 +811,11 @@ export const promise = async ({
             parentIsLocalized: isLocalized,
             parentPath: path,
             parentSchemaPath: schemaPath,
+            readOnly,
             req,
             siblingData: nodeData,
-            siblingDoc: deepCopyObjectSimple(nodeData),
-            siblingDocWithLocales: node.data,
+            siblingDoc: readOnly ? nodeData : deepCopyObjectSimple(nodeData),
+            siblingDocWithLocales: readOnly ? nodeData : node.data,
             skipHooks,
           })
         }
@@ -811,6 +872,9 @@ export const promise = async ({
       const isNamedTab = tabHasName(field)
 
       if (isNamedTab) {
+        if (readOnly && (!siblingData[field.name] || typeof siblingData[field.name] !== 'object')) {
+          break
+        }
         if (typeof siblingData[field.name] !== 'object') {
           siblingData[field.name] = {}
         }
@@ -857,6 +921,7 @@ export const promise = async ({
         parentIsLocalized: parentIsLocalized || field.localized,
         parentPath: isNamedTab ? path : parentPath,
         parentSchemaPath: schemaPath,
+        readOnly,
         req,
         siblingData: tabSiblingData,
         siblingDoc: tabSiblingDoc,
@@ -896,6 +961,7 @@ export const promise = async ({
         parentIsLocalized,
         parentPath: path,
         parentSchemaPath: schemaPath,
+        readOnly,
         req,
         siblingData,
         siblingDoc,

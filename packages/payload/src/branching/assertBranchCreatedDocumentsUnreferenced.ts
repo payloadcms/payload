@@ -467,14 +467,12 @@ export const hasConfiguredRelationshipValue = ({
   data,
   dataShape,
   fields,
-  onlyLocalizedFilters = false,
   parentIsLocalized = false,
   payloadBlocks,
 }: {
   data: unknown
   dataShape: BranchCreatedReferenceArgs['dataShape']
   fields: FlattenedField[]
-  onlyLocalizedFilters?: boolean
   parentIsLocalized?: boolean
   payloadBlocks: PayloadRequest['payload']['blocks']
 }): boolean => {
@@ -484,7 +482,6 @@ export const hasConfiguredRelationshipValue = ({
         data: entry,
         dataShape,
         fields,
-        onlyLocalizedFilters,
         parentIsLocalized,
         payloadBlocks,
       }),
@@ -508,7 +505,6 @@ export const hasConfiguredRelationshipValue = ({
 
     if (field.type === 'relationship' || field.type === 'upload') {
       if (
-        (!onlyLocalizedFilters || (nestedParentIsLocalized && field.filterOptions !== undefined)) &&
         fieldValues.some((value) =>
           nestedValueMatches({
             matches: (nestedValue) =>
@@ -524,11 +520,7 @@ export const hasConfiguredRelationshipValue = ({
     }
 
     if (field.type === 'richText') {
-      if (
-        (!onlyLocalizedFilters ||
-          (typeof field.editor === 'object' && field.editor?.getStoredSubFields)) &&
-        fieldValues.some((value) => value !== undefined && value !== null)
-      ) {
+      if (fieldValues.some((value) => value !== undefined && value !== null)) {
         return true
       }
 
@@ -542,7 +534,6 @@ export const hasConfiguredRelationshipValue = ({
             data: value,
             dataShape,
             fields: field.flattenedFields,
-            onlyLocalizedFilters,
             parentIsLocalized: nestedParentIsLocalized,
             payloadBlocks,
           }),
@@ -574,11 +565,10 @@ export const hasConfiguredRelationshipValue = ({
                   data: rowRecord,
                   dataShape,
                   fields: block.flattenedFields,
-                  onlyLocalizedFilters,
                   parentIsLocalized: nestedParentIsLocalized,
                   payloadBlocks,
                 })
-              : !onlyLocalizedFilters
+              : true
           },
           value,
         }),

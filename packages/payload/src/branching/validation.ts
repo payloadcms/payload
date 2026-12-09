@@ -7,9 +7,8 @@ import type { MergeValidationSources } from './mergeValidationSources.js'
 import { getDataLoader } from '../collections/dataloader.js'
 import { fieldIsVirtual, tabHasName } from '../fields/config/types.js'
 import { cloneValidationRequest } from '../utilities/cloneValidationRequest.js'
-import { flattenDataByLocale } from '../utilities/flattenDataByLocale.js'
+import { projectDataByLocale } from '../utilities/flattenDataByLocale.js'
 import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
-import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import { collectDeferredFilterOptionTargets } from './deferredFilterOptionTargets.js'
 import {
   getGlobalMergeLocales,
@@ -117,9 +116,7 @@ async function* prepareCandidates({
     const collectionConfig = payload.collections[resolved.collectionSlug]!.config
     const localization = payload.config.localization
     const locales =
-      localization && traverseForLocalizedFields(collectionConfig.fields, payload.blocks)
-        ? localization.localeCodes
-        : undefined
+      localization && collectionConfig.hasLocalizedFields ? localization.localeCodes : undefined
 
     for (const write of resolved.writes) {
       if (write.trashState === 'access') {
@@ -170,7 +167,7 @@ async function* prepareCandidates({
           yield {
             candidate: {
               ...baseCandidate,
-              data: flattenDataByLocale({
+              data: projectDataByLocale({
                 configBlockReferences: payload.config.blocks,
                 docWithLocales: write.data,
                 fields: collectionConfig.fields,

@@ -3,7 +3,6 @@ import type { Payload, PayloadRequest, Where } from '../types/index.js'
 import { APIError } from '../errors/index.js'
 import { batchProcessing } from '../utilities/batchProcessing.js'
 import { extractRelationshipID } from '../utilities/extractRelationshipID.js'
-import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import { branchDocIDField, branchField, MAIN_BRANCH } from './types.js'
 
 const effectiveOperationReadBatchSize = 400
@@ -470,7 +469,7 @@ const findNewerDraft = async ({
 }): Promise<null | Record<string, unknown>> => {
   const collectionConfig = payload.collections[collectionSlug]!.config
   const localization = payload.config.localization
-  const hasLocalizedFields = traverseForLocalizedFields(collectionConfig.fields, payload.blocks)
+  const hasLocalizedFields = collectionConfig.hasLocalizedFields
   const locale = localization
     ? hasLocalizedFields
       ? 'all'

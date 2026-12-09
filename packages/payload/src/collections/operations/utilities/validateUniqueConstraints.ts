@@ -6,7 +6,7 @@ import { ValidationError } from '../../../errors/index.js'
 import { fieldAffectsData } from '../../../fields/config/types.js'
 import { documentMatchingWhereExists } from '../../../utilities/documentMatchingWhereExists.js'
 import { fieldValueExists } from '../../../utilities/fieldValueExists.js'
-import { flattenDataByLocale } from '../../../utilities/flattenDataByLocale.js'
+import { projectDataByLocale } from '../../../utilities/flattenDataByLocale.js'
 import { getObjectDotNotation } from '../../../utilities/getObjectDotNotation.js'
 import { traverseFields } from '../../../utilities/traverseFields.js'
 import { unflatten } from '../../../utilities/unflatten.js'
@@ -18,8 +18,6 @@ type Args = {
   id?: number | string
   /** Restricts cross-locale index probes when the caller validates each locale separately. */
   localesToValidate?: readonly string[]
-  /** Shared keys have already been checked in the promotion locale. */
-  localizedIndexesOnly?: boolean
   req: PayloadRequest
 }
 
@@ -34,20 +32,13 @@ export const validateUniqueConstraints = async ({
   data,
   dataWithLocales,
   localesToValidate,
-  localizedIndexesOnly = false,
   req,
 }: Args): Promise<void> => {
   const uniqueFieldValues: UniqueFieldValue[] = []
 
   traverseFields({
-    callback: ({ field, parentIsLocalized, parentPath, ref }) => {
-      if (
-        !fieldAffectsData(field) ||
-        !field.unique ||
-        (localizedIndexesOnly && !parentIsLocalized && !field.localized) ||
-        !ref ||
-        typeof ref !== 'object'
-      ) {
+    callback: ({ field, parentPath, ref }) => {
+      if (!fieldAffectsData(field) || !field.unique || !ref || typeof ref !== 'object') {
         return
       }
 
@@ -93,6 +84,65 @@ export const validateUniqueConstraints = async ({
       path,
     }))
 
+  errors.push(
+    ...(await getCompoundIndexErrors({
+      id,
+      collection,
+      data,
+      dataWithLocales,
+      localesToValidate,
+      req,
+    })),
+  )
+  const deduplicatedErrors = [...new Map(errors.map((error) => [error.path, error])).values()]
+
+  if (deduplicatedErrors.length > 0) {
+    throw new ValidationError(
+      {
+        id,
+        collection: collection.slug,
+        errors: deduplicatedErrors,
+        req,
+      },
+      req.t,
+    )
+  }
+}
+
+/** Promoting an existing row changes branch-scoped compound keys. Unscoped field keys already belong to that row. */
+export async function getCompoundIndexErrors({
+  id,
+  collection,
+  data,
+  dataWithLocales,
+  localesToValidate,
+  localizedIndexesOnly = false,
+  req,
+}: {
+  /** Omit when data is already the stored projection for the only locale being checked. */
+  dataWithLocales?: JsonObject
+  localizedIndexesOnly?: boolean
+} & Omit<Args, 'dataWithLocales'>): Promise<ValidationFieldError[]> {
+  const errors: ValidationFieldError[] = []
+  const projectedLocales = new Map<string, JsonObject>()
+  function indexDataForLocale(locale: string) {
+    if (!dataWithLocales) {
+      return data
+    }
+    const previous = projectedLocales.get(locale)
+    if (previous) {
+      return previous
+    }
+    const projected = projectDataByLocale({
+      configBlockReferences: req.payload.config.blocks,
+      docWithLocales: dataWithLocales,
+      fields: collection.fields,
+      locale,
+    })
+    projectedLocales.set(locale, projected)
+    return projected
+  }
+
   const uniqueCompoundIndexes = collection.sanitizedIndexes.filter(
     ({ fields, requireExists, unique }) =>
       unique &&
@@ -119,15 +169,7 @@ export const validateUniqueConstraints = async ({
 
       // A shared key update also changes indexes for locales outside the validation request.
       for (const locale of locales) {
-        const indexData =
-          hasLocalizedPartialIndex && locale
-            ? flattenDataByLocale({
-                configBlockReferences: req.payload.config.blocks,
-                docWithLocales: dataWithLocales,
-                fields: collection.fields,
-                locale,
-              })
-            : data
+        const indexData = hasLocalizedPartialIndex && locale ? indexDataForLocale(locale) : data
 
         if (
           requiredFields.some(
@@ -224,19 +266,7 @@ export const validateUniqueConstraints = async ({
     }
   }
 
-  const deduplicatedErrors = [...new Map(errors.map((error) => [error.path, error])).values()]
-
-  if (deduplicatedErrors.length > 0) {
-    throw new ValidationError(
-      {
-        id,
-        collection: collection.slug,
-        errors: deduplicatedErrors,
-        req,
-      },
-      req.t,
-    )
-  }
+  return errors
 }
 
 /** Checks whether a dotted field path exists, traversing array rows and counting null as present. */

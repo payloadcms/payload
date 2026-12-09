@@ -1,19 +1,17 @@
 import type { SanitizedCollectionConfig } from '../collections/config/types.js'
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 
-import { validateUniqueConstraints } from '../collections/operations/utilities/validateUniqueConstraints.js'
+import { getCompoundIndexErrors } from '../collections/operations/utilities/validateUniqueConstraints.js'
 import { ValidationError } from '../errors/index.js'
 import { beforeChange } from '../fields/hooks/beforeChange/index.js'
 import { getStoredRelationshipValidator } from '../fields/validateFilterOptions.js'
-import { deepCopyObjectSimple } from '../utilities/deepCopyObject.js'
-import { flattenDataByLocale } from '../utilities/flattenDataByLocale.js'
+import { projectDataByLocale } from '../utilities/flattenDataByLocale.js'
 import {
   hasDraftsEnabled,
   hasDraftValidationEnabled,
   hasLocalizeStatusEnabled,
 } from '../utilities/getVersionsConfig.js'
 import { toValidationResult } from '../utilities/toValidationResult.js'
-import { hasConfiguredRelationshipValue } from './assertBranchCreatedDocumentsUnreferenced.js'
 import { branchField, MAIN_BRANCH } from './types.js'
 import { createBranchMergeValidationRequest } from './validation.js'
 
@@ -49,7 +47,7 @@ export async function validatePromotedLocales({
       continue
     }
 
-    const incomingData = flattenDataByLocale({
+    const incomingData = projectDataByLocale({
       configBlockReferences,
       docWithLocales: isPublished ? data : versionData,
       fields,
@@ -62,7 +60,6 @@ export async function validatePromotedLocales({
       id,
       collection,
       data: incomingData,
-      docWithLocales: isPublished ? data : versionData,
       fieldsToValidate,
       overrideAccess,
       req: validationReq,
@@ -88,58 +85,51 @@ export async function validateStoredTranslation({
 }: {
   collection: SanitizedCollectionConfig
   data: JsonObject
-  docWithLocales: JsonObject
+  docWithLocales?: JsonObject
   fieldsToValidate?: ReadonlySet<string>
   id: number | string
   overrideAccess: boolean
   req: PayloadRequest
 }) {
   try {
-    if (
-      hasConfiguredRelationshipValue({
-        data,
-        dataShape: 'flattened',
-        fields: collection.flattenedFields,
-        onlyLocalizedFilters: true,
-        payloadBlocks: req.payload.blocks,
-      })
-    ) {
-      await beforeChange({
-        id,
-        allowLocalizedFallback: true,
-        collection,
-        context: req.context,
-        data,
-        doc: deepCopyObjectSimple(data),
-        docWithLocales: deepCopyObjectSimple(docWithLocales),
-        fieldsToValidate,
-        getFieldValidator: ({ field, parentIsLocalized, value }) =>
-          (field.type === 'relationship' || field.type === 'upload') &&
-          (parentIsLocalized || field.localized) &&
-          !field.virtual &&
-          field.filterOptions !== undefined &&
-          value != null &&
-          value !== '' &&
-          (!Array.isArray(value) || value.length > 0)
-            ? getStoredRelationshipValidator({ field })
-            : undefined,
-        global: null,
-        isValidationOperation: true,
-        operation: req.operation === 'create' ? 'create' : 'validate',
-        overrideAccess,
-        req,
-        skipHooks: true,
-      })
-    }
-    await validateUniqueConstraints({
+    await beforeChange({
+      id,
+      allowLocalizedFallback: true,
+      collection,
+      context: req.context,
+      data,
+      doc: data,
+      docWithLocales: data,
+      fieldsToValidate,
+      getFieldValidator: ({ field, parentIsLocalized, value }) =>
+        (field.type === 'relationship' || field.type === 'upload') &&
+        (parentIsLocalized || field.localized) &&
+        !field.virtual &&
+        field.filterOptions !== undefined &&
+        value != null &&
+        value !== '' &&
+        (!Array.isArray(value) || value.length > 0)
+          ? getStoredRelationshipValidator({ field })
+          : undefined,
+      global: null,
+      isValidationOperation: true,
+      operation: req.operation === 'create' ? 'create' : 'validate',
+      overrideAccess,
+      readOnly: true,
+      req,
+    })
+    const errors = await getCompoundIndexErrors({
       id,
       collection,
       data: { ...data, [branchField]: MAIN_BRANCH },
-      dataWithLocales: { ...docWithLocales, [branchField]: MAIN_BRANCH },
+      dataWithLocales: docWithLocales && { ...docWithLocales, [branchField]: MAIN_BRANCH },
       localesToValidate: [req.locale!],
       localizedIndexesOnly: true,
       req,
     })
+    if (errors.length) {
+      throw new ValidationError({ id, collection: collection.slug, errors, req }, req.t)
+    }
   } catch (error) {
     return toValidationResult({ error, req })
   }

@@ -11,7 +11,6 @@ import {
 import { copyDataWithFreshRowIDs } from '../../collections/operations/utilities/copyDataWithFreshRowIDs.js'
 import { tabHasName } from '../../fields/config/types.js'
 import { getVersionsMax } from '../../utilities/getVersionsConfig.js'
-import { traverseForLocalizedFields } from '../../utilities/traverseForLocalizedFields.js'
 import {
   enforceMaxVersions,
   skipEnforceMaxVersionsContextKey,
@@ -437,16 +436,12 @@ export const applyChange = async ({
     return { cleanup: dropShadowRow, ...sourceIdentity }
   }
 
-  const fields = payload.collections[collectionSlug]!.config.fields
+  const { fields, hasLocalizedFields } = payload.collections[collectionSlug]!.config
 
   if (change.operation === 'create') {
     const actionableWrites = writes.filter((write) => write.trashState !== 'access')
     const [rowWrite, ...laterWrites] = actionableWrites
     const localization = payload.config.localization
-    const hasLocalizedFields = traverseForLocalizedFields(
-      payload.collections[collectionSlug]!.config.fields,
-      payload.blocks,
-    )
     const localeCodes = localization && hasLocalizedFields ? localization.localeCodes : undefined
     let localizedWrites: Map<string, Record<string, unknown>>[] | undefined
 
@@ -584,7 +579,6 @@ export const applyChange = async ({
   }
 
   const localization = payload.config.localization
-  const hasLocalizedFields = traverseForLocalizedFields(fields, payload.blocks)
   const localeCodes = localization && hasLocalizedFields ? localization.localeCodes : undefined
   const mainRowIDsBySource: NestedRowIDMap = new Map()
 

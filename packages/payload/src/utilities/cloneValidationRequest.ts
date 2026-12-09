@@ -18,8 +18,14 @@ export function cloneValidationContext({
   return cloneValidationValue(context)
 }
 
-export function cloneValidationData<TData>({ data }: { data: TData }): TData {
-  return cloneValidationValue(data)
+export function cloneValidationData<TData>({
+  data,
+  deferPropertyCopies = false,
+}: {
+  data: TData
+  deferPropertyCopies?: boolean
+}): TData {
+  return cloneValidationValue(data, undefined, deferPropertyCopies)
 }
 
 export function cloneValidationRequest({
@@ -272,7 +278,8 @@ function cloneValidationValue<T>(
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
 
     if (descriptor?.enumerable) {
-      const copy = () => cloneValidationValue((value as Record<PropertyKey, unknown>)[key], cache)
+      const copy = () =>
+        cloneValidationValue((value as Record<PropertyKey, unknown>)[key], cache, deferProperties)
       if (deferProperties && !Array.isArray(value)) {
         deferPropertyCopy({ copy, key, target: clonedValue })
       } else {

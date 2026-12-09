@@ -1,0 +1,45 @@
+import type { Block, Field } from '../fields/config/types.js'
+
+import { describe, expect, it } from 'vitest'
+
+import { getLocalizationSource } from './getLocalizationSource.js'
+
+describe('getLocalizationSource', () => {
+  it('should inspect a shared inline block only once', () => {
+    let visits = 0
+    const shared: Block = {
+      slug: 'shared',
+      get fields() {
+        visits++
+        return []
+      },
+    }
+    const fields: Field[] = [
+      { name: 'header', type: 'blocks', blocks: [shared] },
+      { name: 'footer', type: 'blocks', blocks: [shared] },
+    ]
+
+    expect(getLocalizationSource({ fields })).toBe(false)
+    expect(visits).toBe(1)
+  })
+
+  it('should find translations after a recursive block reference and keep shared draft status', () => {
+    const fields: Field[] = [{ type: 'blocks', name: 'layout', blocks: ['wrapper'] }]
+    const blocks: Block[] = [
+      {
+        slug: 'wrapper',
+        fields: [{ name: 'children', type: 'blocks', blocks: ['wrapper', 'text'] }],
+      },
+      { slug: 'text', fields: [{ name: 'caption', type: 'text', localized: true }] },
+    ]
+
+    expect(getLocalizationSource({ blocks, fields })).toBe('referenced')
+    expect(
+      getLocalizationSource({
+        blocks,
+        fields: [...fields, { name: 'title', type: 'text', localized: true }],
+      }),
+    ).toBe('inline')
+    expect(getLocalizationSource({ blocks: blocks.slice(0, 1), fields })).toBe(false)
+  })
+})

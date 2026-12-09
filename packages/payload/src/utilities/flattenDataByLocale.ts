@@ -1,8 +1,8 @@
-import type { Block, Field, FlattenedBlock } from '../fields/config/types.js'
+import type { Field, Tab } from '../fields/config/types.js'
 import type { SanitizedConfig } from '../index.js'
 import type { JsonObject } from '../types/index.js'
 
-import { fieldAffectsData, fieldShouldBeLocalized, tabHasName } from '../fields/config/types.js'
+import { fieldShouldBeLocalized } from '../fields/config/types.js'
 import { deepCopyObjectSimple } from './deepCopyObject.js'
 
 type Args = {
@@ -18,197 +18,95 @@ type Args = {
  * representations needed by validators, without running after-read hooks, access control,
  * sanitization, or population.
  */
-export function flattenDataByLocale({
+export function flattenDataByLocale(args: Args): JsonObject {
+  return deepCopyObjectSimple(projectDataByLocale(args))
+}
+
+/** Read-only locale view. Unchanged values, including rich text, share storage with the source. */
+export function projectDataByLocale({
   configBlockReferences,
   docWithLocales,
   fields,
   locale,
   parentIsLocalized = false,
 }: Args): JsonObject {
-  const result = deepCopyObjectSimple(docWithLocales)
-
-  flattenFields({
-    configBlockReferences,
-    data: result,
-    fields,
-    locale,
-    parentIsLocalized,
-  })
-
-  return result
-}
-
-type FlattenFieldsArgs = {
-  configBlockReferences: SanitizedConfig['blocks']
-  data: JsonObject
-  fields: Field[]
-  locale: string
-  parentIsLocalized: boolean
-}
-
-function flattenFields({
-  configBlockReferences,
-  data,
-  fields,
-  locale,
-  parentIsLocalized,
-}: FlattenFieldsArgs): void {
-  for (const field of fields) {
-    if (fieldAffectsData(field)) {
-      const isLocalized = fieldShouldBeLocalized({ field, parentIsLocalized })
-
-      if (isLocalized) {
-        data[field.name] = getLocaleValue({
-          locale,
-          value: data[field.name],
-        })
+  function project(
+    source: JsonObject,
+    fields: (Field | Tab)[],
+    parentIsLocalized: boolean,
+    result = source,
+  ): JsonObject {
+    for (const field of fields) {
+      if ('type' in field && field.type === 'ui') {
+        continue
       }
-
-      data[field.name] = transformStoredFieldValue({
-        field,
-        value: data[field.name],
-      })
-
-      const fieldValue = data[field.name]
-      const nestedParentIsLocalized = parentIsLocalized || Boolean(field.localized)
-
-      switch (field.type) {
-        case 'array': {
-          if (Array.isArray(fieldValue)) {
-            for (const row of fieldValue) {
-              if (row && typeof row === 'object') {
-                flattenFields({
-                  configBlockReferences,
-                  data: row,
-                  fields: field.fields,
-                  locale,
-                  parentIsLocalized: nestedParentIsLocalized,
-                })
-              }
-            }
-          }
-          break
+      if (!('name' in field) || !field.name) {
+        if ('fields' in field) {
+          result = project(source, field.fields, parentIsLocalized, result)
+        } else if ('tabs' in field) {
+          result = project(source, field.tabs, parentIsLocalized, result)
         }
-
-        case 'blocks': {
-          if (Array.isArray(fieldValue)) {
-            for (const row of fieldValue) {
-              if (!row || typeof row !== 'object') {
-                continue
-              }
-
-              const blockOrSlug = field.blocks.find((block) => {
-                const blockSlug = typeof block === 'string' ? block : block.slug
-                return blockSlug === row.blockType
-              })
-              const block: Block | FlattenedBlock | undefined =
-                typeof blockOrSlug === 'string'
-                  ? configBlockReferences?.find(({ slug }) => slug === blockOrSlug)
-                  : blockOrSlug
-
-              if (block) {
-                flattenFields({
-                  configBlockReferences,
-                  data: row,
-                  fields: block.fields,
-                  locale,
-                  parentIsLocalized: nestedParentIsLocalized,
-                })
-              }
-            }
-          }
-          break
-        }
-
-        case 'group': {
-          if (fieldValue && typeof fieldValue === 'object' && !Array.isArray(fieldValue)) {
-            flattenFields({
-              configBlockReferences,
-              data: fieldValue,
-              fields: field.fields,
-              locale,
-              parentIsLocalized: nestedParentIsLocalized,
-            })
-          }
-          break
-        }
+        continue
       }
+      const original = source[field.name]
+      const isLocalized = parentIsLocalized || Boolean(field.localized)
+      let value = fieldShouldBeLocalized({ field, parentIsLocalized })
+        ? getLocaleValue({ locale, value: original })
+        : original
 
-      continue
-    }
-
-    switch (field.type) {
-      case 'collapsible':
-      case 'group':
-      case 'row':
-        flattenFields({
-          configBlockReferences,
-          data,
-          fields: field.fields,
-          locale,
-          parentIsLocalized,
-        })
-        break
-
-      case 'tabs':
-        for (const tab of field.tabs) {
-          if (tabHasName(tab)) {
-            const isLocalized = fieldShouldBeLocalized({ field: tab, parentIsLocalized })
-
-            if (isLocalized) {
-              data[tab.name] = getLocaleValue({
-                locale,
-                value: data[tab.name],
-              })
+      if ('type' in field && (field.type === 'array' || field.type === 'blocks')) {
+        if (Array.isArray(value)) {
+          let rows = value
+          for (const [i, row] of value.entries()) {
+            if (!row || typeof row !== 'object') {
+              continue
             }
-
-            const tabData = data[tab.name]
-
-            if (tabData && typeof tabData === 'object' && !Array.isArray(tabData)) {
-              flattenFields({
-                configBlockReferences,
-                data: tabData,
-                fields: tab.fields,
-                locale,
-                parentIsLocalized: parentIsLocalized || Boolean(tab.localized),
-              })
+            const block =
+              field.type === 'blocks'
+                ? field.blocks.find(
+                    (block) => (typeof block === 'string' ? block : block.slug) === row.blockType,
+                  )
+                : undefined
+            const rowFields =
+              field.type === 'array'
+                ? field.fields
+                : (typeof block === 'string'
+                    ? configBlockReferences?.find(({ slug }) => slug === block)
+                    : block
+                  )?.fields
+            if (!rowFields) {
+              continue
             }
-          } else {
-            flattenFields({
-              configBlockReferences,
-              data,
-              fields: tab.fields,
-              locale,
-              parentIsLocalized,
-            })
+            const projected = project(row, rowFields, isLocalized)
+            if (projected !== row) {
+              if (rows === value) {
+                rows = value.slice()
+              }
+              rows[i] = projected
+            }
           }
+          value = rows
         }
-        break
+      } else if ('fields' in field && value && typeof value === 'object' && !Array.isArray(value)) {
+        value = project(value, field.fields, isLocalized)
+      } else if ('type' in field && field.type === 'point') {
+        value = Array.isArray(value)
+          ? value
+          : Array.isArray(value?.coordinates) && value.coordinates.length === 2
+            ? value.coordinates
+            : undefined
+      }
+      if (value !== original) {
+        if (result === source) {
+          result = { ...source }
+        }
+        result[field.name] = value
+      }
     }
+    return result
   }
-}
 
-function transformStoredFieldValue({ field, value }: { field: Field; value: unknown }): unknown {
-  switch (field.type) {
-    case 'point': {
-      if (Array.isArray(value)) {
-        return value
-      }
-
-      if (value && typeof value === 'object') {
-        const coordinates = (value as Record<string, unknown>).coordinates
-
-        if (Array.isArray(coordinates) && coordinates.length === 2) {
-          return coordinates
-        }
-      }
-
-      return undefined
-    }
-
-    default:
-      return value
-  }
+  return project(docWithLocales, fields, parentIsLocalized)
 }
 
 function getLocaleValue({ locale, value }: { locale: string; value: unknown }): unknown {

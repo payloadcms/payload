@@ -233,7 +233,7 @@ type RichTextAdapterBase<
     schemaMap: FieldSchemaMap
     schemaPath: string
   }) => FieldSchemaMap
-  /** Enumerates stored node fields for validation without running editor mutation hooks. */
+  /** Reads stored node fields for validation. Treat the value and yielded data as read-only. */
   getStoredSubFields?: (args: {
     req: PayloadRequest
     value: Value

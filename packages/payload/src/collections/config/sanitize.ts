@@ -29,7 +29,7 @@ import { withLegacyCloudUploadFileData } from '../../uploads/fileVersioning/stor
 import { getBaseUploadFields } from '../../uploads/getBaseFields.js'
 import { flattenAllFields } from '../../utilities/flattenAllFields.js'
 import { formatLabels } from '../../utilities/formatLabels.js'
-import { traverseForLocalizedFields } from '../../utilities/traverseForLocalizedFields.js'
+import { getLocalizationSource } from '../../utilities/getLocalizationSource.js'
 import { baseVersionFields } from '../../versions/baseFields.js'
 import { versionDefaults } from '../../versions/defaults.js'
 import {
@@ -322,6 +322,11 @@ export const sanitizeCollection = (
     singular: sanitized.labels?.singular || defaultLabels.singular,
   }
 
+  const localizationSource =
+    config.localization &&
+    getLocalizationSource({ blocks: config.blocks, fields: sanitized.fields })
+  ;(sanitized as SanitizedCollectionConfig).hasLocalizedFields = Boolean(localizationSource)
+
   if (sanitized.versions) {
     if (sanitized.timestamps === false) {
       throw new TimestampsRequired(collection)
@@ -345,12 +350,8 @@ export const sanitizeCollection = (
         }
       }
 
-      const hasLocalizedFields = traverseForLocalizedFields(sanitized.fields)
-
-      // Auto-enable per-locale status when localization is configured and the collection has localized fields.
-      ;(sanitized.versions.drafts as SanitizedDrafts).localizeStatus = !!(
-        config.localization && hasLocalizedFields
-      )
+      ;(sanitized.versions.drafts as SanitizedDrafts).localizeStatus =
+        localizationSource === 'inline'
 
       if (sanitized.versions.drafts.autosave === true) {
         sanitized.versions.drafts.autosave = {

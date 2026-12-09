@@ -140,7 +140,8 @@ export const validateMergeCandidate = async ({
           id: candidate.docID,
           collection,
           data: candidate.data!,
-          docWithLocales,
+          // Delegated candidates can differ from the stored partial-index membership.
+          docWithLocales: branch ? docWithLocales : undefined,
           overrideAccess,
           req: validationReq,
         })

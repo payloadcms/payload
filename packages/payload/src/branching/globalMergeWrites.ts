@@ -2,7 +2,6 @@ import type { Payload, PayloadRequest } from '../types/index.js'
 
 import { afterRead } from '../fields/hooks/afterRead/index.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
-import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import { isolateBranchState } from './resolveBranch.js'
 import { branchField, MAIN_BRANCH } from './types.js'
 
@@ -69,7 +68,7 @@ export const getGlobalMergeLocales = ({
   const globalConfig = payload.globals.config.find(({ slug }) => slug === globalSlug)
   const localization = payload.config.localization
 
-  if (globalConfig && localization && traverseForLocalizedFields(globalConfig.fields)) {
+  if (globalConfig && localization && globalConfig.hasLocalizedFields) {
     return localization.localeCodes
   }
 
