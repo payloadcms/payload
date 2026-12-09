@@ -659,10 +659,14 @@ test.suite('versioned cloud storage', { config: './config.ts' }, () => {
           targetID,
         }),
       })
-    // Both the integer and ObjectID adapters accept more than one spelling of the same ID.
-    const alternateID =
-      typeof first.id === 'number' ? `0${String(first.id)}` : String(first.id).toUpperCase()
-    const created = await start('fr', alternateID)
+    let targetID = String(first.id)
+    if (typeof first.id === 'number') {
+      targetID = `0${targetID}`
+    } else if (payload.db.name === 'mongoose' || payload.db.name === 'postgres') {
+      // MongoDB ObjectIDs and PostgreSQL UUIDs also accept uppercase hex digits.
+      targetID = targetID.toUpperCase()
+    }
+    const created = await start('fr', targetID)
     expect(created.status).toBe(201)
     const session: ClientUploadSession = await created.json()
     const competing = await start('en')
