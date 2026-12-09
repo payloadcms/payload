@@ -256,6 +256,65 @@ test.suite('Localized uploads', { config: './config.ts' }, () => {
     }
   })
 
+  test('removes the French file from two documents and preserves both English files', async ({
+    payload,
+  }) => {
+    const collection = 'localized-unversioned'
+    const createBilingualUpload = async (filePath: string) => {
+      const english = await payload.create({ collection, data: {}, filePath, locale: 'en' })
+      const french = await payload.update({
+        collection,
+        id: english.id,
+        data: {},
+        filePath: pdf,
+        locale: 'fr',
+      })
+      expect(french.filename).toEqual(expect.any(String))
+      return english
+    }
+    const documents = [await createBilingualUpload(image), await createBilingualUpload(pdf)]
+
+    for (const { id } of documents) {
+      await payload.update({
+        collection,
+        id,
+        data: { filename: null },
+        locale: 'fr',
+        overrideAccess: false,
+      })
+    }
+    for (const { id, filename } of documents) {
+      const read = { collection, id, fallbackLocale: false } as const
+      expect((await payload.findByID({ ...read, locale: 'fr' })).filename ?? null).toBeNull()
+      expect((await payload.findByID({ ...read, locale: 'en' })).filename).toBe(filename)
+    }
+  })
+
+  test.options(
+    'allows MongoDB to clear individual filename paths and keeps populated filenames unique',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const collection = 'localized-unversioned'
+      const first = await payload.create({ collection, data: {}, filePath: image, locale: 'fr' })
+      const second = await payload.create({ collection, data: {}, filePath: pdf, locale: 'fr' })
+      const setFilename = (id: typeof first.id, filename: null | string) =>
+        payload.db.updateOne({ collection, id, data: { $set: { 'filename.fr': filename } } })
+      await expect(setFilename(second.id, first.filename!)).rejects.toMatchObject({
+        data: { errors: [{ path: 'filename.fr', message: 'Value must be unique' }] },
+      })
+      for (const { id } of [first, second]) {
+        await setFilename(id, null)
+        const cleared = await payload.findByID({
+          collection,
+          id,
+          locale: 'fr',
+          fallbackLocale: false,
+        })
+        expect(cleared.filename ?? null).toBeNull()
+      }
+    },
+  )
+
   for (const api of ['Local', 'REST', 'GraphQL'] as const) {
     test(`preserves recoverable history when an empty locale removal is retried through ${api}`, async ({
       payload,

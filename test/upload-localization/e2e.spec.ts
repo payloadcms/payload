@@ -3,6 +3,8 @@ import type { Request } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { formatAdminURL } from 'payload/shared'
+import { stringify } from 'qs-esm'
 
 import type { PayloadTestSDK } from '../__helpers/shared/sdk/index.js'
 import type { Config } from './payload-types.js'
@@ -102,6 +104,59 @@ test('shows the empty upload field for German when only French has a file', asyn
     await expect(manager.getByRole('button', { name: french.filename! })).toBeVisible()
   } finally {
     await payload.delete({ collection, id: french.id, overrideAccess: true })
+  }
+})
+
+test('shows both French file removals in the Admin Panel and keeps the English files', async ({
+  context,
+}) => {
+  const { page } = await initPage({ context, serverURL })
+  const collection = 'localized-unversioned'
+  const urls = new AdminUrlUtil(serverURL, collection)
+  const frenchQuery = stringify({ locale: 'fr' }, { addQueryPrefix: true })
+  const documents: Pick<Config['collections'][typeof collection], 'filename' | 'id'>[] = []
+  try {
+    for (const filePath of [image, secondImage]) {
+      const english = await payload.create({
+        collection,
+        data: {},
+        filePath,
+        locale: 'en',
+        overrideAccess: false,
+      })
+      documents.push(english)
+      const french = await payload.update({
+        collection,
+        id: english.id,
+        data: {},
+        filePath: secondImage,
+        locale: 'fr',
+        overrideAccess: false,
+      })
+      expect(french.filename).toEqual(expect.any(String))
+    }
+
+    for (const { id } of documents) {
+      const endpoint = formatAdminURL({ apiRoute: '/api', path: `/${collection}/${id}`, serverURL })
+      const removed = await page.request.patch(endpoint, {
+        data: { filename: null },
+        params: { locale: 'fr' },
+      })
+      await expect(removed).toBeOK()
+    }
+    for (const { id, filename } of documents) {
+      await page.goto(urls.edit(id) + frenchQuery)
+      const manager = page.locator('.file-manager')
+      await expect(
+        manager.getByRole('button', { name: 'Select a file', exact: true }),
+      ).toBeVisible()
+      await changeLocale(page, 'en')
+      await expect(manager.getByRole('button', { name: filename!, exact: true })).toBeVisible()
+    }
+  } finally {
+    for (const { id } of documents) {
+      await payload.delete({ collection, id, overrideAccess: true })
+    }
   }
 })
 

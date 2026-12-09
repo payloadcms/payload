@@ -39,6 +39,21 @@ export const buildCollectionSchema = ({
     schemaPath: `collection:${collection.slug}`,
   })
 
+  if (
+    collection.upload.localized &&
+    payload.config.localization &&
+    !collection.upload.filenameCompoundIndex
+  ) {
+    // Removing a locale's file writes null. Only a populated filename needs to be unique.
+    for (const locale of payload.config.localization.localeCodes) {
+      const path = `filename.${locale}`
+      const filename = schema.path(path)
+      if (filename?.options.unique) {
+        filename.index({ partialFilterExpression: { [path]: { $type: 'string' } }, unique: true })
+      }
+    }
+  }
+
   if (Array.isArray(collection.upload.filenameCompoundIndex)) {
     const fields = collection.upload.filenameCompoundIndex
     const locales =
