@@ -15,6 +15,7 @@ import {
   openListColumns,
   toggleColumns,
 } from '../__helpers/e2e/columns/index.js'
+import { removeArrayRow } from '../__helpers/e2e/fields/array/index.js'
 import { openListFilters } from '../__helpers/e2e/filters/index.js'
 import {
   closeAllToasts,
@@ -71,6 +72,7 @@ import {
   restrictedMimeTypesSlug,
   svgOnlySlug,
   threeDimensionalSlug,
+  uploadWithRowsSlug,
   withMetadataSlug,
   withOnlyJPEGMetadataSlug,
   withoutEnlargeSlug,
@@ -1117,6 +1119,203 @@ describe('Uploads', () => {
     await expect.poll(countUploads).toBe(countBefore + 1)
     await expect(page).toHaveURL(/\/collections\/audio(\?|$)/)
 
+    await closeAllToasts(page)
+  })
+
+  test('should keep fields editable while a create uploads, and keep edits made meanwhile', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+
+    const alt = `Typed while uploading ${Date.now()}`
+
+    await gotoAndWaitForForm(page, mediaURL.create)
+    await page.setInputFiles('input[type="file"]', path.resolve(dirname, './ios-image.jpeg'))
+    await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
+
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    try {
+      await page.click('#action-save')
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+      await expect(page.locator('#action-save')).toBeDisabled()
+      // The save sends the file as it was, so the file itself stays locked.
+      await expect(page.locator('#field-filemanager-filename')).not.toBeEditable()
+      await expect(page.locator('.file-manager__remove')).toBeDisabled()
+      await expect(page.locator('#field-alt')).toBeEnabled()
+      await page.locator('#field-alt').fill(alt)
+    } finally {
+      await stopThrottling()
+    }
+
+    // The create still redirects to its document, which keeps the edit as an unsaved change.
+    await page.waitForURL((url) => /\/collections\/media\/(?!create$)[^/]+$/.test(url.pathname), {
+      timeout: POLL_TOPASS_TIMEOUT,
+    })
+    await expect(page.locator('#field-alt')).toHaveValue(alt)
+
+    const id = new URL(page.url()).pathname.split('/').pop()!
+
+    expect(
+      (await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })).alt,
+    ).not.toBe(alt)
+
+    await saveDocAndAssert(page)
+    await expect
+      .poll(
+        async () =>
+          (await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })).alt,
+      )
+      .toBe(alt)
+  })
+
+  test('should keep edits made while an update uploads, without sending the file again', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+
+    const alt = `Typed while replacing ${Date.now()}`
+
+    await gotoAndWaitForForm(page, mediaURL.create)
+    await page.setInputFiles('input[type="file"]', path.resolve(dirname, './image.png'))
+    await saveDocAndAssert(page)
+
+    const id = new URL(page.url()).pathname.split('/').pop()!
+
+    await page.locator('.file-toolbar__filename-btn').click()
+    await page.locator('.popup-button-list__button', { hasText: 'Replace file' }).click()
+    await page.setInputFiles(
+      '.file-manager input[type="file"]',
+      path.join(dirname, 'ios-image.jpeg'),
+    )
+
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    try {
+      await page.click('#action-save')
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+      await expect(page.locator('#field-alt')).toBeEnabled()
+      await page.locator('#field-alt').fill(alt)
+    } finally {
+      await stopThrottling()
+    }
+
+    await expect(page.locator('.payload-toast-container')).toContainText('successfully', {
+      timeout: POLL_TOPASS_TIMEOUT,
+    })
+    await expect(page.locator('#field-alt')).toHaveValue(alt)
+
+    const replaced = await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })
+
+    expect(replaced.filename).toMatch(/^ios-image/)
+    expect(replaced.alt).not.toBe(alt)
+
+    // The next save sends the edit, not the file again. The first save's toast must not stand in
+    // for this one.
+    await closeAllToasts(page)
+
+    const saveResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' &&
+        response.url().includes(`/api/${mediaSlug}/${id}`),
+    )
+
+    await saveDocAndAssert(page)
+    expect((await saveResponse).request().postData() ?? '').not.toContain('filename="ios-image')
+
+    const saved = await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })
+
+    expect(saved.alt).toBe(alt)
+    expect(saved.filename).toBe(replaced.filename)
+  })
+
+  test('should keep a row removed while an update uploads', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+
+    const doc = await payload.create({
+      collection: uploadWithRowsSlug,
+      data: { notes: [{ text: 'Keep me' }, { text: 'Remove me' }] },
+      filePath: path.resolve(dirname, './image.png'),
+    })
+    const uploadWithRowsURL = new AdminUrlUtil(serverURL, uploadWithRowsSlug)
+    const rows = page.locator('#field-notes .array-field__row')
+
+    await gotoAndWaitForForm(page, uploadWithRowsURL.edit(doc.id))
+    await expect(rows).toHaveCount(2)
+    await page.locator('.file-toolbar__filename-btn').click()
+    await page.locator('.popup-button-list__button', { hasText: 'Replace file' }).click()
+    await page.setInputFiles(
+      '.file-manager input[type="file"]',
+      path.join(dirname, 'ios-image.jpeg'),
+    )
+
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    try {
+      await page.click('#action-save')
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+      await removeArrayRow(page, { fieldName: 'notes', rowIndex: 1 })
+    } finally {
+      await stopThrottling()
+    }
+
+    await expect(page.locator('.payload-toast-container')).toContainText('successfully', {
+      timeout: POLL_TOPASS_TIMEOUT,
+    })
+
+    // The save had both rows; the removal made since then stays an unsaved change.
+    await expect
+      .poll(
+        async () =>
+          (await payload.findByID({ collection: uploadWithRowsSlug, id: doc.id })).filename,
+      )
+      .toMatch(/^ios-image/)
+    expect(
+      (await payload.findByID({ collection: uploadWithRowsSlug, id: doc.id })).notes,
+    ).toHaveLength(2)
+    await expect(rows).toHaveCount(1)
+    await expect(page.locator('#field-notes__0__text')).toHaveValue('Keep me')
+
+    await closeAllToasts(page)
+    await saveDocAndAssert(page)
+    await expect
+      .poll(async () =>
+        (await payload.findByID({ collection: uploadWithRowsSlug, id: doc.id })).notes?.map(
+          ({ text }) => text,
+        ),
+      )
+      .toEqual(['Keep me'])
+
+    await payload.delete({ collection: uploadWithRowsSlug, id: doc.id })
+  })
+
+  test('should ask before leaving with edits made while a save uploads', async () => {
+    await gotoAndWaitForForm(page, mediaURL.create)
+    await page.setInputFiles('input[type="file"]', path.resolve(dirname, './ios-image.jpeg'))
+    await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
+
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    try {
+      await page.click('#action-save')
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+      await page.locator('#field-alt').fill('Not saved yet')
+
+      // The save itself would finish after leaving, but this edit would be lost.
+      await page.locator('nav').getByRole('link', { exact: true, name: 'Audio' }).click()
+      await expect(page.getByRole('button', { name: 'Leave anyway' })).toBeVisible()
+      await page.getByRole('button', { name: 'Stay on this page' }).click()
+    } finally {
+      await stopThrottling()
+    }
+
+    await page.waitForURL((url) => /\/collections\/media\/(?!create$)[^/]+$/.test(url.pathname), {
+      timeout: POLL_TOPASS_TIMEOUT,
+    })
     await closeAllToasts(page)
   })
 

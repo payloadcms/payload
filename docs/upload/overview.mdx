@@ -550,7 +550,9 @@ When a save includes a file, the Admin shows the transfer in the save's toast: "
 
 Progress counts the bytes the browser has sent: to Payload for regular uploads, or to the storage provider for [client uploads](/docs/upload/storage-adapters#upload-instructions). It does not include image resizing, hooks, or database writes, which happen while the toast shows "Processing and saving". Reaching 100% does not mean the document is saved; a hook or validation error can still fail the save.
 
-Leaving the page while a save sends its file does not cancel it. The save keeps going, and its toast shows the result once it ends, with a link to open the saved document. Reloading or closing the tab would interrupt the upload, so the browser asks first.
+While a save sends its file, the document's fields stay editable; Save and the file stay locked until the save ends. Changes made meanwhile are not part of that save. They stay as unsaved changes, also after a create opens the new document, so press Save again to keep them. Collections with autosave keep their fields locked, since autosave would send those changes on its own.
+
+Leaving the page while a save sends its file does not cancel it. The save keeps going, and its toast shows the result once it ends, with a link to open the saved document. Reloading or closing the tab would interrupt the upload, so the browser asks first. Leaving after editing a field meanwhile asks first too, since that change is not saved.
 
 Bulk uploads send files one at a time and show one toast for the batch, for example "3 of 10 · Uploading photo.png: 42%". The batch ends with one message: all uploaded, some uploaded and the rest need fixing, or all failed. Files that failed stay in the drawer so they can be fixed and saved again.
 

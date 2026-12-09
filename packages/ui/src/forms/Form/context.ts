@@ -20,6 +20,11 @@ const ProcessingContext = createContext(false)
  * if autosave is running), this will be true.
  */
 const BackgroundProcessingContext = createContext(false)
+/**
+ * Whether fields stay editable while the form processes, e.g. while a save sends its file. Save
+ * and the file itself stay locked.
+ */
+const FieldsEditableWhileProcessingContext = createContext(false)
 const ModifiedContext = createContext(false)
 const InitializingContext = createContext(false)
 const SuccessfulSubmitCountContext = createContext(0)
@@ -47,6 +52,12 @@ const useFormProcessing = (): boolean => use(ProcessingContext)
  * if autosave is running), this will be true.
  */
 const useFormBackgroundProcessing = (): boolean => use(BackgroundProcessingContext)
+/**
+ * Whether fields stay editable while the form processes, e.g. while a save sends its file. Save
+ * and the file itself stay locked.
+ */
+const useFormFieldsEditableWhileProcessing = (): boolean =>
+  use(FieldsEditableWhileProcessingContext)
 const useFormModified = (): boolean => use(ModifiedContext)
 const useFormInitializing = (): boolean => use(InitializingContext)
 const useFormSuccessfulSubmitCount = (): number => use(SuccessfulSubmitCountContext)
@@ -70,6 +81,7 @@ const useAllFormFields = (): FormFieldsContextType => useFullContext(FormFieldsC
 export {
   BackgroundProcessingContext,
   DocumentFormContext,
+  FieldsEditableWhileProcessingContext,
   FormContext,
   FormFieldsContext,
   FormWatchContext,
@@ -83,6 +95,7 @@ export {
   useForm,
   useFormBackgroundProcessing,
   useFormFields,
+  useFormFieldsEditableWhileProcessing,
   useFormInitializing,
   useFormModified,
   useFormProcessing,

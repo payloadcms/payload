@@ -65,6 +65,7 @@ import {
   svgOnlySlug,
   threeDimensionalSlug,
   unstoredMediaSlug,
+  uploadWithRowsSlug,
   versionSlug,
   withoutEnlargeSlug,
 } from './shared.js'
@@ -1100,6 +1101,25 @@ export default buildConfigWithDefaults({
           staticDir: path.resolve(dirname, `./${fileAccessMediaSlug}`),
         },
         versions: true,
+      },
+      {
+        // An upload with rows, to check row edits made while a save sends the file.
+        slug: uploadWithRowsSlug,
+        fields: [
+          {
+            name: 'notes',
+            type: 'array',
+            fields: [
+              {
+                name: 'text',
+                type: 'text',
+              },
+            ],
+          },
+        ],
+        upload: {
+          staticDir: path.resolve(dirname, `./${uploadWithRowsSlug}`),
+        },
       },
       {
         slug: mediaWithFieldsSlug,

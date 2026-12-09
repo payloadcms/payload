@@ -10,6 +10,7 @@ import {
 
 import type { FieldAction } from './types.js'
 
+import { getPathsEditedSince } from './editsDuringSave.js'
 import { mergeServerFormState } from './mergeServerFormState.js'
 import { flattenRows, separateRows } from './rows.js'
 
@@ -216,10 +217,13 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
     }
 
     case 'MERGE_SERVER_STATE': {
-      const { acceptValues, prevStateRef, serverState } = action
+      const { acceptValues, keepEditsSince, prevStateRef, serverState } = action
+      const editedPaths = keepEditsSince
+        ? getPathsEditedSince({ current: state || {}, snapshot: keepEditsSince })
+        : undefined
 
       const newState = mergeServerFormState({
-        acceptValues,
+        acceptValues: editedPaths ? (path) => !editedPaths.has(path) : acceptValues,
         currentState: state || {},
         incomingState: serverState,
       })

@@ -9,7 +9,7 @@ import { toast } from 'sonner'
 import { FieldError } from '../../fields/FieldError/index.js'
 import { fieldBaseClass } from '../../fields/shared/index.js'
 import { TextInput } from '../../fields/Text/Input.js'
-import { useForm } from '../../forms/Form/index.js'
+import { useForm, useFormProcessing } from '../../forms/Form/index.js'
 import { useField } from '../../forms/useField/index.js'
 import { useDocumentInfo } from '../../providers/DocumentInfo/index.js'
 import { EditDepthProvider } from '../../providers/EditDepth/index.js'
@@ -51,6 +51,11 @@ export type FileManagerProps = {
    */
   readonly isUploadStartedOnSelect?: boolean
   /**
+   * Keeps the selected file as it is: it cannot be removed or renamed. It is also kept while the
+   * form saves, since the save sends the file as it was when it started.
+   */
+  readonly readOnly?: boolean
+  /**
    * When provided, upload edits are sourced from these props instead of the `useUploadEdits`
    * context. The bulk upload drawer uses this to drive per-file edits from its FormsManager.
    */
@@ -66,6 +71,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
   collectionSlug,
   initialState,
   isUploadStartedOnSelect = true,
+  readOnly = false,
   resetUploadEdits: resetUploadEditsFromProps,
   updateUploadEdits: updateUploadEditsFromProps,
   uploadConfig,
@@ -77,6 +83,9 @@ export const FileManager: React.FC<FileManagerProps> = ({
   const { t } = useTranslation()
   const { setModified } = useForm()
   const { data } = useDocumentInfo()
+  const isFormProcessing = useFormProcessing()
+  // Fields can stay editable while a save sends the file, but the file itself cannot change.
+  const isFileLocked = readOnly || isFormProcessing
   const validate = useCallback(
     (file: File | null | undefined) => {
       if (!file && file !== undefined) {
@@ -429,6 +438,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
                     aria-label={t('general:cancel')}
                     buttonStyle="secondary"
                     className={`${baseClass}__remove`}
+                    disabled={isFileLocked}
                     icon="x"
                     onClick={handleFileRemoval}
                     round
@@ -443,7 +453,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
                       label={t('upload:fileName')}
                       onChange={handleFileNameChange}
                       path="filename"
-                      readOnly={hasUploadSession}
+                      readOnly={hasUploadSession || isFileLocked}
                       value={filename || value.name}
                     />
                     {(value.size || value.type) && (

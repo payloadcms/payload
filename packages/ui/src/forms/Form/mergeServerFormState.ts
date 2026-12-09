@@ -4,7 +4,8 @@ import type { FormState } from 'payload'
 import { dequal } from 'dequal/lite' // lite: no need for Map and Set support
 
 type Args = {
-  acceptValues?: boolean
+  /** `true` accepts every server value; a function accepts the values of the paths it returns `true` for. */
+  acceptValues?: ((path: string) => boolean) | boolean
   currentState?: FormState
   incomingState: FormState
 }
@@ -12,6 +13,7 @@ type Args = {
 /**
  * Merges server metadata while preserving existing local values and rows by default.
  * Set `acceptValues` to `true` to accept server values and row structure; callers must reject stale responses first.
+ * Pass a function to accept them only for some paths, e.g. those not edited while a save ran.
  */
 export const mergeServerFormState = ({
   acceptValues,
@@ -19,6 +21,19 @@ export const mergeServerFormState = ({
   incomingState,
 }: Args): FormState => {
   const currentState: FormState = acceptValues === true ? {} : previousState
+  const acceptsValueAt = (path: string) =>
+    acceptValues === true || (typeof acceptValues === 'function' && acceptValues(path))
+  // A path the function rejects keeps its local state, and so does everything below it, even what
+  // the server reports as added: a row removed locally would otherwise come back.
+  const keepsLocalStateAt = (path: string) => {
+    if (typeof acceptValues !== 'function') {
+      return false
+    }
+
+    const segments = path.split('.')
+
+    return segments.some((_, index) => !acceptValues(segments.slice(0, index + 1).join('.')))
+  }
 
   // Keep local fields attached to row IDs when authoritative responses change their paths.
   if (acceptValues === true) {
@@ -78,11 +93,11 @@ export const mergeServerFormState = ({
   const newState = { ...currentState }
 
   for (const [path, incomingField] of Object.entries(incomingState || {})) {
-    if (!(path in previousState) && !incomingField.addedByServer) {
+    if ((!(path in previousState) && !incomingField.addedByServer) || keepsLocalStateAt(path)) {
       continue
     }
 
-    const shouldAcceptValue = incomingField.addedByServer || acceptValues === true
+    const shouldAcceptValue = incomingField.addedByServer || acceptsValueAt(path)
 
     let sanitizedIncomingField = incomingField
 
@@ -101,7 +116,7 @@ export const mergeServerFormState = ({
       ...sanitizedIncomingField,
     }
 
-    if (acceptValues === true && incomingField.passesCondition === false) {
+    if (acceptsValueAt(path) && incomingField.passesCondition === false) {
       delete newState[path].customComponents
       delete newState[path].lastRenderedPath
     }
@@ -116,7 +131,7 @@ export const mergeServerFormState = ({
 
     // Metadata refreshes preserve local row structure; authoritative merges accept server rows.
     if (Array.isArray(incomingField.rows) && path in currentState) {
-      if (acceptValues === true) {
+      if (acceptsValueAt(path)) {
         const currentRowsByID = new Map(currentState[path]?.rows?.map((row) => [row.id, row]))
 
         newState[path].rows = incomingField.rows.map((serverRow) => {
@@ -166,7 +181,7 @@ export const mergeServerFormState = ({
       if ('value' in incomingField) {
         const rowCount = newState[path].rows.length
 
-        if (acceptValues !== true) {
+        if (!acceptsValueAt(path)) {
           newState[path].value =
             rowCount === 0 && currentState[path]?.value === null ? null : rowCount
         }
