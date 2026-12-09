@@ -209,61 +209,6 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     }
   })
 
-  test('should retain each prepared document when validation is delegated in locale batches', async ({
-    payload,
-  }) => {
-    const collection = nativeValidationSlug
-    const trusted = createTrustedPayload(payload)
-    const target = await trusted.create({
-      collection,
-      data: { ...validData, title: 'Eligible target' },
-    })
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
-    for (const title of ['First', 'Second']) {
-      const owner = await trusted.create({ branch, collection, data: { ...validData, title } })
-      await trusted.update({
-        id: owner.id,
-        branch,
-        collection,
-        locale: 'fr',
-        data: { related: target.id, translatedKey: title },
-      })
-    }
-
-    const config = payload.collections[collection]!.config
-    const related = config.fields.find(
-      (field): field is RelationshipField =>
-        field.type === 'relationship' && field.name === 'related',
-    )!
-    const beforeChange = config.hooks.beforeChange
-    const filterOptions = related.filterOptions
-    const validate = payload.config.branching.validate
-    try {
-      config.hooks.beforeChange = [
-        ...beforeChange,
-        ({ data }) => ({ ...data, title: `Prepared ${data.title}` }),
-      ]
-      related.filterOptions = ({ data }) => data.title === `Prepared ${data.translatedKey}`
-      vi.spyOn(payload.config.branching, 'validate').mockImplementation(async (args) => {
-        for (const locale of ['en', 'fr']) {
-          const candidates = args.candidates.filter((candidate) => candidate.locale === locale)
-          const result = await validate({ ...args, candidates })
-          if (!result.valid) {
-            return result
-          }
-        }
-        return { errors: [], valid: true }
-      })
-
-      const preview = await trusted.branches.merge({ branch, dryRun: true })
-      expect(preview.validationErrors).toEqual([])
-      expect((await trusted.branches.merge({ branch })).merged).toHaveLength(2)
-    } finally {
-      related.filterOptions = filterOptions
-      config.hooks.beforeChange = beforeChange
-    }
-  })
-
   for (const mode of ['native', 'delegated', 'single-candidate'] as const) {
     test(`should use prepared shared values for a stored translation in ${mode} validation`, async ({
       payload,

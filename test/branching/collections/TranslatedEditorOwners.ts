@@ -12,17 +12,21 @@ import { ParagraphNode } from '@payloadcms/richtext-lexical/lexical'
 import { translatedEditorOwnersSlug, translatedLinkBlockSlug } from '../shared.js'
 
 const ParagraphTargetFeature = createServerFeature({
-  key: 'paragraphTarget',
   feature: ({ config }) => ({
     nodes: [
       createNode({
-        node: ParagraphNode,
         getSubFields: () =>
           config.blocks!.find(({ slug }) => slug === translatedLinkBlockSlug)!.fields,
         getSubFieldsData: ({ node }) => ({ target: (node as { references?: unknown }).references }),
+        node: ParagraphNode,
       }),
     ],
   }),
+  key: 'paragraphTarget',
+})
+
+const translatedBlockEditor = lexicalEditor({
+  features: [BlocksFeature({ blocks: [translatedLinkBlockSlug] }), ParagraphTargetFeature()],
 })
 
 export const TranslatedEditorOwners: CollectionConfig = {
@@ -31,9 +35,23 @@ export const TranslatedEditorOwners: CollectionConfig = {
     {
       name: 'content',
       type: 'richText',
-      editor: lexicalEditor({
-        features: [BlocksFeature({ blocks: [translatedLinkBlockSlug] }), ParagraphTargetFeature()],
-      }),
+      editor: translatedBlockEditor,
+    },
+    {
+      name: 'detachedContent',
+      type: 'richText',
+      editor: (args) => {
+        const editor = translatedBlockEditor(args)
+
+        return {
+          ...editor,
+          *getStoredSubFields(args) {
+            for (const node of editor.getStoredSubFields!(args)) {
+              yield { data: structuredClone(node.data), fields: node.fields }
+            }
+          },
+        }
+      },
     },
     {
       name: 'sharedContent',

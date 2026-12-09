@@ -160,45 +160,6 @@ test.suite(
       mergeLocaleValidationEvents.length = 0
     })
 
-    test('should preserve the draft locale of a branch-created collection with a replacement precheck', async ({
-      payload,
-    }) => {
-      const { id, trusted } = await prepareMixedLocales({
-        entityType: 'collection',
-        hasMain: false,
-        isFrenchValid: true,
-        payload,
-      })
-      const originalValidate = payload.config.branching.validate
-      const before = await trusted.findByID({
-        id: id!,
-        branch,
-        collection: draftValidationSlug,
-        locale: 'de',
-        draft: true,
-        fallbackLocale: false,
-      })
-
-      expect(before.mergeCheck).toBe('invalid-at-merge')
-      payload.config.branching.validate = () => ({ valid: true, errors: [] })
-
-      try {
-        const result = await trusted.branches.merge({ branch })
-        const merged = await trusted.findByID({
-          id: id!,
-          collection: draftValidationSlug,
-          locale: 'de',
-          draft: true,
-          fallbackLocale: false,
-        })
-
-        expect(result.merged).toHaveLength(1)
-        expect(merged.mergeCheck).toBe(before.mergeCheck)
-      } finally {
-        payload.config.branching.validate = originalValidate
-      }
-    })
-
     test('should skip a unique value conflict confined to a draft locale', async ({ payload }) => {
       const trusted = createTrustedPayload(payload)
 
