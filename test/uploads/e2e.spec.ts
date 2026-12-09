@@ -1108,7 +1108,12 @@ describe('Uploads', () => {
       .filter({ hasText: 'Upload finished and the document was saved.' })
 
     await expect(savedToast).toBeVisible({ timeout: POLL_TOPASS_TIMEOUT })
-    await expect(savedToast.getByRole('button', { name: 'Open' })).toBeVisible()
+    // A link, so a form with unsaved changes on the current page asks before it opens. It keeps the
+    // locale the save ran in.
+    await expect(savedToast.getByRole('link', { name: 'Open' })).toHaveAttribute(
+      'href',
+      /\/collections\/media\/[^/?]+\?locale=en$/,
+    )
     await expect.poll(countUploads).toBe(countBefore + 1)
     await expect(page).toHaveURL(/\/collections\/audio(\?|$)/)
 
