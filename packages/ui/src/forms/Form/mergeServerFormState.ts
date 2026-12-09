@@ -212,6 +212,23 @@ export const mergeServerFormState = ({
     delete newState[path].addedByServer
   }
 
+  // Accepting the server's rows for a field accepts what lies below it too: a row the server
+  // removed must not leave its fields behind, or the next save would send that row again. A
+  // locally edited field keeps its rows, so only accepted ones are checked.
+  if (typeof acceptValues === 'function') {
+    for (const [path, incomingField] of Object.entries(incomingState || {})) {
+      if (!Array.isArray(incomingField.rows) || !(path in newState) || keepsLocalStateAt(path)) {
+        continue
+      }
+
+      for (const nestedPath of Object.keys(newState)) {
+        if (nestedPath.startsWith(`${path}.`) && !(nestedPath in incomingState)) {
+          delete newState[nestedPath]
+        }
+      }
+    }
+  }
+
   // Return the original object reference if the state is unchanged
   // This will avoid unnecessary re-renders and dependency updates
   return dequal(newState, previousState) ? previousState : newState

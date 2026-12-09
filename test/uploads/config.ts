@@ -1105,7 +1105,22 @@ export default buildConfigWithDefaults({
       {
         // An upload with rows, to check row edits made while a save sends the file.
         slug: uploadWithRowsSlug,
+        hooks: {
+          // Lets a test remove a row on the server during a save.
+          beforeChange: [
+            ({ data }) => ({
+              ...data,
+              notes: data.notes?.filter(
+                (note: { text?: string }) => note?.text !== 'Dropped by hook',
+              ),
+            }),
+          ],
+        },
         fields: [
+          {
+            name: 'title',
+            type: 'text',
+          },
           {
             name: 'notes',
             type: 'array',
