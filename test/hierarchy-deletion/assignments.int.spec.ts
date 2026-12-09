@@ -69,12 +69,17 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
           depth: 0,
           where: { id: { equals: content.id } },
         })
+        const keepsDeletedTag = operation === 'trash' || payload.db.name === 'mongoose'
         expect(assignedContent.docs).toHaveLength(collection === foldersSlug ? 0 : 1)
         expect(assignedContent.docs[0]?.title).toBe(
           collection === tagsSlug ? 'Assigned content' : undefined,
         )
         expect(assignedContent.docs[0]?.[fieldName]).toEqual(
-          collection === tagsSlug ? otherTagIDs : undefined,
+          collection === tagsSlug
+            ? keepsDeletedTag
+              ? [parent.id, ...otherTagIDs]
+              : otherTagIDs
+            : undefined,
         )
         const survivingDescendantContent = await payload.find({
           collection: contentSlug,
@@ -86,7 +91,11 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
           collection === tagsSlug ? 'Descendant content' : undefined,
         )
         expect(survivingDescendantContent.docs[0]?.[fieldName]).toEqual(
-          collection === tagsSlug ? otherTagIDs : undefined,
+          collection === tagsSlug
+            ? keepsDeletedTag
+              ? [child.id, ...otherTagIDs]
+              : otherTagIDs
+            : undefined,
         )
         const unaffectedContent = await payload.findByID({
           id: otherContent.id,
@@ -102,7 +111,7 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
   }
 
   for (const operation of ['delete', 'trash'] as const) {
-    test(`should clear tag assignments and trash folder contents on ${operation}`, async ({
+    test(`should retain default tag relationships and trash folder contents on ${operation}`, async ({
       payload,
     }) => {
       const removedFolder = await payload.create({
@@ -188,7 +197,11 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
       expect(published[tagFieldName]).toEqual([retainedTag.id])
       expect(published.title).toBe('Published title')
       expect(draft[folderFieldName]).toBe(draftFolder.id)
-      expect(draft[tagFieldName]).toEqual([retainedTag.id])
+      expect(draft[tagFieldName]).toEqual(
+        operation === 'trash' || payload.db.name === 'mongoose'
+          ? [removedTag.id, retainedTag.id]
+          : [retainedTag.id],
+      )
       expect(draft.title).toBe('Draft title')
       expect(versionsAfter.docs).toHaveLength(versionsBefore.docs.length)
       expect(versionsAfter.docs.find(({ latest }) => latest)?.version._status).toEqual(

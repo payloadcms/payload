@@ -7,29 +7,6 @@ import { appendVersionToQueryKey } from '../versions/drafts/appendVersionToQuery
 
 type RelatedDocument = JsonObject & TypeWithID
 
-function removeReference({ id, value }: { id: number | string; value: unknown }): unknown {
-  if (Array.isArray(value)) {
-    return value.filter((item) =>
-      typeof item === 'object' && item !== null && 'id' in item ? item.id !== id : item !== id,
-    )
-  }
-
-  if (value && typeof value === 'object') {
-    if ('id' in value) {
-      return value.id === id ? null : value
-    }
-
-    return Object.fromEntries(
-      Object.entries(value).map(([locale, localizedValue]) => [
-        locale,
-        removeReference({ id, value: localizedValue }),
-      ]),
-    )
-  }
-
-  return value === id ? null : value
-}
-
 export async function handleHierarchyAssignmentsOnDelete({
   id,
   collection,
@@ -57,6 +34,9 @@ export async function handleHierarchyAssignmentsOnDelete({
     if (!relatedCollection) {
       throw new Error(`Related collection "${collectionSlug}" was not found`)
     }
+    if (hasMany) {
+      continue
+    }
 
     const query = {
       collection: collectionSlug,
@@ -82,78 +62,45 @@ export async function handleHierarchyAssignmentsOnDelete({
         })
       : null
 
-    if (!hasMany) {
-      const assignedDocuments = new Map<string, { id: number | string; needsTrash: boolean }>()
-      for (const document of relatedDocuments.docs) {
-        const key = String(document.id)
-        assignedDocuments.set(key, {
-          id: document.id,
-          needsTrash: assignedDocuments.get(key)?.needsTrash === true || !document.deletedAt,
-        })
-      }
-      for (const { parent, version } of latestVersions?.docs ?? []) {
-        const key = String(parent)
-        assignedDocuments.set(key, {
-          id: parent,
-          needsTrash: assignedDocuments.get(key)?.needsTrash === true || !version.deletedAt,
-        })
-      }
+    const assignedDocuments = new Map<string, { id: number | string; needsTrash: boolean }>()
+    for (const document of relatedDocuments.docs) {
+      const key = String(document.id)
+      assignedDocuments.set(key, {
+        id: document.id,
+        needsTrash: assignedDocuments.get(key)?.needsTrash === true || !document.deletedAt,
+      })
+    }
+    for (const { parent, version } of latestVersions?.docs ?? []) {
+      const key = String(parent)
+      assignedDocuments.set(key, {
+        id: parent,
+        needsTrash: assignedDocuments.get(key)?.needsTrash === true || !version.deletedAt,
+      })
+    }
 
-      for (const document of assignedDocuments.values()) {
-        if (relatedCollection.trash) {
-          if (document.needsTrash) {
-            await req.payload.update({
-              id: document.id,
-              collection: collectionSlug,
-              data: { deletedAt: deletedAt ?? new Date().toISOString() },
-              overrideAccess,
-              req,
-              trash: true,
-              user: req.user,
-            })
-          }
-        } else {
-          await req.payload.delete({
+    for (const document of assignedDocuments.values()) {
+      if (relatedCollection.trash) {
+        if (document.needsTrash) {
+          await req.payload.update({
             id: document.id,
             collection: collectionSlug,
+            data: { deletedAt: deletedAt ?? new Date().toISOString() },
             overrideAccess,
             req,
             trash: true,
             user: req.user,
           })
         }
+      } else {
+        await req.payload.delete({
+          id: document.id,
+          collection: collectionSlug,
+          overrideAccess,
+          req,
+          trash: true,
+          user: req.user,
+        })
       }
-      continue
-    }
-
-    for (const document of relatedDocuments.docs) {
-      await req.payload.db.updateOne({
-        id: document.id,
-        collection: collectionSlug,
-        data: {
-          [fieldName]: removeReference({ id, value: document[fieldName] }),
-          ...(document.updatedAt ? { updatedAt: document.updatedAt } : {}),
-        },
-        locale: 'all',
-        req: allLocalesReq,
-        returning: false,
-      })
-    }
-
-    for (const version of latestVersions?.docs ?? []) {
-      await req.payload.db.updateVersion({
-        id: version.id,
-        collection: collectionSlug,
-        req: allLocalesReq,
-        returning: false,
-        versionData: {
-          updatedAt: version.updatedAt,
-          version: {
-            ...version.version,
-            [fieldName]: removeReference({ id, value: version.version[fieldName] }),
-          },
-        },
-      })
     }
   }
 }
