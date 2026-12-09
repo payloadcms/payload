@@ -4,7 +4,6 @@ import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
-import { hookSpy } from './hookSpy.js'
 import { branchChangesSlug, branchesSlug, branchMergesSlug, postsSlug } from './shared.js'
 
 let payload: Payload
@@ -55,8 +54,6 @@ test.suite('Branching: discard-merge', { config: './config.ts', resetBetweenTest
     })
 
     test.afterEach(async () => {
-      hookSpy.discardBranchAccess = undefined
-
       const rows = await payload.find({
         branch: false,
         collection: postsSlug,

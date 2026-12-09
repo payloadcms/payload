@@ -5,7 +5,6 @@ import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
-import { hookSpy } from './hookSpy.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -77,7 +76,7 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
     })
 
     test.afterEach(async () => {
-      hookSpy.discardBranchAccess = undefined
+      delete payload.config.branching.access!.discardBranch
 
       const rows = await payload.find({
         branch: false,
@@ -250,7 +249,7 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
     })
 
     test('should deny a Local API discard when discardBranch returns false', async () => {
-      hookSpy.discardBranchAccess = () => false
+      payload.config.branching.access!.discardBranch = () => false
 
       await expect(
         payload.branches.discard({
@@ -264,7 +263,9 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
     })
 
     test('should deny a discard when discardBranch returns a non-matching query', async () => {
-      hookSpy.discardBranchAccess = () => ({ name: { equals: 'another-branch' } })
+      payload.config.branching.access!.discardBranch = () => ({
+        name: { equals: 'another-branch' },
+      })
 
       await expect(
         payload.branches.discard({
@@ -278,7 +279,7 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
     })
 
     test('should allow a discard when discardBranch returns a matching query', async () => {
-      hookSpy.discardBranchAccess = () => ({ name: { equals: 'discardwork' } })
+      payload.config.branching.access!.discardBranch = () => ({ name: { equals: 'discardwork' } })
 
       const result = await payload.branches.discard({
         branch: 'discardwork',
@@ -325,7 +326,7 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
         }),
       ).rejects.toThrow()
 
-      hookSpy.discardBranchAccess = () => true
+      payload.config.branching.access!.discardBranch = () => true
 
       await payload.branches.discard({
         branch: 'discardwork',
@@ -343,7 +344,7 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
     })
 
     test('should bypass discardBranch when overrideAccess is true', async () => {
-      hookSpy.discardBranchAccess = () => false
+      payload.config.branching.access!.discardBranch = () => false
 
       const result = await payload.branches.discard({
         branch: 'discardwork',

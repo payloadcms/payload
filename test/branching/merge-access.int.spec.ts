@@ -4,7 +4,6 @@ import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
-import { hookSpy } from './hookSpy.js'
 import { branchChangesSlug, branchesSlug, postsSlug } from './shared.js'
 
 let payload: Payload
@@ -56,7 +55,7 @@ test.suite('Branching: merge-access', { config: './config.ts', resetBetweenTests
     })
 
     test.afterEach(async () => {
-      hookSpy.mergeBranchAccess = undefined
+      delete payload.config.branching.access!.mergeBranch
 
       const branches = await payload.find({
         collection: branchesSlug,
@@ -95,7 +94,7 @@ test.suite('Branching: merge-access', { config: './config.ts', resetBetweenTests
     })
 
     test('should deny a Local API dry run when mergeBranch returns false', async () => {
-      hookSpy.mergeBranchAccess = () => false
+      payload.config.branching.access!.mergeBranch = () => false
 
       await expect(
         payload.branches.merge({
@@ -112,7 +111,7 @@ test.suite('Branching: merge-access', { config: './config.ts', resetBetweenTests
     })
 
     test('should deny a Local API merge when mergeBranch returns a non-matching query', async () => {
-      hookSpy.mergeBranchAccess = () => ({ name: { equals: 'another-branch' } })
+      payload.config.branching.access!.mergeBranch = () => ({ name: { equals: 'another-branch' } })
 
       await expect(
         payload.branches.merge({
@@ -129,7 +128,7 @@ test.suite('Branching: merge-access', { config: './config.ts', resetBetweenTests
     })
 
     test('should allow a dry run when mergeBranch returns a matching query', async () => {
-      hookSpy.mergeBranchAccess = () => ({ name: { equals: branchName } })
+      payload.config.branching.access!.mergeBranch = () => ({ name: { equals: branchName } })
 
       const result = await payload.branches.merge({
         branch: branchName,
@@ -144,7 +143,7 @@ test.suite('Branching: merge-access', { config: './config.ts', resetBetweenTests
     })
 
     test('should bypass mergeBranch when overrideAccess is true', async () => {
-      hookSpy.mergeBranchAccess = () => false
+      payload.config.branching.access!.mergeBranch = () => false
 
       await payload.branches.merge({ branch: branchName, overrideAccess: true })
 

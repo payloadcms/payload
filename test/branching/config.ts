@@ -90,8 +90,6 @@ export default buildConfigWithDefaults({
       access: {
         createBranch: ({ req }) => Boolean(req.user),
         deleteBranch: deleteBranchAccess,
-        discardBranch: (args) => hookSpy.discardBranchAccess?.(args) ?? deleteBranchAccess(args),
-        mergeBranch: (args) => hookSpy.mergeBranchAccess?.(args) ?? readBranchAccess(args),
         readBranch: readBranchAccess,
         updateBranch: ({ req }) => {
           if (!req.user) {
