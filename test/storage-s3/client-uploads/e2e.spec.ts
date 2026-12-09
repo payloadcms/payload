@@ -120,6 +120,10 @@ test.describe('storage-s3 client uploads E2E', () => {
 
     try {
       await gotoAndWaitForForm(page, mediaURL.create)
+
+      // Recorded, not read live: a fast upload can finish and remove its toast between checks.
+      const getToastHistory = await recordToastHistory({ page })
+
       await page.setInputFiles('input[type="file"]', {
         name: 'nine-mib.bin',
         buffer: randomBytes(fileSize),
@@ -127,9 +131,11 @@ test.describe('storage-s3 client uploads E2E', () => {
       })
 
       // The upload runs before Save is pressed.
-      await expect(page.locator('.payload-toast-container')).toContainText('nine-mib.bin', {
-        timeout: POLL_TOPASS_TIMEOUT,
-      })
+      await expect
+        .poll(async () => (await getToastHistory()).some((text) => text.includes('nine-mib.bin')), {
+          timeout: POLL_TOPASS_TIMEOUT,
+        })
+        .toBe(true)
       await expect.poll(() => sessionRequests.some((call) => call.startsWith('POST'))).toBe(true)
 
       await saveDocAndAssert(page)
