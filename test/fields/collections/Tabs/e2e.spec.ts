@@ -238,6 +238,26 @@ describe('Tabs', () => {
     await expect(savedTab).toHaveAttribute('aria-selected', 'true')
   })
 
+  test('should not render a saved tab that is hidden on load', async () => {
+    await navigateToDoc(page, url)
+    const conditionalTab = page.locator('.tabs-field__tab-button:text-is("Conditional Tab")')
+    await page.locator('input#field-conditionalTabVisible').check()
+    await expect(conditionalTab).not.toHaveClass(/--hidden/)
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes(`/payload-preferences/collection-${tabsFieldsSlug}-`) &&
+          res.request().method() === 'POST',
+      ),
+      conditionalTab.click(),
+    ])
+
+    // The checkbox isn't saved, so the document now loads with the saved tab hidden
+    await expect
+      .poll(async () => (await page.request.get(page.url())).text())
+      .not.toContain('field-conditionalTab__conditionalTabField')
+  })
+
   describe.skip('A11y', () => {
     test.fixme('Edit view should have no accessibility violations', async ({}, testInfo) => {
       await page.goto(url.create)
