@@ -11,6 +11,7 @@ import { getCollection } from './utilities/getEntity.js'
 import { getSession } from './utilities/getSession.js'
 import { handleError } from './utilities/handleError.js'
 import { transform } from './utilities/transform.js'
+import { updateLocalizedFilenames } from './utilities/updateLocalizedFilenames.js'
 
 export const updateMany: UpdateMany = async function updateMany(
   this: MongooseAdapter,
@@ -122,9 +123,18 @@ export const updateMany: UpdateMany = async function updateMany(
       query = { _id: { $in: documentsToUpdate.map((doc) => doc._id) } }
     }
 
-    await Model.updateMany(query, data, baseOptions)
+    const indexed = await updateLocalizedFilenames({
+      many: true,
+      Model,
+      options: { ...baseOptions, projection: { _id: 1 } },
+      query,
+      update: data,
+    })
+    if (!indexed.handled) {
+      await Model.updateMany(query, data, baseOptions)
+    }
   } catch (error) {
-    handleError({ collection: collectionSlug, error, req })
+    handleError({ collection: collectionSlug, error, req, schema: Model.schema })
   }
 
   if (returning === false) {

@@ -1,10 +1,11 @@
 /* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test.options"] }] -- Tests use the shared fixture wrapper. */
+import { migrateLocalizedFilenameIndex } from '@payloadcms/db-mongodb/migration-utils'
 import { BasePayload } from 'payload'
 import { expect } from 'vitest'
 
-import { isMongo, test } from '../__helpers/int/vitest.js'
+import { test } from '../__helpers/int/vitest.js'
 
-const mixedIndexDatabases = { db: (database: string) => !isMongo && database !== 'd1' }
+const mixedIndexDatabases = { db: (database: string) => database !== 'd1' }
 
 test.suite('Localized filename database indexes', { config: './config.ts' }, () => {
   test.options(
@@ -30,7 +31,7 @@ test.suite('Localized filename database indexes', { config: './config.ts' }, () 
   for (const collection of ['media-local-title', 'media-shared-title'] as const) {
     test.options(
       `enforces the title and filename within each locale of ${collection}`,
-      collection === 'media-local-title' ? { db: 'drizzle' } : mixedIndexDatabases,
+      collection === 'media-local-title' ? {} : mixedIndexDatabases,
       async ({ payload }) => {
         const create = (locale: string, title: string, prefix: string) =>
           payload.db.create({
@@ -63,6 +64,134 @@ test.suite('Localized filename database indexes', { config: './config.ts' }, () 
       await expect(create('fr', 'media')).rejects.toThrow()
       await create('en')
       await expect(create('fr', '')).rejects.toThrow()
+    },
+  )
+
+  test.options(
+    'allows one concurrent owner of a localized filename on MongoDB',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const collection = 'localized-unversioned'
+      const writes = await Promise.allSettled(
+        ['en', 'fr'].map((locale) =>
+          payload.db.create({ collection, data: { filename: { [locale]: 'route.txt' } } }),
+        ),
+      )
+      expect(writes.filter(({ status }) => status === 'fulfilled')).toHaveLength(1)
+      expect(writes.find(({ status }) => status === 'rejected')).toMatchObject({
+        reason: { data: { errors: [{ path: 'filename' }] } },
+      })
+      expect(await payload.db.count({ collection })).toMatchObject({ totalDocs: 1 })
+    },
+  )
+
+  test.options(
+    'moves and releases MongoDB routes on partial updates, bulk updates and upserts',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const collection = 'localized-prefix-media'
+      const first = await payload.db.create({
+        collection,
+        data: { filename: { en: 'one.txt', de: 'two.txt' }, prefix: 'old' },
+      })
+      const second = await payload.db.create({
+        collection,
+        data: { filename: { fr: 'one.txt' }, prefix: 'moved' },
+      })
+      const where = { id: { equals: first.id } }
+      await expect(
+        payload.db.updateMany({ collection, data: { prefix: 'moved' }, where }),
+      ).rejects.toThrow()
+      await payload.db.updateOne({
+        collection,
+        data: { $unset: { 'filename.en': 1 } },
+        returning: false,
+        where,
+      })
+      await payload.db.updateMany({ collection, data: { prefix: 'moved' }, where })
+      await expect(
+        payload.db.upsert({
+          collection,
+          data: { $set: { 'filename.fr': 'two.txt' } },
+          where: { id: { equals: second.id } },
+        }),
+      ).rejects.toThrow()
+      await payload.db.updateMany({ collection, data: { $unset: { filename: 1 } }, where })
+      await payload.db.updateOne({
+        collection,
+        data: { $set: { 'filename.fr': 'two.txt' } },
+        where: { id: { equals: second.id } },
+      })
+      await expect(
+        payload.db.create({ collection, data: { filename: { de: 'two.txt' }, prefix: 'moved' } }),
+      ).rejects.toThrow()
+    },
+  )
+
+  test.options(
+    'prevents a raw MongoDB write from bypassing the public filename index',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const collection = 'localized-unversioned'
+      await payload.db.create({ collection, data: { filename: { en: 'owned.txt' } } })
+      await expect(
+        payload.db.collections[collection]!.collection.insertOne({ filename: { fr: 'owned.txt' } }),
+      ).rejects.toMatchObject({ code: 121 })
+    },
+  )
+
+  test.options(
+    'backfills existing MongoDB filenames before enforcing their public routes',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const collection = 'localized-prefix-media'
+      const raw = payload.db.collections[collection]!.collection
+      await raw.insertOne(
+        { filename: { en: 'legacy.txt', de: null }, prefix: 'files' },
+        { bypassDocumentValidation: true },
+      )
+      await migrateLocalizedFilenameIndex({ collection, payload })
+      await migrateLocalizedFilenameIndex({ collection, payload })
+      await expect(
+        payload.db.create({
+          collection,
+          data: { filename: { fr: 'legacy.txt' }, prefix: 'files' },
+        }),
+      ).rejects.toThrow()
+      await payload.db.create({
+        collection,
+        data: { filename: { fr: 'legacy.txt' }, prefix: 'other' },
+      })
+    },
+  )
+
+  test.options(
+    'indexes filenames from a MongoDB upsert filter and preserves unrelated locale changes',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const collection = 'localized-unversioned'
+      const doc = await payload.db.upsert({
+        collection,
+        data: { $set: { 'filename.fr': 'french.txt' } },
+        locale: 'en',
+        where: { filename: { equals: 'english.txt' } },
+      })
+      expect(doc.filename).toEqual({ en: 'english.txt', fr: 'french.txt' })
+      await expect(
+        payload.db.create({ collection, data: { filename: { de: 'english.txt' } } }),
+      ).rejects.toThrow()
+      await Promise.all([
+        payload.db.updateOne({
+          collection,
+          id: doc.id,
+          data: { $set: { 'filename.fr': 'new.txt' } },
+        }),
+        payload.db.updateOne({ collection, id: doc.id, data: { $unset: { 'filename.en': 1 } } }),
+      ])
+      await payload.db.create({ collection, data: { filename: { de: 'english.txt' } } })
+      await expect(
+        payload.db.create({ collection, data: { filename: { de: 'new.txt' } } }),
+      ).rejects.toThrow()
     },
   )
 

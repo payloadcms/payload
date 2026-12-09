@@ -7,6 +7,7 @@ import type { MongoSchemaBuildContext } from './schemaBuildContext.js'
 
 import { getBuildQueryPlugin } from '../queries/getBuildQueryPlugin.js'
 import { buildSchema } from './buildSchema.js'
+import { addLocalizedFilenameIndex } from './localizedFilenameIndex.js'
 
 export const buildCollectionSchema = ({
   collection,
@@ -77,6 +78,8 @@ export const buildCollectionSchema = ({
       })
     }
   }
+
+  addLocalizedFilenameIndex({ collection, schema })
 
   schema
     .plugin<any, PaginateOptions>(paginate, { useEstimatedCount: true })

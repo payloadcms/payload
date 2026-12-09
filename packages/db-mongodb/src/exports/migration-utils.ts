@@ -1,3 +1,4 @@
+export { migrateLocalizedFilenameIndex } from '../predefinedMigrations/migrateLocalizedFilenameIndex.js'
 export {
   localizeStatus,
   migrateLocalizeStatus,

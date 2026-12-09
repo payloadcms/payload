@@ -4,6 +4,7 @@ import { type CreateOptions, Types } from 'mongoose'
 
 import type { MongooseAdapter } from './index.js'
 
+import { filenameIndexPath, indexedFilenameSchemas } from './models/localizedFilenameIndex.js'
 import { getCollection } from './utilities/getEntity.js'
 import { getSession } from './utilities/getSession.js'
 import { handleError } from './utilities/handleError.js'
@@ -57,13 +58,16 @@ export const create: Create = async function create(
   try {
     ;[doc] = await Model.create([data], options)
   } catch (error) {
-    handleError({ collection: collectionSlug, error, req })
+    handleError({ collection: collectionSlug, error, req, schema: Model.schema })
   }
   if (returning === false) {
     return null
   }
 
   doc = doc.toObject()
+  if (indexedFilenameSchemas.has(Model.schema)) {
+    delete doc[filenameIndexPath]
+  }
 
   transform({
     adapter: this,

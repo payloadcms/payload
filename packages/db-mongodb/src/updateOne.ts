@@ -9,6 +9,7 @@ import { getCollection } from './utilities/getEntity.js'
 import { getSession } from './utilities/getSession.js'
 import { handleError } from './utilities/handleError.js'
 import { transform } from './utilities/transform.js'
+import { updateLocalizedFilenames } from './utilities/updateLocalizedFilenames.js'
 
 export const updateOne: UpdateOne = async function updateOne(
   this: MongooseAdapter,
@@ -133,15 +134,26 @@ export const updateOne: UpdateOne = async function updateOne(
   }
 
   try {
+    const indexed = await updateLocalizedFilenames({
+      many: false,
+      Model,
+      options: returning === false ? { ...baseOptions, projection: { _id: 1 } } : findOptions,
+      query,
+      update: updateData,
+    })
     if (returning === false) {
-      await Model.updateOne(query, updateData, baseOptions)
+      if (!indexed.handled) {
+        await Model.updateOne(query, updateData, baseOptions)
+      }
       transform({ adapter: this, data, fields, operation: 'read' })
       return null
     } else {
-      result = await Model.findOneAndUpdate(query, updateData, findOptions)
+      result = indexed.handled
+        ? indexed.result
+        : await Model.findOneAndUpdate(query, updateData, findOptions)
     }
   } catch (error) {
-    handleError({ collection: collectionSlug, error, req })
+    handleError({ collection: collectionSlug, error, req, schema: Model.schema })
   }
 
   if (!result) {
