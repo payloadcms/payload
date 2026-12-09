@@ -577,6 +577,7 @@ export const faTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'محل پوشه',
     goTo: 'به "{{name}}" بروید.',
+    invalidParent: 'سند والد دیگری را انتخاب کنید. این انتخاب یک حلقه ایجاد می\u200cکند.',
     itemsMovedTo: '{{title}} به {{destination}} منتقل شد.',
     itemsMovedToRoot: '{{title}} به ریشه منتقل شد',
     moveTo: 'انتقال به...',
@@ -636,6 +637,11 @@ export const faTranslations: DefaultTranslationsObject = {
     addFile: 'افزودن فایل',
     addFiles: 'افزودن فایل‌ها',
     bulkUpload: 'آپلود گروهی',
+    bulkUploadFailed: 'بارگذاری {{count}} {{label}} ناموفق بود.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} از {{total}} {{label}} بارگذاری شد. بقیه را اصلاح کنید و دوباره ذخیره کنید.',
+    bulkUploadPosition: '{{current}} از {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} بارگذاری شد.',
     cancelUpload: 'لغو بارگذاری',
     copyLinkToFile: 'کپی پیوند به فایل',
     copyURL: 'کپی URL',
@@ -643,6 +649,8 @@ export const faTranslations: DefaultTranslationsObject = {
     cropBottom: 'دستگیرهٔ پایین برش',
     cropBottomLeft: 'دستگیرهٔ پایین چپ برش',
     cropBottomRight: 'دستگیرهٔ پایین راست برش',
+    cropLargerThanImage:
+      'ناحیه برش بزرگ‌تر از تصویر است. ناحیه برش {{cropWidth}} × {{cropHeight}} پیکسل و تصویر {{imageWidth}} × {{imageHeight}} پیکسل است.',
     cropLeft: 'دستگیرهٔ چپ برش',
     cropRight: 'دستگیرهٔ راست برش',
     cropToolDescription:
@@ -654,6 +662,7 @@ export const faTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'یک فایل را اینجا بکشید و رها کنید',
     dragAndDropHere: 'یا یک فایل را اینجا بکشید و رها کنید',
     editImage: 'ویرایش تصویر',
+    file: 'فایل',
     fileName: 'نام فایل',
     fileSize: 'حجم فایل',
     filesToUpload: 'فایل‌ها برای آپلود',
@@ -670,6 +679,7 @@ export const faTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'جای‌گذاری از کلیپ‌بورد',
     pasteURL: 'جای‌گذاری URL',
     previewSizes: 'اندازه‌های پیش‌نمایش',
+    processingAndSavingFile: 'در حال پردازش و ذخیره {{filename}}…',
     renameFile: 'تغییر نام فایل',
     replaceFile: 'جایگزینی فایل',
     resumingFile: 'در حال ازسرگیری {{filename}}',
@@ -680,6 +690,16 @@ export const faTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'تنظیم نقطه کانونی',
     sizes: 'اندازه‌ها',
     sizesFor: 'اندازه‌ها برای {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'هیچ مبدل پیکربندی‌شده‌ای این کلید را هنگام بارگذاری اعمال نمی‌کند. {{owners}} گونه‌های {{mimeType}} مجموعه "{{collection}}" را هنگام درخواست می‌سازد و فایل اصلی ذخیره نمی‌شود.',
+    transformKeyNeedsStoredOriginal_other:
+      'هیچ مبدل پیکربندی‌شده‌ای این کلید را هنگام بارگذاری اعمال نمی‌کند. {{owners}} گونه‌های {{mimeType}} مجموعه "{{collection}}" را هنگام درخواست می‌سازند و فایل اصلی ذخیره نمی‌شود.',
+    transformKeyNotAppliedAtRequest_one:
+      'هیچ مبدل پیکربندی‌شده‌ای این کلید را هنگام بارگذاری اعمال نمی‌کند. {{owners}} گونه‌های {{mimeType}} مجموعه "{{collection}}" را هنگام درخواست می‌سازد، اما این کلید را در زمان درخواست اعمال نمی‌کند.',
+    transformKeyNotAppliedAtRequest_other:
+      'هیچ مبدل پیکربندی‌شده‌ای این کلید را هنگام بارگذاری اعمال نمی‌کند. {{owners}} گونه‌های {{mimeType}} مجموعه "{{collection}}" را هنگام درخواست می‌سازند، اما این کلید را در زمان درخواست اعمال نمی‌کنند.',
+    transformKeySkippedByCompleteStage:
+      'مبدل "{{completedTransformer}}" مقدار complete را برگرداند، بنابراین مبدل "{{skippedTransformer}}" که این کلید را اعمال می‌کند، اجرا نشد.',
     uploadFileMismatch: 'فایل انتخاب‌شده با بارگذاری قطع‌شده مطابقت ندارد.',
     uploadingFile: 'در حال بارگذاری {{filename}}',
     uploadingFileProgress: 'در حال بارگذاری {{filename}}: {{percent}}%',
@@ -758,6 +778,8 @@ export const faTranslations: DefaultTranslationsObject = {
     draft: 'پیش‌نویس',
     draftHasPublishedVersion: 'پیش‌نویس (نسخه منتشر شده دارد)',
     draftSavedSuccessfully: 'پیش‌نویس با موفقیت ذخیره شد.',
+    duplicateScheduledEvent:
+      'این رویداد قبلاً برای این زمان برنامه‌ریزی شده است. زمان دیگری انتخاب کنید یا رویداد موجود را حذف کنید.',
     lastSavedAgo: 'ذخیره شده {{distance}} پیش',
     modifiedOnly: 'فقط موارد تغییر کرده',
     moreVersions: 'نسخه‌های بیشتر...',
@@ -784,6 +806,7 @@ export const faTranslations: DefaultTranslationsObject = {
     revertToPublished: 'بازگردانی به نسخه منتشر شده',
     revertUnsuccessful: 'بازگشت ناموفق بود. نسخه منتشر شده قبلی یافت نشد.',
     saveDraft: 'ذخیره پیش‌نویس',
+    scheduleAs: 'زمان‌بندی به‌عنوان',
     scheduledSuccessfully: 'با موفقیت زمان‌بندی شد.',
     schedulePublish: 'زمان‌بندی انتشار',
     selectLocales: 'زبان‌ها را برای نمایش انتخاب کنید',

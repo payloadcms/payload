@@ -568,6 +568,7 @@ export const heTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'מיקום התיקייה',
     goTo: 'עבור אל "{{name}}"',
+    invalidParent: 'יש לבחור מסמך אב אחר. בחירה זו תיצור לולאה.',
     itemsMovedTo: '{{title}} הועבר ל-{{destination}}',
     itemsMovedToRoot: '{{title}} הועבר לשורש',
     moveTo: 'העבר אל...',
@@ -625,6 +626,11 @@ export const heTranslations: DefaultTranslationsObject = {
     addFile: 'הוסף קובץ',
     addFiles: 'הוסף קבצים',
     bulkUpload: 'העלאה בתפוצה רחבה',
+    bulkUploadFailed: 'העלאת {{count}} {{label}} נכשלה.',
+    bulkUploadPartiallySucceeded:
+      'הועלו {{count}} מתוך {{total}} {{label}}. תקנו את השאר ושמרו שוב.',
+    bulkUploadPosition: '{{current}} מתוך {{total}}',
+    bulkUploadSucceeded: 'הועלו {{count}} {{label}}.',
     cancelUpload: 'בטל העלאה',
     copyLinkToFile: 'העתק קישור לקובץ',
     copyURL: 'העתק כתובת URL',
@@ -632,6 +638,8 @@ export const heTranslations: DefaultTranslationsObject = {
     cropBottom: 'ידית חיתוך תחתונה',
     cropBottomLeft: 'ידית חיתוך שמאלית תחתונה',
     cropBottomRight: 'ידית חיתוך ימנית תחתונה',
+    cropLargerThanImage:
+      'אזור החיתוך גדול מהתמונה. אזור החיתוך הוא {{cropWidth}} × {{cropHeight}} פיקסלים, והתמונה היא {{imageWidth}} × {{imageHeight}} פיקסלים.',
     cropLeft: 'ידית חיתוך שמאלית',
     cropRight: 'ידית חיתוך ימנית',
     cropToolDescription: 'גרור את הפינות של האזור שנבחר, צייר אזור חדש או התאם את הערכים למטה.',
@@ -642,6 +650,7 @@ export const heTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'גרור ושחרר קובץ',
     dragAndDropHere: 'או גרור ושחרר קובץ לכאן',
     editImage: 'ערוך תמונה',
+    file: 'קובץ',
     fileName: 'שם קובץ',
     fileSize: 'גודל קובץ',
     filesToUpload: 'קבצים להעלאה',
@@ -658,6 +667,7 @@ export const heTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'הדבק מלוח הגזירים',
     pasteURL: 'הדבק כתובת אתר',
     previewSizes: 'גדלי תצוגה מקדימה',
+    processingAndSavingFile: 'מעבד ושומר את {{filename}}…',
     renameFile: 'שנה את שם הקובץ',
     replaceFile: 'החלף קובץ',
     resumingFile: 'ממשיך את {{filename}}',
@@ -668,6 +678,16 @@ export const heTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'הגדר נקודת מיקוד',
     sizes: 'גדלים',
     sizesFor: 'גדלים עבור {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'אף ממיר מוגדר אינו מחיל מפתח זה בעת ההעלאה. {{owners}} יוצר את הווריאנטים של {{mimeType}} עבור "{{collection}}" בעת בקשה, והקובץ המקורי אינו נשמר.',
+    transformKeyNeedsStoredOriginal_other:
+      'אף ממיר מוגדר אינו מחיל מפתח זה בעת ההעלאה. {{owners}} יוצרים את הווריאנטים של {{mimeType}} עבור "{{collection}}" בעת בקשה, והקובץ המקורי אינו נשמר.',
+    transformKeyNotAppliedAtRequest_one:
+      'אף ממיר מוגדר אינו מחיל מפתח זה בעת ההעלאה. {{owners}} יוצר את הווריאנטים של {{mimeType}} עבור "{{collection}}" בעת בקשה, אך אינו מחיל מפתח זה בזמן הבקשה.',
+    transformKeyNotAppliedAtRequest_other:
+      'אף ממיר מוגדר אינו מחיל מפתח זה בעת ההעלאה. {{owners}} יוצרים את הווריאנטים של {{mimeType}} עבור "{{collection}}" בעת בקשה, אך אינם מחילים מפתח זה בזמן הבקשה.',
+    transformKeySkippedByCompleteStage:
+      'הממיר "{{completedTransformer}}" החזיר complete, ולכן הממיר "{{skippedTransformer}}", שמחיל מפתח זה, לא הופעל.',
     uploadFileMismatch: 'הקובץ שנבחר אינו תואם להעלאה שנקטעה.',
     uploadingFile: 'מעלה את {{filename}}',
     uploadingFileProgress: 'מעלה את {{filename}}: {{percent}}%',
@@ -741,6 +761,8 @@ export const heTranslations: DefaultTranslationsObject = {
     draft: 'טיוטה',
     draftHasPublishedVersion: 'טיוטה (יש גרסה שפורסמה)',
     draftSavedSuccessfully: 'טיוטה נשמרה בהצלחה.',
+    duplicateScheduledEvent:
+      'האירוע הזה כבר מתוזמן למועד זה. יש לבחור מועד אחר או למחוק את האירוע הקיים.',
     lastSavedAgo: 'נשמר לפני {{distance}}',
     modifiedOnly: 'מותאם בלבד',
     moreVersions: 'עוד גרסאות...',
@@ -767,6 +789,7 @@ export const heTranslations: DefaultTranslationsObject = {
     revertToPublished: 'שחזר לגרסה שפורסמה',
     revertUnsuccessful: 'החזרה לא הצליחה. לא נמצאה גרסה שפורסמה בעבר.',
     saveDraft: 'שמור טיוטה',
+    scheduleAs: 'תזמן בתור',
     scheduledSuccessfully: 'תוזמן בהצלחה.',
     schedulePublish: 'לוח זמנים לפרסום',
     selectLocales: 'בחר שפות לתצוגה',

@@ -36,6 +36,7 @@ import { getDocumentThumbnailPopulate } from '../../utilities/getDocumentThumbna
 import { getDocumentThumbnailSelect } from '../../utilities/getDocumentThumbnailSelect.js'
 import { renderFilters, renderTable } from '../../utilities/renderTable.js'
 import { enrichDocsWithVersionStatus } from './enrichDocsWithVersionStatus.js'
+import { getDocumentLayout } from './getDocumentLayout.js'
 import { getListViewProps } from './getListViewProps.js'
 import { getListViewQuery } from './getListViewQuery.js'
 import { handleGroupBy } from './handleGroupBy.js'
@@ -185,9 +186,11 @@ export const renderListView = async (
     select[collectionConfig.hierarchy.collectionSpecific.fieldName] = true
   }
 
+  const documentLayout = getDocumentLayout({ collectionConfig, collectionPreferences })
+
   /** Populate only the configured thumbnail relationship for flat collection grids. */
   const thumbnailFieldName =
-    collectionPreferences?.documentLayout === 'grid' && viewType !== 'hierarchy'
+    documentLayout === 'grid' && viewType !== 'hierarchy'
       ? collectionConfig.admin.useAsThumbnail
       : undefined
   const thumbnailPopulate = thumbnailFieldName
@@ -225,7 +228,7 @@ export const renderListView = async (
 
   if (isHierarchyCollection) {
     const parentParam = searchParams?.[hierarchyParentFieldName]
-    if (parentParam === 'null' || parentParam === undefined) {
+    if (parentParam === '' || parentParam === 'null' || parentParam === undefined) {
       hierarchyParentId = null
     } else if (typeof parentParam === 'string') {
       hierarchyParentId =
@@ -411,6 +414,7 @@ export const renderListView = async (
     args,
     collectionPreferences,
     data,
+    documentLayout,
     limit: query.limit,
   })
 

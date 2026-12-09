@@ -248,7 +248,7 @@ export const buildPolymorphicJoinQuery = ({
     : new Map()
   let unionQuery: null | SQLiteSelect = null
 
-  for (const collectionTable of collectionTables) {
+  for (const [index, collectionTable] of collectionTables.entries()) {
     const {
       arrayJoins,
       collection,
@@ -309,6 +309,19 @@ export const buildPolymorphicJoinQuery = ({
             wherePlan,
           })
         : undefined
+    let whereConstraint: SQL | undefined
+
+    if (collectionWhere === false) {
+      // `relationTo` rules this collection out, but the union needs at least one branch.
+      if (unionQuery !== null || index < collectionTables.length - 1) {
+        continue
+      }
+
+      whereConstraint = sql.raw('false')
+    } else if (collectionWhere !== true) {
+      whereConstraint = collectionWhere
+    }
+
     // Multiple relationship rows can match one target; count and page the document once.
     const shouldDeduplicate =
       Boolean(relationshipTable || arrayJoins?.length) || shouldCollapseLocaleRows
@@ -337,9 +350,9 @@ export const buildPolymorphicJoinQuery = ({
     }
 
     // Older versions may contain the same relationship; exclude them before counting and paging.
-    if (collectionWhere || shouldUseVersionTable) {
+    if (whereConstraint || shouldUseVersionTable) {
       collectionQuery = collectionQuery.where(
-        and(collectionWhere, shouldUseVersionTable ? eq(table['latest'], true) : undefined),
+        and(whereConstraint, shouldUseVersionTable ? eq(table['latest'], true) : undefined),
       )
     }
 

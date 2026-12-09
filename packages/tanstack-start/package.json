@@ -1,6 +1,6 @@
 {
   "name": "@payloadcms/tanstack-start",
-  "version": "4.0.0-beta.12",
+  "version": "4.0.0-beta.13",
   "description": "TanStack Start framework adapter for Payload",
   "homepage": "https://payloadcms.com",
   "license": "MIT",
@@ -121,8 +121,8 @@
     "qs-esm": "^7.0.2"
   },
   "devDependencies": {
-    "@tanstack/react-router": "^1.170.44",
-    "@tanstack/react-start": "^1.169.1",
+    "@tanstack/react-router": "1.170.44",
+    "@tanstack/react-start": "1.169.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.0",

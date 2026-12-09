@@ -3,15 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PayloadRequest } from '../../types/index.js'
 import type { UploadTransformer } from '../transformers/types.js'
 
-import { uploadTransformerInternal } from '../transformers/uploadTransformerBridge.js'
-import { planUploadPipeline, planUploadRebuild } from './planUpload.js'
+import { planUploadRebuild, resolveTransformKeyCoverage } from './planUpload.js'
 
-const stage = (handledTransformKeys?: string[], isBridge = false): UploadTransformer => ({
+const stage = (handledTransformKeys?: string[]): UploadTransformer => ({
   slug: 'stage',
   canTransform: () => (handledTransformKeys ? { canTransform: true, handledTransformKeys } : true),
   mimeTypes: ['text/*'],
   transformFile: vi.fn(),
-  ...(isBridge ? { [uploadTransformerInternal]: { transformUpload: vi.fn() } } : {}),
 })
 
 const rotate = { rotate: { angle: 90 } }
@@ -59,24 +57,18 @@ describe('planUploadRebuild', () => {
       transformers: [stage()],
     },
     {
-      name: 'rebuild when a stage that runs claims a changed custom key',
+      name: 'rebuild when a planned stage claims a changed custom key',
       args: { previousTransforms: null },
       expected: { hasPlan: true, outcome: 'rebuild' },
       next: watermark,
       transformers: [stage(['watermark'])],
-    },
-    {
-      name: 'not count a claim from a Sharp bridge that does not run',
-      args: { previousTransforms: null },
-      expected: { hasPlan: true, outcome: 'keep' },
-      next: watermark,
-      transformers: [stage([], true), stage(['watermark'], true)],
     },
   ])('should $name', async ({ args, expected, next = null, transformers = [] }) => {
     const result = await planUploadRebuild({
       canApplyAtRequest: false,
       collectionSlug: 'media',
       hasCropOrResizeEdit: false,
+      hasFocalPointEdit: false,
       isDuplicating: false,
       isExternalSource: false,
       hasCropOrFocalPointEdit: false,
@@ -92,92 +84,54 @@ describe('planUploadRebuild', () => {
   })
 })
 
-describe('planUploadPipeline', () => {
+describe('resolveTransformKeyCoverage', () => {
   const crop = { height: 20, width: 30, x: 0, y: 0 }
 
-  const variantsOwner: UploadTransformer = {
-    slug: 'owner',
+  const pdfRequestStage: UploadTransformer = {
+    slug: 'pdf-request',
     canTransform: ({ operation, purpose }) =>
       operation === 'request' && purpose === 'persisted-default'
         ? { canTransform: true, handledTransformKeys: ['crop'] }
         : false,
     handleRequest: vi.fn(),
-    mimeTypes: ['image/png'],
+    mimeTypes: ['application/pdf'],
   }
 
-  const sharpBridge = ({ isOwnCollection }: { isOwnCollection: boolean }): UploadTransformer => ({
+  const sharpStage: UploadTransformer = {
     slug: 'sharp',
-    canTransform: () => ({ canTransform: true, handledTransformKeys: ['crop'] }),
     mimeTypes: ['image/*'],
     transformFile: vi.fn(),
-    [uploadTransformerInternal]: {
-      handlesCollection: () => isOwnCollection,
-      transformUpload: vi.fn(),
-    },
-  })
+  }
 
-  it.for([
-    {
-      name: 'drop a bridge that does not own the collection when the variants owner builds at request',
-      expected: [],
-    },
-    {
-      name: 'keep the bridge when the variants owner cannot build this MIME type at request',
-      expected: ['sharp'],
-      mimeType: 'image/jpeg',
-    },
-    {
-      name: 'keep the bridge when no original would be stored',
-      canApplyAtRequest: false,
-      expected: ['sharp'],
-    },
-    {
-      name: 'keep a bridge that owns the collection',
-      expected: ['sharp'],
-      isOwnCollection: true,
-    },
-    {
-      name: 'keep the bridge when it registered the variants',
-      expected: ['sharp'],
-      variantsTransformerSlug: 'sharp',
-    },
-    {
-      name: 'keep the bridge when the collection has no variants',
-      expected: ['sharp'],
-      variants: [],
-    },
-  ])(
-    'should $name',
-    async ({
-      canApplyAtRequest = true,
-      expected,
-      isOwnCollection = false,
-      mimeType = 'image/png',
-      variants = [{ name: 'card' }],
-      variantsTransformerSlug = 'owner',
-    }) => {
-      const doc = { _transforms: { crop } }
+  it('should not require the Sharp variants owner at request time for a PDF', async () => {
+    const doc = { _transforms: { crop } }
 
-      const plan = await planUploadPipeline({
-        canApplyAtRequest,
-        collectionSlug: 'media',
-        mimeType,
-        pipelineDoc: doc,
-        pipelineOriginalDoc: Object.freeze(doc),
-        req: {
-          payload: {
-            collections: { media: { config: { upload: { variants, variantsTransformerSlug } } } },
-            config: {
-              upload: { transformers: [sharpBridge({ isOwnCollection }), variantsOwner] },
+    const result = await resolveTransformKeyCoverage({
+      canApplyAtRequest: true,
+      collectionSlug: 'media',
+      mimeType: 'application/pdf',
+      pipelineDoc: doc,
+      pipelineOriginalDoc: Object.freeze(doc),
+      plan: { claims: new Map(), options: new Map(), pipeline: [] },
+      req: {
+        payload: {
+          collections: {
+            media: {
+              config: {
+                upload: {
+                  variantOwners: [
+                    { slug: 'sharp', mimeTypes: sharpStage.mimeTypes, variantNames: ['card'] },
+                  ],
+                  variants: [{ name: 'card' }],
+                },
+              },
             },
           },
-        } as unknown as PayloadRequest,
-      })
+          config: { upload: { transformers: [sharpStage, pdfRequestStage] } },
+        },
+      } as unknown as PayloadRequest,
+    })
 
-      expect({
-        claims: [...plan.claims.keys()].map(({ slug }) => slug),
-        pipeline: plan.pipeline.map(({ slug }) => slug),
-      }).toEqual({ claims: expected, pipeline: expected })
-    },
-  )
+    expect(result).toEqual({ isAppliedAtRequest: true })
+  })
 })
