@@ -32,7 +32,7 @@ export const TranslatedEditorOwners: CollectionConfig = {
       name: 'content',
       type: 'richText',
       editor: lexicalEditor({
-        features: [BlocksFeature({ blocks: [translatedLinkBlockSlug] })],
+        features: [BlocksFeature({ blocks: [translatedLinkBlockSlug] }), ParagraphTargetFeature()],
       }),
     },
     {

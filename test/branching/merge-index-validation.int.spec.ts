@@ -1,5 +1,5 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb'
-import type { Payload } from 'payload'
+import type { Payload, TextField, TypedLocale } from 'payload'
 
 import { expect, vi } from 'vitest'
 
@@ -8,6 +8,8 @@ import { branchesSlug, slugDraftsSlug, uniqueSlug } from './shared.js'
 import { createTrustedPayload } from './trustedPayload.js'
 
 const branch = 'Indexed translations'
+// This suite loads its own config with French as the secondary locale.
+const frenchLocale = 'fr' as TypedLocale
 
 async function prepareTranslations({
   payload,
@@ -24,7 +26,7 @@ async function prepareTranslations({
   const collection = uniqueSlug
   const main = await trusted.create({
     collection,
-    data: { localizedSlug: 'main English', site: 'main English' },
+    data: { _branch: 'main', localizedSlug: 'main English', site: 'main English' },
   })
   await trusted.update({
     id: main.id,
@@ -35,20 +37,20 @@ async function prepareTranslations({
       customSlug: 'main',
       metadata: { code: 'present' },
     },
-    locale: 'fr',
+    locale: frenchLocale,
   })
   await trusted.create({ collection: branchesSlug, data: { name: branch } })
   const owner = await trusted.create({
     branch,
     collection,
-    data: { localizedSlug: 'branch English', site: 'branch English' },
+    data: { _branch: branch, localizedSlug: 'branch English', site: 'branch English' },
   })
   await trusted.update({
     id: owner.id,
     branch,
     collection,
     data: { localizedSlug: storedSlug, site: 'same', customSlug, metadata },
-    locale: 'fr',
+    locale: frenchLocale,
   })
 
   return trusted
@@ -86,25 +88,37 @@ test.suite(
         const collection = slugDraftsSlug
         const main = await trusted.create({
           collection,
-          data: { title: 'Main', slug: 'main English', code: 'main', _status: 'published' },
+          data: {
+            _branch: 'main',
+            title: 'Main',
+            slug: 'main English',
+            code: 'main',
+            _status: 'published',
+          },
         })
         await trusted.update({
           id: main.id,
           collection,
-          locale: 'fr',
+          locale: frenchLocale,
           data: { code: 'new', slug: 'taken', _status: 'published' },
         })
         await trusted.create({ collection: branchesSlug, data: { name: branch } })
         const owner = await trusted.create({
           branch,
           collection,
-          data: { title: 'Branch', slug: 'branch English', code: 'branch', _status: 'published' },
+          data: {
+            _branch: branch,
+            title: 'Branch',
+            slug: 'branch English',
+            code: 'branch',
+            _status: 'published',
+          },
         })
         await trusted.update({
           id: owner.id,
           branch,
           collection,
-          locale: 'fr',
+          locale: frenchLocale,
           data: { code: 'old', slug: 'available', _status: 'published' },
         })
         await trusted.update({
@@ -112,7 +126,7 @@ test.suite(
           branch,
           collection,
           draft: true,
-          locale: 'fr',
+          locale: frenchLocale,
           data: { code: 'new', _status: 'draft' },
         })
         const validate = payload.config.branching.validate
@@ -131,6 +145,29 @@ test.suite(
         const { validationErrors } = await trusted.branches.merge({ branch, dryRun: true })
 
         expect(validationErrors.map(({ path }) => path).sort()).toEqual(['data.code', 'data.slug'])
+
+        const siteCode = payload.collections[collection]!.config.fields.find(
+          (field): field is TextField => field.type === 'text' && field.name === 'code',
+        )!
+        const hooks = siteCode.hooks!
+        const beforeValidate = hooks.beforeValidate
+        try {
+          hooks.beforeValidate = [
+            ...(beforeValidate ?? []),
+            ({ originalDoc, previousValue, siblingData, value }) => {
+              expect(siblingData.code).toBeUndefined()
+              expect(value).toBe('new')
+              expect(previousValue).toBe('old')
+              expect(originalDoc.code).toBe('old')
+              return previousValue
+            },
+          ]
+
+          const overridden = await trusted.branches.merge({ branch, dryRun: true })
+          expect(overridden.validationErrors).toEqual([])
+        } finally {
+          hooks.beforeValidate = beforeValidate
+        }
       },
     )
 
@@ -180,7 +217,9 @@ test.suite(
             customSlug: 'main',
           })
           // Simulate a document stored before the group was added to the collection.
-          const model = (payload.db as MongooseAdapter).collections[uniqueSlug]!
+          const model = (payload.db as Pick<MongooseAdapter, 'collections'>).collections[
+            uniqueSlug
+          ]!
           await model.updateOne({ _branch: branch }, { $unset: { metadata: 1 } })
           const validate = payload.config.branching.validate
 
