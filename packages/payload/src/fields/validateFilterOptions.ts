@@ -7,6 +7,27 @@ import { getDeferredFilterOptionTargets } from '../branching/deferredFilterOptio
 
 const ObjectId = 'default' in ObjectIdImport ? ObjectIdImport.default : ObjectIdImport
 
+type RelationshipValidator = NonNullable<(RelationshipField | UploadField)['validate']>
+const defaultRelationshipValidators = new WeakSet<RelationshipValidator>()
+
+export function registerDefaultRelationshipValidator({
+  validator,
+}: {
+  validator: RelationshipValidator
+}) {
+  defaultRelationshipValidators.add(validator)
+}
+
+export function getStoredRelationshipValidator({
+  field,
+}: {
+  field: RelationshipField | UploadField
+}) {
+  return field.validate && defaultRelationshipValidators.has(field.validate)
+    ? validateFilterOptions
+    : field.validate
+}
+
 export const validateFilterOptions: Validate<
   unknown,
   unknown,

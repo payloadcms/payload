@@ -1,11 +1,12 @@
 /* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test"] }] -- Tests use the shared fixture wrapper. */
 
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -14,11 +15,11 @@ import {
   localizedSlug,
 } from './shared.js'
 
-const createBranch = ({ name, payload }: { name: string; payload: Payload }) =>
+const createBranch = ({ name, payload, user }: { name: string; payload: Payload; user: User }) =>
   payload.create({
     collection: branchesSlug,
     data: { name },
-    overrideAccess: true,
+    user,
   })
 
 const findCollectionChange = async ({
@@ -60,7 +61,14 @@ const findGlobalChange = async ({ branch, payload }: { branch: string; payload: 
 }
 
 test.suite('Branch merge version write guard', { config: './config.ts' }, () => {
+  let user: User
+
+  test.beforeEach(async ({ payload }) => {
+    user = await loginBranchUser({ payload })
+  })
+
   test.afterEach(() => {
+    hookSpy.homepageGlobalAccessWrites = undefined
     hookSpy.mainMergeGlobalOriginalHeroTitles = undefined
     hookSpy.mainMergeLocalizedCollectionDependencyTargetID = undefined
     hookSpy.mainMergeLocalizedGlobalDependencyTargetID = undefined
@@ -69,19 +77,19 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
   test('should use the main global version as the original document during a merge', async ({
     payload,
   }) => {
-    const branch = await createBranch({ name: 'Global original document', payload })
+    const branch = await createBranch({ name: 'Global original document', payload, user })
 
     await payload.updateGlobal({
       slug: homepageGlobalSlug,
       branch: false,
       data: { _status: 'published', heroTitle: 'main current' },
-      overrideAccess: true,
+      user,
     })
     await payload.updateGlobal({
       slug: homepageGlobalSlug,
       branch: branch.name,
       data: { _status: 'published', heroTitle: 'branch current' },
-      overrideAccess: true,
+      user,
     })
 
     const branchVersions = await payload.db.findGlobalVersions({
@@ -117,7 +125,7 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
     await payload.branches.merge({
       branch: branch.name,
       changes: [globalChange.id],
-      overrideAccess: true,
+      user,
     })
 
     expect(hookSpy.mainMergeGlobalOriginalHeroTitles[0]).toBe('main current')
@@ -126,20 +134,20 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
   test('should block a draft merge when the latest main draft does not match access', async ({
     payload,
   }) => {
-    const branch = await createBranch({ name: 'Global draft access', payload })
+    const branch = await createBranch({ name: 'Global draft access', payload, user })
 
     await payload.updateGlobal({
       slug: homepageGlobalSlug,
       branch: false,
       data: { _status: 'published', heroTitle: 'unlocked global' },
-      overrideAccess: true,
+      user,
     })
     await payload.updateGlobal({
       slug: homepageGlobalSlug,
       branch: false,
       data: { heroTitle: 'locked main draft' },
       draft: true,
-      overrideAccess: true,
+      user,
     })
     await payload.updateGlobal({
       slug: homepageGlobalSlug,
@@ -154,7 +162,7 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
       branch: branch.name,
       changes: [globalChange.id],
       dryRun: true,
-      overrideAccess: false,
+      user,
     })
 
     expect(result.blocked).toContainEqual(
@@ -169,15 +177,17 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
   test('should reject a draft-only branch global update when the effective draft does not match access', async ({
     payload,
   }) => {
-    const branch = await createBranch({ name: 'Draft-only global access', payload })
+    const branch = await createBranch({ name: 'Draft-only global access', payload, user })
 
     await payload.updateGlobal({
       slug: homepageGlobalSlug,
       branch: branch.name,
       data: { heroTitle: 'locked branch draft' },
       draft: true,
-      overrideAccess: true,
+      user,
     })
+
+    hookSpy.homepageGlobalAccessWrites = []
 
     await expect(
       payload.updateGlobal({
@@ -185,15 +195,19 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
         branch: branch.name,
         data: { heroTitle: 'requires unlocked global' },
         draft: true,
-        overrideAccess: false,
+        user,
       }),
     ).rejects.toMatchObject({ status: 403 })
+
+    expect(hookSpy.homepageGlobalAccessWrites).toContainEqual(
+      expect.objectContaining({ heroTitle: 'requires unlocked global' }),
+    )
 
     const current = await payload.findGlobal({
       slug: homepageGlobalSlug,
       branch: branch.name,
       draft: true,
-      overrideAccess: true,
+      user,
     })
 
     expect(current.heroTitle).toBe('locked branch draft')
@@ -202,7 +216,7 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
   test('should apply branch metadata access to the effective branch global version', async ({
     payload,
   }) => {
-    const branch = await createBranch({ name: 'Branch version metadata access', payload })
+    const branch = await createBranch({ name: 'Branch version metadata access', payload, user })
 
     await payload.updateGlobal({
       slug: homepageGlobalSlug,
@@ -210,7 +224,7 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
       data: { heroTitle: 'branch draft', localizedTitle: 'branch Spanish' },
       draft: true,
       locale: 'es',
-      overrideAccess: true,
+      user,
     })
 
     const updated = await payload.updateGlobal({
@@ -219,7 +233,7 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
       data: { heroTitle: 'draft allowed only off main' },
       draft: true,
       locale: 'es',
-      overrideAccess: false,
+      user,
     })
 
     expect(updated.heroTitle).toBe('draft allowed only off main')
@@ -228,12 +242,16 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
   test('should reject a dependency added to another collection locale before saving a version', async ({
     payload,
   }) => {
-    const branch = await createBranch({ name: 'Collection version payload dependency', payload })
+    const branch = await createBranch({
+      name: 'Collection version payload dependency',
+      payload,
+      user,
+    })
     const owner = await payload.create({
       collection: localizedSlug,
       data: { _status: 'published', title: 'main English' },
       locale: 'en',
-      overrideAccess: true,
+      user,
     })
 
     await payload.update({
@@ -241,7 +259,7 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
       collection: localizedSlug,
       data: { _status: 'published', title: 'main Spanish' },
       locale: 'es',
-      overrideAccess: true,
+      user,
     })
 
     await payload.update({
@@ -250,14 +268,14 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
       collection: localizedSlug,
       data: { _status: 'published', title: 'branch English' },
       locale: 'en',
-      overrideAccess: true,
+      user,
     })
 
     const target = await payload.create({
       branch: branch.name,
       collection: categoriesSlug,
       data: { name: 'unselected collection dependency' },
-      overrideAccess: true,
+      user,
     })
     const ownerChange = await findCollectionChange({
       branch: branch.name,
@@ -274,7 +292,7 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
         payload.branches.merge({
           branch: branch.name,
           changes: [ownerChange.id],
-          overrideAccess: true,
+          user,
         }),
       ).rejects.toMatchObject({ status: 409 })
     } finally {
@@ -287,7 +305,7 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
       collection: localizedSlug,
       depth: 0,
       locale: 'en',
-      overrideAccess: true,
+      user,
     })
     const mainSpanish = await payload.findByID({
       id: owner.id,
@@ -295,7 +313,7 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
       collection: localizedSlug,
       depth: 0,
       locale: 'es',
-      overrideAccess: true,
+      user,
     })
 
     expect(mainEnglish.title).toBe('main English')
@@ -305,35 +323,35 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
   test('should reject a dependency added to another global locale before saving a version', async ({
     payload,
   }) => {
-    const branch = await createBranch({ name: 'Global version payload dependency', payload })
+    const branch = await createBranch({ name: 'Global version payload dependency', payload, user })
 
     await payload.updateGlobal({
       slug: homepageGlobalSlug,
       branch: false,
       data: { _status: 'published', heroTitle: 'main global', localizedTitle: 'main English' },
       locale: 'en',
-      overrideAccess: true,
+      user,
     })
     await payload.updateGlobal({
       slug: homepageGlobalSlug,
       branch: false,
       data: { _status: 'published', localizedTitle: 'main Spanish' },
       locale: 'es',
-      overrideAccess: true,
+      user,
     })
     await payload.updateGlobal({
       slug: homepageGlobalSlug,
       branch: branch.name,
       data: { _status: 'published', localizedTitle: 'branch English' },
       locale: 'en',
-      overrideAccess: true,
+      user,
     })
 
     const target = await payload.create({
       branch: branch.name,
       collection: categoriesSlug,
       data: { name: 'unselected global dependency' },
-      overrideAccess: true,
+      user,
     })
     const globalChange = await findGlobalChange({ branch: branch.name, payload })
     const originalBeginTransaction = payload.db.beginTransaction
@@ -346,7 +364,7 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
         payload.branches.merge({
           branch: branch.name,
           changes: [globalChange.id],
-          overrideAccess: true,
+          user,
         }),
       ).rejects.toMatchObject({ status: 409 })
     } finally {
@@ -358,14 +376,14 @@ test.suite('Branch merge version write guard', { config: './config.ts' }, () => 
       branch: false,
       depth: 0,
       locale: 'en',
-      overrideAccess: true,
+      user,
     })
     const mainSpanish = await payload.findGlobal({
       slug: homepageGlobalSlug,
       branch: false,
       depth: 0,
       locale: 'es',
-      overrideAccess: true,
+      user,
     })
 
     expect(mainEnglish.localizedTitle).toBe('main English')

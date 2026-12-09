@@ -1,37 +1,24 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import { branchChangesSlug, branchesSlug, postsSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite(
   'Branching: merge-execution',
   { config: './config.ts', resetBetweenTests: false },
   () => {
-    test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-      payload = createTrustedPayload(payloadInstance)
-      restClient = restClientInstance
+    test.beforeAll(async ({ payloadInstance }) => {
+      payload = payloadInstance
 
-      const login = await restClient
-        .POST('/users/login', {
-          body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-        })
-        .then((res) => res.json())
-
-      token = login.token
+      user = await loginBranchUser({ payload })
     })
 
     test.describe('Merge', () => {
@@ -43,11 +30,13 @@ test.suite(
         await payload.create({
           collection: branchesSlug,
           data: { name: 'mergeme' },
+          user,
         })
 
         const main = await payload.create({
           collection: postsSlug,
           data: { order: 1, title: 'original on main' },
+          user,
         })
         mainDocID = main.id
         cleanup.push(main.id)
@@ -56,6 +45,7 @@ test.suite(
           branch: 'mergeme',
           collection: postsSlug,
           data: { order: 2, title: 'created on branch' },
+          user,
         })
         branchOnlyID = created.id
 
@@ -64,6 +54,7 @@ test.suite(
           branch: 'mergeme',
           collection: postsSlug,
           data: { title: 'edited on branch' },
+          user,
         })
       })
 
@@ -72,65 +63,79 @@ test.suite(
           branch: false,
           collection: postsSlug,
           pagination: false,
+          user,
         })
 
         for (const row of rows.docs) {
-          await payload.delete({ id: row.id, branch: false, collection: postsSlug })
+          await payload.delete({ id: row.id, branch: false, collection: postsSlug, user })
         }
         cleanup.length = 0
 
         for (const slug of ['mergeme']) {
           const changes = await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: { branch: { equals: slug } },
           })
 
           for (const change of changes.docs) {
-            await payload.delete({ id: change.id, collection: branchChangesSlug })
+            await payload.delete({
+              id: change.id,
+              collection: branchChangesSlug,
+              overrideAccess: true,
+            })
           }
 
           const branches = await payload.find({
             collection: branchesSlug,
             pagination: false,
+            user,
             where: { name: { equals: slug } },
           })
 
           for (const branchDoc of branches.docs) {
-            await payload.delete({ id: branchDoc.id, collection: branchesSlug })
+            await payload.delete({ id: branchDoc.id, collection: branchesSlug, user })
           }
         }
       })
 
       test('should report pending changes without mutating anything on dryRun', async () => {
-        const result = await payload.branches.merge({ branch: 'mergeme', dryRun: true })
+        const result = await payload.branches.merge({ branch: 'mergeme', dryRun: true, user })
 
         expect(result.mergeable).toHaveLength(2)
 
-        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
         expect(onMain.title).toBe('original on main')
       })
 
       test('should apply every change and finalize the branch state', async () => {
-        await payload.branches.merge({ branch: 'mergeme' })
+        await payload.branches.merge({ branch: 'mergeme', user })
 
-        const editedOnMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
-        const createdOnMain = await payload.findByID({ id: branchOnlyID, collection: postsSlug })
+        const editedOnMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
+        const createdOnMain = await payload.findByID({
+          id: branchOnlyID,
+          collection: postsSlug,
+          user,
+        })
         const rows = await payload.find({
           branch: false,
           collection: postsSlug,
           pagination: false,
           showHiddenFields: true,
+          user,
         })
         const changes = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: 'mergeme' } },
         })
         const branchDoc = await payload.find({
           collection: branchesSlug,
           pagination: false,
+          user,
           where: { name: { equals: 'mergeme' } },
         })
 
@@ -145,6 +150,7 @@ test.suite(
       test('should reject an update change when its branch row is missing', async () => {
         const changes = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: {
             and: [
@@ -172,37 +178,40 @@ test.suite(
         })
 
         await expect(
-          payload.branches.merge({ branch: 'mergeme', changes: [change.id] }),
+          payload.branches.merge({ branch: 'mergeme', changes: [change.id], user }),
         ).rejects.toMatchObject({ status: 409 })
 
         const remainingChanges = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { id: { equals: change.id } },
         })
-        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
         expect(remainingChanges.docs).toHaveLength(1)
         expect(onMain.title).toBe('original on main')
       })
 
       test('should apply only the selected changes and leave the rest on an open branch', async () => {
-        const preflight = await payload.branches.merge({ branch: 'mergeme', dryRun: true })
+        const preflight = await payload.branches.merge({ branch: 'mergeme', dryRun: true, user })
         const editChange = preflight.mergeable.find(
           (change) => String(change.docID) === String(mainDocID),
         )
 
-        await payload.branches.merge({ branch: 'mergeme', changes: [editChange!.changeID] })
+        await payload.branches.merge({ branch: 'mergeme', changes: [editChange!.changeID], user })
 
-        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
         const remaining = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: 'mergeme' } },
         })
         const branchDoc = await payload.find({
           collection: branchesSlug,
           pagination: false,
+          user,
           where: { name: { equals: 'mergeme' } },
         })
 
@@ -212,10 +221,11 @@ test.suite(
       })
 
       test('should refresh the caller request after merging a change', async () => {
-        const req = await createPayloadRequest({ branch: 'mergeme', payload })
+        const req = await createPayloadRequest({ branch: 'mergeme', payload, user })
         const beforeMerge = await payload.findByID({ id: mainDocID, collection: postsSlug, req })
         const changes = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: {
             and: [
@@ -229,7 +239,6 @@ test.suite(
         await payload.branches.merge({
           branch: 'mergeme',
           changes: [changes.docs[0]!.id],
-          overrideAccess: true,
           req,
         })
 
@@ -240,12 +249,13 @@ test.suite(
       })
 
       test('should apply a branch delete to main', async () => {
-        await payload.delete({ id: mainDocID, branch: 'mergeme', collection: postsSlug })
-        await payload.branches.merge({ branch: 'mergeme' })
+        await payload.delete({ id: mainDocID, branch: 'mergeme', collection: postsSlug, user })
+        await payload.branches.merge({ branch: 'mergeme', user })
 
         const onMain = await payload.find({
           collection: postsSlug,
           pagination: false,
+          user,
           where: { id: { equals: mainDocID } },
         })
 
@@ -257,9 +267,10 @@ test.suite(
           id: mainDocID,
           collection: postsSlug,
           data: { title: 'changed on main after fork' },
+          user,
         })
 
-        const result = await payload.branches.merge({ branch: 'mergeme', dryRun: true })
+        const result = await payload.branches.merge({ branch: 'mergeme', dryRun: true, user })
         const warning = result.warnings.find((each) => each.reason === 'main-moved')
 
         expect(warning).toBeDefined()
@@ -271,11 +282,12 @@ test.suite(
           id: mainDocID,
           collection: postsSlug,
           data: { title: 'changed on main after fork' },
+          user,
         })
 
-        await payload.branches.merge({ branch: 'mergeme' })
+        await payload.branches.merge({ branch: 'mergeme', user })
 
-        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
         expect(onMain.title).toBe('edited on branch')
       })
@@ -287,7 +299,7 @@ test.suite(
           calls.push({ operation: args.operation, title: args.doc.title })
         }
 
-        await payload.branches.merge({ branch: 'mergeme' })
+        await payload.branches.merge({ branch: 'mergeme', user })
 
         hookSpy.afterChange = undefined
 
@@ -306,7 +318,7 @@ test.suite(
           ran += 1
         }
 
-        await payload.branches.merge({ branch: 'mergeme' })
+        await payload.branches.merge({ branch: 'mergeme', user })
 
         hookSpy.beforeChange = undefined
 

@@ -1,39 +1,26 @@
 /* eslint-disable payload/no-relative-monorepo-imports -- Integration tests exercise internal branch helpers. */
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { readLocalizedBranchWrite } from '../../packages/payload/src/branching/readLocalizedBranchWrite.js'
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import { branchChangesSlug, branchesSlug, localizedSlug, nestedSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let editor: User
 
 test.suite(
   'Branching: localized-writes',
   { config: './config.ts', resetBetweenTests: false },
   () => {
-    test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-      payload = createTrustedPayload(payloadInstance)
-      restClient = restClientInstance
+    test.beforeAll(async ({ payloadInstance }) => {
+      payload = payloadInstance
 
-      const login = await restClient
-        .POST('/users/login', {
-          body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-        })
-        .then((res) => res.json())
-
-      token = login.token
+      editor = await loginBranchUser({ payload })
     })
 
     /**
@@ -46,16 +33,14 @@ test.suite(
 
       test.beforeAll(async () => {
         const existing = await payload.find({
+          user: editor,
           collection: branchesSlug,
           pagination: false,
           where: { name: { equals: branch } },
         })
 
         if (!existing.docs.length) {
-          await payload.create({
-            collection: branchesSlug,
-            data: { name: branch },
-          })
+          await payload.create({ user: editor, collection: branchesSlug, data: { name: branch } })
         }
       })
 
@@ -64,32 +49,44 @@ test.suite(
         hookSpy.postDefaultValueCount = undefined
 
         for (const collection of [localizedSlug, nestedSlug] as const) {
-          const rows = await payload.find({ branch: false, collection, pagination: false })
+          const rows = await payload.find({
+            user: editor,
+            branch: false,
+            collection,
+            pagination: false,
+          })
 
           for (const row of rows.docs) {
-            await payload.delete({ id: row.id, branch: false, collection }).catch(() => {})
+            await payload
+              .delete({ user: editor, id: row.id, branch: false, collection })
+              .catch(() => {})
           }
         }
 
         const changes = await payload.find({
+          overrideAccess: true,
           collection: branchChangesSlug,
           pagination: false,
           where: { branch: { equals: branch } },
         })
 
         for (const change of changes.docs) {
-          await payload.delete({ id: change.id, collection: branchChangesSlug }).catch(() => {})
+          await payload
+            .delete({ overrideAccess: true, id: change.id, collection: branchChangesSlug })
+            .catch(() => {})
         }
       })
 
       test('should fork one locale and leave the others reading main', async () => {
         const doc = await payload.create({
+          user: editor,
           collection: localizedSlug,
           data: { _status: 'published', title: 'main english' },
           locale: 'en',
         })
 
         await payload.update({
+          user: editor,
           id: doc.id,
           collection: localizedSlug,
           data: { _status: 'published', title: 'main spanish' },
@@ -97,6 +94,7 @@ test.suite(
         })
 
         await payload.update({
+          user: editor,
           id: doc.id,
           branch,
           collection: localizedSlug,
@@ -105,18 +103,21 @@ test.suite(
         })
 
         const branchES = await payload.findByID({
+          user: editor,
           id: doc.id,
           branch,
           collection: localizedSlug,
           locale: 'es',
         })
         const branchEN = await payload.findByID({
+          user: editor,
           id: doc.id,
           branch,
           collection: localizedSlug,
           locale: 'en',
         })
         const mainES = await payload.findByID({
+          user: editor,
           id: doc.id,
           collection: localizedSlug,
           locale: 'es',
@@ -130,12 +131,14 @@ test.suite(
 
       test('should read exact localized merge data without evaluating defaults', async () => {
         const doc = await payload.create({
+          user: editor,
           collection: localizedSlug,
           data: { _status: 'published', title: 'main english' },
           locale: 'en',
         })
 
         await payload.update({
+          user: editor,
           id: doc.id,
           branch,
           collection: localizedSlug,
@@ -152,7 +155,7 @@ test.suite(
           draft: false,
           locale: 'en',
           payload,
-          req: await createPayloadRequest({ branch: false, payload }),
+          req: await createPayloadRequest({ user: editor, branch: false, payload }),
         })
 
         expect(hookSpy.postDefaultValueCount).toBe(0)
@@ -161,6 +164,7 @@ test.suite(
 
       test('should fork array and block rows onto the branch', async () => {
         const doc = await payload.create({
+          user: editor,
           collection: nestedSlug,
           data: {
             items: [{ label: 'main one' }, { label: 'main two' }],
@@ -170,6 +174,7 @@ test.suite(
         })
 
         await payload.update({
+          user: editor,
           id: doc.id,
           branch,
           collection: nestedSlug,
@@ -180,8 +185,13 @@ test.suite(
           },
         })
 
-        const onBranch = await payload.findByID({ id: doc.id, branch, collection: nestedSlug })
-        const onMain = await payload.findByID({ id: doc.id, collection: nestedSlug })
+        const onBranch = await payload.findByID({
+          user: editor,
+          id: doc.id,
+          branch,
+          collection: nestedSlug,
+        })
+        const onMain = await payload.findByID({ user: editor, id: doc.id, collection: nestedSlug })
 
         // Child rows belong to the copy that owns them: replacing them on the branch must
         // not take main's with it, which is the failure a flat-field test cannot see.

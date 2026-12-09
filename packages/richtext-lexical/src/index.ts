@@ -105,6 +105,29 @@ export function lexicalEditor(args?: LexicalEditorArgs): LexicalRichTextAdapterP
 
     config.i18n.translations = deepMergeSimple(config.i18n.translations, supportedLanguagesToMerge)
 
+    const readStoredSubFields: NonNullable<
+      ReturnType<LexicalRichTextAdapterProvider>['getStoredSubFields']
+    > = function* ({ req, value }) {
+      const { getSubFields, getSubFieldsData } = finalSanitizedEditorConfig.features
+      if (!getSubFields?.size || !getSubFieldsData?.size) {
+        return
+      }
+      for (const node of iterateNodes(value?.root?.children ?? [])) {
+        const fields = getSubFields.get(node.type)?.({ node, req })
+        if (fields?.length) {
+          const data = getSubFieldsData.get(node.type)?.({ node, req })
+          if (data) {
+            const id = 'id' in node ? node.id : data.id
+            yield {
+              id: typeof id === 'string' || typeof id === 'number' ? id : undefined,
+              data,
+              fields,
+            }
+          }
+        }
+      }
+    }
+
     return {
       CellComponent: '@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell',
       converters: {
@@ -130,22 +153,14 @@ export function lexicalEditor(args?: LexicalEditorArgs): LexicalRichTextAdapterP
       generateSchemaMap: getGenerateSchemaMap({
         resolvedFeatureMap,
       }),
-      *getStoredSubFields({ req, value }) {
-        const { getSubFields, getSubFieldsData } = finalSanitizedEditorConfig.features
-        if (!getSubFields?.size || !getSubFieldsData?.size) {
-          return
-        }
-        for (const node of iterateNodes(value?.root?.children ?? [])) {
-          const fields = getSubFields.get(node.type)?.({ node, req })
-          if (fields?.length) {
-            const data = getSubFieldsData.get(node.type)?.({ node, req })
-            if (data) {
-              const id = 'id' in node ? node.id : data.id
-              yield {
-                id: typeof id === 'string' || typeof id === 'number' ? id : undefined,
-                data,
-                fields,
-              }
+      getStoredSubFieldContainers: readStoredSubFields,
+      getStoredSubFields: readStoredSubFields,
+      *getSubFieldSchemas() {
+        for (const feature of resolvedFeatureMap.values()) {
+          for (const node of feature.nodes ?? []) {
+            const fields = node.getSubFieldsData && node.getSubFields?.({})
+            if (fields?.length) {
+              yield fields
             }
           }
         }

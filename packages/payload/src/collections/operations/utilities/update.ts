@@ -50,7 +50,6 @@ import {
 } from '../../../utilities/getVersionsConfig.js'
 import { resolvePublishAllLocales } from '../../../utilities/resolvePublishAllLocales.js'
 import { markTransactionWrite } from '../../../utilities/transactionMutationTracker.js'
-import { traverseForLocalizedFields } from '../../../utilities/traverseForLocalizedFields.js'
 import {
   buildAllLocalesPublicationHookDoc,
   canApplyAllLocalesStatusChange,
@@ -87,6 +86,8 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   overrideLock: boolean
   payload: Payload
   populate?: PopulateType
+  /** Latest branch draft, captured before promotion retires its versions. */
+  promotedDraftWithLocales?: JsonObject
   publishAllLocales?: boolean
   req: PayloadRequest
   select: SelectType
@@ -131,6 +132,7 @@ export const updateDocument = async <
   overrideLock,
   payload,
   populate,
+  promotedDraftWithLocales,
   publishAllLocales: publishAllLocalesArg,
   req,
   select,
@@ -320,13 +322,16 @@ export const updateDocument = async <
   // beforeChange - Fields
   // /////////////////////////////////////
 
+  const localizationSource = promotedDraftWithLocales
+    ? deepCopyObjectSimple(promotedDraftWithLocales)
+    : docWithLocales
   const beforeChangeArgs: Args<DataFromCollectionSlug<TSlug>> = {
     id,
     collection: collectionConfig,
     context: req.context,
     data: { ...data, id },
     doc: publicationHookDoc,
-    docWithLocales,
+    docWithLocales: localizationSource,
     fieldsToValidate: submittedTopLevelFieldNames,
     global: null,
     operation,
@@ -378,7 +383,7 @@ export const updateDocument = async <
   if (localization) {
     result._status = await resolveLocalizedStatus({
       configBlockReferences: config.blocks,
-      existingDoc: docWithLocales,
+      existingDoc: localizationSource,
       fields: collectionConfig.fields,
       isSavingDraft,
       locale,
@@ -415,16 +420,11 @@ export const updateDocument = async <
     }
   }
 
-  if (
-    operation === 'create' &&
-    config.localization &&
-    traverseForLocalizedFields(collectionConfig.fields)
-  ) {
+  if (operation === 'create' && config.localization && collectionConfig.hasLocalizedFields) {
     await validatePromotedLocales({
       id,
       collection: collectionConfig,
       data: localizedPublishData ?? result,
-      docWithLocales,
       fieldsToValidate: submittedTopLevelFieldNames,
       localeCodes: config.localization.localeCodes,
       overrideAccess,
@@ -590,7 +590,11 @@ export const updateDocument = async <
 
     let resultWithLocales: JsonObject = result
 
-    if (!isSavingDraft) {
+    // Promotion reuses the branch row. A shared-status draft must replace its earlier publication
+    // before that row becomes visible on main, just as a new draft creates an unpublished row.
+    const isPromotingSharedDraft =
+      operation === 'create' && isSavingDraft && !hasLocalizeStatusEnabled(collectionConfig)
+    if (!isSavingDraft || isPromotingSharedDraft) {
       // Ensure updatedAt date is always updated
       dataToUpdate.updatedAt = new Date().toISOString()
       onBeforeDocumentWrite?.()

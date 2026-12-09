@@ -11,17 +11,13 @@ import {
 import { copyDataWithFreshRowIDs } from '../../collections/operations/utilities/copyDataWithFreshRowIDs.js'
 import { tabHasName } from '../../fields/config/types.js'
 import { getVersionsMax } from '../../utilities/getVersionsConfig.js'
-import { traverseForLocalizedFields } from '../../utilities/traverseForLocalizedFields.js'
 import {
   enforceMaxVersions,
   skipEnforceMaxVersionsContextKey,
 } from '../../versions/enforceMaxVersions.js'
 import { coalesceLatestVersionContextKey } from '../../versions/updateLatestVersion.js'
-import {
-  getGlobalMergeLocales,
-  readBranchGlobalWrite,
-  resolveGlobalMergeWrites,
-} from '../globalMergeWrites.js'
+import { getLocalizedMergeLocales } from '../getLocalizedMergeLocales.js'
+import { readBranchGlobalWrite, resolveGlobalMergeWrites } from '../globalMergeWrites.js'
 import { readLocalizedBranchWrite } from '../readLocalizedBranchWrite.js'
 import { isolateBranchState, withoutBranch } from '../resolveBranch.js'
 import { stripBranchMergeData, stripBranchMergeGlobalData } from '../stripBranchMergeData.js'
@@ -437,117 +433,55 @@ export const applyChange = async ({
     return { cleanup: dropShadowRow, ...sourceIdentity }
   }
 
-  const fields = payload.collections[collectionSlug]!.config.fields
+  const collection = payload.collections[collectionSlug]!.config
+  const { fields } = collection
 
   if (change.operation === 'create') {
-    const actionableWrites = writes.filter((write) => write.trashState !== 'access')
-    const [rowWrite, ...laterWrites] = actionableWrites
+    // A branch create promotes the latest source state. Trash access checks have no write.
+    const rowWrite = writes.find((write) => write.operation === 'create')!
     const localization = payload.config.localization
-    const hasLocalizedFields = traverseForLocalizedFields(
-      payload.collections[collectionSlug]!.config.fields,
-    )
-    const localeCodes = localization && hasLocalizedFields ? localization.localeCodes : undefined
-    let localizedWrites: Map<string, Record<string, unknown>>[] | undefined
-
-    if (localeCodes?.length) {
-      localizedWrites = []
-
-      for (const write of actionableWrites) {
-        const documentsByLocale = new Map<string, Record<string, unknown>>()
-
-        for (const locale of localeCodes) {
-          const branchDoc = await readLocalizedBranchWrite({
-            branch,
-            collectionSlug,
-            docID,
-            draft: write.draft,
-            locale,
-            payload,
-            req,
-          })
-
-          if (branchDoc) {
-            documentsByLocale.set(locale, branchDoc)
-          }
-        }
-
-        localizedWrites.push(documentsByLocale)
-      }
-    }
+    const localeCodes = getLocalizedMergeLocales({
+      data: rowWrite.data,
+      entity: collection,
+      operation: 'create',
+      req,
+    })
+    const createLocale =
+      localization && localeCodes?.includes(localization.defaultLocale)
+        ? localization.defaultLocale
+        : localeCodes?.[0]
+    const branchDoc = createLocale
+      ? await readLocalizedBranchWrite({
+          branch,
+          collectionSlug,
+          docID,
+          draft: rowWrite.draft,
+          locale: createLocale,
+          payload,
+          req,
+        })
+      : rowWrite.data
 
     const applyCreateWrites = async () => {
-      const branchMergeStorageReq = withoutBranch({ req: req })
-      const createTargetReq = mainWriteReq
-
-      // Updated in place rather than recreated. The row already holds the ID that
-      // inbound relationships point at, and deleting it would cascade those
-      // relationship rows away — rebuilding the row does not bring them back.
-      // The branch-merge operation still reports it as a create, because from
-      // main's point of view the document is new.
-      if (localeCodes?.length) {
-        const defaultLocale = localization && localization.defaultLocale
-        const createLocale =
-          defaultLocale && localeCodes.includes(defaultLocale) ? defaultLocale : localeCodes[0]!
-        const branchDoc = localizedWrites?.[0]?.get(createLocale)
-
-        if (branchDoc) {
-          const data = stripBranchMergeData({ data: branchDoc, fields })
-
-          await updateByIDOperationForBranchMerge({
-            id: shadowID,
-            branchMergeStorageReq,
-            collection: payload.collections[collectionSlug]!,
-            data: data as never,
-            draft: rowWrite!.draft,
-            overrideAccess,
-            req: withLocale({ locale: createLocale, req: createTargetReq }),
-            trash: includesTrashState(data),
-          })
-        }
-      } else {
-        const data = stripBranchMergeData({ data: rowWrite!.data, fields })
-
-        await updateByIDOperationForBranchMerge({
-          id: shadowID,
-          branchMergeStorageReq,
-          collection: payload.collections[collectionSlug]!,
-          data: data as never,
-          overrideAccess,
-          req: createTargetReq,
-          trash: includesTrashState(data),
-        })
+      if (!branchDoc) {
+        return
       }
-
-      // The branch left a draft above what it published. Applied as its own write so
-      // main passes through both states it genuinely went through.
-      for (const [writeIndex, write] of laterWrites.entries()) {
-        if (localeCodes?.length) {
-          for (const locale of localeCodes) {
-            const branchDoc = localizedWrites?.[writeIndex + 1]?.get(locale)
-
-            if (!branchDoc) {
-              continue
-            }
-
-            const data = stripBranchMergeData({ data: branchDoc, fields })
-
-            await updateMainDocument({
-              id: shadowID,
-              data,
-              draft: true,
-              locale,
-            })
-          }
-        } else {
-          const data = stripBranchMergeData({ data: write.data, fields })
-
-          await updateMainDocument({
-            id: shadowID,
-            data,
-            draft: true,
-          })
-        }
-      }
+      // Keep the row ID and its incoming relationships while running the create lifecycle on main.
+      const data = stripBranchMergeData({ data: branchDoc, fields })
+      await updateByIDOperationForBranchMerge({
+        id: shadowID,
+        branchMergeStorageReq: withoutBranch({ req }),
+        collection: payload.collections[collectionSlug]!,
+        data: data as never,
+        ...(createLocale && {
+          draft: rowWrite.draft,
+          promotedDraftWithLocales:
+            rowWrite.draft && rowWrite.data !== shadow ? rowWrite.data : undefined,
+        }),
+        overrideAccess,
+        req: createLocale ? withLocale({ locale: createLocale, req: mainWriteReq }) : mainWriteReq,
+        trash: includesTrashState(data),
+      })
     }
 
     if (hasTransaction) {
@@ -582,9 +516,6 @@ export const applyChange = async ({
     return { ...appliedCreate, ...sourceIdentity }
   }
 
-  const localization = payload.config.localization
-  const hasLocalizedFields = traverseForLocalizedFields(fields)
-  const localeCodes = localization && hasLocalizedFields ? localization.localeCodes : undefined
   const mainRowIDsBySource: NestedRowIDMap = new Map()
 
   for (const write of writes) {
@@ -607,6 +538,12 @@ export const applyChange = async ({
     }
 
     // With localization off there is one value per field, so the shadow row is the write.
+    const localeCodes = getLocalizedMergeLocales({
+      data: write.data,
+      entity: collection,
+      operation: write.operation,
+      req,
+    })
     if (!localeCodes?.length) {
       const data = applyMappedNestedRowIDs({
         data: forMain({ collectionSlug, data: write.data, payload }),
@@ -703,7 +640,7 @@ const withLocale = ({
   locale: string
   req: PayloadRequest
 }): PayloadRequest => {
-  const isolated = isolateBranchState({ req: req })
+  const isolated = isolateBranchState({ req })
 
   isolated.locale = locale
 
@@ -1030,7 +967,6 @@ export const applyGlobalChange = async ({
     throw new Error(`Global "${globalSlug}" is not configured.`)
   }
 
-  const locales = getGlobalMergeLocales({ globalSlug, payload, req })
   const appliedSourceStates: {
     data: string
     draft: boolean
@@ -1038,7 +974,7 @@ export const applyGlobalChange = async ({
   }[] = []
 
   for (const write of writes) {
-    for (const [localeIndex, locale] of locales.entries()) {
+    for (const [localeIndex, locale] of write.locales.entries()) {
       const data = await readBranchGlobalWrite({
         branch,
         draft: write.draft,

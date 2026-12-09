@@ -112,6 +112,8 @@ export type BeforeChangeRichTextHookArgs<
    * @example "Group Field > Tab Field > Rich Text Field"
    */
   fieldLabelPath: string
+  /** The owning document ID, when available. */
+  id?: number | string
   /** Only available in `beforeChange` field hooks */
   mergeLocaleActions?: (() => Promise<void> | void)[]
   /** A string relating to which operation the field type is currently executing within. */
@@ -205,6 +207,11 @@ export type RichTextHooks = {
   beforeValidate?: BeforeValidateRichTextHook[]
 }
 
+type ReadStoredSubFields<Value> = (args: {
+  req: PayloadRequest
+  value: Value
+}) => Iterable<{ data: JsonObject; fields: Field[]; id?: number | string }>
+
 type RichTextAdapterBase<
   Value extends object = object,
   AdapterProps = any,
@@ -233,11 +240,15 @@ type RichTextAdapterBase<
     schemaMap: FieldSchemaMap
     schemaPath: string
   }) => FieldSchemaMap
+  /**
+   * Reads candidate containers from the editor's serialized data independently of its validation
+   * reader. Locale projection replaces only objects present in the serialized value.
+   */
+  getStoredSubFieldContainers?: ReadStoredSubFields<Value>
   /** Reads stored node fields for validation. Treat the value and yielded data as read-only. */
-  getStoredSubFields?: (args: {
-    req: PayloadRequest
-    value: Value
-  }) => Iterable<{ data: JsonObject; fields: Field[]; id?: number | string }>
+  getStoredSubFields?: ReadStoredSubFields<Value>
+  /** Lists the possible stored node field schemas without reading a document. */
+  getSubFieldSchemas?: () => Iterable<Field[]>
   /**
    * Like an afterRead hook, but runs only for the GraphQL resolver. For populating data, this should be used, as afterRead hooks do not have a depth in graphQL.
    *

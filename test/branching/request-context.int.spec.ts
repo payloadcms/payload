@@ -1,36 +1,23 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
-import { assertBranchReadable, createPayloadRequest, isolateBranchState } from 'payload'
+import { createPayloadRequest, isolateBranchState } from 'payload'
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import { branchChangesSlug, branchesSlug, postsSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite(
   'Branching: request-context',
   { config: './config.ts', resetBetweenTests: false },
   () => {
-    test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-      payload = createTrustedPayload(payloadInstance)
-      restClient = restClientInstance
+    test.beforeAll(async ({ payloadInstance }) => {
+      payload = payloadInstance
 
-      const login = await restClient
-        .POST('/users/login', {
-          body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-        })
-        .then((res) => res.json())
-
-      token = login.token
+      user = await loginBranchUser({ payload })
     })
 
     /**
@@ -48,17 +35,22 @@ test.suite(
           const existing = await payload.find({
             collection: branchesSlug,
             pagination: false,
+            user,
             where: { name: { equals: slug } },
           })
 
           if (!existing.docs.length) {
-            await payload.create({ collection: branchesSlug, data: { name: slug } })
+            await payload.create({ collection: branchesSlug, data: { name: slug }, user })
           }
         }
       })
 
       test.beforeEach(async () => {
-        const doc = await payload.create({ collection: postsSlug, data: { title: 'on main' } })
+        const doc = await payload.create({
+          collection: postsSlug,
+          data: { title: 'on main' },
+          user,
+        })
 
         docID = doc.id
 
@@ -66,30 +58,46 @@ test.suite(
           [first, 'on first branch'],
           [second, 'on second branch'],
         ] as const) {
-          await payload.update({ id: docID, branch: slug, collection: postsSlug, data: { title } })
+          await payload.update({
+            id: docID,
+            branch: slug,
+            collection: postsSlug,
+            data: { title },
+            user,
+          })
         }
       })
 
       test.afterEach(async () => {
-        const rows = await payload.find({ branch: false, collection: postsSlug, pagination: false })
+        const rows = await payload.find({
+          branch: false,
+          collection: postsSlug,
+          pagination: false,
+          user,
+        })
 
         for (const row of rows.docs) {
-          await payload.delete({ id: row.id, branch: false, collection: postsSlug }).catch(() => {})
+          await payload
+            .delete({ id: row.id, branch: false, collection: postsSlug, user })
+            .catch(() => {})
         }
 
         const changes = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { in: [first, second] } },
         })
 
         for (const change of changes.docs) {
-          await payload.delete({ id: change.id, collection: branchChangesSlug }).catch(() => {})
+          await payload
+            .delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
+            .catch(() => {})
         }
       })
 
       test('should read each branch a request is pointed at, in turn', async () => {
-        const req = await createPayloadRequest({ payload })
+        const req = await createPayloadRequest({ payload, user })
 
         // The first read resolves and memoizes a branch on this request; the second and third
         // name different ones, and used to be handed the first one's answer.
@@ -114,7 +122,7 @@ test.suite(
       })
 
       test('should leave the caller request on its own branch', async () => {
-        const req = await createPayloadRequest({ branch: first, payload })
+        const req = await createPayloadRequest({ branch: first, payload, user })
 
         await payload.findByID({ id: docID, branch: second, collection: postsSlug, req })
 
@@ -125,7 +133,7 @@ test.suite(
       })
 
       test('should write to the branch it is told to, not the one the request resolved', async () => {
-        const req = await createPayloadRequest({ branch: first, payload })
+        const req = await createPayloadRequest({ branch: first, payload, user })
 
         await payload.findByID({ id: docID, collection: postsSlug, req })
 
@@ -141,9 +149,15 @@ test.suite(
           id: docID,
           branch: second,
           collection: postsSlug,
+          user,
         })
-        const onFirst = await payload.findByID({ id: docID, branch: first, collection: postsSlug })
-        const onMain = await payload.findByID({ id: docID, collection: postsSlug })
+        const onFirst = await payload.findByID({
+          id: docID,
+          branch: first,
+          collection: postsSlug,
+          user,
+        })
+        const onMain = await payload.findByID({ id: docID, collection: postsSlug, user })
 
         expect(onSecond.title).toBe('written to second')
         expect(onFirst.title).toBe('on first branch')
@@ -151,7 +165,7 @@ test.suite(
       })
 
       test('should bypass branching when told to, on a branch-scoped request', async () => {
-        const req = await createPayloadRequest({ branch: first, payload })
+        const req = await createPayloadRequest({ branch: first, payload, user })
 
         await payload.findByID({ id: docID, collection: postsSlug, req })
 
@@ -176,6 +190,7 @@ test.suite(
         const existing = await payload.find({
           collection: branchesSlug,
           pagination: false,
+          user,
           where: { name: { equals: 'two-branch-read' } },
         })
 
@@ -183,6 +198,7 @@ test.suite(
           await payload.create({
             collection: branchesSlug,
             data: { name: 'two-branch-read' },
+            user,
           })
         }
       })
@@ -191,6 +207,7 @@ test.suite(
         const doc = await payload.create({
           collection: postsSlug,
           data: { title: 'on main' },
+          user,
         })
 
         docID = doc.id
@@ -200,6 +217,7 @@ test.suite(
           branch: 'two-branch-read',
           collection: postsSlug,
           data: { title: 'on branch' },
+          user,
         })
       })
 
@@ -207,29 +225,35 @@ test.suite(
         const shadows = await payload.find({
           branch: false,
           collection: postsSlug,
+          overrideAccess: true,
           pagination: false,
           where: { _branch: { equals: 'two-branch-read' } },
         })
 
         for (const shadow of shadows.docs) {
-          await payload.delete({ id: shadow.id, branch: false, collection: postsSlug })
+          await payload.delete({ id: shadow.id, branch: false, collection: postsSlug, user })
         }
 
-        await payload.delete({ id: docID, branch: false, collection: postsSlug })
+        await payload.delete({ id: docID, branch: false, collection: postsSlug, user })
 
         const changes = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: 'two-branch-read' } },
         })
 
         for (const change of changes.docs) {
-          await payload.delete({ id: change.id, collection: branchChangesSlug })
+          await payload.delete({
+            id: change.id,
+            collection: branchChangesSlug,
+            overrideAccess: true,
+          })
         }
       })
 
       test('should return each branch when every read isolates its branch state', async () => {
-        const req = await createPayloadRequest({ payload, user: null })
+        const req = await createPayloadRequest({ payload, user })
 
         const [fromMain, fromBranch] = await Promise.all([
           payload.findByID({
@@ -251,7 +275,7 @@ test.suite(
       })
 
       test('should leave the original request on its own branch after an isolated read', async () => {
-        const req = await createPayloadRequest({ branch: 'two-branch-read', payload })
+        const req = await createPayloadRequest({ branch: 'two-branch-read', payload, user })
 
         // Resolve the branch on `req` itself before reading elsewhere, as any
         // operation would.
@@ -271,7 +295,7 @@ test.suite(
       })
 
       test('should follow an explicit branch even when the request already resolved another', async () => {
-        const req = await createPayloadRequest({ branch: 'two-branch-read', payload })
+        const req = await createPayloadRequest({ branch: 'two-branch-read', payload, user })
 
         await payload.findByID({ id: docID, collection: postsSlug, req })
 
@@ -295,27 +319,27 @@ test.suite(
         expect(again.title).toBe('on branch')
       })
 
-      test('should recheck branch access when an isolated request changes branch and user', async () => {
-        const admin = (
-          await payload.find({
-            collection: 'users',
-            pagination: false,
-            where: { email: { equals: devUser.email } },
-          })
-        ).docs[0]
+      test('should check the caller again when an isolated request reads the same branch', async () => {
         const req = await createPayloadRequest({
           branch: 'two-branch-read',
           payload,
-          user: admin as never,
+          user,
         })
 
-        await assertBranchReadable({ req })
+        const read = { id: docID, collection: postsSlug } as const
+        await expect(payload.findByID({ ...read, req })).resolves.toMatchObject({
+          title: 'on branch',
+        })
 
-        const isolatedReq = isolateBranchState({ req })
-        isolatedReq.branch = 'unreadable-branch'
-        isolatedReq.user = null
+        const guestRequest = isolateBranchState({ req })
+        guestRequest.user = null
 
-        await expect(assertBranchReadable({ req: isolatedReq })).rejects.toThrow()
+        await expect(payload.findByID({ ...read, req: guestRequest })).rejects.toMatchObject({
+          status: 403,
+        })
+        await expect(payload.findByID({ ...read, req })).resolves.toMatchObject({
+          title: 'on branch',
+        })
       })
     })
   },

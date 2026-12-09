@@ -3,18 +3,16 @@ import type { JsonObject, Payload, PayloadRequest } from '../types/index.js'
 import type { DeferredFilterOptionTargets } from './deferredFilterOptionTargets.js'
 import type { EffectiveOperation, ResolvedChange } from './effectiveOperations.js'
 import type { MergeValidationSources } from './mergeValidationSources.js'
+import type { PromotionValidation } from './validateMergeCandidate.js'
 
 import { getDataLoader } from '../collections/dataloader.js'
+import { getOriginalPartialIndexValues } from '../collections/operations/utilities/validateUniqueConstraints.js'
 import { fieldIsVirtual, tabHasName } from '../fields/config/types.js'
 import { cloneValidationRequest } from '../utilities/cloneValidationRequest.js'
 import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
-import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import { collectDeferredFilterOptionTargets } from './deferredFilterOptionTargets.js'
-import {
-  getGlobalMergeLocales,
-  readBranchGlobalWrite,
-  resolveGlobalMergeWrites,
-} from './globalMergeWrites.js'
+import { getLocalizedMergeLocales } from './getLocalizedMergeLocales.js'
+import { readBranchGlobalWrite, resolveGlobalMergeWrites } from './globalMergeWrites.js'
 import {
   branchMergeValidationContextKey,
   isBranchMergeValidationRequest,
@@ -102,6 +100,9 @@ type PendingValidation = {
 
 type PreparedCandidate = {
   candidate: BranchMergeValidationCandidate
+  originalIndexValues?: Map<string, unknown>
+  promotedDraftWithLocales?: JsonObject
+  promotion?: PromotionValidation
   source?: JsonObject
 }
 
@@ -115,10 +116,6 @@ async function* prepareCandidates({
   for (const resolved of pending) {
     const collectionConfig = payload.collections[resolved.collectionSlug]!.config
     const localization = payload.config.localization
-    const locales =
-      localization && traverseForLocalizedFields(collectionConfig.fields)
-        ? localization.localeCodes
-        : undefined
 
     for (const write of resolved.writes) {
       if (write.trashState === 'access') {
@@ -141,6 +138,12 @@ async function* prepareCandidates({
         continue
       }
 
+      const locales = getLocalizedMergeLocales({
+        data: write.data,
+        entity: collectionConfig,
+        operation: write.operation,
+        req,
+      })
       if (write.operation === 'delete' || !locales?.length) {
         yield {
           candidate: {
@@ -159,10 +162,38 @@ async function* prepareCandidates({
         continue
       }
 
-      for (const locale of locales) {
-        if (native && isPromotedTranslation({ candidate: { ...baseCandidate, locale }, payload })) {
+      const defaultLocale = localization && localization.defaultLocale
+      const promotedDraftWithLocales =
+        source && write.draft && write.data !== source ? write.data : undefined
+      const carriesTranslations =
+        write.operation === 'create' &&
+        locales.length > 1 &&
+        !hasLocalizeStatusEnabled(collectionConfig)
+      const promotion: PromotionValidation | undefined =
+        native && carriesTranslations ? {} : undefined
+      const localeOrder =
+        carriesTranslations && defaultLocale && locales[0] !== defaultLocale
+          ? [defaultLocale, ...locales.filter((locale) => locale !== defaultLocale)]
+          : locales
+      for (const locale of localeOrder) {
+        // These translations are carried with the stored row, including in write-time validation.
+        if (
+          native &&
+          source &&
+          isPromotedTranslation({ candidate: { ...baseCandidate, locale }, payload })
+        ) {
+          yield {
+            candidate: {
+              ...baseCandidate,
+              data: write.data,
+              locale,
+            },
+            promotion,
+            source: write.data,
+          }
           continue
         }
+
         const data = await readLocalizedBranchWrite({
           branch: resolved.change.branch as string,
           collectionSlug: resolved.collectionSlug,
@@ -183,7 +214,7 @@ async function* prepareCandidates({
             }),
             locale,
           }
-          yield { candidate, source }
+          yield { candidate, promotedDraftWithLocales, promotion, source }
         }
       }
     }
@@ -193,10 +224,9 @@ async function* prepareCandidates({
     const branch = change.branch as string
     const globalSlug = change.globalSlug as string
     const writes = await resolveGlobalMergeWrites({ branch, globalSlug, payload, req })
-    const locales = getGlobalMergeLocales({ globalSlug, payload, req })
 
     for (const write of writes) {
-      for (const locale of locales) {
+      for (const locale of write.locales) {
         const data = await readBranchGlobalWrite({
           branch,
           draft: write.draft,
@@ -250,6 +280,12 @@ function isPromotedTranslation({
   )
 }
 
+type DelegatedPromotion = {
+  draftWithLocales?: JsonObject
+  indexValuesByLocale?: Map<string, Map<string, unknown>>
+  previousBatch?: PromotionValidation
+}
+
 // Only the replacement callback receives this request. Keep access conditions private to its
 // invocation when it delegates to the default validator, including with copied candidates.
 const delegatedValidation = new WeakMap<
@@ -257,6 +293,7 @@ const delegatedValidation = new WeakMap<
   {
     deferredFilterOptionTargets: DeferredFilterOptionTargets
     overrideAccess: boolean
+    promotions: Map<string, DelegatedPromotion>
     validationSources?: MergeValidationSources
   }
 >()
@@ -291,13 +328,32 @@ export async function validatePendingMerge({
   }
 
   const customCandidates: BranchMergeValidationCandidate[] = []
-  for await (const { candidate } of candidates) {
+  const promotions = new Map<string, DelegatedPromotion>()
+  for await (const { candidate, promotedDraftWithLocales } of candidates) {
+    const indexValues =
+      payload.db.name === 'mongoose' &&
+      candidate.data &&
+      isPromotedTranslation({ candidate, payload })
+        ? getOriginalPartialIndexValues({
+            collection: payload.collections[candidate.collectionSlug!]!.config,
+            data: candidate.data,
+          })
+        : undefined
+    if (promotedDraftWithLocales || indexValues) {
+      const promotion = getDelegatedPromotion({ candidate, promotions })
+      promotion.draftWithLocales = promotedDraftWithLocales
+      if (indexValues) {
+        promotion.indexValuesByLocale ??= new Map()
+        promotion.indexValuesByLocale.set(candidate.locale!, indexValues)
+      }
+    }
     customCandidates.push(candidate)
   }
   const validationReq = createBranchMergeValidationRequest({ req })
   delegatedValidation.set(validationReq, {
     deferredFilterOptionTargets,
     overrideAccess,
+    promotions,
     validationSources,
   })
   try {
@@ -316,7 +372,13 @@ export const defaultBranchMergeValidation: BranchMergeValidate = ({ branch, cand
   const delegated = delegatedValidation.get(req)
   return validateCandidates({
     branch: isBranchMergeValidationRequest({ req }) ? branch : undefined,
-    candidates: candidates.map((candidate) => ({ candidate })),
+    candidates: delegated
+      ? prepareDelegatedCandidates({
+          candidates,
+          payload: req.payload,
+          promotions: delegated.promotions,
+        })
+      : candidates.map((candidate) => ({ candidate })),
     deferredFilterOptionTargets:
       delegated?.deferredFilterOptionTargets ??
       collectDeferredFilterOptionTargets({
@@ -326,6 +388,84 @@ export const defaultBranchMergeValidation: BranchMergeValidate = ({ branch, cand
     req,
     validationSources: delegated?.validationSources,
   })
+}
+
+/** Reorder only the slots occupied by translations of the same submitted promotion. */
+function* prepareDelegatedCandidates({
+  candidates,
+  payload,
+  promotions,
+}: {
+  candidates: BranchMergeValidationCandidate[]
+  payload: Payload
+  promotions: Map<string, DelegatedPromotion>
+}): Generator<PreparedCandidate> {
+  const slots = candidates.map<PreparedCandidate>((candidate) => ({ candidate }))
+  const { localization } = payload.config
+  if (!localization) {
+    yield* slots
+    return
+  }
+  const groups = new Map<DelegatedPromotion, PreparedCandidate[]>()
+  for (const slot of slots) {
+    const { collectionSlug, locale, operation } = slot.candidate
+    if (operation !== 'create' || !collectionSlug || !locale) {
+      continue
+    }
+    const saved = getDelegatedPromotion({ candidate: slot.candidate, promotions })
+    slot.promotedDraftWithLocales = saved.draftWithLocales
+    if (
+      localization.localeCodes.length < 2 ||
+      hasLocalizeStatusEnabled(payload.collections[collectionSlug]!.config)
+    ) {
+      continue
+    }
+    const group = groups.get(saved) ?? []
+    group.push(slot)
+    groups.set(saved, group)
+  }
+  for (const [saved, group] of groups) {
+    const primaryIndex = group.findIndex(
+      ({ candidate }) => candidate.locale === localization.defaultLocale,
+    )
+    if (primaryIndex > 0) {
+      const primary = group[primaryIndex]!.candidate
+      for (let i = primaryIndex; i > 0; i--) {
+        group[i]!.candidate = group[i - 1]!.candidate
+      }
+      group[0]!.candidate = primary
+    }
+    // A fresh primary belongs to this batch. A translation-only batch reuses its last completed primary.
+    const promotion = primaryIndex < 0 ? saved.previousBatch : {}
+    for (const slot of group) {
+      slot.originalIndexValues = saved.indexValuesByLocale?.get(slot.candidate.locale!)
+      slot.promotion = promotion
+    }
+  }
+  yield* slots
+  // Publish completed preparations after the batch, so concurrent delegates keep their own inputs.
+  for (const [saved, group] of groups) {
+    const first = group[0]!
+    if (first.candidate.locale === localization.defaultLocale) {
+      saved.previousBatch = first.promotion?.prepared ? first.promotion : undefined
+    }
+  }
+}
+
+function getDelegatedPromotion({
+  candidate: { changeID, collectionSlug, docID, draft },
+  promotions,
+}: {
+  candidate: BranchMergeValidationCandidate
+  promotions: Map<string, DelegatedPromotion>
+}): DelegatedPromotion {
+  const key = JSON.stringify([changeID, collectionSlug, docID, draft])
+  let promotion = promotions.get(key)
+  if (!promotion) {
+    promotion = {}
+    promotions.set(key, promotion)
+  }
+  return promotion
 }
 
 async function validateCandidates({
@@ -346,12 +486,14 @@ async function validateCandidates({
   const errors: BranchMergeValidationError[] = []
 
   // Sequential passes preserve caller-owned transaction/session semantics.
-  for await (const { candidate, source } of candidates) {
-    if (
-      !candidate.data ||
-      candidate.operation === 'delete' ||
-      (branch && isPromotedTranslation({ candidate, payload: req.payload }))
-    ) {
+  for await (const {
+    candidate,
+    originalIndexValues,
+    promotedDraftWithLocales,
+    promotion,
+    source,
+  } of candidates) {
+    if (!candidate.data || candidate.operation === 'delete') {
       continue
     }
 
@@ -361,7 +503,12 @@ async function validateCandidates({
       branch,
       candidate,
       deferredFilterOptionTargets,
+      isStoredTranslation:
+        Boolean(source || branch) && isPromotedTranslation({ candidate, payload: req.payload }),
+      originalIndexValues,
       overrideAccess,
+      promotedDraftWithLocales,
+      promotion,
       req,
       source: source ?? authorized?.source,
     })

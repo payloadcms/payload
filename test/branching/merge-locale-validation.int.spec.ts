@@ -1,16 +1,16 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { createBranchEditor } from './createBranchEditor.js'
 import {
   draftValidationGlobalSlug,
   draftValidationSlug,
   mergeLocaleValidationEvents,
 } from './draft-validation.config.js'
 import { branchesSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 const branch = 'Mixed locale validation'
 const content = {
@@ -50,6 +50,7 @@ const prepareMixedLocales = async ({
   hasMain,
   isFrenchValid,
   publishedLocaleKeys,
+  user,
   payload,
 }: {
   draftLocale?: 'de' | 'en' | 'fr'
@@ -59,8 +60,8 @@ const prepareMixedLocales = async ({
   isFrenchValid: boolean
   payload: Payload
   publishedLocaleKeys?: Record<string, string>
+  user: User
 }) => {
-  const trusted = createTrustedPayload(payload)
   let id: number | string | undefined
   const write = async ({
     data,
@@ -74,35 +75,38 @@ const prepareMixedLocales = async ({
     targetBranch?: string
   }) => {
     if (entityType === 'global') {
-      return trusted.updateGlobal({
+      return payload.updateGlobal({
         slug: draftValidationGlobalSlug,
         branch: targetBranch,
         data,
         locale,
         draft,
+        user,
       })
     }
 
     if (id === undefined) {
-      const doc = await trusted.create({
+      const doc = await payload.create({
         collection: draftValidationSlug,
         branch: targetBranch,
         data,
         locale,
         draft,
+        user,
       })
 
       id = doc.id
       return doc
     }
 
-    return trusted.update({
+    return payload.update({
       id,
       collection: draftValidationSlug,
       branch: targetBranch,
       data,
       locale,
       draft,
+      user,
     })
   }
   const publishedData = ({ locale, prefix }: { locale: string; prefix: string }) => ({
@@ -121,7 +125,7 @@ const prepareMixedLocales = async ({
     }
   }
 
-  await trusted.create({ collection: branchesSlug, data: { name: branch } })
+  await payload.create({ collection: branchesSlug, data: { name: branch }, user })
 
   for (const locale of publishedLocales) {
     await write({
@@ -149,7 +153,7 @@ const prepareMixedLocales = async ({
     targetBranch: branch,
   })
 
-  return { id, trusted }
+  return id
 }
 
 test.suite(
@@ -160,49 +164,10 @@ test.suite(
       mergeLocaleValidationEvents.length = 0
     })
 
-    test.fails('should preserve the draft locale of a branch-created collection with a replacement precheck', async ({
-      payload,
-    }) => {
-      const { id, trusted } = await prepareMixedLocales({
-        entityType: 'collection',
-        hasMain: false,
-        isFrenchValid: true,
-        payload,
-      })
-      const originalValidate = payload.config.branching.validate
-      const before = await trusted.findByID({
-        id: id!,
-        branch,
-        collection: draftValidationSlug,
-        locale: 'de',
-        draft: true,
-        fallbackLocale: false,
-      })
-
-      expect(before.mergeCheck).toBe('invalid-at-merge')
-      payload.config.branching.validate = () => ({ valid: true, errors: [] })
-
-      try {
-        const result = await trusted.branches.merge({ branch })
-        const merged = await trusted.findByID({
-          id: id!,
-          collection: draftValidationSlug,
-          locale: 'de',
-          draft: true,
-          fallbackLocale: false,
-        })
-
-        expect(result.merged).toHaveLength(1)
-        expect(merged.mergeCheck).toBe(before.mergeCheck)
-      } finally {
-        payload.config.branching.validate = originalValidate
-      }
-    })
-
     test('should skip a unique value conflict confined to a draft locale', async ({ payload }) => {
-      const trusted = createTrustedPayload(payload)
+      const user = await createBranchEditor({ payload })
 
-      await trusted.create({
+      await payload.create({
         collection: draftValidationSlug,
         locale: 'de',
         data: {
@@ -212,15 +177,17 @@ test.suite(
           details: { label: 'Details' },
           localeKey: 'reserved',
         },
+        user,
       })
       await prepareMixedLocales({
+        user,
         entityType: 'collection',
         hasMain: false,
         isFrenchValid: true,
         draftLocaleKey: 'reserved',
         payload,
       })
-      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
       expect(preview.canMerge).toBe(true)
       expect(preview.validationErrors).toEqual([])
@@ -229,9 +196,9 @@ test.suite(
     test('should attribute a localized unique conflict only to its published locale', async ({
       payload,
     }) => {
-      const trusted = createTrustedPayload(payload)
+      const user = await createBranchEditor({ payload })
 
-      await trusted.create({
+      await payload.create({
         collection: draftValidationSlug,
         locale: 'fr',
         data: {
@@ -241,15 +208,17 @@ test.suite(
           details: { label: 'Details' },
           localeKey: 'reserved',
         },
+        user,
       })
       await prepareMixedLocales({
+        user,
         entityType: 'collection',
         hasMain: false,
         isFrenchValid: true,
         publishedLocaleKeys: { fr: 'reserved' },
         payload,
       })
-      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
       expect(preview.canMerge).toBe(false)
       expect(
@@ -264,7 +233,9 @@ test.suite(
         test(`should validate the other locales when ${draftLocale} is draft on a branch-created ${entityType}`, async ({
           payload,
         }) => {
-          const { trusted } = await prepareMixedLocales({
+          const user = await createBranchEditor({ payload })
+          await prepareMixedLocales({
+            user,
             draftLocale,
             entityType,
             hasMain: false,
@@ -274,8 +245,9 @@ test.suite(
           const req = await createPayloadRequest({
             payload,
             context: { recordMergeLocaleValidation: true },
+            user,
           })
-          const preview = await trusted.branches.merge({ branch, dryRun: true, req })
+          const preview = await payload.branches.merge({ branch, dryRun: true, req })
 
           expect(preview.canMerge).toBe(true)
           expect(preview.validationErrors).toEqual([])
@@ -295,7 +267,9 @@ test.suite(
         test(`should validate both published locales and skip an invalid draft locale for ${scenario}`, async ({
           payload,
         }) => {
-          const { id, trusted } = await prepareMixedLocales({
+          const user = await createBranchEditor({ payload })
+          const id = await prepareMixedLocales({
+            user,
             entityType,
             hasMain,
             isFrenchValid: true,
@@ -304,8 +278,9 @@ test.suite(
           const req = await createPayloadRequest({
             payload,
             context: { recordMergeLocaleValidation: true },
+            user,
           })
-          const preview = await trusted.branches.merge({ branch, dryRun: true, req })
+          const preview = await payload.branches.merge({ branch, dryRun: true, req })
 
           expect(preview.canMerge).toBe(true)
           expect(preview.validationErrors).toEqual([])
@@ -314,37 +289,31 @@ test.suite(
             { locale: 'fr', value: 'valid-fr' },
           ])
 
-          const result = await trusted.branches.merge({ branch, req })
+          const result = await payload.branches.merge({ branch, req })
 
           expect(result.merged).toHaveLength(1)
 
           for (const locale of ['en', 'fr', 'de']) {
             const merged =
               entityType === 'global'
-                ? await trusted.findGlobal({
+                ? await payload.findGlobal({
                     slug: draftValidationGlobalSlug,
                     locale,
                     draft: true,
                     fallbackLocale: false,
+                    user,
                   })
-                : await trusted.findByID({
+                : await payload.findByID({
                     id: id!,
                     collection: draftValidationSlug,
                     locale,
                     draft: true,
                     fallbackLocale: false,
+                    user,
                   })
 
             expect(merged._status).toBe(locale === 'de' ? 'draft' : 'published')
-            const hasKnownDraftValueLoss =
-              locale === 'de' && !hasMain && entityType === 'collection'
-            const expectedValue = hasKnownDraftValueLoss
-              ? undefined
-              : locale === 'de'
-                ? 'invalid-at-merge'
-                : `valid-${locale}`
-
-            expect(merged.mergeCheck).toBe(expectedValue)
+            expect(merged.mergeCheck).toBe(locale === 'de' ? 'invalid-at-merge' : `valid-${locale}`)
             expect(merged.title ?? null).toBe(locale === 'de' ? null : `Branch ${locale}`)
           }
         })
@@ -352,7 +321,9 @@ test.suite(
         test(`should refuse an invalid second published locale for ${scenario}`, async ({
           payload,
         }) => {
-          const { id, trusted } = await prepareMixedLocales({
+          const user = await createBranchEditor({ payload })
+          const id = await prepareMixedLocales({
+            user,
             entityType,
             hasMain,
             isFrenchValid: false,
@@ -361,8 +332,9 @@ test.suite(
           const req = await createPayloadRequest({
             payload,
             context: { recordMergeLocaleValidation: true },
+            user,
           })
-          const preview = await trusted.branches.merge({ branch, dryRun: true, req })
+          const preview = await payload.branches.merge({ branch, dryRun: true, req })
 
           expect(preview.canMerge).toBe(false)
           expect(preview.validationErrors).toContainEqual(
@@ -374,24 +346,26 @@ test.suite(
           )
           expect(preview.validationErrors.some(({ locale }) => locale === 'de')).toBe(false)
 
-          const result = await trusted.branches.merge({ branch, req })
+          const result = await payload.branches.merge({ branch, req })
 
           expect(result.canMerge).toBe(false)
           expect(result.merged).toEqual([])
 
           const main =
             entityType === 'global'
-              ? await trusted.findGlobal({
+              ? await payload.findGlobal({
                   slug: draftValidationGlobalSlug,
                   locale: 'en',
                   draft: true,
+                  user,
                 })
-              : await trusted.findByID({
+              : await payload.findByID({
                   id: id!,
                   collection: draftValidationSlug,
                   locale: 'en',
                   draft: true,
                   disableErrors: true,
+                  user,
                 })
 
           expect(main?.title ?? null).toBe(hasMain ? 'Main en' : null)
