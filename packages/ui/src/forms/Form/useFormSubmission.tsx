@@ -1,7 +1,7 @@
 'use client'
 
 import type { TFunction } from '@payloadcms/translations'
-import type { FormState, RouterAdapterRouter, ValidationFieldError } from 'payload'
+import type { FormState, ValidationFieldError } from 'payload'
 import type { Dispatch, RefObject } from 'react'
 
 import { dequal } from 'dequal/lite'
@@ -14,6 +14,7 @@ import {
   parseErrorResponse,
   wait,
 } from 'payload/shared'
+import * as qs from 'qs-esm'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { v4 as uuidv4 } from 'uuid'
@@ -28,6 +29,7 @@ import type {
 } from './types.js'
 import type { UseFormStateResult } from './useFormState.js'
 
+import { ToastActionLink } from '../../elements/Toasts/ActionLink.js'
 import { FieldErrorsToast } from '../../elements/Toasts/fieldErrors.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { useDocumentInfo } from '../../providers/DocumentInfo/index.js'
@@ -700,8 +702,8 @@ export const useFormSubmission = ({
               adminRoute: config.routes.admin,
               collectionSlug,
               json,
+              locale,
               res,
-              router,
               t,
               toastID: uploadToast?.id ?? promiseToastID,
             })
@@ -860,6 +862,8 @@ export const useFormSubmission = ({
           // A create redirects to its document, whose form would drop edits made since the file
           // started sending; hold them so that form shows them as unsaved changes.
           if (hasEditsSinceUpload() && hasCreatedDocument && collectionSlug && editSnapshot) {
+            // Editing ends here: the held state must be the last one, and this form is replaced.
+            setFieldsEditableWhileProcessing(false)
             holdEditsForCreatedDocument({
               id: (json.doc || json.result).id,
               collectionSlug,
@@ -896,17 +900,23 @@ export const useFormSubmission = ({
                 successToast(json.message || t('general:submissionSuccessful'))
               }
 
-              await refreshFormState({
-                type: 'afterSave',
-                acceptValues: true,
-                isCurrent: () => !requestContext.isQueueReset(),
-                keepEditsSince: editSnapshot,
-                refreshPermissions: context?.getDocPermissions !== false,
-                savedDocument: json?.doc ?? json?.result,
-              })
-
-              if (!requestContext.isQueueReset() && contextRef.current.fields?.file) {
-                dispatchFields({ type: 'UPDATE', path: 'file', value: null })
+              try {
+                await refreshFormState({
+                  type: 'afterSave',
+                  acceptValues: true,
+                  isCurrent: () => !requestContext.isQueueReset(),
+                  keepEditsSince: editSnapshot,
+                  refreshPermissions: context?.getDocPermissions !== false,
+                  savedDocument: json?.doc ?? json?.result,
+                })
+              } catch (err) {
+                // Persistence succeeded; a refresh failure must not turn this into a failed save.
+                toast.error(err instanceof Error ? err.message : t('error:unknown'))
+              } finally {
+                // `undefined` is no new file; `null` would fail the file field's validation.
+                if (!requestContext.isQueueReset() && contextRef.current.fields?.file) {
+                  dispatchFields({ type: 'UPDATE', path: 'file', value: undefined })
+                }
               }
             }
 
@@ -1023,10 +1033,18 @@ export const useFormSubmission = ({
             adminRoute: config.routes.admin,
             collectionSlug,
             errorMessage: err instanceof Error ? err.message : t('error:unknown'),
-            router,
             t,
             toastID: uploadToast?.id ?? promiseToastID,
           })
+          return
+        }
+
+        // Edits made since the file started sending do not hide a failure to send it.
+        if (hasEditsSinceUpload()) {
+          saveUpload?.settle({ isSuccessful: false })
+          preservePromiseToast = true
+          console.error('Error submitting form', err) // eslint-disable-line no-console
+          errorToast(err instanceof Error ? err.message : t('error:unknown'))
           return
         }
 
@@ -1095,6 +1113,7 @@ export const useFormSubmission = ({
       id,
       config.routes.admin,
       docConfig,
+      locale,
       applyFieldErrors,
       getFormSequence,
       isMountedRef,
@@ -1314,8 +1333,8 @@ const showBackgroundSaveResult = ({
   collectionSlug,
   errorMessage,
   json,
+  locale,
   res,
-  router,
   t,
   toastID,
 }: {
@@ -1326,8 +1345,9 @@ const showBackgroundSaveResult = ({
   id?: number | string
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   json?: Record<string, any>
+  /** The locale the save ran in, so Open shows the values it saved. */
+  locale?: string
   res?: Response
-  router: RouterAdapterRouter
   t: TFunction
   toastID?: number | string
 }): void => {
@@ -1341,18 +1361,21 @@ const showBackgroundSaveResult = ({
     return
   }
 
+  const documentURL =
+    collectionSlug && id != null
+      ? `${formatAdminURL({ adminRoute, path: `/collections/${collectionSlug}/${id}` })}${qs.stringify(
+          { locale },
+          { addQueryPrefix: true },
+        )}`
+      : undefined
+
   toast.success(t('upload:uploadSavedInBackground'), {
     id: toastID,
-    action:
-      collectionSlug && id != null
-        ? {
-            label: t('general:open'),
-            onClick: () =>
-              router.push(
-                formatAdminURL({ adminRoute, path: `/collections/${collectionSlug}/${id}` }),
-              ),
-          }
-        : undefined,
+    action: documentURL ? (
+      <ToastActionLink href={documentURL} toastID={toastID}>
+        {t('general:open')}
+      </ToastActionLink>
+    ) : undefined,
     closeButton: true,
     duration: Infinity,
   })
