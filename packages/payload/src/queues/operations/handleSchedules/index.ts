@@ -5,6 +5,7 @@ import type { PayloadRequest } from '../../../types/index.js'
 import type { BeforeScheduleFn, Queueable, ScheduleConfig } from '../../config/types/index.js'
 
 import { type JobStats, jobStatsGlobalSlug } from '../../config/global.js'
+import { getCurrentDate } from '../../utilities/getCurrentDate.js'
 import { defaultAfterSchedule } from './defaultAfterSchedule.js'
 import { defaultBeforeSchedule } from './defaultBeforeSchedule.js'
 import { getQueuesWithSchedules } from './getQueuesWithSchedules.js'
@@ -141,7 +142,11 @@ export function checkQueueableTimeConstraints({
     ? queueScheduleStats?.tasks?.[taskConfig.slug]?.lastScheduledRun
     : queueScheduleStats?.workflows?.[workflowConfig?.slug ?? '']?.lastScheduledRun
 
-  const nextRun = new Cron(scheduleConfig.cron).nextRun(lastScheduledRun ?? undefined)
+  // `lastScheduledRun` is the last cron slot a job was queued for. Start from whichever is later,
+  // that slot or now, so the same slot is never queued twice and missed slots are not backfilled.
+  const now = getCurrentDate()
+  const lastSlot = lastScheduledRun ? new Date(lastScheduledRun) : undefined
+  const nextRun = new Cron(scheduleConfig.cron).nextRun(lastSlot && lastSlot > now ? lastSlot : now)
 
   if (!nextRun) {
     return false
