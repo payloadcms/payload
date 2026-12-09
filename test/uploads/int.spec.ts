@@ -3706,6 +3706,72 @@ describe('Collections - Uploads', () => {
     })
   })
 
+  describe('temp file cleanup after a hook clears req.file', () => {
+    const createdIDs: (number | string)[] = []
+    const tempFilesToClean: string[] = []
+    let originalUploadConfig: typeof payload.config.upload
+    let mediaCollection: (typeof payload.config.collections)[number]
+    let originalAfterChangeHooks: typeof mediaCollection.hooks.afterChange
+
+    beforeAll(() => {
+      originalUploadConfig = payload.config.upload
+      payload.config.upload = { ...payload.config.upload, useTempFiles: true }
+      mediaCollection = payload.config.collections.find(({ slug }) => slug === mediaSlug)!
+      originalAfterChangeHooks = mediaCollection.hooks.afterChange
+    })
+
+    afterAll(() => {
+      payload.config.upload = originalUploadConfig
+      mediaCollection.hooks.afterChange = originalAfterChangeHooks
+    })
+
+    afterEach(async () => {
+      mediaCollection.hooks.afterChange = originalAfterChangeHooks
+
+      for (const id of createdIDs) {
+        await payload.delete({ collection: mediaSlug, id })
+      }
+      createdIDs.length = 0
+
+      for (const tempFilePath of tempFilesToClean) {
+        await fs.promises.rm(tempFilePath, { force: true })
+      }
+      tempFilesToClean.length = 0
+    })
+
+    it('should remove the temp file after an afterChange hook clears req.file', async () => {
+      const fileContents = Buffer.from(`temp-file-hook-${randomUUID()}`)
+      const tempFilePath = path.join(os.tmpdir(), `payload-test-temp-file-${randomUUID()}.mp3`)
+
+      await fs.promises.writeFile(tempFilePath, fileContents)
+      tempFilesToClean.push(tempFilePath)
+
+      // Mirrors plugin-cloud-storage's afterChange hook, which clears req.file after uploading
+      // to prevent the file from being processed again.
+      mediaCollection.hooks.afterChange = [
+        ...(originalAfterChangeHooks ?? []),
+        ({ req }) => {
+          req.file = undefined
+        },
+      ]
+
+      const doc = await payload.create({
+        collection: mediaSlug,
+        data: {},
+        file: {
+          name: `temp-file-hook-${randomUUID()}.mp3`,
+          data: Buffer.alloc(0),
+          mimetype: 'audio/mpeg',
+          size: fileContents.length,
+          tempFilePath,
+        },
+      })
+      createdIDs.push(doc.id)
+
+      expect(await fileExists(tempFilePath)).toBe(false)
+    })
+  })
+
   /**
    * A bulk update runs `generateFileData` once and hands the resulting `filesToUpload` to the
    * per-document promises, so the temp file it copies from has to outlive those writes.

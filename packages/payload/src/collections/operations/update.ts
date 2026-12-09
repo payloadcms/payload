@@ -89,6 +89,7 @@ export const updateOperation = async <
   incomingArgs: Arguments<TSlug>,
 ): Promise<BulkOperationResult<TSlug, TSelect>> => {
   let args = incomingArgs
+  let tempFilePath: string | undefined
   const claimedJobIDs =
     incomingArgs.collection.config.slug === 'payload-jobs'
       ? takeJobClaim(incomingArgs.data)
@@ -328,6 +329,10 @@ export const updateOperation = async <
 
     const errors: BulkOperationResult<TSlug, TSelect>['errors'] = []
 
+    // Capture the temp file before hooks run: the cloud storage plugin's afterChange
+    // clears req.file to prevent re-processing, which would hide this path from cleanup.
+    tempFilePath = req.file?.tempFilePath
+
     const processDocument = async (docWithLocales: (typeof docs)[number]) => {
       const { id } = docWithLocales
 
@@ -479,6 +484,7 @@ export const updateOperation = async <
       collectionConfig,
       config,
       req,
+      tempFilePath,
     })
 
     let result = {
@@ -510,6 +516,7 @@ export const updateOperation = async <
       collectionConfig: args.collection.config,
       config: args.req.payload.config,
       req: args.req,
+      tempFilePath,
     }).catch((unlinkError) => {
       args.req.payload.logger.error({ err: unlinkError, msg: 'Failed to remove temp file' })
     })
