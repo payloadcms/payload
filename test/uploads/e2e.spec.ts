@@ -1132,6 +1132,9 @@ describe('Uploads', () => {
         /Uploading ios-image\.jpeg: \d+%/,
       )
       await expect(page.locator('#action-save')).toBeDisabled()
+      // The save sends the file as it was, so the file itself stays locked.
+      await expect(page.locator('#field-filemanager-filename')).not.toBeEditable()
+      await expect(page.locator('.file-manager__remove')).toBeDisabled()
       await expect(page.locator('#field-alt')).toBeEnabled()
       await page.locator('#field-alt').fill(alt)
     } finally {
