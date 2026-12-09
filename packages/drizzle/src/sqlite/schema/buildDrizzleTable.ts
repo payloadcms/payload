@@ -8,6 +8,7 @@ import {
   numeric,
   sqliteTable,
   text,
+  unique,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import { v4 as uuidv4, v7 as uuidv7 } from 'uuid'
@@ -90,6 +91,10 @@ export const buildDrizzleTable: BuildDrizzleTable = ({ adapter, locales, rawTabl
         break
     }
 
+    if (column.generatedAs) {
+      columns[key].generatedAlwaysAs(sql.raw(column.generatedAs))
+    }
+
     if (column.reference) {
       const ref = column.reference
       columns[key].references(() => adapter.tables[ref.table][ref.name], {
@@ -132,7 +137,7 @@ export const buildDrizzleTable: BuildDrizzleTable = ({ adapter, locales, rawTabl
       for (const [key, rawIndex] of Object.entries(rawTable.indexes)) {
         let fn: any = index
         if (rawIndex.unique) {
-          fn = uniqueIndex
+          fn = rawIndex.constraint ? unique : uniqueIndex
         }
 
         if (Array.isArray(rawIndex.on)) {
@@ -160,7 +165,7 @@ export const buildDrizzleTable: BuildDrizzleTable = ({ adapter, locales, rawTabl
         }
 
         if (rawForeignKey.onUpdate) {
-          builder = builder.onDelete(rawForeignKey.onUpdate)
+          builder = builder.onUpdate(rawForeignKey.onUpdate)
         }
 
         config[key] = builder

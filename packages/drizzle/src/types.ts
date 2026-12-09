@@ -194,6 +194,8 @@ export type RawTable = {
   foreignKeys?: Record<string, RawForeignKey>
   indexes?: Record<string, RawIndex>
   name: string
+  /** Locale columns whose values must match generated keys on the parent row. */
+  parentFilenameIndexColumns?: string[]
 }
 
 export type RawTableKind = 'companion' | 'field' | 'root'
@@ -213,6 +215,8 @@ export type RawForeignKey = {
  * Abstract SQL index that later gets converted by database specific implementation to Drizzle
  */
 export type RawIndex = {
+  /** Emit a UNIQUE constraint with the table so foreign keys can reference it. */
+  constraint?: boolean
   name: string
   on: string | string[]
   unique?: boolean
@@ -223,6 +227,7 @@ export type RawIndex = {
  */
 export type BaseRawColumn = {
   default?: any
+  generatedAs?: string
   name: string
   notNull?: boolean
   primaryKey?: boolean

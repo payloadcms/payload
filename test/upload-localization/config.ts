@@ -7,12 +7,14 @@ import { fileURLToPath } from 'node:url'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
+import { getCurrentDatabaseAdapter } from '../dbAdapters.js'
 import {
   localizedCloudAdapter,
   versionedCloudAdapter,
 } from '../plugin-cloud-storage/versionedCloudStorage.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
+const isD1 = getCurrentDatabaseAdapter() === 'd1'
 
 const media: CollectionConfig = {
   slug: 'localized-media',
@@ -89,7 +91,8 @@ export default buildConfigWithDefaults({
         fields: [{ name: 'prefix', type: 'text' }],
         upload: {
           disableLocalStorage: true,
-          filenameCompoundIndex: ['prefix', 'filename'],
+          // D1 supports indexes on one table. The file API still checks each prefix.
+          filenameCompoundIndex: isD1 ? ['id'] : ['prefix', 'filename'],
           localized: true,
           staticDir: path.resolve(dirname, 'prefix-media'),
         },
@@ -105,6 +108,19 @@ export default buildConfigWithDefaults({
           staticDir: path.resolve(dirname, 'shared-index-media'),
         },
       },
+      ...(['shared-title', 'local-title'] as const).map((kind): CollectionConfig => ({
+        slug: `media-${kind}`,
+        fields: [
+          { name: 'title', type: 'text', localized: kind === 'local-title' },
+          { name: 'prefix', type: 'text' },
+        ],
+        upload: {
+          disableLocalStorage: true,
+          filenameCompoundIndex:
+            isD1 && kind === 'shared-title' ? ['title'] : ['title', 'filename'],
+          localized: true,
+        },
+      })),
       {
         ...media,
         slug: 'localized-cloud-variants',

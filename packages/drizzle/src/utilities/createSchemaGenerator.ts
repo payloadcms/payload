@@ -193,7 +193,11 @@ export const createSchemaGenerator = ({
       if (table.indexes) {
         for (const key in table.indexes) {
           const index = table.indexes[key]
-          let indexDeclaration = `${index.unique ? 'uniqueIndex' : 'index'}('${index.name}')`
+          const builder = index.constraint ? 'unique' : index.unique ? 'uniqueIndex' : 'index'
+          if (index.constraint) {
+            addImport(corePackage, 'unique')
+          }
+          let indexDeclaration = `${builder}('${index.name}')`
           indexDeclaration += `.on(${typeof index.on === 'string' ? `${accessProperty('columns', index.on)}` : `${index.on.map((on) => `${accessProperty('columns', on)}`).join(', ')}`}),`
           extrasDeclarations.push(indexDeclaration)
         }
@@ -213,7 +217,7 @@ export const createSchemaGenerator = ({
             foreignKeyDeclaration += `.onDelete('${foreignKey.onDelete}')`
           }
           if (foreignKey.onUpdate) {
-            foreignKeyDeclaration += `.onUpdate('${foreignKey.onDelete}')`
+            foreignKeyDeclaration += `.onUpdate('${foreignKey.onUpdate}')`
           }
 
           foreignKeyDeclaration += ','

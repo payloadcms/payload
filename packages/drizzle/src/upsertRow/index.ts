@@ -3,9 +3,10 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql'
 import type { SelectedFields } from 'drizzle-orm/sqlite-core'
 import type { TypeWithID } from 'payload'
 
-import { and, desc, eq, getTableColumns, isNull, or } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, isNull, or, sql } from 'drizzle-orm'
 
 import type { BlockRowToInsert } from '../transform/write/types.js'
+import type { PostgresDB } from '../types.js'
 import type { Args } from './types.js'
 
 type RelationshipRow = {
@@ -35,7 +36,25 @@ import { shouldUseOptimizedUpsertRow } from './shouldUseOptimizedUpsertRow.js'
  *
  * adapter function replaces the entire row and does not support partial updates.
  */
-export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>({
+export const upsertRow = <T extends Record<string, unknown> | TypeWithID>(
+  args: Args,
+): Promise<null | T> => {
+  const { adapter, db, tableName } = args
+  const locales = adapter.rawTables[`${tableName}${adapter.localesSuffix}`]
+  if (
+    locales?.parentFilenameIndexColumns &&
+    (db === adapter.drizzle || db === adapter.primaryDrizzle) &&
+    adapter.packageName !== '@payloadcms/db-d1-sqlite' &&
+    !(args.id && shouldUseOptimizedUpsertRow({ data: args.data, fields: args.fields }))
+  ) {
+    // A locale index can reject the insert after the parent was written. Roll back
+    // both tables together, including when the caller has no request transaction.
+    return db.transaction((tx) => writeRow<T>({ ...args, db: tx }))
+  }
+  return writeRow<T>(args)
+}
+
+const writeRow = async <T extends Record<string, unknown> | TypeWithID>({
   id,
   adapter,
   collectionSlug,
@@ -219,8 +238,32 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     rowToInsert.row.id = customID
   }
 
+  const localeTableName = `${tableName}${adapter.localesSuffix}`
+  const localeTable = adapter.tables[localeTableName]
+  const parentFilenameIndexColumns = adapter.rawTables[localeTableName]?.parentFilenameIndexColumns
+  const replaceIndexedLocales =
+    id != null && parentFilenameIndexColumns?.length && Object.keys(rowToInsert.locales).length > 0
+
   // First, we insert the main row
   try {
+    if (replaceIndexedLocales) {
+      // Remove the old tuple before changing its shared fields. Otherwise the
+      // cascading update can conflict on a filename that this same write replaces.
+      const parent = adapter.tables[tableName]
+      const match = (db as PostgresDB)
+        .select({ id: parent.id })
+        .from(parent)
+        .where(and(eq(parent.id, id), where))
+      const matches = await (adapter.name === 'postgres' ? match.for('update') : match)
+      if (!matches.length && where) {
+        return null
+      }
+      await adapter.deleteWhere({
+        db,
+        tableName: localeTableName,
+        where: eq(localeTable._parentID, id),
+      })
+    }
     if (operation === 'update') {
       const target = upsertTarget || adapter.tables[tableName].id
 
@@ -348,10 +391,16 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     // //////////////////////////////////
 
     if (localesToInsert.length > 0) {
-      const localeTableName = `${tableName}${adapter.localesSuffix}`
-      const localeTable = adapter.tables[`${tableName}${adapter.localesSuffix}`]
+      const parent = adapter.tables[tableName]
+      for (const key of parentFilenameIndexColumns ?? []) {
+        // Read inside the INSERT so concurrent parent updates cannot leave a stale index key.
+        const parentValue = sql`(select ${parent[key]} from ${parent} where ${parent.id} = ${insertedRow.id})`
+        for (const row of localesToInsert) {
+          row[key] = parentValue
+        }
+      }
 
-      if (operation === 'update') {
+      if (operation === 'update' && !replaceIndexedLocales) {
         await adapter.deleteWhere({
           db,
           tableName: localeTableName,

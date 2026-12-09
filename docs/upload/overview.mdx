@@ -141,6 +141,10 @@ Choose the locale that owns the existing files before changing the schema. Back 
 
 For MongoDB, wrap each existing scalar file field or group once in an object keyed by the chosen locale. For SQL, generate a migration for your collection, create the locale tables and columns, and copy the existing file columns into the chosen locale's row for each document and version **before** dropping the old columns. Preserve existing locale rows for other localized fields. Projects that acquire per-locale publication status must also migrate their status values. [Localized publication status](../configuration/localization#status-localization)
 
+For MongoDB, the default unique filename index for each locale covers string values. If an earlier migration created a sparse index on the same locale path, replace it with the generated partial index.
+
+On PostgreSQL and libSQL, a `filenameCompoundIndex` can combine localized fields with shared text fields or the document ID. For each shared text field, populate the locales table's `_filename_index_N` column from the matching column on its parent row (`_parent_id = id`). Use the column names in your generated migration. Populate these values and resolve duplicate entries before applying the not-null, foreign key, and unique constraints. A shared prefix and filename must identify one public file across all locales. Cloudflare D1 supports filename indexes whose fields are all shared or all localized.
+
 For an adapter migration that reads raw document-shaped records, `localizeUploadFields` builds the patch for one record. Apply the patch to the current document or to the `version` property of a version row. An already localized record returns an empty patch.
 
 ```ts
