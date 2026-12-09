@@ -207,8 +207,6 @@ export const hyTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Այս փաստաթուղթը չհրապարակված դարձնելու ժամանակ խնդիր է առաջացել։',
     unspecific: 'Սխալ է տեղի ունեցել։',
     unverifiedEmail: 'Խնդրում ենք հաստատել Ձեր էլ. փոստը նախքան մուտք գործելը։',
-    uploadDocumentBusy:
-      'Այս փաստաթղթում մեկ այլ փոփոխություն է կատարվում։ Սպասեք, մինչև այն ավարտվի, ապա կրկին փորձեք։',
     uploadFilenameBusy:
       'Ֆայլի այս անունն արդեն օգտագործվում է։ Ընտրեք մեկ այլ անուն և կրկին փորձեք։',
     uploadSessionBusy:

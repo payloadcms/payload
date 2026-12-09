@@ -28,7 +28,6 @@ import {
 } from '../../uploads/fileVersioning/fileOperationManager.js'
 import { withLegacyCloudUploadFileData } from '../../uploads/fileVersioning/storedFiles.js'
 import { generateFileData } from '../../uploads/generateFileData/index.js'
-import { startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
 import { getExactFileDocument } from '../../uploads/localizedFile.js'
 import {
   getLocalizedUploadProperties,
@@ -86,7 +85,6 @@ export const updateByIDOperation = async <
 >(
   incomingArgs: Arguments<TSlug>,
 ): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
-  let finishDocumentAttempt: (() => void) | undefined
   let args = incomingArgs
   const hasFileOperationScope = Boolean(args.collection.config.upload)
 
@@ -261,7 +259,6 @@ export const updateByIDOperation = async <
       where: fullWhere,
     }
 
-    finishDocumentAttempt = startDocumentUploadWrite({ id, collection: collectionConfig, req })
     let docWithLocales = await getLatestCollectionVersion<
       RequiredDataFromCollectionSlug<TSlug> & TypeWithID
     >({
@@ -455,7 +452,6 @@ export const updateByIDOperation = async <
     if (hasFileOperationScope) {
       await abortFileOperationScope({ req: args.req })
     }
-    finishDocumentAttempt?.()
     throw error
   }
 }

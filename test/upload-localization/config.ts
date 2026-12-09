@@ -121,7 +121,7 @@ export default buildConfigWithDefaults({
       cloudStoragePlugin({
         collections: {
           'localized-prefix-media': { adapter: versionedCloudAdapter },
-          'localized-cloud-variants': { adapter: localizedCloudAdapter },
+          'localized-cloud-variants': { adapter: localizedCloudAdapter, prefix: 'photos/default' },
         },
       }),
     ],

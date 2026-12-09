@@ -212,8 +212,6 @@ export const itTranslations: DefaultTranslationsObject = {
       "Si è verificato un problema durante l'annullamento della pubblicazione di questo documento.",
     unspecific: 'Si è verificato un errore.',
     unverifiedEmail: 'Verifica la tua email prima di accedere.',
-    uploadDocumentBusy:
-      'È in corso un’altra modifica a questo documento. Attendi che termini, quindi riprova.',
     uploadFilenameBusy: 'Questo nome di file è già in uso. Scegli un altro nome e riprova.',
     uploadSessionBusy:
       'È presente un caricamento incompleto per questo documento. Completa o annulla il caricamento, quindi riprova.',

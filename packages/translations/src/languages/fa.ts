@@ -203,8 +203,6 @@ export const faTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'هنگام لغو انتشار این صفحه، خطایی رخ داد.',
     unspecific: 'یک خطا رخ داد. لطفاً دوباره تلاش کنید.',
     unverifiedEmail: 'لطفاً قبل از ورود، ایمیل حساب کاربری خود را تأیید کنید.',
-    uploadDocumentBusy:
-      'تغییر دیگری در این سند در حال انجام است. صبر کنید تا پایان یابد و دوباره تلاش کنید.',
     uploadFilenameBusy:
       'این نام فایل قبلاً استفاده شده است. نام دیگری انتخاب کنید و دوباره تلاش کنید.',
     uploadSessionBusy:

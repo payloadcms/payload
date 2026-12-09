@@ -209,8 +209,6 @@ export const trTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Geçerli döküman yayından kaldırılırken bir sorun oluştu.',
     unspecific: 'Bir hata oluştu.',
     unverifiedEmail: 'Giriş yapmadan önce e-posta adresinizi doğrulayın.',
-    uploadDocumentBusy:
-      'Bu belgede başka bir değişiklik yapılıyor. Tamamlanmasını bekleyip yeniden deneyin.',
     uploadFilenameBusy:
       'Bu dosya adı zaten kullanılıyor. Başka bir dosya adı seçip yeniden deneyin.',
     uploadSessionBusy:

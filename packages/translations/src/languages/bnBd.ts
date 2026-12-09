@@ -207,7 +207,6 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'এই ডকুমেন্টটি আনপাবলিশ করতে একটি সমস্যা হয়েছে।',
     unspecific: 'একটি ত্রুটি হয়েছে।',
     unverifiedEmail: 'লগইন করার আগে আপনার ইমেইল যাচাই করুন।',
-    uploadDocumentBusy: 'এই নথিতে আরেকটি পরিবর্তন চলছে। সেটি শেষ হলে আবার চেষ্টা করুন।',
     uploadFilenameBusy: 'এই ফাইলের নামটি ইতিমধ্যেই ব্যবহৃত হচ্ছে। অন্য একটি নাম বেছে নিয়ে আবার চেষ্টা করুন।',
     uploadSessionBusy: 'এই নথিতে একটি আপলোড অসম্পূর্ণ আছে। আপলোডটি শেষ করুন অথবা বাতিল করে আবার চেষ্টা করুন।',
     urlNotAllowed: 'প্রদত্ত URL অনুমোদিত নয়।',

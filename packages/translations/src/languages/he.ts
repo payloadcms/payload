@@ -198,7 +198,6 @@ export const heTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'אירעה בעיה בביטול הפרסום של מסמך זה.',
     unspecific: 'אירעה שגיאה.',
     unverifiedEmail: 'אנא אמת את כתובת האימייל שלך לפני ההתחברות.',
-    uploadDocumentBusy: 'מתבצע שינוי נוסף במסמך הזה. יש להמתין לסיומו ולנסות שוב.',
     uploadFilenameBusy: 'שם הקובץ הזה כבר בשימוש. יש לבחור שם אחר ולנסות שוב.',
     uploadSessionBusy: 'העלאת קובץ למסמך הזה טרם הושלמה. יש לסיים או לבטל את ההעלאה ולנסות שוב.',
     urlNotAllowed: 'ה-URL שסופק אינו מורשה.',

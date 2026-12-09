@@ -26,7 +26,6 @@ import {
   shareFileOperationScope,
 } from '../../uploads/fileVersioning/fileOperationManager.js'
 import { isolateRestoreRequest, runFileRestore } from '../../uploads/fileVersioning/restore.js'
-import { markUploadDocumentSaved, startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
 import {
   completeFileData,
   coreFileFields,
@@ -187,7 +186,6 @@ export const restoreVersionOperation = async <
     }
 
     // Get the document from the non versioned collection
-    startDocumentUploadWrite({ id: parentDocID, collection: collectionConfig, req })
     const doc = await req.payload.db.findOne<TData>(findOneArgs)
 
     if (!doc && !hasWherePolicy) {
@@ -500,7 +498,6 @@ export const restoreVersionOperation = async <
         req: reqWithValidationLocale,
         select: getFileReadSelect({ collection: collectionConfig, select }),
       })
-      markUploadDocumentSaved({ id: parentDocID, collection: collectionConfig, req })
       return savedVersion
     }
 

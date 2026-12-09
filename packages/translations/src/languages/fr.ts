@@ -212,8 +212,6 @@ export const frTranslations: DefaultTranslationsObject = {
       'Un problème est survenu lors de l’annulation de la publication de ce document.',
     unspecific: 'Une erreur est survenue.',
     unverifiedEmail: 'Veuillez vérifier votre e-mail avant de vous connecter.',
-    uploadDocumentBusy:
-      'Une autre modification de ce document est en cours. Attendez la fin de cette modification, puis réessayez.',
     uploadFilenameBusy: 'Ce nom de fichier est déjà utilisé. Choisissez un autre nom et réessayez.',
     uploadSessionBusy:
       'Un téléversement est en attente pour ce document. Terminez ou annulez le téléversement, puis réessayez.',

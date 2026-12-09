@@ -32,10 +32,7 @@ import {
   createClientUploadReceipt,
   getClientUploadLocale,
 } from '../clientUploadReceipt.js'
-import {
-  documentUploadSessionID,
-  startUploadWrite,
-} from '../fileVersioning/fileOperationManager.js'
+import { documentUploadSessionID } from '../fileVersioning/fileOperationManager.js'
 import { getVerifiedProviderOriginal } from '../generateFileData/utils/getUploadStorage.js'
 import { getFileFromUploadInstructions } from '../getFileFromUploadInstructions.js'
 import { uploadRequiresServerValidation } from '../getFileTypeIdentity.js'
@@ -176,11 +173,6 @@ export const createUploadSession = async ({
     collection.config.upload.localized && operation === 'update' && targetDocumentID
       ? getDocumentUploadKey({ id: targetDocumentID, collection: collection.config, req })
       : undefined
-  const release = activeTarget ? startUploadWrite({ key: activeTarget, req }) : undefined
-  if (activeTarget && !release) {
-    throw new APIError(req.t('error:uploadDocumentBusy'), 409)
-  }
-
   let session: UploadSessionDoc
   try {
     if (activeTarget && targetDocumentID) {
@@ -226,8 +218,6 @@ export const createUploadSession = async ({
       throw new APIError(req.t('error:uploadSessionBusy'), 409)
     }
     throw err
-  } finally {
-    release?.()
   }
 
   try {

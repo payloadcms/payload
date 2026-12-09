@@ -4,7 +4,8 @@ import type { PayloadRequest } from '../types/index.js'
 
 import { docWithFilenameExists } from './docWithFilenameExists.js'
 import { fileExists } from './fileExists.js'
-import { tryStartUploadWrite, UploadConflict } from './inFlightUploads.js'
+import { tryReserveUploadFilename } from './fileVersioning/fileOperationManager.js'
+import { UploadFilenameConflict } from './inFlightUploads.js'
 import { isFilenameReservedByUploadSession } from './sessions/isFilenameReserved.js'
 
 /**
@@ -111,15 +112,15 @@ export async function getSafeFileName({
     })) ||
     (reserve &&
       !isNameAlreadyReserved?.(modifiedFilename) &&
-      (!tryStartUploadWrite({
-        key: JSON.stringify(['file', collectionSlug, prefix ?? '', modifiedFilename]),
+      (!tryReserveUploadFilename({
+        key: JSON.stringify([collectionSlug, prefix ?? '', modifiedFilename]),
         req,
       }) ||
         // A competing write may have committed and released its claim since our first lookup.
         (await exists(modifiedFilename))))
   ) {
     if (requireExactName) {
-      throw new UploadConflict({ document: false, req })
+      throw new UploadFilenameConflict({ req })
     }
     modifiedFilename = incrementName(modifiedFilename)
   }

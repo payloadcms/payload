@@ -205,8 +205,6 @@ export const lvTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Radās problēma, atceļot dokumenta publicēšanu.',
     unspecific: 'Radās kļūda.',
     unverifiedEmail: 'Lūdzu, verificējiet savu e-pastu pirms pieslēgšanās.',
-    uploadDocumentBusy:
-      'Šajā dokumentā pašlaik tiek veiktas citas izmaiņas. Pagaidiet, līdz tās ir pabeigtas, un mēģiniet vēlreiz.',
     uploadFilenameBusy:
       'Šis faila nosaukums jau tiek izmantots. Izvēlieties citu nosaukumu un mēģiniet vēlreiz.',
     uploadSessionBusy:

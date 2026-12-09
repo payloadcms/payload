@@ -24,7 +24,6 @@ import {
   beginFileOperationScope,
   completeFileOperationScope,
 } from '../../uploads/fileVersioning/fileOperationManager.js'
-import { startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
 import { getFileReadSelect } from '../../uploads/localizedFile.js'
 import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
@@ -125,7 +124,6 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
       where,
     })
 
-    startDocumentUploadWrite({ id, collection: collectionConfig, req })
     const docToDelete = await req.payload.db.findOne({
       collection: collectionConfig.slug,
       locale: req.locale!,

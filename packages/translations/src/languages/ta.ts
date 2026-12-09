@@ -205,8 +205,6 @@ export const taTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'இந்த ஆவணத்தை வெளியீட்டிலிருந்து நீக்கும் போது பிழை ஏற்பட்டது.',
     unspecific: 'ஒரு பிழை ஏற்பட்டுள்ளது.',
     unverifiedEmail: 'உள்நுழைவதற்கு முன் உங்கள் மின்னஞ்சலைச் சரிபார்க்கவும்.',
-    uploadDocumentBusy:
-      'இந்த ஆவணத்தில் மற்றொரு மாற்றம் நடைபெறுகிறது. அது முடியும் வரை காத்திருந்து மீண்டும் முயலவும்.',
     uploadFilenameBusy:
       'இந்தக் கோப்புப் பெயர் ஏற்கெனவே பயன்பாட்டில் உள்ளது. வேறு பெயரைத் தேர்ந்தெடுத்து மீண்டும் முயலவும்.',
     uploadSessionBusy:

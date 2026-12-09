@@ -206,8 +206,6 @@ export const ukTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Під час скасування публікації даного документа виникла помилка.',
     unspecific: 'Виникла помилка.',
     unverifiedEmail: 'Будь ласка, підтвердьте свою електронну пошту перед входом.',
-    uploadDocumentBusy:
-      'До цього документа вже вносяться зміни. Дочекайтеся їх завершення та спробуйте ще раз.',
     uploadFilenameBusy:
       'Це ім’я файлу вже використовується. Виберіть інше ім’я та спробуйте ще раз.',
     uploadSessionBusy:

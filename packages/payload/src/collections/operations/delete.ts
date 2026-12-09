@@ -29,7 +29,6 @@ import {
   beginFileOperationScope,
   completeFileOperationScope,
 } from '../../uploads/fileVersioning/fileOperationManager.js'
-import { startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
 import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
@@ -206,7 +205,6 @@ export const deleteOperation = async <
     const runBeforeDeleteWork = async (incoming: Doc) => {
       let doc = incoming
       if (collectionConfig.upload?.localized) {
-        startDocumentUploadWrite({ id: doc.id, collection: collectionConfig, req })
         const current = await payload.db.findOne<Doc>({
           collection: collectionConfig.slug,
           locale: locale!,

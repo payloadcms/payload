@@ -32,7 +32,6 @@ import {
   withLegacyCloudUploadFileData,
 } from '../../uploads/fileVersioning/storedFiles.js'
 import { getSafeFileName, getUnplannedSafeFileName } from '../../uploads/getSafeFilename.js'
-import { startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
 import { getExactFileDocument, requireFileLocale } from '../../uploads/localizedFile.js'
 import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
@@ -89,7 +88,6 @@ export const renameFileOperation = async (
       ? requireFileLocale({ collection: collection.config, req })
       : undefined
     const query = { collection: collection.config.slug, locale: fileLocale ?? 'all', req, where }
-    startDocumentUploadWrite({ id, collection: collection.config, req })
     const current = draft
       ? await getLatestCollectionVersion({
           id,

@@ -205,8 +205,6 @@ export const daTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Der opstod et problem med at ophæve udgivelsen af dette dokument.',
     unspecific: 'En fejl er opstået.',
     unverifiedEmail: 'Bekræft venligst din e-mail, før du logger ind.',
-    uploadDocumentBusy:
-      'En anden ændring af dette dokument er i gang. Vent, til den er færdig, og prøv igen.',
     uploadFilenameBusy: 'Dette filnavn er allerede i brug. Vælg et andet filnavn, og prøv igen.',
     uploadSessionBusy:
       'Dette dokument har en uafsluttet upload. Afslut eller annuller uploaden, og prøv igen.',

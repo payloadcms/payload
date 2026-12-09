@@ -205,8 +205,6 @@ export const etTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Selle dokumendi avaldamise tühistamisel tekkis probleem.',
     unspecific: 'Tekkis viga.',
     unverifiedEmail: 'Palun kinnitage oma e-posti aadress enne sisselogimist.',
-    uploadDocumentBusy:
-      'Seda dokumenti muudetakse praegu. Oodake, kuni muudatus on tehtud, ja proovige uuesti.',
     uploadFilenameBusy:
       'See failinimi on juba kasutusel. Valige teine failinimi ja proovige uuesti.',
     uploadSessionBusy:

@@ -20,7 +20,6 @@ import {
   getUploadFileEntries,
   withLegacyCloudUploadFileData,
 } from '../../uploads/fileVersioning/storedFiles.js'
-import { startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
 import {
   completeFileData,
   getExactFileDocument,
@@ -135,7 +134,6 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
       req,
       where: combineQueries(combineQueries({ id: { equals: parentID } }, read), update),
     }
-    startDocumentUploadWrite({ id: parentID, collection, req })
     const parent = await db.findOne<JsonObject & TypeWithID>(query)
     if (!parent) {
       throw typeof read === 'object' || typeof update === 'object'

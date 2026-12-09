@@ -207,8 +207,6 @@ export const nbTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Det oppstod et problem under avpublisering av dokumentet.',
     unspecific: 'En feil har oppstått.',
     unverifiedEmail: 'Vennligst bekreft e-posten din før du logger inn.',
-    uploadDocumentBusy:
-      'En annen endring av dette dokumentet pågår. Vent til den er ferdig, og prøv igjen.',
     uploadFilenameBusy: 'Dette filnavnet er allerede i bruk. Velg et annet filnavn og prøv igjen.',
     uploadSessionBusy:
       'En opplasting for dette dokumentet er ikke fullført. Fullfør eller avbryt opplastingen, og prøv igjen.',

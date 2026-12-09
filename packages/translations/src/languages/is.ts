@@ -206,8 +206,6 @@ export const isTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Vandamál kom upp við að taka færsluna úr birtingu.',
     unspecific: 'Villa hefur komið upp.',
     unverifiedEmail: 'Vinsamlegast staðfestu netfangið þitt áður en þú skráir þig inn.',
-    uploadDocumentBusy:
-      'Önnur breyting á þessu skjali er í gangi. Bíddu þar til henni lýkur og reyndu aftur.',
     uploadFilenameBusy: 'Þetta skráarheiti er þegar í notkun. Veldu annað heiti og reyndu aftur.',
     uploadSessionBusy:
       'Upphleðslu fyrir þetta skjal er ólokið. Ljúktu við upphleðsluna eða hættu við hana og reyndu aftur.',

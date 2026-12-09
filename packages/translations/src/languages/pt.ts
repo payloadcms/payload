@@ -208,8 +208,6 @@ export const ptTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Ocorreu um problema ao despublicar esse documento',
     unspecific: 'Ocorreu um erro.',
     unverifiedEmail: 'Por favor, verifique seu e-mail antes de fazer login.',
-    uploadDocumentBusy:
-      'Está em curso outra alteração a este documento. Aguarde até que termine e tente novamente.',
     uploadFilenameBusy:
       'Este nome de ficheiro já está a ser utilizado. Escolha outro nome e tente novamente.',
     uploadSessionBusy:

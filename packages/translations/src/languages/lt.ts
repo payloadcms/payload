@@ -210,8 +210,6 @@ export const ltTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Šio dokumento nepublikuojant kildavo problema.',
     unspecific: 'Įvyko klaida.',
     unverifiedEmail: 'Prieš prisijungdami patvirtinkite savo el. paštą.',
-    uploadDocumentBusy:
-      'Šiuo metu atliekamas kitas šio dokumento pakeitimas. Palaukite, kol jis bus baigtas, ir bandykite dar kartą.',
     uploadFilenameBusy:
       'Šis failo vardas jau naudojamas. Pasirinkite kitą vardą ir bandykite dar kartą.',
     uploadSessionBusy:

@@ -213,8 +213,6 @@ export const deTranslations: DefaultTranslationsObject = {
       'Bei der Aufhebung der Veröffentlichung dieses Dokuments ist ein Fehler aufgetreten.',
     unspecific: 'Ein Fehler ist aufgetreten.',
     unverifiedEmail: 'Bitte verifiziere deine E-Mail, bevor du dich anmeldest.',
-    uploadDocumentBusy:
-      'Dieses Dokument wird gerade geändert. Warten Sie, bis die Änderung abgeschlossen ist, und versuchen Sie es erneut.',
     uploadFilenameBusy:
       'Dieser Dateiname wird bereits verwendet. Wählen Sie einen anderen Dateinamen und versuchen Sie es erneut.',
     uploadSessionBusy:

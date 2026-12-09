@@ -208,8 +208,6 @@ export const viTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Lỗi - Đã xảy ra vấn để khi ẩn bản tài liệu.',
     unspecific: 'Lỗi - Đã xảy ra (unspecific error).',
     unverifiedEmail: 'Vui lòng xác minh email trước khi đăng nhập.',
-    uploadDocumentBusy:
-      'Một thay đổi khác đang được thực hiện trên tài liệu này. Hãy đợi đến khi hoàn tất rồi thử lại.',
     uploadFilenameBusy: 'Tên tệp này đã được sử dụng. Hãy chọn tên khác rồi thử lại.',
     uploadSessionBusy:
       'Tài liệu này có một lượt tải lên chưa hoàn tất. Hãy hoàn tất hoặc hủy lượt tải lên rồi thử lại.',

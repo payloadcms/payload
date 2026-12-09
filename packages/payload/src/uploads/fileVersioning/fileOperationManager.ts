@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
+import type { BaseDatabaseAdapter } from '../../database/types.js'
 import type { PayloadRequest } from '../../types/index.js'
 import type { FileToSave } from '../types.js'
 
@@ -21,10 +22,10 @@ type Attempt = {
 
 type RequestState = {
   depth: number
+  filenames?: Set<string>
   isCommitted: boolean
   pending: Attempt[]
   uploadSessions?: Map<string, number | string>
-  uploadWrites?: Map<string, 'available' | 'pending' | symbol>
 }
 
 type RunFileOperationPlanArgs<T> = {
@@ -53,36 +54,33 @@ export function hasFileOperationScope(req?: Partial<PayloadRequest>): req is Pay
   return Boolean(req && requests.has(requestOwners.get(req) ?? req))
 }
 
-// A Payload instance can see only the requests it handles. Session transfers are tracked in the database.
-const activeUploads = new WeakMap<PayloadRequest['payload'], Set<string>>()
+const activeFilenames = new WeakMap<BaseDatabaseAdapter, Set<string>>()
+const transactionFilenames = new WeakMap<
+  BaseDatabaseAdapter,
+  Map<number | string, { ending: number; filenames: Set<string> }>
+>()
 
-export function startUploadWrite({
+/** Keep simultaneous allocations on this instance from choosing the same public file URL. */
+export function tryReserveUploadFilename({
   key,
   req,
 }: {
   key: string
   req: PayloadRequest
-}): (() => void) | undefined {
-  let active = activeUploads.get(req.payload)
+}): boolean {
+  let active = activeFilenames.get(req.payload.db)
   if (!active) {
     active = new Set()
-    activeUploads.set(req.payload, active)
+    activeFilenames.set(req.payload.db, active)
   }
   if (active.has(key)) {
-    return
+    return false
   }
   active.add(key)
-  return () => {
-    active.delete(key)
-  }
-}
-
-export function getUploadWrites({
-  req,
-}: {
-  req: PayloadRequest
-}): Map<string, 'available' | 'pending' | symbol> {
-  return (getRequestState({ req }).uploadWrites ??= new Map())
+  const state = getRequestState({ req })
+  state.filenames ??= new Set()
+  state.filenames.add(key)
+  return true
 }
 
 // An afterChange hook in the same save may update the document after req.file has been cleared.
@@ -103,13 +101,80 @@ export function documentUploadSessionID({
   return verifiedID ?? state?.uploadSessions?.get(key)
 }
 
-function releaseUploadWrites({ req, state }: { req: PayloadRequest; state: RequestState }): void {
-  if (state.uploadWrites) {
-    const active = activeUploads.get(req.payload)
-    for (const key of state.uploadWrites.keys()) {
+function releaseFilenames({ req, state }: { req: PayloadRequest; state: RequestState }): void {
+  if (state.filenames) {
+    const active = activeFilenames.get(req.payload.db)
+    for (const key of state.filenames) {
       active?.delete(key)
     }
-    state.uploadWrites.clear()
+    state.filenames.clear()
+  }
+}
+
+/** A caller-owned transaction can outlive several requests. Keep only their filename keys. */
+async function keepFilenamesUntilTransactionEnds({
+  req,
+  state,
+}: {
+  req: PayloadRequest
+  state: RequestState
+}): Promise<boolean> {
+  const transactionID = await req.transactionID
+  if (transactionID == null || state.isCommitted) {
+    return false
+  }
+  if (state.filenames?.size) {
+    const { db } = req.payload
+    let transactions = transactionFilenames.get(db)
+    if (!transactions) {
+      transactions = new Map()
+      transactionFilenames.set(db, transactions)
+    }
+    const existing = transactions.get(transactionID)
+    if (existing) {
+      for (const key of state.filenames) {
+        existing.filenames.add(key)
+      }
+    } else {
+      transactions.set(transactionID, { ending: 0, filenames: state.filenames })
+    }
+    delete state.filenames
+  }
+  return true
+}
+
+/** Release names after the adapter settles, including when callers end a transaction directly. */
+export function releaseFilenamesOnTransactionEnd({ db }: { db: BaseDatabaseAdapter }): void {
+  for (const method of ['commitTransaction', 'rollbackTransaction'] as const) {
+    const endTransaction = db[method].bind(db)
+    db[method] = async (incomingID) => {
+      const transactions = transactionFilenames.get(db)
+      if (!transactions?.size) {
+        return endTransaction(incomingID)
+      }
+      const id = await incomingID
+      const transaction = transactions.get(id)
+      if (!transaction) {
+        return endTransaction(id)
+      }
+
+      // A duplicate commit or rollback can return while the first call still awaits the database.
+      transaction.ending++
+      let finished = false
+      try {
+        await endTransaction(id)
+        finished = true
+      } finally {
+        transaction.ending--
+        if (!transaction.ending && (finished || (db.sessions && !db.sessions[id]))) {
+          transactions.delete(id)
+          const active = activeFilenames.get(db)
+          for (const key of transaction.filenames) {
+            active?.delete(key)
+          }
+        }
+      }
+    }
   }
 }
 
@@ -130,7 +195,7 @@ export const completeFileOperationScope = async ({
   }
 
   state.depth -= 1
-  if (state.depth === 0 && (!(await hasActiveTransaction({ req })) || state.isCommitted)) {
+  if (state.depth === 0 && !(await keepFilenamesUntilTransactionEnds({ req, state }))) {
     await flushCleanup({ req, state })
   }
 }
@@ -143,8 +208,7 @@ export const abortFileOperationScope = async ({ req }: { req: PayloadRequest }):
   }
 
   state.depth -= 1
-
-  if (state.depth === 0 && !(await hasActiveTransaction({ req }))) {
+  if (state.depth === 0 && !(await keepFilenamesUntilTransactionEnds({ req, state }))) {
     await reconcileFailedAttempts({ req, state })
   }
 }
@@ -329,7 +393,7 @@ export const rollbackFileOperations = async ({ req }: { req: PayloadRequest }): 
       await compensate({ attempt, req })
     }
   } finally {
-    releaseUploadWrites({ req, state })
+    releaseFilenames({ req, state })
   }
 }
 
@@ -370,7 +434,7 @@ const finishFileOperation = async ({
       await flushCleanup({ req, state })
     } else if (!(await hasActiveTransaction({ req }))) {
       requests.delete(requestOwners.get(req) ?? req)
-      releaseUploadWrites({ req, state })
+      releaseFilenames({ req, state })
     }
   }
 }
@@ -393,7 +457,7 @@ const flushCleanup = async ({
       await runDeferredCleanup({ attempt, req })
     }
   } finally {
-    releaseUploadWrites({ req, state })
+    releaseFilenames({ req, state })
   }
 }
 
@@ -414,7 +478,7 @@ const reconcileFailedAttempts = async ({
       }
     }
   } finally {
-    releaseUploadWrites({ req, state })
+    releaseFilenames({ req, state })
   }
 }
 

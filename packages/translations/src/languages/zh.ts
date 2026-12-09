@@ -194,7 +194,6 @@ export const zhTranslations: DefaultTranslationsObject = {
     unPublishingDocument: '取消发布此文档时出现了问题。',
     unspecific: '发生了一个错误。',
     unverifiedEmail: '请在登录前验证您的电子邮件。',
-    uploadDocumentBusy: '正在对本文档进行其他更改。请等待更改完成后重试。',
     uploadFilenameBusy: '此文件名已被使用。请选择其他文件名后重试。',
     uploadSessionBusy: '本文档有一个尚未完成的上传。请完成或取消上传后重试。',
     urlNotAllowed: '所提供的网址不被允许。',

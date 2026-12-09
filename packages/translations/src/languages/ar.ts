@@ -203,7 +203,6 @@ export const arTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'حدث خطأ أثناء إلغاء نشر هذا المستند.',
     unspecific: 'حدث خطأ.',
     unverifiedEmail: 'يرجى التحقق من بريدك الإلكتروني قبل تسجيل الدخول.',
-    uploadDocumentBusy: 'يجري حاليًا تعديل آخر على هذا المستند. انتظر حتى ينتهي، ثم حاول مرة أخرى.',
     uploadFilenameBusy: 'اسم الملف هذا مستخدم بالفعل. اختر اسمًا آخر وحاول مرة أخرى.',
     uploadSessionBusy:
       'توجد عملية رفع غير مكتملة لهذا المستند. أكمل الرفع أو ألغِه، ثم حاول مرة أخرى.',

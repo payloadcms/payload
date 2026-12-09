@@ -208,8 +208,6 @@ export const jaTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'このデータを非公開にする際に問題が発生しました。',
     unspecific: 'エラーが発生しました。',
     unverifiedEmail: 'ログインする前にメールを確認してください。',
-    uploadDocumentBusy:
-      'このドキュメントには別の変更を適用中です。完了してからもう一度お試しください。',
     uploadFilenameBusy:
       'このファイル名はすでに使用されています。別の名前を選んでもう一度お試しください。',
     uploadSessionBusy:

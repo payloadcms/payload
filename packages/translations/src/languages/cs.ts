@@ -205,8 +205,6 @@ export const csTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Při zrušení publikování tohoto dokumentu došlo k chybě.',
     unspecific: 'Došlo k chybě.',
     unverifiedEmail: 'Před přihlášením ověřte svůj e-mail.',
-    uploadDocumentBusy:
-      'V tomto dokumentu právě probíhá jiná změna. Počkejte na její dokončení a zkuste to znovu.',
     uploadFilenameBusy: 'Tento název souboru se již používá. Zvolte jiný název a zkuste to znovu.',
     uploadSessionBusy:
       'Nahrávání souboru pro tento dokument nebylo dokončeno. Dokončete nebo zrušte nahrávání a zkuste to znovu.',

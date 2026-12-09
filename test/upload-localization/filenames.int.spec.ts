@@ -22,6 +22,90 @@ function textFile({ content, name }: { content: string; name: string }) {
 test.suite('Localized filename allocation', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  for (const end of ['commitTransaction', 'rollbackTransaction'] as const) {
+    test.options(
+      `holds a cloud filename until a manual ${end} finishes`,
+      { db: (db) => db === 'mongodb' },
+      async ({ payload }) => {
+        const collection = 'localized-cloud-variants'
+        const name = 'transaction.txt'
+        const transactionID = await payload.db.beginTransaction()
+        if (transactionID == null) {
+          throw new Error('Expected a database transaction')
+        }
+        try {
+          const first = await payload.create({
+            collection,
+            data: {},
+            file: textFile({ content: 'English', name }),
+            locale: 'en',
+            req: { transactionID },
+          })
+          const second = await payload.create({
+            collection,
+            data: { prefix: 'photos//default' },
+            file: textFile({ content: 'French', name }),
+            locale: 'fr',
+          })
+          expect(first.filename).toBe(name)
+          expect(first.prefix).toBe('photos/default')
+          expect(second.prefix).toBe(first.prefix)
+          expect(second.filename).toBe('transaction-1.txt')
+
+          await payload.db[end](transactionID)
+          if (end === 'commitTransaction') {
+            await payload.delete({ collection, id: first.id })
+          }
+          const next = await payload.create({
+            collection,
+            data: {},
+            file: textFile({ content: 'German', name }),
+            locale: 'de',
+          })
+          expect(next.filename).toBe(name)
+        } finally {
+          await payload.db.rollbackTransaction(transactionID)
+          versionedCloudFiles.clear()
+        }
+      },
+    )
+
+    test.options(
+      `allows a new edit after a manual ${end}`,
+      { db: (db) => db === 'mongodb' || db === 'postgres' },
+      async ({ payload }) => {
+        const collection = 'localized-unversioned'
+        const { id } = await payload.create({
+          collection,
+          data: { caption: 'before' },
+          file: textFile({ content: 'original', name: 'original.txt' }),
+        })
+        const transactionID = await payload.db.beginTransaction()
+        if (transactionID == null) {
+          throw new Error('Expected a database transaction')
+        }
+        try {
+          await payload.update({
+            collection,
+            id,
+            data: { caption: 'inside' },
+            req: { transactionID },
+          })
+        } catch (error) {
+          await payload.db.rollbackTransaction(transactionID)
+          throw error
+        }
+        await payload.db[end](transactionID)
+        expect((await payload.findByID({ collection, id })).caption).toBe(
+          end === 'commitTransaction' ? 'inside' : 'before',
+        )
+        await expect(
+          payload.update({ collection, id, data: { caption: 'after' } }),
+        ).resolves.toMatchObject({ caption: 'after' })
+      },
+    )
+  }
+
   test('saves localized files without an internal upload reservations collection', async ({
     payload,
   }) => {
@@ -43,6 +127,31 @@ test.suite('Localized filename allocation', { config: './config.ts' }, () => {
       ).filename,
     ).toBe('replacement.txt')
   })
+
+  test.options(
+    'reuses a localized filename after a manual rollback',
+    { db: (db) => db === 'mongodb' || db === 'postgres' },
+    async ({ payload }) => {
+      const collection = 'localized-prefix-media'
+      const file = textFile({ content: 'cloud bytes', name: 'rolled-back.txt' })
+      const transactionID = await payload.db.beginTransaction()
+      if (transactionID == null) {
+        throw new Error('Expected a database transaction')
+      }
+      try {
+        try {
+          const doc = await payload.create({ collection, data: {}, file, req: { transactionID } })
+          expect(doc.filename).toBe(file.name)
+        } finally {
+          await payload.db.rollbackTransaction(transactionID)
+        }
+        const next = await payload.create({ collection, data: {}, file })
+        expect(next.filename).toBe(file.name)
+      } finally {
+        versionedCloudFiles.clear()
+      }
+    },
+  )
 
   test('returns a retryable filename conflict when another process creates the local file during a save', async ({
     payload,
@@ -405,115 +514,49 @@ test.suite('Localized filename allocation', { config: './config.ts' }, () => {
     }
   })
 
-  for (const secondLocale of ['en', 'fr'] as const) {
-    test(`protects a pending French replacement against a competing ${secondLocale} replacement`, async ({
-      payload,
-    }) => {
-      const collection = 'localized-unversioned'
-      const config = payload.collections[collection]!.config
-      const directory = await mkdtemp(path.join(tmpdir(), 'payload-localized-replace-'))
-      const previous = config.upload.staticDir
-      config.upload.staticDir = directory
-      const originalHooks = config.hooks.beforeChange
-      const started = Promise.withResolvers<void>()
-      const release = Promise.withResolvers<void>()
-      try {
-        const { id } = await payload.create({
-          collection,
-          data: {},
-          file: textFile({ content: 'original', name: 'english.txt' }),
-          locale: 'en',
-        })
-        config.hooks.beforeChange = [
-          ...(originalHooks ?? []),
-          async ({ data, req }) => {
-            if (req.context.holdFirstWriter) {
-              started.resolve()
-              await release.promise
-            }
-            return data
-          },
-        ]
-        const first = payload.update({
-          id,
-          collection,
-          context: { holdFirstWriter: true },
-          data: {},
-          disableTransaction: true,
-          file: textFile({ content: 'French winner', name: 'same.txt' }),
-          locale: 'fr',
-        })
-        await started.promise
-        try {
-          await expect(
-            payload.update({
-              id,
-              collection,
-              data: {},
-              disableTransaction: true,
-              file: textFile({ content: 'competing bytes', name: 'same.txt' }),
-              locale: secondLocale,
-            }),
-          ).rejects.toMatchObject({
-            message:
-              'Another change to this document is in progress. Wait for it to finish, then try again.',
-            status: 409,
-          })
-          const bulk = await payload.update({
-            collection,
-            data: { caption: 'competing bulk update' },
-            disableTransaction: true,
-            locale: secondLocale,
-            where: { id: { equals: id } },
-          })
-          expect(bulk.errors).toHaveLength(1)
-          expect(bulk.docs).toHaveLength(0)
-          const deletion = await payload.delete({
-            collection,
-            disableTransaction: true,
-            where: { id: { equals: id } },
-          })
-          expect(deletion.errors).toHaveLength(1)
-          expect(deletion.docs).toHaveLength(0)
-        } finally {
-          release.resolve()
-          await first
-        }
-        const french = await payload.findByID({
-          id,
-          collection,
-          fallbackLocale: false,
-          locale: 'fr',
-        })
-        expect(await readFile(path.join(directory, french.filename!), 'utf8')).toBe('French winner')
-        const english = await payload.findByID({
-          id,
-          collection,
-          fallbackLocale: false,
-          locale: 'en',
-        })
-        expect(await readFile(path.join(directory, english.filename!), 'utf8')).toBe('original')
-        const retried = await payload.update({
-          id,
-          collection,
-          data: {},
-          disableTransaction: true,
-          file: textFile({ content: 'successful retry', name: 'retry.txt' }),
-          locale: secondLocale,
-        })
-        expect(await readFile(path.join(directory, retried.filename!), 'utf8')).toBe(
-          'successful retry',
-        )
-        await payload.delete({ id, collection })
-      } finally {
-        config.hooks.beforeChange = originalHooks
-        config.upload.staticDir = previous
-        await rm(directory, { force: true, recursive: true })
-      }
+  test('allows direct edits to the same document without an upload session', async ({
+    payload,
+  }) => {
+    const collection = 'localized-unversioned'
+    const { config } = payload.collections[collection]
+    const { id } = await payload.create({
+      collection,
+      data: {},
+      file: textFile({ content: 'image', name: 'original.txt' }),
     })
-  }
+    const hooks = config.hooks.beforeChange
+    const entered = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    config.hooks.beforeChange = [
+      ...(hooks ?? []),
+      async ({ data, req }) => {
+        if (req.context.waitForSecondEdit) {
+          entered.resolve()
+          await release.promise
+        }
+        return data
+      },
+    ]
+    const first = payload.update({
+      collection,
+      id,
+      data: { caption: 'first' },
+      context: { waitForSecondEdit: true },
+      disableTransaction: true,
+    })
+    try {
+      await entered.promise
+      await expect(
+        payload.update({ collection, id, data: { caption: 'second' }, disableTransaction: true }),
+      ).resolves.toMatchObject({ id, caption: 'second' })
+    } finally {
+      release.resolve()
+      config.hooks.beforeChange = hooks
+      await first
+    }
+  })
 
-  test('rejects nested edits before the outer file is saved and permits a nested edit after it is saved', async ({
+  test('allows an afterChange hook to save an independent file in another locale', async ({
     payload,
   }) => {
     const collection = 'localized-unversioned'
@@ -521,7 +564,6 @@ test.suite('Localized filename allocation', { config: './config.ts' }, () => {
     const previous = config.upload.staticDir
     const directory = await mkdtemp(path.join(tmpdir(), 'payload-nested-localized-file-'))
     config.upload.staticDir = directory
-    const originalBefore = config.hooks.beforeChange
     const originalAfter = config.hooks.afterChange
     try {
       const { id } = await payload.create({
@@ -530,32 +572,6 @@ test.suite('Localized filename allocation', { config: './config.ts' }, () => {
         file: textFile({ content: 'old English', name: 'initial.txt' }),
         locale: 'en',
       })
-      let nestedStatus: number | undefined
-      config.hooks.beforeChange = [
-        ...(originalBefore ?? []),
-        async ({ data, req }) => {
-          if (req.context.nestedBefore) {
-            req.context.nestedBefore = false
-            try {
-              await payload.update({
-                id,
-                collection,
-                data: {},
-                file: textFile({ content: 'premature', name: 'premature.txt' }),
-                locale: 'en',
-                req,
-              })
-            } catch (error) {
-              if (error instanceof Error && 'status' in error) {
-                nestedStatus = Number(error.status)
-              } else {
-                throw error
-              }
-            }
-          }
-          return data
-        },
-      ]
       config.hooks.afterChange = [
         ...(originalAfter ?? []),
         async ({ doc, req }) => {
@@ -576,12 +592,11 @@ test.suite('Localized filename allocation', { config: './config.ts' }, () => {
       await payload.update({
         id,
         collection,
-        context: { nestedAfter: true, nestedBefore: true },
+        context: { nestedAfter: true },
         data: {},
         file: textFile({ content: 'French', name: 'french.txt' }),
         locale: 'fr',
       })
-      expect(nestedStatus).toBe(409)
       for (const [locale, bytes] of [
         ['fr', 'French'],
         ['en', 'new English'],
@@ -591,7 +606,6 @@ test.suite('Localized filename allocation', { config: './config.ts' }, () => {
       }
       expect((await readdir(directory)).sort()).toEqual(['english.txt', 'french.txt'])
     } finally {
-      config.hooks.beforeChange = originalBefore
       config.hooks.afterChange = originalAfter
       config.upload.staticDir = previous
       await rm(directory, { recursive: true, force: true })

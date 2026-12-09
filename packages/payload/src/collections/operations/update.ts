@@ -32,7 +32,6 @@ import {
 } from '../../uploads/fileVersioning/fileOperationManager.js'
 import { withLegacyCloudUploadFileData } from '../../uploads/fileVersioning/storedFiles.js'
 import { generateFileData } from '../../uploads/generateFileData/index.js'
-import { startDocumentUploadWrite } from '../../uploads/inFlightUploads.js'
 import {
   getLocalizedUploadProperties,
   getUploadDestination,
@@ -371,7 +370,6 @@ export const updateOperation = async <
           documentReq.payloadUploadSizes = {}
         }
         if (collectionConfig.upload?.localized) {
-          startDocumentUploadWrite({ id, collection: collectionConfig, req: documentReq })
           const where = combineQueries(fullWhere, { id: { equals: id } })
           const query = {
             collection: collectionConfig.slug,

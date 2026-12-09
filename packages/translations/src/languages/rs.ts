@@ -207,8 +207,6 @@ export const rsTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Постоји проблем при поништавању објаве овог документа.',
     unspecific: 'Дошло је до грешке.',
     unverifiedEmail: 'Молимо вас да верификујете своју е-пошту пре пријаве.',
-    uploadDocumentBusy:
-      'У току је друга измена овог документа. Сачекајте да се заврши и покушајте поново.',
     uploadFilenameBusy:
       'Овај назив датотеке се већ користи. Изаберите други назив и покушајте поново.',
     uploadSessionBusy:

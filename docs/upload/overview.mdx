@@ -131,11 +131,9 @@ Private Payload file routes check access in the locale that owns the requested f
 
 #### Concurrent edits to localized uploads
 
-If two requests change the same document in one Payload instance, the second receives HTTP `409`. Wait for the first change to finish, then retry. This also applies when the requests edit different locales. To update a second locale from a hook, use `afterChange` and pass `req`. The first save is still in progress during `beforeChange`.
+Use a resumable upload session when multiple editors can upload files to the same document. While a session is active, competing edits receive HTTP `409`, including edits to a different locale. Finish or cancel the active upload, then retry. Sessions use the existing recovery and expiry rules.
 
-An unfinished resumable upload session for an existing document can also cause a `409` across servers. If another editor started the upload, wait for them to finish or cancel it, then retry. A server restart clears its in-memory record of active saves. Resumable transfers continue to use the existing upload session recovery and expiry rules.
-
-Direct saves such as `payload.update()` can run without an upload session. With read replicas, a session check can also miss a recent upload until the replica catches up. On different Payload server instances, simultaneous direct saves to the same document can overwrite each other's file details, even for different locales. Simultaneous uploads using the same filename can also compete for the same file URL. Applications that run multiple instances should send these competing writes through one instance or run them one at a time.
+Direct saves such as `payload.update()` can run without an upload session. Run these saves one at a time for each document, even on a single server. Overlapping direct saves can overwrite changes to another locale. If a hook needs to update another locale, use `afterChange` and pass `req`. Requests on separate servers can also compete for the same file URL, and a read replica can briefly miss a newly created session.
 
 #### Enabling localization on an existing collection
 

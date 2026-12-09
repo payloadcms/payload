@@ -37,7 +37,6 @@ import { beforeValidate } from '../../../fields/hooks/beforeValidate/index.js'
 import { deepCopyObjectSimple, saveVersion } from '../../../index.js'
 import { deleteAssociatedFiles } from '../../../uploads/deleteAssociatedFiles.js'
 import { runLocalFileUpdate } from '../../../uploads/fileVersioning/archive.js'
-import { markUploadDocumentSaved } from '../../../uploads/inFlightUploads.js'
 import { uploadFiles } from '../../../uploads/uploadFiles.js'
 import { checkDocumentLockStatus } from '../../../utilities/checkDocumentLockStatus.js'
 import { getTopLevelFieldNames } from '../../../utilities/getTopLevelFieldNames.js'
@@ -556,8 +555,6 @@ export const updateDocument = async <
         unpublish: shouldUnpublishAllLocales,
       })
     }
-
-    markUploadDocumentSaved({ id, collection: collectionConfig, req })
 
     // /////////////////////////////////////
     // afterRead - Fields

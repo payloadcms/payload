@@ -192,7 +192,6 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     unPublishingDocument: '取消發佈文件時發生問題。',
     unspecific: '發生錯誤。',
     unverifiedEmail: '請先完成電子郵件驗證後再登入。',
-    uploadDocumentBusy: '此文件正在進行其他變更。請等候變更完成後再試一次。',
     uploadFilenameBusy: '此檔案名稱已被使用。請選擇其他檔名後再試一次。',
     uploadSessionBusy: '此文件有尚未完成的上傳。請完成或取消上傳後再試一次。',
     urlNotAllowed: '所提供的網址不被允許。',

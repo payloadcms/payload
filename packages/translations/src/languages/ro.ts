@@ -210,8 +210,6 @@ export const roTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'A existat o problemă în timpul nepublicării acestui document.',
     unspecific: 'S-a produs o eroare.',
     unverifiedEmail: 'Vă rugăm să vă verificați e-mailul înainte de a vă autentifica.',
-    uploadDocumentBusy:
-      'O altă modificare a acestui document este în curs. Așteptați să se termine și încercați din nou.',
     uploadFilenameBusy:
       'Acest nume de fișier este deja utilizat. Alegeți alt nume și încercați din nou.',
     uploadSessionBusy:

@@ -210,8 +210,6 @@ export const caTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Hi ha hagut un problema mentre es despublicava aquest document.',
     unspecific: "S'ha produït un error.",
     unverifiedEmail: 'Si us plau, verifica el teu correu electrònic abans d’iniciar sessió.',
-    uploadDocumentBusy:
-      'Hi ha un altre canvi en curs en aquest document. Espereu que acabi i torneu-ho a provar.',
     uploadFilenameBusy:
       'Aquest nom de fitxer ja s’utilitza. Trieu-ne un altre i torneu-ho a provar.',
     uploadSessionBusy:

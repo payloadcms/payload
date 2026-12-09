@@ -209,8 +209,6 @@ export const nlTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Er was een probleem met het depubliceren van dit document.',
     unspecific: 'Er is een fout opgetreden.',
     unverifiedEmail: 'Verifieer uw e-mail voordat u inlogt.',
-    uploadDocumentBusy:
-      'Er wordt al een wijziging in dit document aangebracht. Wacht tot deze is voltooid en probeer het opnieuw.',
     uploadFilenameBusy:
       'Deze bestandsnaam is al in gebruik. Kies een andere bestandsnaam en probeer het opnieuw.',
     uploadSessionBusy:

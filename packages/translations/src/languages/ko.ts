@@ -205,8 +205,6 @@ export const koTranslations: DefaultTranslationsObject = {
     unPublishingDocument: '이 문서의 게시 취소 중에 문제가 발생했습니다.',
     unspecific: '오류가 발생했습니다.',
     unverifiedEmail: '로그인하기 전에 이메일을 확인하세요.',
-    uploadDocumentBusy:
-      '이 문서에 다른 변경 사항을 적용하고 있습니다. 완료될 때까지 기다린 후 다시 시도하세요.',
     uploadFilenameBusy: '이미 사용 중인 파일 이름입니다. 다른 이름을 선택한 후 다시 시도하세요.',
     uploadSessionBusy:
       '이 문서에 완료되지 않은 업로드가 있습니다. 업로드를 완료하거나 취소한 후 다시 시도하세요.',

@@ -211,8 +211,6 @@ export const huTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Hiba történt a dokumentum közzétételének visszavonása közben.',
     unspecific: 'Hiba történt.',
     unverifiedEmail: 'Kérjük, erősítse meg e-mail címét, mielőtt bejelentkezik.',
-    uploadDocumentBusy:
-      'A dokumentumon éppen egy másik módosítás van folyamatban. Várja meg, amíg befejeződik, majd próbálja újra.',
     uploadFilenameBusy:
       'Ez a fájlnév már használatban van. Válasszon másik fájlnevet, majd próbálja újra.',
     uploadSessionBusy:

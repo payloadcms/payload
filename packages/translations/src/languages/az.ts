@@ -207,8 +207,6 @@ export const azTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Bu sənədin nəşrini ləğv etmək zamanı problem baş verdi.',
     unspecific: 'Xəta baş verdi.',
     unverifiedEmail: 'Zəhmət olmasa, daxil olmadan əvvəl e-poçtunuzu təsdiqləyin.',
-    uploadDocumentBusy:
-      'Bu sənəddə başqa dəyişiklik edilir. Onun tamamlanmasını gözləyin və yenidən cəhd edin.',
     uploadFilenameBusy:
       'Bu fayl adı artıq istifadə olunur. Başqa fayl adı seçin və yenidən cəhd edin.',
     uploadSessionBusy:

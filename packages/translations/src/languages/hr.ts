@@ -208,8 +208,6 @@ export const hrTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Došlo je do problema pri poništavanju objave ovog dokumenta.',
     unspecific: 'Došlo je do pogreške.',
     unverifiedEmail: 'Molimo potvrdite svoju e-mail adresu prije prijave.',
-    uploadDocumentBusy:
-      'U tijeku je druga izmjena ovog dokumenta. Pričekajte da završi pa pokušajte ponovno.',
     uploadFilenameBusy:
       'Ovaj naziv datoteke već se koristi. Odaberite drugi naziv i pokušajte ponovno.',
     uploadSessionBusy:
