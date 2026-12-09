@@ -9,6 +9,30 @@ test.suite(
   'development schema push',
   { config: './config.ts', db: (db) => db === 'sqlite' },
   () => {
+    let payload: BasePayload
+
+    test.beforeEach(async ({ config }) => {
+      // Start without a schema push so the first connection sees the failure under test.
+      payload = new BasePayload()
+      await payload.init({
+        config: {
+          ...config,
+          db: sqliteAdapter({
+            client: { url: ':memory:' },
+            migrationDir: fileURLToPath(
+              new URL('./row-id-migration/migrations/sqlite/', import.meta.url),
+            ),
+            push: false,
+          }),
+        },
+        disableOnInit: true,
+      })
+    })
+
+    test.afterEach(async () => {
+      await payload?.destroy()
+    })
+
     for (const [failure, expectedError] of [
       [
         'v3 row IDs',
@@ -16,22 +40,7 @@ test.suite(
       ],
       ['read-only database', { cause: { code: 'SQLITE_READONLY' } }],
     ] as const) {
-      test(`retries after a failed push with ${failure}`, async ({ config, onTestFinished }) => {
-        // Start without a schema push so the first connection sees the failure under test.
-        const payload = await new BasePayload().init({
-          config: {
-            ...config,
-            db: sqliteAdapter({
-              client: { url: ':memory:' },
-              migrationDir: fileURLToPath(
-                new URL('./row-id-migration/migrations/sqlite/', import.meta.url),
-              ),
-              push: false,
-            }),
-          },
-          disableOnInit: true,
-        })
-        onTestFinished(() => payload.destroy())
+      test(`retries after a failed push with ${failure}`, async () => {
         const adapter = payload.db
         if (!adapter.connect) {
           throw new Error('Expected the SQLite adapter to support connect')
