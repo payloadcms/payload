@@ -37,6 +37,11 @@ type AfterSaveArgs = {
   /** How saved values merge with edits made during a background save. */
   acceptValues?: boolean
   isCurrent?: TaskContext['isCurrent']
+  /**
+   * The field state when the save started. Saved values replace only the paths not edited since,
+   * so edits made while the save ran stay as unsaved changes.
+   */
+  keepEditsSince?: FormState
   /** Refresh document permissions before rebuilding saved state. */
   refreshPermissions?: boolean
   /** The document returned by a successful create or update, used as the source of saved field values. */
@@ -544,6 +549,7 @@ export const useFormState = ({
           dispatchFieldsWithoutIncrementingFormSequence({
             type: 'MERGE_SERVER_STATE',
             acceptValues,
+            keepEditsSince: action.type === 'afterSave' ? action.keepEditsSince : undefined,
             prevStateRef: prevFormStateRef,
             serverState: successResponse.state,
           })

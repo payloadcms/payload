@@ -18,6 +18,7 @@ import {
   useDocumentForm,
   useForm,
   useFormFields,
+  useFormFieldsEditableWhileProcessing,
   useFormInitializing,
   useFormProcessing,
   useFormSubmitted,
@@ -41,6 +42,7 @@ const useFieldInForm = <TValue,>(options?: Options): FieldType<TValue> => {
 
   const submitted = useFormSubmitted()
   const processing = useFormProcessing()
+  const isEditableWhileProcessing = useFormFieldsEditableWhileProcessing()
   const initializing = useFormInitializing()
   const { user } = useAuth()
   const { id, collectionSlug } = useDocumentInfo()
@@ -102,7 +104,7 @@ const useFieldInForm = <TValue,>(options?: Options): FieldType<TValue> => {
     () => ({
       blocksFilterOptions: field?.blocksFilterOptions,
       customComponents: field?.customComponents,
-      disabled: processing || initializing,
+      disabled: (processing && !isEditableWhileProcessing) || initializing,
       errorMessage: field?.errorMessage,
       errorPaths: field?.errorPaths || [],
       filterOptions,
@@ -120,6 +122,7 @@ const useFieldInForm = <TValue,>(options?: Options): FieldType<TValue> => {
     }),
     [
       field,
+      isEditableWhileProcessing,
       processing,
       setValue,
       showError,

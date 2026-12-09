@@ -9,6 +9,7 @@ import {
   deepCopyObjectSimpleWithoutReactComponents,
   formatAdminURL,
   getDataByPath,
+  hasAutosaveEnabled,
   hasDraftValidationEnabled,
   parseErrorResponse,
   wait,
@@ -44,6 +45,7 @@ import {
 } from '../../providers/UploadSessions/index.js'
 import { requests } from '../../utilities/api.js'
 import { isSameOriginURL, uploadRequest } from '../../utilities/uploadRequest.js'
+import { holdEditsForCreatedDocument } from './editsDuringSave.js'
 import { errorMessages } from './errorMessages.js'
 import { fieldReducer } from './fieldReducer.js'
 import { requestPriority } from './requestPriority.js'
@@ -141,6 +143,9 @@ export const useFormSubmission = ({
    * Useful to determine whether to disable the form or queue other processes while in flight, e.g. disable manual submits while an autosave is running.
    */
   const [isBackgroundProcessing, setIsBackgroundProcessing] = useState(false)
+
+  /** Whether fields stay editable while the form processes, e.g. while a save sends its file. */
+  const [fieldsEditableWhileProcessing, setFieldsEditableWhileProcessing] = useState(false)
 
   const latestExplicitSubmitRef = useRef<Promise<boolean> | undefined>(undefined)
   /** The tracker of the save that is uploading a file, so a form reset can stop it. */
@@ -253,6 +258,7 @@ export const useFormSubmission = ({
 
   const restoreRequestState = useCallback(() => {
     setIsProcessing(false)
+    setFieldsEditableWhileProcessing(false)
     setDisabledBySubmission(false)
     setIsBackgroundProcessing(false)
     // A reset invalidates the running save, but its upload can still be sending. Its progress is
@@ -336,6 +342,15 @@ export const useFormSubmission = ({
       let preservePromiseToast = false
       // Set when the form unmounts while this save sends its file; the save then finishes alone.
       let isInBackground = false
+      // Set while this save sends its file and its fields stay editable. `editSnapshot` is the
+      // field state the save sends, so later edits can be told apart and kept as unsaved changes.
+      let areFieldsEditable = false
+      let editSnapshot: FormState | undefined
+      let isUnmodifiedWhileSending = false
+      // Edits made since the save sent its file make it stale without replacing it.
+      const hasEditsSinceUpload = () =>
+        areFieldsEditable && !requestContext.isCurrent() && !requestContext.isQueueReset()
+      let isSaved = false
       let continueInBackground: (() => void) | undefined
       let stopWarningBeforeUnload: (() => void) | undefined
       // Once the response arrives, the save no longer needs to outlive its form.
@@ -572,6 +587,24 @@ export const useFormSubmission = ({
             activeSaveUploadRef.current = saveUpload
             activeUploadToastRef.current = uploadToast
 
+            // The document data is final once the file starts sending, and the save keeps going
+            // after leaving the page, so the form counts as unmodified until it ends: only edits
+            // made since then are unsaved changes. Fields stay editable meanwhile, except where
+            // autosave would send them; Save and the file stay locked.
+            if (isDocumentForm && disableFormWhileProcessing && submissionType !== 'autosave') {
+              isUnmodifiedWhileSending = true
+              setIsModified(false)
+
+              if (!hasAutosaveEnabled(docConfig)) {
+                editSnapshot = deepCopyObjectSimpleWithoutReactComponents(
+                  contextRef.current.fields,
+                  { excludeFiles: true },
+                )
+                areFieldsEditable = true
+                setFieldsEditableWhileProcessing(true)
+              }
+            }
+
             // An upload session finishes a save that waits on it; any other save sends the file
             // itself and keeps going after the form unmounts, so it must report its own result.
             if (!isWaitingOnUpload && submissionType !== 'autosave') {
@@ -606,7 +639,7 @@ export const useFormSubmission = ({
 
           // A client upload has already sent the file by now, so a save whose form unmounted
           // still creates the document rather than leaving the file unused in storage.
-          if (!requestContext.isCurrent() && !isInBackground) {
+          if (!requestContext.isCurrent() && !isInBackground && !hasEditsSinceUpload()) {
             return
           }
 
@@ -642,10 +675,12 @@ export const useFormSubmission = ({
             res = await action(formData)
           }
 
-          if (requestContext.isCurrent()) {
+          if (requestContext.isCurrent() || hasEditsSinceUpload()) {
             // A replaced save leaves the progress to the newer one; `finally` stops it.
             saveUpload?.settle({ isSuccessful: res?.status < 400 })
           }
+
+          isSaved = res?.status < 400
 
           onResponse({ res })
 
@@ -679,6 +714,7 @@ export const useFormSubmission = ({
           if (
             res.status < 400 &&
             (requestContext.isCurrent() ||
+              hasEditsSinceUpload() ||
               (isDocumentForm &&
                 collectionSlug &&
                 operation === 'create' &&
@@ -765,6 +801,12 @@ export const useFormSubmission = ({
         }
 
         if (res.status >= 400 && !requestContext.isCurrent()) {
+          // Edits made since the file started sending do not hide the save's error.
+          if (hasEditsSinceUpload()) {
+            preservePromiseToast = true
+            errorToast(getResponseErrorMessage({ json, res, t }))
+          }
+
           return
         }
 
@@ -815,6 +857,17 @@ export const useFormSubmission = ({
               : undefined
           }
 
+          // A create redirects to its document, whose form would drop edits made since the file
+          // started sending; hold them so that form shows them as unsaved changes.
+          if (hasEditsSinceUpload() && hasCreatedDocument && collectionSlug && editSnapshot) {
+            holdEditsForCreatedDocument({
+              id: (json.doc || json.result).id,
+              collectionSlug,
+              current: contextRef.current.fields,
+              snapshot: editSnapshot,
+            })
+          }
+
           const successSequence = getFormSequence()
           const successResetSequence = resetSequenceRef.current
 
@@ -831,6 +884,33 @@ export const useFormSubmission = ({
                 toast.error(err instanceof Error ? err.message : t('error:unknown'))
               }
             }
+          }
+
+          // Saved, with edits made since its file started sending. Saved values replace only the
+          // fields not edited since, and the sent file is cleared so the next save keeps it.
+          if (hasEditsSinceUpload()) {
+            preservePromiseToast = true
+
+            if (!hasCreatedDocument) {
+              if (!redirect && !disableToast) {
+                successToast(json.message || t('general:submissionSuccessful'))
+              }
+
+              await refreshFormState({
+                type: 'afterSave',
+                acceptValues: true,
+                isCurrent: () => !requestContext.isQueueReset(),
+                keepEditsSince: editSnapshot,
+                refreshPermissions: context?.getDocPermissions !== false,
+                savedDocument: json?.doc ?? json?.result,
+              })
+
+              if (!requestContext.isQueueReset() && contextRef.current.fields?.file) {
+                dispatchFields({ type: 'UPDATE', path: 'file', value: null })
+              }
+            }
+
+            return { res }
           }
 
           if (!requestContext.isCurrent()) {
@@ -972,7 +1052,13 @@ export const useFormSubmission = ({
           // Only put back what this submission took: an autosave must not release a queued save's disable.
           if (disableFormWhileProcessing) {
             setIsProcessing(false)
+            setFieldsEditableWhileProcessing(false)
             setDisabledBySubmission(false)
+          }
+
+          // The form counted as unmodified while its file was sent; an unsaved form is modified.
+          if (isUnmodifiedWhileSending && !isSaved) {
+            setIsModified(true)
           }
 
           if (options?.submissionType === 'autosave') {
@@ -1008,6 +1094,7 @@ export const useFormSubmission = ({
     [
       id,
       config.routes.admin,
+      docConfig,
       applyFieldErrors,
       getFormSequence,
       isMountedRef,
@@ -1168,6 +1255,7 @@ export const useFormSubmission = ({
   return {
     backgroundProcessing: isBackgroundProcessing,
     disabledBySubmission,
+    fieldsEditableWhileProcessing,
     processing: isProcessing,
     restoreRequestState,
     setBackgroundProcessing: setIsBackgroundProcessing,

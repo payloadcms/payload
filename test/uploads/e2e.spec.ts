@@ -1115,6 +1115,134 @@ describe('Uploads', () => {
     await closeAllToasts(page)
   })
 
+  test('should keep fields editable while a create uploads, and keep edits made meanwhile', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+
+    const alt = `Typed while uploading ${Date.now()}`
+
+    await gotoAndWaitForForm(page, mediaURL.create)
+    await page.setInputFiles('input[type="file"]', path.resolve(dirname, './ios-image.jpeg'))
+    await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
+
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    try {
+      await page.click('#action-save')
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+      await expect(page.locator('#action-save')).toBeDisabled()
+      await expect(page.locator('#field-alt')).toBeEnabled()
+      await page.locator('#field-alt').fill(alt)
+    } finally {
+      await stopThrottling()
+    }
+
+    // The create still redirects to its document, which keeps the edit as an unsaved change.
+    await page.waitForURL((url) => /\/collections\/media\/(?!create$)[^/]+$/.test(url.pathname), {
+      timeout: POLL_TOPASS_TIMEOUT,
+    })
+    await expect(page.locator('#field-alt')).toHaveValue(alt)
+
+    const id = new URL(page.url()).pathname.split('/').pop()!
+
+    expect(
+      (await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })).alt,
+    ).not.toBe(alt)
+
+    await saveDocAndAssert(page)
+    await expect
+      .poll(
+        async () =>
+          (await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })).alt,
+      )
+      .toBe(alt)
+  })
+
+  test('should keep edits made while an update uploads, without sending the file again', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+
+    const alt = `Typed while replacing ${Date.now()}`
+
+    await gotoAndWaitForForm(page, mediaURL.create)
+    await page.setInputFiles('input[type="file"]', path.resolve(dirname, './image.png'))
+    await saveDocAndAssert(page)
+
+    const id = new URL(page.url()).pathname.split('/').pop()!
+
+    await page.locator('.file-toolbar__filename-btn').click()
+    await page.locator('.popup-button-list__button', { hasText: 'Replace file' }).click()
+    await page.setInputFiles(
+      '.file-manager input[type="file"]',
+      path.join(dirname, 'ios-image.jpeg'),
+    )
+
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    try {
+      await page.click('#action-save')
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+      await expect(page.locator('#field-alt')).toBeEnabled()
+      await page.locator('#field-alt').fill(alt)
+    } finally {
+      await stopThrottling()
+    }
+
+    await expect(page.locator('.payload-toast-container')).toContainText('successfully', {
+      timeout: POLL_TOPASS_TIMEOUT,
+    })
+    await expect(page.locator('#field-alt')).toHaveValue(alt)
+
+    const replaced = await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })
+
+    expect(replaced.filename).toMatch(/^ios-image/)
+    expect(replaced.alt).not.toBe(alt)
+
+    // The next save sends the edit, not the file again.
+    const saveRequest = page.waitForRequest(
+      (request) =>
+        request.method() === 'PATCH' && request.url().includes(`/api/${mediaSlug}/${id}`),
+    )
+
+    await saveDocAndAssert(page)
+    expect((await saveRequest).postData() ?? '').not.toContain('filename="ios-image')
+
+    const saved = await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })
+
+    expect(saved.alt).toBe(alt)
+    expect(saved.filename).toBe(replaced.filename)
+  })
+
+  test('should ask before leaving with edits made while a save uploads', async () => {
+    await gotoAndWaitForForm(page, mediaURL.create)
+    await page.setInputFiles('input[type="file"]', path.resolve(dirname, './ios-image.jpeg'))
+    await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
+
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    try {
+      await page.click('#action-save')
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+      await page.locator('#field-alt').fill('Not saved yet')
+
+      // The save itself would finish after leaving, but this edit would be lost.
+      await page.locator('nav').getByRole('link', { exact: true, name: 'Audio' }).click()
+      await expect(page.getByRole('button', { name: 'Leave anyway' })).toBeVisible()
+      await page.getByRole('button', { name: 'Stay on this page' }).click()
+    } finally {
+      await stopThrottling()
+    }
+
+    await page.waitForURL((url) => /\/collections\/media\/(?!create$)[^/]+$/.test(url.pathname), {
+      timeout: POLL_TOPASS_TIMEOUT,
+    })
+    await closeAllToasts(page)
+  })
+
   test('should throw error when file is larger than the limit and abortOnLimit is true', async () => {
     await gotoAndWaitForForm(page, mediaURL.create)
     await page.setInputFiles('input[type="file"]', path.resolve(dirname, './2mb.jpg'))
