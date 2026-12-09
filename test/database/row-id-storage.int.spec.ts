@@ -82,7 +82,10 @@ test.suite(
           id: document.id,
           data: { indexedItems: { $push: { ...indexedItems[0], parent_uuid: 'duplicate' } } },
         }),
-      ).rejects.toThrow()
+      ).rejects.toMatchObject({
+        name: 'ValidationError',
+        data: { errors: [{ message: 'Value must be unique' }] },
+      })
       const found = await payload.find({
         collection,
         overrideAccess: true,
@@ -129,7 +132,10 @@ test.suite(
 
       await expect(
         payload.db.updateOne({ collection, id, data: { caseItems: { $push: item } } }),
-      ).rejects.toThrow()
+      ).rejects.toMatchObject({
+        name: 'ValidationError',
+        data: { errors: [{ message: 'Value must be unique' }] },
+      })
       const saved = await payload.findByID({ collection, id, overrideAccess: true })
       expect(saved.caseItems).toEqual([item])
     })
@@ -186,7 +192,10 @@ test.suite(
       const append = (items: typeof additions) =>
         payload.db.updateOne({ collection, id, data: { items: { $push: items } } })
 
-      await expect(append([...additions, original])).rejects.toThrow()
+      await expect(append([...additions, original])).rejects.toMatchObject({
+        name: 'ValidationError',
+        data: { errors: [{ message: 'Value must be unique' }] },
+      })
       const afterConflict = await payload.findByID({ collection, id, overrideAccess: true })
       expect(afterConflict.items).toEqual([original])
 
@@ -220,7 +229,10 @@ test.suite(
             },
           },
         }),
-      ).rejects.toThrow()
+      ).rejects.toMatchObject({
+        name: 'ValidationError',
+        data: { errors: [{ message: 'Value must be unique' }] },
+      })
 
       const saved = await payload.findByID({ collection, id, overrideAccess: true })
       expect(saved.caseItems).toEqual([original])
@@ -243,6 +255,14 @@ test.suite(
       await append(second.id)
       const attempts = await Promise.allSettled([append(first.id), append(first.id)])
       expect(attempts.filter(({ status }) => status === 'fulfilled')).toHaveLength(1)
+      expect(attempts.filter(({ status }) => status === 'rejected')).toMatchObject([
+        {
+          reason: {
+            name: 'ValidationError',
+            data: { errors: [{ message: 'Value must be unique' }] },
+          },
+        },
+      ])
       for (const id of [first.id, second.id]) {
         const document = await payload.findByID({ collection, id, overrideAccess: true })
         expect(document.items).toEqual([{ id: rowID, label: 'Shared ID' }])

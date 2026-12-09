@@ -6391,7 +6391,7 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
               rows: [{ ...firstRow, children: [...firstRow.children, ...secondRow.children] }],
             },
           }),
-        ).rejects.toThrow()
+        ).rejects.toThrow('Duplicate public row ID in table select_has_many_rows_children.')
         expect(await readRows()).toMatchObject([secondRow, firstRow])
 
         const cleared = { ...firstRow, children: [{ ...firstRow.children[0], colors: [] }] }
@@ -6493,7 +6493,7 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
             collection,
             data: { blocks: [{ ...first, nested: [...first.nested, ...second.nested] }] },
           }),
-        ).rejects.toThrow()
+        ).rejects.toThrow('Duplicate public row ID in table posts_blocks_block_fourth.')
         expect((await read()).blocks).toMatchObject([first, second])
       },
     )
@@ -6520,10 +6520,13 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
           data: { arrayWithIDs: { $push: { id: originalRow.id, text: 'Duplicate' } } },
           returning: false,
         })
-        await expect.soft(append).rejects.toThrow()
+        await expect(append).rejects.toMatchObject({
+          name: 'ValidationError',
+          data: { errors: [{ message: 'Value must be unique' }] },
+        })
 
         const reloaded = await payload.findByID({ collection, id: page.id, overrideAccess: true })
-        expect.soft(reloaded.arrayWithIDs).toEqual([originalRow])
+        expect(reloaded.arrayWithIDs).toEqual([originalRow])
         await expect(
           payload.update({
             collection,
