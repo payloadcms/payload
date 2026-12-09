@@ -7,6 +7,7 @@ import type { WorkflowConfig, WorkflowHandler } from '../../config/types/workflo
 import type { RunJobsSilent } from '../../localAPI.js'
 import type { RunJobResult } from './runJob/index.js'
 
+import { getDataLoader } from '../../../collections/dataloader.js'
 import { Forbidden } from '../../../errors/Forbidden.js'
 import { isolateObjectProperty } from '../../../utilities/isolateObjectProperty.js'
 import { jobsCollectionSlug } from '../../config/collection.js'
@@ -363,6 +364,7 @@ export const runJobs = async (args: RunJobsArgs): Promise<RunJobsResult> => {
       'file',
       'files',
       'locale',
+      'payloadDataLoader',
       'payloadUploadSizes',
       'query',
       'transactionID',
@@ -371,6 +373,7 @@ export const runJobs = async (args: RunJobsArgs): Promise<RunJobsResult> => {
     jobReq.context = req.context ? { ...req.context } : {}
     jobReq.file = undefined
     jobReq.files = undefined
+    jobReq.payloadDataLoader = getDataLoader(jobReq)
     jobReq.payloadUploadSizes = undefined
     jobReq.query = req.query ? { ...req.query } : {}
 

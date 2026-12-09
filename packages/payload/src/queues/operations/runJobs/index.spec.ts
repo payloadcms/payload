@@ -4,6 +4,7 @@ import type { Job, Payload, TypedFallbackLocale, TypedLocale } from '../../../in
 import type { TaskConfig } from '../../config/types/taskTypes.js'
 import type { WorkflowConfig } from '../../config/types/workflowTypes.js'
 
+import { createDataloaderCacheKey } from '../../../collections/dataloader.js'
 import { createPayloadRequest } from '../../../utilities/createPayloadRequest.js'
 import { runJobs } from './index.js'
 
@@ -115,6 +116,7 @@ const createRunJobsTestHarness = ({
     count: vi.fn(async ({ where }: { where?: Record<string, unknown> }) => ({
       totalDocs: jobsStore.filter((job) => matchesJobWhere(job, where)).length,
     })),
+    defaultIDType: 'text',
     deleteMany: vi.fn(async ({ where }: { where?: Record<string, unknown> }) => {
       for (let i = jobsStore.length - 1; i >= 0; i -= 1) {
         if (matchesJobWhere(jobsStore[i]!, where)) {
@@ -187,6 +189,11 @@ const createRunJobsTestHarness = ({
       'payload-jobs': {
         config: {
           defaultSort: 'createdAt',
+        },
+      },
+      posts: {
+        config: {
+          trash: false,
         },
       },
     },
@@ -550,5 +557,110 @@ describe('runJobs request isolation', () => {
     }
     expect(callerReq.context).toEqual({ inherited: true })
     expect(callerReq.file).toBeUndefined()
+  })
+
+  it('binds a separate payloadDataLoader to each job request', async () => {
+    const loaderFindCalls = new Map<
+      string,
+      { contextTag: unknown; reqUserId: unknown; tx: unknown }
+    >()
+    const jobEntries = [
+      { id: 'dl-job-a', docId: 'doc-a', tag: 'alpha', userId: 'user-a' },
+      { id: 'dl-job-b', docId: 'doc-b', tag: 'beta', userId: 'user-b' },
+    ]
+    const waitForAllJobs = createBarrier(jobEntries.length)
+
+    const dataloaderTask: TaskConfig = {
+      slug: 'dataloaderTask',
+      handler: async ({ input, req }) => {
+        const taskInput = input as { docId: string; tag: string; userId: string }
+
+        await createPayloadRequest({
+          context: { jobTag: taskInput.tag },
+          payload: req.payload,
+          req,
+          user: {
+            id: taskInput.userId,
+            collection: 'users',
+          } as unknown as Payload['collections'] extends never
+            ? never
+            : NonNullable<typeof req.user>,
+        })
+
+        await waitForAllJobs()
+
+        await req.payloadDataLoader.load(
+          createDataloaderCacheKey({
+            collectionSlug: 'posts',
+            currentDepth: 0,
+            depth: 0,
+            docID: taskInput.docId,
+            draft: false,
+            fallbackLocale: false,
+            locale: 'en',
+            overrideAccess: false,
+            showHiddenFields: false,
+            transactionID: req.transactionID ?? '',
+          }),
+        )
+
+        return { output: { docId: taskInput.docId } }
+      },
+    }
+
+    const { payload } = createRunJobsTestHarness({
+      initialJobs: jobEntries.map((entry) => makeQueuedJob(entry.id, entry, 'dataloaderTask')),
+      tasks: [dataloaderTask],
+    })
+
+    payload.find = vi.fn(async (findArgs) => {
+      const requestedIds = (findArgs.where?.id as { in?: string[] } | undefined)?.in ?? []
+      for (const docId of requestedIds) {
+        loaderFindCalls.set(docId, {
+          contextTag: findArgs.req?.context?.jobTag,
+          reqUserId: findArgs.req?.user?.id,
+          tx: findArgs.req?.transactionID,
+        })
+      }
+      return {
+        docs: requestedIds.map((id) => ({ id })),
+        hasNextPage: false,
+        hasPrevPage: false,
+        limit: 10,
+        nextPage: null,
+        page: 1,
+        pagingCounter: 1,
+        prevPage: null,
+        totalDocs: requestedIds.length,
+        totalPages: 1,
+      }
+    }) as unknown as Payload['find']
+
+    const callerReq = await createPayloadRequest({
+      context: { jobTag: 'caller-admin' },
+      payload,
+      user: { id: 'admin-caller', collection: 'users' } as unknown as NonNullable<
+        Parameters<typeof createPayloadRequest>[0]['user']
+      >,
+    })
+
+    const result = await runJobs({
+      limit: jobEntries.length + 1,
+      overrideAccess: true,
+      req: callerReq,
+      silent: true,
+    })
+
+    for (const entry of jobEntries) {
+      expect(result.jobStatus?.[entry.id]?.status).toBe('success')
+      expect(loaderFindCalls.get(entry.docId)).toEqual({
+        contextTag: entry.tag,
+        reqUserId: entry.userId,
+        tx: '',
+      })
+    }
+
+    expect(callerReq.user?.id).toBe('admin-caller')
+    expect(callerReq.context.jobTag).toBe('caller-admin')
   })
 })
