@@ -25,6 +25,7 @@ const runBeforeValidate = async ({
     context: {},
     data: Object.fromEntries(fields.map((field) => ['name' in field ? field.name : '', 'value'])),
     doc: {} as JsonObject,
+    draft: false,
     global: null,
     onFieldAccess: (fieldAccessResult) => {
       fieldAccessResults.push(fieldAccessResult)

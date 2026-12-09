@@ -102,7 +102,7 @@ export async function getFilePrefix({
       ? { and: [filenameClause, { prefix: { equals: sanitizePrefix(prefixQueryParam) } }] }
       : filenameClause
 
-  // `find({ overrideAccess: false })` runs collection read access without
+  // `findOne({ overrideAccess: false })` runs collection read access without
   // `isReadingStaticFile`, so a rule that allows anonymous file bytes and denies
   // document reads throws Forbidden. Evaluate that access the same way
   // `checkFileAccess` does, then look the prefix up under the result.
@@ -115,13 +115,11 @@ export async function getFilePrefix({
     throw new Forbidden(req.t)
   }
 
-  const files = await req.payload.find({
+  const found = (await req.payload.findOne({
     collection: collection.slug,
     depth: 0,
     draft: true,
-    limit: 1,
     overrideAccess: true,
-    pagination: false,
     req,
     select: {
       _objectKey: true,
@@ -132,11 +130,7 @@ export async function getFilePrefix({
     },
     showHiddenFields: true,
     where: constrainWhere({ accessResult, where }),
-  })
-
-  const found = files?.docs?.[0] as
-    | ({ _objectKey?: string; prefix?: string } & Partial<FileData>)
-    | undefined
+  })) as ({ _objectKey?: string; prefix?: string } & Partial<FileData>) | null
 
   // A Where that matches nothing is a denial, same as `checkFileAccess`. A boolean
   // grant with no document means the file is absent, so the caller can 404.

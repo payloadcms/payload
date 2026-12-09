@@ -139,21 +139,21 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_284A7CBE".
+ * via the `definition` "LexicalNodes_9CC91930".
  */
-export type LexicalNodes_284A7CBE =
+export type LexicalNodes_9CC91930 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_284A7CBE>
+  | SerializedParagraphNode<LexicalNodes_9CC91930>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_284A7CBE>
+  | SerializedHeadingNode<LexicalNodes_9CC91930>
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_284A7CBE>
-  | SerializedListNode<LexicalNodes_284A7CBE>
-  | SerializedListItemNode<LexicalNodes_284A7CBE>
-  | SerializedAutoLinkNode<LexicalNodes_284A7CBE, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_284A7CBE, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_9CC91930>
+  | SerializedListNode<LexicalNodes_9CC91930>
+  | SerializedListItemNode<LexicalNodes_9CC91930>
+  | SerializedAutoLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'error-fields'
       | 'validate-drafts-on'
@@ -307,7 +307,7 @@ export interface ErrorField {
           point: [number, number];
           radio: 'mint' | 'dark_gray';
           relationship: string | User;
-          richtext: LexicalRichText<LexicalNodes_284A7CBE>;
+          richtext: LexicalRichText<LexicalNodes_9CC91930>;
           select: 'mint' | 'dark_gray';
           upload: string | Upload;
           text: string;
@@ -346,7 +346,7 @@ export interface ErrorField {
         point: [number, number];
         radio: 'mint' | 'dark_gray';
         relationship: string | User;
-        richtext: LexicalRichText<LexicalNodes_284A7CBE>;
+        richtext: LexicalRichText<LexicalNodes_9CC91930>;
         select: 'mint' | 'dark_gray';
         upload: string | Upload;
         text: string;
@@ -419,15 +419,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -441,7 +435,7 @@ export interface Upload {
   id: string;
   text?: string | null;
   media?: (string | null) | Upload;
-  richText?: LexicalRichText<LexicalNodes_284A7CBE> | null;
+  richText?: LexicalRichText<LexicalNodes_9CC91930> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -510,7 +504,7 @@ export interface Block1 {
         point: [number, number];
         radio: 'mint' | 'dark_gray';
         relationship: string | User;
-        richtext: LexicalRichText<LexicalNodes_284A7CBE>;
+        richtext: LexicalRichText<LexicalNodes_9CC91930>;
         select: 'mint' | 'dark_gray';
         upload: string | Upload;
         text: string;

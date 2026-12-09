@@ -9,7 +9,7 @@ const makeReq = (docs: unknown[] = []) =>
   ({
     payload: {
       collections: {},
-      find: vi.fn().mockResolvedValue({ docs }),
+      findOne: vi.fn().mockResolvedValue(docs[0] ?? null),
     },
   }) as unknown as PayloadRequest
 
@@ -31,7 +31,7 @@ const makeCollection = ({
 
 const whereOf = (req: PayloadRequest) =>
   JSON.stringify(
-    (req.payload.find as unknown as { mock: { calls: [{ where: unknown }][] } }).mock.calls[0][0]
+    (req.payload.findOne as unknown as { mock: { calls: [{ where: unknown }][] } }).mock.calls[0][0]
       .where,
   )
 
@@ -51,7 +51,7 @@ describe('getFilePrefix', () => {
     })
 
     expect(result).toBe('invoices')
-    expect(req.payload.find).not.toHaveBeenCalled()
+    expect(req.payload.findOne).not.toHaveBeenCalled()
   })
 
   describe('original sharing the main filename', () => {
@@ -99,7 +99,7 @@ describe('getFilePrefix', () => {
     })
 
     expect(result).toBe('')
-    expect(req.payload.find).not.toHaveBeenCalled()
+    expect(req.payload.findOne).not.toHaveBeenCalled()
   })
 
   it('contains an upload reference prefix beneath the collection prefix', async () => {
@@ -114,7 +114,7 @@ describe('getFilePrefix', () => {
     })
 
     expect(result).toBe('media/invoices')
-    expect(req.payload.find).not.toHaveBeenCalled()
+    expect(req.payload.findOne).not.toHaveBeenCalled()
   })
 
   describe('verified upload reference (trusted)', () => {
@@ -129,7 +129,7 @@ describe('getFilePrefix', () => {
       })
 
       expect(result).toBe('documents/abc123')
-      expect(req.payload.find).not.toHaveBeenCalled()
+      expect(req.payload.findOne).not.toHaveBeenCalled()
     })
 
     it('returns the prefix alone when the reference has no object key', async () => {
@@ -158,7 +158,7 @@ describe('getFilePrefix', () => {
       })
 
       expect(result).toBe('doc-prefix/abc123')
-      expect(req.payload.find).not.toHaveBeenCalled()
+      expect(req.payload.findOne).not.toHaveBeenCalled()
     })
 
     it('returns the document prefix alone when it has no object key', async () => {
@@ -199,7 +199,7 @@ describe('getFilePrefix', () => {
         req,
       })
 
-      expect(req.payload.find).toHaveBeenCalledOnce()
+      expect(req.payload.findOne).toHaveBeenCalledOnce()
     })
 
     it('evaluates static-file read access and then loads hidden storage fields', async () => {
@@ -219,7 +219,7 @@ describe('getFilePrefix', () => {
           slug: 'media',
         }),
       )
-      expect(req.payload.find).toHaveBeenCalledWith(
+      expect(req.payload.findOne).toHaveBeenCalledWith(
         expect.objectContaining({ overrideAccess: true, req, showHiddenFields: true }),
       )
     })
@@ -235,7 +235,7 @@ describe('getFilePrefix', () => {
       })
 
       expect(result).toBe('invoices/abc123')
-      expect(req.payload.find).toHaveBeenCalledWith(
+      expect(req.payload.findOne).toHaveBeenCalledWith(
         expect.objectContaining({ overrideAccess: true }),
       )
     })
@@ -252,7 +252,7 @@ describe('getFilePrefix', () => {
         }),
       ).rejects.toBeInstanceOf(Forbidden)
 
-      expect(req.payload.find).not.toHaveBeenCalled()
+      expect(req.payload.findOne).not.toHaveBeenCalled()
     })
 
     it('constrains the lookup with a Where returned for a static-file read', async () => {
@@ -266,7 +266,7 @@ describe('getFilePrefix', () => {
       })
 
       expect(result).toBe('public-files')
-      expect(req.payload.find).toHaveBeenCalledWith(
+      expect(req.payload.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
           overrideAccess: true,
           where: {

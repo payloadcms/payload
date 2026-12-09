@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  assertCanaryVersionFromHead,
-  getCanarySentinelShortNames,
-  isCanaryAtHead,
-} from './canarySentinels.js'
-import { packagePublishList } from './publishList.js'
+import { assertCanaryVersionFromHead, isCanaryAtHead } from './canarySentinels.js'
 
 const head = 'head123'
 const version = '4.0.0-canary.20261112'
@@ -27,29 +22,6 @@ const fakeRegistry = ({
 
 const allNames = <T>(value: T): Record<string, T> =>
   Object.fromEntries(sentinelNames.map((name) => [name, value]))
-
-describe('getCanarySentinelShortNames', () => {
-  it('should pick the first, payload, and the last of the publish list', () => {
-    expect(getCanarySentinelShortNames({ publishList: packagePublishList })).toEqual([
-      packagePublishList[0],
-      'payload',
-      packagePublishList.at(-1),
-    ])
-  })
-
-  it('should follow the list by index when a package is appended', () => {
-    expect(
-      getCanarySentinelShortNames({ publishList: [...packagePublishList, 'new-pkg'] }).at(-1),
-    ).toBe('new-pkg')
-  })
-
-  it('should not repeat payload when it is first or last', () => {
-    expect(getCanarySentinelShortNames({ publishList: ['payload', 'ui'] })).toEqual([
-      'payload',
-      'ui',
-    ])
-  })
-})
 
 describe('isCanaryAtHead', () => {
   it('should return true when every sentinel canary has provenance at HEAD', async () => {

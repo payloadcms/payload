@@ -137,7 +137,7 @@ test.suite('@payloadcms/plugin-cloud-storage', { config: './config.ts' }, () => 
   test.describe('getFilePrefix', () => {
     const mockReq = {
       payload: {
-        find: () => ({ docs: [] }),
+        findOne: () => null,
       },
     } as any
 
@@ -249,7 +249,7 @@ test.suite('@payloadcms/plugin-cloud-storage', { config: './config.ts' }, () => 
       test('should return prefix from DB when doc has a prefix', async () => {
         const reqWithDoc = {
           payload: {
-            find: () => ({ docs: [{ prefix: 'db-prefix' }] }),
+            findOne: () => ({ prefix: 'db-prefix' }),
           },
         } as any
 

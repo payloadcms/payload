@@ -139,17 +139,17 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_073C441D".
+ * via the `definition` "LexicalNodes_6F96F929".
  */
-export type LexicalNodes_073C441D =
+export type LexicalNodes_6F96F929 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_073C441D>
+  | SerializedParagraphNode<LexicalNodes_6F96F929>
   | SerializedBlockNode<BlockWithRelationship>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedQuoteNode<LexicalNodes_073C441D>
+  | SerializedQuoteNode<LexicalNodes_6F96F929>
   | SerializedRelationshipNode<
       | 'tenants'
       | 'users'
@@ -165,11 +165,11 @@ export type LexicalNodes_073C441D =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_073C441D, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_073C441D, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_073C441D>
-  | SerializedListItemNode<LexicalNodes_073C441D>
-  | SerializedHeadingNode<LexicalNodes_073C441D>;
+  | SerializedAutoLinkNode<LexicalNodes_6F96F929, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_6F96F929, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_6F96F929>
+  | SerializedListItemNode<LexicalNodes_6F96F929>
+  | SerializedHeadingNode<LexicalNodes_6F96F929>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -208,6 +208,9 @@ export interface Config {
   collectionsJoins: {
     tenants: {
       users: 'users';
+    };
+    folders: {
+      _h_contents: 'folders' | 'food-items';
     };
   };
   collectionsSelect: {
@@ -332,15 +335,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -355,7 +352,7 @@ export interface FoodItem {
   tenant?: (string | null) | Tenant;
   name: string;
   localizedName?: string | null;
-  content?: LexicalRichText<LexicalNodes_073C441D> | null;
+  content?: LexicalRichText<LexicalNodes_6F96F929> | null;
   polymorphicRelationship?:
     | ({
         relationTo: 'relationships';
@@ -440,6 +437,20 @@ export interface Folder {
   createdAt: string;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'folders';
+          value: string | Folder;
+        }
+      | {
+          relationTo?: 'food-items';
+          value: string | FoodItem;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -879,6 +890,7 @@ export interface FoldersSelect<T extends boolean = true> {
   createdAt?: T;
   _h_slugPath?: T;
   _h_titlePath?: T;
+  _h_contents?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
