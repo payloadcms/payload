@@ -437,7 +437,7 @@ export { SuccessIcon } from '../../icons/Success/index.js'
 export { VariableColorIcon } from '../../icons/VariableColor/index.js'
 export { WarningIcon } from '../../icons/Warning/index.js'
 export { WarningTriangleIcon } from '../../icons/WarningTriangle/index.js'
-export { SitemapIcon } from '../../icons/Sitemap/index.js'
+export { DiagramIcon } from '../../icons/Diagram/index.js'
 export { TagIcon } from '../../icons/Tag/index.js'
 
 // providers
