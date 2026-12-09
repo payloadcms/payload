@@ -107,6 +107,17 @@ test.describe('Hierarchy Sidebar', () => {
     }
   })
 
+  test('should show root hierarchy items when the parent parameter is empty', async () => {
+    const divisionsURL = new AdminUrlUtil(serverURL, 'divisions')
+
+    await page.goto(`${divisionsURL.list}?parent=&view=hierarchy`)
+
+    const table = page.getByRole('table')
+
+    await expect(table.getByRole('link', { name: 'Alpha Division', exact: true })).toBeVisible()
+    await expect(table.getByRole('link', { name: 'Alpha Child 1', exact: true })).toHaveCount(0)
+  })
+
   test.describe('Document layouts', () => {
     test.afterEach(async () => {
       await page.goto(organizationsURL.hierarchy)
