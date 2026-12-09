@@ -152,8 +152,12 @@ export function checkQueueableTimeConstraints({
   // If slots came due since then (the previous job was still pending, or the scheduler was down),
   // queue only the most recent one instead of backfilling every missed slot.
   if (lastSlot && nextRun && nextRun <= now) {
-    const upcoming = cron.nextRun(now)
-    nextRun = (upcoming && cron.previousRuns(1, upcoming)[0]) || nextRun
+    // croner's previousRuns() excludes the current second, so look back from one second after now.
+    // Only use the result if it is a missed slot: around DST changes it can land after now.
+    const latest = cron.previousRuns(1, new Date(now.getTime() + 1000))[0]
+    if (latest && latest > lastSlot && latest <= now) {
+      nextRun = latest
+    }
   }
 
   if (!nextRun) {
