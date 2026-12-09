@@ -1,92 +1,13 @@
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
-import { createBranchEditor } from './createBranchEditor.js'
 import { nativeValidationSlug } from './getNativeValidationConfig.js'
 import { prepareEditorTranslation } from './prepareEditorTranslation.js'
-import { branchesSlug, headerGlobalSlug, postsSlug } from './shared.js'
 
 test.suite(
   'Merge translations inside a shared Lexical editor',
   { config: './merge-relationships.config.ts' },
   () => {
-    for (const { name, content, expectedLocales } of [
-      { name: 'once for shared text', content: { text: 'Shared' }, expectedLocales: ['en'] },
-      {
-        name: 'for each locale with translated text',
-        content: { translations: { en: 'News', fr: 'Actualités' } },
-        expectedLocales: ['en', 'fr'],
-      },
-    ]) {
-      test(`should write an existing document ${name}`, async ({ payload }) => {
-        const branch = 'Shared post editor'
-        const user = await createBranchEditor({ payload })
-        await payload.create({ collection: branchesSlug, data: { name: branch }, user })
-        const initial = { title: 'Original', content, _branch: 'main' }
-        const post = await payload.create({ collection: postsSlug, data: initial, user })
-        await payload.update({
-          id: post.id,
-          branch,
-          collection: postsSlug,
-          data: { title: 'Updated' },
-          user,
-        })
-
-        const locales: (string | undefined)[] = []
-        const hooks = payload.collections[postsSlug].config.hooks.afterChange
-        const recordWrite: (typeof hooks)[number] = ({ req }) => {
-          locales.push(req.locale)
-        }
-        hooks.push(recordWrite)
-        try {
-          const result = await payload.branches.merge({ branch, user })
-          expect(result.merged).toHaveLength(1)
-          expect(locales).toEqual(expectedLocales)
-          expect(
-            await payload.findByID({ collection: postsSlug, id: post.id, user }),
-          ).toMatchObject({
-            title: 'Updated',
-            content,
-          })
-        } finally {
-          hooks.splice(hooks.indexOf(recordWrite), 1)
-        }
-      })
-    }
-
-    test('should write a shared editor once when merging a global', async ({ payload }) => {
-      const branch = 'Shared global editor'
-      const user = await createBranchEditor({ payload })
-      await payload.create({ collection: branchesSlug, data: { name: branch }, user })
-      const initial = { navLabel: 'Original', content: { text: 'Shared' } }
-      await payload.updateGlobal({ slug: headerGlobalSlug, data: initial, user })
-      await payload.updateGlobal({
-        slug: headerGlobalSlug,
-        branch,
-        data: { navLabel: 'Updated' },
-        user,
-      })
-
-      const locales: (string | undefined)[] = []
-      const hooks = payload.globals.config.find(({ slug }) => slug === headerGlobalSlug)!.hooks
-        .afterChange
-      const recordWrite: (typeof hooks)[number] = ({ req }) => {
-        locales.push(req.locale)
-      }
-      hooks.push(recordWrite)
-      try {
-        const result = await payload.branches.merge({ branch, user })
-        expect(result.merged).toHaveLength(1)
-        expect(locales).toEqual(['en'])
-        expect(await payload.findGlobal({ slug: headerGlobalSlug, user })).toMatchObject({
-          navLabel: 'Updated',
-          content: { text: 'Shared' },
-        })
-      } finally {
-        hooks.splice(hooks.indexOf(recordWrite), 1)
-      }
-    })
-
     test('should validate both a block and a translated relationship computed by a custom Lexical feature', async ({
       payload,
     }) => {

@@ -1,4 +1,4 @@
-import type { CollectionConfig, Field, GlobalConfig } from 'payload'
+import type { CollectionConfig, Field, GlobalConfig, PayloadRequest } from 'payload'
 
 import { headerGlobalSlug, postsSlug } from '../shared.js'
 
@@ -9,7 +9,7 @@ const sharedEditor: Field = {
     CellComponent: '@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell',
     FieldComponent: '@payloadcms/richtext-lexical/rsc#RscEntryLexicalField',
     *getStoredSubFields({ req, value }) {
-      if (value?.translations && req.locale === 'fr') {
+      if (req.locale && value?.translations?.[req.locale] !== undefined) {
         yield {
           data: { text: value.translations },
           fields: [{ name: 'text', type: 'text', localized: true }],
@@ -25,9 +25,17 @@ const sharedEditor: Field = {
 export const SharedEditorPosts: CollectionConfig = {
   slug: postsSlug,
   fields: [{ name: 'title', type: 'text' }, sharedEditor],
+  hooks: { afterChange: [recordWriteLocale] },
 }
 
 export const SharedEditorHeader: GlobalConfig = {
   slug: headerGlobalSlug,
   fields: [{ name: 'navLabel', type: 'text' }, { ...sharedEditor }],
+  hooks: { afterChange: [recordWriteLocale] },
+}
+
+function recordWriteLocale({ req }: { req: PayloadRequest }) {
+  if (Array.isArray(req.context.writtenLocales)) {
+    req.context.writtenLocales.push(req.locale)
+  }
 }

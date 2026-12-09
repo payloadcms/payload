@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import {
+  nestedSlug,
   translatedBlockOwnersSlug,
   translatedDraftBlockOwnersSlug,
   translatedLinkBlockSlug,
@@ -40,4 +41,16 @@ export const TranslatedDraftBlockOwners: CollectionConfig = {
     ],
   },
   versions: { drafts: { validate: true } },
+}
+
+export const LocalizedNestedDocs: CollectionConfig = {
+  slug: nestedSlug,
+  fields: [
+    {
+      name: 'layout',
+      type: 'blocks',
+      localized: true,
+      blocks: [{ slug: 'hero', fields: [{ name: 'heading', type: 'text' }] }],
+    },
+  ],
 }

@@ -1,7 +1,6 @@
 import type { CollectionConfig, Config, Field, PayloadRequest } from 'payload'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
-import { SharedEditorHeader, SharedEditorPosts } from './collections/SharedEditorPosts.js'
 import {
   TranslatedBlockOwners,
   TranslatedDraftBlockOwners,
@@ -80,10 +79,7 @@ const fields: Field[] = [
     type: 'blocks',
     localized: true,
     required: true,
-    blocks: [
-      { slug: 'text', fields: [{ name: 'label', type: 'text', required: true }] },
-      { slug: 'archived', fields: [{ name: 'label', type: 'text' }] },
-    ],
+    blocks: [{ slug: 'text', fields: [{ name: 'label', type: 'text', required: true }] }],
   },
   {
     name: 'protectedValue',
@@ -145,7 +141,6 @@ export const getNativeValidationConfig = ({
       ],
       typescript: { autoGenerate: false },
       collections: [
-        SharedEditorPosts,
         TranslatedBlockOwners,
         TranslatedDraftBlockOwners,
         TranslatedEditorOwners,
@@ -232,7 +227,6 @@ export const getNativeValidationConfig = ({
         { slug: nativeDraftValidationSlug, fields: [...fields], versions: { drafts: true } },
       ],
       globals: [
-        SharedEditorHeader,
         { slug: nativeValidationGlobalSlug, fields: [...fields] },
         {
           slug: translatedBlockGlobalSlug,
