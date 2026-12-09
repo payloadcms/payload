@@ -4,10 +4,12 @@ import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
 import type { RequestContext } from '../../../index.js'
 import type { FieldOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
 import type { Field, TabAsField } from '../../config/types.js'
+import type { GetFieldValidator } from './index.js'
 
 import { promise } from './promise.js'
 
 type Args = {
+  allowLocalizedFallback?: boolean
   /**
    * Data of the nearest parent block. If no parent block exists, this will be the `undefined`
    */
@@ -32,6 +34,7 @@ type Args = {
    */
   fieldLabelPath: string
   fields: (Field | TabAsField)[]
+  getFieldValidator?: GetFieldValidator
   global: null | SanitizedGlobalConfig
   id?: number | string
   isValidationOperation?: boolean
@@ -45,6 +48,8 @@ type Args = {
   parentIsLocalized?: boolean
   parentPath: string
   parentSchemaPath: string
+  /** Validate a complete stored locale without preparing data for a write. */
+  readOnly?: boolean
   req: PayloadRequest
   siblingData: JsonObject
   /**
@@ -70,6 +75,7 @@ type Args = {
  */
 export const traverseFields = async ({
   id,
+  allowLocalizedFallback,
   blockData,
   blockFields,
   collection,
@@ -80,6 +86,7 @@ export const traverseFields = async ({
   errors,
   fieldLabelPath,
   fields,
+  getFieldValidator,
   global,
   isValidationOperation,
   mergeLocaleActions,
@@ -89,6 +96,7 @@ export const traverseFields = async ({
   parentIsLocalized,
   parentPath,
   parentSchemaPath,
+  readOnly,
   req,
   siblingData,
   siblingDoc,
@@ -103,6 +111,7 @@ export const traverseFields = async ({
     promises.push(
       promise({
         id,
+        allowLocalizedFallback,
         blockData,
         blockFields,
         collection,
@@ -114,6 +123,7 @@ export const traverseFields = async ({
         field,
         fieldIndex,
         fieldLabelPath,
+        getFieldValidator,
         global,
         isValidationOperation: isValidationOperation!,
         mergeLocaleActions,
@@ -123,12 +133,13 @@ export const traverseFields = async ({
         parentIsLocalized: parentIsLocalized!,
         parentPath,
         parentSchemaPath,
+        readOnly,
         req,
         siblingData,
         siblingDoc,
         siblingDocWithLocales,
         siblingFields: fields,
-        skipHooks: skipHooks!,
+        skipHooks: readOnly || skipHooks!,
         skipValidation: skipValidation!,
         submittedTopLevelFieldNames,
       }),

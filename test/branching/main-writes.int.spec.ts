@@ -1,35 +1,19 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-
-import { devUser } from '../credentials.js'
-
+import { loginBranchUser } from './loginBranchUser.js'
 import { postsSlug, uniqueSlug } from './shared.js'
 
-import { createTrustedPayload } from './trustedPayload.js'
-
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite('Branching: main-writes', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
-    token = login.token
+    user = await loginBranchUser({ payload })
   })
 
   test.describe('Writes on main', () => {
@@ -37,7 +21,7 @@ test.suite('Branching: main-writes', { config: './config.ts', resetBetweenTests:
 
     test.afterAll(async () => {
       for (const id of createdIDs) {
-        await payload.delete({ id, collection: postsSlug })
+        await payload.delete({ id, collection: postsSlug, user })
       }
       createdIDs.length = 0
     })
@@ -46,6 +30,7 @@ test.suite('Branching: main-writes', { config: './config.ts', resetBetweenTests:
       const doc = await payload.create({
         collection: postsSlug,
         data: { title: 'on main' },
+        user,
       })
       createdIDs.push(doc.id)
 
@@ -61,23 +46,24 @@ test.suite('Branching: main-writes', { config: './config.ts', resetBetweenTests:
       const first = await payload.create({
         collection: uniqueSlug,
         data: { slug: 'about' },
+        user,
       })
 
       await expect(
-        payload.create({ collection: uniqueSlug, data: { slug: 'about' } }),
+        payload.create({ collection: uniqueSlug, data: { slug: 'about' }, user }),
       ).rejects.toThrow()
 
-      await payload.delete({ id: first.id, collection: uniqueSlug })
+      await payload.delete({ id: first.id, collection: uniqueSlug, user })
     })
 
     test('should allow several documents without an optional unique value', async () => {
-      const first = await payload.create({ collection: uniqueSlug, data: {} })
-      const second = await payload.create({ collection: uniqueSlug, data: {} })
+      const first = await payload.create({ collection: uniqueSlug, data: {}, user })
+      const second = await payload.create({ collection: uniqueSlug, data: {}, user })
 
       expect(first.id).not.toBe(second.id)
 
-      await payload.delete({ id: first.id, collection: uniqueSlug })
-      await payload.delete({ id: second.id, collection: uniqueSlug })
+      await payload.delete({ id: first.id, collection: uniqueSlug, user })
+      await payload.delete({ id: second.id, collection: uniqueSlug, user })
     })
   })
 })

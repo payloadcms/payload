@@ -242,6 +242,7 @@ export const updateOperation = async <
       locale: publishAllLocales || unpublishAllLocales ? 'all' : locale!,
       payload,
       req,
+      requirePublishedAccess: !isSavingDraft,
       storageWhere: mainStorageQuery,
       where: query,
     })
@@ -253,25 +254,6 @@ export const updateOperation = async <
       (!global || Object.keys(global).length === 0)
     ) {
       throw new Forbidden(req.t)
-    }
-
-    if (
-      !isSavingDraft &&
-      hasDraftsEnabled(globalConfig) &&
-      globalExists &&
-      hasWhereAccessResult(accessResults)
-    ) {
-      // Draft access does not authorize overwriting an inaccessible main document.
-      const existingGlobal = await payload.db.findGlobal({
-        slug,
-        locale: publishAllLocales || unpublishAllLocales ? 'all' : locale!,
-        req,
-        where: mainStorageQuery ? combineQueries(accessResults, mainStorageQuery) : accessResults,
-      })
-
-      if (!existingGlobal || Object.keys(existingGlobal).length === 0) {
-        throw new Forbidden(req.t)
-      }
     }
 
     let globalJSON: JsonObject = {}

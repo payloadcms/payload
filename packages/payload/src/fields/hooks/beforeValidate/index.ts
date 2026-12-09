@@ -12,12 +12,15 @@ type Args<T extends JsonObject> = {
   doc?: T
   docForHooks?: T
   duplicate?: boolean
+  fallbackDoc?: JsonObject
   global: null | SanitizedGlobalConfig
   id?: number | string
   onFieldAccess?: (args: { accessResult: boolean; path: string }) => void
   operation: BeforeValidateOperation
   overrideAccess: boolean
   req: PayloadRequest
+  /** Skips field access already checked by the caller without changing overrideAccess for hooks. */
+  skipAccessControl?: boolean
 }
 
 /**
@@ -35,11 +38,13 @@ export const beforeValidate = async <T extends JsonObject>({
   data: incomingData,
   doc,
   docForHooks,
+  fallbackDoc,
   global,
   onFieldAccess,
   operation,
   overrideAccess,
   req,
+  skipAccessControl,
 }: Args<T>): Promise<T> => {
   await traverseFields({
     id,
@@ -60,6 +65,8 @@ export const beforeValidate = async <T extends JsonObject>({
     req,
     siblingData: incomingData,
     siblingDoc: doc!,
+    siblingDocForFallback: fallbackDoc,
+    skipAccessControl,
   })
 
   return incomingData

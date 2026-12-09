@@ -1,9 +1,10 @@
 import type { Payload, PayloadRequest } from '../types/index.js'
 import type { EffectiveOperation, EffectiveWrite, ResolvedChange } from './effectiveOperations.js'
+import type { MergeValidationSources } from './mergeValidationSources.js'
 
 import { executeAccess } from '../auth/executeAccess.js'
 import { hasWhereAccessResult } from '../auth/types.js'
-import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
+import { getAccessOperationRequest } from '../utilities/getAccessOperationRequest.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
 import { getLatestGlobalVersion } from '../versions/getLatestGlobalVersion.js'
 import {
@@ -13,15 +14,14 @@ import {
   hasConfiguredRelationshipValue,
 } from './assertBranchCreatedDocumentsUnreferenced.js'
 import { checkFieldAccess } from './checkFieldAccess.js'
-import {
-  getGlobalMergeLocales,
-  readBranchGlobalWrite,
-  resolveGlobalMergeWrites,
-} from './globalMergeWrites.js'
+import { getLocalizedMergeLocales } from './getLocalizedMergeLocales.js'
+import { readBranchGlobalWrite, resolveGlobalMergeWrites } from './globalMergeWrites.js'
+import { orderMergeDependencies } from './orderMergeDependencies.js'
 import { readLocalizedBranchWrite } from './readLocalizedBranchWrite.js'
 import { isolateBranchState } from './resolveBranch.js'
 import { stripBranchMergeData, stripBranchMergeGlobalData } from './stripBranchMergeData.js'
 import { branchChangesCollectionSlug, branchDocIDField, branchField, MAIN_BRANCH } from './types.js'
+import { createBranchMergeValidationRequest } from './validation.js'
 
 export type { EffectiveOperation }
 
@@ -66,7 +66,8 @@ type DependencyCandidate = {
 
 type MergeDependencyPreflightResult = {
   blocked: BlockedChange[]
-  dependencyChangeIDsByChangeID: Map<string, Set<string>>
+  isBlockedOnlyByCycle: boolean
+  orderedChanges: ResolvedChange['change'][]
 }
 
 type RunMergeDependencyPreflightArgs = {
@@ -110,10 +111,12 @@ export const runMergePreflight = async ({
   payload,
   pending,
   req,
+  validationSources,
 }: {
   payload: Payload
   pending: ResolvedChange[]
   req: PayloadRequest
+  validationSources?: MergeValidationSources
 }): Promise<BlockedChange[]> => {
   const blocked: BlockedChange[] = []
   const blockedChangeIDs = new Set<string>()
@@ -158,6 +161,11 @@ export const runMergePreflight = async ({
     })
 
     for (const proposed of proposedWrites) {
+      proposed.req = getAccessOperationRequest({
+        operation: accessType,
+        req: createBranchMergeValidationRequest({ req: proposed.req }),
+      })
+
       const result = accessFn
         ? await executeAccess(
             {
@@ -263,6 +271,19 @@ export const runMergePreflight = async ({
         deny()
         break
       }
+
+      if (operation !== 'delete' && operation !== 'create') {
+        validationSources?.remember({
+          key: {
+            changeID: resolved.change.id,
+            draft: item.write.draft,
+            locale: proposed.locale,
+            operation,
+          },
+          source: currentDoc,
+          where: hasWhereAccessResult(result) ? result : undefined,
+        })
+      }
     }
   }
 
@@ -290,12 +311,18 @@ const getProposedWrites = async ({
     return [{ dataShape: 'flattened', req }]
   }
 
-  const fields = payload.collections[collectionSlug]!.config.fields
-  const localeCodes = payload.config.localization
-    ? traverseForLocalizedFields(fields)
-      ? payload.config.localization.localeCodes
-      : undefined
-    : undefined
+  if (item.write.trashState === 'apply') {
+    return [{ data: { deletedAt: item.write.data.deletedAt ?? null }, dataShape: 'flattened', req }]
+  }
+
+  const collection = payload.collections[collectionSlug]!.config
+  const { fields } = collection
+  const localeCodes = getLocalizedMergeLocales({
+    data: item.write.data,
+    entity: collection,
+    operation: item.operation,
+    req,
+  })
   if (!localeCodes?.length) {
     return [
       {
@@ -352,7 +379,7 @@ const getProposedWrites = async ({
 }
 
 const withLocale = ({ locale, req }: { locale: string; req: PayloadRequest }): PayloadRequest => {
-  const isolated = isolateBranchState({ req: req })
+  const isolated = isolateBranchState({ req })
 
   isolated.locale = locale
 
@@ -369,10 +396,12 @@ export const runGlobalMergePreflight = async ({
   payload,
   pending,
   req,
+  validationSources,
 }: {
   payload: Payload
   pending: Record<string, unknown>[]
   req: PayloadRequest
+  validationSources?: MergeValidationSources
 }): Promise<BlockedChange[]> => {
   const blocked: BlockedChange[] = []
 
@@ -386,13 +415,15 @@ export const runGlobalMergePreflight = async ({
     }
 
     const writes = await resolveGlobalMergeWrites({ branch, globalSlug, payload, req })
-    const locales = getGlobalMergeLocales({ globalSlug, payload, req })
     const previousDataByLocale = new Map<string, Record<string, unknown>>()
     let hasAccess = writes.length > 0
 
     for (const write of writes) {
-      for (const locale of locales) {
-        const localeReq = withLocale({ locale, req })
+      for (const locale of write.locales) {
+        const localeReq = getAccessOperationRequest({
+          operation: 'update',
+          req: createBranchMergeValidationRequest({ req: withLocale({ locale, req }) }),
+        })
         const storedData = await readBranchGlobalWrite({
           branch,
           draft: write.draft,
@@ -418,14 +449,15 @@ export const runGlobalMergePreflight = async ({
           break
         }
 
+        const accessWhere = hasWhereAccessResult(result) ? result : undefined
         const previousData = previousDataByLocale.get(locale)
         let currentGlobal: Record<string, unknown>
 
         if (previousData) {
           currentGlobal = previousData
 
-          if (hasWhereAccessResult(result)) {
-            if (whereReferencesBranchMetadata(result)) {
+          if (accessWhere) {
+            if (whereReferencesBranchMetadata(accessWhere)) {
               hasAccess = false
               break
             }
@@ -436,7 +468,7 @@ export const runGlobalMergePreflight = async ({
               locale,
               req: localeReq,
               where: {
-                and: [result, { [branchField]: { equals: branch } }],
+                and: [accessWhere, { [branchField]: { equals: branch } }],
               },
             })
 
@@ -446,22 +478,22 @@ export const runGlobalMergePreflight = async ({
             }
           }
         } else {
-          const { global, globalExists } = await getLatestGlobalVersion({
+          const { global, globalExists, latestVersionExists } = await getLatestGlobalVersion({
             slug: globalSlug,
             config: globalConfig,
             locale,
             payload,
-            published: !write.draft,
             req: localeReq,
+            requirePublishedAccess: !write.draft,
             storageWhere: { [branchField]: { equals: MAIN_BRANCH } },
-            where: hasWhereAccessResult(result) ? result : undefined!,
+            where: accessWhere,
           })
 
           currentGlobal = (global as null | Record<string, unknown>) ?? {}
 
           if (
-            hasWhereAccessResult(result) &&
-            globalExists &&
+            accessWhere &&
+            (globalExists || latestVersionExists) &&
             Object.keys(currentGlobal).length === 0
           ) {
             hasAccess = false
@@ -481,6 +513,19 @@ export const runGlobalMergePreflight = async ({
         ) {
           hasAccess = false
           break
+        }
+
+        if (!previousData) {
+          validationSources?.remember({
+            key: {
+              changeID: change.id as number | string,
+              draft: write.draft,
+              locale,
+              operation: 'update',
+            },
+            source: currentGlobal,
+            where: accessWhere,
+          })
         }
 
         previousDataByLocale.set(locale, data)
@@ -507,31 +552,6 @@ export const runGlobalMergePreflight = async ({
 
   return blocked
 }
-
-/**
- * Blocks selected changes that would make main refer to content which only exists on a branch.
- *
- * Dependencies are resolved as a group. This also handles chains: if one selected create is
- * blocked, every selected change which depends on that create becomes blocked in turn.
- */
-export const runMergeDependencyPreflight = async ({
-  availableChangeIDs,
-  initiallyBlocked,
-  payload,
-  pending,
-  pendingGlobals,
-  req,
-}: RunMergeDependencyPreflightArgs): Promise<BlockedChange[]> =>
-  (
-    await resolveMergeDependencies({
-      availableChangeIDs,
-      initiallyBlocked,
-      payload,
-      pending,
-      pendingGlobals,
-      req,
-    })
-  ).blocked
 
 export const hasUnavailableBranchCreatedDependency = async ({
   availableChangeIDs,
@@ -595,6 +615,12 @@ export const hasUnavailableBranchCreatedDependency = async ({
   )
 }
 
+/**
+ * Blocks selected changes that would make main refer to content which only exists on a branch.
+ *
+ * Dependencies are resolved as a group. This also handles chains: if one selected create is
+ * blocked, every selected change which depends on that create becomes blocked in turn.
+ */
 export const resolveMergeDependencies = async ({
   availableChangeIDs,
   initiallyBlocked,
@@ -603,8 +629,9 @@ export const resolveMergeDependencies = async ({
   pendingGlobals,
   req,
 }: RunMergeDependencyPreflightArgs): Promise<MergeDependencyPreflightResult> => {
+  const changes = pending.map(({ change }) => change)
   if (!hasPendingRelationshipValues({ payload, pending, pendingGlobals })) {
-    return { blocked: [], dependencyChangeIDsByChangeID: new Map() }
+    return { blocked: [], isBlockedOnlyByCycle: false, orderedChanges: changes }
   }
 
   // Deliberately spans every branch. A stored relationship can name a document
@@ -613,12 +640,11 @@ export const resolveMergeDependencies = async ({
   const branchCreates = await findPendingBranchCreates({ collectionSlugs, payload, req })
 
   if (!branchCreates.length) {
-    return { blocked: [], dependencyChangeIDsByChangeID: new Map() }
+    return { blocked: [], isBlockedOnlyByCycle: false, orderedChanges: changes }
   }
 
   const blockedChangeIDs = new Set(initiallyBlocked.map(({ changeID }) => String(changeID)))
   const selectedChangeIDs = new Set([
-    ...(availableChangeIDs ?? []),
     ...pending.map(({ change }) => String(change.id)),
     ...pendingGlobals.map(({ id }) => String(id)),
   ])
@@ -701,10 +727,9 @@ export const resolveMergeDependencies = async ({
 
     const dependencyChangeIDs = new Set<string>()
     const writes = await resolveGlobalMergeWrites({ branch, globalSlug, payload, req })
-    const locales = getGlobalMergeLocales({ globalSlug, payload, req })
 
     for (const write of writes) {
-      for (const locale of locales) {
+      for (const locale of write.locales) {
         const localeReq = withLocale({ locale, req })
         const storedData = await readBranchGlobalWrite({
           branch,
@@ -747,39 +772,39 @@ export const resolveMergeDependencies = async ({
     }
   }
 
-  const dependencyBlocked: BlockedChange[] = []
-  const dependencyChangeIDsByChangeID = new Map(
+  const dependencies = new Map(
     candidates.map(({ blockedChange, dependencyChangeIDs }) => [
       String(blockedChange.changeID),
       dependencyChangeIDs,
     ]),
   )
-  let hasNewlyBlockedChange = true
+  const {
+    blockedChangeIDs: unavailableChangeIDs,
+    isBlockedOnlyByCycle,
+    orderedIDs,
+  } = orderMergeDependencies({
+    availableChangeIDs,
+    dependencies,
+    initiallyBlockedChangeIDs: blockedChangeIDs,
+    selectedChangeIDs,
+  })
 
-  while (hasNewlyBlockedChange) {
-    hasNewlyBlockedChange = false
-
-    for (const candidate of candidates) {
-      const changeID = String(candidate.blockedChange.changeID)
-
-      if (blockedChangeIDs.has(changeID)) {
-        continue
-      }
-
-      const hasUnavailableDependency = [...candidate.dependencyChangeIDs].some(
-        (dependencyChangeID) =>
-          !selectedChangeIDs.has(dependencyChangeID) || blockedChangeIDs.has(dependencyChangeID),
-      )
-
-      if (hasUnavailableDependency) {
-        blockedChangeIDs.add(changeID)
-        dependencyBlocked.push(candidate.blockedChange)
-        hasNewlyBlockedChange = true
-      }
+  const changesByID = new Map(changes.map((change) => [String(change.id), change]))
+  const orderedChanges: ResolvedChange['change'][] = []
+  for (const changeID of orderedIDs) {
+    const change = changesByID.get(changeID)
+    if (change) {
+      orderedChanges.push(change)
     }
   }
 
-  return { blocked: dependencyBlocked, dependencyChangeIDsByChangeID }
+  return {
+    blocked: candidates
+      .filter(({ blockedChange }) => unavailableChangeIDs.has(String(blockedChange.changeID)))
+      .map(({ blockedChange }) => blockedChange),
+    isBlockedOnlyByCycle,
+    orderedChanges,
+  }
 }
 
 const hasPendingRelationshipValues = ({
