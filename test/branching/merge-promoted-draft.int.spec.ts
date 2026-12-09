@@ -4,7 +4,6 @@ import { test } from '../__helpers/int/vitest.js'
 import { nativeValidationSlug } from './getNativeValidationConfig.js'
 import {
   branch,
-  collection,
   createTranslatedDraft,
   previewDraftWithPreparedBlockName,
   readPromotedDraft,
@@ -14,28 +13,6 @@ test.suite(
   'Promoting a newer translated draft',
   { config: './merge-relationships.config.ts' },
   () => {
-    test('should preserve the latest translated relationship in the promoted draft', async ({
-      payload,
-    }) => {
-      const { draftTarget, owner, user } = await createTranslatedDraft({ payload })
-
-      const result = await payload.branches.merge({ branch, user })
-
-      expect(result.merged).toHaveLength(1)
-      const merged = await payload.findByID({
-        id: owner.id,
-        branch: 'main',
-        collection,
-        depth: 0,
-        draft: true,
-        fallbackLocale: false,
-        locale: 'fr',
-        overrideAccess: true,
-      })
-      expect(merged._status).toBe('draft')
-      expect(merged.layout[0].target).toBe(draftTarget.id)
-    })
-
     test('should preview and promote a valid draft when the older translation no longer passes its filter', async ({
       payload,
     }) => {
@@ -54,9 +31,15 @@ test.suite(
       expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
     })
 
-    test('should keep an earlier branch publication out of public reads', async ({ payload }) => {
-      const { draftTarget, publicDoc, result, storedDoc } = await readPromotedDraft({ payload })
+    test('should preserve the latest draft and keep its earlier publication out of public reads', async ({
+      payload,
+    }) => {
+      const { draftTarget, publicDoc, read, result, storedDoc } = await readPromotedDraft({
+        payload,
+      })
 
+      const latestDraft = await payload.findByID({ ...read, draft: true, overrideAccess: true })
+      expect(latestDraft).toMatchObject({ _status: 'draft', layout: [{ target: draftTarget.id }] })
       expect(result.merged).toHaveLength(1)
       expect(publicDoc).toBeNull()
       expect(storedDoc).toMatchObject({ _status: 'draft', layout: [{ target: draftTarget.id }] })

@@ -71,7 +71,7 @@ export async function readPromotedDraft({ payload }: { payload: Payload }) {
   const publicDoc = await payload.findByID({ ...read, disableErrors: true, overrideAccess: false })
   const storedDoc = await payload.findByID({ ...read, overrideAccess: true })
 
-  return { draftTarget, publicDoc, result, storedDoc }
+  return { draftTarget, publicDoc, read, result, storedDoc }
 }
 
 export async function previewDraftWithPreparedBlockName({ payload }: { payload: Payload }) {
