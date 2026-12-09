@@ -1,11 +1,9 @@
-import type { SQLiteAdapter } from '@payloadcms/db-sqlite'
-
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
+import { fileURLToPath } from 'node:url'
 import { BasePayload } from 'payload'
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
-import * as baseline from './row-id-migration/migrations/sqlite/20261130_170717_v3_baseline.js'
 
 test.suite(
   'development schema push',
@@ -21,19 +19,30 @@ test.suite(
       test(`retries after a failed push with ${failure}`, async ({ config, onTestFinished }) => {
         // Start without a schema push so the first connection sees the failure under test.
         const payload = await new BasePayload().init({
-          config: { ...config, db: sqliteAdapter({ client: { url: ':memory:' }, push: false }) },
+          config: {
+            ...config,
+            db: sqliteAdapter({
+              client: { url: ':memory:' },
+              migrationDir: fileURLToPath(
+                new URL('./row-id-migration/migrations/sqlite/', import.meta.url),
+              ),
+              push: false,
+            }),
+          },
           disableOnInit: true,
         })
         onTestFinished(() => payload.destroy())
-        const adapter = payload.db as SQLiteAdapter
+        const adapter = payload.db
+        if (!adapter.connect) {
+          throw new Error('Expected the SQLite adapter to support connect')
+        }
         if (failure === 'v3 row IDs') {
           await adapter.migrate({
-            migrations: [{ ...baseline, name: 'v3_baseline' }],
             forceAcceptWarning: true,
             shouldPrompt: false,
           })
         } else {
-          await adapter.client.execute('PRAGMA query_only = ON')
+          await adapter.execute({ drizzle: adapter.drizzle, raw: 'PRAGMA query_only = ON' })
         }
 
         adapter.push = true
