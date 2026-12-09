@@ -309,4 +309,29 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
     expect(stored.deletedAt).toBeTruthy()
     expect(pending.deletedAt).toBeTruthy()
   })
+
+  test('permanently deletes assigned pages when requested', async ({ payload }) => {
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Old folder' } })
+    const page = await payload.create({
+      collection: localizedPagesSlug,
+      data: { [folderFieldName]: folder.id, title: 'About page' },
+    })
+    const childPage = await payload.create({
+      collection: localizedPagesSlug,
+      data: { parent: page.id, title: 'Details page' },
+    })
+
+    await payload.delete({
+      collection: foldersSlug,
+      id: folder.id,
+      permanentlyDeleteAssignedDocuments: true,
+    })
+
+    await expect(
+      payload.findByID({ collection: localizedPagesSlug, id: page.id, trash: true }),
+    ).rejects.toThrow()
+    await expect(
+      payload.findByID({ collection: localizedPagesSlug, id: childPage.id, trash: true }),
+    ).rejects.toThrow()
+  })
 })
