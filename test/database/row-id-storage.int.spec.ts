@@ -70,20 +70,21 @@ test.suite('row ID storage', { config: './config.ts' }, () => {
         payload,
       }) => {
         const collection = rowIDStorageSlug
-        const indexedItems = [
-          { id: '507f1f77bcf86cd799439011', parent_uuid: 'first' },
-          { id: '507f1f77bcf86cd799439012', parent_uuid: 'second' },
-        ]
+        const indexedItems = [{ parent_uuid: 'first' }, { parent_uuid: 'second' }]
         const document = await payload.create({
           collection,
           data: { indexedItems },
           overrideAccess: true,
         })
+        expect(document.indexedItems).toMatchObject(indexedItems)
+        const firstRowID = document.indexedItems?.[0]?.id
+        assert.exists(firstRowID)
+
         await expect(
           payload.db.updateOne({
             collection,
             id: document.id,
-            data: { indexedItems: { $push: { ...indexedItems[0], parent_uuid: 'duplicate' } } },
+            data: { indexedItems: { $push: { id: firstRowID, parent_uuid: 'duplicate' } } },
           }),
         ).rejects.toMatchObject({
           name: 'ValidationError',
@@ -94,7 +95,7 @@ test.suite('row ID storage', { config: './config.ts' }, () => {
           overrideAccess: true,
           where: { 'indexedItems.parent_uuid': { equals: 'second' } },
         })
-        expect(found.docs).toMatchObject([{ id: document.id, indexedItems }])
+        expect(found.docs).toMatchObject([{ id: document.id, indexedItems: document.indexedItems }])
 
         const { generateDrizzleJson } = await payload.db.requireDrizzleKit()
         const { tables } = await generateDrizzleJson(payload.db.schema)
