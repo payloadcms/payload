@@ -1,9 +1,10 @@
+import type { MongooseAdapter } from '@payloadcms/db-mongodb'
 import type { Payload } from 'payload'
 
 import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
-import { branchesSlug, uniqueSlug } from './shared.js'
+import { branchesSlug, slugDraftsSlug, uniqueSlug } from './shared.js'
 import { createTrustedPayload } from './trustedPayload.js'
 
 const branch = 'Indexed translations'
@@ -21,7 +22,10 @@ async function prepareTranslations({
 }) {
   const trusted = createTrustedPayload(payload)
   const collection = uniqueSlug
-  const main = await trusted.create({ collection, data: { localizedSlug: 'main English' } })
+  const main = await trusted.create({
+    collection,
+    data: { localizedSlug: 'main English', site: 'main English' },
+  })
   await trusted.update({
     id: main.id,
     collection,
@@ -37,7 +41,7 @@ async function prepareTranslations({
   const owner = await trusted.create({
     branch,
     collection,
-    data: { localizedSlug: 'branch English' },
+    data: { localizedSlug: 'branch English', site: 'branch English' },
   })
   await trusted.update({
     id: owner.id,
@@ -56,7 +60,7 @@ test.suite(
   () => {
     test.afterEach(() => vi.restoreAllMocks())
 
-    test('should report one error per field when two indexes conflict in a stored translation', async ({
+    test('should report one error per field when indexes overlap in a stored translation', async ({
       payload,
     }) => {
       const trusted = await prepareTranslations({
@@ -73,6 +77,62 @@ test.suite(
         ['fr', 'data.site'],
       ])
     })
+
+    test.options(
+      'should check the submitted slug using the site code from the latest translated draft',
+      { db: 'mongo' },
+      async ({ payload }) => {
+        const trusted = createTrustedPayload(payload)
+        const collection = slugDraftsSlug
+        const main = await trusted.create({
+          collection,
+          data: { title: 'Main', slug: 'main English', code: 'main', _status: 'published' },
+        })
+        await trusted.update({
+          id: main.id,
+          collection,
+          locale: 'fr',
+          data: { code: 'new', slug: 'taken', _status: 'published' },
+        })
+        await trusted.create({ collection: branchesSlug, data: { name: branch } })
+        const owner = await trusted.create({
+          branch,
+          collection,
+          data: { title: 'Branch', slug: 'branch English', code: 'branch', _status: 'published' },
+        })
+        await trusted.update({
+          id: owner.id,
+          branch,
+          collection,
+          locale: 'fr',
+          data: { code: 'old', slug: 'available', _status: 'published' },
+        })
+        await trusted.update({
+          id: owner.id,
+          branch,
+          collection,
+          draft: true,
+          locale: 'fr',
+          data: { code: 'new', _status: 'draft' },
+        })
+        const validate = payload.config.branching.validate
+        vi.spyOn(payload.config.branching, 'validate').mockImplementation((args) => {
+          const candidates = args.candidates.filter(({ draft, locale }) => draft && locale === 'fr')
+          expect(candidates).toHaveLength(1)
+          expect(candidates[0]!.data!.code).toBe('new')
+          return validate({
+            ...args,
+            candidates: candidates.map((candidate) => ({
+              ...candidate,
+              data: { slug: 'taken', _status: 'draft' },
+            })),
+          })
+        })
+        const { validationErrors } = await trusted.branches.merge({ branch, dryRun: true })
+
+        expect(validationErrors.map(({ path }) => path).sort()).toEqual(['data.code', 'data.slug'])
+      },
+    )
 
     for (const { storedSlug, submittedSlug, valid } of [
       { storedSlug: 'taken', submittedSlug: 'available', valid: true },
@@ -102,6 +162,49 @@ test.suite(
           expect(canMerge).toBe(valid)
           expect(validationErrors.map(({ path }) => path).sort()).toEqual(
             valid ? [] : ['data.localizedSlug', 'data.site'],
+          )
+        },
+      )
+    }
+
+    for (const editGroup of [false, true]) {
+      test.options(
+        editGroup
+          ? 'should check index membership after an in-place edit to a missing group'
+          : 'should preserve a missing group when a copied candidate exposes an empty group',
+        { db: 'mongo' },
+        async ({ payload }) => {
+          const trusted = await prepareTranslations({
+            payload,
+            storedSlug: 'available',
+            customSlug: 'main',
+          })
+          // Simulate a document stored before the group was added to the collection.
+          const model = (payload.db as MongooseAdapter).collections[uniqueSlug]!
+          await model.updateOne({ _branch: branch }, { $unset: { metadata: 1 } })
+          const validate = payload.config.branching.validate
+
+          vi.spyOn(payload.config.branching, 'validate').mockImplementation((args) => {
+            const candidates = args.candidates.filter(({ locale }) => locale === 'fr')
+            const group = candidates[0]!.data!.metadata as { code?: string }
+
+            expect(group).toEqual({})
+            if (editGroup) {
+              group.code = 'present'
+            }
+            return validate({
+              ...args,
+              candidates: candidates.map((candidate) => ({
+                ...candidate,
+                data: { ...candidate.data },
+              })),
+            })
+          })
+
+          const { validationErrors } = await trusted.branches.merge({ branch, dryRun: true })
+
+          expect(validationErrors.map(({ path }) => path).sort()).toEqual(
+            editGroup ? ['data.customSlug', 'data.site'] : [],
           )
         },
       )

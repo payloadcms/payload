@@ -14,5 +14,7 @@ export const TranslatedBlockOwners: CollectionConfig = {
 export const TranslatedDraftBlockOwners: CollectionConfig = {
   ...TranslatedBlockOwners,
   slug: translatedDraftBlockOwnersSlug,
+  access: { read: () => ({ _status: { equals: 'published' } }) },
+  dbName: 'draft_block_owners',
   versions: { drafts: { validate: true } },
 }

@@ -160,7 +160,7 @@ test.suite(
       mergeLocaleValidationEvents.length = 0
     })
 
-    test.fails('should preserve the draft locale of a branch-created collection with a replacement precheck', async ({
+    test('should preserve the draft locale of a branch-created collection with a replacement precheck', async ({
       payload,
     }) => {
       const { id, trusted } = await prepareMixedLocales({
@@ -336,15 +336,7 @@ test.suite(
                   })
 
             expect(merged._status).toBe(locale === 'de' ? 'draft' : 'published')
-            const hasKnownDraftValueLoss =
-              locale === 'de' && !hasMain && entityType === 'collection'
-            const expectedValue = hasKnownDraftValueLoss
-              ? undefined
-              : locale === 'de'
-                ? 'invalid-at-merge'
-                : `valid-${locale}`
-
-            expect(merged.mergeCheck).toBe(expectedValue)
+            expect(merged.mergeCheck).toBe(locale === 'de' ? 'invalid-at-merge' : `valid-${locale}`)
             expect(merged.title ?? null).toBe(locale === 'de' ? null : `Branch ${locale}`)
           }
         })

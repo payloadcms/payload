@@ -1,8 +1,29 @@
 import type { CollectionConfig } from 'payload'
 
-import { BlocksFeature, lexicalEditor, LinkFeature } from '@payloadcms/richtext-lexical'
+import {
+  BlocksFeature,
+  createNode,
+  createServerFeature,
+  lexicalEditor,
+  LinkFeature,
+} from '@payloadcms/richtext-lexical'
+import { ParagraphNode } from '@payloadcms/richtext-lexical/lexical'
 
 import { translatedEditorOwnersSlug, translatedLinkBlockSlug } from '../shared.js'
+
+const ParagraphTargetFeature = createServerFeature({
+  key: 'paragraphTarget',
+  feature: ({ config }) => ({
+    nodes: [
+      createNode({
+        node: ParagraphNode,
+        getSubFields: () =>
+          config.blocks!.find(({ slug }) => slug === translatedLinkBlockSlug)!.fields,
+        getSubFieldsData: ({ node }) => ({ target: (node as { references?: unknown }).references }),
+      }),
+    ],
+  }),
+})
 
 export const TranslatedEditorOwners: CollectionConfig = {
   slug: translatedEditorOwnersSlug,
@@ -18,6 +39,28 @@ export const TranslatedEditorOwners: CollectionConfig = {
       name: 'sharedContent',
       type: 'richText',
       editor: lexicalEditor({ features: [LinkFeature()] }),
+    },
+    {
+      name: 'customContent',
+      type: 'richText',
+      editor: () => ({
+        CellComponent: '@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell',
+        FieldComponent: '@payloadcms/richtext-lexical/rsc#RscEntryLexicalField',
+        *getStoredSubFields({ req, value }) {
+          if (value?.references) {
+            yield {
+              data: { target: { ...value.references } },
+              fields: req.payload.blocks[translatedLinkBlockSlug]!.fields,
+            }
+          }
+        },
+        validate: () => true,
+      }),
+    },
+    {
+      name: 'featureContent',
+      type: 'richText',
+      editor: lexicalEditor({ features: [ParagraphTargetFeature()] }),
     },
   ],
 }
