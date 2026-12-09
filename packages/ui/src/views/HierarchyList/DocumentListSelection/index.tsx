@@ -103,6 +103,7 @@ function DeleteSelectedDocuments({
                   collections={selectedHierarchyCollections}
                   isOpen={isOpen}
                   permanentlyDelete={false}
+                  permanentlyDeleteAssignedDocuments={deletePermanently || viewType === 'trash'}
                   permanentlyDeleteCollections={collectionsToDelete.map(({ slug }) => slug)}
                   selections={selections}
                   viewType={viewType === 'trash' ? 'trash' : undefined}
