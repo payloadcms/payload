@@ -799,6 +799,199 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
       await payload.delete({ collection: 'text-fields', id: miss.id, overrideAccess: true })
     })
 
+    test('should query hasMany fields with all operator', async ({ payload }) => {
+      // Each hasMany field type stores its values as rows in its own table.
+      const cases = [
+        {
+          all: ['all-a', 'all-b'],
+          collection: 'text-fields',
+          field: 'hasMany',
+          hit: { hasMany: ['all-a', 'all-b', 'all-c'], text: 'required' },
+          miss: { hasMany: ['all-a', 'all-c'], text: 'required' },
+        },
+        {
+          // A comma-delimited string, as a query string sends it
+          all: 'all-a,all-b',
+          collection: 'text-fields',
+          field: 'hasMany',
+          hit: { hasMany: ['all-a', 'all-b'], text: 'required' },
+          miss: { hasMany: ['all-a'], text: 'required' },
+        },
+        {
+          all: [5, 10],
+          collection: 'number-fields',
+          field: 'hasMany',
+          hit: { hasMany: [5, 10, 15] },
+          miss: { hasMany: [5, 15] },
+        },
+        {
+          all: ['one', 'two'],
+          collection: 'select-fields',
+          field: 'selectHasMany',
+          hit: { selectHasMany: ['one', 'two', 'three'] },
+          miss: { selectHasMany: ['one', 'three'] },
+        },
+      ] satisfies {
+        all: unknown
+        collection: 'number-fields' | 'select-fields' | 'text-fields'
+        field: string
+        hit: Record<string, unknown>
+        miss: Record<string, unknown>
+      }[]
+
+      for (const { all, collection, field, hit, miss } of cases) {
+        const [hitDoc, missDoc] = await Promise.all(
+          [hit, miss].map((data) => payload.create({ collection, data, overrideAccess: true })),
+        )
+
+        const { docs } = await payload.find({
+          collection,
+          overrideAccess: true,
+          pagination: false,
+          where: { [field]: { all } },
+        })
+
+        expect(docs.map(({ id }) => id)).toContain(hitDoc.id)
+        expect(docs.map(({ id }) => id)).not.toContain(missDoc.id)
+
+        await payload.delete({ collection, id: hitDoc.id, overrideAccess: true })
+        await payload.delete({ collection, id: missDoc.id, overrideAccess: true })
+      }
+    })
+
+    test('should query with all operator on a field storing a single value', async ({
+      payload,
+    }) => {
+      const doc = await payload.create({
+        collection: 'text-fields',
+        data: { text: 'single value' },
+        overrideAccess: true,
+      })
+
+      const findIDs = async (all: string[]) => {
+        const { docs } = await payload.find({
+          collection: 'text-fields',
+          overrideAccess: true,
+          where: { text: { all } },
+        })
+
+        return docs.map(({ id }) => id)
+      }
+
+      expect(await findIDs(['single value'])).toContain(doc.id)
+      expect(await findIDs(['single value', 'another value'])).not.toContain(doc.id)
+      // MongoDB's `$all` matches no documents when given an empty list.
+      expect(await findIDs([])).toHaveLength(0)
+
+      await payload.delete({ collection: 'text-fields', id: doc.id, overrideAccess: true })
+    })
+
+    test('should query hasMany text inside array rows with all operator', async ({ payload }) => {
+      const acrossRows = await payload.create({
+        collection: 'text-fields',
+        data: {
+          array: [{ texts: ['all-row-one'] }, { texts: ['all-row-two'] }],
+          text: 'required',
+        },
+        overrideAccess: true,
+      })
+
+      const miss = await payload.create({
+        collection: 'text-fields',
+        data: {
+          array: [{ texts: ['all-row-one'] }],
+          text: 'required',
+        },
+        overrideAccess: true,
+      })
+
+      const { docs } = await payload.find({
+        collection: 'text-fields',
+        overrideAccess: true,
+        where: {
+          'array.texts': {
+            all: ['all-row-one', 'all-row-two'],
+          },
+        },
+      })
+
+      expect(docs.map(({ id }) => id)).toEqual([acrossRows.id])
+
+      await payload.delete({ collection: 'text-fields', id: acrossRows.id, overrideAccess: true })
+      await payload.delete({ collection: 'text-fields', id: miss.id, overrideAccess: true })
+    })
+
+    // MongoDB rejects a value it cannot cast instead.
+    test.options(
+      'should match no documents with an all value the field cannot hold',
+      { db: 'drizzle' },
+      async ({ payload }) => {
+        // `equals` would compare 'not-a-number' as `NULL`, which matches this document.
+        const doc = await payload.create({
+          collection: 'number-fields',
+          data: {},
+          overrideAccess: true,
+        })
+
+        const { totalDocs } = await payload.find({
+          collection: 'number-fields',
+          overrideAccess: true,
+          where: {
+            number: {
+              all: ['not-a-number'],
+            },
+          },
+        })
+
+        // A number is not a UUID, which Postgres would reject for a UUID ID column.
+        const numberID = await payload.find({
+          collection: 'number-fields',
+          overrideAccess: true,
+          where: {
+            id: {
+              all: [2147483647],
+            },
+          },
+        })
+
+        expect(totalDocs).toBe(0)
+        expect(numberID.totalDocs).toBe(0)
+
+        await payload.delete({ collection: 'number-fields', id: doc.id, overrideAccess: true })
+      },
+    )
+
+    test('should reject an all value that is not a list', async ({ payload }) => {
+      await expect(
+        payload.find({
+          collection: 'text-fields',
+          overrideAccess: true,
+          where: {
+            hasMany: {
+              all: { value: 'apple' },
+            },
+          },
+        }),
+        // Every adapter names the path in its error. An adapter without `all` support throws a
+        // `TypeError` that doesn't.
+      ).rejects.toThrow(/hasMany/)
+    })
+
+    // MongoDB's `$all` accepts `null`, so only the SQL adapters reject it.
+    test.options('should reject null in an all list', { db: 'drizzle' }, async ({ payload }) => {
+      await expect(
+        payload.find({
+          collection: 'text-fields',
+          overrideAccess: true,
+          where: {
+            hasMany: {
+              all: ['apple', null],
+            },
+          },
+        }),
+      ).rejects.toThrow(/hasMany\.all/)
+    })
+
     test('should query like on value', async ({ payload }) => {
       const miss = await payload.create({
         collection: 'text-fields',
@@ -852,6 +1045,9 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
       const { docs } = await payload.find({
         collection: 'text-fields',
+        // `not_like` matches almost every document this suite leaves behind, so `hit` can be
+        // past the first page.
+        pagination: false,
         where: {
           text: {
             not_like: 'cat-unique-test',
@@ -1460,6 +1656,43 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
 
     test('creates with hasMany localized', () => {
       expect(doc.selectHasManyLocalized.en).toEqual(['one', 'two'])
+    })
+
+    test('should combine the all operator with another condition on the same field', async ({
+      payload,
+    }) => {
+      const values: ('one' | 'three' | 'two')[][] = [
+        ['one', 'two', 'three'],
+        ['one', 'two'],
+        ['one', 'three'],
+      ]
+      const [hit, missingThird, missingSecond] = await Promise.all(
+        values.map((selectHasMany) =>
+          payload.create({
+            collection: 'select-fields',
+            data: { selectHasMany },
+            overrideAccess: true,
+          }),
+        ),
+      )
+
+      const { docs } = await payload.find({
+        collection: 'select-fields',
+        overrideAccess: true,
+        pagination: false,
+        where: {
+          and: [{ selectHasMany: { all: ['one', 'two'] } }, { selectHasMany: { equals: 'three' } }],
+        },
+      })
+      const ids = docs.map(({ id }) => id)
+
+      expect(ids).toContain(hit.id)
+      expect(ids).not.toContain(missingThird.id)
+      expect(ids).not.toContain(missingSecond.id)
+
+      for (const { id } of [hit, missingThird, missingSecond]) {
+        await payload.delete({ collection: 'select-fields', id, overrideAccess: true })
+      }
     })
 
     test('retains hasMany updates', async ({ payload }) => {
@@ -2784,6 +3017,33 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
       expect(doc.localized).toMatchObject(arrayDefaultValue)
     })
 
+    test('should keep nested array rows under their parent row when an earlier row has none', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection,
+        data: {
+          items: [{ text: 'first' }, { subArray: [{ text: 'P' }, { text: 'U' }], text: 'second' }],
+        },
+        overrideAccess: true,
+      })
+
+      const result = await payload.findByID({
+        id: created.id,
+        collection,
+        overrideAccess: true,
+      })
+
+      expect(created.items[1].subArray.map(({ text }) => text)).toStrictEqual(['P', 'U'])
+      expect(result.items[1].subArray.map(({ text }) => text)).toStrictEqual(['P', 'U'])
+
+      await payload.delete({
+        id: created.id,
+        collection,
+        overrideAccess: true,
+      })
+    })
+
     test('should create and update localized subfields with versions', async ({ payload }) => {
       const doc = await payload.create({
         collection,
@@ -4050,7 +4310,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
     // lexical's `{root: {children: [...]}}` shape
     test.options(
       'should query based on richtext data within a block',
-      { db: (adapter) => adapter.startsWith('sqlite') === false },
+      { db: (adapter) => !adapter.startsWith('sqlite') && adapter !== 'd1' },
       async ({ payload }) => {
         const blockFieldsSuccess = await payload.find({
           collection: 'block-fields',
@@ -4081,7 +4341,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
     // TODO: re-enable on sqlite — see note above.
     test.options(
       'should query based on richtext data within a localized block, specifying locale',
-      { db: (adapter) => adapter.startsWith('sqlite') === false },
+      { db: (adapter) => !adapter.startsWith('sqlite') && adapter !== 'd1' },
       async ({ payload }) => {
         const blockFieldsSuccess = await payload.find({
           collection: 'block-fields',
@@ -4112,7 +4372,7 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
     // TODO: re-enable on sqlite — see note above.
     test.options(
       'should query based on richtext data within a localized block, without specifying locale',
-      { db: (adapter) => adapter.startsWith('sqlite') === false },
+      { db: (adapter) => !adapter.startsWith('sqlite') && adapter !== 'd1' },
       async ({ payload }) => {
         const blockFieldsSuccess = await payload.find({
           collection: 'block-fields',
@@ -4852,6 +5112,43 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
         expect(docValues).toContain(1)
         expect(docIDs).toContain(stringValue.id)
         expect(docValues).not.toContain(2)
+      })
+
+      test('should query top-level values - in and not_in', async ({ payload }) => {
+        const isTrue = await payload.create({
+          collection: 'json-fields',
+          data: { customJSON: true },
+          overrideAccess: true,
+        })
+        const isFalse = await payload.create({
+          collection: 'json-fields',
+          data: { customJSON: false },
+          overrideAccess: true,
+        })
+        const isNumber = await payload.create({
+          collection: 'json-fields',
+          data: { customJSON: 7 },
+          overrideAccess: true,
+        })
+
+        const inResult = await payload.find({
+          collection: 'json-fields',
+          overrideAccess: true,
+          where: { customJSON: { in: [true, 7] } },
+        })
+
+        expect(inResult.docs.map(({ id }) => id).sort()).toEqual([isTrue.id, isNumber.id].sort())
+
+        const notInResult = await payload.find({
+          collection: 'json-fields',
+          overrideAccess: true,
+          where: { customJSON: { not_in: [true, 7] } },
+        })
+        const notInIDs = notInResult.docs.map(({ id }) => id)
+
+        expect(notInIDs).toContain(isFalse.id)
+        expect(notInIDs).not.toContain(isTrue.id)
+        expect(notInIDs).not.toContain(isNumber.id)
       })
 
       test('should query nested numbers with multiple clauses - equals_and_in', async ({

@@ -101,11 +101,13 @@ export {
   useBulkUploadModalSlug,
 } from '../../elements/BulkUpload/index.js'
 export { DrawerContentContainer } from '../../elements/DrawerContentContainer/index.js'
-export type { BulkUploadProps } from '../../elements/BulkUpload/index.js'
+export type { BulkUploadProgress, BulkUploadProps } from '../../elements/BulkUpload/index.js'
 export { APIKeyInput } from '../../elements/APIKeyInput/index.js'
 export type { APIKeyInputProps } from '../../elements/APIKeyInput/index.js'
 export { Banner } from '../../elements/Banner/index.js'
 export { Button } from '../../elements/Button/index.js'
+export { MoreButton } from '../../elements/MoreButton/index.js'
+export type { MoreButtonProps } from '../../elements/MoreButton/index.js'
 export { TabButton, Tabs, TabsList } from '../../elements/Tabs/index.js'
 export type { TabsProps, TabsTab } from '../../elements/Tabs/index.js'
 export { AnimateHeight } from '../../elements/AnimateHeight/index.js'
@@ -152,6 +154,8 @@ export { useDrawerSlug } from '../../elements/Drawer/useDrawerSlug.js'
 export { EditMany } from '../../elements/EditMany/index.js'
 export { ErrorPill } from '../../elements/ErrorPill/index.js'
 export { Modal, useModal } from '../../elements/Modal/index.js'
+export { ModalContainer, ModalProvider } from '../../providers/Modal/index.js'
+export type { ModalProviderProps } from '../../providers/Modal/index.js'
 export { FullscreenModal } from '../../elements/FullscreenModal/index.js'
 export { GenerateConfirmation } from '../../elements/GenerateConfirmation/index.js'
 export { Gutter } from '../../elements/Gutter/index.js'
@@ -414,7 +418,6 @@ export { ArrowIcon } from '../../icons/Arrow/index.js'
 export { CirclePlusIcon } from '../../icons/CirclePlus/index.js'
 export { CircledXIcon } from '../../icons/CircledX/index.js'
 export { ClipboardIcon } from '../../icons/Clipboard/index.js'
-export { Dots } from '../../icons/Dots/index.js'
 export { DuplicateIcon } from '../../icons/Duplicate/index.js'
 export { EyeIcon } from '../../icons/Eye/index.js'
 export { KeyIcon } from '../../icons/Key/index.js'
@@ -425,7 +428,6 @@ export { RefreshIcon } from '../../icons/Refresh/index.js'
 export { ReplaceIcon } from '../../icons/Replace/index.js'
 export { SortDownIcon, SortUpIcon } from '../../icons/Sort/index.js'
 export { SpinnerIcon } from '../../icons/Spinner/index.js'
-export { ThreeDotsIcon } from '../../icons/ThreeDots/index.js'
 export { TrashIcon } from '../../icons/Trash/index.js'
 export { ErrorIcon } from '../../icons/Error/index.js'
 export { InfoIcon } from '../../icons/Info/index.js'
@@ -435,6 +437,7 @@ export { SuccessIcon } from '../../icons/Success/index.js'
 export { VariableColorIcon } from '../../icons/VariableColor/index.js'
 export { WarningIcon } from '../../icons/Warning/index.js'
 export { WarningTriangleIcon } from '../../icons/WarningTriangle/index.js'
+export { DiagramIcon } from '../../icons/Diagram/index.js'
 export { TagIcon } from '../../icons/Tag/index.js'
 
 // providers
@@ -470,7 +473,11 @@ export {
 export { DocumentInfoProvider, useDocumentInfo } from '../../providers/DocumentInfo/index.js'
 export { useDocumentTitle } from '../../providers/DocumentTitle/index.js'
 export type { DocumentTitleContext } from '../../providers/DocumentTitle/index.js'
-export type { DocumentInfoContext, DocumentInfoProps } from '../../providers/DocumentInfo/index.js'
+export type {
+  DocumentInfoContext,
+  DocumentInfoProps,
+  SaveUploadProgress,
+} from '../../providers/DocumentInfo/index.js'
 export { useUploadControls } from '../../providers/UploadControls/index.js'
 export { EditDepthProvider, useEditDepth } from '../../providers/EditDepth/index.js'
 export {
@@ -518,14 +525,20 @@ export { UploadHandlersProvider, useUploadHandlers } from '../../providers/Uploa
 export type { UploadHandlersContext } from '../../providers/UploadHandlers/index.js'
 export {
   defaultTheme,
+  getHighContrastModeFromSystem,
+  getThemeFromSystem,
+  type RootThemeContext,
   type Theme,
   type ThemeContext,
   ThemeProvider,
+  useRootTheme,
   useTheme,
 } from '../../providers/Theme/index.js'
 export { EmbedProvider, useEmbed } from '../../providers/Embed/index.js'
 export type { EmbedContext } from '../../providers/Embed/index.js'
 export { TranslationProvider, useTranslation } from '../../providers/Translation/index.js'
+export type { TranslationProviderProps } from '../../providers/Translation/index.js'
+export { AdminTranslationProvider } from '../../providers/AdminTranslation/index.js'
 export { useWindowInfo, WindowInfoProvider } from '../../providers/WindowInfo/index.js'
 export { useControllableState } from '../../hooks/useControllableState.js'
 
@@ -544,6 +557,8 @@ export { HierarchyListView } from '../../views/HierarchyList/index.js'
 export { AccountClient } from '../../views/Account/index.client.js'
 export { ResetPreferences as AccountResetPreferences } from '../../views/Account/ResetPreferences/index.js'
 export { LanguageSelector as AccountLanguageSelector } from '../../views/Account/Settings/LanguageSelector.js'
+export { ToggleHelpTooltips as AccountToggleHelpTooltips } from '../../views/Account/ToggleHelpTooltips/index.js'
+export { AccessibilityProvider, useAccessibility } from '../../providers/Accessibility/index.js'
 export { ToggleHighContrast as AccountToggleHighContrast } from '../../views/Account/ToggleHighContrast/index.js'
 export { ToggleTheme as AccountToggleTheme } from '../../views/Account/ToggleTheme/index.js'
 export { APIViewClient } from '../../views/API/index.client.js'
@@ -556,6 +571,7 @@ export { NotFoundClient } from '../../views/NotFound/index.client.js'
 export { ResetPasswordForm } from '../../views/ResetPassword/ResetPasswordForm/index.js'
 export { ToastAndRedirect, VerifyClient } from '../../views/Verify/index.client.js'
 export { DefaultVersionView } from '../../views/Version/Default/index.js'
+export { VersionFileComparison } from '../../views/Version/FileComparison/index.js'
 export { VersionsViewClient } from '../../views/Versions/index.client.js'
 export { VersionPillLabel } from '../../views/Versions/VersionPillLabel/VersionPillLabel.js'
 export { RenderVersionFieldsToDiff } from '../../views/Version/RenderFieldsToDiff/RenderVersionFieldsToDiff.js'
@@ -583,6 +599,8 @@ export { parseSearchParams } from '../../utilities/parseSearchParams.js'
 export { FieldDiffLabel } from '../../elements/FieldDiffLabel/index.js'
 export { FieldDiffContainer } from '../../elements/FieldDiffContainer/index.js'
 export { formatTimeToNow } from '../../utilities/formatDocTitle/formatDateTitle.js'
+export { uploadRequest } from '../../utilities/uploadRequest.js'
+export type { UploadRequestArgs } from '../../utilities/uploadRequest.js'
 export type {
   RenderFieldServerFnArgs,
   RenderFieldServerFnReturnType,

@@ -291,6 +291,7 @@ export const nlTranslations: DefaultTranslationsObject = {
       'U staat op het punt om {{count}} {{label}} naar de prullenbak te verplaatsen',
     accepts: 'Accepteert',
     access: 'Toegang',
+    accessibilitySettings: 'Toegankelijkheidsinstellingen',
     addBelow: 'Onderaan toevoegen',
     addFilter: 'Filter toevoegen',
     adminTheme: 'Adminthema',
@@ -531,6 +532,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     selectValue: 'Selecteer een waarde',
     settings: 'Instellingen',
     showAllLabel: 'Toon alle {{label}}',
+    showHelpTooltips: 'Gebruikstips tonen',
     shownInTable: 'Weergegeven in tabel',
     showSidebar: 'Zijbalk weergeven',
     skipToContent: 'Ga naar inhoud',
@@ -591,6 +593,7 @@ export const nlTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Maplocatie',
     goTo: 'Ga naar "{{name}}"',
+    invalidParent: 'Kies een ander bovenliggend document. Deze keuze zou een lus veroorzaken.',
     itemsMovedTo: '{{title}} verplaatst naar {{destination}}',
     itemsMovedToRoot: '{{title}} verplaatst naar root',
     moveTo: 'Verplaatsen naar...',
@@ -650,6 +653,11 @@ export const nlTranslations: DefaultTranslationsObject = {
     addFile: 'Bestand toevoegen',
     addFiles: 'Bestanden toevoegen',
     bulkUpload: 'Bulk Upload',
+    bulkUploadFailed: 'Uploaden van {{count}} {{label}} mislukt.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} van {{total}} {{label}} geüpload. Corrigeer de rest en sla opnieuw op.',
+    bulkUploadPosition: '{{current}} van {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} geüpload.',
     cancelUpload: 'Upload annuleren',
     copyLinkToFile: 'Kopieer link naar bestand',
     copyURL: 'Kopieer URL',
@@ -657,6 +665,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     cropBottom: 'Onderste bijsnijdgreep',
     cropBottomLeft: 'Linkeronderste bijsnijdgreep',
     cropBottomRight: 'Rechteronderste bijsnijdgreep',
+    cropLargerThanImage:
+      'Het bijsnijdgebied is groter dan de afbeelding. Het bijsnijdgebied is {{cropWidth}} × {{cropHeight}} pixels en de afbeelding is {{imageWidth}} × {{imageHeight}} pixels.',
     cropLeft: 'Linker bijsnijdgreep',
     cropRight: 'Rechter bijsnijdgreep',
     cropToolDescription:
@@ -668,6 +678,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Sleep een bestand',
     dragAndDropHere: 'of sleep een bestand naar hier',
     editImage: 'Afbeelding bewerken',
+    file: 'Bestand',
     fileName: 'Bestandsnaam',
     fileSize: 'Bestandsgrootte',
     filesToUpload: 'Bestanden om te uploaden',
@@ -685,6 +696,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Plakken vanuit klembord',
     pasteURL: 'URL plakken',
     previewSizes: 'Voorbeeldgroottes',
+    processingAndSavingFile: '{{filename}} verwerken en opslaan…',
     renameFile: 'Bestand hernoemen',
     replaceFile: 'Bestand vervangen',
     resumingFile: '{{filename}} hervatten',
@@ -696,6 +708,16 @@ export const nlTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Stel het brandpunt in',
     sizes: 'Groottes',
     sizesFor: 'Maten voor {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Geen enkele geconfigureerde transformer past deze sleutel toe bij het uploaden. {{owners}} maakt de {{mimeType}}-varianten van "{{collection}}" op aanvraag, en het originele bestand wordt niet opgeslagen.',
+    transformKeyNeedsStoredOriginal_other:
+      'Geen enkele geconfigureerde transformer past deze sleutel toe bij het uploaden. {{owners}} maken de {{mimeType}}-varianten van "{{collection}}" op aanvraag, en het originele bestand wordt niet opgeslagen.',
+    transformKeyNotAppliedAtRequest_one:
+      'Geen enkele geconfigureerde transformer past deze sleutel toe bij het uploaden. {{owners}} maakt de {{mimeType}}-varianten van "{{collection}}" op aanvraag, maar past deze sleutel niet toe op het moment van de aanvraag.',
+    transformKeyNotAppliedAtRequest_other:
+      'Geen enkele geconfigureerde transformer past deze sleutel toe bij het uploaden. {{owners}} maken de {{mimeType}}-varianten van "{{collection}}" op aanvraag, maar passen deze sleutel niet toe op het moment van de aanvraag.',
+    transformKeySkippedByCompleteStage:
+      'De transformer "{{completedTransformer}}" gaf complete terug, dus de transformer "{{skippedTransformer}}", die deze sleutel toepast, is niet uitgevoerd.',
     uploadFileMismatch: 'Het geselecteerde bestand komt niet overeen met de onderbroken upload.',
     uploadingFile: '{{filename}} uploaden',
     uploadingFileProgress: '{{filename}} uploaden: {{percent}}%',
@@ -779,6 +801,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     draft: 'Concept',
     draftHasPublishedVersion: 'Concept (heeft gepubliceerde versie)',
     draftSavedSuccessfully: 'Concept succesvol bewaard.',
+    duplicateScheduledEvent:
+      'Deze gebeurtenis is al gepland voor dit tijdstip. Kies een ander tijdstip of verwijder de bestaande gebeurtenis.',
     lastSavedAgo: 'Opgeslagen {{distance}} geleden',
     modifiedOnly: 'Alleen gewijzigd',
     moreVersions: 'Meer versies...',
@@ -805,6 +829,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Terugdraaien naar gepubliceerde versie',
     revertUnsuccessful: 'Herstel mislukt. Geen eerder gepubliceerde versie gevonden.',
     saveDraft: 'Bewaar concept',
+    scheduleAs: 'Plannen als',
     scheduledSuccessfully: 'Succesvol gepland.',
     schedulePublish: 'Publicatie plannen',
     selectLocales: 'Selecteer talen om weer te geven',

@@ -90,6 +90,8 @@ The following arguments are provided to the `beforeOperation` hook:
 
 ### beforeValidate
 
+Collection `beforeValidate`, `beforeChange`, and `afterChange` hooks receive `draft`, which indicates whether the operation saves a draft version. It is `undefined` during on-demand validation, which does not save. For updates, `draft: false` with `_status: 'draft'` writes the main document and passes `false` to these hooks. A draft create still inserts an initial main document.
+
 Runs during the `create`, `update`, and `validate` operations. This hook allows you to add or format data before the incoming data is validated server-side.
 
 On-demand validation runs this hook with `operation: 'validate'` without saving the candidate. Use the `operation` argument to skip external calls and other side effects that should only run when data is saved.

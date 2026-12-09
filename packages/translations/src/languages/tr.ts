@@ -289,6 +289,7 @@ export const trTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: '{{count}} {{label}} öğesini çöp kutusuna taşımak üzeresiniz',
     accepts: 'Kabul edilenler',
     access: 'Erişim',
+    accessibilitySettings: 'Erişilebilirlik ayarları',
     addBelow: 'Altına Ekle',
     addFilter: 'Filtre Ekle',
     adminTheme: 'Admin Teması',
@@ -528,6 +529,7 @@ export const trTranslations: DefaultTranslationsObject = {
     selectValue: 'Bir değer seç',
     settings: 'Ayarlar',
     showAllLabel: 'Tüm {{label}} göster',
+    showHelpTooltips: 'Kullanım ipuçlarını göster',
     shownInTable: 'Tabloda gösteriliyor',
     showSidebar: 'Kenar çubuğunu göster',
     skipToContent: 'İçeriğe geç',
@@ -590,6 +592,7 @@ export const trTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Klasör konumu',
     goTo: '"{{name}}" öğesine git',
+    invalidParent: 'Başka bir üst belge seçin. Bu seçim bir döngü oluşturur.',
     itemsMovedTo: '{{title}}, {{destination}} konumuna taşındı',
     itemsMovedToRoot: '{{title}} kök dizine taşındı',
     moveTo: 'Taşı...',
@@ -649,6 +652,11 @@ export const trTranslations: DefaultTranslationsObject = {
     addFile: 'Dosya ekle',
     addFiles: 'Dosya ekle',
     bulkUpload: 'Toplu Yükleme',
+    bulkUploadFailed: '{{count}} {{label}} yüklenemedi.',
+    bulkUploadPartiallySucceeded:
+      '{{total}} {{label}} içinden {{count}} tanesi yüklendi. Kalanları düzeltip yeniden kaydedin.',
+    bulkUploadPosition: '{{current}} / {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} yüklendi.',
     cancelUpload: 'Yüklemeyi iptal et',
     copyLinkToFile: 'Dosyanın bağlantısını kopyala',
     copyURL: 'URL’yi Kopyala',
@@ -656,6 +664,8 @@ export const trTranslations: DefaultTranslationsObject = {
     cropBottom: 'Alt kırpma tutamacı',
     cropBottomLeft: 'Sol alt kırpma tutamacı',
     cropBottomRight: 'Sağ alt kırpma tutamacı',
+    cropLargerThanImage:
+      'Kırpma alanı görselden büyüktür. Kırpma alanı {{cropWidth}} × {{cropHeight}} pikseldir, görsel ise {{imageWidth}} × {{imageHeight}} pikseldir.',
     cropLeft: 'Sol kırpma tutamacı',
     cropRight: 'Sağ kırpma tutamacı',
     cropToolDescription:
@@ -667,6 +677,7 @@ export const trTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'bir dosya sürükleyip bırakabilirsiniz',
     dragAndDropHere: 'veya buraya bir dosya sürükleyip bırakabilirsiniz',
     editImage: 'Görüntüyü Düzenle',
+    file: 'Dosya',
     fileName: 'Dosya Adı',
     fileSize: 'Dosya Boyutu',
     filesToUpload: 'Yüklenecek Dosyalar',
@@ -684,6 +695,7 @@ export const trTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Panodan yapıştır',
     pasteURL: 'URL Yapıştır',
     previewSizes: 'Önizleme Boyutları',
+    processingAndSavingFile: '{{filename}} işleniyor ve kaydediliyor…',
     renameFile: 'Dosyayı yeniden adlandır',
     replaceFile: 'Dosyayı değiştir',
     resumingFile: '{{filename}} sürdürülüyor',
@@ -694,6 +706,16 @@ export const trTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Odak noktasını ayarla',
     sizes: 'Boyutlar',
     sizesFor: '{{label}} için boyutlar',
+    transformKeyNeedsStoredOriginal_one:
+      'Yapılandırılmış hiçbir dönüştürücü bu anahtarı yükleme sırasında uygulamamaktadır. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek üzerine oluşturur ve orijinal dosya saklanmaz.',
+    transformKeyNeedsStoredOriginal_other:
+      'Yapılandırılmış hiçbir dönüştürücü bu anahtarı yükleme sırasında uygulamamaktadır. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek üzerine oluşturur ve orijinal dosya saklanmaz.',
+    transformKeyNotAppliedAtRequest_one:
+      'Yapılandırılmış hiçbir dönüştürücü bu anahtarı yükleme sırasında uygulamamaktadır. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek üzerine oluşturur, ancak bu anahtarı istek sırasında uygulamaz.',
+    transformKeyNotAppliedAtRequest_other:
+      'Yapılandırılmış hiçbir dönüştürücü bu anahtarı yükleme sırasında uygulamamaktadır. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek üzerine oluşturur, ancak bu anahtarı istek sırasında uygulamaz.',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" dönüştürücüsü complete döndürdü, bu nedenle bu anahtarı uygulayan "{{skippedTransformer}}" dönüştürücüsü çalıştırılmadı.',
     uploadFileMismatch: 'Seçilen dosya kesintiye uğrayan yüklemeyle eşleşmiyor.',
     uploadingFile: '{{filename}} yükleniyor',
     uploadingFileProgress: '{{filename}} yükleniyor: %{{percent}}',
@@ -776,6 +798,8 @@ export const trTranslations: DefaultTranslationsObject = {
     draft: 'Taslak',
     draftHasPublishedVersion: 'Taslak (yayımlanmış sürümü var)',
     draftSavedSuccessfully: 'Taslak başarıyla kaydedildi.',
+    duplicateScheduledEvent:
+      'Bu etkinlik zaten bu saat için planlanmış. Farklı bir saat seçin veya mevcut etkinliği silin.',
     lastSavedAgo: '{{distance}} önce kaydedildi',
     modifiedOnly: 'Yalnızca değiştirilmiş',
     moreVersions: 'Daha fazla sürüm...',
@@ -802,6 +826,7 @@ export const trTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Yayımlanmış duruma geri al',
     revertUnsuccessful: 'Geri alınamadı. Daha önce yayımlanmış bir sürüm bulunamadı.',
     saveDraft: 'Taslağı Kaydet',
+    scheduleAs: 'Şu şekilde planla',
     scheduledSuccessfully: 'Başarıyla planlandı.',
     schedulePublish: 'Yayımlamayı Planla',
     selectLocales: 'Görüntülenecek dilleri seçin',

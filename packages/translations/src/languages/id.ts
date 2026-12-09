@@ -286,6 +286,7 @@ export const idTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Anda akan memindahkan {{count}} {{label}} ke tempat sampah',
     accepts: 'Menerima',
     access: 'Akses',
+    accessibilitySettings: 'Pengaturan aksesibilitas',
     addBelow: 'Tambah di Bawah',
     addFilter: 'Tambah Filter',
     adminTheme: 'Tema Admin',
@@ -525,6 +526,7 @@ export const idTranslations: DefaultTranslationsObject = {
     selectValue: 'Pilih nilai',
     settings: 'Pengaturan',
     showAllLabel: 'Tampilkan semua {{label}}',
+    showHelpTooltips: 'Tampilkan tips panduan',
     shownInTable: 'Ditampilkan dalam tabel',
     showSidebar: 'Tampilkan bilah samping',
     skipToContent: 'Lewati ke konten',
@@ -587,6 +589,7 @@ export const idTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Lokasi folder',
     goTo: 'Buka "{{name}}"',
+    invalidParent: 'Pilih dokumen induk lain. Pilihan ini akan membuat siklus.',
     itemsMovedTo: '{{title}} dipindahkan ke {{destination}}',
     itemsMovedToRoot: '{{title}} dipindahkan ke akar',
     moveTo: 'Pindahkan ke...',
@@ -646,6 +649,11 @@ export const idTranslations: DefaultTranslationsObject = {
     addFile: 'Tambah file',
     addFiles: 'Tambah file',
     bulkUpload: 'Unggah Massal',
+    bulkUploadFailed: 'Gagal mengunggah {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Berhasil mengunggah {{count}} dari {{total}} {{label}}. Perbaiki sisanya lalu simpan lagi.',
+    bulkUploadPosition: '{{current}} dari {{total}}',
+    bulkUploadSucceeded: 'Berhasil mengunggah {{count}} {{label}}.',
     cancelUpload: 'Batalkan unggahan',
     copyLinkToFile: 'Salin tautan ke file',
     copyURL: 'Salin URL',
@@ -653,6 +661,8 @@ export const idTranslations: DefaultTranslationsObject = {
     cropBottom: 'Pegangan pemotongan bawah',
     cropBottomLeft: 'Pegangan pemotongan kiri bawah',
     cropBottomRight: 'Pegangan pemotongan kanan bawah',
+    cropLargerThanImage:
+      'Area pangkas lebih besar dari gambar. Area pangkas berukuran {{cropWidth}} × {{cropHeight}} piksel, dan gambar berukuran {{imageWidth}} × {{imageHeight}} piksel.',
     cropLeft: 'Pegangan pemotongan kiri',
     cropRight: 'Pegangan pemotongan kanan',
     cropToolDescription:
@@ -664,6 +674,7 @@ export const idTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Seret dan lepas file',
     dragAndDropHere: 'atau seret dan lepas file di sini',
     editImage: 'Edit Gambar',
+    file: 'File',
     fileName: 'Nama File',
     fileSize: 'Ukuran File',
     filesToUpload: 'File untuk Diunggah',
@@ -681,6 +692,7 @@ export const idTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Tempel dari papan klip',
     pasteURL: 'Tempel URL',
     previewSizes: 'Ukuran Pratinjau',
+    processingAndSavingFile: 'Memproses dan menyimpan {{filename}}…',
     renameFile: 'Ganti nama file',
     replaceFile: 'Ganti berkas',
     resumingFile: 'Melanjutkan {{filename}}',
@@ -692,6 +704,16 @@ export const idTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Atur titik fokus',
     sizes: 'Ukuran',
     sizesFor: 'Ukuran untuk {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Tidak ada transformer terkonfigurasi yang menerapkan kunci ini saat pengunggahan. {{owners}} membuat varian {{mimeType}} dari "{{collection}}" saat diminta, dan file asli tidak disimpan.',
+    transformKeyNeedsStoredOriginal_other:
+      'Tidak ada transformer terkonfigurasi yang menerapkan kunci ini saat pengunggahan. {{owners}} membuat varian {{mimeType}} dari "{{collection}}" saat diminta, dan file asli tidak disimpan.',
+    transformKeyNotAppliedAtRequest_one:
+      'Tidak ada transformer terkonfigurasi yang menerapkan kunci ini saat pengunggahan. {{owners}} membuat varian {{mimeType}} dari "{{collection}}" saat diminta, tetapi tidak menerapkan kunci ini pada saat permintaan.',
+    transformKeyNotAppliedAtRequest_other:
+      'Tidak ada transformer terkonfigurasi yang menerapkan kunci ini saat pengunggahan. {{owners}} membuat varian {{mimeType}} dari "{{collection}}" saat diminta, tetapi tidak menerapkan kunci ini pada saat permintaan.',
+    transformKeySkippedByCompleteStage:
+      'Transformer "{{completedTransformer}}" mengembalikan complete, sehingga transformer "{{skippedTransformer}}", yang menerapkan kunci ini, tidak dijalankan.',
     uploadFileMismatch: 'File yang dipilih tidak cocok dengan unggahan yang terputus.',
     uploadingFile: 'Mengunggah {{filename}}',
     uploadingFileProgress: 'Mengunggah {{filename}}: {{percent}}%',
@@ -772,6 +794,8 @@ export const idTranslations: DefaultTranslationsObject = {
     draft: 'Draf',
     draftHasPublishedVersion: 'Draf (memiliki versi yang dipublikasikan)',
     draftSavedSuccessfully: 'Draf berhasil disimpan.',
+    duplicateScheduledEvent:
+      'Acara ini sudah dijadwalkan pada waktu ini. Pilih waktu lain atau hapus acara yang sudah ada.',
     lastSavedAgo: 'Disimpan {{distance}} yang lalu',
     modifiedOnly: 'Hanya yang diubah',
     moreVersions: 'Versi lainnya...',
@@ -799,6 +823,7 @@ export const idTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Pengembalian gagal. Tidak ada versi yang sebelumnya dipublikasikan ditemukan.',
     saveDraft: 'Simpan Draf',
+    scheduleAs: 'Jadwalkan sebagai',
     scheduledSuccessfully: 'Berhasil dijadwalkan.',
     schedulePublish: 'Jadwalkan Publikasi',
     selectLocales: 'Pilih lokal untuk ditampilkan',

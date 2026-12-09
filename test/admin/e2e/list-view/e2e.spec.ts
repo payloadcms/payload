@@ -21,6 +21,8 @@ import {
   listDrawerSlug,
   placeholderCollectionSlug,
   postsCollectionSlug,
+  uploadCollectionSlug,
+  uploadTwoCollectionSlug,
   virtualsSlug,
   with300DocumentsSlug,
 } from '../../slugs.js'
@@ -53,7 +55,7 @@ import { addListFilter, openListFilters } from '../../../__helpers/e2e/filters/i
 import { getRowByCellValueAndAssert } from '../../../__helpers/e2e/getRowByCellValueAndAssert.js'
 import { goToNextPage, goToPreviousPage } from '../../../__helpers/e2e/goToNextPage.js'
 import { goToFirstCell } from '../../../__helpers/e2e/navigateToDoc.js'
-import { deletePreferences } from '../../../__helpers/e2e/preferences.js'
+import { deletePreferences, upsertPreferences } from '../../../__helpers/e2e/preferences.js'
 import { getSelectMenu } from '../../../__helpers/e2e/selectInput.js'
 import { expectPerPageLimits, setPerPageLimit } from '../../../__helpers/e2e/setPerPageLimit.js'
 import { openDocDrawer } from '../../../__helpers/e2e/toggleDocDrawer.js'
@@ -1866,8 +1868,8 @@ describe('List View', () => {
         targetState: 'asc',
       })
 
-      await expect(page.locator('.row-1 .cell-namedGroup__someTextField')).toHaveText(
-        '<No Some Text Field>',
+      await expect(page.locator('.row-1 .cell-namedGroup__someTextField')).toHaveAccessibleName(
+        'No Some Text Field',
       )
 
       await expect(page.locator('.row-2 .cell-namedGroup__someTextField')).toHaveText(
@@ -1883,8 +1885,8 @@ describe('List View', () => {
         'nested group text field',
       )
 
-      await expect(page.locator('.row-2 .cell-namedGroup__someTextField')).toHaveText(
-        '<No Some Text Field>',
+      await expect(page.locator('.row-2 .cell-namedGroup__someTextField')).toHaveAccessibleName(
+        'No Some Text Field',
       )
     })
 
@@ -1901,9 +1903,9 @@ describe('List View', () => {
         targetState: 'asc',
       })
 
-      await expect(page.locator('.row-1 .cell-namedTab__nestedTextFieldInNamedTab')).toHaveText(
-        '<No Nested Text Field In Named Tab>',
-      )
+      await expect(
+        page.locator('.row-1 .cell-namedTab__nestedTextFieldInNamedTab'),
+      ).toHaveAccessibleName('No Nested Text Field In Named Tab')
 
       await expect(page.locator('.row-2 .cell-namedTab__nestedTextFieldInNamedTab')).toHaveText(
         'nested text in named tab',
@@ -1918,9 +1920,9 @@ describe('List View', () => {
         'nested text in named tab',
       )
 
-      await expect(page.locator('.row-2 .cell-namedTab__nestedTextFieldInNamedTab')).toHaveText(
-        '<No Nested Text Field In Named Tab>',
-      )
+      await expect(
+        page.locator('.row-2 .cell-namedTab__nestedTextFieldInNamedTab'),
+      ).toHaveAccessibleName('No Nested Text Field In Named Tab')
     })
 
     test('should sort with existing filters', async () => {
@@ -2449,6 +2451,40 @@ describe('List View', () => {
       // onSelect handler).
       const linkableRow = listDrawer.locator('table tbody tr').filter({ hasText: 'linkable' })
       await expect(linkableRow.locator('button.default-cell__first-cell')).toHaveCount(1)
+    })
+  })
+
+  describe('default layout', () => {
+    test('should default upload collections to grid layout', async () => {
+      await page.goto(new AdminUrlUtil(serverURL, uploadCollectionSlug).list)
+
+      await expect(page.getByRole('radio', { name: 'Grid' })).toBeChecked()
+      await expect(page.locator('.table')).toBeHidden()
+    })
+
+    test('should use the collection defaultDocumentLayout instead of the upload default', async () => {
+      await page.goto(new AdminUrlUtil(serverURL, uploadTwoCollectionSlug).list)
+
+      await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
+    })
+
+    test('should default other collections to table layout', async () => {
+      await page.goto(postsUrl.list)
+
+      await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
+    })
+
+    test('should keep a saved table layout for upload collections', async () => {
+      await upsertPreferences({
+        key: `collection-${uploadCollectionSlug}`,
+        payload,
+        user,
+        value: { documentLayout: 'table' },
+      })
+
+      await page.goto(new AdminUrlUtil(serverURL, uploadCollectionSlug).list)
+
+      await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
     })
   })
 })

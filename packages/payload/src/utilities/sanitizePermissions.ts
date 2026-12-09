@@ -30,11 +30,28 @@ export const markRecursiveBlockBoundary = ({
   return fields
 }
 
-function checkAndSanitizeFieldsPermssions(data: FieldsPermissions): boolean {
+/**
+ * Block subtrees can be shared between occurrences. Sanitizing mutates a node, so each node is
+ * sanitized once and later occurrences reuse its result instead of re-reading the mutated node.
+ */
+type SanitizedNodes = WeakMap<object, boolean>
+
+function checkAndSanitizeFieldsPermssions({
+  data,
+  sanitizedNodes,
+}: {
+  data: FieldsPermissions
+  sanitizedNodes: SanitizedNodes
+}): boolean {
+  const sanitized = sanitizedNodes.get(data)
+  if (sanitized !== undefined) {
+    return sanitized
+  }
+
   let allFieldPermissionsTrue = true
   for (const key in data) {
     if (typeof data[key] === 'object') {
-      if (!checkAndSanitizePermissions(data[key])) {
+      if (!checkAndSanitizePermissions({ data: data[key], sanitizedNodes })) {
         allFieldPermissionsTrue = false
       } else {
         ;(data[key] as unknown as SanitizedFieldPermissions) = true
@@ -44,18 +61,95 @@ function checkAndSanitizeFieldsPermssions(data: FieldsPermissions): boolean {
     }
   }
 
+  sanitizedNodes.set(data, allFieldPermissionsTrue)
   // If all values are true or it's an empty object, return true
   return allFieldPermissionsTrue
+}
+
+/**
+ * Sanitizes one block's permissions in place. Returns false if any of them is not fully granted.
+ */
+function checkAndSanitizeBlockPermissions({
+  block,
+  sanitizedNodes,
+}: {
+  block: Record<string, any>
+  sanitizedNodes: SanitizedNodes
+}): boolean {
+  const sanitized = sanitizedNodes.get(block)
+  if (sanitized !== undefined) {
+    return sanitized
+  }
+
+  let blockPermissions = true
+  for (const key in block) {
+    /**
+     * Check fields in nested blocks
+     */
+    if (key === 'fields') {
+      if (block.fields) {
+        const blockFields = block.fields
+        if (
+          typeof blockFields === 'object' &&
+          Object.keys(blockFields).length === 0 &&
+          Object.keys(block).length === 1
+        ) {
+          markRecursiveBlockBoundary({ fields: blockFields })
+        }
+
+        if (!checkAndSanitizeFieldsPermssions({ data: block.fields, sanitizedNodes })) {
+          blockPermissions = false
+        } else {
+          ;(block.fields as unknown as SanitizedFieldsPermissions) = true
+        }
+      }
+    } else {
+      if (typeof block[key] === 'object') {
+        /**
+         * Check Permissions in nested blocks
+         */
+        if (isPermissionObject(block[key])) {
+          if (block[key]['permission'] === true && !('where' in block[key])) {
+            // If the permission is true and there is no where clause, set the key to true
+            block[key] = true
+            continue
+          } else if (block[key]['permission'] === true && 'where' in block[key]) {
+            // otherwise do nothing so we can keep the where clause
+            blockPermissions = false
+          } else {
+            blockPermissions = false
+            block[key] = false
+            delete block[key]
+            continue
+          }
+        } else {
+          throw new Error('Unexpected object in block permissions')
+        }
+      }
+    }
+  }
+
+  sanitizedNodes.set(block, blockPermissions)
+  return blockPermissions
 }
 
 /**
  * Check if all permissions in a FieldPermissions, CollectionPermission or GlobalPermission object are true.
  * If nested fields or blocks are present, the function will recursively check those as well.
  */
-function checkAndSanitizePermissions(
-  _data: CollectionPermission | FieldPermissions | GlobalPermission,
-): boolean {
+function checkAndSanitizePermissions({
+  data: _data,
+  sanitizedNodes,
+}: {
+  data: CollectionPermission | FieldPermissions | GlobalPermission
+  sanitizedNodes: SanitizedNodes
+}): boolean {
   const data = _data as Record<string, any>
+  const sanitized = sanitizedNodes.get(data)
+  if (sanitized !== undefined) {
+    return sanitized
+  }
+
   /**
    * Check blocks permissions
    */
@@ -63,57 +157,11 @@ function checkAndSanitizePermissions(
   if ('blocks' in data && data.blocks) {
     for (const blockSlug in data.blocks) {
       if (typeof data.blocks[blockSlug] === 'object') {
-        for (const key in data.blocks[blockSlug]) {
-          /**
-           * Check fields in nested blocks
-           */
-          if (key === 'fields') {
-            if (data.blocks[blockSlug].fields) {
-              const blockFields = data.blocks[blockSlug].fields
-              if (
-                typeof blockFields === 'object' &&
-                Object.keys(blockFields).length === 0 &&
-                Object.keys(data.blocks[blockSlug]).length === 1
-              ) {
-                markRecursiveBlockBoundary({ fields: blockFields })
-              }
-
-              if (!checkAndSanitizeFieldsPermssions(data.blocks[blockSlug].fields)) {
-                blocksPermissions = false
-              } else {
-                ;(data.blocks[blockSlug].fields as unknown as SanitizedFieldsPermissions) = true
-              }
-            }
-          } else {
-            if (typeof data.blocks[blockSlug][key] === 'object') {
-              /**
-               * Check Permissions in nested blocks
-               */
-              if (isPermissionObject(data.blocks[blockSlug][key])) {
-                if (
-                  data.blocks[blockSlug][key]['permission'] === true &&
-                  !('where' in data.blocks[blockSlug][key])
-                ) {
-                  // If the permission is true and there is no where clause, set the key to true
-                  data.blocks[blockSlug][key] = true
-                  continue
-                } else if (
-                  data.blocks[blockSlug][key]['permission'] === true &&
-                  'where' in data.blocks[blockSlug][key]
-                ) {
-                  // otherwise do nothing so we can keep the where clause
-                  blocksPermissions = false
-                } else {
-                  blocksPermissions = false
-                  data.blocks[blockSlug][key] = false
-                  delete data.blocks[blockSlug][key]
-                  continue
-                }
-              } else {
-                throw new Error('Unexpected object in block permissions')
-              }
-            }
-          }
+        if (
+          data.blocks[blockSlug] !== null &&
+          !checkAndSanitizeBlockPermissions({ block: data.blocks[blockSlug], sanitizedNodes })
+        ) {
+          blocksPermissions = false
         }
       } else if (data.blocks[blockSlug] !== true) {
         // If any value is not true, return false
@@ -131,7 +179,7 @@ function checkAndSanitizePermissions(
    */
   let fieldsPermissions = true
   if (data.fields) {
-    if (!checkAndSanitizeFieldsPermssions(data.fields)) {
+    if (!checkAndSanitizeFieldsPermssions({ data: data.fields, sanitizedNodes })) {
       fieldsPermissions = false
     } else {
       ;(data.fields as unknown as SanitizedFieldsPermissions) = true
@@ -172,8 +220,10 @@ function checkAndSanitizePermissions(
     }
   }
 
+  const result = fieldsPermissions && blocksPermissions && otherPermissions
+  sanitizedNodes.set(data, result)
   // If all values are true or it's an empty object, return true
-  return fieldsPermissions && blocksPermissions && otherPermissions
+  return result
 }
 
 /**
@@ -186,15 +236,22 @@ function isPermissionObject(data: unknown): boolean {
 }
 
 /**
- * Recursively remove empty objects from an object.
+ * Recursively remove empty objects from an object. Shared nodes are cleaned once.
  */
 function cleanEmptyObjects({
+  cleaned,
   obj,
   recursiveBlockBoundaries,
 }: {
+  cleaned: WeakSet<object>
   obj: any
   recursiveBlockBoundaries: Record<string, unknown>[]
 }): Record<string, unknown> {
+  if (cleaned.has(obj)) {
+    return obj
+  }
+  cleaned.add(obj)
+
   if (Object.hasOwn(obj, recursiveBlockBoundaryKey)) {
     recursiveBlockBoundaries.push(obj)
   }
@@ -202,7 +259,7 @@ function cleanEmptyObjects({
   Object.keys(obj).forEach((key) => {
     if (typeof obj[key] === 'object' && obj[key] !== null) {
       // Recursive call
-      cleanEmptyObjects({ obj: obj[key], recursiveBlockBoundaries })
+      cleanEmptyObjects({ cleaned, obj: obj[key], recursiveBlockBoundaries })
       if (Object.keys(obj[key]).length === 0) {
         // Delete the key if the object is empty
         delete obj[key]
@@ -222,8 +279,9 @@ export function recursivelySanitizeCollections(obj: Permissions['collections']):
 
   const collectionPermissions = Object.values(obj)
 
+  const sanitizedNodes: SanitizedNodes = new WeakMap()
   for (const collectionPermission of collectionPermissions) {
-    checkAndSanitizePermissions(collectionPermission)
+    checkAndSanitizePermissions({ data: collectionPermission, sanitizedNodes })
   }
 }
 
@@ -234,8 +292,9 @@ export function recursivelySanitizeGlobals(obj: Permissions['globals']): void {
 
   const globalPermissions = Object.values(obj)
 
+  const sanitizedNodes: SanitizedNodes = new WeakMap()
   for (const globalPermission of globalPermissions) {
-    checkAndSanitizePermissions(globalPermission)
+    checkAndSanitizePermissions({ data: globalPermission, sanitizedNodes })
   }
 }
 
@@ -251,17 +310,19 @@ export function sanitizePermissions(
     delete data.canAccessAdmin
   }
 
-  if (data.collections) {
-    recursivelySanitizeCollections(data.collections)
-  }
-
-  if (data.globals) {
-    recursivelySanitizeGlobals(data.globals)
+  // One cache across collections and globals, which can share nodes.
+  const sanitizedNodes: SanitizedNodes = new WeakMap()
+  for (const entities of [data.collections, data.globals]) {
+    if (typeof entities === 'object' && entities !== null) {
+      for (const entityPermissions of Object.values(entities)) {
+        checkAndSanitizePermissions({ data: entityPermissions, sanitizedNodes })
+      }
+    }
   }
 
   // Run clean up of empty objects at the end
   const recursiveBlockBoundaries: Record<string, unknown>[] = []
-  cleanEmptyObjects({ obj: data, recursiveBlockBoundaries })
+  cleanEmptyObjects({ cleaned: new WeakSet(), obj: data, recursiveBlockBoundaries })
   for (const fields of recursiveBlockBoundaries) {
     delete fields[recursiveBlockBoundaryKey]
   }

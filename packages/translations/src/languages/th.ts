@@ -270,6 +270,7 @@ export const thTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'คุณกำลังจะย้าย {{count}} {{label}} ไปที่ถังขยะ',
     accepts: 'ยอมรับ',
     access: 'การเข้าถึง',
+    accessibilitySettings: 'การตั้งค่าการช่วยการเข้าถึง',
     addBelow: 'เพิ่มด้านล่าง',
     addFilter: 'เพิ่มการกรอง',
     adminTheme: 'ธีมผู้ดูแลระบบ',
@@ -503,6 +504,7 @@ export const thTranslations: DefaultTranslationsObject = {
     selectValue: 'เลือกค่า',
     settings: 'การตั้งค่า',
     showAllLabel: 'แสดง {{label}} ทั้งหมด',
+    showHelpTooltips: 'แสดงเคล็ดลับคำแนะนำ',
     shownInTable: 'แสดงในตาราง',
     showSidebar: 'แสดงแถบด้านข้าง',
     skipToContent: 'ข้ามไปยังเนื้อหา',
@@ -562,6 +564,7 @@ export const thTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'ตำแหน่งโฟลเดอร์',
     goTo: 'ไปที่ "{{name}}"',
+    invalidParent: 'เลือกเอกสารแม่รายการอื่น การเลือกนี้จะทำให้เกิดวงวน',
     itemsMovedTo: '{{title}} ย้ายไปที่ {{destination}}',
     itemsMovedToRoot: '{{title}} ถูกย้ายไปยังราก',
     moveTo: 'ย้ายไปยัง...',
@@ -619,6 +622,11 @@ export const thTranslations: DefaultTranslationsObject = {
     addFile: 'เพิ่มไฟล์',
     addFiles: 'เพิ่มไฟล์',
     bulkUpload: 'อัปโหลดจำนวนมาก',
+    bulkUploadFailed: 'อัปโหลด {{label}} ไม่สำเร็จ {{count}} รายการ',
+    bulkUploadPartiallySucceeded:
+      'อัปโหลด {{label}} แล้ว {{count}} จาก {{total}} รายการ แก้ไขรายการที่เหลือแล้วบันทึกอีกครั้ง',
+    bulkUploadPosition: '{{current}} จาก {{total}}',
+    bulkUploadSucceeded: 'อัปโหลด {{label}} แล้ว {{count}} รายการ',
     cancelUpload: 'ยกเลิกการอัปโหลด',
     copyLinkToFile: 'คัดลอกลิงก์ไปยังไฟล์',
     copyURL: 'คัดลอก URL',
@@ -626,6 +634,8 @@ export const thTranslations: DefaultTranslationsObject = {
     cropBottom: 'จุดปรับการครอบตัดด้านล่าง',
     cropBottomLeft: 'จุดปรับการครอบตัดมุมซ้ายล่าง',
     cropBottomRight: 'จุดปรับการครอบตัดมุมขวาล่าง',
+    cropLargerThanImage:
+      'พื้นที่ครอบตัดใหญ่กว่ารูปภาพ พื้นที่ครอบตัดมีขนาด {{cropWidth}} × {{cropHeight}} พิกเซล และรูปภาพมีขนาด {{imageWidth}} × {{imageHeight}} พิกเซล',
     cropLeft: 'จุดปรับการครอบตัดด้านซ้าย',
     cropRight: 'จุดปรับการครอบตัดด้านขวา',
     cropToolDescription: 'ลากมุมของพื้นที่ที่เลือก, วาดพื้นที่ใหม่หรือปรับค่าด้านล่าง',
@@ -636,6 +646,7 @@ export const thTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'ลากและวางไฟล์',
     dragAndDropHere: 'หรือลากและวางไฟล์ที่นี่',
     editImage: 'แก้ไขรูปภาพ',
+    file: 'ไฟล์',
     fileName: 'ชื่อไฟล์',
     fileSize: 'ขนาดไฟล์',
     filesToUpload: 'อัปโหลดไฟล์',
@@ -652,6 +663,7 @@ export const thTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'วางจากคลิปบอร์ด',
     pasteURL: 'วาง URL',
     previewSizes: 'ขนาดตัวอย่าง',
+    processingAndSavingFile: 'กำลังประมวลผลและบันทึก {{filename}}…',
     renameFile: 'เปลี่ยนชื่อไฟล์',
     replaceFile: 'แทนที่ไฟล์',
     resumingFile: 'กำลังอัปโหลด {{filename}} ต่อ',
@@ -662,6 +674,16 @@ export const thTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'ตั้งจุดโฟกัส',
     sizes: 'ขนาด',
     sizesFor: 'ขนาดสำหรับ {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'ไม่มีตัวแปลงที่กำหนดค่าไว้ตัวใดใช้คีย์นี้ขณะอัปโหลด {{owners}} สร้างรูปแบบย่อย {{mimeType}} ของ "{{collection}}" เมื่อมีการร้องขอ และไม่มีการจัดเก็บไฟล์ต้นฉบับ',
+    transformKeyNeedsStoredOriginal_other:
+      'ไม่มีตัวแปลงที่กำหนดค่าไว้ตัวใดใช้คีย์นี้ขณะอัปโหลด {{owners}} สร้างรูปแบบย่อย {{mimeType}} ของ "{{collection}}" เมื่อมีการร้องขอ และไม่มีการจัดเก็บไฟล์ต้นฉบับ',
+    transformKeyNotAppliedAtRequest_one:
+      'ไม่มีตัวแปลงที่กำหนดค่าไว้ตัวใดใช้คีย์นี้ขณะอัปโหลด {{owners}} สร้างรูปแบบย่อย {{mimeType}} ของ "{{collection}}" เมื่อมีการร้องขอ แต่ไม่ได้ใช้คีย์นี้ในขณะที่มีการร้องขอ',
+    transformKeyNotAppliedAtRequest_other:
+      'ไม่มีตัวแปลงที่กำหนดค่าไว้ตัวใดใช้คีย์นี้ขณะอัปโหลด {{owners}} สร้างรูปแบบย่อย {{mimeType}} ของ "{{collection}}" เมื่อมีการร้องขอ แต่ไม่ได้ใช้คีย์นี้ในขณะที่มีการร้องขอ',
+    transformKeySkippedByCompleteStage:
+      'ตัวแปลง "{{completedTransformer}}" ส่งคืนค่า complete ดังนั้นตัวแปลง "{{skippedTransformer}}" ซึ่งใช้คีย์นี้จึงไม่ได้ทำงาน',
     uploadFileMismatch: 'ไฟล์ที่เลือกไม่ตรงกับการอัปโหลดที่ถูกขัดจังหวะ',
     uploadingFile: 'กำลังอัปโหลด {{filename}}',
     uploadingFileProgress: 'กำลังอัปโหลด {{filename}}: {{percent}}%',
@@ -735,6 +757,7 @@ export const thTranslations: DefaultTranslationsObject = {
     draft: 'ฉบับร่าง',
     draftHasPublishedVersion: 'ร่าง (มีรุ่นที่เผยแพร่แล้ว)',
     draftSavedSuccessfully: 'บันทึกร่างสำเร็จ',
+    duplicateScheduledEvent: 'กิจกรรมนี้ถูกกำหนดไว้ในเวลานี้แล้ว โปรดเลือกเวลาอื่นหรือลบกิจกรรมที่มีอยู่',
     lastSavedAgo: 'บันทึกเมื่อ {{distance}} ที่ผ่านมา',
     modifiedOnly: 'แก้ไขเท่านั้น',
     moreVersions: 'เพิ่มเวอร์ชั่น...',
@@ -762,6 +785,7 @@ export const thTranslations: DefaultTranslationsObject = {
     revertToPublished: 'ย้อนกลับไปเวอร์ชันที่เผยแพร่อยู่',
     revertUnsuccessful: 'ย้อนกลับไม่สำเร็จ ไม่พบเวอร์ชันที่เผยแพร่ก่อนหน้านี้',
     saveDraft: 'บันทึกร่าง',
+    scheduleAs: 'กำหนดเวลาเป็น',
     scheduledSuccessfully: 'ได้ทำการจัดตารางเรียบร้อยแล้ว',
     schedulePublish: 'ตั้งเวลาเผยแพร่',
     selectLocales: 'เลือกภาษาที่ต้องการแสดง',

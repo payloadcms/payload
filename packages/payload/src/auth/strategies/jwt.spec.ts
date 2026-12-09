@@ -80,6 +80,7 @@ const createPayload = (): Payload =>
       all: [{ legacyKey: secret }],
     },
     find: async () => ({ docs: [] }),
+    findOne: async () => null,
     findByID: async ({ collection, id }) => ({
       id,
       role: collection === 'posts' ? 'admin' : 'user',
@@ -120,15 +121,15 @@ describe('JWTAuthentication', () => {
         locale: 'en',
         query: { depth: '3' },
       } as PayloadRequest
-      const find = vi.spyOn(payload, 'find').mockImplementation(async (args) => {
+      const findOne = vi.spyOn(payload, 'findOne').mockImplementation(async (args) => {
         req.query.depth = args.depth
 
-        return { docs: [{ id: 'auto-login-user' }] } as Awaited<ReturnType<Payload['find']>>
+        return { id: 'auto-login-user' } as Awaited<ReturnType<Payload['findOne']>>
       })
 
       await JWTAuthentication({ headers: new Headers(), isGraphQL, payload, req })
 
-      expect(find).toHaveBeenCalledWith(
+      expect(findOne).toHaveBeenCalledWith(
         expect.objectContaining({ depth, fallbackLocale: false, locale: 'en', req }),
       )
       expect(req.query.depth).toBe('3')
