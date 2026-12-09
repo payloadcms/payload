@@ -39,6 +39,7 @@ type Args<T> = {
    * The original siblingData (not modified by any hooks)
    */
   siblingDoc: JsonObject
+  siblingDocForFallback?: JsonObject
   skipAccessControl?: boolean
 }
 
@@ -62,6 +63,7 @@ export const traverseFields = async <T>({
   req,
   siblingData,
   siblingDoc,
+  siblingDocForFallback,
   skipAccessControl,
 }: Args<T>): Promise<void> => {
   unflattenData(siblingData)
@@ -91,6 +93,7 @@ export const traverseFields = async <T>({
         req,
         siblingData,
         siblingDoc,
+        siblingDocForFallback,
         siblingFields: fields,
         skipAccessControl,
       }),

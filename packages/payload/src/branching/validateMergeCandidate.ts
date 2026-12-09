@@ -27,11 +27,10 @@ import { branchField, MAIN_BRANCH } from './types.js'
 import { validateStoredTranslation } from './validatePromotedLocales.js'
 import { createBranchMergeValidationRequest } from './validation.js'
 
-/** Retain only the current promotion while validating the translations it carries. */
+/** Values from a document's default locale used to validate its stored translations. */
 export type PromotionValidation = {
   prepared?: {
     original: JsonObject
-    primary: BranchMergeValidationCandidate
     result: JsonObject
   }
 }
@@ -46,7 +45,9 @@ export const validateMergeCandidate = async ({
   candidate,
   deferredFilterOptionTargets,
   isStoredTranslation,
+  originalIndexValues,
   overrideAccess,
+  promotedDraftWithLocales,
   promotion,
   req,
   source,
@@ -56,8 +57,10 @@ export const validateMergeCandidate = async ({
   candidate: BranchMergeValidationCandidate
   deferredFilterOptionTargets?: DeferredFilterOptionTargets
   isStoredTranslation: boolean
+  originalIndexValues?: Map<string, unknown>
   overrideAccess: boolean
-  promotion: PromotionValidation
+  promotedDraftWithLocales?: JsonObject
+  promotion?: PromotionValidation
   req: PayloadRequest
   source?: JsonObject
 }): Promise<ValidationResult> => {
@@ -132,15 +135,25 @@ export const validateMergeCandidate = async ({
     throw new NotFound(validationReq.t)
   }
 
-  const localeStatus = candidate.data?._status
+  const hasLocalizedStatus = hasLocalizeStatusEnabled(entity)
+  let localeStatus = candidate.data?._status
+  if (
+    localeStatus === undefined &&
+    branch &&
+    isCreate &&
+    candidate.draft &&
+    hasLocalizedStatus &&
+    candidate.locale
+  ) {
+    localeStatus = (promotedDraftWithLocales ?? docWithLocales)._status?.[candidate.locale]
+  }
   const defaultLocale = payload.config.localization
     ? payload.config.localization.defaultLocale
     : undefined
   // A missing status in a secondary locale represents an untranslated draft.
   const isUntranslatedLocale =
     localeStatus == null && defaultLocale !== undefined && validationReq.locale !== defaultLocale
-  const isDraftLocale =
-    hasLocalizeStatusEnabled(entity) && (localeStatus === 'draft' || isUntranslatedLocale)
+  const isDraftLocale = hasLocalizedStatus && (localeStatus === 'draft' || isUntranslatedLocale)
   const shouldSkipValidation = Boolean(
     (candidate.draft || isDraftLocale) &&
     localeStatus !== 'published' &&
@@ -160,7 +173,7 @@ export const validateMergeCandidate = async ({
         locale: candidate.locale!,
         req: validationReq,
       })
-    const prepared = promotion.prepared
+    const prepared = promotion?.prepared
     let data: JsonObject
     if (source && prepared?.original === source) {
       // Native candidates normally refer to this exact stored row.
@@ -180,7 +193,10 @@ export const validateMergeCandidate = async ({
       collection,
       data,
       // Delegated candidates can differ from the stored partial-index membership.
-      docWithLocales: branch ? (prepared?.result ?? docWithLocales) : undefined,
+      docWithLocales: branch
+        ? (prepared?.result ?? promotedDraftWithLocales ?? docWithLocales)
+        : undefined,
+      originalIndexValues,
       overrideAccess,
       req: validationReq,
     })
@@ -209,6 +225,7 @@ export const validateMergeCandidate = async ({
       (originalDoc.deletedAt && candidate.data?._status !== 'published')),
   )
 
+  const localizationSource = promotedDraftWithLocales ?? docWithLocales
   return runValidationLifecycle({
     ...(collection
       ? { id: candidate.docID, collection, global: null }
@@ -225,7 +242,17 @@ export const validateMergeCandidate = async ({
         })
       }
     },
-    docWithLocales: deepCopyObjectSimple(docWithLocales),
+    docWithLocales: deepCopyObjectSimple(localizationSource),
+    fallbackDoc:
+      branch && promotedDraftWithLocales && collection && candidate.locale
+        ? projectDataByLocale({
+            configBlockReferences: payload.config.blocks,
+            docWithLocales: promotedDraftWithLocales,
+            fields: collection.fields,
+            locale: candidate.locale,
+            req: validationReq,
+          })
+        : undefined,
     incomingData: candidate.data,
     originalDoc,
     // Target-write access is enforced independently, even for a replacement content validator.
@@ -242,16 +269,9 @@ export const validateMergeCandidate = async ({
     validateData:
       collection && !shouldSkipValidation
         ? ({ data, dataWithLocales }) => {
-            if (
-              isCreate &&
-              (source || branch) &&
-              defaultLocale &&
-              candidate.locale === defaultLocale &&
-              !hasLocalizeStatusEnabled(collection)
-            ) {
+            if (promotion && candidate.locale === defaultLocale) {
               promotion.prepared = {
-                original: docWithLocales,
-                primary: candidate,
+                original: localizationSource,
                 result: dataWithLocales,
               }
             }
@@ -261,8 +281,7 @@ export const validateMergeCandidate = async ({
               data: { ...data, [branchField]: MAIN_BRANCH },
               dataWithLocales: { ...dataWithLocales, [branchField]: MAIN_BRANCH },
               localesToValidate:
-                (hasLocalizeStatusEnabled(collection) ||
-                  (isCreate && (source || branch) && candidate.locale)) &&
+                (hasLocalizedStatus || (isCreate && (source || branch) && candidate.locale)) &&
                 validationReq.locale
                   ? [validationReq.locale]
                   : undefined,

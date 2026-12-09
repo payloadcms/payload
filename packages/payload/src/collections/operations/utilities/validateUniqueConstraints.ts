@@ -1,9 +1,13 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import type { ValidationFieldError } from '../../../errors/index.js'
 import type { JsonObject, PayloadRequest, SelectIncludeType } from '../../../types/index.js'
 import type { SanitizedCollectionConfig } from '../../config/types.js'
 
 import { ValidationError } from '../../../errors/index.js'
 import { fieldAffectsData } from '../../../fields/config/types.js'
+import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
+import { deepMergeWithSourceArraysIgnoringUndefined } from '../../../utilities/deepMerge.js'
 import { documentMatchingWhereExists } from '../../../utilities/documentMatchingWhereExists.js'
 import { fieldValueExists } from '../../../utilities/fieldValueExists.js'
 import { projectDataByLocale } from '../../../utilities/flattenDataByLocale.js'
@@ -117,13 +121,15 @@ export async function getCompoundIndexErrors({
   dataWithLocales,
   localesToValidate,
   localizedIndexesOnly = false,
+  originalIndexValues,
   req,
 }: {
   /** Omit when data is already the stored projection for the only locale being checked. */
   dataWithLocales?: JsonObject
   localizedIndexesOnly?: boolean
+  originalIndexValues?: Map<string, unknown>
 } & Omit<Args, 'dataWithLocales'>): Promise<ValidationFieldError[]> {
-  const errors: ValidationFieldError[] = []
+  const errors = new Map<string, ValidationFieldError>()
   const projectedLocales = new Map<string, JsonObject>()
   function indexDataForLocale(locale: string) {
     if (!dataWithLocales) {
@@ -133,14 +139,14 @@ export async function getCompoundIndexErrors({
     if (previous) {
       return previous
     }
-    const projected = projectDataByLocale({
+    const stored = projectDataByLocale({
       configBlockReferences: req.payload.config.blocks,
       docWithLocales: dataWithLocales,
       fields: collection.fields,
       locale,
     })
-    projectedLocales.set(locale, projected)
-    return projected
+    projectedLocales.set(locale, stored)
+    return stored
   }
 
   const uniqueCompoundIndexes = collection.sanitizedIndexes.filter(
@@ -171,17 +177,33 @@ export async function getCompoundIndexErrors({
       for (const locale of locales) {
         const indexData = hasLocalizedPartialIndex && locale ? indexDataForLocale(locale) : data
 
+        const submitted =
+          hasLocalizedPartialIndex && localizedIndexesOnly && dataWithLocales ? data : undefined
         if (
-          requiredFields.some(
-            ({ path }) => !fieldPathExists({ data: indexData, segments: path.split('.') }),
-          )
+          requiredFields.some(({ path }) => {
+            const segments = path.split('.')
+            if (!submitted) {
+              return !fieldPathExists({ data: indexData, segments })
+            }
+            const field = readIndexPath({ data: indexData, segments, submitted })
+            // The candidate read can expose an empty container for an absent stored field.
+            if (
+              originalIndexValues?.has(path) &&
+              isDeepStrictEqual(originalIndexValues.get(path), field.value)
+            ) {
+              return !fieldPathExists({ data: indexData, segments })
+            }
+            return !field.exists
+          })
         ) {
           continue
         }
 
         const values = index.fields.map(({ path }) => ({
           path,
-          value: getObjectDotNotation(indexData, path),
+          value: submitted
+            ? readIndexPath({ data: indexData, segments: path.split('.'), submitted }).value
+            : getObjectDotNotation(indexData, path),
         }))
 
         if (
@@ -258,7 +280,7 @@ export async function getCompoundIndexErrors({
     }
 
     for (const { field, path } of index.fields) {
-      errors.push({
+      errors.set(path, {
         label: field.label || undefined,
         message: req.t('error:valueMustBeUnique'),
         path,
@@ -266,7 +288,84 @@ export async function getCompoundIndexErrors({
     }
   }
 
-  return errors
+  return [...errors.values()]
+}
+
+/**
+ * Preserve the public values of MongoDB existence filters before a replacement can edit them.
+ * The candidate read can supply {} or [] for a field that is absent in storage.
+ */
+export function getOriginalPartialIndexValues({
+  collection,
+  data,
+}: {
+  collection: SanitizedCollectionConfig
+  data: JsonObject
+}): Map<string, unknown> | undefined {
+  let values: Map<string, unknown> | undefined
+  for (const { fields, requireExists, unique } of collection.sanitizedIndexes) {
+    if (
+      !unique ||
+      !requireExists?.length ||
+      ![...fields, ...requireExists].some(({ pathHasLocalized }) => pathHasLocalized)
+    ) {
+      continue
+    }
+    values ??= new Map()
+    for (const { path } of requireExists) {
+      if (!values.has(path)) {
+        values.set(
+          path,
+          deepCopyObjectSimple(readIndexPath({ data, segments: path.split('.') }).value),
+        )
+      }
+    }
+  }
+  return values
+}
+
+/** Read one index path as a partial update: objects merge, arrays replace, and undefined is omitted. */
+function readIndexPath({
+  data,
+  segments,
+  submitted,
+}: {
+  data: unknown
+  segments: string[]
+  submitted?: unknown
+}): { exists: boolean; value: unknown } {
+  const value = submitted === undefined ? data : submitted
+  if (!segments.length) {
+    if (isIndexObject(data) && isIndexObject(submitted)) {
+      return { exists: true, value: deepMergeWithSourceArraysIgnoringUndefined(data, submitted) }
+    }
+    return { exists: value !== undefined, value }
+  }
+  if (Array.isArray(value)) {
+    const rows = value.map((row) => readIndexPath({ data: row, segments }))
+    return { exists: rows.some(({ exists }) => exists), value: rows.map(({ value }) => value) }
+  }
+  if (value == null || typeof value !== 'object') {
+    return { exists: false, value: undefined }
+  }
+  const [key, ...rest] = segments
+  return readIndexPath({
+    data:
+      data && typeof data === 'object' && Object.hasOwn(data, key!)
+        ? (data as JsonObject)[key!]
+        : undefined,
+    segments: rest,
+    submitted:
+      submitted && typeof submitted === 'object' && Object.hasOwn(submitted, key!)
+        ? (submitted as JsonObject)[key!]
+        : undefined,
+  })
+}
+
+function isIndexObject(value: unknown): value is JsonObject {
+  return Boolean(
+    value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype,
+  )
 }
 
 /** Checks whether a dotted field path exists, traversing array rows and counting null as present. */

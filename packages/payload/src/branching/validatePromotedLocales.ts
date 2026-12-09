@@ -81,6 +81,7 @@ export async function validateStoredTranslation({
   data,
   docWithLocales,
   fieldsToValidate,
+  originalIndexValues,
   overrideAccess,
   req,
 }: {
@@ -89,6 +90,7 @@ export async function validateStoredTranslation({
   docWithLocales?: JsonObject
   fieldsToValidate?: ReadonlySet<string>
   id: number | string
+  originalIndexValues?: Map<string, unknown>
   overrideAccess: boolean
   req: PayloadRequest
 }) {
@@ -126,6 +128,7 @@ export async function validateStoredTranslation({
       dataWithLocales: docWithLocales && { ...docWithLocales, [branchField]: MAIN_BRANCH },
       localesToValidate: [req.locale!],
       localizedIndexesOnly: true,
+      originalIndexValues,
       req,
     })
     if (errors.length) {
