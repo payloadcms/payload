@@ -11,7 +11,20 @@ import { deleteOperation } from '../operations/delete.js'
 export const deleteHandler: PayloadHandler = async (req) => {
   const collection = getRequestCollection(req)
 
-  const { depth, overrideLock, populate, select, trash, where } = parseParams(req.query)
+  const {
+    depth,
+    overrideLock,
+    permanentlyDeleteAssignedDocuments,
+    populate,
+    select,
+    trash,
+    where,
+  } = parseParams(req.query)
+
+  if (permanentlyDeleteAssignedDocuments !== undefined) {
+    req.context._payloadHierarchyPermanentlyDeleteAssignedDocuments =
+      permanentlyDeleteAssignedDocuments
+  }
 
   const result = await deleteOperation({
     collection,
