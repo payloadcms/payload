@@ -64,6 +64,11 @@ export async function prepareLocalizedFileCopy({
       overrideAccess: false,
       req: sourceReq,
     })
+  }
+  if (operation === 'update' && !source.filename) {
+    return () => Promise.resolve({})
+  }
+  if (!overrideAccess) {
     const fields = collection.flattenedFields.filter(({ name }) =>
       getFileFieldNames(collection).has(name),
     )

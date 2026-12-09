@@ -467,19 +467,57 @@ test.suite('Localized upload file endpoints', { config: './config.ts' }, () => {
       expect((await copy(false)).filename).toBe(first.filename)
       const replaced = await copy(true)
       expect(replaced.filename).not.toBe(first.filename)
-      await expect(
-        copyDataFromLocale({
-          collectionSlug: collection,
-          docID: fr.id,
-          fromLocale: 'en',
-          toLocale: 'de',
-          overrideData: true,
-          req,
-        }),
-      ).rejects.toThrow()
+      await copyDataFromLocale({
+        collectionSlug: collection,
+        docID: fr.id,
+        fromLocale: 'en',
+        toLocale: 'de',
+        overrideData: true,
+        req,
+      })
+      const preserved = await payload.findByID({
+        collection,
+        id: fr.id,
+        locale: 'de',
+        fallbackLocale: false,
+      })
+      expect(preserved.filename).toBe(replaced.filename)
     } finally {
       await payload.delete({ id: fr.id, collection })
     }
+  })
+
+  test('copies a caption from a locale without a file', async ({ payload }) => {
+    const collection = 'localized-unversioned'
+    const english = await payload.create({
+      collection,
+      data: { caption: 'English guide' },
+      filePath: image,
+      locale: 'en',
+    })
+    await payload.update({
+      collection,
+      id: english.id,
+      data: { caption: 'Guide français' },
+      locale: 'fr',
+    })
+    const user = (await payload.find({ collection: 'users', limit: 1, overrideAccess: true }))
+      .docs[0]!
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: 'users' } })
+    const read = { collection, id: english.id, fallbackLocale: false } as const
+    expect((await payload.findByID({ ...read, locale: 'fr' })).filename).toBeFalsy()
+    await copyDataFromLocale({
+      collectionSlug: collection,
+      docID: english.id,
+      fromLocale: 'fr',
+      toLocale: 'de',
+      overrideData: true,
+      req,
+    })
+    const german = await payload.findByID({ ...read, locale: 'de' })
+    expect(german.caption).toBe('Guide français')
+    expect(german.filename).toBeFalsy()
+    expect((await payload.findByID({ ...read, locale: 'en' })).filename).toBe(english.filename)
   })
 
   test('copies an ordinary caption through fallback and the exact French file', async ({
