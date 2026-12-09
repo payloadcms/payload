@@ -1845,6 +1845,54 @@ describe('Uploads', () => {
       await waitForBulkUploadResult(page)
     })
 
+    test('should show the status of each file in the compact bulk upload layout', async () => {
+      const viewport = page.viewportSize()
+
+      await page.setViewportSize({ height: 1024, width: 768 })
+
+      try {
+        await page.goto(mediaURL.list)
+
+        const bulkUploadButton = page.locator('.list-header__title-actions button', {
+          hasText: 'Bulk Upload',
+        })
+        const dropzoneInput = page.locator('.dropzone input[type="file"]')
+        await expect(async () => {
+          await bulkUploadButton.click()
+          await expect(dropzoneInput).toBeAttached({ timeout: 1500 })
+        }).toPass({ intervals: [500], timeout: 5000 })
+
+        await dropzoneInput.setInputFiles([
+          path.resolve(dirname, './ios-image.jpeg'),
+          path.resolve(dirname, './image.png'),
+        ])
+
+        const saveButton = page.locator('.bulk-upload--actions-bar__saveButtons button')
+        const firstRow = page.locator('.file-selections__fileRow').first()
+        await expect(saveButton).toBeEnabled()
+        await closeAllToasts(page)
+
+        const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+        try {
+          await saveButton.click()
+
+          // The strip shows only thumbnails, so a badge shows the progress; the row's name keeps
+          // the file name and the full status.
+          await expect(firstRow.locator('.file-selections__statusBadge')).toHaveText(/\d+%|…/)
+          await expect(firstRow).toHaveAccessibleName(/ios-image\.jpeg.*Uploading/)
+        } finally {
+          await stopThrottling()
+        }
+
+        await waitForBulkUploadResult(page)
+      } finally {
+        if (viewport) {
+          await page.setViewportSize(viewport)
+        }
+      }
+    })
+
     test('should bulk upload multiple files', async () => {
       // Navigate to the upload creation page
       await gotoAndWaitForForm(page, uploadsOne.create)

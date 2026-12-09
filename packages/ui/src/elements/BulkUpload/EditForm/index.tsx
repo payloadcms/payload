@@ -108,9 +108,25 @@ export function EditForm({
         </div>
         <ReportAllErrors />
         <GetFieldProxy />
+        <LockWhileBatchSaves />
       </Form>
     </OperationProvider>
   )
+}
+
+/**
+ * Marks this file's form as processing while the bulk save runs, so every field, the file and a
+ * custom `Upload` component lock the way they do during a save, which field config cannot undo.
+ */
+function LockWhileBatchSaves() {
+  const { isUploading } = useFormsManager()
+  const { setProcessing } = useForm()
+
+  useEffect(() => {
+    setProcessing(isUploading)
+  }, [isUploading, setProcessing])
+
+  return null
 }
 
 function GetFieldProxy() {

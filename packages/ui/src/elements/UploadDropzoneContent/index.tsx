@@ -11,6 +11,8 @@ const baseClass = 'upload-dropzone-content'
 export type UploadDropzoneContentProps = {
   readonly acceptMimeTypes?: string
   readonly className?: string
+  /** Disables selecting and pasting a file, e.g. while a save sends the form's file. */
+  readonly disabled?: boolean
   /** Extra controls rendered alongside the select/paste buttons, e.g. the single-upload field's custom `UploadControls`. */
   readonly extraControls?: React.ReactNode
   /** Allows selecting more than one file at once, used by the bulk upload drawer. */
@@ -25,6 +27,7 @@ export type UploadDropzoneContentProps = {
 export function UploadDropzoneContent({
   acceptMimeTypes,
   className,
+  disabled = false,
   extraControls,
   multiple,
   onFilesSelected,
@@ -38,7 +41,12 @@ export function UploadDropzoneContent({
   return (
     <div className={[baseClass, className].filter(Boolean).join(' ')}>
       <div className={`${baseClass}__buttons`}>
-        <Button buttonStyle="secondary" onClick={() => inputRef.current?.click()} size="medium">
+        <Button
+          buttonStyle="secondary"
+          disabled={disabled}
+          onClick={() => inputRef.current?.click()}
+          size="medium"
+        >
           {t('upload:selectFile')}
         </Button>
         <input
@@ -62,6 +70,7 @@ export function UploadDropzoneContent({
           className={[`${baseClass}__pasteFromClipboard`, pasteButtonClassName]
             .filter(Boolean)
             .join(' ')}
+          disabled={disabled}
           icon="clipboard"
           onClick={onPasteFromClipboard}
           size="medium"

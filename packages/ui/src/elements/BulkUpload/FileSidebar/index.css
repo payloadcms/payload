@@ -150,6 +150,11 @@
     color: var(--color-text-danger);
   }
 
+  /* Stands in for the status text in the compact layout below 1024px. */
+  .file-selections__statusBadge {
+    display: none;
+  }
+
   .file-selections__fileSize {
     font-size: var(--text-body-small-font-size);
     font-weight: var(--text-body-small-font-weight);
@@ -259,10 +264,52 @@
       }
     }
 
-    .file-selections__fileDetails,
     .file-selections__fileSize,
     .file-selections__remove--underlay {
       display: none;
+    }
+
+    /* The name and status stay in the row's accessible name without taking room in the strip. */
+    .file-selections__fileDetails {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .file-selections__statusBadge {
+      position: absolute;
+      inset-inline: var(--spacer-1);
+      inset-block-end: var(--spacer-1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: var(--spacer-3);
+      border-radius: var(--radius-small);
+      background-color: var(--color-bg);
+      color: var(--color-text);
+      font-size: var(--text-body-small-font-size);
+      line-height: var(--text-body-small-line-height);
+      pointer-events: none;
+
+      svg {
+        width: var(--spacer-3);
+        height: var(--spacer-3);
+      }
+    }
+
+    .file-selections__statusBadge--saved {
+      color: var(--color-text-success);
+    }
+
+    .file-selections__statusBadge--failed {
+      color: var(--color-text-danger);
+    }
+
+    .file-selections__fileRowContainer--waiting .file-selections__thumbnail {
+      opacity: 0.5;
     }
 
     .file-selections__fileRowContainer--active .file-selections__thumbnail {
