@@ -31,6 +31,8 @@ test.suite(
     test.afterEach(() => {
       _internal_jobSystemGlobals.shouldAutoRun = false
       _internal_jobSystemGlobals.shouldAutoSchedule = false
+      // Tests that freeze or move the job system's clock must not affect the next test
+      _internal_jobSystemGlobals.getCurrentDate = () => new Date()
     })
 
     test.beforeEach(async ({ payload, restClient }) => {

@@ -146,7 +146,10 @@ export function checkQueueableTimeConstraints({
   // after it and the same slot is never queued twice.
   const cron = new Cron(scheduleConfig.cron)
   const now = getCurrentDate()
-  const lastSlot = lastScheduledRun ? new Date(lastScheduledRun) : undefined
+  const parsedLastRun = lastScheduledRun ? new Date(lastScheduledRun) : undefined
+  // Ignore a stored value that isn't a valid date instead of letting it stop the schedule
+  const lastSlot =
+    parsedLastRun && !Number.isNaN(parsedLastRun.getTime()) ? parsedLastRun : undefined
   let nextRun = cron.nextRun(lastSlot ?? now)
 
   // If slots came due since then (the previous job was still pending, or the scheduler was down),
