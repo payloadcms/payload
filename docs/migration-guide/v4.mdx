@@ -1095,6 +1095,22 @@ The following deprecated props have been removed from `TableColumnsProvider` and
 </TableColumnsProvider>
 ```
 
+### `Dots` and `ThreeDotsIcon` exports removed
+
+Custom Admin components that import `Dots` or `ThreeDotsIcon` from `@payloadcms/ui` can use `MoreIcon` for the horizontal three-dot graphic.
+
+```diff
+-import { ThreeDotsIcon } from '@payloadcms/ui'
++import { MoreIcon } from '@payloadcms/ui'
+
+-<ThreeDotsIcon />
++<MoreIcon />
+```
+
+`MoreIcon` renders horizontally. Apply a custom class to rotate it if your layout requires a vertical graphic.
+
+For a menu trigger, pass a `MoreButton` with an `aria-label` as the `button` and set `buttonType="custom"` on `Popup`. See [Button](../ui-components/button#more-options).
+
 ### Rich text adapters no longer expose translations
 
 The `i18n` property on `RichTextAdapter` (and its return type from adapter provider functions) has been removed. It was deprecated in v3 in favour of merging translations directly into `config.i18n.translations` inside the adapter provider.
