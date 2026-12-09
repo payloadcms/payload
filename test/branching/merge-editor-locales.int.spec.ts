@@ -10,13 +10,24 @@ import { createTrustedPayload } from './trustedPayload.js'
 const branch = 'Translated editor blocks'
 const collection = translatedEditorOwnersSlug
 
-function editorContent({ target }: { target?: number | string }) {
+function editorContent({
+  target,
+  polymorphicTarget,
+}: {
+  polymorphicTarget?: { relationTo: string; value: number | string }
+  target?: number | string
+}) {
   return {
     root: {
       children: [
         {
           type: 'block',
-          fields: { id: '66685716795f191f08367b1a', blockType: translatedLinkBlockSlug, target },
+          fields: {
+            id: '66685716795f191f08367b1a',
+            blockType: translatedLinkBlockSlug,
+            target,
+            polymorphicTarget,
+          },
           version: 2,
         },
       ],
@@ -107,6 +118,40 @@ test.suite(
 
       expect(preview.validationErrors).toContainEqual(
         expect.objectContaining({ docID: owner.id, locale: 'fr', path: 'data.content.target' }),
+      )
+    })
+
+    test('should validate a copied candidate with a translated polymorphic editor relationship', async ({
+      payload,
+    }) => {
+      const { owner, target, trusted } = await prepareEditorTranslation({ payload })
+      const polymorphicTarget = { relationTo: nativeValidationSlug, value: target.id }
+      await trusted.update({
+        id: owner.id,
+        branch,
+        collection,
+        data: { content: editorContent({ polymorphicTarget }) },
+        locale: 'fr',
+      })
+
+      const validate = payload.config.branching.validate
+      vi.spyOn(payload.config.branching, 'validate').mockImplementation((args) =>
+        validate({ ...args, candidates: structuredClone(args.candidates) }),
+      )
+
+      expect((await trusted.branches.merge({ branch, dryRun: true })).validationErrors).toEqual([])
+      await trusted.update({
+        id: target.id,
+        collection: nativeValidationSlug,
+        data: { title: 'Ineligible target' },
+      })
+      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      expect(preview.validationErrors).toContainEqual(
+        expect.objectContaining({
+          docID: owner.id,
+          locale: 'fr',
+          path: 'data.content.polymorphicTarget',
+        }),
       )
     })
 

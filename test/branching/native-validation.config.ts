@@ -115,6 +115,13 @@ export default buildConfigWithDefaults({
             relationTo: nativeValidationSlug,
             filterOptions: { title: { equals: 'Eligible target' } },
           },
+          {
+            name: 'polymorphicTarget',
+            type: 'relationship',
+            localized: true,
+            relationTo: [nativeValidationSlug],
+            filterOptions: { title: { equals: 'Eligible target' } },
+          },
         ],
       },
     ],

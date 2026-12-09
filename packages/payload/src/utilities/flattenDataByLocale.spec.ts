@@ -1,4 +1,5 @@
 import type { Field, FlattenedBlock } from '../fields/config/types.js'
+import type { PayloadRequest } from '../types/index.js'
 
 import { describe, expect, it } from 'vitest'
 
@@ -10,6 +11,42 @@ const localizedText = (name: string): Field => ({
 })
 
 describe('flattenDataByLocale', () => {
+  it('should skip stored editor nodes when their schemas have no localized fields', () => {
+    const body = { root: { children: [] } }
+    let schemaReads = 0
+    const fields: Field[] = [
+      {
+        name: 'body',
+        type: 'richText',
+        editor: {
+          CellComponent: 'TestCell',
+          FieldComponent: 'TestField',
+          getStoredSubFields: () => {
+            throw new Error('Read a fully shared editor')
+          },
+          getSubFieldSchemas: () => {
+            schemaReads++
+            return [[{ name: 'label', type: 'text' }]]
+          },
+          validate: () => true,
+        },
+      },
+    ]
+    const req = { payload: { config: { blocks: [] } } } as unknown as PayloadRequest
+
+    for (const locale of ['en', 'fr']) {
+      const view = projectDataByLocale({
+        configBlockReferences: [],
+        docWithLocales: { body },
+        fields,
+        locale,
+        req,
+      })
+      expect(view.body).toBe(body)
+    }
+    expect(schemaReads).toBe(1)
+  })
+
   it('should reuse untouched rows and editor values when reading one locale', () => {
     const fields: Field[] = [
       { name: 'rows', type: 'array', fields: [{ name: 'title', type: 'text', localized: true }] },

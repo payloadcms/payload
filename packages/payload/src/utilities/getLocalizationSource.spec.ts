@@ -5,6 +5,37 @@ import { describe, expect, it } from 'vitest'
 import { getLocalizationSource } from './getLocalizationSource.js'
 
 describe('getLocalizationSource', () => {
+  it('should check stored editor fields even when the adapter cannot enumerate their schemas', () => {
+    const field: Field = {
+      name: 'content',
+      type: 'richText',
+      editor: {
+        CellComponent: 'TestCell',
+        FieldComponent: 'TestField',
+        getStoredSubFields: () => [],
+        validate: () => true,
+      },
+    }
+
+    expect(getLocalizationSource({ fields: [field] })).toBe('referenced')
+  })
+
+  it('should keep an editor with only shared node fields unlocalized', () => {
+    const field: Field = {
+      name: 'content',
+      type: 'richText',
+      editor: {
+        CellComponent: 'TestCell',
+        FieldComponent: 'TestField',
+        getSubFieldSchemas: () => [[{ type: 'text', name: 'label' }]],
+        getStoredSubFields: () => [],
+        validate: () => true,
+      },
+    }
+
+    expect(getLocalizationSource({ fields: [field] })).toBe(false)
+  })
+
   it('should inspect a shared inline block only once', () => {
     let visits = 0
     const shared: Block = {

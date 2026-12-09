@@ -172,8 +172,45 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     vi.restoreAllMocks()
   })
 
-  for (const delegated of [false, true]) {
-    test(`should use prepared shared values for a stored translation in ${delegated ? 'delegated' : 'native'} validation`, async ({
+  test('should preserve the delegated order of ordinary updates across documents', async ({
+    payload,
+  }) => {
+    const collection = nativeValidationSlug
+    const trusted = createTrustedPayload(payload)
+    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    for (const title of ['First', 'Second']) {
+      const doc = await trusted.create({ collection, data: { ...validData, title } })
+      await trusted.update({ id: doc.id, branch, collection, data: { title } })
+    }
+
+    const expected: string[] = []
+    const actual: string[] = []
+    const validate = payload.config.branching.validate
+    vi.spyOn(payload.config.branching, 'validate').mockImplementation((args) => {
+      const candidates = [...args.candidates].sort((a, b) => a.locale!.localeCompare(b.locale!))
+      expected.push(...candidates.map(({ data, locale }) => `${data?.title}:${locale}`))
+      return validate({ ...args, candidates })
+    })
+    const hooks = payload.collections[collection]!.config.hooks
+    const beforeChange = hooks.beforeChange
+    hooks.beforeChange = [
+      ...beforeChange,
+      ({ data, req }) => {
+        actual.push(`${data.title}:${req.locale}`)
+        return data
+      },
+    ]
+    try {
+      await trusted.branches.merge({ branch, dryRun: true })
+      expect(expected).toHaveLength(4)
+      expect(actual).toEqual(expected)
+    } finally {
+      hooks.beforeChange = beforeChange
+    }
+  })
+
+  for (const mode of ['native', 'delegated', 'single-candidate'] as const) {
+    test(`should use prepared shared values for a stored translation in ${mode} validation`, async ({
       payload,
     }) => {
       const collection = nativeValidationSlug
@@ -206,22 +243,28 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
       const filterOptions = related.filterOptions
       const previewLocales: string[] = []
       const validate = payload.config.branching.validate
+      const delegated = mode !== 'native'
       if (delegated) {
-        vi.spyOn(payload.config.branching, 'validate').mockImplementation((args) =>
-          validate({
-            ...args,
-            candidates: args.candidates
-              .map((candidate) =>
-                candidate.locale === 'fr'
-                  ? {
-                      ...candidate,
-                      data: { ...candidate.data, translatedKey: 'Delegated translation' },
-                    }
-                  : candidate,
-              )
-              .sort((a) => (a.locale === 'fr' ? -1 : 1)),
-          }),
-        )
+        vi.spyOn(payload.config.branching, 'validate').mockImplementation(async (args) => {
+          const candidates = args.candidates.map((candidate) =>
+            candidate.locale === 'fr'
+              ? {
+                  ...candidate,
+                  data: { ...candidate.data, translatedKey: 'Delegated translation' },
+                }
+              : candidate,
+          )
+          if (mode === 'single-candidate') {
+            for (const candidate of candidates) {
+              const result = await validate({ ...args, candidates: [candidate] })
+              if (!result.valid) {
+                return result
+              }
+            }
+            return { errors: [], valid: true }
+          }
+          return validate({ ...args, candidates: candidates.reverse() })
+        })
       }
       try {
         localization.localeCodes = ['fr', 'en']
