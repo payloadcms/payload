@@ -25,7 +25,7 @@ function readDetachedNodeFields({ payload }: { payload: Payload }) {
   const read = editor.getStoredSubFields!
   vi.spyOn(editor, 'getStoredSubFields').mockImplementation(function* (args) {
     for (const node of read(args)) {
-      yield { fields: node.fields, data: { ...node.data } }
+      yield { fields: node.fields, data: structuredClone(node.data) }
     }
   })
 }
@@ -121,7 +121,7 @@ test.suite(
         branch,
         collection,
         data: {
-          featureContent: {
+          content: {
             root: {
               children: [node],
               direction: null,
@@ -133,6 +133,7 @@ test.suite(
           },
         },
       })
+      readDetachedNodeFields({ payload })
       expect((await trusted.branches.merge({ branch, dryRun: true })).validationErrors).toEqual([])
       await trusted.update({
         id: target.id,
@@ -141,7 +142,7 @@ test.suite(
       })
       const preview = await trusted.branches.merge({ branch, dryRun: true })
       expect(preview.validationErrors).toContainEqual(
-        expect.objectContaining({ locale: 'fr', path: 'data.featureContent.target' }),
+        expect.objectContaining({ locale: 'fr', path: 'data.content.target' }),
       )
     })
 
@@ -284,6 +285,7 @@ test.suite(
       })
 
       const validate = payload.config.branching.validate
+      readDetachedNodeFields({ payload })
       vi.spyOn(payload.config.branching, 'validate').mockImplementation((args) =>
         validate({ ...args, candidates: structuredClone(args.candidates) }),
       )

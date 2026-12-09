@@ -57,10 +57,5 @@ export const TranslatedEditorOwners: CollectionConfig = {
         validate: () => true,
       }),
     },
-    {
-      name: 'featureContent',
-      type: 'richText',
-      editor: lexicalEditor({ features: [ParagraphTargetFeature()] }),
-    },
   ],
 }
