@@ -84,6 +84,41 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     expect(stored.filename).toEqual({ en: english.filename, fr: renamed.filename })
   })
 
+  test('returns selected draft fields with a custom thumbnail', async ({ payload }) => {
+    const collection = 'localized-drafts'
+    const upload = payload.collections[collection].config.upload
+    const previous = upload.adminThumbnail
+    try {
+      upload.adminThumbnail = ({ doc }) =>
+        typeof doc.caption === 'string' ? '/thumb/' + doc.caption : null
+      const doc = await payload.create({
+        collection,
+        data: { _status: 'published', caption: 'published' },
+        file: await imageFile({ name: 'draft-thumbnail', red: 12 }),
+      })
+      await payload.update({
+        collection,
+        id: doc.id,
+        data: { caption: 'draft' },
+        draft: true,
+      })
+      const selected = await payload.findByID({
+        collection,
+        id: doc.id,
+        draft: true,
+        select: { caption: true, thumbnailURL: true, url: true },
+      })
+      expect(selected).toEqual({
+        id: doc.id,
+        caption: 'draft',
+        thumbnailURL: '/thumb/draft',
+        url: doc.url,
+      })
+    } finally {
+      upload.adminThumbnail = previous
+    }
+  })
+
   for (const overrideAccess of [false, true]) {
     test(`returns selected version fields with a custom thumbnail when overrideAccess is ${overrideAccess}`, async ({
       payload,

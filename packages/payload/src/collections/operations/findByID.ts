@@ -180,8 +180,8 @@ export const findByIDOperation = async <
   if (
     collectionConfig.versions?.drafts &&
     replaceWithVersion &&
-    select &&
-    getSelectMode(select) === 'include'
+    dbSelect &&
+    getSelectMode(dbSelect) === 'include'
   ) {
     dbSelect = { ...dbSelect, createdAt: true, updatedAt: true }
   }
