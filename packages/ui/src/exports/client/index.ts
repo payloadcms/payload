@@ -323,7 +323,7 @@ export { RelationshipField, RelationshipInput } from '../../fields/Relationship/
 export { RichTextField } from '../../fields/RichText/index.js'
 export { RowField } from '../../fields/Row/index.js'
 export { formatOptions, SelectField, SelectInput } from '../../fields/Select/index.js'
-export { TabsField, TabsProvider } from '../../fields/Tabs/index.js'
+export { TabsField, TabsProvider, useTabsField } from '../../fields/Tabs/index.js'
 export { TabComponent } from '../../fields/Tabs/Tab/index.js'
 export { SlugField } from '../../fields/Slug/index.js'
 

@@ -396,6 +396,7 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
       const newField = Object.entries(action).reduce((field, [key, value]) => {
         if (
           [
+            'activeTab',
             'disableFormData',
             'errorMessage',
             'initialValue',
