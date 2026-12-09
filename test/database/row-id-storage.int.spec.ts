@@ -207,8 +207,71 @@ test.suite('row ID storage', { config: './config.ts' }, () => {
 
         await append(additions)
         const retried = await payload.findByID({ collection, id, overrideAccess: true })
-        expect(retried.items).toHaveLength(additions.length + 1)
-        expect(retried.items).toEqual(expect.arrayContaining([original, ...additions]))
+        expect(retried.items).toEqual([original, ...additions])
+      })
+
+      test('keeps nested values on the correct rows when appending a mixed batch', async ({
+        payload,
+      }) => {
+        const collection = 'reserved-field-name-clashes'
+        const { id } = await payload.create({
+          collection,
+          data: { localizedScores: [{ values: [10] }] },
+          overrideAccess: true,
+        })
+        await payload.db.updateOne({
+          collection,
+          id,
+          data: {
+            localizedScores: {
+              $push: [{ id: 'empty' }, { id: 'with-scores', values: { en: [20, 30], es: [40] } }],
+            },
+          },
+        })
+        const saved = await payload.findByID({
+          collection,
+          id,
+          locale: 'all',
+          overrideAccess: true,
+        })
+        expect(saved.localizedScores).toMatchObject([
+          { values: { en: [10] } },
+          { id: 'empty' },
+          { id: 'with-scores', values: { en: [20, 30], es: [40] } },
+        ])
+      })
+
+      test('allocates distinct array positions for concurrent appends', async ({ payload }) => {
+        const collection = rowIDStorageSlug
+        const { id } = await payload.create({
+          collection,
+          data: { items: [{ label: 'Original' }] },
+          overrideAccess: true,
+        })
+        const append = (prefix: string) =>
+          payload.db.updateOne({
+            collection,
+            id,
+            data: {
+              items: {
+                $push: [1, 2].map((n) => ({ id: `${prefix}-${n}`, label: `${prefix} ${n}` })),
+              },
+            },
+          })
+
+        await Promise.all([append('A'), append('B')])
+
+        const table = payload.db.tables.row_id_storage_items
+        const rows: { label: string; order: number }[] = await payload.db.drizzle
+          .select({ label: table.label, order: table._order })
+          .from(table)
+          .where(eq(table._parentID, id))
+          .orderBy(table._order)
+        expect(rows.map((row) => row.order)).toEqual([1, 2, 3, 4, 5])
+        expect([
+          ['Original', 'A 1', 'A 2', 'B 1', 'B 2'],
+          ['Original', 'B 1', 'B 2', 'A 1', 'A 2'],
+        ]).toContainEqual(rows.map((row) => row.label))
       })
 
       test('rolls back rows with repeated positions when a later public ID already exists', async ({

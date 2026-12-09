@@ -3,133 +3,168 @@ import type { FlattenedArrayField } from 'payload'
 import { fieldShouldBeLocalized } from 'payload/shared'
 
 import type { DrizzleAdapter } from '../../types.js'
-import type {
-  ArrayRowToInsert,
-  BlockRowToInsert,
-  NumberToDelete,
-  RelationshipToDelete,
-  RowToInsert,
-  TextToDelete,
-} from './types.js'
+import type { ArrayRowToInsert, RowToInsert } from './types.js'
 
 import { isArrayOfRows } from '../../utilities/isArrayOfRows.js'
 import { takePublicRowID } from './takePublicRowID.js'
 import { traverseFields } from './traverseFields.js'
 
-type Args = {
+type ArrayWrites = Pick<
+  RowToInsert,
+  | 'blocks'
+  | 'blocksToDelete'
+  | 'numbers'
+  | 'numbersToDelete'
+  | 'pathPrefixesToDelete'
+  | 'relationships'
+  | 'relationshipsToDelete'
+  | 'texts'
+  | 'textsToDelete'
+>
+
+type ArrayContext = {
   adapter: DrizzleAdapter
   arrayTableName: string
   baseTableName: string
-  blocks: {
-    [blockType: string]: BlockRowToInsert[]
-  }
-  blocksToDelete: Set<string>
-  data: unknown
   field: FlattenedArrayField
   locale?: string
-  numbers: Record<string, unknown>[]
-  numbersToDelete: NumberToDelete[]
   parentIsLocalized: boolean
-  path: string
-  pathPrefixesToDelete: RowToInsert['pathPrefixesToDelete']
-  relationships: Record<string, unknown>[]
-  relationshipsToDelete: RelationshipToDelete[]
-  texts: Record<string, unknown>[]
-  textsToDelete: TextToDelete[]
-  /**
-   * Set to a locale code if this set of fields is traversed within a
-   * localized array or block field
-   */
   withinArrayOrBlockLocale?: string
+  writes: ArrayWrites
 }
 
-export const transformArray = ({
+type Args = {
+  arrayPath: string
+  data: unknown
+} & ArrayContext
+
+function transformArrayRow({
   adapter,
   arrayTableName,
   baseTableName,
-  blocks,
-  blocksToDelete,
   data,
   field,
+  index,
   locale,
-  numbers,
-  numbersToDelete,
   parentIsLocalized,
   path,
-  pathPrefixesToDelete,
-  relationships,
-  relationshipsToDelete,
-  texts,
-  textsToDelete,
+  publicIDs,
   withinArrayOrBlockLocale,
-}: Args) => {
-  const newRows: ArrayRowToInsert[] = []
-  const publicIDs = new Set<string>()
-
-  const hasUUID = adapter.tables[arrayTableName]._uuid
-
-  if (isArrayOfRows(data)) {
-    data.forEach((arrayRow, i) => {
-      const newRow: ArrayRowToInsert = {
-        arrays: {},
-        arraysToPush: {},
-        locales: {},
-        row: {
-          _order: i + 1,
-        },
-        selects: {},
-      }
-
-      if (hasUUID) {
-        newRow.row._uuid = takePublicRowID({ publicIDs, row: arrayRow, tableName: arrayTableName })
-      }
-
-      if (locale) {
-        newRow.locales[locale] = {
-          _locale: locale,
-        }
-      }
-
-      if (fieldShouldBeLocalized({ field, parentIsLocalized }) && locale) {
-        newRow.row._locale = locale
-      }
-
-      if (withinArrayOrBlockLocale) {
-        newRow.row._locale = withinArrayOrBlockLocale
-      }
-
-      traverseFields({
-        adapter,
-        arrays: newRow.arrays,
-        arraysToPush: newRow.arraysToPush,
-        baseTableName,
-        blocks,
-        blocksToDelete,
-        columnPrefix: '',
-        data: arrayRow,
-        fieldPrefix: '',
-        fields: field.flattenedFields,
-        insideArrayOrBlock: true,
-        locales: newRow.locales,
-        numbers,
-        numbersToDelete,
-        parentIsLocalized: parentIsLocalized || field.localized,
-        parentTableName: arrayTableName,
-        path: `${path || ''}${field.name}.${i}.`,
-        pathPrefixesToDelete,
-        relationships,
-        relationshipsToAppend: [],
-        relationshipsToDelete,
-        row: newRow.row,
-        selects: newRow.selects,
-        texts,
-        textsToDelete,
-        withinArrayOrBlockLocale,
-      })
-
-      newRows.push(newRow)
-    })
+  writes,
+}: {
+  data: Record<string, unknown>
+  index: number
+  path: string
+  publicIDs: Set<string>
+} & ArrayContext): ArrayRowToInsert {
+  const newRow: ArrayRowToInsert = {
+    arrays: {},
+    arraysToPush: {},
+    locales: {},
+    row: { _order: index + 1 },
+    selects: {},
   }
 
-  return newRows
+  if (adapter.tables[arrayTableName]._uuid) {
+    newRow.row._uuid = takePublicRowID({ publicIDs, row: data, tableName: arrayTableName })
+  }
+  if (locale) {
+    newRow.locales[locale] = { _locale: locale }
+    if (fieldShouldBeLocalized({ field, parentIsLocalized })) {
+      newRow.row._locale = locale
+    }
+  }
+  if (withinArrayOrBlockLocale) {
+    newRow.row._locale = withinArrayOrBlockLocale
+  }
+
+  traverseFields({
+    ...writes,
+    adapter,
+    arrays: newRow.arrays,
+    arraysToPush: newRow.arraysToPush,
+    baseTableName,
+    columnPrefix: '',
+    data,
+    fieldPrefix: '',
+    fields: field.flattenedFields,
+    insideArrayOrBlock: true,
+    locales: newRow.locales,
+    parentIsLocalized: parentIsLocalized || Boolean(field.localized),
+    parentTableName: arrayTableName,
+    path,
+    relationshipsToAppend: [],
+    row: newRow.row,
+    selects: newRow.selects,
+    withinArrayOrBlockLocale,
+  })
+  return newRow
+}
+
+export function transformArray({ arrayPath, data, ...args }: Args): ArrayRowToInsert[] {
+  const rows: ArrayRowToInsert[] = []
+  const publicIDs = new Set<string>()
+  if (isArrayOfRows(data)) {
+    data.forEach((row, index) => {
+      rows.push(
+        transformArrayRow({ ...args, data: row, index, path: `${arrayPath}${index}.`, publicIDs }),
+      )
+    })
+  }
+  return rows
+}
+
+export function transformArrayAppend({ arrayPath, data, ...args }: Args): ArrayRowToInsert[] {
+  const rows: ArrayRowToInsert[] = []
+  const publicIDs = new Set<string>()
+  if (!isArrayOfRows(data)) {
+    return rows
+  }
+
+  data.forEach((row, index) => {
+    // Child paths stay relative until the database assigns this row its position.
+    const children: ArrayWrites = {
+      blocks: {},
+      blocksToDelete: new Set(),
+      numbers: [],
+      numbersToDelete: [],
+      pathPrefixesToDelete: new Set(),
+      relationships: [],
+      relationshipsToDelete: [],
+      texts: [],
+      textsToDelete: [],
+    }
+    const newRow = transformArrayRow({
+      ...args,
+      data: row,
+      index,
+      path: '',
+      publicIDs,
+      writes: children,
+    })
+    newRow.hasCustomOrder =
+      row._order !== undefined && args.field.flattenedFields.some(({ name }) => name === '_order')
+
+    const pathRows = [...children.texts, ...children.numbers, ...children.relationships]
+    const blockRows = Object.values(children.blocks).flat()
+    if (pathRows.length || blockRows.length) {
+      newRow.setAppendIndex = (appendIndex) => {
+        const prefix = `${arrayPath}${appendIndex}.`
+        for (const child of pathRows) {
+          child.path = `${prefix}${child.path as string}`
+        }
+        for (const { row: block } of blockRows) {
+          block._path = `${prefix}${block._path as string}`
+        }
+      }
+      args.writes.texts.push(...children.texts)
+      args.writes.numbers.push(...children.numbers)
+      args.writes.relationships.push(...children.relationships)
+      for (const [table, blocks] of Object.entries(children.blocks)) {
+        ;(args.writes.blocks[table] ??= []).push(...blocks)
+      }
+    }
+    rows.push(newRow)
+  })
+  return rows
 }

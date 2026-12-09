@@ -1,15 +1,25 @@
+export type ArrayAppends = Record<
+  string,
+  {
+    locales: string[]
+    path: string
+    rows: ArrayRowToInsert[]
+  }
+>
+
 export type ArrayRowToInsert = {
   arrays: {
     [tableName: string]: ArrayRowToInsert[]
   }
-  arraysToPush: {
-    [tableName: string]: ArrayRowToInsert[]
-  }
+  arraysToPush: ArrayAppends
+  hasCustomOrder?: boolean
   locales: {
     [locale: string]: Record<string, unknown>
   }
   row: Record<string, unknown>
   selects: RowToInsert['selects']
+  /** Set paths for fields stored outside the array table after the database assigns a position. */
+  setAppendIndex?: (index: number) => void
 }
 
 export type BlockRowToInsert = ArrayRowToInsert
@@ -42,9 +52,7 @@ export type RowToInsert = {
   arrays: {
     [tableName: string]: ArrayRowToInsert[]
   }
-  arraysToPush: {
-    [tableName: string]: ArrayRowToInsert[]
-  }
+  arraysToPush: ArrayAppends
   blocks: {
     [tableName: string]: BlockRowToInsert[]
   }
