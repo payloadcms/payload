@@ -26,6 +26,7 @@ type Args = {
   blocksToDelete: Set<string>
   data: unknown
   field: FlattenedArrayField
+  isAppend?: boolean
   locale?: string
   numbers: Record<string, unknown>[]
   numbersToDelete: NumberToDelete[]
@@ -51,6 +52,7 @@ export const transformArray = ({
   blocksToDelete,
   data,
   field,
+  isAppend,
   locale,
   numbers,
   numbersToDelete,
@@ -98,35 +100,65 @@ export const transformArray = ({
         newRow.row._locale = withinArrayOrBlockLocale
       }
 
+      // Appended rows get their position from the database. Collect their relative paths until then.
+      const appended:
+        | Pick<RowToInsert, 'blocks' | 'numbers' | 'relationships' | 'texts'>
+        | undefined = isAppend
+        ? { blocks: {}, numbers: [], relationships: [], texts: [] }
+        : undefined
       traverseFields({
         adapter,
         arrays: newRow.arrays,
         arraysToPush: newRow.arraysToPush,
         baseTableName,
-        blocks,
-        blocksToDelete,
+        blocks: appended?.blocks ?? blocks,
+        blocksToDelete: isAppend ? new Set() : blocksToDelete,
         columnPrefix: '',
         data: arrayRow,
         fieldPrefix: '',
         fields: field.flattenedFields,
         insideArrayOrBlock: true,
         locales: newRow.locales,
-        numbers,
-        numbersToDelete,
+        numbers: appended?.numbers ?? numbers,
+        numbersToDelete: isAppend ? [] : numbersToDelete,
         parentIsLocalized: parentIsLocalized || field.localized,
         parentTableName: arrayTableName,
-        path: `${path || ''}${field.name}.${i}.`,
+        path: isAppend ? '' : `${path || ''}${field.name}.${i}.`,
         pathPrefixesToDelete,
-        relationships,
+        relationships: appended?.relationships ?? relationships,
         relationshipsToAppend: [],
-        relationshipsToDelete,
+        relationshipsToDelete: isAppend ? [] : relationshipsToDelete,
         row: newRow.row,
         selects: newRow.selects,
-        texts,
-        textsToDelete,
+        texts: appended?.texts ?? texts,
+        textsToDelete: isAppend ? [] : textsToDelete,
         withinArrayOrBlockLocale,
       })
 
+      if (appended) {
+        newRow.hasCustomOrder =
+          arrayRow._order !== undefined &&
+          field.flattenedFields.some(({ name }) => name === '_order')
+        const pathRows = [...appended.texts, ...appended.numbers, ...appended.relationships]
+        const blockRows = Object.values(appended.blocks).flat()
+        if (pathRows.length || blockRows.length) {
+          newRow.setAppendIndex = (index) => {
+            const prefix = `${path}${field.name}.${index}.`
+            for (const row of pathRows) {
+              row.path = `${prefix}${row.path as string}`
+            }
+            for (const { row } of blockRows) {
+              row._path = `${prefix}${row._path as string}`
+            }
+          }
+          texts.push(...appended.texts)
+          numbers.push(...appended.numbers)
+          relationships.push(...appended.relationships)
+          for (const [table, rows] of Object.entries(appended.blocks)) {
+            ;(blocks[table] ??= []).push(...rows)
+          }
+        }
+      }
       newRows.push(newRow)
     })
   }

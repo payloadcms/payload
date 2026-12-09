@@ -21,8 +21,9 @@ import { transform } from '../transform/read/index.js'
 import { transformForWrite } from '../transform/write/index.js'
 import { hasCompanionRelation } from '../utilities/hasCompanionRelation.js'
 import { markWrite } from '../utilities/readAfterWrite.js'
+import { appendArrayRows } from './appendArrayRows.js'
 import { deleteExistingArrayRows } from './deleteExistingArrayRows.js'
-import { deleteExistingRowsByPath } from './deleteExistingRowsByPath.js'
+import { deleteExistingRowsByPath, excludeAppendedArrayPaths } from './deleteExistingRowsByPath.js'
 import { handleUpsertError } from './handleUpsertError.js'
 import { insertArrayAndBlockRows } from './insertArrayAndBlockRows.js'
 import { shouldUseOptimizedUpsertRow } from './shouldUseOptimizedUpsertRow.js'
@@ -80,15 +81,13 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         ? and(eq(adapter.tables[tableName].id, id), where)
         : eq(adapter.tables[tableName].id, id)
 
-      // First, handle $push arrays
-
-      if (arraysToPush && Object.keys(arraysToPush)?.length) {
-        await insertArrayAndBlockRows({
-          adapter,
-          db,
-          rowsByParent: [{ parentID: insertedRow.id, rows: arraysToPush }],
-        })
-      }
+      await appendArrayRows({
+        adapter,
+        appends: arraysToPush,
+        db,
+        parentID: id,
+        parentTableName: tableName,
+      })
 
       // If row.updatedAt is not set, delete it to avoid triggering hasDataToUpdate. `updatedAt` may be explicitly set to null to
       // disable triggering hasDataToUpdate.
@@ -269,6 +268,14 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
       })
     }
 
+    await appendArrayRows({
+      adapter,
+      appends: rowToInsert.arraysToPush,
+      db,
+      parentID: insertedRow.id,
+      parentTableName: tableName,
+    })
+
     const localesToInsert: Record<string, unknown>[] = []
     const relationsToInsert: Record<string, unknown>[] = []
     const textsToInsert: Record<string, unknown>[] = []
@@ -344,6 +351,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
 
       await deleteExistingRowsByPath({
         adapter,
+        appends: rowToInsert.arraysToPush,
         db,
         localeColumnName: 'locale',
         parentColumnName: 'parent',
@@ -555,6 +563,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     ) {
       await deleteExistingRowsByPath({
         adapter,
+        appends: rowToInsert.arraysToPush,
         db,
         localeColumnName: 'locale',
         parentColumnName: 'parent',
@@ -586,6 +595,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     ) {
       await deleteExistingRowsByPath({
         adapter,
+        appends: rowToInsert.arraysToPush,
         db,
         localeColumnName: 'locale',
         parentColumnName: 'parent',
@@ -610,21 +620,28 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     // //////////////////////////////////
 
     if (operation === 'update') {
-      for (const tableName of rowToInsert.blocksToDelete) {
-        const blockTable = adapter.tables[tableName]
-        await adapter.deleteWhere({
-          db,
-          tableName,
-          where: eq(blockTable._parentID, insertedRow.id),
-        })
-      }
-
       for (const arrayTableName of Object.keys(rowToInsert.arrays)) {
         await deleteExistingArrayRows({
           adapter,
           db,
           parentID: insertedRow.id,
+          preserveLocales: rowToInsert.arraysToPush[arrayTableName]?.locales,
           tableName: arrayTableName,
+        })
+      }
+      for (const tableName of rowToInsert.blocksToDelete) {
+        const blockTable = adapter.tables[tableName]
+        await adapter.deleteWhere({
+          db,
+          tableName,
+          where: and(
+            eq(blockTable._parentID, insertedRow.id),
+            excludeAppendedArrayPaths({
+              appends: rowToInsert.arraysToPush,
+              localeColumn: blockTable._locale,
+              pathColumn: blockTable._path,
+            }),
+          )!,
         })
       }
     }
@@ -638,10 +655,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     await insertArrayAndBlockRows({
       adapter,
       db,
-      rowsByParent: [rowToInsert.arrays, rowToInsert.arraysToPush].map((rows) => ({
-        parentID: insertedRow.id,
-        rows,
-      })),
+      rowsByParent: [{ parentID: insertedRow.id, rows: rowToInsert.arrays }],
     })
 
     // //////////////////////////////////

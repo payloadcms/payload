@@ -143,7 +143,7 @@ export const traverseFields = ({
         return
       }
 
-      const arrayTableName = adapter.tableNameMap.get(`${parentTableName}_${columnName}`)
+      const arrayTableName = adapter.tableNameMap.get(`${parentTableName}_${columnName}`)!
       const arrayPathPrefix = `${path || ''}${field.name}.`
 
       if (isLocalized) {
@@ -176,6 +176,7 @@ export const traverseFields = ({
                 blocksToDelete,
                 data: localeData,
                 field,
+                isAppend: push,
                 locale: localeKey,
                 numbers,
                 numbersToDelete,
@@ -190,10 +191,13 @@ export const traverseFields = ({
               })
 
               if (push) {
-                if (!arraysToPush[arrayTableName]) {
-                  arraysToPush[arrayTableName] = []
-                }
-                arraysToPush[arrayTableName] = arraysToPush[arrayTableName].concat(newRows)
+                const append = (arraysToPush[arrayTableName] ??= {
+                  locales: [],
+                  path: arrayPathPrefix,
+                  rows: [],
+                })
+                append.locales.push(localeKey)
+                append.rows = append.rows.concat(newRows)
               } else {
                 if (!arrays[arrayTableName]) {
                   arrays[arrayTableName] = []
@@ -224,6 +228,7 @@ export const traverseFields = ({
           blocksToDelete,
           data: value,
           field,
+          isAppend: push,
           numbers,
           numbersToDelete,
           parentIsLocalized: parentIsLocalized || field.localized,
@@ -237,10 +242,12 @@ export const traverseFields = ({
         })
 
         if (push) {
-          if (!arraysToPush[arrayTableName]) {
-            arraysToPush[arrayTableName] = []
-          }
-          arraysToPush[arrayTableName] = arraysToPush[arrayTableName].concat(newRows)
+          const append = (arraysToPush[arrayTableName] ??= {
+            locales: [],
+            path: arrayPathPrefix,
+            rows: [],
+          })
+          append.rows = append.rows.concat(newRows)
         } else {
           if (!arrays[arrayTableName]) {
             arrays[arrayTableName] = []
