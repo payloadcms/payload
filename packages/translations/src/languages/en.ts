@@ -584,6 +584,7 @@ export const enTranslations = {
   hierarchy: {
     folderLocation: 'Folder location',
     goTo: 'Go to "{{name}}"',
+    invalidParent: 'Choose a different parent. This selection would create a loop.',
     itemsMovedTo: '{{title}} moved to {{destination}}',
     itemsMovedToRoot: '{{title}} moved to root',
     moveTo: 'Move to...',
@@ -643,6 +644,11 @@ export const enTranslations = {
     addFile: 'Add file',
     addFiles: 'Add files',
     bulkUpload: 'Bulk Upload',
+    bulkUploadFailed: 'Failed to upload {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Uploaded {{count}} of {{total}} {{label}}. Fix the others and save again.',
+    bulkUploadPosition: '{{current}} of {{total}}',
+    bulkUploadSucceeded: 'Uploaded {{count}} {{label}}.',
     cancelUpload: 'Cancel upload',
     copyLinkToFile: 'Copy link to file',
     copyURL: 'Copy URL',
@@ -650,6 +656,8 @@ export const enTranslations = {
     cropBottom: 'Bottom crop handle',
     cropBottomLeft: 'Bottom-left crop handle',
     cropBottomRight: 'Bottom-right crop handle',
+    cropLargerThanImage:
+      'The crop is larger than the image. The crop is {{cropWidth}} × {{cropHeight}} pixels, and the image is {{imageWidth}} × {{imageHeight}} pixels.',
     cropLeft: 'Left crop handle',
     cropRight: 'Right crop handle',
     cropToolDescription:
@@ -661,6 +669,7 @@ export const enTranslations = {
     dragAndDrop: 'Drag and drop a file',
     dragAndDropHere: 'or drag and drop a file here',
     editImage: 'Edit Image',
+    file: 'File',
     fileName: 'File Name',
     fileSize: 'File Size',
     filesToUpload: 'Files to Upload',
@@ -678,6 +687,7 @@ export const enTranslations = {
     pasteFromClipboard: 'Paste from clipboard',
     pasteURL: 'Paste URL',
     previewSizes: 'Preview Sizes',
+    processingAndSavingFile: 'Processing and saving {{filename}}…',
     renameFile: 'Rename file',
     replaceFile: 'Replace file',
     resumingFile: 'Resuming {{filename}}',
@@ -689,6 +699,16 @@ export const enTranslations = {
     setFocalPoint: 'Set focal point',
     sizes: 'Sizes',
     sizesFor: 'Sizes for {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'No configured transformer applies this key at upload. {{owners}} builds the {{mimeType}} variants of "{{collection}}" on request, and the original file is not stored.',
+    transformKeyNeedsStoredOriginal_other:
+      'No configured transformer applies this key at upload. {{owners}} build the {{mimeType}} variants of "{{collection}}" on request, and the original file is not stored.',
+    transformKeyNotAppliedAtRequest_one:
+      'No configured transformer applies this key at upload. {{owners}} builds the {{mimeType}} variants of "{{collection}}" on request, but does not apply this key at request time.',
+    transformKeyNotAppliedAtRequest_other:
+      'No configured transformer applies this key at upload. {{owners}} build the {{mimeType}} variants of "{{collection}}" on request, but do not apply this key at request time.',
+    transformKeySkippedByCompleteStage:
+      'The "{{completedTransformer}}" transformer returned complete, so the "{{skippedTransformer}}" transformer, which applies this key, did not run.',
     uploadFileMismatch: 'The selected file does not match the interrupted upload.',
     uploadingFile: 'Uploading {{filename}}',
     uploadingFileProgress: 'Uploading {{filename}}: {{percent}}%',
@@ -768,6 +788,8 @@ export const enTranslations = {
     draft: 'Draft',
     draftHasPublishedVersion: 'Draft (has published version)',
     draftSavedSuccessfully: 'Draft saved successfully.',
+    duplicateScheduledEvent:
+      'This event is already scheduled for this time. Choose a different time or delete the existing event.',
     lastSavedAgo: 'Saved {{distance}} ago',
     modifiedOnly: 'Modified only',
     moreVersions: 'More versions...',
@@ -794,6 +816,7 @@ export const enTranslations = {
     revertToPublished: 'Revert to published',
     revertUnsuccessful: 'Revert unsuccessful. No previously published version found.',
     saveDraft: 'Save Draft',
+    scheduleAs: 'Schedule as',
     scheduledSuccessfully: 'Scheduled successfully.',
     schedulePublish: 'Schedule Publish',
     selectLocales: 'Select locales to display',

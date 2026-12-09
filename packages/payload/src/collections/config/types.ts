@@ -48,6 +48,7 @@ import type {
   TypedCollectionSelect,
   TypedLocale,
 } from '../../index.js'
+import type { CollectionPreferences } from '../../preferences/types.js'
 import type {
   PayloadRequest,
   SelectIncludeType,
@@ -186,6 +187,8 @@ export type BeforeValidateHook<T extends TypeWithID = any> = (args: {
   collection: SanitizedCollectionConfig
   context: RequestContext
   data?: Partial<T>
+  /** Whether this operation saves a draft version. Undefined for validation-only operations. */
+  draft?: boolean
   /**
    * Hook operation being performed
    */
@@ -204,6 +207,8 @@ export type BeforeChangeHook<T extends TypeWithID = any> = (args: {
   collection: SanitizedCollectionConfig
   context: RequestContext
   data: Partial<T>
+  /** Whether this operation saves a draft version. Undefined for validation-only operations. */
+  draft?: boolean
   /**
    * Hook operation being performed
    */
@@ -223,6 +228,8 @@ export type AfterChangeHook<T extends TypeWithID = any> = (args: {
   context: RequestContext
   data: Partial<T>
   doc: T
+  /** Whether this operation saved a draft version. */
+  draft?: boolean
   /**
    * Hook operation being performed
    */
@@ -463,6 +470,11 @@ export type CollectionAdminOptions = {
    * Default columns to show in list view
    */
   defaultColumns?: string[]
+  /**
+   * Layout to show in the list view when the user has not picked one.
+   * Defaults to `'grid'` for upload collections and `'table'` for other collections.
+   */
+  defaultDocumentLayout?: CollectionPreferences['documentLayout']
   /**
    * Custom description for collection. This will also be used as JSDoc for the generated types
    */

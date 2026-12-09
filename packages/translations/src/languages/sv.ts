@@ -586,6 +586,7 @@ export const svTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Mappens plats',
     goTo: 'Gå till "{{name}}"',
+    invalidParent: 'Välj ett annat överordnat dokument. Det här valet skulle skapa en loop.',
     itemsMovedTo: '{{title}} flyttades till {{destination}}',
     itemsMovedToRoot: '{{title}} flyttad till rot',
     moveTo: 'Flytta till...',
@@ -645,6 +646,11 @@ export const svTranslations: DefaultTranslationsObject = {
     addFile: 'Lägg till fil',
     addFiles: 'Lägg till filer',
     bulkUpload: 'Massuppladdning',
+    bulkUploadFailed: 'Det gick inte att ladda upp {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Laddade upp {{count}} av {{total}} {{label}}. Åtgärda resten och spara igen.',
+    bulkUploadPosition: '{{current}} av {{total}}',
+    bulkUploadSucceeded: 'Laddade upp {{count}} {{label}}.',
     cancelUpload: 'Avbryt uppladdning',
     copyLinkToFile: 'Kopiera länk till fil',
     copyURL: 'Kopiera URL',
@@ -652,6 +658,8 @@ export const svTranslations: DefaultTranslationsObject = {
     cropBottom: 'Nedre beskärningshandtag',
     cropBottomLeft: 'Nedre vänstra beskärningshandtag',
     cropBottomRight: 'Nedre högra beskärningshandtag',
+    cropLargerThanImage:
+      'Beskärningsområdet är större än bilden. Beskärningsområdet är {{cropWidth}} × {{cropHeight}} pixlar och bilden är {{imageWidth}} × {{imageHeight}} pixlar.',
     cropLeft: 'Vänstra beskärningshandtag',
     cropRight: 'Högra beskärningshandtag',
     cropToolDescription:
@@ -663,6 +671,7 @@ export const svTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Dra och släpp en fil',
     dragAndDropHere: 'eller dra och släpp en fil här',
     editImage: 'Redigera bild',
+    file: 'Fil',
     fileName: 'Filnamn',
     fileSize: 'Filstorlek',
     filesToUpload: 'Filer att ladda upp',
@@ -680,6 +689,7 @@ export const svTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Klistra in från urklipp',
     pasteURL: 'Klistra in URL',
     previewSizes: 'Förhandsgranska storlekar',
+    processingAndSavingFile: 'Bearbetar och sparar {{filename}}…',
     renameFile: 'Byt namn på fil',
     replaceFile: 'Ersätt fil',
     resumingFile: 'Återupptar {{filename}}',
@@ -690,6 +700,16 @@ export const svTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Ställ in fokuspunkt',
     sizes: 'Storlekar',
     sizesFor: 'Storlekar för {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ingen konfigurerad transformator tillämpar den här nyckeln vid uppladdning. {{owners}} skapar {{mimeType}}-varianterna av "{{collection}}" vid begäran, och originalfilen lagras inte.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ingen konfigurerad transformator tillämpar den här nyckeln vid uppladdning. {{owners}} skapar {{mimeType}}-varianterna av "{{collection}}" vid begäran, och originalfilen lagras inte.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ingen konfigurerad transformator tillämpar den här nyckeln vid uppladdning. {{owners}} skapar {{mimeType}}-varianterna av "{{collection}}" vid begäran, men tillämpar inte den här nyckeln vid tidpunkten för begäran.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ingen konfigurerad transformator tillämpar den här nyckeln vid uppladdning. {{owners}} skapar {{mimeType}}-varianterna av "{{collection}}" vid begäran, men tillämpar inte den här nyckeln vid tidpunkten för begäran.',
+    transformKeySkippedByCompleteStage:
+      'Transformatorn "{{completedTransformer}}" returnerade complete, så transformatorn "{{skippedTransformer}}", som tillämpar den här nyckeln, kördes inte.',
     uploadFileMismatch: 'Den valda filen matchar inte den avbrutna uppladdningen.',
     uploadingFile: 'Laddar upp {{filename}}',
     uploadingFileProgress: 'Laddar upp {{filename}}: {{percent}} %',
@@ -770,6 +790,8 @@ export const svTranslations: DefaultTranslationsObject = {
     draft: 'Utkast',
     draftHasPublishedVersion: 'Utkast (har publicerad version)',
     draftSavedSuccessfully: 'Utkastet sparades',
+    duplicateScheduledEvent:
+      'Den här händelsen är redan schemalagd för den här tiden. Välj en annan tid eller ta bort den befintliga händelsen.',
     lastSavedAgo: 'Sparad för {{distance}} sedan',
     modifiedOnly: 'Endast ändringar',
     moreVersions: 'Fler versioner...',
@@ -796,6 +818,7 @@ export const svTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Återställ publicerad',
     revertUnsuccessful: 'Återställning misslyckades. Ingen tidigare publicerad version hittades.',
     saveDraft: 'Spara utkast',
+    scheduleAs: 'Schemalägg som',
     scheduledSuccessfully: 'Schemalagt',
     schedulePublish: 'Schemalägg publicering',
     selectLocales: 'Välj språk att visa',

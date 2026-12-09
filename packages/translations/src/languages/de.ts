@@ -600,6 +600,8 @@ export const deTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Ordnerpfad',
     goTo: 'Gehen Sie zu "{{name}}"',
+    invalidParent:
+      'Wählen Sie ein anderes übergeordnetes Dokument. Diese Auswahl würde einen Kreis erzeugen.',
     itemsMovedTo: '{{title}} wurde nach {{destination}} verschoben.',
     itemsMovedToRoot: '{{title}} wurde zur Wurzel verschoben',
     moveTo: 'Verschieben nach...',
@@ -659,6 +661,11 @@ export const deTranslations: DefaultTranslationsObject = {
     addFile: 'Datei hinzufügen',
     addFiles: 'Dateien hinzufügen',
     bulkUpload: 'Mehrere Dateien hochladen',
+    bulkUploadFailed: '{{count}} {{label}} konnten nicht hochgeladen werden.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} von {{total}} {{label}} hochgeladen. Korrigiere die übrigen und speichere erneut.',
+    bulkUploadPosition: '{{current}} von {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} hochgeladen.',
     cancelUpload: 'Upload abbrechen',
     copyLinkToFile: 'Link zum Datei kopieren',
     copyURL: 'URL kopieren',
@@ -666,6 +673,8 @@ export const deTranslations: DefaultTranslationsObject = {
     cropBottom: 'Unterer Zuschneidegriff',
     cropBottomLeft: 'Unterer linker Zuschneidegriff',
     cropBottomRight: 'Unterer rechter Zuschneidegriff',
+    cropLargerThanImage:
+      'Der Zuschnitt ist größer als das Bild. Der Zuschnitt ist {{cropWidth}} × {{cropHeight}} Pixel groß, das Bild {{imageWidth}} × {{imageHeight}} Pixel.',
     cropLeft: 'Linker Zuschneidegriff',
     cropRight: 'Rechter Zuschneidegriff',
     cropToolDescription:
@@ -677,6 +686,7 @@ export const deTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Datei per Drag & Drop verschieben',
     dragAndDropHere: 'oder Datei hier ablegen',
     editImage: 'Bild bearbeiten',
+    file: 'Datei',
     fileName: 'Dateiname',
     fileSize: 'Dateigröße',
     filesToUpload: 'Dateien zum Hochladen',
@@ -694,6 +704,7 @@ export const deTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Aus der Zwischenablage einfügen',
     pasteURL: 'URL einfügen',
     previewSizes: 'Bildgrößen anzeigen',
+    processingAndSavingFile: '{{filename}} wird verarbeitet und gespeichert…',
     renameFile: 'Datei umbenennen',
     replaceFile: 'Datei ersetzen',
     resumingFile: '{{filename}} wird fortgesetzt',
@@ -705,6 +716,16 @@ export const deTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Fokuspunkt setzen',
     sizes: 'Bildgrößen',
     sizesFor: 'Bildgrößen für {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Kein konfigurierter Transformer wendet diesen Schlüssel beim Hochladen an. {{owners}} erstellt die {{mimeType}}-Varianten von "{{collection}}" bei Anfrage, und die Originaldatei wird nicht gespeichert.',
+    transformKeyNeedsStoredOriginal_other:
+      'Kein konfigurierter Transformer wendet diesen Schlüssel beim Hochladen an. {{owners}} erstellen die {{mimeType}}-Varianten von "{{collection}}" bei Anfrage, und die Originaldatei wird nicht gespeichert.',
+    transformKeyNotAppliedAtRequest_one:
+      'Kein konfigurierter Transformer wendet diesen Schlüssel beim Hochladen an. {{owners}} erstellt die {{mimeType}}-Varianten von "{{collection}}" bei Anfrage, wendet diesen Schlüssel aber zum Zeitpunkt der Anfrage nicht an.',
+    transformKeyNotAppliedAtRequest_other:
+      'Kein konfigurierter Transformer wendet diesen Schlüssel beim Hochladen an. {{owners}} erstellen die {{mimeType}}-Varianten von "{{collection}}" bei Anfrage, wenden diesen Schlüssel aber zum Zeitpunkt der Anfrage nicht an.',
+    transformKeySkippedByCompleteStage:
+      'Der Transformer "{{completedTransformer}}" hat complete zurückgegeben, daher wurde der Transformer "{{skippedTransformer}}", der diesen Schlüssel anwendet, nicht ausgeführt.',
     uploadFileMismatch: 'Die ausgewählte Datei stimmt nicht mit dem unterbrochenen Upload überein.',
     uploadingFile: '{{filename}} wird hochgeladen',
     uploadingFileProgress: '{{filename}} wird hochgeladen: {{percent}} %',
@@ -787,6 +808,8 @@ export const deTranslations: DefaultTranslationsObject = {
     draft: 'Entwurf',
     draftHasPublishedVersion: 'Entwurf (hat veröffentlichte Version)',
     draftSavedSuccessfully: 'Entwurf erfolgreich gespeichert.',
+    duplicateScheduledEvent:
+      'Dieses Ereignis ist bereits für diesen Zeitpunkt geplant. Wählen Sie einen anderen Zeitpunkt oder löschen Sie das vorhandene Ereignis.',
     lastSavedAgo: 'Vor {{distance}} gespeichert',
     modifiedOnly: 'Nur modifiziert',
     moreVersions: 'Mehr Versionen...',
@@ -814,6 +837,7 @@ export const deTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Zurücksetzen fehlgeschlagen. Keine zuvor veröffentlichte Version gefunden.',
     saveDraft: 'Entwurf speichern',
+    scheduleAs: 'Planen als',
     scheduledSuccessfully: 'Erfolgreich geplant.',
     schedulePublish: 'Veröffentlichungsplanung',
     selectLocales: 'Anzuzeigende Sprachen auswählen',
