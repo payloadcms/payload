@@ -1,4 +1,4 @@
-import type { Access, Config, Field, PayloadRequest } from 'payload'
+import type { CollectionConfig, Config, Field, PayloadRequest } from 'payload'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { SharedEditorHeader, SharedEditorPosts } from './collections/SharedEditorPosts.js'
@@ -108,21 +108,13 @@ const fields: Field[] = [
   },
 ]
 
-const operationWriteAccess = {
-  create: async ({ req }) => {
-    if (req.context.tryAccessWrite) {
-      await req.payload.jobs.queue({ task: 'nativeValidationProbe', input: {}, req })
-    }
-
-    return req.operation === 'create'
-  },
-  update: ({ req }) => req.operation === 'update' && !req.context.denyUpdate,
-} satisfies Record<'create' | 'update', Access>
-
 export const getNativeValidationConfig = ({
-  useDefaultWriteAccess = false,
+  access,
   ...overrides
-}: { useDefaultWriteAccess?: boolean } & Pick<Partial<Config>, 'branching' | 'db'> = {}) =>
+}: { access?: CollectionConfig['access'] } & Pick<
+  Partial<Config>,
+  'branching' | 'db' | 'jobs'
+> = {}) =>
   buildConfigWithDefaults({
     config: {
       branching: true,
@@ -159,10 +151,7 @@ export const getNativeValidationConfig = ({
         TranslatedEditorOwners,
         {
           slug: nativeValidationSlug,
-          access: {
-            ...(useDefaultWriteAccess ? {} : operationWriteAccess),
-            validate: () => false,
-          },
+          access,
           hooks: {
             beforeValidate: [
               ({ data, operation, req }) => {
@@ -250,7 +239,6 @@ export const getNativeValidationConfig = ({
           fields: [{ name: 'layout', type: 'blocks', blocks: [translatedLinkBlockSlug] }],
         },
       ],
-      jobs: { tasks: [{ slug: 'nativeValidationProbe', handler: () => ({ output: {} }) }] },
       localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
       ...overrides,
     },
