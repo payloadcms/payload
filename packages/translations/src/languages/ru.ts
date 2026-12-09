@@ -590,6 +590,7 @@ export const ruTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Расположение папки',
     goTo: 'Перейти к "{{name}}"',
+    invalidParent: 'Выберите другой родительский документ. Этот выбор создаст цикл.',
     itemsMovedTo: '{{title}} перемещен в {{destination}}',
     itemsMovedToRoot: '{{title}} перемещен в корень',
     moveTo: 'Переместить в...',

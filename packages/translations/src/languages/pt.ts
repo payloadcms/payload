@@ -589,6 +589,7 @@ export const ptTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Localização da pasta',
     goTo: 'Ir para "{{name}}"',
+    invalidParent: 'Escolha outro documento pai. Esta seleção criaria um ciclo.',
     itemsMovedTo: '{{title}} foi movido para {{destination}}',
     itemsMovedToRoot: '{{title}} movido para a raiz',
     moveTo: 'Mover para...',

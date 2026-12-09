@@ -584,6 +584,7 @@ export const daTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Mappeplacering',
     goTo: 'Gå til "{{name}}"',
+    invalidParent: 'Vælg et andet overordnet dokument. Dette valg ville skabe en løkke.',
     itemsMovedTo: '{{title}} flyttet til {{destination}}',
     itemsMovedToRoot: '{{title}} flyttet til rod',
     moveTo: 'Flyt til...',

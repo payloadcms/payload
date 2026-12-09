@@ -568,6 +568,7 @@ export const heTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'מיקום התיקייה',
     goTo: 'עבור אל "{{name}}"',
+    invalidParent: 'יש לבחור מסמך אב אחר. בחירה זו תיצור לולאה.',
     itemsMovedTo: '{{title}} הועבר ל-{{destination}}',
     itemsMovedToRoot: '{{title}} הועבר לשורש',
     moveTo: 'העבר אל...',

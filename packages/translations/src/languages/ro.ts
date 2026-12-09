@@ -591,6 +591,7 @@ export const roTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Locația folderului',
     goTo: 'Mergi la "{{name}}"',
+    invalidParent: 'Alegeți un alt document părinte. Această selecție ar crea o buclă.',
     itemsMovedTo: '{{title}} s-a mutat la {{destination}}',
     itemsMovedToRoot: '{{title}} a fost mutat la rădăcină',
     moveTo: 'Mută în...',

@@ -593,6 +593,7 @@ export const huTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Mappa helye',
     goTo: 'Ugrás ide: "{{name}}"',
+    invalidParent: 'Válasszon másik szülődokumentumot. Ez a választás hurkot hozna létre.',
     itemsMovedTo: '{{title}} átkerült ide: {{destination}}',
     itemsMovedToRoot: '{{title}} áthelyezve a gyökérbe',
     moveTo: 'Áthelyezés ide...',

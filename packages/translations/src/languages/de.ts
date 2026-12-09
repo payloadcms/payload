@@ -600,6 +600,8 @@ export const deTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Ordnerpfad',
     goTo: 'Gehen Sie zu "{{name}}"',
+    invalidParent:
+      'Wählen Sie ein anderes übergeordnetes Dokument. Diese Auswahl würde einen Kreis erzeugen.',
     itemsMovedTo: '{{title}} wurde nach {{destination}} verschoben.',
     itemsMovedToRoot: '{{title}} wurde zur Wurzel verschoben',
     moveTo: 'Verschieben nach...',

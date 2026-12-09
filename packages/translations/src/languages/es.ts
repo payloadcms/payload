@@ -593,6 +593,7 @@ export const esTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Ubicación de la carpeta',
     goTo: 'Ir a "{{name}}"',
+    invalidParent: 'Elija otro documento principal. Esta selección crearía un ciclo.',
     itemsMovedTo: '{{title}} se trasladó a {{destination}}',
     itemsMovedToRoot: '{{title}} se movió a la raíz',
     moveTo: 'Mover a...',
