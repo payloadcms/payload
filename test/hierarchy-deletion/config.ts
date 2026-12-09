@@ -16,6 +16,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default buildConfigWithDefaults({
   config: {
+    admin: { importMap: { baseDir: dirname } },
     collections: [Users, Articles, Pages, Folders, Tags, Content, LocalizedPages],
     localization: { defaultLocale: 'en', locales: ['en', 'es'] },
     db:

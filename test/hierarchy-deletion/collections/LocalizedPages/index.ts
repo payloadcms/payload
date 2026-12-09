@@ -13,7 +13,14 @@ export const LocalizedPages: CollectionConfig = {
     createFolderField({ relationTo: foldersSlug }),
     createTagField({ relationTo: tagsSlug }),
   ],
-  hierarchy: { parentFieldName: 'parent' },
+  hierarchy: {
+    admin: {
+      components: {
+        Icon: '/components/DeletionPageIcon.tsx#DeletionPageIcon',
+      },
+    },
+    parentFieldName: 'parent',
+  },
   trash: true,
   versions: { drafts: true },
 }

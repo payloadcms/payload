@@ -9,7 +9,7 @@ import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../playwright.config.js'
-import { folderFieldName, foldersSlug, pagesSlug } from './shared.js'
+import { folderFieldName, foldersSlug, localizedPagesSlug, pagesSlug } from './shared.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -109,6 +109,63 @@ test('bulk deleting a hierarchy page previews and trashes its descendants', asyn
   } finally {
     await payload
       .delete({ collection: pagesSlug, id: parent.id, overrideAccess: true, trash: true })
+      .catch(() => {})
+  }
+})
+
+test('keeps the impact list visible while permanent deletion preview refreshes', async ({
+  page,
+}) => {
+  const parent = await payload.create({
+    collection: localizedPagesSlug,
+    data: { title: 'Localized preview parent' },
+    overrideAccess: true,
+  })
+  const child = await payload.create({
+    collection: localizedPagesSlug,
+    data: { title: 'Localized preview child', parent: parent.id },
+    overrideAccess: true,
+  })
+
+  try {
+    await initPage({ page, serverURL })
+    await page.goto(new AdminUrlUtil(serverURL, localizedPagesSlug).hierarchy)
+    await page.locator('tr', { hasText: parent.title }).getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+
+    const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
+    const childRow = confirmation.locator('.hierarchy-deletion-warning__row', {
+      hasText: child.title,
+    })
+    await expect(childRow.locator('.deletion-page-icon .icon--document')).toBeVisible()
+
+    let finishPreview: (() => void) | undefined
+    const previewCanFinish = new Promise<void>((resolve) => {
+      finishPreview = resolve
+    })
+    await page.route('**/api/hierarchy/deletion-preview', async (route) => {
+      await previewCanFinish
+      await route.continue()
+    })
+    const refreshedPreview = page.waitForResponse('**/api/hierarchy/deletion-preview')
+
+    try {
+      await confirmation.locator('#delete-forever').check()
+      await expect(confirmation.locator('.hierarchy-deletion-warning__overlay')).toBeVisible()
+      await expect(childRow).toBeVisible()
+    } finally {
+      finishPreview?.()
+      await refreshedPreview
+      await page.unroute('**/api/hierarchy/deletion-preview')
+    }
+
+    await expect(confirmation.locator('.hierarchy-deletion-warning__overlay')).toBeHidden()
+  } finally {
+    await payload
+      .delete({ collection: localizedPagesSlug, id: child.id, overrideAccess: true, trash: true })
+      .catch(() => {})
+    await payload
+      .delete({ collection: localizedPagesSlug, id: parent.id, overrideAccess: true, trash: true })
       .catch(() => {})
   }
 })

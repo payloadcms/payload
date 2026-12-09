@@ -4,6 +4,7 @@
   }
 
   .hierarchy-deletion-warning {
+    position: relative;
     border: var(--stroke-width-small) solid var(--color-border);
     border-radius: var(--radius-medium);
     max-height: min(420px, 50vh);
@@ -55,6 +56,15 @@
   .hierarchy-deletion-warning__status {
     margin: 0;
     padding: var(--spacer-3);
+  }
+
+  .hierarchy-deletion-warning__overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: color-mix(in srgb, var(--color-bg) 70%, transparent);
   }
 
   .hierarchy-deletion-warning__icon {
