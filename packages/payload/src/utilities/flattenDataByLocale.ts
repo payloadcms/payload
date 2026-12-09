@@ -342,7 +342,7 @@ function getEmbeddedObjects(value: JsonObject): WeakSet<object> {
   return objects
 }
 
-function hasLocalizedEditorFields({
+export function hasLocalizedEditorFields({
   config,
   editor,
 }: {

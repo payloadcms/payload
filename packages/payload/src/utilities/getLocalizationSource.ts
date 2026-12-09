@@ -42,7 +42,7 @@ export function getLocalizationSource({
   blocks?: Block[]
   fields: Field[]
   unresolvedEditors?: RichTextField[]
-}): 'inline' | 'referenced' | false {
+}): 'dynamic' | 'inline' | 'referenced' | false {
   const references = new Set<RichTextAdapter | string>()
   const visitedBlocks = new Set<Block>()
   function hasLocalizedBlockField(block: Block): boolean {
@@ -88,6 +88,7 @@ export function getLocalizationSource({
   if (!references.size) {
     return false
   }
+  let hasDynamicEditor = false
   let blocksBySlug: Map<string, Block> | undefined
   // New references discovered in a block or editor are also visited.
   for (const reference of references) {
@@ -105,7 +106,8 @@ export function getLocalizationSource({
     } else {
       // An adapter can expose stored fields whose schema is only known from a node.
       if (!reference.getSubFieldSchemas) {
-        return 'referenced'
+        hasDynamicEditor = true
+        continue
       }
       for (const fields of reference.getSubFieldSchemas()) {
         if (fields.some(hasLocalizedField)) {
@@ -114,5 +116,5 @@ export function getLocalizationSource({
       }
     }
   }
-  return false
+  return hasDynamicEditor ? 'dynamic' : false
 }

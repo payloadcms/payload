@@ -11,11 +11,8 @@ import { fieldIsVirtual, tabHasName } from '../fields/config/types.js'
 import { cloneValidationRequest } from '../utilities/cloneValidationRequest.js'
 import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
 import { collectDeferredFilterOptionTargets } from './deferredFilterOptionTargets.js'
-import {
-  getGlobalMergeLocales,
-  readBranchGlobalWrite,
-  resolveGlobalMergeWrites,
-} from './globalMergeWrites.js'
+import { getLocalizedMergeLocales } from './getLocalizedMergeLocales.js'
+import { readBranchGlobalWrite, resolveGlobalMergeWrites } from './globalMergeWrites.js'
 import {
   branchMergeValidationContextKey,
   isBranchMergeValidationRequest,
@@ -119,8 +116,6 @@ async function* prepareCandidates({
   for (const resolved of pending) {
     const collectionConfig = payload.collections[resolved.collectionSlug]!.config
     const localization = payload.config.localization
-    const locales =
-      localization && collectionConfig.hasLocalizedFields ? localization.localeCodes : undefined
 
     for (const write of resolved.writes) {
       if (write.trashState === 'access') {
@@ -143,6 +138,12 @@ async function* prepareCandidates({
         continue
       }
 
+      const locales = getLocalizedMergeLocales({
+        data: write.data,
+        entity: collectionConfig,
+        operation: write.operation,
+        req,
+      })
       if (write.operation === 'delete' || !locales?.length) {
         yield {
           candidate: {
@@ -223,10 +224,9 @@ async function* prepareCandidates({
     const branch = change.branch as string
     const globalSlug = change.globalSlug as string
     const writes = await resolveGlobalMergeWrites({ branch, globalSlug, payload, req })
-    const locales = getGlobalMergeLocales({ globalSlug, payload, req })
 
     for (const write of writes) {
-      for (const locale of locales) {
+      for (const locale of write.locales) {
         const data = await readBranchGlobalWrite({
           branch,
           draft: write.draft,

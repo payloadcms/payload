@@ -14,11 +14,8 @@ import {
   hasConfiguredRelationshipValue,
 } from './assertBranchCreatedDocumentsUnreferenced.js'
 import { checkFieldAccess } from './checkFieldAccess.js'
-import {
-  getGlobalMergeLocales,
-  readBranchGlobalWrite,
-  resolveGlobalMergeWrites,
-} from './globalMergeWrites.js'
+import { getLocalizedMergeLocales } from './getLocalizedMergeLocales.js'
+import { readBranchGlobalWrite, resolveGlobalMergeWrites } from './globalMergeWrites.js'
 import { orderMergeDependencies } from './orderMergeDependencies.js'
 import { readLocalizedBranchWrite } from './readLocalizedBranchWrite.js'
 import { isolateBranchState } from './resolveBranch.js'
@@ -318,11 +315,14 @@ const getProposedWrites = async ({
     return [{ data: { deletedAt: item.write.data.deletedAt ?? null }, dataShape: 'flattened', req }]
   }
 
-  const { fields, hasLocalizedFields } = payload.collections[collectionSlug]!.config
-  const localeCodes =
-    payload.config.localization && hasLocalizedFields
-      ? payload.config.localization.localeCodes
-      : undefined
+  const collection = payload.collections[collectionSlug]!.config
+  const { fields } = collection
+  const localeCodes = getLocalizedMergeLocales({
+    data: item.write.data,
+    entity: collection,
+    operation: item.operation,
+    req,
+  })
   if (!localeCodes?.length) {
     return [
       {
@@ -415,12 +415,11 @@ export const runGlobalMergePreflight = async ({
     }
 
     const writes = await resolveGlobalMergeWrites({ branch, globalSlug, payload, req })
-    const locales = getGlobalMergeLocales({ globalSlug, payload, req })
     const previousDataByLocale = new Map<string, Record<string, unknown>>()
     let hasAccess = writes.length > 0
 
     for (const write of writes) {
-      for (const locale of locales) {
+      for (const locale of write.locales) {
         const localeReq = getAccessOperationRequest({
           operation: 'update',
           req: createBranchMergeValidationRequest({ req: withLocale({ locale, req }) }),
@@ -728,10 +727,9 @@ export const resolveMergeDependencies = async ({
 
     const dependencyChangeIDs = new Set<string>()
     const writes = await resolveGlobalMergeWrites({ branch, globalSlug, payload, req })
-    const locales = getGlobalMergeLocales({ globalSlug, payload, req })
 
     for (const write of writes) {
-      for (const locale of locales) {
+      for (const locale of write.locales) {
         const localeReq = withLocale({ locale, req })
         const storedData = await readBranchGlobalWrite({
           branch,

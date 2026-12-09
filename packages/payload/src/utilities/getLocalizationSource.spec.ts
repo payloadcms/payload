@@ -17,7 +17,7 @@ describe('getLocalizationSource', () => {
       },
     }
 
-    expect(getLocalizationSource({ fields: [field] })).toBe('referenced')
+    expect(getLocalizationSource({ fields: [field] })).toBe('dynamic')
   })
 
   it('should keep an editor with only shared node fields unlocalized', () => {
