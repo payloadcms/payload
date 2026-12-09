@@ -22,7 +22,7 @@ test.suite(
       expect(preview.validationErrors).toEqual([])
       expect(preview.canMerge).toBe(true)
 
-      const result = await payload.branches.merge({ branch, overrideAccess: true, req })
+      const result = await payload.branches.merge({ branch, req })
 
       expect(result.merged).toHaveLength(1)
     })
@@ -30,20 +30,23 @@ test.suite(
     test('should validate a copied candidate with a translated polymorphic editor relationship', async ({
       payload,
     }) => {
-      const { branch, owner, target, trusted } = await prepareEditorTranslation({
+      const { branch, owner, target, user } = await prepareEditorTranslation({
         editorField: 'detachedContent',
         payload,
         relationshipField: 'polymorphicTarget',
       })
 
-      expect((await trusted.branches.merge({ branch, dryRun: true })).validationErrors).toEqual([])
-      await trusted.update({
+      expect(
+        (await payload.branches.merge({ branch, dryRun: true, user })).validationErrors,
+      ).toEqual([])
+      await payload.update({
         id: target.id,
         collection: nativeValidationSlug,
         data: { title: 'Ineligible target' },
+        user,
       })
 
-      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
       expect(preview.validationErrors).toEqual([
         expect.objectContaining({

@@ -150,10 +150,9 @@ export const validateMergeCandidate = async ({
   const defaultLocale = payload.config.localization
     ? payload.config.localization.defaultLocale
     : undefined
-  // A missing status in a secondary locale represents an untranslated draft.
-  const isUntranslatedLocale =
-    localeStatus == null && defaultLocale !== undefined && validationReq.locale !== defaultLocale
-  const isDraftLocale = hasLocalizedStatus && (localeStatus === 'draft' || isUntranslatedLocale)
+  const isSecondaryLocale = defaultLocale !== undefined && validationReq.locale !== defaultLocale
+  const isDraftLocale =
+    hasLocalizedStatus && (localeStatus === 'draft' || (isSecondaryLocale && localeStatus == null))
   const shouldSkipValidation = Boolean(
     (candidate.draft || isDraftLocale) &&
     localeStatus !== 'published' &&

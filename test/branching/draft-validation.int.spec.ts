@@ -2,6 +2,7 @@ import { createPayloadRequest, defaultBranchMergeValidation } from 'payload'
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { createBranchEditor } from './createBranchEditor.js'
 import {
   draftValidationGlobalSlug,
   draftValidationSlug,
@@ -9,7 +10,6 @@ import {
   strictDraftValidationSlug,
 } from './draft-validation.config.js'
 import { branchesSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 const branch = 'Incomplete translations'
 const incompleteData = {
@@ -22,11 +22,11 @@ const incompleteData = {
 
 test.suite('Branching: draft merge validation', { config: './draft-validation.config.ts' }, () => {
   test('should merge an incomplete localized draft without requiring translations', async ({
-    payload: instance,
+    payload,
   }) => {
-    const payload = createTrustedPayload(instance)
+    const user = await createBranchEditor({ payload })
 
-    await payload.create({ collection: branchesSlug, data: { name: branch } })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
 
     const doc = await payload.create({
       branch,
@@ -34,19 +34,21 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
       data: incompleteData,
       draft: true,
       locale: 'en',
+      user,
     })
-    const preview = await payload.branches.merge({ branch, dryRun: true })
+    const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
     expect(preview.validationErrors).toEqual([])
     expect(preview.canMerge).toBe(true)
 
-    const result = await payload.branches.merge({ branch })
+    const result = await payload.branches.merge({ branch, user })
     const merged = await payload.findByID({
       id: doc.id,
       collection: draftValidationSlug,
       draft: true,
       fallbackLocale: false,
       locale: 'fr',
+      user,
     })
 
     expect(result.canMerge).toBe(true)
@@ -59,6 +61,7 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
       collection: draftValidationSlug,
       draft: true,
       locale: 'en',
+      user,
     })
 
     expect(english.title).toBe('English draft')
@@ -66,11 +69,11 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
   })
 
   test('should merge two posts published only in English without requiring draft translations', async ({
-    payload: instance,
+    payload,
   }) => {
-    const payload = createTrustedPayload(instance)
+    const user = await createBranchEditor({ payload })
 
-    await payload.create({ collection: branchesSlug, data: { name: branch } })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
 
     const documents = []
 
@@ -114,16 +117,17 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
             },
           },
           locale: 'en',
+          user,
         }),
       )
     }
 
-    const preview = await payload.branches.merge({ branch, dryRun: true })
+    const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
     expect(preview.validationErrors).toEqual([])
     expect(preview.canMerge).toBe(true)
 
-    const result = await payload.branches.merge({ branch })
+    const result = await payload.branches.merge({ branch, user })
 
     expect(result.merged).toHaveLength(2)
 
@@ -132,6 +136,7 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
         id: document.id,
         collection: draftValidationSlug,
         locale: 'en',
+        user,
       })
 
       expect(english.title).toBe(document.title)
@@ -144,6 +149,7 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
           locale,
           fallbackLocale: false,
           draft: true,
+          user,
         })
 
         expect(translation.title ?? null).toBeNull()
@@ -153,9 +159,9 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
   })
 
   test('should merge published English and an unvalidated French draft without changing their statuses', async ({
-    payload: instance,
+    payload,
   }) => {
-    const payload = createTrustedPayload(instance)
+    const user = await createBranchEditor({ payload })
     const doc = await payload.create({
       collection: draftValidationSlug,
       data: {
@@ -193,15 +199,17 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
         title: 'Main English',
       },
       locale: 'en',
+      user,
     })
 
-    await payload.create({ collection: branchesSlug, data: { name: branch } })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
     await payload.update({
       id: doc.id,
       branch,
       collection: draftValidationSlug,
       data: { _status: 'published', title: 'Branch English' },
       locale: 'en',
+      user,
     })
     await payload.update({
       id: doc.id,
@@ -210,19 +218,21 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
       data: { content: null, metadata: { label: 42 }, title: 'French draft' },
       draft: true,
       locale: 'fr',
+      user,
     })
 
-    const preview = await payload.branches.merge({ branch, dryRun: true })
+    const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
     expect(preview.validationErrors).toEqual([])
     expect(preview.canMerge).toBe(true)
 
-    const result = await payload.branches.merge({ branch })
+    const result = await payload.branches.merge({ branch, user })
     const english = await payload.findByID({
       id: doc.id,
       collection: draftValidationSlug,
       fallbackLocale: false,
       locale: 'en',
+      user,
     })
     const french = await payload.findByID({
       id: doc.id,
@@ -230,12 +240,14 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
       draft: true,
       fallbackLocale: false,
       locale: 'fr',
+      user,
     })
     const publishedFrench = await payload.find({
       collection: draftValidationSlug,
       fallbackLocale: false,
       locale: 'fr',
       where: { and: [{ id: { equals: doc.id } }, { _status: { equals: 'published' } }] },
+      user,
     })
 
     expect(result.merged).toHaveLength(1)
@@ -249,9 +261,9 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
   })
 
   test('should preserve published content when merging an unvalidated draft', async ({
-    payload: instance,
+    payload,
   }) => {
-    const payload = createTrustedPayload(instance)
+    const user = await createBranchEditor({ payload })
     const doc = await payload.create({
       collection: draftValidationSlug,
       data: {
@@ -290,9 +302,10 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
         },
       },
       locale: 'en',
+      user,
     })
 
-    await payload.create({ collection: branchesSlug, data: { name: branch } })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
     await payload.update({
       id: doc.id,
       branch,
@@ -300,20 +313,22 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
       data: { title: null, content: null, metadata: { label: null } },
       draft: true,
       locale: 'en',
+      user,
     })
 
-    const preview = await payload.branches.merge({ branch, dryRun: true })
+    const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
     expect(preview.validationErrors).toEqual([])
 
-    const result = await payload.branches.merge({ branch })
-    const published = await payload.findByID({ id: doc.id, collection: draftValidationSlug })
+    const result = await payload.branches.merge({ branch, user })
+    const published = await payload.findByID({ id: doc.id, collection: draftValidationSlug, user })
     const draft = await payload.findByID({
       id: doc.id,
       collection: draftValidationSlug,
       draft: true,
       fallbackLocale: false,
       locale: 'en',
+      user,
     })
 
     expect(result.canMerge).toBe(true)
@@ -326,28 +341,30 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
     expect(draft.metadata).toEqual({ label: null })
   })
 
-  test('should merge an incomplete localized global draft', async ({ payload: instance }) => {
-    const payload = createTrustedPayload(instance)
+  test('should merge an incomplete localized global draft', async ({ payload }) => {
+    const user = await createBranchEditor({ payload })
 
-    await payload.create({ collection: branchesSlug, data: { name: branch } })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
     await payload.updateGlobal({
       slug: draftValidationGlobalSlug,
       branch,
       data: incompleteData,
       draft: true,
       locale: 'en',
+      user,
     })
 
-    const preview = await payload.branches.merge({ branch, dryRun: true })
+    const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
     expect(preview.validationErrors).toEqual([])
     expect(preview.canMerge).toBe(true)
 
-    const result = await payload.branches.merge({ branch })
+    const result = await payload.branches.merge({ branch, user })
     const merged = await payload.findGlobal({
       slug: draftValidationGlobalSlug,
       draft: true,
       locale: 'en',
+      user,
     })
 
     expect(result.canMerge).toBe(true)
@@ -355,12 +372,10 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
     expect(merged._status).toBe('draft')
   })
 
-  test('should merge saved draft JSON without revalidating its schema', async ({
-    payload: instance,
-  }) => {
-    const payload = createTrustedPayload(instance)
+  test('should merge saved draft JSON without revalidating its schema', async ({ payload }) => {
+    const user = await createBranchEditor({ payload })
 
-    await payload.create({ collection: branchesSlug, data: { name: branch } })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
 
     const doc = await payload.create({
       branch,
@@ -368,20 +383,22 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
       data: { metadata: { label: null }, title: 'English draft' },
       draft: true,
       locale: 'en',
+      user,
     })
-    const preview = await payload.branches.merge({ branch, dryRun: true })
+    const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
     expect(doc.metadata).toEqual({ label: null })
     expect(preview.validationErrors).toEqual([])
     expect(preview.canMerge).toBe(true)
 
-    const result = await payload.branches.merge({ branch })
+    const result = await payload.branches.merge({ branch, user })
     const merged = await payload.findByID({
       id: doc.id,
       collection: draftValidationSlug,
       draft: true,
       fallbackLocale: false,
       locale: 'en',
+      user,
     })
 
     expect(result.merged).toHaveLength(1)
@@ -391,11 +408,11 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
   })
 
   test('should merge saved global draft JSON without revalidating its schema', async ({
-    payload: instance,
+    payload,
   }) => {
-    const payload = createTrustedPayload(instance)
+    const user = await createBranchEditor({ payload })
 
-    await payload.create({ collection: branchesSlug, data: { name: branch } })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
 
     const source = await payload.updateGlobal({
       slug: draftValidationGlobalSlug,
@@ -403,19 +420,21 @@ test.suite('Branching: draft merge validation', { config: './draft-validation.co
       data: { metadata: { label: 42 }, title: 'English draft' },
       draft: true,
       locale: 'en',
+      user,
     })
-    const preview = await payload.branches.merge({ branch, dryRun: true })
+    const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
     expect(source.metadata).toEqual({ label: 42 })
     expect(preview.validationErrors).toEqual([])
     expect(preview.canMerge).toBe(true)
 
-    const result = await payload.branches.merge({ branch })
+    const result = await payload.branches.merge({ branch, user })
     const merged = await payload.findGlobal({
       slug: draftValidationGlobalSlug,
       draft: true,
       fallbackLocale: false,
       locale: 'en',
+      user,
     })
 
     expect(result.merged).toHaveLength(1)

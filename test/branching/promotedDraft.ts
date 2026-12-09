@@ -2,6 +2,7 @@ import type { Payload } from 'payload'
 
 import { createPayloadRequest } from 'payload'
 
+import { createBranchEditor } from './createBranchEditor.js'
 import { nativeValidationSlug } from './getNativeValidationConfig.js'
 import { branchesSlug, translatedDraftBlockOwnersSlug, translatedLinkBlockSlug } from './shared.js'
 
@@ -9,6 +10,7 @@ export const branch = 'Promote latest draft'
 export const collection = translatedDraftBlockOwnersSlug
 
 export async function createTranslatedDraft({ payload }: { payload: Payload }) {
+  const user = await createBranchEditor({ payload })
   const targetData = {
     title: 'Eligible target',
     items: [{ label: 'Item' }],
@@ -17,26 +19,26 @@ export async function createTranslatedDraft({ payload }: { payload: Payload }) {
   }
   const publishedTarget = await payload.create({
     collection: nativeValidationSlug,
-    overrideAccess: true,
+    user,
     data: targetData,
   })
   const draftTarget = await payload.create({
     collection: nativeValidationSlug,
     data: targetData,
-    overrideAccess: true,
+    user,
   })
-  await payload.create({ collection: branchesSlug, data: { name: branch }, overrideAccess: true })
+  await payload.create({ collection: branchesSlug, data: { name: branch }, user })
   const owner = await payload.create({
     branch,
     collection,
-    overrideAccess: true,
+    user,
     data: { _status: 'published', layout: [{ blockType: translatedLinkBlockSlug }] },
   })
   await payload.update({
     id: owner.id,
     branch,
     collection,
-    overrideAccess: true,
+    user,
     data: { _status: 'published', layout: [{ ...owner.layout[0], target: publishedTarget.id }] },
     locale: 'fr',
   })
@@ -44,18 +46,18 @@ export async function createTranslatedDraft({ payload }: { payload: Payload }) {
     id: owner.id,
     branch,
     collection,
-    overrideAccess: true,
+    user,
     data: { _status: 'draft', layout: [{ ...owner.layout[0], target: draftTarget.id }] },
     draft: true,
     locale: 'fr',
   })
-  return { draftTarget, owner, publishedTarget }
+  return { draftTarget, owner, publishedTarget, user }
 }
 
 export async function readPromotedDraft({ payload }: { payload: Payload }) {
-  const { draftTarget, owner } = await createTranslatedDraft({ payload })
+  const { draftTarget, owner, user } = await createTranslatedDraft({ payload })
 
-  const result = await payload.branches.merge({ branch, overrideAccess: true })
+  const result = await payload.branches.merge({ branch, user })
 
   const read = {
     id: owner.id,
@@ -73,21 +75,22 @@ export async function readPromotedDraft({ payload }: { payload: Payload }) {
 }
 
 export async function previewDraftWithPreparedBlockName({ payload }: { payload: Payload }) {
-  const { draftTarget, owner } = await createTranslatedDraft({ payload })
+  const { draftTarget, owner, user } = await createTranslatedDraft({ payload })
   await payload.update({
     id: draftTarget.id,
     collection: nativeValidationSlug,
     data: { title: 'Prepared name' },
-    overrideAccess: true,
+    user,
   })
 
-  const unprepared = await payload.branches.merge({ branch, dryRun: true, overrideAccess: true })
+  const unprepared = await payload.branches.merge({ branch, dryRun: true, user })
 
   const req = await createPayloadRequest({
     context: { promotionBlockName: 'Prepared name' },
     payload,
+    user,
   })
-  const preview = await payload.branches.merge({ branch, dryRun: true, overrideAccess: true, req })
+  const preview = await payload.branches.merge({ branch, dryRun: true, req })
 
   return { owner, preview, req, unprepared }
 }

@@ -1,9 +1,7 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
-import { expect } from 'vitest'
-
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
@@ -16,26 +14,18 @@ import {
   postsSlug,
   publicSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite('Branching: reads-merge', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
+    const login = await payload.login({ collection: 'users', data: devUser })
+    assert(login.user?.id, 'Expected the seeded user to sign in.')
 
-    token = login.token
+    user = { ...login.user, collection: 'users' }
   })
 
   /**
@@ -49,6 +39,7 @@ test.suite('Branching: reads-merge', { config: './config.ts', resetBetweenTests:
       const existing = await payload.find({
         collection: branchesSlug,
         pagination: false,
+        user,
         where: { name: { equals: branch } },
       })
 
@@ -56,27 +47,31 @@ test.suite('Branching: reads-merge', { config: './config.ts', resetBetweenTests:
         await payload.create({
           collection: branchesSlug,
           data: { name: branch },
+          user,
         })
       }
     })
 
     test.afterEach(async () => {
       for (const collection of [postsSlug, pagesSlug, categoriesSlug] as const) {
-        const rows = await payload.find({ branch: false, collection, pagination: false })
+        const rows = await payload.find({ branch: false, collection, pagination: false, user })
 
         for (const row of rows.docs) {
-          await payload.delete({ id: row.id, branch: false, collection }).catch(() => {})
+          await payload.delete({ id: row.id, branch: false, collection, user }).catch(() => {})
         }
       }
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: branch } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug }).catch(() => {})
+        await payload
+          .delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
+          .catch(() => {})
       }
     })
 
@@ -89,15 +84,17 @@ test.suite('Branching: reads-merge', { config: './config.ts', resetBetweenTests:
         branch,
         collection: categoriesSlug,
         data: { name: 'branch category' },
+        user,
       })
 
       const post = await payload.create({
         branch,
         collection: postsSlug,
         data: { category: category.id, title: 'points at branch category' },
+        user,
       })
 
-      const result = await payload.branches.merge({ branch })
+      const result = await payload.branches.merge({ branch, user })
 
       expect(result.blocked).toEqual([])
       expect(result.validationErrors).toEqual([])
@@ -106,13 +103,13 @@ test.suite('Branching: reads-merge', { config: './config.ts', resetBetweenTests:
       const rawPost = await payload.db.findOne({
         branch: false,
         collection: postsSlug,
-        req: await createPayloadRequest({ branch: false, payload }),
+        req: await createPayloadRequest({ branch: false, payload, user }),
         where: { id: { equals: post.id } },
       })
 
       expect(rawPost).toMatchObject({ _branch: 'main' })
 
-      const onMain = await payload.findByID({ id: post.id, collection: postsSlug, depth: 1 })
+      const onMain = await payload.findByID({ id: post.id, collection: postsSlug, depth: 1, user })
       const related = onMain.category as { id?: number | string; name?: string } | null
 
       // Populated, not a bare ID and not null: the relationship row survived the merge.
@@ -129,14 +126,22 @@ test.suite('Branching: reads-merge', { config: './config.ts', resetBetweenTests:
    * branch's copy of a published document satisfies that rule too.
    */
   test.describe('Branch visibility', () => {
-    let publicDocID: number | string
+    let restrictedUser: User
     const privateBranch = 'private-visibility'
 
     test.beforeAll(async () => {
+      const reader = await payload.create({
+        collection: 'users',
+        data: { email: 'restricted@example.com', password: 'test' },
+        user,
+      })
+      restrictedUser = { ...reader, collection: 'users' }
+
       for (const branch of ['visibility', privateBranch]) {
         const existing = await payload.find({
           collection: branchesSlug,
           pagination: false,
+          user,
           where: { name: { equals: branch } },
         })
 
@@ -144,6 +149,7 @@ test.suite('Branching: reads-merge', { config: './config.ts', resetBetweenTests:
           await payload.create({
             collection: branchesSlug,
             data: { name: branch },
+            user,
           })
         }
       }
@@ -153,15 +159,15 @@ test.suite('Branching: reads-merge', { config: './config.ts', resetBetweenTests:
       const doc = await payload.create({
         collection: publicSlug,
         data: { _status: 'published', title: 'live on main' },
+        user,
       })
-
-      publicDocID = doc.id
 
       await payload.update({
         id: doc.id,
         branch: 'visibility',
         collection: publicSlug,
         data: { _status: 'published', title: 'unreleased on branch' },
+        user,
       })
 
       await payload.update({
@@ -169,29 +175,41 @@ test.suite('Branching: reads-merge', { config: './config.ts', resetBetweenTests:
         branch: privateBranch,
         collection: publicSlug,
         data: { _status: 'published', title: 'private unreleased content' },
+        user,
       })
 
       await payload.updateGlobal({
         slug: headerGlobalSlug,
         data: { navLabel: 'main navigation' },
+        user,
       })
     })
 
     test.afterEach(async () => {
-      const rows = await payload.find({ branch: false, collection: publicSlug, pagination: false })
+      const rows = await payload.find({
+        branch: false,
+        collection: publicSlug,
+        pagination: false,
+        user,
+      })
 
       for (const row of rows.docs) {
-        await payload.delete({ id: row.id, branch: false, collection: publicSlug }).catch(() => {})
+        await payload
+          .delete({ id: row.id, branch: false, collection: publicSlug, user })
+          .catch(() => {})
       }
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { in: ['visibility', privateBranch] } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug }).catch(() => {})
+        await payload
+          .delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
+          .catch(() => {})
       }
     })
 
@@ -200,12 +218,7 @@ test.suite('Branching: reads-merge', { config: './config.ts', resetBetweenTests:
         payload.branches.merge({
           branch: privateBranch,
           dryRun: true,
-          overrideAccess: false,
-          user: {
-            id: 'restricted-user',
-            collection: 'users',
-            email: 'restricted@example.com',
-          } as never,
+          user: restrictedUser,
         }),
       ).rejects.toThrow()
     })

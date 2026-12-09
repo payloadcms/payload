@@ -1,5 +1,5 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb'
-import type { Payload, TypedLocale } from 'payload'
+import type { Payload, TypedLocale, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
 import { expect } from 'vitest'
@@ -7,14 +7,15 @@ import { expect } from 'vitest'
 import type { FrenchIndexSubmission } from './merge-index-validation.config.js'
 
 import { test } from '../__helpers/int/vitest.js'
+import { createBranchEditor } from './createBranchEditor.js'
 import { branchesSlug, pagesSlug, slugDraftsSlug, uniqueSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 const branch = 'Indexed translations'
 // This suite loads its own config with French as the secondary locale.
 const frenchLocale = 'fr' as TypedLocale
 
 async function previewFrenchTranslation({
+  user,
   payload,
   submission,
   keepPublishedSiteCode = false,
@@ -22,16 +23,19 @@ async function previewFrenchTranslation({
   keepPublishedSiteCode?: boolean
   payload: Payload
   submission: FrenchIndexSubmission
+  user: User
 }) {
   const req = await createPayloadRequest({
     payload,
     context: { frenchIndexSubmission: submission, keepPublishedSiteCode },
+    user,
   })
 
-  return payload.branches.merge({ branch, dryRun: true, overrideAccess: true, req })
+  return payload.branches.merge({ branch, dryRun: true, req })
 }
 
 async function prepareTranslations({
+  user,
   payload,
   storedSlug,
   customSlug = 'branch',
@@ -41,10 +45,10 @@ async function prepareTranslations({
   metadata?: { code?: null | string }
   payload: Payload
   storedSlug: string
+  user: User
 }) {
-  const trusted = createTrustedPayload(payload)
   const collection = uniqueSlug
-  await trusted.create({
+  await payload.create({
     collection,
     data: {
       _branch: 'main',
@@ -54,18 +58,21 @@ async function prepareTranslations({
       metadata: { code: 'present' },
     },
     locale: frenchLocale,
+    user,
   })
-  const owner = await trusted.create({
+  const owner = await payload.create({
     branch,
     collection,
     data: { _branch: branch, localizedSlug: 'branch English', site: 'branch English' },
+    user,
   })
-  await trusted.update({
+  await payload.update({
     id: owner.id,
     branch,
     collection,
     data: { localizedSlug: storedSlug, site: 'same', customSlug, metadata },
     locale: frenchLocale,
+    user,
   })
 }
 
@@ -73,27 +80,27 @@ test.suite(
   'Branch merge compound indexes',
   { config: './merge-index-validation.config.ts' },
   () => {
+    let user: User
+
     test.beforeEach(async ({ payload }) => {
+      user = await createBranchEditor({ payload })
+
       await payload.create({
         collection: branchesSlug,
         data: { name: branch },
-        overrideAccess: true,
+        user,
       })
     })
 
     test('should report one error per field when indexes overlap in a stored translation', async ({
       payload,
     }) => {
-      await prepareTranslations({
-        payload,
-        storedSlug: 'taken',
-        customSlug: 'main',
-      })
+      await prepareTranslations({ user, payload, storedSlug: 'taken', customSlug: 'main' })
 
       const { validationErrors } = await payload.branches.merge({
         branch,
         dryRun: true,
-        overrideAccess: true,
+        user,
       })
 
       expect(validationErrors.map(({ locale, path }) => [locale, path]).sort()).toEqual([
@@ -111,34 +118,38 @@ test.suite(
       test(`should validate a published translation with ${name} status in a partial draft`, async ({
         payload,
       }) => {
-        const trusted = createTrustedPayload(payload)
         const collection = pagesSlug
-        await trusted.create({
+        await payload.create({
           collection,
           locale: frenchLocale,
           data: { _branch: 'main', title: 'Taken', _status: 'published' },
+          user,
         })
-        const page = await trusted.create({
+        const page = await payload.create({
           branch,
           collection,
           data: { _branch: branch, title: 'English', _status: 'published' },
+          user,
         })
-        await trusted.update({
+        await payload.update({
           id: page.id,
           branch,
           collection,
           locale: frenchLocale,
           data: { title: 'French', _status: 'published' },
+          user,
         })
-        await trusted.update({
+        await payload.update({
           id: page.id,
           branch,
           collection,
           draft: true,
           data: { title: 'New English draft', _status: 'draft' },
+          user,
         })
 
         const { canMerge, validationErrors } = await previewFrenchTranslation({
+          user,
           payload,
           submission: { data },
         })
@@ -160,9 +171,8 @@ test.suite(
         `should ${shouldConflict ? 'reject' : 'allow'} the submitted slug using the ${codeSource} when main has code "${mainCode}"`,
         { db: 'mongo' },
         async ({ payload }) => {
-          const trusted = createTrustedPayload(payload)
           const collection = slugDraftsSlug
-          await trusted.create({
+          await payload.create({
             collection,
             locale: frenchLocale,
             data: {
@@ -172,8 +182,9 @@ test.suite(
               code: mainCode,
               _status: 'published',
             },
+            user,
           })
-          const owner = await trusted.create({
+          const owner = await payload.create({
             branch,
             collection,
             data: {
@@ -183,23 +194,27 @@ test.suite(
               code: 'branch',
               _status: 'published',
             },
+            user,
           })
-          await trusted.update({
+          await payload.update({
             id: owner.id,
             branch,
             collection,
             locale: frenchLocale,
             data: { code: 'old', slug: 'available', _status: 'published' },
+            user,
           })
-          await trusted.update({
+          await payload.update({
             id: owner.id,
             branch,
             collection,
             draft: true,
             locale: frenchLocale,
             data: { code: 'new', _status: 'draft' },
+            user,
           })
           const { canMerge, validationErrors } = await previewFrenchTranslation({
+            user,
             payload,
             keepPublishedSiteCode,
             submission: { data: { slug: 'taken', _status: 'draft' } },
@@ -221,9 +236,10 @@ test.suite(
         `should validate the submitted ${submittedSlug} key of a partial index using the stored site`,
         { db: 'mongo' },
         async ({ payload }) => {
-          await prepareTranslations({ payload, storedSlug })
+          await prepareTranslations({ user, payload, storedSlug })
 
           const { canMerge, validationErrors } = await previewFrenchTranslation({
+            user,
             payload,
             submission: { data: { localizedSlug: submittedSlug } },
           })
@@ -243,11 +259,7 @@ test.suite(
           : 'should preserve a missing group when a copied candidate exposes an empty group',
         { db: 'mongo' },
         async ({ payload }) => {
-          await prepareTranslations({
-            payload,
-            storedSlug: 'available',
-            customSlug: 'main',
-          })
+          await prepareTranslations({ user, payload, storedSlug: 'available', customSlug: 'main' })
           // Simulate a document stored before the group was added to the collection.
           const model = (payload.db as Pick<MongooseAdapter, 'collections'>).collections[
             uniqueSlug
@@ -259,6 +271,7 @@ test.suite(
           expect(modifiedCount).toBe(1)
 
           const { canMerge, validationErrors } = await previewFrenchTranslation({
+            user,
             payload,
             submission: { copyStoredData: true, metadataCode: editGroup ? 'present' : undefined },
           })
@@ -275,9 +288,10 @@ test.suite(
       'should include an explicitly null filter field in the submitted partial index',
       { db: 'mongo' },
       async ({ payload }) => {
-        await prepareTranslations({ payload, storedSlug: 'taken', metadata: {} })
+        await prepareTranslations({ user, payload, storedSlug: 'taken', metadata: {} })
 
         const { canMerge, validationErrors } = await previewFrenchTranslation({
+          user,
           payload,
           submission: { data: { metadata: { code: null } } },
         })

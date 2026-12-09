@@ -1,8 +1,8 @@
 import type { Payload } from 'payload'
 
+import { createBranchEditor } from './createBranchEditor.js'
 import { nativeValidationSlug } from './getNativeValidationConfig.js'
 import { branchesSlug, translatedEditorOwnersSlug, translatedLinkBlockSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 export async function prepareEditorTranslation({
   editorField = 'content',
@@ -15,8 +15,8 @@ export async function prepareEditorTranslation({
 }) {
   const branch = 'Translated editor blocks'
   const collection = translatedEditorOwnersSlug
-  const trusted = createTrustedPayload(payload)
-  const target = await trusted.create({
+  const user = await createBranchEditor({ payload })
+  const target = await payload.create({
     collection: nativeValidationSlug,
     data: {
       items: [{ label: 'Item' }],
@@ -24,14 +24,16 @@ export async function prepareEditorTranslation({
       link: { type: 'custom', url: 'https://example.com' },
       title: 'Eligible target',
     },
+    user,
   })
-  await trusted.create({ collection: branchesSlug, data: { name: branch } })
-  const englishOwner = await trusted.create({
+  await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+  const englishOwner = await payload.create({
     branch,
     collection,
     data: { [editorField]: editorContent({}) },
+    user,
   })
-  const owner = await trusted.update({
+  const owner = await payload.update({
     id: englishOwner.id,
     branch,
     collection,
@@ -45,9 +47,10 @@ export async function prepareEditorTranslation({
     },
     depth: 0,
     locale: 'fr',
+    user,
   })
 
-  return { branch, collection, owner, target, trusted }
+  return { branch, collection, owner, target, user }
 }
 
 function editorContent(fields: {

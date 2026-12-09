@@ -1,4 +1,4 @@
-import type { Config, Field, PayloadRequest } from 'payload'
+import type { Access, Config, Field, PayloadRequest } from 'payload'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import {
@@ -104,9 +104,21 @@ const fields: Field[] = [
   },
 ]
 
-export const getNativeValidationConfig = (
-  overrides: Pick<Partial<Config>, 'branching' | 'db'> = {},
-) =>
+const operationWriteAccess = {
+  create: async ({ req }) => {
+    if (req.context.tryAccessWrite) {
+      await req.payload.jobs.queue({ task: 'nativeValidationProbe', input: {}, req })
+    }
+
+    return req.operation === 'create'
+  },
+  update: ({ req }) => req.operation === 'update' && !req.context.denyUpdate,
+} satisfies Record<'create' | 'update', Access>
+
+export const getNativeValidationConfig = ({
+  useDefaultWriteAccess = false,
+  ...overrides
+}: { useDefaultWriteAccess?: boolean } & Pick<Partial<Config>, 'branching' | 'db'> = {}) =>
   buildConfigWithDefaults({
     config: {
       branching: true,
@@ -143,14 +155,7 @@ export const getNativeValidationConfig = (
         {
           slug: nativeValidationSlug,
           access: {
-            create: async ({ req }) => {
-              if (req.context.tryAccessWrite) {
-                await req.payload.jobs.queue({ task: 'nativeValidationProbe', input: {}, req })
-              }
-
-              return req.operation === 'create'
-            },
-            update: ({ req }) => req.operation === 'update' && !req.context.denyUpdate,
+            ...(useDefaultWriteAccess ? {} : operationWriteAccess),
             validate: () => false,
           },
           hooks: {

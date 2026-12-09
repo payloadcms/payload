@@ -35,4 +35,7 @@ function getDatabaseWithoutTransactions() {
   }
 }
 
-export default getNativeValidationConfig({ db: getDatabaseWithoutTransactions() })
+export default getNativeValidationConfig({
+  db: getDatabaseWithoutTransactions(),
+  useDefaultWriteAccess: true,
+})

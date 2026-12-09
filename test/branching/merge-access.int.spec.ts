@@ -1,33 +1,23 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
-import { expect } from 'vitest'
-
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
 import { branchChangesSlug, branchesSlug, postsSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite('Branching: merge-access', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
+    const login = await payload.login({ collection: 'users', data: devUser })
+    assert(login.user, 'Expected the seeded user to sign in.')
 
-    token = login.token
+    user = { ...login.user, collection: 'users' }
   })
 
   test.describe('Merge branch action access', () => {
@@ -37,27 +27,21 @@ test.suite('Branching: merge-access', { config: './config.ts', resetBetweenTests
     const pendingChanges = () =>
       payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: branchName } },
       })
-
-    const asDevUser = async () =>
-      (
-        await payload.find({
-          collection: 'users',
-          pagination: false,
-          where: { email: { equals: devUser.email } },
-        })
-      ).docs[0]!
 
     test.beforeEach(async () => {
       await payload.create({
         collection: branchesSlug,
         data: { name: branchName },
+        user,
       })
       const mainDoc = await payload.create({
         collection: postsSlug,
         data: { title: 'original on main' },
+        user,
       })
 
       mainDocID = mainDoc.id
@@ -67,6 +51,7 @@ test.suite('Branching: merge-access', { config: './config.ts', resetBetweenTests
         branch: branchName,
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
     })
 
@@ -76,73 +61,81 @@ test.suite('Branching: merge-access', { config: './config.ts', resetBetweenTests
       const branches = await payload.find({
         collection: branchesSlug,
         pagination: false,
+        user,
         where: { name: { equals: branchName } },
       })
 
       for (const branch of branches.docs) {
-        await payload.delete({ id: branch.id, collection: branchesSlug })
+        await payload.delete({ id: branch.id, collection: branchesSlug, user })
       }
 
       const posts = await payload.find({
         branch: false,
         collection: postsSlug,
         pagination: false,
+        user,
       })
 
       for (const post of posts.docs) {
-        await payload.delete({ id: post.id, branch: false, collection: postsSlug })
+        await payload.delete({ id: post.id, branch: false, collection: postsSlug, user })
       }
     })
 
-    test('should deny a Local API dry run when mergeBranch returns false', async () => {
-      const user = await asDevUser()
+    test('should require a signed-in user to preview a merge', async () => {
+      await expect(
+        payload.branches.merge({ branch: branchName, dryRun: true }),
+      ).rejects.toMatchObject({
+        status: 403,
+      })
 
+      const preview = await payload.branches.merge({ branch: branchName, dryRun: true, user })
+
+      expect(preview.canMerge).toBe(true)
+      expect(preview.mergeable).toHaveLength(1)
+    })
+
+    test('should deny a Local API dry run when mergeBranch returns false', async () => {
       hookSpy.mergeBranchAccess = () => false
 
       await expect(
         payload.branches.merge({
           branch: branchName,
           dryRun: true,
-          overrideAccess: false,
-          user: { ...user, collection: 'users' },
+          user,
         }),
-      ).rejects.toThrow()
+      ).rejects.toMatchObject({ status: 403 })
 
-      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
       expect(onMain.title).toBe('original on main')
       expect((await pendingChanges()).docs).toHaveLength(1)
     })
 
     test('should deny a Local API merge when mergeBranch returns a non-matching query', async () => {
-      const user = await asDevUser()
-
       hookSpy.mergeBranchAccess = () => ({ name: { equals: 'another-branch' } })
 
       await expect(
         payload.branches.merge({
           branch: branchName,
           overrideAccess: false,
-          user: { ...user, collection: 'users' },
+          user,
         }),
       ).rejects.toThrow()
 
-      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
       expect(onMain.title).toBe('original on main')
       expect((await pendingChanges()).docs).toHaveLength(1)
     })
 
     test('should allow a dry run when mergeBranch returns a matching query', async () => {
-      const user = await asDevUser()
-
       hookSpy.mergeBranchAccess = () => ({ name: { equals: branchName } })
 
       const result = await payload.branches.merge({
         branch: branchName,
         dryRun: true,
         overrideAccess: false,
-        user: { ...user, collection: 'users' },
+        user,
       })
 
       expect(result.canMerge).toBe(true)
@@ -155,7 +148,7 @@ test.suite('Branching: merge-access', { config: './config.ts', resetBetweenTests
 
       await payload.branches.merge({ branch: branchName, overrideAccess: true })
 
-      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
       expect(onMain.title).toBe('edited on branch')
       expect((await pendingChanges()).docs).toHaveLength(0)

@@ -12,14 +12,14 @@ import {
 
 test.suite(
   'Promoting a newer translated draft',
-  { config: './native-validation.config.ts' },
+  { config: './merge-relationships.config.ts' },
   () => {
     test('should preserve the latest translated relationship in the promoted draft', async ({
       payload,
     }) => {
-      const { draftTarget, owner } = await createTranslatedDraft({ payload })
+      const { draftTarget, owner, user } = await createTranslatedDraft({ payload })
 
-      const result = await payload.branches.merge({ branch, overrideAccess: true })
+      const result = await payload.branches.merge({ branch, user })
 
       expect(result.merged).toHaveLength(1)
       const merged = await payload.findByID({
@@ -39,21 +39,19 @@ test.suite(
     test('should preview and promote a valid draft when the older translation no longer passes its filter', async ({
       payload,
     }) => {
-      const { publishedTarget } = await createTranslatedDraft({ payload })
+      const { publishedTarget, user } = await createTranslatedDraft({ payload })
       await payload.update({
         id: publishedTarget.id,
         collection: nativeValidationSlug,
         data: { title: 'Ineligible target' },
-        overrideAccess: true,
+        user,
       })
 
-      const preview = await payload.branches.merge({ branch, dryRun: true, overrideAccess: true })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
       expect(preview.validationErrors).toEqual([])
       expect(preview.canMerge).toBe(true)
-      expect((await payload.branches.merge({ branch, overrideAccess: true })).merged).toHaveLength(
-        1,
-      )
+      expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
     })
 
     test('should keep an earlier branch publication out of public reads', async ({ payload }) => {
@@ -77,7 +75,7 @@ test.suite(
       expect(preview.validationErrors).toEqual([])
       expect(preview.canMerge).toBe(true)
 
-      const result = await payload.branches.merge({ branch, overrideAccess: true, req })
+      const result = await payload.branches.merge({ branch, req })
 
       expect(result.merged).toHaveLength(1)
     })

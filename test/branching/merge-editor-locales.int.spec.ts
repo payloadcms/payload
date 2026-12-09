@@ -6,12 +6,12 @@ import { prepareEditorTranslation } from './prepareEditorTranslation.js'
 
 test.suite(
   'Merge translations inside a shared Lexical editor',
-  { config: './native-validation.config.ts' },
+  { config: './merge-relationships.config.ts' },
   () => {
     test('should validate both a block and a translated relationship computed by a custom Lexical feature', async ({
       payload,
     }) => {
-      const { branch, collection, owner, target, trusted } = await prepareEditorTranslation({
+      const { branch, collection, owner, target, user } = await prepareEditorTranslation({
         editorField: 'detachedContent',
         payload,
         relationshipField: 'polymorphicTarget',
@@ -26,7 +26,7 @@ test.suite(
         references: { fr: target.id },
         version: 1,
       }
-      await trusted.update({
+      await payload.update({
         id: owner.id,
         branch,
         collection,
@@ -39,16 +39,20 @@ test.suite(
           },
         },
         locale: 'fr',
+        user,
       })
 
-      expect((await trusted.branches.merge({ branch, dryRun: true })).validationErrors).toEqual([])
-      await trusted.update({
+      expect(
+        (await payload.branches.merge({ branch, dryRun: true, user })).validationErrors,
+      ).toEqual([])
+      await payload.update({
         id: target.id,
         collection: nativeValidationSlug,
         data: { title: 'Ineligible target' },
+        user,
       })
 
-      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
       expect(preview.validationErrors).toHaveLength(2)
       for (const field of ['target', 'polymorphicTarget']) {
@@ -65,23 +69,27 @@ test.suite(
     test('should validate the French target exposed by an opaque editor reader', async ({
       payload,
     }) => {
-      const { branch, collection, owner, target, trusted } = await prepareEditorTranslation({
+      const { branch, collection, owner, target, user } = await prepareEditorTranslation({
         payload,
       })
-      await trusted.update({
+      await payload.update({
         id: owner.id,
         branch,
         collection,
         data: { customContent: { references: { fr: target.id } } },
+        user,
       })
 
-      expect((await trusted.branches.merge({ branch, dryRun: true })).validationErrors).toEqual([])
-      await trusted.update({
+      expect(
+        (await payload.branches.merge({ branch, dryRun: true, user })).validationErrors,
+      ).toEqual([])
+      await payload.update({
         id: target.id,
         collection: nativeValidationSlug,
         data: { title: 'Ineligible target' },
+        user,
       })
-      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
       expect(preview.validationErrors).toContainEqual(
         expect.objectContaining({
           docID: owner.id,
@@ -95,22 +103,23 @@ test.suite(
       test(`should preserve the French block relationship in ${editorField} on promotion`, async ({
         payload,
       }) => {
-        const { branch, collection, owner, target, trusted } = await prepareEditorTranslation({
+        const { branch, collection, owner, target, user } = await prepareEditorTranslation({
           editorField,
           payload,
         })
 
-        expect((await trusted.branches.merge({ branch, dryRun: true })).validationErrors).toEqual(
-          [],
-        )
-        expect((await trusted.branches.merge({ branch })).merged).toHaveLength(1)
+        expect(
+          (await payload.branches.merge({ branch, dryRun: true, user })).validationErrors,
+        ).toEqual([])
+        expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
 
-        const main = await trusted.findByID({
+        const main = await payload.findByID({
           id: owner.id,
           collection,
           depth: 0,
           fallbackLocale: false,
           locale: 'fr',
+          user,
         })
         expect(main[editorField]?.root.children[0]).toMatchObject({ fields: { target: target.id } })
       })
@@ -118,18 +127,19 @@ test.suite(
       test(`should report only the ineligible French block relationship in ${editorField} in preview`, async ({
         payload,
       }) => {
-        const { branch, owner, target, trusted } = await prepareEditorTranslation({
+        const { branch, owner, target, user } = await prepareEditorTranslation({
           editorField,
           payload,
         })
 
-        await trusted.update({
+        await payload.update({
           id: target.id,
           collection: nativeValidationSlug,
           data: { title: 'Ineligible target' },
+          user,
         })
 
-        const preview = await trusted.branches.merge({ branch, dryRun: true })
+        const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
         expect(preview.validationErrors).toEqual([
           expect.objectContaining({
@@ -143,19 +153,19 @@ test.suite(
       test(`should reject the French block relationship in ${editorField} when its target changes during promotion`, async ({
         payload,
       }) => {
-        const { branch, collection, owner, target, trusted } = await prepareEditorTranslation({
+        const { branch, collection, owner, target, user } = await prepareEditorTranslation({
           editorField,
           payload,
         })
 
-        expect((await trusted.branches.merge({ branch, dryRun: true })).validationErrors).toEqual(
-          [],
-        )
+        expect(
+          (await payload.branches.merge({ branch, dryRun: true, user })).validationErrors,
+        ).toEqual([])
         await expect(
-          trusted.branches.merge({
+          payload.branches.merge({
             branch,
             onProgress: async (_, req) => {
-              await trusted.update({
+              await payload.update({
                 id: target.id,
                 branch: false,
                 collection: nativeValidationSlug,
@@ -163,6 +173,7 @@ test.suite(
                 req,
               })
             },
+            user,
           }),
         ).rejects.toMatchObject({
           name: 'ValidationError',
@@ -171,14 +182,15 @@ test.suite(
           },
         })
 
-        const main = await trusted.findByID({ id: owner.id, collection, disableErrors: true })
-        const source = await trusted.findByID({
+        const main = await payload.findByID({ id: owner.id, collection, disableErrors: true, user })
+        const source = await payload.findByID({
           id: owner.id,
           branch,
           collection,
           depth: 0,
           fallbackLocale: false,
           locale: 'fr',
+          user,
         })
 
         expect(main).toBeNull()
@@ -191,29 +203,33 @@ test.suite(
     test('should preserve shared editor content with keyed children when promoting a translated relationship', async ({
       payload,
     }) => {
-      const { branch, collection, owner, target, trusted } = await prepareEditorTranslation({
+      const { branch, collection, owner, target, user } = await prepareEditorTranslation({
         payload,
       })
       // A previous editor stored children by key. The Lexical node reader expects an array.
       const sharedContent = {
         root: { children: { intro: { type: 'text', text: 'Archived introduction' } } },
       }
-      await trusted.update({
+      await payload.update({
         id: owner.id,
         branch,
         collection,
         data: { sharedContent },
+        user,
       })
 
-      expect((await trusted.branches.merge({ branch, dryRun: true })).validationErrors).toEqual([])
-      expect((await trusted.branches.merge({ branch })).merged).toHaveLength(1)
+      expect(
+        (await payload.branches.merge({ branch, dryRun: true, user })).validationErrors,
+      ).toEqual([])
+      expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
 
-      const main = await trusted.findByID({
+      const main = await payload.findByID({
         id: owner.id,
         collection,
         depth: 0,
         fallbackLocale: false,
         locale: 'fr',
+        user,
       })
 
       expect(main.sharedContent).toEqual(sharedContent)

@@ -1,9 +1,12 @@
+import type { User } from 'payload'
+
 import { readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect } from 'vitest'
+import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { devUser } from '../credentials.js'
 import { branchesSlug, versionedMediaSlug } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -29,6 +32,14 @@ const getStoredVersionFilename = ({ version }: { version: unknown }): string => 
 }
 
 test.suite('Branching versioned media files', { config: './config.ts' }, () => {
+  let user: User
+
+  test.beforeEach(async ({ restClient }) => {
+    const login = await restClient.login({ credentials: devUser, slug: 'users' })
+    assert(login.user?.id != null && login.token, 'Expected a signed-in user and a session token.')
+    user = { ...login.user, collection: 'users' }
+  })
+
   test.afterEach(async () => {
     await rm(versionedMediaDirectory, { force: true, recursive: true })
   })
@@ -43,6 +54,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
     await payload.create({
       collection: branchesSlug,
       data: { name: branchName },
+      user,
     })
 
     const original = await payload.create({
@@ -54,11 +66,11 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
         mimetype: 'image/png',
         size: originalFileData.length,
       },
-      overrideAccess: true,
+      user,
     })
     const mainVersionsBeforeMerge = await payload.findVersions({
       collection: versionedMediaSlug,
-      overrideAccess: true,
+      user,
       pagination: false,
       where: { parent: { equals: original.id } },
     })
@@ -69,7 +81,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
       branch: branchName,
       collection: versionedMediaSlug,
       data: { alt: 'Branch metadata edit' },
-      overrideAccess: true,
+      user,
     })
 
     const replacement = await payload.update({
@@ -83,7 +95,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
         mimetype: 'image/jpeg',
         size: replacementFileData.length,
       },
-      overrideAccess: true,
+      user,
     })
     const branchVersionsBeforeMerge = await payload.db.findVersions({
       branch: false,
@@ -103,15 +115,15 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
     const [onMainBeforeMerge, onBranchBeforeMerge] = await Promise.all([
       payload.findByID({
         id: original.id,
-        branch: false,
+        branch: 'main',
         collection: versionedMediaSlug,
-        overrideAccess: true,
+        user,
       }),
       payload.findByID({
         id: original.id,
         branch: branchName,
         collection: versionedMediaSlug,
-        overrideAccess: true,
+        user,
       }),
     ])
 
@@ -132,18 +144,18 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
       readFile(path.resolve(versionedMediaDirectory, onBranchBeforeMerge.filename!)),
     ).resolves.toEqual(replacementFileData)
 
-    await payload.branches.merge({ branch: branchName, overrideAccess: true })
+    await payload.branches.merge({ branch: branchName, user })
 
     const [onMainAfterMerge, mainVersionsAfterMerge] = await Promise.all([
       payload.findByID({
         id: original.id,
-        branch: false,
+        branch: 'main',
         collection: versionedMediaSlug,
-        overrideAccess: true,
+        user,
       }),
       payload.findVersions({
         collection: versionedMediaSlug,
-        overrideAccess: true,
+        user,
         pagination: false,
         where: { parent: { equals: original.id } },
       }),
@@ -200,6 +212,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
     await payload.create({
       collection: branchesSlug,
       data: { name: branchName },
+      user,
     })
 
     const original = await payload.create({
@@ -211,11 +224,11 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
         mimetype: 'image/png',
         size: originalFileData.length,
       },
-      overrideAccess: true,
+      user,
     })
     const mainVersionsBeforeMerge = await payload.findVersions({
       collection: versionedMediaSlug,
-      overrideAccess: true,
+      user,
       pagination: false,
       where: { parent: { equals: original.id } },
     })
@@ -236,10 +249,10 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
         mimetype: 'image/jpeg',
         size: replacementFileData.length,
       },
-      overrideAccess: true,
+      user,
     })
 
-    await payload.branches.merge({ branch: branchName, overrideAccess: true })
+    await payload.branches.merge({ branch: branchName, user })
 
     const response = await restClient.POST(
       `/${versionedMediaSlug}/versions/${originalMainVersion!.id}`,
@@ -249,13 +262,13 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
 
     const restoredOnMain = await payload.findByID({
       id: original.id,
-      branch: false,
+      branch: 'main',
       collection: versionedMediaSlug,
-      overrideAccess: true,
+      user,
     })
     const mainVersionsAfterRestore = await payload.findVersions({
       collection: versionedMediaSlug,
-      overrideAccess: true,
+      user,
       pagination: false,
       where: { parent: { equals: original.id } },
     })

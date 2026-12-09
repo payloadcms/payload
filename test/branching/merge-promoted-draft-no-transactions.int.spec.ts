@@ -22,13 +22,14 @@ test.suite(
     test('should restore the branch publication and its newer draft after a failed promotion', async ({
       payload,
     }) => {
-      const { draftTarget, owner, publishedTarget } = await createTranslatedDraft({ payload })
+      const { draftTarget, owner, publishedTarget, user } = await createTranslatedDraft({ payload })
       const req = await createPayloadRequest({
         context: { requirePromotionTransaction: true },
         payload,
+        user,
       })
 
-      await expect(payload.branches.merge({ branch, overrideAccess: true, req })).rejects.toThrow(
+      await expect(payload.branches.merge({ branch, req })).rejects.toThrow(
         'Draft promotion requires a transaction',
       )
 
@@ -38,11 +39,15 @@ test.suite(
         collection,
         depth: 0,
         locale: 'fr',
-        overrideAccess: true,
       }
-      const publication = await payload.findByID({ ...read, draft: false })
-      const draft = await payload.findByID({ ...read, draft: true })
-      const main = await payload.findByID({ ...read, branch: 'main', disableErrors: true })
+      const publication = await payload.findByID({ ...read, draft: false, user })
+      const draft = await payload.findByID({ ...read, draft: true, overrideAccess: true })
+      const main = await payload.findByID({
+        ...read,
+        branch: 'main',
+        disableErrors: true,
+        overrideAccess: true,
+      })
 
       expect(publication._status).toBe('published')
       expect(publication.layout[0].target).toBe(publishedTarget.id)

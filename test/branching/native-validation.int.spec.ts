@@ -8,6 +8,7 @@ import { MergeValidationSources } from '../../packages/payload/src/branching/mer
 import { runMergePreflight } from '../../packages/payload/src/branching/preflight.js'
 import { validatePendingMerge } from '../../packages/payload/src/branching/validation.js'
 import { test } from '../__helpers/int/vitest.js'
+import { createBranchEditor } from './createBranchEditor.js'
 import {
   nativeDraftValidationSlug,
   nativeLifecycleEvents,
@@ -15,7 +16,6 @@ import {
   nativeValidationSlug,
 } from './native-validation.config.js'
 import { branchesSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 const branch = 'Native validation'
 const validData = {
@@ -78,19 +78,28 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
   test('should accept untranslated rows that a secondary-locale save accepts', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
-    const doc = await trusted.create({
+    const user = await createBranchEditor({ payload })
+    const req = await createPayloadRequest({ payload, user })
+    const doc = await payload.create({
       collection: nativeValidationSlug,
       data: validData,
       locale: 'en',
+      overrideAccess: true,
     })
     const data = { ...validData, items: null, layout: null }
 
-    await trusted.update({ id: doc.id, collection: nativeValidationSlug, data, locale: 'fr' })
+    await payload.update({
+      id: doc.id,
+      collection: nativeValidationSlug,
+      data,
+      locale: 'fr',
+      overrideAccess: true,
+    })
 
     const result = await validate({
       candidate: { docID: doc.id, operation: 'update', data, locale: 'fr' },
       payload,
+      req,
     })
     const publicResult = await payload.validate({
       id: doc.id,
@@ -106,6 +115,7 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
     const defaultLocale = await validate({
       candidate: { docID: doc.id, operation: 'update', data, locale: 'en' },
       payload,
+      req,
     })
 
     expect(defaultLocale.valid).toBe(false)
@@ -134,12 +144,13 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
   test('should check current main even when a selected delete would release a unique value', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
-    const main = await trusted.create({
+    const user = await createBranchEditor({ payload })
+    const main = await payload.create({
       collection: nativeValidationSlug,
       data: { ...validData, uniqueKey: 'reserved' },
+      overrideAccess: true,
     })
-    const req = await createPayloadRequest({ payload })
+    const req = await createPayloadRequest({ payload, user })
     const result = await defaultBranchMergeValidation({
       branch,
       req,
@@ -172,7 +183,8 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
   test('should document independently valid candidates without simulating their combined state', async ({
     payload,
   }) => {
-    const req = await createPayloadRequest({ payload })
+    const user = await createBranchEditor({ payload })
+    const req = await createPayloadRequest({ payload, user })
     const result = await defaultBranchMergeValidation({
       branch,
       req,
@@ -188,9 +200,7 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
     })
 
     expect(result).toEqual({ valid: true, errors: [] })
-    expect(
-      (await payload.find({ collection: nativeValidationSlug, overrideAccess: true })).totalDocs,
-    ).toBe(0)
+    expect((await payload.find({ collection: nativeValidationSlug, req })).totalDocs).toBe(0)
   })
 
   test('should report native custom validation errors with merge identity', async ({ payload }) => {
@@ -212,22 +222,26 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
   test('should check main uniqueness while excluding the canonical target and source branch', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
-    const main = await trusted.create({
+    const user = await createBranchEditor({ payload })
+    const req = await createPayloadRequest({ payload, user })
+    const main = await payload.create({
       collection: nativeValidationSlug,
       data: { ...validData, uniqueKey: 'reserved' },
+      overrideAccess: true,
     })
 
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
-    await trusted.create({
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+    await payload.create({
       branch,
       collection: nativeValidationSlug,
       data: { ...validData, uniqueKey: 'branch-only' },
+      overrideAccess: true,
     })
 
     const conflict = await validate({
       candidate: { data: { ...validData, uniqueKey: 'reserved' } },
       payload,
+      req,
     })
     const self = await validate({
       candidate: {
@@ -236,10 +250,12 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
         data: { ...validData, uniqueKey: 'reserved' },
       },
       payload,
+      req,
     })
     const branchOnly = await validate({
       candidate: { data: { ...validData, uniqueKey: 'branch-only' } },
       payload,
+      req,
     })
 
     expect(conflict.errors).toContainEqual(expect.objectContaining({ path: 'data.uniqueKey' }))
@@ -252,7 +268,12 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
     payload,
   }) => {
     const data = structuredClone(validData)
-    const req = await createPayloadRequest({ payload, context: { transformValidationCopy: true } })
+    const user = await createBranchEditor({ payload })
+    const req = await createPayloadRequest({
+      payload,
+      context: { transformValidationCopy: true },
+      user,
+    })
 
     req.operation = 'update'
     const result = await validate({ candidate: { data }, payload, req })
@@ -261,9 +282,7 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
     expect(data).toEqual(validData)
     expect(req.context.changedByValidation).toBeUndefined()
     expect(req.operation).toBe('update')
-    expect(
-      (await payload.find({ collection: nativeValidationSlug, overrideAccess: true })).totalDocs,
-    ).toBe(0)
+    expect((await payload.find({ collection: nativeValidationSlug, req })).totalDocs).toBe(0)
   })
 
   test('should validate in the candidate locale without evaluating unused request context', async ({
@@ -288,12 +307,11 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
   })
 
   test('should reject nested writes using the validation request', async ({ payload }) => {
-    const req = await createPayloadRequest({ payload, context: { tryValidationWrite: true } })
+    const user = await createBranchEditor({ payload })
+    const req = await createPayloadRequest({ payload, context: { tryValidationWrite: true }, user })
 
     await expect(validate({ candidate: {}, payload, req })).rejects.toThrow(/validation/i)
-    expect(
-      (await payload.find({ collection: nativeValidationSlug, overrideAccess: true })).totalDocs,
-    ).toBe(0)
+    expect((await payload.find({ collection: nativeValidationSlug, req })).totalDocs).toBe(0)
   })
 
   test('should retain unvalidated draft-save allowances', async ({ payload }) => {
@@ -312,16 +330,17 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
   test('should authorize creates with create access even when validation permission is denied', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
+    const user = await createBranchEditor({ payload })
 
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
 
-    const created = await trusted.create({
+    const created = await payload.create({
       branch,
       collection: nativeValidationSlug,
       data: validData,
+      overrideAccess: true,
     })
-    const req = await createPayloadRequest({ payload })
+    const req = await createPayloadRequest({ payload, user })
     const blocked = await runMergePreflight({
       payload,
       req,
@@ -340,23 +359,32 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
     expect((await validate({ candidate: {}, payload, req })).valid).toBe(true)
   })
 
-  test('should validate the first change before loading content for the next change', async ({
+  test('should validate the first change before loading the next change after access checks', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    const user = await createBranchEditor({ payload })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
     const data = { ...validData, link: { type: 'custom' as const, url: 'https://example.com' } }
-    await trusted.create({ branch, collection: nativeValidationSlug, data })
-    const second = await trusted.create({ branch, collection: nativeValidationSlug, data })
+    await payload.create({ branch, collection: nativeValidationSlug, data, overrideAccess: true })
+    const second = await payload.create({
+      branch,
+      collection: nativeValidationSlug,
+      data,
+      overrideAccess: true,
+    })
     const findOne = vi.spyOn(payload.db, 'findOne')
-    const hooks = payload.collections[nativeValidationSlug]!.config.hooks.beforeValidate
+    const config = payload.collections[nativeValidationSlug]!.config
+    const createAccess = vi.spyOn(config.access, 'create')
+    const hooks = config.hooks.beforeValidate
     const readsBeforeValidation: boolean[] = []
     const previousHooks = [...hooks]
     hooks.push(({ operation }) => {
       if (operation === 'validate') {
+        const lastAccessCheck = createAccess.mock.invocationCallOrder.at(-1)!
         readsBeforeValidation.push(
           findOne.mock.calls.some(
-            ([args]) =>
+            ([args], index) =>
+              findOne.mock.invocationCallOrder[index]! > lastAccessCheck &&
               args.branch === branch &&
               !Array.isArray(args.where?.id) &&
               args.where?.id?.equals === second.id,
@@ -365,12 +393,14 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
       }
     })
     try {
-      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
       expect(preview.canMerge).toBe(true)
+      expect(createAccess).toHaveBeenCalled()
       expect(readsBeforeValidation[0]).toBe(false)
       expect(readsBeforeValidation).toContain(true)
     } finally {
       hooks.splice(0, hooks.length, ...previousHooks)
+      createAccess.mockRestore()
       findOne.mockRestore()
     }
   })
@@ -378,15 +408,20 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
   test('should reuse authorized target sources during prepared-candidate validation', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
-    const main = await trusted.create({ collection: nativeValidationSlug, data: validData })
+    const user = await createBranchEditor({ payload })
+    const main = await payload.create({
+      collection: nativeValidationSlug,
+      data: validData,
+      overrideAccess: true,
+    })
 
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
-    const shadow = await trusted.update({
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+    const shadow = await payload.update({
       id: main.id,
       branch,
       collection: nativeValidationSlug,
       data: { title: 'Branch title' },
+      overrideAccess: true,
     })
     const pending = [
       {
@@ -396,7 +431,7 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
         writes: [{ operation: 'update', draft: false, data: shadow }],
       },
     ] as never
-    const req = await createPayloadRequest({ payload })
+    const req = await createPayloadRequest({ payload, user })
     const originalLocale = req.locale
     const validationSources = new MergeValidationSources({ cacheDocuments: true })
     const blocked = await runMergePreflight({ payload, pending, req, validationSources })
@@ -429,15 +464,16 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
   test('should keep validation write guards active during operation-scoped access callbacks', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
+    const user = await createBranchEditor({ payload })
 
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
-    const created = await trusted.create({
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+    const created = await payload.create({
       branch,
       collection: nativeValidationSlug,
       data: validData,
+      overrideAccess: true,
     })
-    const req = await createPayloadRequest({ payload, context: { tryAccessWrite: true } })
+    const req = await createPayloadRequest({ payload, context: { tryAccessWrite: true }, user })
 
     await expect(
       runMergePreflight({
@@ -459,13 +495,19 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
   test('should prepare a branch-created document using its stored source and afterRead hooks', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
+    const user = await createBranchEditor({ payload })
 
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
-    await trusted.create({ branch, collection: nativeValidationSlug, data: validData })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+    await payload.create({
+      branch,
+      collection: nativeValidationSlug,
+      data: validData,
+      overrideAccess: true,
+    })
     const req = await createPayloadRequest({
       payload,
       context: { recordNativeLifecycle: true, decorateOriginalTitle: true },
+      user,
     })
     const originalValidate = payload.config.branching.validate
     payload.config.branching.validate = (args) =>
@@ -474,7 +516,7 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
         candidates: args.candidates.map((candidate) => ({ ...candidate })),
       })
     try {
-      const result = await trusted.branches.merge({ branch, dryRun: true, req })
+      const result = await payload.branches.merge({ branch, dryRun: true, req })
       expect(result.canMerge).toBe(true)
     } finally {
       payload.config.branching.validate = originalValidate
@@ -491,20 +533,22 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
   test('should reject changed protected fields but permit unchanged values', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
-    const main = await trusted.create({
+    const user = await createBranchEditor({ payload })
+    const main = await payload.create({
       collection: nativeValidationSlug,
       data: { ...validData, protectedValue: 'original' },
+      overrideAccess: true,
     })
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
-    await trusted.update({
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+    await payload.update({
       id: main.id,
       branch,
       collection: nativeValidationSlug,
       data: { protectedValue: 'changed' },
+      overrideAccess: true,
     })
 
-    const req = await createPayloadRequest({ payload })
+    const req = await createPayloadRequest({ payload, user })
     const pending = (protectedValue: string) => [
       {
         change: { id: 'update', branch },
@@ -517,11 +561,12 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
     expect(
       await runMergePreflight({ payload, req, pending: pending('changed') as never }),
     ).toHaveLength(1)
-    await trusted.update({
+    await payload.update({
       id: main.id,
       branch,
       collection: nativeValidationSlug,
       data: { protectedValue: 'original' },
+      overrideAccess: true,
     })
 
     expect(
