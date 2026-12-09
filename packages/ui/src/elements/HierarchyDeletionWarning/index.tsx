@@ -18,7 +18,7 @@ import './index.css'
 const baseClass = 'hierarchy-deletion-warning'
 
 type PreviewItem = {
-  action: 'alreadyTrashed' | 'delete' | 'removeReference' | 'trash'
+  action: 'alreadyTrashed' | 'delete' | 'trash'
   children: PreviewItem[]
   collectionSlug: string
   title: null | string
@@ -147,12 +147,7 @@ export function HierarchyDeletionWarning({
     const collectionLabel = collection
       ? getTranslation(collection.labels.singular, i18n)
       : item.collectionSlug
-    const actionLabel =
-      item.action === 'delete'
-        ? t('general:delete')
-        : item.action === 'removeReference'
-          ? t('general:remove')
-          : t('general:trash')
+    const actionLabel = item.action === 'delete' ? t('general:delete') : t('general:trash')
     const fallbackIcon = collection?.hierarchy ? (
       collection.hierarchy.allowHasMany ? (
         <TagIcon size={16} />

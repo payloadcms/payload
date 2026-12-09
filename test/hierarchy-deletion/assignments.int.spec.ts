@@ -116,6 +116,27 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
     expect(preview[0]?.children).toMatchObject([{ action: 'trash', title: 'Pending page' }])
   })
 
+  test('does not preview content assigned through a many-value tag field', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const tag = await payload.create({ collection: tagsSlug, data: { title: 'Tag' } })
+    await payload.create({
+      collection: contentSlug,
+      data: { [tagFieldName]: [tag.id], title: 'Tagged content' },
+    })
+
+    const preview = await getHierarchyDeletionPreview({
+      permanentlyDelete: false,
+      req,
+      selections: { [tagsSlug]: { ids: [tag.id] } },
+    })
+    expect(preview).toMatchObject([{ title: 'Tag', children: [] }])
+  })
+
   for (const collection of [foldersSlug, tagsSlug]) {
     for (const operation of ['delete', 'trash'] as const) {
       const action = operation === 'delete' ? 'deleting' : 'trashing'
