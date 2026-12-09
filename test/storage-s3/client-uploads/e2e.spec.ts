@@ -103,6 +103,50 @@ test.describe('storage-s3 client uploads E2E', () => {
     })
   })
 
+  test('should finish saving a client upload after leaving the page while it uploads', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+
+    const countUploads = async () => {
+      const res = await page.request.get(
+        `${mediaURL.serverURL}/api/${mediaSlug}?where[filename][like]=ios-image&limit=0&depth=0`,
+      )
+
+      return ((await res.json()) as { totalDocs: number }).totalDocs
+    }
+    const countBefore = await countUploads()
+
+    await gotoAndWaitForForm(page, mediaURL.create)
+    await page.setInputFiles(
+      'input[type="file"]',
+      path.resolve(dirname, '../../uploads/ios-image.jpeg'),
+    )
+    await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
+
+    // 1.1 MB at 200 KB/s takes several seconds to send to storage.
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    try {
+      await page.click('#action-save')
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+
+      // The file is already on its way to storage, so the save must still create the document.
+      await page.locator('nav').getByRole('link', { exact: true, name: 'Users' }).click()
+      await expect(page).toHaveURL(/\/collections\/users/)
+      await expect(page.getByRole('button', { name: 'Leave anyway' })).toBeHidden()
+    } finally {
+      await stopThrottling()
+    }
+
+    await expect(
+      page
+        .locator('.payload-toast-container [data-sonner-toast]')
+        .filter({ hasText: 'Upload finished and the document was saved.' }),
+    ).toBeVisible({ timeout: POLL_TOPASS_TIMEOUT })
+    await expect.poll(countUploads).toBe(countBefore + 1)
+  })
+
   test('should upload file directly to S3, not through the Payload server', async ({ browser }) => {
     const context = await browser.newContext()
     const testPage = await context.newPage()

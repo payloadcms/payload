@@ -5,6 +5,7 @@ import type { OnCancel } from '../ConfirmationModal/index.js'
 
 import { useForm, useFormFields, useFormModified } from '../../forms/Form/index.js'
 import { useAuth } from '../../providers/Auth/index.js'
+import { useDocumentInfo } from '../../providers/DocumentInfo/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { useOptionalUploadSessions } from '../../providers/UploadSessions/index.js'
 import { ConfirmationModal } from '../ConfirmationModal/index.js'
@@ -34,11 +35,14 @@ export const LeaveWithoutSaving: React.FC<LeaveWithoutSavingProps> = ({
   const [hasAccepted, setHasAccepted] = React.useState(false)
 
   const uploadSessions = useOptionalUploadSessions()
+  const { uploadProgress } = useDocumentInfo()
   const file = useFormFields(([fields]) => fields?.file?.value)
 
-  // This form's save is waiting on a large upload, and the upload coordinator will finish it.
+  // This form's save is sending its file, which finishes after leaving, or is waiting on a large
+  // upload, which the upload coordinator finishes.
   const isSaveContinuingInBackground =
-    file instanceof File && Boolean(uploadSessions?.isSaveWaitingOnUpload({ file }))
+    uploadProgress?.status === 'uploading' ||
+    (file instanceof File && Boolean(uploadSessions?.isSaveWaitingOnUpload({ file })))
 
   const prevent =
     !disablePreventLeave && !isSaveContinuingInBackground && Boolean((modified || !isValid) && user)

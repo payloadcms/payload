@@ -36,8 +36,13 @@ export const trackSaveUploadProgress = ({
   let lastProgress: UploadTransferProgress = { loadedBytes: 0, totalBytes }
   let lastPercent: number | undefined
   let isSettled = false
+  let isDetached = false
   let lastReported: SaveUploadProgress | undefined
   const emit = (progress: SaveUploadProgress) => {
+    if (isDetached) {
+      return
+    }
+
     lastReported = progress
     onChange?.(progress)
   }
@@ -45,6 +50,22 @@ export const trackSaveUploadProgress = ({
   emit({ ...lastProgress, status: 'uploading' })
 
   return {
+    /**
+     * Stops reporting to `onChange` while the toast keeps showing progress, e.g. for a save that
+     * continues after its form unmounted.
+     *
+     * @returns The last state reported to `onChange` if the save was still running, so the caller
+     * can clear it unless a newer save has reported since.
+     */
+    detach: (): SaveUploadProgress | undefined => {
+      if (isSettled || isDetached) {
+        return undefined
+      }
+
+      isDetached = true
+
+      return lastReported
+    },
     /** Re-renders only when the whole percent changes, not on every progress event. */
     report: (progress: UploadTransferProgress) => {
       const percent = getUploadPercent({ progress })
