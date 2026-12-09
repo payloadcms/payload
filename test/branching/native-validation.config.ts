@@ -3,6 +3,8 @@ import type { Field } from 'payload'
 import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
+import { TranslatedBlockOwners } from './collections/TranslatedBlockOwners.js'
+import { translatedLinkBlockSlug } from './shared.js'
 
 export const nativeLifecycleEvents: {
   locale: unknown
@@ -103,8 +105,23 @@ const fields: Field[] = [
 export default buildConfigWithDefaults({
   config: {
     branching: true,
+    blocks: [
+      {
+        slug: translatedLinkBlockSlug,
+        fields: [
+          {
+            name: 'target',
+            type: 'relationship',
+            localized: true,
+            relationTo: nativeValidationSlug,
+            filterOptions: { title: { equals: 'Eligible target' } },
+          },
+        ],
+      },
+    ],
     typescript: { autoGenerate: false },
     collections: [
+      TranslatedBlockOwners,
       {
         slug: nativeValidationSlug,
         access: {
@@ -154,6 +171,14 @@ export default buildConfigWithDefaults({
         },
         fields: [
           ...fields,
+          {
+            name: 'translatedLinks',
+            type: 'relationship',
+            localized: true,
+            hasMany: true,
+            relationTo: nativeValidationSlug,
+            filterOptions: { title: { equals: 'Eligible target' } },
+          },
           { name: 'translatedKey', type: 'text', localized: true, unique: true },
           {
             name: 'legacyRelated',

@@ -5,7 +5,12 @@ import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { nativeDraftValidationSlug, nativeValidationSlug } from './native-validation.config.js'
-import { branchChangesSlug, branchesSlug } from './shared.js'
+import {
+  branchChangesSlug,
+  branchesSlug,
+  translatedBlockOwnersSlug,
+  translatedLinkBlockSlug,
+} from './shared.js'
 import { createTrustedPayload } from './trustedPayload.js'
 
 const branch = 'Filtered relationship merge'
@@ -117,6 +122,12 @@ async function prepareFilteredTranslation({
   })
   await trusted.create({ collection: branchesSlug, data: { name: branch } })
   const created = await trusted.create({ branch, collection, data: validData })
+  const targets = [target]
+  if (richText) {
+    targets.push(
+      await trusted.create({ collection, data: { ...validData, title: 'Eligible target' } }),
+    )
+  }
   const data = richText
     ? {
         translatedContent: {
@@ -126,14 +137,13 @@ async function prepareFilteredTranslation({
             format: '',
             indent: 0,
             version: 1,
-            children: [
-              {
-                type: 'block',
-                version: 2,
-                format: '',
-                fields: { id: 'link-node', blockType: 'filtered-link', target: target.id },
-              },
-            ],
+            // Copied nodes can share an ID. Every stored relationship must be checked.
+            children: targets.map(({ id }) => ({
+              type: 'block',
+              version: 2,
+              format: '',
+              fields: { id: 'link-node', blockType: 'filtered-link', target: id },
+            })),
           },
         },
       }
@@ -186,13 +196,13 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
       const { created, trusted } = await prepare({ payload })
       const result = await trusted.branches.merge({ branch, dryRun: true })
 
-      expect(result.validationErrors).toContainEqual(
+      expect(result.validationErrors).toEqual([
         expect.objectContaining({
           docID: created.id,
           locale: 'fr',
           path: `data.${fieldPath}`,
         }),
-      )
+      ])
       expect(result.canMerge).toBe(false)
     })
 
@@ -216,6 +226,44 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
       ).toBeNull()
     })
   }
+
+  test('should validate a translation when the only localized field is inside a referenced block', async ({
+    payload,
+  }) => {
+    const trusted = createTrustedPayload(payload)
+    const target = await trusted.create({
+      collection: nativeValidationSlug,
+      data: { ...validData, title: 'Eligible target' },
+    })
+    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    const collection = translatedBlockOwnersSlug
+    const created = await trusted.create({
+      branch,
+      collection,
+      data: { layout: [{ blockType: translatedLinkBlockSlug }] },
+    })
+    await trusted.update({
+      id: created.id,
+      branch,
+      collection,
+      locale: 'fr',
+      data: { layout: [{ ...created.layout[0], target: target.id }] },
+    })
+    await trusted.update({
+      id: target.id,
+      collection: nativeValidationSlug,
+      data: { title: 'Ineligible target' },
+    })
+
+    const preview = await trusted.branches.merge({ branch, dryRun: true })
+    expect(preview.validationErrors).toContainEqual(
+      expect.objectContaining({ docID: created.id, locale: 'fr', path: 'data.layout.0.target' }),
+    )
+    vi.spyOn(payload.config.branching, 'validate').mockResolvedValue({ valid: true, errors: [] })
+    await expect(trusted.branches.merge({ branch })).rejects.toMatchObject({
+      name: 'ValidationError',
+    })
+  })
 
   test('should promote a translated relationship accepted by its custom validator', async ({
     payload,
@@ -516,19 +564,30 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should only check filter membership for a stored translation on promotion', async ({
     payload,
   }) => {
-    const { dependent, trusted } = await prepareTranslatedRelationship({ payload })
-    const field = payload.collections[nativeDraftValidationSlug]!.config.fields.find(
-      (field): field is RelationshipField =>
-        field.type === 'relationship' && field.name === 'related',
+    const collection = nativeValidationSlug
+    const { dependent, target, trusted } = await prepareTranslatedRelationship({
+      collection,
+      payload,
+    })
+    await trusted.update({
+      id: dependent.id,
+      branch,
+      collection,
+      locale: 'fr',
+      data: { translatedLinks: [target.id] },
+    })
+    const field = payload.collections[collection]!.config.fields.find(
+      (field): field is { hasMany: true } & RelationshipField =>
+        field.type === 'relationship' && field.name === 'translatedLinks' && Boolean(field.hasMany),
     )!
-    const validate = vi.spyOn(field, 'validate')
-
-    const result = await trusted.branches.merge({ branch })
-    expect(result.merged.map(({ docID }) => docID)).toContain(dependent.id)
-    const createLocales = validate.mock.calls
-      .filter(([, options]) => options.operation === 'create')
-      .map(([, options]) => options.req.locale)
-    expect(createLocales).not.toContain('fr')
+    const previousMinimum = field.minRows
+    try {
+      field.minRows = 2
+      const result = await trusted.branches.merge({ branch })
+      expect(result.merged.map(({ docID }) => docID)).toContain(dependent.id)
+    } finally {
+      field.minRows = previousMinimum
+    }
   })
 
   test('should check a filtered relationship inside a translated array row', async ({
