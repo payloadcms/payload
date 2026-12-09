@@ -585,6 +585,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'ফোল্ডারের অবস্থান',
     goTo: '"{{name}}" তে যান',
+    invalidParent: 'অন্য একটি মূল নথি বেছে নিন। এই নির্বাচন একটি চক্র তৈরি করবে।',
     itemsMovedTo: '{{title}} টি {{destination}} এ সরিয়ে নেওয়া হলো।',
     itemsMovedToRoot: '{{title}} মূলে সরিয়ে নেওয়া হয়েছে',
     moveTo: 'সরানো হোক...',
@@ -656,6 +657,8 @@ export const bnInTranslations: DefaultTranslationsObject = {
     cropBottom: 'ছাঁটাইয়ের নীচের হ্যান্ডেল',
     cropBottomLeft: 'ছাঁটাইয়ের নীচের বাঁ হ্যান্ডেল',
     cropBottomRight: 'ছাঁটাইয়ের নীচের ডান হ্যান্ডেল',
+    cropLargerThanImage:
+      'ছাঁটাই অংশটি ছবির থেকে বড়। ছাঁটাই অংশটি {{cropWidth}} × {{cropHeight}} পিক্সেল, এবং ছবিটি {{imageWidth}} × {{imageHeight}} পিক্সেল।',
     cropLeft: 'ছাঁটাইয়ের বাঁ হ্যান্ডেল',
     cropRight: 'ছাঁটাইয়ের ডান হ্যান্ডেল',
     cropToolDescription: 'নির্বাচিত অঞ্চলের কোণগুলি টানুন, একটি নতুন অঞ্চল আঁকুন বা নিচের মানগুলি সামঞ্জস্য করুন।',
@@ -666,6 +669,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'একটি ফাইল টেনে এনে ছেড়ে দিন',
     dragAndDropHere: 'অথবা একটি ফাইল টেনে এনে এখানে ছেড়ে দিন',
     editImage: 'ছবি সম্পাদনা করুন',
+    file: 'ফাইল',
     fileName: 'ফাইলের নাম',
     fileSize: 'ফাইলের আকার',
     filesToUpload: 'আপলোড করার ফাইলগুলি',
@@ -693,6 +697,16 @@ export const bnInTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'ফোকাল পয়েন্ট সেট করুন',
     sizes: 'আকারগুলি',
     sizesFor: '{{label}} এর জন্য আকারগুলি',
+    transformKeyNeedsStoredOriginal_one:
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, এবং মূল ফাইলটি সংরক্ষিত হয় না।',
+    transformKeyNeedsStoredOriginal_other:
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, এবং মূল ফাইলটি সংরক্ষিত হয় না।',
+    transformKeyNotAppliedAtRequest_one:
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, কিন্তু অনুরোধের সময় এই কী প্রয়োগ করে না।',
+    transformKeyNotAppliedAtRequest_other:
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}"-এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, কিন্তু অনুরোধের সময় এই কী প্রয়োগ করে না।',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" ট্রান্সফর্মারটি complete ফেরত দিয়েছে, তাই এই কী প্রয়োগকারী "{{skippedTransformer}}" ট্রান্সফর্মারটি চলেনি।',
     uploadFileMismatch: 'নির্বাচিত ফাইলটি বাধাপ্রাপ্ত আপলোডের সঙ্গে মেলে না।',
     uploadingFile: '{{filename}} আপলোড হচ্ছে',
     uploadingFileProgress: '{{filename}} আপলোড হচ্ছে: {{percent}}%',
@@ -768,6 +782,8 @@ export const bnInTranslations: DefaultTranslationsObject = {
     draft: 'খসড়া',
     draftHasPublishedVersion: 'খসড়া (প্রকাশিত সংস্করণ রয়েছে)',
     draftSavedSuccessfully: 'খসড়া সফলভাবে সংরক্ষিত হয়েছে।',
+    duplicateScheduledEvent:
+      'এই ইভেন্টটি ইতিমধ্যে এই সময়ের জন্য নির্ধারিত আছে। অন্য সময় বেছে নিন অথবা বিদ্যমান ইভেন্টটি মুছে দিন।',
     lastSavedAgo: '{{distance}} আগে সংরক্ষণ করা হয়েছে',
     modifiedOnly: 'শুধুমাত্র পরিবর্তিত',
     moreVersions: 'আরও সংস্করণ...',
@@ -794,6 +810,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     revertToPublished: 'প্রকাশিত সংস্করণে ফিরে যান',
     revertUnsuccessful: 'পূর্বাবস্থায় ফেরাঁ অসফল। কোনো পূর্বে প্রকাশিত সংস্করণ পাওয়া যায়নি।',
     saveDraft: 'খসড়া সংরক্ষণ করুন',
+    scheduleAs: 'হিসেবে নির্ধারণ করুন',
     scheduledSuccessfully: 'সফলভাবে নির্ধারিত হয়েছে।',
     schedulePublish: 'প্রকাশের সময়সূচী নির্ধারণ করুন',
     selectLocales: 'প্রদর্শনের জন্য লোকেল নির্বাচন করুন',

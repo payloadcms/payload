@@ -584,6 +584,7 @@ export const daTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Mappeplacering',
     goTo: 'Gå til "{{name}}"',
+    invalidParent: 'Vælg et andet overordnet dokument. Dette valg ville skabe en løkke.',
     itemsMovedTo: '{{title}} flyttet til {{destination}}',
     itemsMovedToRoot: '{{title}} flyttet til rod',
     moveTo: 'Flyt til...',
@@ -655,6 +656,8 @@ export const daTranslations: DefaultTranslationsObject = {
     cropBottom: 'Nederste beskæringshåndtag',
     cropBottomLeft: 'Nederste venstre beskæringshåndtag',
     cropBottomRight: 'Nederste højre beskæringshåndtag',
+    cropLargerThanImage:
+      'Beskæringsområdet er større end billedet. Beskæringsområdet er {{cropWidth}} × {{cropHeight}} pixels, og billedet er {{imageWidth}} × {{imageHeight}} pixels.',
     cropLeft: 'Venstre beskæringshåndtag',
     cropRight: 'Højre beskæringshåndtag',
     cropToolDescription:
@@ -666,6 +669,7 @@ export const daTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Træk og slip en fil',
     dragAndDropHere: 'Eller træk og slip en fil her',
     editImage: 'Rediger billede',
+    file: 'Fil',
     fileName: 'Filnavn',
     fileSize: 'Filstørrelse',
     filesToUpload: 'Filer til upload',
@@ -694,6 +698,16 @@ export const daTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Indstil fokuspunkt',
     sizes: 'Størrelse',
     sizesFor: 'Størrelse for {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} opretter {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, og den originale fil gemmes ikke.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} opretter {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, og den originale fil gemmes ikke.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} opretter {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, men anvender ikke denne nøgle på tidspunktet for forespørgslen.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ingen konfigureret transformer anvender denne nøgle ved upload. {{owners}} opretter {{mimeType}}-varianterne af "{{collection}}" ved forespørgsel, men anvender ikke denne nøgle på tidspunktet for forespørgslen.',
+    transformKeySkippedByCompleteStage:
+      'Transformeren "{{completedTransformer}}" returnerede complete, så transformeren "{{skippedTransformer}}", som anvender denne nøgle, blev ikke kørt.',
     uploadFileMismatch: 'Den valgte fil matcher ikke den afbrudte upload.',
     uploadingFile: 'Uploader {{filename}}',
     uploadingFileProgress: 'Uploader {{filename}}: {{percent}}%',
@@ -775,6 +789,8 @@ export const daTranslations: DefaultTranslationsObject = {
     draft: 'Kladde',
     draftHasPublishedVersion: 'Udkast (har offentliggjort version)',
     draftSavedSuccessfully: 'Kladde gemt.',
+    duplicateScheduledEvent:
+      'Denne begivenhed er allerede planlagt til dette tidspunkt. Vælg et andet tidspunkt, eller slet den eksisterende begivenhed.',
     lastSavedAgo: 'Gemt for {{distance}} siden',
     modifiedOnly: 'Kun ændret',
     moreVersions: 'Flere versioner...',
@@ -801,6 +817,7 @@ export const daTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Tilbagerul til offentliggjort',
     revertUnsuccessful: 'Gendan mislykkedes. Ingen tidligere offentliggjort version fundet.',
     saveDraft: 'Gem kladde',
+    scheduleAs: 'Planlæg som',
     scheduledSuccessfully: 'Planlagt med succes.',
     schedulePublish: 'Planlæg offentliggørelse',
     selectLocales: 'Vælg lokaliteter, der skal vises',

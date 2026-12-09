@@ -13,7 +13,7 @@ import {
   ErrorPill,
   Form,
   formatDrawerSlug,
-  MoreIcon,
+  MoreButton,
   Pill,
   Popup,
   PopupList,
@@ -549,9 +549,9 @@ export const BlockComponent: React.FC<BlockComponentProps> = (props) => {
                       Actions
                     ) : isEditable ? (
                       <Popup
-                        button={<MoreIcon />}
-                        buttonAriaLabel={t('general:moreOptions')}
+                        button={<MoreButton aria-label={t('general:moreOptions')} />}
                         buttonClassName={`${baseClass}__actions-button`}
+                        buttonType="custom"
                         caret={false}
                         horizontalAlign="right"
                         popupType="menu"

@@ -580,6 +580,7 @@ export const ukTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Розташування папки',
     goTo: 'Перейти до "{{name}}"',
+    invalidParent: 'Виберіть інший батьківський документ. Цей вибір створить цикл.',
     itemsMovedTo: '{{title}} перейшов до {{destination}}',
     itemsMovedToRoot: '{{title}} переміщено в корінь',
     moveTo: 'Перемістити до...',
@@ -651,6 +652,8 @@ export const ukTranslations: DefaultTranslationsObject = {
     cropBottom: 'Нижній маркер обрізання',
     cropBottomLeft: 'Нижній лівий маркер обрізання',
     cropBottomRight: 'Нижній правий маркер обрізання',
+    cropLargerThanImage:
+      'Область обрізки більша за зображення. Область обрізки становить {{cropWidth}} × {{cropHeight}} пікселів, а зображення — {{imageWidth}} × {{imageHeight}} пікселів.',
     cropLeft: 'Лівий маркер обрізання',
     cropRight: 'Правий маркер обрізання',
     cropToolDescription:
@@ -662,6 +665,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Перемістіть файл',
     dragAndDropHere: 'або перемістіть сюди файл',
     editImage: 'Редагувати зображення',
+    file: 'Файл',
     fileName: 'Назва файлу',
     fileSize: 'Розмір файлу',
     filesToUpload: 'Файли для завантаження',
@@ -691,6 +695,16 @@ export const ukTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Встановити точку фокусу',
     sizes: 'Розміри',
     sizesFor: 'Розміри для {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Жоден налаштований перетворювач не застосовує цей ключ під час завантаження. {{owners}} створює варіанти {{mimeType}} колекції "{{collection}}" за запитом, а оригінальний файл не зберігається.',
+    transformKeyNeedsStoredOriginal_other:
+      'Жоден налаштований перетворювач не застосовує цей ключ під час завантаження. {{owners}} створюють варіанти {{mimeType}} колекції "{{collection}}" за запитом, а оригінальний файл не зберігається.',
+    transformKeyNotAppliedAtRequest_one:
+      'Жоден налаштований перетворювач не застосовує цей ключ під час завантаження. {{owners}} створює варіанти {{mimeType}} колекції "{{collection}}" за запитом, але не застосовує цей ключ під час запиту.',
+    transformKeyNotAppliedAtRequest_other:
+      'Жоден налаштований перетворювач не застосовує цей ключ під час завантаження. {{owners}} створюють варіанти {{mimeType}} колекції "{{collection}}" за запитом, але не застосовують цей ключ під час запиту.',
+    transformKeySkippedByCompleteStage:
+      'Перетворювач "{{completedTransformer}}" повернув complete, тому перетворювач "{{skippedTransformer}}", який застосовує цей ключ, не було запущено.',
     uploadFileMismatch: 'Вибраний файл не відповідає перерваному завантаженню.',
     uploadingFile: 'Завантаження {{filename}}',
     uploadingFileProgress: 'Завантаження {{filename}}: {{percent}}%',
@@ -770,6 +784,8 @@ export const ukTranslations: DefaultTranslationsObject = {
     draft: 'Чернетка',
     draftHasPublishedVersion: 'Чернетка (має опубліковану версію)',
     draftSavedSuccessfully: 'Чернетку успішно збережено.',
+    duplicateScheduledEvent:
+      'Цю подію вже заплановано на цей час. Виберіть інший час або видаліть наявну подію.',
     lastSavedAgo: 'Збережено {{distance}} тому',
     modifiedOnly: 'Модифіковано тільки',
     moreVersions: 'Більше версій...',
@@ -796,6 +812,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Повернутися до опублікованого стану',
     revertUnsuccessful: 'Відкат невдалий. Раніше опублікована версія не знайдена.',
     saveDraft: 'Зберегти чернетку',
+    scheduleAs: 'Запланувати як',
     scheduledSuccessfully: 'Успішно заплановано.',
     schedulePublish: 'Розклад публікації',
     selectLocales: 'Оберіть локаль для відображення',

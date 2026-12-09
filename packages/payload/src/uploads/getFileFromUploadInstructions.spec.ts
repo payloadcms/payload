@@ -28,9 +28,10 @@ const MINIMAL_PNG = Buffer.from(
   'base64',
 )
 
+// Local storage needs the whole file, so a video upload is downloaded by default.
 const createReq = (
   handlers: Array<(...args: any[]) => any>,
-  uploadConfigOverrides: Record<string, unknown> = { mimeTypes: ['video/*'] },
+  uploadConfigOverrides: Record<string, unknown> = { disableLocalStorage: false },
 ): PayloadRequest =>
   ({
     payload: {
@@ -393,7 +394,7 @@ describe('getFileFromUploadInstructions', () => {
 
   it('should pass extra uploadReference fields to the handler as clientData when receipts are off', async () => {
     const handler = vi.fn(async () => new Response(Buffer.alloc(18), { status: 200 }))
-    const req = createReq([handler], { mimeTypes: ['video/*'], uploadInstructions: undefined })
+    const req = createReq([handler], { disableLocalStorage: false, uploadInstructions: undefined })
 
     const result = await getFileFromUploadInstructions({
       collectionSlug: 'media',
@@ -443,7 +444,7 @@ describe('getFileFromUploadInstructions', () => {
 
   it('should not add clientData or unset keys when there are no extra fields', async () => {
     const handler = vi.fn(async () => new Response(Buffer.alloc(18), { status: 200 }))
-    const req = createReq([handler], { mimeTypes: ['video/*'], uploadInstructions: undefined })
+    const req = createReq([handler], { disableLocalStorage: false, uploadInstructions: undefined })
 
     const result = await getFileFromUploadInstructions({
       collectionSlug: 'media',
@@ -458,6 +459,48 @@ describe('getFileFromUploadInstructions', () => {
 
     tempFilesToClean.push(result.tempFilePath!)
     expect(result.uploadReference).toStrictEqual({ prefix: '' })
+  })
+
+  it('should verify a video in a collection with MIME types with a one-byte read', async () => {
+    // Its type and content checks run later over byte ranges (see readClientUploadByRanges.ts).
+    const handler = vi.fn(
+      async () =>
+        new Response(Buffer.alloc(1), {
+          headers: { 'Content-Range': 'bytes 0-0/18' },
+          status: 206,
+        }),
+    )
+    const req = createReq([handler], { mimeTypes: ['video/*'] })
+
+    const file = await getFileFromUploadInstructions({
+      collectionSlug: 'media',
+      file: createUploadReferenceFile(),
+      req,
+    })
+
+    expect(handler).toHaveBeenCalledOnce()
+    expect((handler.mock.calls[0] as unknown as [PayloadRequest])[0].headers.get('range')).toBe(
+      'bytes=0-0',
+    )
+    expect(file).toMatchObject({ data: Buffer.alloc(0), mimetype: 'video/mp4', size: 18 })
+    expect(file.tempFilePath).toBeUndefined()
+  })
+
+  it('should download a PDF in a collection with MIME types in full', async () => {
+    const handler = vi.fn(async () => new Response(Buffer.alloc(18), { status: 200 }))
+    const req = createReq([handler], { mimeTypes: ['application/pdf'] })
+
+    const file = await getFileFromUploadInstructions({
+      collectionSlug: 'media',
+      file: createUploadReferenceFile({ filename: 'document.pdf', mimeType: 'application/pdf' }),
+      req,
+    })
+
+    tempFilesToClean.push(file.tempFilePath!)
+    expect((handler.mock.calls[0] as unknown as [PayloadRequest])[0].headers.get('range')).toBe(
+      null,
+    )
+    expect(file.tempFilePath).toBeTruthy()
   })
 
   it('should reject a receipt signed for the beta -original filename', async () => {
@@ -563,6 +606,55 @@ describe('getFileFromUploadInstructions', () => {
     tempFilesToClean.push(file.tempFilePath!)
     expect(file.data.length).toBe(0)
     expect(fs.readFileSync(file.tempFilePath!)).toEqual(MINIMAL_PNG)
+  })
+
+  // The header-only fetch when no owner makes variants for the type is covered by "fetches only
+  // a bounded header for an image with no configured adjustments".
+  it('fetches the whole file in one call for an image when a hook owner makes variants for its type', async () => {
+    const ranges: (null | string)[] = []
+    const handler = vi.fn(async (handlerReq: PayloadRequest) => {
+      const range = handlerReq.headers.get('range')
+      ranges.push(range)
+      // The fixture fits in the header probe, so a ranged answer has the whole file too.
+      return new Response(MINIMAL_PNG, {
+        headers: range
+          ? {
+              'Content-Range': `bytes 0-${MINIMAL_PNG.length - 1}/${MINIMAL_PNG.length}`,
+              'Content-Type': 'image/png',
+            }
+          : { 'Content-Type': 'image/png' },
+        status: range ? 206 : 200,
+      })
+    })
+    const req = createReq([handler], {
+      variantOwners: [{ slug: 'blurhash', mimeTypes: ['image/png'], variantNames: ['blurhash'] }],
+      variants: [{ name: 'blurhash' }],
+    })
+    req.payload.config.upload.transformers = [
+      {
+        slug: 'blurhash',
+        mimeTypes: ['image/png'],
+        transformVariant: () => Promise.resolve({ status: 'skip' }),
+      },
+    ]
+
+    const file = await getFileFromUploadInstructions({
+      collectionSlug: 'media',
+      file: createUploadReferenceFile({
+        filename: 'photo.png',
+        mimeType: 'image/png',
+        size: MINIMAL_PNG.length,
+      }),
+      req,
+    })
+
+    if (file.tempFilePath) {
+      tempFilesToClean.push(file.tempFilePath)
+    }
+
+    // No range header: one fetch of the whole file, not a header fetch and a download later.
+    expect(ranges).toEqual([null])
+    expect(file.tempFilePath).toBeTruthy()
   })
 
   it('stops reading once it has enough bytes to probe dimensions, even if the handler ignores the range hint', async () => {

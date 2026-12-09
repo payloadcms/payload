@@ -107,6 +107,17 @@ test.describe('Hierarchy Sidebar', () => {
     }
   })
 
+  test('should show root hierarchy items when the parent parameter is empty', async () => {
+    const divisionsURL = new AdminUrlUtil(serverURL, 'divisions')
+
+    await page.goto(`${divisionsURL.list}?parent=&view=hierarchy`)
+
+    const table = page.getByRole('table')
+
+    await expect(table.getByRole('link', { name: 'Alpha Division', exact: true })).toBeVisible()
+    await expect(table.getByRole('link', { name: 'Alpha Child 1', exact: true })).toHaveCount(0)
+  })
+
   test.describe('Document layouts', () => {
     test.afterEach(async () => {
       await page.goto(organizationsURL.hierarchy)
@@ -357,6 +368,13 @@ test.describe('Hierarchy Sidebar', () => {
 
       // Should show Acme Corp from seed data
       await expect(tree.getByText('Acme Corp')).toBeVisible()
+      const icon = tree
+        .getByRole('treeitem', { name: /Acme Corp/ })
+        .locator('.colored-diagram-icon svg')
+        .first()
+      await expect(icon).toHaveAttribute('width', '16')
+      await expect(icon).toHaveAttribute('aria-hidden', 'true')
+      await expect(icon.locator('path')).toHaveCSS('fill', 'rgb(0, 191, 255)')
     })
 
     test('should expand nodes to show children', async () => {
@@ -1402,6 +1420,7 @@ test.describe('Hierarchy Sidebar', () => {
       // Wait for the button to be visible (it loads async after the document)
       const folderButton = page.getByRole('button', { name: childFolderName })
       await expect(folderButton).toBeVisible()
+      await expect(folderButton.locator('.colored-diagram-icon svg')).toHaveAttribute('width', '24')
       await folderButton.focus()
       await folderButton.press('Enter')
 
@@ -1420,6 +1439,10 @@ test.describe('Hierarchy Sidebar', () => {
       const footer = modal.locator('.dialog__footer')
 
       await expect(footer).toContainText(childFolderName)
+      await expect(footer.locator('.colored-diagram-icon svg').first()).toHaveAttribute(
+        'width',
+        '24',
+      )
       await expect(footer).toContainText('Select Folder')
       await expect(footer.getByRole('button', { name: 'Confirm' })).toBeDisabled()
 
@@ -1495,7 +1518,10 @@ test.describe('Hierarchy Sidebar', () => {
 
         const productRow = page.locator('tr', { hasText: productWithFolderName })
 
-        await productRow.locator('.hierarchy-cell__button').click()
+        const folderCell = productRow.locator('.hierarchy-cell__button')
+
+        await expect(folderCell.locator('.colored-diagram-icon svg')).toHaveAttribute('width', '24')
+        await folderCell.click()
 
         await expect(page.getByRole('menuitem', { name: 'Mover a...' })).toBeVisible()
         await expect(page.getByRole('menuitem', { name: 'Eliminar de Folder' })).toBeVisible()

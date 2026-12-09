@@ -139,13 +139,13 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_DC041297".
+ * via the `definition` "LexicalNodes_A1E1948E".
  */
-export type LexicalNodes_DC041297 =
+export type LexicalNodes_A1E1948E =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_DC041297>
+  | SerializedParagraphNode<LexicalNodes_A1E1948E>
   | SerializedRelationshipNode<
       | 'posts'
       | 'users'
@@ -187,17 +187,17 @@ export type LexicalNodes_DC041297 =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_509CF7C3".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_509CF7C3 =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_509CF7C3>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
   | SerializedUploadNode<'uploads-two'>
-  | SerializedQuoteNode<LexicalNodes_509CF7C3>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'posts'
       | 'users'
@@ -237,11 +237,11 @@ export type LexicalNodes_509CF7C3 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_509CF7C3, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_509CF7C3, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_509CF7C3>
-  | SerializedListItemNode<LexicalNodes_509CF7C3>
-  | SerializedHeadingNode<LexicalNodes_509CF7C3>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -552,7 +552,7 @@ export interface Post {
   title?: string | null;
   description?: string | null;
   number?: number | null;
-  richText?: LexicalRichText<LexicalNodes_DC041297> | null;
+  richText?: LexicalRichText<LexicalNodes_A1E1948E> | null;
   someTextField?: string | null;
   namedGroup?: {
     someTextField?: string | null;
@@ -1202,7 +1202,7 @@ export interface FullyFeatured {
   id: string;
   title: string;
   slug?: string | null;
-  content?: LexicalRichText<LexicalNodes_509CF7C3> | null;
+  content?: LexicalRichText<LexicalNodes_A61051A9> | null;
   /**
    * Short summary for list views and SEO
    */
@@ -1248,7 +1248,7 @@ export interface FullyFeatured {
  * via the `definition` "RichTextBlock".
  */
 export interface RichTextBlock {
-  richText?: LexicalRichText<LexicalNodes_509CF7C3> | null;
+  richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'richTextBlock';

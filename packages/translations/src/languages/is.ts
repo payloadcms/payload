@@ -582,6 +582,7 @@ export const isTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Staðsetning möppu',
     goTo: 'Farðu á "{{name}}"',
+    invalidParent: 'Veldu annað yfirskjal. Þetta val myndi mynda lykkju.',
     itemsMovedTo: '{{title}} flutt til {{destination}}',
     itemsMovedToRoot: '{{title}} flutt til rót',
     moveTo: 'Flytja í...',
@@ -653,6 +654,8 @@ export const isTranslations: DefaultTranslationsObject = {
     cropBottom: 'Neðra skurðarhandfang',
     cropBottomLeft: 'Neðra vinstra skurðarhandfang',
     cropBottomRight: 'Neðra hægra skurðarhandfang',
+    cropLargerThanImage:
+      'Klippingarsvæðið er stærra en myndin. Klippingarsvæðið er {{cropWidth}} × {{cropHeight}} dílar og myndin er {{imageWidth}} × {{imageHeight}} dílar.',
     cropLeft: 'Vinstra skurðarhandfang',
     cropRight: 'Hægra skurðarhandfang',
     cropToolDescription:
@@ -664,6 +667,7 @@ export const isTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Dragðu og slepptu skrá',
     dragAndDropHere: 'eða dragðu og slepptu skrá hér',
     editImage: 'Breyta mynd',
+    file: 'Skrá',
     fileName: 'Skráarnafn',
     fileSize: 'Skráarstærð',
     filesToUpload: 'Skrár til að hlaða upp',
@@ -692,6 +696,16 @@ export const isTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Stilla brennipunkt',
     sizes: 'Stærðir',
     sizesFor: 'Stærðir fyrir {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Enginn stilltur umbreytir beitir þessum lykli við upphleðslu. {{owners}} býr til {{mimeType}}-afbrigði af "{{collection}}" þegar beðið er um þau, og upprunalega skráin er ekki vistuð.',
+    transformKeyNeedsStoredOriginal_other:
+      'Enginn stilltur umbreytir beitir þessum lykli við upphleðslu. {{owners}} búa til {{mimeType}}-afbrigði af "{{collection}}" þegar beðið er um þau, og upprunalega skráin er ekki vistuð.',
+    transformKeyNotAppliedAtRequest_one:
+      'Enginn stilltur umbreytir beitir þessum lykli við upphleðslu. {{owners}} býr til {{mimeType}}-afbrigði af "{{collection}}" þegar beðið er um þau, en beitir ekki þessum lykli við beiðnina.',
+    transformKeyNotAppliedAtRequest_other:
+      'Enginn stilltur umbreytir beitir þessum lykli við upphleðslu. {{owners}} búa til {{mimeType}}-afbrigði af "{{collection}}" þegar beðið er um þau, en beita ekki þessum lykli við beiðnina.',
+    transformKeySkippedByCompleteStage:
+      'Umbreytirinn "{{completedTransformer}}" skilaði complete, svo umbreytirinn "{{skippedTransformer}}", sem beitir þessum lykli, var ekki keyrður.',
     uploadFileMismatch: 'Valin skrá passar ekki við rofna upphleðslu.',
     uploadingFile: 'Hleð upp {{filename}}',
     uploadingFileProgress: 'Hleð upp {{filename}}: {{percent}}%',
@@ -771,6 +785,8 @@ export const isTranslations: DefaultTranslationsObject = {
     draft: 'Drög',
     draftHasPublishedVersion: 'Drög (hafa birt útgáfu)',
     draftSavedSuccessfully: 'Drög vistuð með góðum árangri.',
+    duplicateScheduledEvent:
+      'Þessi viðburður er þegar áætlaður á þessum tíma. Veldu annan tíma eða eyddu núverandi viðburði.',
     lastSavedAgo: 'Vistað {{distance}} síðan',
     modifiedOnly: 'Aðeins breytt',
     moreVersions: 'Fleiri útgáfur...',
@@ -797,6 +813,7 @@ export const isTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Snúa til baka í útgefið',
     revertUnsuccessful: 'Endurheimt ekki hægt. Engin fyrri útgáfu fannst.',
     saveDraft: 'Vista drög',
+    scheduleAs: 'Tímasetja sem',
     scheduledSuccessfully: 'Áætlað.',
     schedulePublish: 'Áætla útgáfu',
     selectLocales: 'Veldu staðfærslur til að birta',

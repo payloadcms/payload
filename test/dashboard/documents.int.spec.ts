@@ -105,6 +105,7 @@ test.suite('Dashboard document pagination', { config: './config.ts' }, () => {
     })
     const req = await createPayloadRequest({ payload, req: { user } })
     const find = vi.spyOn(payload, 'find')
+    const findOne = vi.spyOn(payload, 'findOne')
 
     try {
       const first = await getActivityWidgetDocs({ type: 'recents', limit: 4, page: 1, req })
@@ -130,7 +131,7 @@ test.suite('Dashboard document pagination', { config: './config.ts' }, () => {
       expect(identities[0][0].sort).toBe('id')
       expect(hydrated[0][0].sort).toBe('id')
       expect(
-        find.mock.calls.filter(
+        findOne.mock.calls.filter(
           ([args]) =>
             args.collection === 'payload-preferences' &&
             JSON.stringify(args.where).includes(PREFERENCE_KEYS.PINNED_DOCUMENTS),
@@ -161,6 +162,7 @@ test.suite('Dashboard document pagination', { config: './config.ts' }, () => {
       expect(filtered.totalDocs).toBe(0)
     } finally {
       find.mockRestore()
+      findOne.mockRestore()
     }
   })
 

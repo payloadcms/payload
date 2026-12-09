@@ -43,6 +43,10 @@ export const toReservedObject = ({
 export const getUploadStagingPath = ({ object }: { object: ReservedObject }): string =>
   `${UPLOAD_STAGING_PREFIX}${object.storageFilePath}`
 
+/** The folder an object's staged parts live in, ending in `/`, for listing them by prefix. */
+export const getStagedPartsPrefix = ({ object }: { object: ReservedObject }): string =>
+  `${getUploadStagingPath({ object })}/`
+
 export const getStagedPartPath = ({
   number,
   object,
@@ -54,7 +58,7 @@ export const getStagedPartPath = ({
     throw new Error(`Segment ${number} cannot be staged.`)
   }
 
-  return `${getUploadStagingPath({ object })}/${String(number).padStart(STAGED_PART_NUMBER_DIGITS, '0')}`
+  return `${getStagedPartsPrefix({ object })}${String(number).padStart(STAGED_PART_NUMBER_DIGITS, '0')}`
 }
 
 /** The segment number of a staged part, or `null` for any other path. */
@@ -65,7 +69,7 @@ export const getStagedPartNumber = ({
   object: ReservedObject
   path: string
 }): null | number => {
-  const partsPrefix = `${getUploadStagingPath({ object })}/`
+  const partsPrefix = getStagedPartsPrefix({ object })
 
   if (!path.startsWith(partsPrefix)) {
     return null

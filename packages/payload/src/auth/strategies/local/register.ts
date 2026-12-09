@@ -55,17 +55,15 @@ export const registerLocalStrategy = async ({
     }
   }
 
-  const existingUser = await payload.find({
+  const existingUser = await payload.findOne({
     collection: collection.slug,
     depth: 0,
-    limit: 1,
     overrideAccess: true,
-    pagination: false,
     req,
     where: whereConstraint,
   })
 
-  if (existingUser.docs.length > 0) {
+  if (existingUser) {
     throw new ValidationError({
       collection: collection.slug,
       errors: [
