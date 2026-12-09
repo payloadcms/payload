@@ -529,7 +529,7 @@ export const trTranslations: DefaultTranslationsObject = {
     selectValue: 'Bir değer seç',
     settings: 'Ayarlar',
     showAllLabel: 'Tüm {{label}} göster',
-    showHelpTooltips: 'Kullanım ipuçlarını göster',
+    showHelpTooltips: 'Kullanım İpuçlarını Göster',
     shownInTable: 'Tabloda gösteriliyor',
     showSidebar: 'Kenar çubuğunu göster',
     skipToContent: 'İçeriğe geç',
@@ -665,7 +665,7 @@ export const trTranslations: DefaultTranslationsObject = {
     cropBottomLeft: 'Sol alt kırpma tutamacı',
     cropBottomRight: 'Sağ alt kırpma tutamacı',
     cropLargerThanImage:
-      'Kırpma alanı görselden büyüktür. Kırpma alanı {{cropWidth}} × {{cropHeight}} pikseldir, görsel ise {{imageWidth}} × {{imageHeight}} pikseldir.',
+      'Kırpma alanı görselden büyük. Kırpma alanı {{cropWidth}} × {{cropHeight}} piksel, görsel ise {{imageWidth}} × {{imageHeight}} piksel.',
     cropLeft: 'Sol kırpma tutamacı',
     cropRight: 'Sağ kırpma tutamacı',
     cropToolDescription:
@@ -715,7 +715,7 @@ export const trTranslations: DefaultTranslationsObject = {
     transformKeyNotAppliedAtRequest_other:
       'Yapılandırılmış hiçbir dönüştürücü bu anahtarı yükleme sırasında uygulamamaktadır. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek üzerine oluşturur, ancak bu anahtarı istek sırasında uygulamaz.',
     transformKeySkippedByCompleteStage:
-      '"{{completedTransformer}}" dönüştürücüsü complete döndürdü, bu nedenle bu anahtarı uygulayan "{{skippedTransformer}}" dönüştürücüsü çalıştırılmadı.',
+      '"{{completedTransformer}}" dönüştürücüsü tamamlandı bilgisini döndürdü, bu nedenle bu anahtarı uygulayan "{{skippedTransformer}}" dönüştürücüsü çalıştırılmadı.',
     uploadFileMismatch: 'Seçilen dosya kesintiye uğrayan yüklemeyle eşleşmiyor.',
     uploadingFile: '{{filename}} yükleniyor',
     uploadingFileProgress: '{{filename}} yükleniyor: %{{percent}}',
