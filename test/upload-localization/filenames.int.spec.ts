@@ -98,7 +98,6 @@ test.suite('Localized filename allocation', { config: './config.ts' }, () => {
             autosave,
             data: { caption: 'new revision' },
             draft: true,
-            req: args.req,
           })
           return selected
         })
@@ -106,6 +105,8 @@ test.suite('Localized filename allocation', { config: './config.ts' }, () => {
         const result = await payload.update({
           collection,
           data: { caption: 'stale bulk edit' },
+          // Let the bulk update see the other writer's commit when it rechecks the revision.
+          disableTransaction: true,
           draft: true,
           where: { id: { equals: doc.id } },
         })
