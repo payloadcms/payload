@@ -1,7 +1,10 @@
 import type { Field, PayloadRequest } from 'payload'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
-import { TranslatedBlockOwners } from './collections/TranslatedBlockOwners.js'
+import {
+  TranslatedBlockOwners,
+  TranslatedDraftBlockOwners,
+} from './collections/TranslatedBlockOwners.js'
 import { TranslatedEditorOwners } from './collections/TranslatedEditorOwners.js'
 import { translatedBlockGlobalSlug, translatedLinkBlockSlug } from './shared.js'
 
@@ -128,6 +131,7 @@ export default buildConfigWithDefaults({
     typescript: { autoGenerate: false },
     collections: [
       TranslatedBlockOwners,
+      TranslatedDraftBlockOwners,
       TranslatedEditorOwners,
       {
         slug: nativeValidationSlug,

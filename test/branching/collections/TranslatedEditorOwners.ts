@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
+import { BlocksFeature, lexicalEditor, LinkFeature } from '@payloadcms/richtext-lexical'
 
 import { translatedEditorOwnersSlug, translatedLinkBlockSlug } from '../shared.js'
 
@@ -13,6 +13,11 @@ export const TranslatedEditorOwners: CollectionConfig = {
       editor: lexicalEditor({
         features: [BlocksFeature({ blocks: [translatedLinkBlockSlug] })],
       }),
+    },
+    {
+      name: 'sharedContent',
+      type: 'richText',
+      editor: lexicalEditor({ features: [LinkFeature()] }),
     },
   ],
 }

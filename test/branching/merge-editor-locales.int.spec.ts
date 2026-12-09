@@ -10,6 +10,26 @@ import { createTrustedPayload } from './trustedPayload.js'
 const branch = 'Translated editor blocks'
 const collection = translatedEditorOwnersSlug
 
+function getEditor({ name, payload }: { name: string; payload: Payload }) {
+  const field = payload.collections[collection]!.config.fields.find(
+    (field) => 'name' in field && field.name === name,
+  )
+  if (field?.type !== 'richText' || !field.editor || typeof field.editor === 'function') {
+    throw new Error('Missing configured editor')
+  }
+  return field.editor
+}
+
+function readDetachedNodeFields({ payload }: { payload: Payload }) {
+  const editor = getEditor({ name: 'content', payload })
+  const read = editor.getStoredSubFields!
+  vi.spyOn(editor, 'getStoredSubFields').mockImplementation(function* (args) {
+    for (const node of read(args)) {
+      yield { ...node, data: { ...node.data } }
+    }
+  })
+}
+
 function editorContent<
   T extends {
     polymorphicTarget?: { relationTo: typeof nativeValidationSlug; value: number | string }
@@ -82,6 +102,72 @@ test.suite(
   { config: './native-validation.config.ts' },
   () => {
     test.afterEach(() => vi.restoreAllMocks())
+
+    test('should promote a valid translation when the editor reader returns fresh field data', async ({
+      payload,
+    }) => {
+      const { owner, target, trusted } = await prepareEditorTranslation({ payload })
+      readDetachedNodeFields({ payload })
+
+      expect((await trusted.branches.merge({ branch, dryRun: true })).validationErrors).toEqual([])
+      expect((await trusted.branches.merge({ branch })).merged).toHaveLength(1)
+      const main = await trusted.findByID({
+        id: owner.id,
+        collection,
+        depth: 0,
+        fallbackLocale: false,
+        locale: 'fr',
+      })
+      expect(main.content?.root.children[0]).toMatchObject({ fields: { target: target.id } })
+    })
+
+    test('should reject only the invalid French target when the editor reader returns fresh field data', async ({
+      payload,
+    }) => {
+      const { owner, trusted } = await prepareEditorTranslation({
+        payload,
+        makeTargetIneligible: true,
+      })
+      readDetachedNodeFields({ payload })
+
+      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      expect(preview.validationErrors).toEqual([
+        expect.objectContaining({ docID: owner.id, locale: 'fr', path: 'data.content.target' }),
+      ])
+      vi.spyOn(payload.config.branching, 'validate').mockResolvedValue({ valid: true, errors: [] })
+      await expect(trusted.branches.merge({ branch })).rejects.toMatchObject({
+        name: 'ValidationError',
+        data: { errors: [expect.objectContaining({ locale: 'fr', path: 'content.target' })] },
+      })
+    })
+
+    test('should skip the shared editor reader when validating translated fields elsewhere', async ({
+      payload,
+    }) => {
+      const { owner, trusted } = await prepareEditorTranslation({ payload })
+      await trusted.update({
+        id: owner.id,
+        branch,
+        collection,
+        data: {
+          sharedContent: {
+            root: {
+              children: [],
+              direction: null,
+              format: '',
+              indent: 0,
+              type: 'root',
+              version: 1,
+            },
+          },
+        },
+      })
+      const reader = vi.spyOn(getEditor({ name: 'sharedContent', payload }), 'getStoredSubFields')
+
+      expect((await trusted.branches.merge({ branch, dryRun: true })).validationErrors).toEqual([])
+      expect((await trusted.branches.merge({ branch })).merged).toHaveLength(1)
+      expect(reader).not.toHaveBeenCalled()
+    })
 
     test('should preserve a valid translated block relationship on promotion', async ({
       payload,
