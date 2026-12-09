@@ -48,46 +48,6 @@ Buttons support `medium` and `large` sizes. Use `medium` unless the surrounding 
 
 <ComponentPreview component="Button" example="sizes" />
 
-## More options
-
-Use `MoreButton` for contextual actions. It uses the horizontal three-dot icon and requires an `aria-label` describing the actions. The default `ghost` style is transparent at rest. Pass `buttonStyle="secondary"` to give the trigger a solid background on floating overlays.
-
-Pass `MoreButton` to `Popup` with `buttonType="custom"`. `Popup` supplies the expanded state and keyboard behavior, and `MoreButton` displays the selected style while the menu is open.
-
-```tsx
-'use client'
-
-import { MoreButton, Popup, PopupList, useTranslation } from '@payloadcms/ui'
-
-function DocumentActions({ onEdit }: { onEdit: () => void }) {
-  const { t } = useTranslation()
-
-  return (
-    <Popup
-      button={
-        <MoreButton
-          aria-label={`${t('general:moreOptions')}: ${t('general:document')}`}
-        />
-      }
-      buttonType="custom"
-      popupType="menu"
-      render={({ close }) => (
-        <PopupList.ButtonGroup>
-          <PopupList.Button
-            onClick={() => {
-              close()
-              onEdit()
-            }}
-          >
-            {t('general:edit')}
-          </PopupList.Button>
-        </PopupList.ButtonGroup>
-      )}
-    />
-  )
-}
-```
-
 ## Accessibility
 
 - Use a short, action-oriented label that describes what happens next.
