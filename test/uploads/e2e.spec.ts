@@ -1068,6 +1068,53 @@ describe('Uploads', () => {
     })
   })
 
+  test('should finish saving a file after leaving the page while it uploads', async () => {
+    const countUploads = async () =>
+      (
+        await payload.find({
+          collection: mediaSlug,
+          limit: 0,
+          where: { filename: { like: 'ios-image' } },
+        })
+      ).totalDocs
+    const countBefore = await countUploads()
+
+    await gotoAndWaitForForm(page, mediaURL.create)
+    await page.setInputFiles('input[type="file"]', path.resolve(dirname, './ios-image.jpeg'))
+    await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
+
+    // 1.1 MB at 200 KB/s takes about 5 seconds to send.
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    try {
+      await page.click('#action-save')
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+
+      // The save keeps sending after client-side navigation, so leaving loses nothing.
+      await page.locator('nav').getByRole('link', { exact: true, name: 'Audio' }).click()
+      await expect(page).toHaveURL(/\/collections\/audio(\?|$)/)
+      await expect(page.getByRole('button', { name: 'Leave anyway' })).toBeHidden()
+      await expect(
+        page.getByText('The upload will finish in the background and the document will be saved'),
+      ).toBeVisible()
+    } finally {
+      await stopThrottling()
+    }
+
+    const savedToast = page
+      .locator('.payload-toast-container [data-sonner-toast]')
+      .filter({ hasText: 'Upload finished and the document was saved.' })
+
+    await expect(savedToast).toBeVisible({ timeout: POLL_TOPASS_TIMEOUT })
+    await expect(savedToast.getByRole('button', { name: 'Open' })).toBeVisible()
+    await expect.poll(countUploads).toBe(countBefore + 1)
+    await expect(page).toHaveURL(/\/collections\/audio(\?|$)/)
+
+    await closeAllToasts(page)
+  })
+
   test('should throw error when file is larger than the limit and abortOnLimit is true', async () => {
     await gotoAndWaitForForm(page, mediaURL.create)
     await page.setInputFiles('input[type="file"]', path.resolve(dirname, './2mb.jpg'))

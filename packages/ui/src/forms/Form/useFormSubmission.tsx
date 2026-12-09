@@ -1,11 +1,13 @@
 'use client'
 
-import type { FormState, ValidationFieldError } from 'payload'
+import type { TFunction } from '@payloadcms/translations'
+import type { FormState, RouterAdapterRouter, ValidationFieldError } from 'payload'
 import type { Dispatch, RefObject } from 'react'
 
 import { dequal } from 'dequal/lite'
 import {
   deepCopyObjectSimpleWithoutReactComponents,
+  formatAdminURL,
   getDataByPath,
   hasDraftValidationEnabled,
   parseErrorResponse,
@@ -26,6 +28,7 @@ import type {
 import type { UseFormStateResult } from './useFormState.js'
 
 import { FieldErrorsToast } from '../../elements/Toasts/fieldErrors.js'
+import { useConfig } from '../../providers/Config/index.js'
 import { useDocumentInfo } from '../../providers/DocumentInfo/index.js'
 import { useFormErrorHandler } from '../../providers/FormErrorHandler/index.js'
 import { useLocale } from '../../providers/Locale/index.js'
@@ -118,6 +121,7 @@ export const useFormSubmission = ({
   const locale = useLocale()?.code
   const operation = useOperation()
   const { getFormState } = useServerFunctions()
+  const { config } = useConfig()
   const uploadSessions = useOptionalUploadSessions()
   const router = useRouter()
   const { startRouteTransition } = useRouteTransition()
@@ -147,6 +151,11 @@ export const useFormSubmission = ({
   const activeUploadToastRef = useRef<ReturnType<typeof createProgressToast<string>> | undefined>(
     undefined,
   )
+  /**
+   * Set while a save is sending its file through the save itself, not an upload session. Called
+   * when the form unmounts, so the save finishes on its own and reports its result in a toast.
+   */
+  const continueSaveInBackgroundRef = useRef<(() => void) | undefined>(undefined)
   /**
    * Validates the document on the server without saving it. The `file` field is skipped because
    * its bytes are being uploaded separately and are never part of the form state sent here.
@@ -252,15 +261,26 @@ export const useFormSubmission = ({
     activeSaveUploadRef.current = undefined
     dismissLoadingUploadToast({ uploadToast: activeUploadToastRef.current })
     activeUploadToastRef.current = undefined
+    continueSaveInBackgroundRef.current = undefined
   }, [setIsBackgroundProcessing, setDisabledBySubmission, setUploadProgress])
 
-  // Once the form unmounts, its save no longer owns `uploadProgress`, so later reports are ignored.
-  // A save that continues in the background shows its result in the upload session's own toast.
+  // Once the form unmounts, its save no longer owns `uploadProgress`. A save that is sending its
+  // file keeps going and shows its result in its toast; a save waiting on an upload session is
+  // finished by the session instead, which shows its own toast.
   useEffect(
     () => () => {
-      abandonSaveUploadProgress({ setUploadProgress, upload: activeSaveUploadRef.current })
+      const continueSaveInBackground = continueSaveInBackgroundRef.current
+
+      continueSaveInBackgroundRef.current = undefined
+
+      if (continueSaveInBackground) {
+        continueSaveInBackground()
+      } else {
+        abandonSaveUploadProgress({ setUploadProgress, upload: activeSaveUploadRef.current })
+        dismissLoadingUploadToast({ uploadToast: activeUploadToastRef.current })
+      }
+
       activeSaveUploadRef.current = undefined
-      dismissLoadingUploadToast({ uploadToast: activeUploadToastRef.current })
       activeUploadToastRef.current = undefined
     },
     [setUploadProgress],
@@ -314,6 +334,18 @@ export const useFormSubmission = ({
       // A save's own progress toast when it has no "Submitting…" toast to show progress in.
       let uploadToast: ReturnType<typeof createProgressToast<string>> | undefined
       let preservePromiseToast = false
+      // Set when the form unmounts while this save sends its file; the save then finishes alone.
+      let isInBackground = false
+      let continueInBackground: (() => void) | undefined
+      let stopWarningBeforeUnload: (() => void) | undefined
+      // Once the response arrives, the save no longer needs to outlive its form.
+      const releaseBackgroundSave = () => {
+        if (continueInBackground && continueSaveInBackgroundRef.current === continueInBackground) {
+          continueSaveInBackgroundRef.current = undefined
+        }
+
+        continueInBackground = undefined
+      }
       // Only the first result replaces the progress toast. A later one, such as a second error,
       // gets a toast of its own so it does not replace the first.
       let hasShownUploadResult = false
@@ -539,6 +571,30 @@ export const useFormSubmission = ({
             })
             activeSaveUploadRef.current = saveUpload
             activeUploadToastRef.current = uploadToast
+
+            // An upload session finishes a save that waits on it; any other save sends the file
+            // itself and keeps going after the form unmounts, so it must report its own result.
+            if (!isWaitingOnUpload && submissionType !== 'autosave') {
+              const backgroundUpload = saveUpload
+
+              stopWarningBeforeUnload = warnBeforeUnload({
+                message: t('upload:uploadInProgressLeaveWarning'),
+              })
+              continueInBackground = () => {
+                isInBackground = true
+
+                const detachedProgress = backgroundUpload.detach()
+
+                if (detachedProgress) {
+                  setUploadProgress?.((current) =>
+                    current === detachedProgress ? undefined : current,
+                  )
+                }
+
+                toast.info(t('upload:savingInBackground'))
+              }
+              continueSaveInBackgroundRef.current = continueInBackground
+            }
           }
 
           const formData = await contextRef.current.createFormData(overrides, {
@@ -548,7 +604,9 @@ export const useFormSubmission = ({
             onUploadProgress: saveUpload?.report,
           })
 
-          if (!requestContext.isCurrent()) {
+          // A client upload has already sent the file by now, so a save whose form unmounted
+          // still creates the document rather than leaving the file unused in storage.
+          if (!requestContext.isCurrent() && !isInBackground) {
             return
           }
 
@@ -599,6 +657,24 @@ export const useFormSubmission = ({
               json = await res.json()
             }
           }
+
+          if (isInBackground) {
+            preservePromiseToast = true
+            showBackgroundSaveResult({
+              id: (json?.doc ?? json?.result)?.id ?? id,
+              adminRoute: config.routes.admin,
+              collectionSlug,
+              json,
+              res,
+              router,
+              t,
+              toastID: uploadToast?.id ?? promiseToastID,
+            })
+
+            return
+          }
+
+          releaseBackgroundSave()
 
           if (
             res.status < 400 &&
@@ -859,6 +935,21 @@ export const useFormSubmission = ({
           return
         }
 
+        if (isInBackground) {
+          preservePromiseToast = true
+          console.error('Error submitting form', err) // eslint-disable-line no-console
+          showBackgroundSaveResult({
+            id,
+            adminRoute: config.routes.admin,
+            collectionSlug,
+            errorMessage: err instanceof Error ? err.message : t('error:unknown'),
+            router,
+            t,
+            toastID: uploadToast?.id ?? promiseToastID,
+          })
+          return
+        }
+
         const isCurrentRequest = requestContext.isCurrent()
 
         if (isCurrentRequest) {
@@ -909,9 +1000,14 @@ export const useFormSubmission = ({
         if (activeUploadToastRef.current === uploadToast) {
           activeUploadToastRef.current = undefined
         }
+
+        releaseBackgroundSave()
+        stopWarningBeforeUnload?.()
       }
     },
     [
+      id,
+      config.routes.admin,
       applyFieldErrors,
       getFormSequence,
       isMountedRef,
@@ -1098,6 +1194,113 @@ const applyOverridesToFormState = ({
   }
 
   return formStateWithOverrides
+}
+
+/**
+ * Asks before a reload or closing the tab while a save sends its file, which would interrupt it.
+ * Client-side navigation does not, since the save keeps going.
+ *
+ * @returns A function that stops asking.
+ */
+const warnBeforeUnload = ({ message }: { message: string }): (() => void) => {
+  const handler = (event: BeforeUnloadEvent) => {
+    event.preventDefault()
+    event.returnValue = message
+
+    return message
+  }
+
+  window.addEventListener('beforeunload', handler)
+
+  return () => window.removeEventListener('beforeunload', handler)
+}
+
+/**
+ * Replaces the progress toast of a save whose form unmounted with its result. Persistent, like
+ * the toasts of saves finished by upload sessions, so keyboard and screen-reader users can reach
+ * the action (WCAG 2.2.1).
+ */
+const showBackgroundSaveResult = ({
+  id,
+  adminRoute,
+  collectionSlug,
+  errorMessage,
+  json,
+  res,
+  router,
+  t,
+  toastID,
+}: {
+  adminRoute: string
+  collectionSlug?: string
+  /** The error that stopped the save before it got a response. */
+  errorMessage?: string
+  id?: number | string
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  json?: Record<string, any>
+  res?: Response
+  router: RouterAdapterRouter
+  t: TFunction
+  toastID?: number | string
+}): void => {
+  if (errorMessage !== undefined || !res || res.status >= 400) {
+    toast.error(errorMessage ?? getResponseErrorMessage({ json, res, t }), {
+      id: toastID,
+      closeButton: true,
+      duration: Infinity,
+    })
+
+    return
+  }
+
+  toast.success(t('upload:uploadSavedInBackground'), {
+    id: toastID,
+    action:
+      collectionSlug && id != null
+        ? {
+            label: t('general:open'),
+            onClick: () =>
+              router.push(
+                formatAdminURL({ adminRoute, path: `/collections/${collectionSlug}/${id}` }),
+              ),
+          }
+        : undefined,
+    closeButton: true,
+    duration: Infinity,
+  })
+}
+
+const getResponseErrorMessage = ({
+  json,
+  res,
+  t,
+}: {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  json?: Record<string, any>
+  res?: Response
+  t: TFunction
+}): string => {
+  if (typeof json?.message === 'string' && json.message) {
+    return json.message
+  }
+
+  const messages: string[] = Array.isArray(json?.errors)
+    ? json.errors.flatMap((error: unknown) =>
+        error &&
+        typeof error === 'object' &&
+        'message' in error &&
+        typeof error.message === 'string' &&
+        error.message
+          ? [error.message]
+          : [],
+      )
+    : []
+
+  if (messages.length) {
+    return messages.join(' ')
+  }
+
+  return (res && errorMessages[res.status]) || res?.statusText || t('error:unknown')
 }
 
 /**
