@@ -33,6 +33,7 @@ import {
   expectPaintedFocus,
   expectPersistedWorkflowPost,
   expectTextContrast,
+  expectToastLiveRegion,
   getFocusIndicatorStyle,
   getTextContrastRatios,
   getTopWithinEditor,
@@ -156,10 +157,23 @@ test.describe('WCAG 2.2 Level AA', () => {
       const removed = page.locator('.text-diff [data-match-type="delete"]').first()
 
       await expect(removed).toBeVisible()
-      await expect(removed).toHaveRole('deletion')
-      await expect(removed.locator('.sr-only')).toHaveText('Deleted: ')
-      expect(await removed.ariaSnapshot()).toContain('Deleted:')
-      expect((await removed.innerText()).trim()).not.toBe('')
+      await expect(removed).toHaveCSS('text-decoration-line', 'line-through')
+      await expect(removed.locator('.sr-only')).toHaveText([
+        ' Deleted text: ',
+        '. End deleted text. ',
+      ])
+      const snapshot = await removed.ariaSnapshot()
+
+      expect(snapshot).toContain('Deleted text:')
+      expect(snapshot).toContain('End deleted text.')
+      const deletedText = await removed.evaluate((element) =>
+        Array.from(element.childNodes)
+          .filter((node) => node.nodeType === Node.TEXT_NODE)
+          .map((node) => node.textContent)
+          .join(''),
+      )
+
+      expect(deletedText.trim()).not.toBe('')
     })
 
     test('should keep sort commands out of version data-cell names', async () => {
@@ -4313,7 +4327,7 @@ test.describe('WCAG 2.2 Level AA', () => {
           const error = workflowPage
             .locator('.field-type')
             .filter({ has: input })
-            .getByRole('alert')
+            .getByRole('tooltip')
 
           await expect(error).toBeVisible()
           await expect(error).toContainText(/required/i)
@@ -7546,7 +7560,7 @@ test.describe('WCAG 2.2 Level AA', () => {
               const passwordError = formPage
                 .locator('.field-type')
                 .filter({ has: password })
-                .getByRole('alert')
+                .getByRole('tooltip')
 
               await expect(passwordError).toBeVisible()
               await password.fill('temporary')
@@ -7563,7 +7577,10 @@ test.describe('WCAG 2.2 Level AA', () => {
             const input = formPage.locator(
               form === 'login' ? 'input[name="password"]' : '#field-title',
             )
-            const error = formPage.locator('.field-type').filter({ has: input }).getByRole('alert')
+            const error = formPage
+              .locator('.field-type')
+              .filter({ has: input })
+              .getByRole('tooltip')
 
             await expect(error).toHaveCount(1)
             await expect(error).toBeVisible()
@@ -9384,7 +9401,7 @@ test.describe('WCAG 2.2 Level AA', () => {
         const error = workflowPage
           .locator('.field-type')
           .filter({ has: confirmation })
-          .getByRole('alert')
+          .getByRole('tooltip')
         await expect(error).toContainText(/match/i)
         await expect(confirmation).toHaveAttribute('aria-invalid', 'true')
         await expect(confirmation).toHaveAccessibleDescription(/match/i)
@@ -9427,7 +9444,7 @@ test.describe('WCAG 2.2 Level AA', () => {
         await workflowPage.keyboard.press('Enter')
         const notifications = workflowPage.getByRole('region', { name: /notifications/i })
         await expect(notifications).toContainText(/token.*invalid|token.*expired/i)
-        await expect(notifications).toHaveAttribute('aria-live', 'polite')
+        await expectToastLiveRegion({ page: workflowPage, region: notifications })
         await expect(password).toHaveValue(value)
         const back = workflowPage.getByRole('link', { name: /back to login/i })
         await tabToWorkflowControl({ control: back, page: workflowPage })
@@ -9468,7 +9485,7 @@ test.describe('WCAG 2.2 Level AA', () => {
           await workflowPage.keyboard.press('Enter')
           const notifications = workflowPage.getByRole('region', { name: /notifications/i })
           await expect(notifications).toContainText('Image upload failed. Try again.')
-          await expect(notifications).toHaveAttribute('aria-live', 'polite')
+          await expectToastLiveRegion({ page: workflowPage, region: notifications })
           await expect(alt).toHaveValue(value)
           await expect(workflowPage.locator('.file-manager__selected-preview')).toBeVisible()
           const beforeRetry = await workflowPage.request.get(`${serverURL}/api/media`, {
@@ -9528,7 +9545,10 @@ test.describe('WCAG 2.2 Level AA', () => {
         const email = signInPage.getByRole('textbox', { name: 'Email', exact: true })
         const password = signInPage.getByLabel('Password', { exact: true })
         const submit = signInPage.getByRole('button', { name: 'Login', exact: true })
-        const error = signInPage.locator('.field-type').filter({ has: password }).getByRole('alert')
+        const error = signInPage
+          .locator('.field-type')
+          .filter({ has: password })
+          .getByRole('tooltip')
 
         await tabToSignInControl({ control: email, page: signInPage })
         await signInPage.keyboard.type(devUser.email)
@@ -9579,7 +9599,7 @@ test.describe('WCAG 2.2 Level AA', () => {
         await expect(
           notifications.getByText('The email or password provided is incorrect.', { exact: true }),
         ).toBeVisible()
-        await expect(notifications).toHaveAttribute('aria-live', 'polite')
+        await expectToastLiveRegion({ page: signInPage, region: notifications })
         await expect(email).toHaveValue(devUser.email)
         await expect(signInPage).toHaveURL(
           formatAdminURL({ adminRoute: '/admin', path: '/login', serverURL }),
@@ -9607,7 +9627,9 @@ test.describe('WCAG 2.2 Level AA', () => {
         await prepareWorkflowPage({ page: workflowPage, serverURL })
         await withWorkflowPost({
           action: async ({ id, title }) => {
-            const input = workflowPage.getByLabel(/^Title\b/)
+            const input = workflowPage
+              .getByLabel(/^Title\b/)
+              .and(workflowPage.locator('input[name="title"]'))
             const subtitle = workflowPage.getByLabel('Subtitle', { exact: true })
             const retainedValue = `${title} retained input`
             const publish = workflowPage.getByRole('button', { name: /^Publish(?: in English)?$/ })
@@ -9626,7 +9648,7 @@ test.describe('WCAG 2.2 Level AA', () => {
             const error = workflowPage
               .locator('.field-type')
               .filter({ has: input })
-              .getByRole('alert')
+              .getByRole('tooltip')
 
             await expect(error).toBeVisible()
             await expect(error).toContainText(/required/i)
@@ -9701,7 +9723,7 @@ test.describe('WCAG 2.2 Level AA', () => {
               await expect(
                 notifications.getByText('Unable to save. Try again.', { exact: true }),
               ).toBeVisible()
-              await expect(notifications).toHaveAttribute('aria-live', 'polite')
+              await expectToastLiveRegion({ page: workflowPage, region: notifications })
               await expect(subtitle).toHaveValue(value)
               await expect
                 .poll(async () => {
@@ -9748,7 +9770,10 @@ test.describe('WCAG 2.2 Level AA', () => {
         const submit = workflowPage.getByRole('button', { name: 'Submit', exact: true })
         await tabToWorkflowControl({ control: submit, page: workflowPage })
         await workflowPage.keyboard.press('Enter')
-        const error = workflowPage.locator('.field-type').filter({ has: email }).getByRole('alert')
+        const error = workflowPage
+          .locator('.field-type')
+          .filter({ has: email })
+          .getByRole('tooltip')
         await expect(error).toBeVisible()
         await expect(email).toHaveAttribute('aria-invalid', 'true')
         await expect(email).toHaveAccessibleDescription(/required/i)
@@ -12287,7 +12312,7 @@ test.describe('WCAG 2.2 Level AA', () => {
 
             await expect(success).toBeVisible()
             await expect(success).toContainText(/updated|saved|published/i)
-            await expect(notifications).toHaveAttribute('aria-live', 'polite')
+            await expectToastLiveRegion({ page: workflowPage, region: notifications })
             await expectPersistedWorkflowPost({
               id,
               draft: true,
@@ -12867,7 +12892,7 @@ test.describe('WCAG 2.2 Level AA', () => {
           await expect(drawer).toBeHidden()
           const notifications = page.getByRole('region', { name: 'Notifications alt+T' })
 
-          await expect(notifications).toHaveAttribute('aria-live', 'polite')
+          await expectToastLiveRegion({ page, region: notifications })
           await expect(
             notifications
               .locator('[data-sonner-toast]')
