@@ -208,7 +208,7 @@ test.suite(
       expect(await countQueriesForBulkDelete(20)).toBe(await countQueriesForBulkDelete(2))
     })
 
-    test('ensure array update using $push is done in single db call', async ({ payload }) => {
+    test('appends an array row in five SQL statements', async ({ payload }) => {
       const post = await payload.create({
         collection: 'posts',
         data: {
@@ -239,10 +239,8 @@ test.suite(
         returning: false,
       })
 
-      // 1 Update:
-      // 1. (updatedAt for posts row.) - skipped because we explicitly set updatedAt to null
-      // 2. arrayWithIDs.$push for posts row
-      expect(consoleCount).toHaveBeenCalledTimes(1)
+      // BEGIN, lock the parent, read the last position, INSERT, COMMIT.
+      expect(consoleCount).toHaveBeenCalledTimes(5)
       consoleCount.mockRestore()
 
       const updatedPost = (await payload.db.findOne({

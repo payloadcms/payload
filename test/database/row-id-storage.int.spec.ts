@@ -262,7 +262,8 @@ test.suite('row ID storage', { config: './config.ts' }, () => {
         await Promise.all([append('A'), append('B')])
 
         const table = payload.db.tables.row_id_storage_items
-        const rows: { label: string; order: number }[] = await payload.db.drizzle
+        const db = payload.db.primaryDrizzle ?? payload.db.drizzle
+        const rows: { label: string; order: number }[] = await db
           .select({ label: table.label, order: table._order })
           .from(table)
           .where(eq(table._parentID, id))
