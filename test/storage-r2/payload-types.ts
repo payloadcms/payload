@@ -563,6 +563,7 @@ export interface PayloadUploadSession {
   collectionSlug: string;
   operation: 'create' | 'update';
   targetID?: string | null;
+  activeTarget?: string | null;
   reservedFilename?: string | null;
   reservationKey: string;
   file:
@@ -958,6 +959,7 @@ export interface PayloadUploadSessionsSelect<T extends boolean = true> {
   collectionSlug?: T;
   operation?: T;
   targetID?: T;
+  activeTarget?: T;
   reservedFilename?: T;
   reservationKey?: T;
   file?: T;

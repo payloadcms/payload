@@ -197,7 +197,7 @@ export interface Config {
     'payload-llm-instructions': PayloadLlmInstructionsSelect<false> | PayloadLlmInstructionsSelect<true>;
   };
   db: {
-    defaultIDType: number;
+    defaultIDType: string;
   };
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'fr' | 'de') | ('en' | 'fr' | 'de')[];
   globals: {};
@@ -239,16 +239,16 @@ export interface UserAuthOperations {
  * via the `definition` "localized-media".
  */
 export interface LocalizedMedia {
-  id: number;
+  id: string;
   caption?: string | null;
-  relatedMedia?: (number | null) | LocalizedUnversioned;
+  relatedMedia?: (string | null) | LocalizedUnversioned;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -293,15 +293,15 @@ export interface LocalizedMedia {
  * via the `definition` "localized-unversioned".
  */
 export interface LocalizedUnversioned {
-  id: number;
+  id: string;
   caption?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -333,14 +333,14 @@ export interface LocalizedUnversioned {
  * via the `definition` "users".
  */
 export interface User {
-  id: number;
+  id: string;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -374,16 +374,16 @@ export interface User {
  * via the `definition` "localized-restore-media".
  */
 export interface LocalizedRestoreMedia {
-  id: number;
+  id: string;
   caption?: string | null;
   credit?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -428,17 +428,17 @@ export interface LocalizedRestoreMedia {
  * via the `definition` "localized-links".
  */
 export interface LocalizedLink {
-  id: number;
-  media?: (number | null) | LocalizedMedia;
-  readOnlyMedia?: (number | null) | LocalizedMedia;
-  readOnlyGallery?: (number | LocalizedMedia)[] | null;
+  id: string;
+  media?: (string | null) | LocalizedMedia;
+  readOnlyMedia?: (string | null) | LocalizedMedia;
+  readOnlyGallery?: (string | LocalizedMedia)[] | null;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -448,15 +448,15 @@ export interface LocalizedLink {
  * via the `definition` "localized-drafts".
  */
 export interface LocalizedDraft {
-  id: number;
+  id: string;
   caption?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -502,16 +502,16 @@ export interface LocalizedDraft {
  * via the `definition` "localized-prefix-media".
  */
 export interface LocalizedPrefixMedia {
-  id: number;
+  id: string;
   prefix?: string | null;
   _objectKey?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -543,15 +543,15 @@ export interface LocalizedPrefixMedia {
  * via the `definition` "localized-shared-index".
  */
 export interface LocalizedSharedIndex {
-  id: number;
+  id: string;
   prefix?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -618,16 +618,16 @@ export interface LocalizedSharedIndex {
  * via the `definition` "media-shared-title".
  */
 export interface MediaSharedTitle {
-  id: number;
+  id: string;
   title?: string | null;
   prefix?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -659,16 +659,16 @@ export interface MediaSharedTitle {
  * via the `definition` "media-local-title".
  */
 export interface MediaLocalTitle {
-  id: number;
+  id: string;
   title?: string | null;
   prefix?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -700,18 +700,18 @@ export interface MediaLocalTitle {
  * via the `definition` "localized-cloud-variants".
  */
 export interface LocalizedCloudVariant {
-  id: number;
+  id: string;
   caption?: string | null;
   storageMarker?: string | null;
   prefix?: string | null;
   _objectKey?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -756,15 +756,15 @@ export interface LocalizedCloudVariant {
  * via the `definition` "shared-media".
  */
 export interface SharedMedia {
-  id: number;
+  id: string;
   caption?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -796,7 +796,7 @@ export interface SharedMedia {
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
-  id: number;
+  id: string;
   key: string;
   data:
     | {
@@ -813,60 +813,60 @@ export interface PayloadKv {
  * via the `definition` "payload-locked-documents".
  */
 export interface PayloadLockedDocument {
-  id: number;
+  id: string;
   document?:
     | ({
         relationTo: 'localized-media';
-        value: number | LocalizedMedia;
+        value: string | LocalizedMedia;
       } | null)
     | ({
         relationTo: 'localized-restore-media';
-        value: number | LocalizedRestoreMedia;
+        value: string | LocalizedRestoreMedia;
       } | null)
     | ({
         relationTo: 'localized-links';
-        value: number | LocalizedLink;
+        value: string | LocalizedLink;
       } | null)
     | ({
         relationTo: 'localized-unversioned';
-        value: number | LocalizedUnversioned;
+        value: string | LocalizedUnversioned;
       } | null)
     | ({
         relationTo: 'localized-drafts';
-        value: number | LocalizedDraft;
+        value: string | LocalizedDraft;
       } | null)
     | ({
         relationTo: 'localized-prefix-media';
-        value: number | LocalizedPrefixMedia;
+        value: string | LocalizedPrefixMedia;
       } | null)
     | ({
         relationTo: 'localized-shared-index';
-        value: number | LocalizedSharedIndex;
+        value: string | LocalizedSharedIndex;
       } | null)
     | ({
         relationTo: 'media-shared-title';
-        value: number | MediaSharedTitle;
+        value: string | MediaSharedTitle;
       } | null)
     | ({
         relationTo: 'media-local-title';
-        value: number | MediaLocalTitle;
+        value: string | MediaLocalTitle;
       } | null)
     | ({
         relationTo: 'localized-cloud-variants';
-        value: number | LocalizedCloudVariant;
+        value: string | LocalizedCloudVariant;
       } | null)
     | ({
         relationTo: 'shared-media';
-        value: number | SharedMedia;
+        value: string | SharedMedia;
       } | null)
     | ({
         relationTo: 'users';
-        value: number | User;
+        value: string | User;
       } | null);
   globalSlug?: string | null;
   user: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   };
   updatedAt: string;
   createdAt: string;
@@ -876,7 +876,7 @@ export interface PayloadLockedDocument {
  * via the `definition` "payload-upload-sessions".
  */
 export interface PayloadUploadSession {
-  id: number;
+  id: string;
   status: 'pending' | 'active' | 'completed' | 'failed' | 'cancelled';
   ownerCollection: string;
   ownerID: string;
@@ -951,10 +951,10 @@ export interface PayloadUploadSession {
  * via the `definition` "payload-preferences".
  */
 export interface PayloadPreference {
-  id: number;
+  id: string;
   user: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   };
   key?: string | null;
   value?:
@@ -974,7 +974,7 @@ export interface PayloadPreference {
  * via the `definition` "payload-migrations".
  */
 export interface PayloadMigration {
-  id: number;
+  id: string;
   name?: string | null;
   batch?: number | null;
   updatedAt: string;
@@ -993,11 +993,11 @@ export interface PayloadLlmInstruction {
   systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
   createdBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -1804,6 +1804,6 @@ export interface LexicalRichText<TNode> {
 
 
 declare module 'payload' {
-  // @ts-ignore
+  // @ts-ignore 
   export interface GeneratedTypes extends Config {}
 }
