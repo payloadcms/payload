@@ -4,7 +4,6 @@ import type { SanitizedCollectionConfig } from 'payload'
 import { useModal } from '@faceless-ui/modal'
 import { getTranslation } from '@payloadcms/translations'
 import { formatAdminURL } from 'payload/shared'
-import * as qs from 'qs-esm'
 import React, { Fragment, useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -94,12 +93,7 @@ export const DeleteDocument: React.FC<Props> = (props) => {
     try {
       const url = formatAdminURL({
         apiRoute: api,
-        path: `/${collectionSlug}/${id}${qs.stringify(
-          collectionConfig.hierarchy && deletePermanently
-            ? { permanentlyDeleteAssignedDocuments: true }
-            : {},
-          { addQueryPrefix: true },
-        )}`,
+        path: `/${collectionSlug}/${id}`,
       })
       const res = permanentlyDelete
         ? await requests.delete(url, {
@@ -227,7 +221,6 @@ export const DeleteDocument: React.FC<Props> = (props) => {
                   hasDeletePermission,
                   hasTrashPermission,
                 })}
-                permanentlyDeleteAssignedDocuments={deletePermanently}
                 selections={{ [collectionSlug]: { ids: [id] } }}
               />
               {collectionConfig.trash && hasTrashPermission && hasDeletePermission && (

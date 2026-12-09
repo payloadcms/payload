@@ -72,7 +72,6 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
         apiRoute: api,
         path: `/${collectionSlug}${qs.stringify(
           {
-            ...(collectionConfig.hierarchy ? { permanentlyDeleteAssignedDocuments: true } : {}),
             trash: true,
             where: {
               and: [{ id: { equals: id } }, { deletedAt: { exists: true } }],
@@ -180,7 +179,6 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
                 id={warningID}
                 isOpen={isModalOpen(modalSlug)}
                 permanentlyDelete
-                permanentlyDeleteAssignedDocuments
                 selections={{ [collectionSlug]: { ids: [id] } }}
                 viewType="trash"
               />

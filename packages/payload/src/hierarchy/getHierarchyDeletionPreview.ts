@@ -26,7 +26,6 @@ export type HierarchyDeletionPreviewSelection = Record<
 
 type Args = {
   permanentlyDelete: boolean
-  permanentlyDeleteAssignedDocuments?: boolean
   req: PayloadRequest
   search?: string
   selections: HierarchyDeletionPreviewSelection
@@ -189,7 +188,6 @@ async function findAssignedDocuments({
 
 export async function getHierarchyDeletionPreview({
   permanentlyDelete,
-  permanentlyDeleteAssignedDocuments,
   req,
   search,
   selections,
@@ -276,10 +274,8 @@ export async function getHierarchyDeletionPreview({
 
       for (const doc of assigned.values()) {
         const assignedKey = `${collectionSlug}:${doc.id}`
-        const deleteAssignedPermanently =
-          permanentlyDeleteAssignedDocuments && deletionMode === 'delete'
         const action =
-          deleteAssignedPermanently || !relatedCollection.trash
+          deletionMode === 'delete' || !relatedCollection.trash
             ? 'delete'
             : doc.needsTrash
               ? 'trash'
