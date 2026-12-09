@@ -645,6 +645,11 @@ export const nbTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Legg til fil',
     addFiles: 'Legg til filer',
+    bulkFileNotSaved: 'Ikke lagret',
+    bulkFileProcessing: 'Behandler og lagrer…',
+    bulkFileSaved: 'Lagret',
+    bulkFileUploading: 'Laster opp: {{percent}} %',
+    bulkFileWaiting: 'Venter',
     bulkUpload: 'Bulk opplasting',
     bulkUploadFailed: 'Kunne ikke laste opp {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

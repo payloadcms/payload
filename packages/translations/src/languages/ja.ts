@@ -642,6 +642,11 @@ export const jaTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'ファイルを追加',
     addFiles: 'ファイルを追加する',
+    bulkFileNotSaved: '未保存',
+    bulkFileProcessing: '処理して保存中…',
+    bulkFileSaved: '保存済み',
+    bulkFileUploading: 'アップロード中: {{percent}}%',
+    bulkFileWaiting: '待機中',
     bulkUpload: '一括アップロード',
     bulkUploadFailed: '{{count}} 件の{{label}}をアップロードできませんでした。',
     bulkUploadPartiallySucceeded:

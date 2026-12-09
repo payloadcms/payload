@@ -613,6 +613,11 @@ export const zhTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: '添加文件',
     addFiles: '添加文件',
+    bulkFileNotSaved: '未保存',
+    bulkFileProcessing: '正在处理并保存…',
+    bulkFileSaved: '已保存',
+    bulkFileUploading: '正在上传：{{percent}}%',
+    bulkFileWaiting: '等待中',
     bulkUpload: '批量上传',
     bulkUploadFailed: '{{count}} 个{{label}}上传失败。',
     bulkUploadPartiallySucceeded:

@@ -641,6 +641,11 @@ export const rsTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Додај датотеку',
     addFiles: 'Dodaj datoteke',
+    bulkFileNotSaved: 'Није сачувано',
+    bulkFileProcessing: 'Обрада и чување…',
+    bulkFileSaved: 'Сачувано',
+    bulkFileUploading: 'Отпремање: {{percent}}%',
+    bulkFileWaiting: 'На чекању',
     bulkUpload: 'Masovno otpremanje',
     bulkUploadFailed: 'Отпремање {{count}} {{label}} није успело.',
     bulkUploadPartiallySucceeded:

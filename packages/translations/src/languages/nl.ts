@@ -651,6 +651,11 @@ export const nlTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Bestand toevoegen',
     addFiles: 'Bestanden toevoegen',
+    bulkFileNotSaved: 'Niet opgeslagen',
+    bulkFileProcessing: 'Verwerken en opslaan…',
+    bulkFileSaved: 'Opgeslagen',
+    bulkFileUploading: 'Uploaden: {{percent}}%',
+    bulkFileWaiting: 'Wachten',
     bulkUpload: 'Bulk Upload',
     bulkUploadFailed: 'Uploaden van {{count}} {{label}} mislukt.',
     bulkUploadPartiallySucceeded:

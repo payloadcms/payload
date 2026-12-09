@@ -650,6 +650,11 @@ export const itTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Aggiungi file',
     addFiles: 'Aggiungi File',
+    bulkFileNotSaved: 'Non salvato',
+    bulkFileProcessing: 'Elaborazione e salvataggio…',
+    bulkFileSaved: 'Salvato',
+    bulkFileUploading: 'Caricamento: {{percent}}%',
+    bulkFileWaiting: 'In attesa',
     bulkUpload: 'Caricamento in Blocco',
     bulkUploadFailed: 'Impossibile caricare {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

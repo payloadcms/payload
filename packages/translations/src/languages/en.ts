@@ -642,6 +642,11 @@ export const enTranslations = {
   upload: {
     addFile: 'Add file',
     addFiles: 'Add files',
+    bulkFileNotSaved: 'Not saved',
+    bulkFileProcessing: 'Processing and saving…',
+    bulkFileSaved: 'Saved',
+    bulkFileUploading: 'Uploading: {{percent}}%',
+    bulkFileWaiting: 'Waiting',
     bulkUpload: 'Bulk Upload',
     bulkUploadFailed: 'Failed to upload {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

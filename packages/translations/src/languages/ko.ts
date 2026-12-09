@@ -638,6 +638,11 @@ export const koTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: '파일 추가',
     addFiles: '파일 추가',
+    bulkFileNotSaved: '저장되지 않음',
+    bulkFileProcessing: '처리 및 저장 중…',
+    bulkFileSaved: '저장됨',
+    bulkFileUploading: '업로드 중: {{percent}}%',
+    bulkFileWaiting: '대기 중',
     bulkUpload: '일괄 업로드',
     bulkUploadFailed: '{{label}} {{count}}개를 업로드하지 못했습니다.',
     bulkUploadPartiallySucceeded:

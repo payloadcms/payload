@@ -657,6 +657,11 @@ export const frTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Ajouter un fichier',
     addFiles: 'Ajouter des fichiers',
+    bulkFileNotSaved: 'Non enregistré',
+    bulkFileProcessing: 'Traitement et enregistrement…',
+    bulkFileSaved: 'Enregistré',
+    bulkFileUploading: 'Téléversement : {{percent}} %',
+    bulkFileWaiting: 'En attente',
     bulkUpload: 'Téléchargement en masse',
     bulkUploadFailed: 'Échec du téléversement de {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

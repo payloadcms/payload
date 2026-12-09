@@ -644,6 +644,11 @@ export const bnBdTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'ফাইল যোগ করুন',
     addFiles: 'ফাইলগুলি যোগ করুন',
+    bulkFileNotSaved: 'সংরক্ষিত হয়নি',
+    bulkFileProcessing: 'প্রক্রিয়া ও সংরক্ষণ করা হচ্ছে…',
+    bulkFileSaved: 'সংরক্ষিত',
+    bulkFileUploading: 'আপলোড হচ্ছে: {{percent}}%',
+    bulkFileWaiting: 'অপেক্ষমাণ',
     bulkUpload: 'বাল্ক আপলোড',
     bulkUploadFailed: '{{count}}টি {{label}} আপলোড করা যায়নি।',
     bulkUploadPartiallySucceeded:

@@ -643,6 +643,11 @@ export const viTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Thêm tập tin',
     addFiles: 'Thêm tệp',
+    bulkFileNotSaved: 'Chưa lưu',
+    bulkFileProcessing: 'Đang xử lý và lưu…',
+    bulkFileSaved: 'Đã lưu',
+    bulkFileUploading: 'Đang tải lên: {{percent}}%',
+    bulkFileWaiting: 'Đang chờ',
     bulkUpload: 'Tải lên số lượng lớn',
     bulkUploadFailed: 'Không thể tải lên {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

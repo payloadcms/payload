@@ -635,6 +635,11 @@ export const taTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'கோப்பை சேர்க்கவும்',
     addFiles: 'கோப்புகளை சேர்க்கவும்',
+    bulkFileNotSaved: 'சேமிக்கப்படவில்லை',
+    bulkFileProcessing: 'செயலாக்கப்பட்டுச் சேமிக்கப்படுகிறது…',
+    bulkFileSaved: 'சேமிக்கப்பட்டது',
+    bulkFileUploading: 'பதிவேற்றப்படுகிறது: {{percent}}%',
+    bulkFileWaiting: 'காத்திருக்கிறது',
     bulkUpload: 'மொத்தமாக பதிவேற்றம்',
     bulkUploadFailed: '{{count}} {{label}} பதிவேற்ற முடியவில்லை.',
     bulkUploadPartiallySucceeded:

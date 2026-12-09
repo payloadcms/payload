@@ -130,6 +130,25 @@
     text-overflow: ellipsis;
   }
 
+  /* The state of each file during a bulk save. The text carries the meaning; color only adds to it. */
+  .file-selections__fileStatus {
+    font-size: var(--text-body-small-font-size);
+    font-weight: var(--text-body-small-font-weight);
+    line-height: var(--text-body-small-line-height);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .file-selections__fileStatus--saved {
+    color: var(--color-text-success);
+  }
+
+  .file-selections__fileStatus--failed {
+    color: var(--color-text-danger);
+  }
+
   .file-selections__fileSize {
     font-size: var(--text-body-small-font-size);
     font-weight: var(--text-body-small-font-weight);
@@ -171,6 +190,11 @@
       .icon--x {
         opacity: 1;
       }
+    }
+
+    &:disabled {
+      cursor: default;
+      pointer-events: none;
     }
   }
 

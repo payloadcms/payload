@@ -43,6 +43,9 @@ import { useBulkUpload } from '../index.js'
 import { createFormData } from './createFormData.js'
 import { formsManagementReducer } from './reducer.js'
 
+/** Where a file stands in the bulk save that is running. The file being sent has none. */
+export type BulkUploadFileStatus = 'failed' | 'saved' | 'waiting'
+
 type FormsManagerContext = {
   readonly activeIndex: State['activeIndex']
   readonly addFiles: (filelist: FileList) => Promise<boolean>
@@ -54,6 +57,8 @@ type FormsManagerContext = {
   readonly collectionSlug: string
   readonly docPermissions?: SanitizedDocumentPermissions
   readonly documentSlots: DocumentSlots
+  /** The status of each file in the bulk save that is running, by form ID. */
+  readonly fileStatuses: Record<string, BulkUploadFileStatus>
   readonly forms: State['forms']
   getFormDataRef: React.RefObject<() => Data>
   readonly hasPublishPermission: boolean
@@ -85,6 +90,7 @@ const Context = React.createContext<FormsManagerContext>({
   collectionSlug: '',
   docPermissions: undefined,
   documentSlots: {},
+  fileStatuses: {},
   forms: [],
   getFormDataRef: { current: () => ({}) },
   hasPublishPermission: false,
@@ -173,6 +179,29 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
   })
 
   const [isUploading, setIsUploading] = React.useState(false)
+  const [fileStatuses, setFileStatuses] = React.useState<Record<string, BulkUploadFileStatus>>({})
+  // Read before React renders `isUploading`, so a second Save cannot start another batch.
+  const isUploadingRef = React.useRef(false)
+  // The control that started the batch, focused again once its disabled state ends.
+  const focusBeforeUploadRef = React.useRef<HTMLElement | null>(null)
+
+  React.useEffect(() => {
+    if (isUploading) {
+      return
+    }
+
+    const previousFocus = focusBeforeUploadRef.current
+
+    focusBeforeUploadRef.current = null
+
+    if (
+      previousFocus?.isConnected &&
+      document.activeElement === document.body &&
+      !previousFocus.matches(':disabled')
+    ) {
+      previousFocus.focus({ preventScroll: true })
+    }
+  }, [isUploading])
 
   const hasInitializedWithFiles = React.useRef(false)
   const initialStateRef = React.useRef<FormState>(null)
@@ -458,6 +487,14 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
 
   const saveAllDocs: FormsManagerContext['saveAllDocs'] = React.useCallback(
     async ({ overrides } = {}) => {
+      if (isUploadingRef.current) {
+        return
+      }
+
+      isUploadingRef.current = true
+      focusBeforeUploadRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null
+
       const currentFormsData = getFormDataRef.current()
       const currentForms = [...forms]
       currentForms[activeIndex] = {
@@ -477,6 +514,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
       }> = []
 
       setIsUploading(true)
+      setFileStatuses(Object.fromEntries(currentForms.map(({ formID }) => [formID, 'waiting'])))
 
       const total = currentForms.length
       // One toast for the whole batch, updated as files are sent.
@@ -636,11 +674,20 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
           }
         } finally {
           fileUpload?.settle({ isSuccessful: wasSuccessful })
+
+          const { formID } = currentForms[i]
+
+          setFileStatuses((statuses) => ({
+            ...statuses,
+            [formID]: wasSuccessful ? 'saved' : 'failed',
+          }))
         }
       }
 
       setHasSubmitted(true)
       setIsUploading(false)
+      setFileStatuses({})
+      isUploadingRef.current = false
 
       const remainingForms = []
 
@@ -897,6 +944,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
         collectionSlug,
         docPermissions,
         documentSlots,
+        fileStatuses,
         forms,
         getFormDataRef,
         hasPublishPermission,

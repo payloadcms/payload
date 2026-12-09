@@ -641,6 +641,11 @@ export const lvTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Pievienot failu',
     addFiles: 'Pievienot failus',
+    bulkFileNotSaved: 'Nav saglabāts',
+    bulkFileProcessing: 'Apstrādā un saglabā…',
+    bulkFileSaved: 'Saglabāts',
+    bulkFileUploading: 'Augšupielādē: {{percent}}%',
+    bulkFileWaiting: 'Gaida',
     bulkUpload: 'Masveida augšupielāde',
     bulkUploadFailed: 'Neizdevās augšupielādēt {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

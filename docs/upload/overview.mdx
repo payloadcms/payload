@@ -554,7 +554,7 @@ While a save sends its file, the document's fields stay editable; Save and the f
 
 Leaving the page while a save sends its file does not cancel it. The save keeps going, and its toast shows the result once it ends, with a link to open the saved document. Reloading or closing the tab would interrupt the upload, so the browser asks first. Leaving after editing a field meanwhile asks first too, since that change is not saved.
 
-Bulk uploads send files one at a time and show one toast for the batch, for example "3 of 10 · Uploading photo.png: 42%". The batch ends with one message: all uploaded, some uploaded and the rest need fixing, or all failed. Files that failed stay in the drawer so they can be fixed and saved again.
+Bulk uploads send files one at a time and show one toast for the batch, for example "3 of 10 · Uploading photo.png: 42%". Meanwhile, each file in the list shows whether it is waiting, uploading, saved, or not saved, and the dialog's fields and actions stay locked, since the batch sends each file as it was when Save was pressed. The batch ends with one message: all uploaded, some uploaded and the rest need fixing, or all failed. Files that failed stay in the drawer so they can be fixed and saved again.
 
 Custom client upload handlers report progress through `onProgress`. See [Upload progress for custom handlers](/docs/upload/storage-adapters#custom-upload-progress). A handler that does not call it still works, but without a percentage: a save's toast stays on "Submitting…" until the save finishes (a save that shows no "Submitting…" toast, such as one that redirects, shows nothing until its result), and a bulk upload shows only the file name.
 

@@ -642,6 +642,11 @@ export const plTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Dodaj plik',
     addFiles: 'Dodaj pliki',
+    bulkFileNotSaved: 'Nie zapisano',
+    bulkFileProcessing: 'Przetwarzanie i zapisywanie…',
+    bulkFileSaved: 'Zapisano',
+    bulkFileUploading: 'Przesyłanie: {{percent}}%',
+    bulkFileWaiting: 'Oczekuje',
     bulkUpload: 'Załaduj masowo',
     bulkUploadFailed: 'Nie udało się przesłać {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

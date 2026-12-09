@@ -18,10 +18,11 @@ export const baseClass = 'edit-many-bulk-uploads'
 
 export type EditManyBulkUploadsProps = {
   readonly collection: ClientCollectionConfig
+  readonly disabled?: boolean
 }
 
 export const EditManyBulkUploads: React.FC<EditManyBulkUploadsProps> = (props) => {
-  const { collection: { slug } = {}, collection } = props
+  const { collection: { slug } = {}, collection, disabled = false } = props
 
   const { permissions } = useAuth()
 
@@ -42,6 +43,7 @@ export const EditManyBulkUploads: React.FC<EditManyBulkUploadsProps> = (props) =
     <div className={baseClass}>
       <Button
         buttonStyle="secondary"
+        disabled={disabled}
         icon={<WriteIcon size={24} />}
         iconPosition="left"
         onClick={() => openModal(drawerSlug)}

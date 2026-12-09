@@ -1722,6 +1722,56 @@ describe('Uploads', () => {
       await expect(page.locator('.payload-toast-container [data-sonner-toast]')).toHaveCount(1)
     })
 
+    test('should lock only the dialog and show the status of each file during a bulk save', async () => {
+      await page.goto(mediaURL.list)
+
+      const bulkUploadButton = page.locator('.list-header__title-actions button', {
+        hasText: 'Bulk Upload',
+      })
+      const dropzoneInput = page.locator('.dropzone input[type="file"]')
+      await expect(async () => {
+        await bulkUploadButton.click()
+        await expect(dropzoneInput).toBeAttached({ timeout: 1500 })
+      }).toPass({ intervals: [500], timeout: 5000 })
+
+      await dropzoneInput.setInputFiles([
+        path.resolve(dirname, './ios-image.jpeg'),
+        path.resolve(dirname, './image.png'),
+      ])
+
+      const dialog = page.locator('.bulk-upload--file-manager')
+      const saveButton = page.locator('.bulk-upload--actions-bar__saveButtons button')
+      const fileRows = page.locator('.file-selections__fileRow')
+      await expect(saveButton).toBeEnabled()
+      await closeAllToasts(page)
+
+      const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+      try {
+        await saveButton.click()
+
+        // The first file shows its progress in its row; the second waits for it.
+        await expect(fileRows.nth(0)).toContainText(/Uploading: \d+%/)
+        await expect(fileRows.nth(1)).toContainText('Waiting')
+
+        // Only the dialog is locked: no overlay covers the Admin, and its own controls are off.
+        await expect(page.locator('.loading-overlay--entering')).toHaveCount(0)
+        await expect(saveButton).toBeDisabled()
+        await expect(dialog.getByRole('button', { name: 'Close' })).toBeDisabled()
+        await expect(
+          page.getByRole('button', { name: 'Remove: ios-image.jpeg', exact: true }),
+        ).toBeDisabled()
+        await expect(page.locator('#field-alt')).not.toBeEditable()
+
+        // A finished file says so while the next one is sent.
+        await expect(fileRows.nth(0)).toContainText('Saved', { timeout: POLL_TOPASS_TIMEOUT })
+      } finally {
+        await stopThrottling()
+      }
+
+      await waitForBulkUploadResult(page)
+    })
+
     test('should bulk upload multiple files', async () => {
       // Navigate to the upload creation page
       await gotoAndWaitForForm(page, uploadsOne.create)

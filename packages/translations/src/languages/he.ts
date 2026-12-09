@@ -624,6 +624,11 @@ export const heTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'הוסף קובץ',
     addFiles: 'הוסף קבצים',
+    bulkFileNotSaved: 'לא נשמר',
+    bulkFileProcessing: 'מעבד ושומר…',
+    bulkFileSaved: 'נשמר',
+    bulkFileUploading: 'מעלה: {{percent}}%',
+    bulkFileWaiting: 'ממתין',
     bulkUpload: 'העלאה בתפוצה רחבה',
     bulkUploadFailed: 'העלאת {{count}} {{label}} נכשלה.',
     bulkUploadPartiallySucceeded:

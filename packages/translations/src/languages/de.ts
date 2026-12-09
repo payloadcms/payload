@@ -658,6 +658,11 @@ export const deTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Datei hinzufügen',
     addFiles: 'Dateien hinzufügen',
+    bulkFileNotSaved: 'Nicht gespeichert',
+    bulkFileProcessing: 'Wird verarbeitet und gespeichert…',
+    bulkFileSaved: 'Gespeichert',
+    bulkFileUploading: 'Wird hochgeladen: {{percent}} %',
+    bulkFileWaiting: 'Wartet',
     bulkUpload: 'Mehrere Dateien hochladen',
     bulkUploadFailed: '{{count}} {{label}} konnten nicht hochgeladen werden.',
     bulkUploadPartiallySucceeded:

@@ -642,6 +642,11 @@ export const hrTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Dodaj datoteku',
     addFiles: 'Dodaj datoteke',
+    bulkFileNotSaved: 'Nije spremljeno',
+    bulkFileProcessing: 'Obrada i spremanje…',
+    bulkFileSaved: 'Spremljeno',
+    bulkFileUploading: 'Prijenos: {{percent}} %',
+    bulkFileWaiting: 'Na čekanju',
     bulkUpload: 'Masovno dodavanje',
     bulkUploadFailed: 'Prijenos {{count}} {{label}} nije uspio.',
     bulkUploadPartiallySucceeded:

@@ -648,6 +648,11 @@ export const ruTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Добавить файл',
     addFiles: 'Добавить файлы',
+    bulkFileNotSaved: 'Не сохранено',
+    bulkFileProcessing: 'Обработка и сохранение…',
+    bulkFileSaved: 'Сохранено',
+    bulkFileUploading: 'Загрузка: {{percent}}%',
+    bulkFileWaiting: 'Ожидание',
     bulkUpload: 'Массовая загрузка',
     bulkUploadFailed: 'Не удалось загрузить {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

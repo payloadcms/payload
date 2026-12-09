@@ -641,6 +641,11 @@ export const slTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Dodaj datoteko',
     addFiles: 'Dodaj datoteke',
+    bulkFileNotSaved: 'Ni shranjeno',
+    bulkFileProcessing: 'Obdelava in shranjevanje…',
+    bulkFileSaved: 'Shranjeno',
+    bulkFileUploading: 'Nalaganje: {{percent}} %',
+    bulkFileWaiting: 'Čaka',
     bulkUpload: 'Množično nalaganje',
     bulkUploadFailed: 'Nalaganje {{count}} {{label}} ni uspelo.',
     bulkUploadPartiallySucceeded:

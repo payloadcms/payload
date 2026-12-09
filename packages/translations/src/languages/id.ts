@@ -647,6 +647,11 @@ export const idTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Tambah file',
     addFiles: 'Tambah file',
+    bulkFileNotSaved: 'Tidak tersimpan',
+    bulkFileProcessing: 'Memproses dan menyimpan…',
+    bulkFileSaved: 'Tersimpan',
+    bulkFileUploading: 'Mengunggah: {{percent}}%',
+    bulkFileWaiting: 'Menunggu',
     bulkUpload: 'Unggah Massal',
     bulkUploadFailed: 'Gagal mengunggah {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

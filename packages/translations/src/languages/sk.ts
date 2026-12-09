@@ -639,6 +639,11 @@ export const skTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Pridať súbor',
     addFiles: 'Pridať súbory',
+    bulkFileNotSaved: 'Neuložené',
+    bulkFileProcessing: 'Spracúva sa a ukladá…',
+    bulkFileSaved: 'Uložené',
+    bulkFileUploading: 'Nahráva sa: {{percent}} %',
+    bulkFileWaiting: 'Čaká',
     bulkUpload: 'Hromadné nahranie',
     bulkUploadFailed: 'Nepodarilo sa nahrať {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

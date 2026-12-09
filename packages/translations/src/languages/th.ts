@@ -620,6 +620,11 @@ export const thTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'เพิ่มไฟล์',
     addFiles: 'เพิ่มไฟล์',
+    bulkFileNotSaved: 'ยังไม่ได้บันทึก',
+    bulkFileProcessing: 'กำลังประมวลผลและบันทึก…',
+    bulkFileSaved: 'บันทึกแล้ว',
+    bulkFileUploading: 'กำลังอัปโหลด: {{percent}}%',
+    bulkFileWaiting: 'กำลังรอ',
     bulkUpload: 'อัปโหลดจำนวนมาก',
     bulkUploadFailed: 'อัปโหลด {{label}} ไม่สำเร็จ {{count}} รายการ',
     bulkUploadPartiallySucceeded:

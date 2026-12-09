@@ -647,6 +647,11 @@ export const ptTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Adicionar arquivo',
     addFiles: 'Adicionar Arquivos',
+    bulkFileNotSaved: 'Não salvo',
+    bulkFileProcessing: 'Processando e salvando…',
+    bulkFileSaved: 'Salvo',
+    bulkFileUploading: 'Enviando: {{percent}}%',
+    bulkFileWaiting: 'Aguardando',
     bulkUpload: 'Upload em Massa',
     bulkUploadFailed: 'Falha ao enviar {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

@@ -647,6 +647,11 @@ export const caTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Afegir fitxer',
     addFiles: 'Afegir fitxers',
+    bulkFileNotSaved: 'No desat',
+    bulkFileProcessing: 'Processant i desant…',
+    bulkFileSaved: 'Desat',
+    bulkFileUploading: 'Carregant: {{percent}}%',
+    bulkFileWaiting: 'En espera',
     bulkUpload: 'Carregar arxius massius',
     bulkUploadFailed: "No s'han pogut carregar {{count}} {{label}}.",
     bulkUploadPartiallySucceeded:
