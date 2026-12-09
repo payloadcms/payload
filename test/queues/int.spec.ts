@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { readFile, rm } from 'node:fs/promises'
 import path from 'path'
 import {
   _internal_jobSystemGlobals,
@@ -15,7 +16,7 @@ import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
-import { waitUntilAutorunIsDone } from './utilities.js'
+import { setParallelJobBarrier, waitUntilAutorunIsDone } from './utilities.js'
 
 const { email, password } = devUser
 const filename = fileURLToPath(import.meta.url)
@@ -3689,6 +3690,314 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
       // The cron's blocking flag should NOT be stuck
       const cronInstance = payload.crons[0] as any
       expect(cronInstance._states.blocking).toBe(false)
+    })
+  })
+
+  test.describe('request isolation', () => {
+    const mediaDir = path.resolve(dirname, 'media')
+
+    test.afterEach(async () => {
+      await rm(mediaDir, { force: true, recursive: true })
+    })
+
+    test('isolates req.file, req.context, and req.query across parallel upload jobs and matches sequential mode', async ({
+      payload,
+    }) => {
+      payload.config.jobs.deleteJobOnComplete = false
+
+      const jobSpecs = [
+        { content: 'contents-of-report-a', depth: 1, filename: 'report-a.txt', owner: 'job-a' },
+        { content: 'contents-of-report-b', depth: 2, filename: 'report-b.txt', owner: 'job-b' },
+        { content: 'contents-of-report-c', depth: 3, filename: 'report-c.txt', owner: 'job-c' },
+        { content: 'contents-of-report-d', depth: 4, filename: 'report-d.txt', owner: 'job-d' },
+      ]
+
+      const staleCallerFile = {
+        name: 'caller-stale.txt',
+        data: Buffer.from('stale-caller-bytes', 'utf8'),
+        mimetype: 'text/plain',
+        size: 18,
+      }
+      const staleCallerSizes = {
+        callerThumb: Buffer.from('caller-thumb', 'utf8'),
+      }
+
+      const runBatch = async (sequential: boolean) => {
+        const prefix = sequential ? 'seq' : 'par'
+        const callerReq = await createPayloadRequest({
+          context: { callerTag: `from-caller-${prefix}` },
+          payload,
+          user,
+        })
+        callerReq.file = staleCallerFile
+        callerReq.files = { attachment: staleCallerFile }
+        callerReq.payloadUploadSizes = staleCallerSizes
+        callerReq.query = { existingParam: 'keep-me' }
+        callerReq.transactionID = `caller-tx-${prefix}`
+
+        for (const spec of jobSpecs) {
+          await payload.jobs.queue({
+            input: {
+              content: `${prefix}-${spec.content}`,
+              depth: spec.depth,
+              filename: `${prefix}-${spec.filename}`,
+              owner: `${prefix}-${spec.owner}`,
+            },
+            overrideAccess: true,
+            task: 'CreateMediaWithContext',
+          })
+        }
+
+        const clearBarrier = sequential ? () => undefined : setParallelJobBarrier(jobSpecs.length)
+
+        try {
+          await payload.jobs.run({
+            limit: jobSpecs.length + 1,
+            overrideAccess: true,
+            req: callerReq,
+            sequential,
+            silent: true,
+          })
+        } finally {
+          clearBarrier()
+        }
+
+        expect(callerReq.context).toEqual({ callerTag: `from-caller-${prefix}` })
+        expect(callerReq.file).toBe(staleCallerFile)
+        expect(callerReq.files).toEqual({ attachment: staleCallerFile })
+        expect(callerReq.payloadUploadSizes).toBe(staleCallerSizes)
+        expect(callerReq.query).toEqual({ existingParam: 'keep-me' })
+        expect(callerReq.transactionID).toBe(`caller-tx-${prefix}`)
+
+        const results: Array<{
+          diskContent: string
+          filename: string
+          observedCallerTag: unknown
+          observedContextOwner: unknown
+          observedExistingQuery: unknown
+          observedQueryDepth: unknown
+          owner: string
+        }> = []
+
+        for (const spec of jobSpecs) {
+          const { docs } = await payload.find({
+            collection: 'media',
+            limit: 10,
+            overrideAccess: true,
+            where: {
+              owner: {
+                equals: `${prefix}-${spec.owner}`,
+              },
+            },
+          })
+
+          expect(docs).toHaveLength(1)
+          const doc = docs[0]!
+          const diskContent = await readFile(path.resolve(mediaDir, doc.filename!), 'utf8')
+
+          expect(doc.filename).toBe(`${prefix}-${spec.filename}`)
+          expect(diskContent).toBe(`${prefix}-${spec.content}`)
+          expect(doc.observedContextOwner).toBe(`${prefix}-${spec.owner}`)
+          expect(doc.observedCallerTag).toBe(`from-caller-${prefix}`)
+          expect(doc.observedQueryDepth).toBe(spec.depth)
+          expect(doc.observedExistingQuery).toBe('keep-me')
+
+          results.push({
+            diskContent,
+            filename: doc.filename!,
+            observedCallerTag: doc.observedCallerTag,
+            observedContextOwner: doc.observedContextOwner,
+            observedExistingQuery: doc.observedExistingQuery,
+            observedQueryDepth: doc.observedQueryDepth,
+            owner: spec.owner,
+          })
+        }
+
+        return results
+      }
+
+      const parallelResults = await runBatch(false)
+      const sequentialResults = await runBatch(true)
+
+      expect(parallelResults.map((item) => item.owner)).toEqual(
+        sequentialResults.map((item) => item.owner),
+      )
+      expect(parallelResults.map((item) => item.observedQueryDepth)).toEqual(
+        sequentialResults.map((item) => item.observedQueryDepth),
+      )
+    })
+
+    test('isolates req.file and req.context across concurrent JSON workflow jobs', async ({
+      payload,
+    }) => {
+      const specs = [
+        { content: 'wf-a-bytes', depth: 1, filename: 'wf-a.txt', owner: 'wf-a' },
+        { content: 'wf-b-bytes', depth: 2, filename: 'wf-b.txt', owner: 'wf-b' },
+        { content: 'wf-c-bytes', depth: 3, filename: 'wf-c.txt', owner: 'wf-c' },
+      ]
+
+      const callerReq = await createPayloadRequest({
+        context: { callerTag: 'json-wf-caller' },
+        payload,
+        user,
+      })
+
+      for (const spec of specs) {
+        await payload.jobs.queue({
+          input: spec,
+          overrideAccess: true,
+          workflow: 'createMediaWithContextJSON',
+        })
+      }
+
+      const clearBarrier = setParallelJobBarrier(specs.length)
+
+      try {
+        await payload.jobs.run({
+          limit: specs.length + 1,
+          overrideAccess: true,
+          req: callerReq,
+          silent: true,
+        })
+      } finally {
+        clearBarrier()
+      }
+
+      expect(callerReq.context).toEqual({ callerTag: 'json-wf-caller' })
+      expect(callerReq.file).toBeUndefined()
+
+      for (const spec of specs) {
+        const { docs } = await payload.find({
+          collection: 'media',
+          limit: 10,
+          overrideAccess: true,
+          where: {
+            owner: {
+              equals: spec.owner,
+            },
+          },
+        })
+
+        expect(docs).toHaveLength(1)
+        const doc = docs[0]!
+        const diskContent = await readFile(path.resolve(mediaDir, doc.filename!), 'utf8')
+
+        expect(doc.filename).toBe(spec.filename)
+        expect(diskContent).toBe(spec.content)
+        expect(doc.observedContextOwner).toBe(spec.owner)
+        expect(doc.observedCallerTag).toBe('json-wf-caller')
+        expect(doc.observedQueryDepth).toBe(spec.depth)
+      }
+    })
+
+    test('binds a separate payloadDataLoader to each job request when populating restricted relations', async ({
+      payload,
+    }) => {
+      payload.config.jobs.deleteJobOnComplete = false
+
+      const userAEmail = 'job-isolation-a@payloadcms.com'
+      const userBEmail = 'job-isolation-b@payloadcms.com'
+
+      await payload.create({
+        collection: 'users',
+        data: {
+          email: userAEmail,
+          password: 'password123',
+        },
+        overrideAccess: true,
+      })
+
+      await payload.create({
+        collection: 'users',
+        data: {
+          email: userBEmail,
+          password: 'password123',
+        },
+        overrideAccess: true,
+      })
+
+      const noteB = await payload.create({
+        collection: 'restricted-notes',
+        data: {
+          ownerEmail: userBEmail,
+          secretText: 'secret-for-b',
+        },
+        overrideAccess: true,
+      })
+
+      await payload.create({
+        collection: 'linked-items',
+        data: {
+          note: noteB.id,
+          title: 'linked-to-note-b',
+        },
+        overrideAccess: true,
+      })
+
+      // Admin caller has read access to all restricted notes and initializes callerReq.payloadDataLoader.
+      const callerReq = await createPayloadRequest({
+        context: { jobTag: 'caller-admin' },
+        payload,
+        user,
+      })
+
+      const jobA = await payload.jobs.queue({
+        input: {
+          itemTitle: 'linked-to-note-b',
+          tag: 'job-a',
+          userEmail: userAEmail,
+        },
+        overrideAccess: true,
+        task: 'ReadLinkedItemAsUser',
+      })
+
+      const jobB = await payload.jobs.queue({
+        input: {
+          itemTitle: 'linked-to-note-b',
+          tag: 'job-b',
+          userEmail: userBEmail,
+        },
+        overrideAccess: true,
+        task: 'ReadLinkedItemAsUser',
+      })
+
+      const clearBarrier = setParallelJobBarrier(2)
+
+      try {
+        await payload.jobs.run({
+          limit: 5,
+          overrideAccess: true,
+          req: callerReq,
+          silent: true,
+        })
+      } finally {
+        clearBarrier()
+      }
+
+      const [jobAAfter, jobBAfter] = await Promise.all([
+        payload.findByID({
+          id: jobA.id,
+          collection: 'payload-jobs',
+          overrideAccess: true,
+        }),
+        payload.findByID({
+          id: jobB.id,
+          collection: 'payload-jobs',
+          overrideAccess: true,
+        }),
+      ])
+
+      expect(jobAAfter.taskStatus?.ReadLinkedItemAsUser?.['1']?.output).toEqual({
+        contextTag: 'job-a',
+        populatedSecret: '',
+      })
+      expect(jobBAfter.taskStatus?.ReadLinkedItemAsUser?.['1']?.output).toEqual({
+        contextTag: 'job-b',
+        populatedSecret: 'secret-for-b',
+      })
+
+      expect(callerReq.user?.email).toBe(devUser.email)
+      expect(callerReq.context.jobTag).toBe('caller-admin')
     })
   })
 })

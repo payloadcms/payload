@@ -7,6 +7,83 @@
  */
 
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "UploadTransforms".
+ */
+export type UploadTransforms = {
+  /**
+   * Time range on the original, in milliseconds. Start inclusive, end exclusive.
+   */
+  clip?: {
+    endMs: number;
+    startMs: number;
+  };
+  /**
+   * Rectangle in original-file pixels, applied before resize and encoding.
+   */
+  crop?: {
+    height: number;
+    width: number;
+    x: number;
+    y: number;
+  };
+  /**
+   * Encoding settings for the output format. Does not select the format.
+   */
+  encoding?: {
+    [k: string]: unknown;
+  };
+  /**
+   * Mirror the image on one or both axes.
+   */
+  flip?: {
+    horizontal?: boolean;
+    vertical?: boolean;
+  };
+  /**
+   * Preferred point as percentages of the original, from 0 to 100.
+   */
+  focalPoint?: {
+    x: number;
+    y: number;
+  };
+  /**
+   * Keep or remove metadata embedded in the output file.
+   */
+  metadataPolicy?: {
+    mode: 'preserve' | 'strip';
+  };
+  /**
+   * One-based, inclusive page range on the original document.
+   */
+  pageRange?: {
+    endPage: number;
+    startPage: number;
+  };
+  /**
+   * Video frame to use as the poster, in milliseconds on the original.
+   */
+  posterFrame?: {
+    timestampMs: number;
+  };
+  /**
+   * Target size for visual media.
+   */
+  resize?: {
+    fit?: 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
+    height?: number;
+    width?: number;
+    withoutEnlargement?: boolean;
+  };
+  /**
+   * Clockwise rotation in degrees.
+   */
+  rotate?: {
+    angle: number;
+  };
+  [k: string]: unknown;
+} | null;
+/**
  * Supported timezones in IANA format.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -70,19 +147,13 @@ export type LexicalNodes_A61051A9 =
   | SerializedLineBreakNode
   | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
-  | {
-      type: 'upload';
-      /**
-       * @deprecated
-       * Lexical's internal serialization version for this node type.
-       */
-      version?: number;
-      [k: string]: unknown;
-    }
+  | SerializedUploadNode<'media'>
   | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'posts'
       | 'simple'
+      | 'restricted-notes'
+      | 'linked-items'
       | 'payload-kv'
       | 'users'
       | 'payload-jobs'
@@ -116,6 +187,9 @@ export interface Config {
   collections: {
     posts: Post;
     simple: Simple;
+    media: Media;
+    'restricted-notes': RestrictedNote;
+    'linked-items': LinkedItem;
     'payload-kv': PayloadKv;
     users: User;
     'payload-jobs': PayloadJob;
@@ -128,6 +202,9 @@ export interface Config {
   collectionsSelect: {
     posts: PostsSelect<false> | PostsSelect<true>;
     simple: SimpleSelect<false> | SimpleSelect<true>;
+    media: MediaSelect<false> | MediaSelect<true>;
+    'restricted-notes': RestrictedNotesSelect<false> | RestrictedNotesSelect<true>;
+    'linked-items': LinkedItemsSelect<false> | LinkedItemsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -152,10 +229,12 @@ export interface Config {
     collections: CollectionsWidget;
     'collection-query': CollectionQueryWidget;
     activity: ActivityWidget;
+    'upload-dropzone': UploadDropzoneWidget;
   };
   user: User;
   jobs: {
     tasks: {
+      CreateMediaWithContext: TaskCreateMediaWithContext;
       UpdatePost: MyUpdatePostType;
       UpdatePostStep2: TaskUpdatePostStep2;
       CreateSimple: TaskCreateSimple;
@@ -163,6 +242,7 @@ export interface Config {
       CreateSimpleRetries0: TaskCreateSimpleRetries0;
       CreateSimpleWithDuplicateMessage: TaskCreateSimpleWithDuplicateMessage;
       ExternalTask: TaskExternalTask;
+      ReadLinkedItemAsUser: TaskReadLinkedItemAsUser;
       ThrowError: TaskThrowError;
       DoNothingTask: TaskDoNothingTask;
       SelfCancel: TaskSelfCancel;
@@ -172,6 +252,7 @@ export interface Config {
       };
     };
     workflows: {
+      createMediaWithContextJSON: WorkflowCreateMediaWithContextJSON;
       selfCancel: WorkflowSelfCancel;
       updatePost: MyUpdatePostWorkflowType;
       updatePostJSONWorkflow: WorkflowUpdatePostJSONWorkflow;
@@ -302,6 +383,88 @@ export interface Simple {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface Media {
+  id: string;
+  owner: string;
+  observedContextOwner?: string | null;
+  observedCallerTag?: string | null;
+  observedExistingQuery?: string | null;
+  observedQueryDepth?: number | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "restricted-notes".
+ */
+export interface RestrictedNote {
+  id: string;
+  ownerEmail: string;
+  secretText: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "linked-items".
+ */
+export interface LinkedItem {
+  id: string;
+  title: string;
+  note?: (string | null) | RestrictedNote;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -380,6 +543,7 @@ export interface PayloadJob {
         completedAt: string;
         taskSlug:
           | 'inline'
+          | 'CreateMediaWithContext'
           | 'UpdatePost'
           | 'UpdatePostStep2'
           | 'CreateSimple'
@@ -387,6 +551,7 @@ export interface PayloadJob {
           | 'CreateSimpleRetries0'
           | 'CreateSimpleWithDuplicateMessage'
           | 'ExternalTask'
+          | 'ReadLinkedItemAsUser'
           | 'ThrowError'
           | 'DoNothingTask'
           | 'SelfCancel';
@@ -423,6 +588,7 @@ export interface PayloadJob {
           taskSlug?:
             | (
                 | 'inline'
+                | 'CreateMediaWithContext'
                 | 'UpdatePost'
                 | 'UpdatePostStep2'
                 | 'CreateSimple'
@@ -430,6 +596,7 @@ export interface PayloadJob {
                 | 'CreateSimpleRetries0'
                 | 'CreateSimpleWithDuplicateMessage'
                 | 'ExternalTask'
+                | 'ReadLinkedItemAsUser'
                 | 'ThrowError'
                 | 'DoNothingTask'
                 | 'SelfCancel'
@@ -442,6 +609,7 @@ export interface PayloadJob {
     | null;
   workflowSlug?:
     | (
+        | 'createMediaWithContextJSON'
         | 'selfCancel'
         | 'updatePost'
         | 'updatePostJSONWorkflow'
@@ -474,6 +642,7 @@ export interface PayloadJob {
   taskSlug?:
     | (
         | 'inline'
+        | 'CreateMediaWithContext'
         | 'UpdatePost'
         | 'UpdatePostStep2'
         | 'CreateSimple'
@@ -481,6 +650,7 @@ export interface PayloadJob {
         | 'CreateSimpleRetries0'
         | 'CreateSimpleWithDuplicateMessage'
         | 'ExternalTask'
+        | 'ReadLinkedItemAsUser'
         | 'ThrowError'
         | 'DoNothingTask'
         | 'SelfCancel'
@@ -511,6 +681,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'simple';
         value: string | Simple;
+      } | null)
+    | ({
+        relationTo: 'media';
+        value: string | Media;
+      } | null)
+    | ({
+        relationTo: 'restricted-notes';
+        value: string | RestrictedNote;
+      } | null)
+    | ({
+        relationTo: 'linked-items';
+        value: string | LinkedItem;
       } | null)
     | ({
         relationTo: 'users';
@@ -600,6 +782,69 @@ export interface PostsSelect<T extends boolean = true> {
  */
 export interface SimpleSelect<T extends boolean = true> {
   title?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media_select".
+ */
+export interface MediaSelect<T extends boolean = true> {
+  owner?: T;
+  observedContextOwner?: T;
+  observedCallerTag?: T;
+  observedExistingQuery?: T;
+  observedQueryDepth?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "restricted-notes_select".
+ */
+export interface RestrictedNotesSelect<T extends boolean = true> {
+  ownerEmail?: T;
+  secretText?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "linked-items_select".
+ */
+export interface LinkedItemsSelect<T extends boolean = true> {
+  title?: T;
+  note?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -787,7 +1032,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'posts' | 'simple' | 'users' | 'payload-jobs';
+    relatedCollection: 'posts' | 'simple' | 'media' | 'restricted-notes' | 'linked-items' | 'users' | 'payload-jobs';
     where?:
       | {
           [k: string]: unknown;
@@ -809,9 +1054,36 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('posts' | 'simple' | 'users' | 'payload-jobs')[] | null;
+    excludedCollections?:
+      ('posts' | 'simple' | 'media' | 'restricted-notes' | 'linked-items' | 'users' | 'payload-jobs')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "upload-dropzone_widget".
+ */
+export interface UploadDropzoneWidget {
+  data?: {
+    excludedCollections?: 'media'[] | null;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskCreateMediaWithContext".
+ */
+export interface TaskCreateMediaWithContext {
+  input: {
+    content: string;
+    depth: number;
+    filename: string;
+    owner: string;
+  };
+  output: {
+    filename: string;
+    mediaID: string;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -903,6 +1175,21 @@ export interface TaskExternalTask {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskReadLinkedItemAsUser".
+ */
+export interface TaskReadLinkedItemAsUser {
+  input: {
+    itemTitle: string;
+    tag: string;
+    userEmail: string;
+  };
+  output: {
+    contextTag: string;
+    populatedSecret: string;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "TaskThrowError".
  */
 export interface TaskThrowError {
@@ -928,6 +1215,18 @@ export interface TaskSelfCancel {
     shouldCancel?: boolean | null;
   };
   output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "WorkflowCreateMediaWithContextJSON".
+ */
+export interface WorkflowCreateMediaWithContextJSON {
+  input: {
+    content: string;
+    depth: number;
+    filename: string;
+    owner: string;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
