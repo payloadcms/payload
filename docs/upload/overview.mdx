@@ -139,6 +139,8 @@ When a collection uses localized files, drafts, and segmented uploads together, 
 
 #### Enabling localization on an existing collection
 
+Finish or cancel all segmented upload sessions for the collection before enabling file localization. Sessions started with shared files have no destination locale and cannot resume after the switch.
+
 Choose the locale that owns the existing files before changing the schema. Back up the database and retain the stored files. Migrate the current documents **and** their version rows, including drafts. Transfer all generated upload fields and any file-specific adapter fields together. Preserve each filename, object key, original, variant, and transform value. Keep the document's shared storage prefix in place.
 
 For MongoDB, wrap each existing scalar file field or group once in an object keyed by the chosen locale. For SQL, generate a migration for your collection, create the locale tables and columns, and copy the existing file columns into the chosen locale's row for each document and version **before** dropping the old columns. Preserve existing locale rows for other localized fields. Projects that acquire per-locale publication status must also migrate their status values. [Localized publication status](../configuration/localization#status-localization)

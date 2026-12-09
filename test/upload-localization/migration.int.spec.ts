@@ -1,9 +1,10 @@
 import type { SQLiteAdapter } from '@payloadcms/db-sqlite'
-import type { JsonObject } from 'payload'
+import type { ClientUploadSession, JsonObject } from 'payload'
 
 import { sql } from '@payloadcms/db-sqlite/drizzle'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { uploadSessionsCollectionSlug } from 'payload/internal'
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
@@ -20,6 +21,36 @@ function isSQLiteAdapter(adapter: unknown): adapter is SQLiteAdapter {
 
 test.suite('Migrating shared files to one locale', { config: './config.ts' }, () => {
   isolateTestStorage()
+
+  test('requires a new segmented session after enabling file localization', async ({
+    payload,
+    restClient,
+  }) => {
+    const collectionSlug = 'localized-cloud-variants'
+    const upload = payload.collections[collectionSlug].config.upload
+    const localized = upload.localized
+    const sessions = `/${uploadSessionsCollectionSlug}` as const
+    try {
+      upload.localized = false
+      const created = await restClient.POST(sessions, {
+        body: JSON.stringify({
+          collectionSlug,
+          file: { filename: 'migration.png', mimeType: 'image/png', size: 4 },
+          operation: 'create',
+        }),
+      })
+      expect(created.status).toBe(201)
+      const session: ClientUploadSession = await created.json()
+      const resume = `${sessions}/${session.id}/instructions?locale=fr` as const
+      expect((await restClient.POST(resume)).status).toBe(200)
+      upload.localized = true
+      const response = await restClient.POST(resume)
+      expect(response.status).toBe(400)
+      expect((await response.json()).errors[0].message).toBe('Invalid upload reference.')
+    } finally {
+      upload.localized = localized
+    }
+  })
 
   test.options(
     'upgrades scalar SQLite document and version tables and rolls back to a chosen locale',
