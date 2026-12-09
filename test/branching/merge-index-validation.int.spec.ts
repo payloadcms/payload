@@ -4,7 +4,7 @@ import type { Payload, TextField, TypedLocale } from 'payload'
 import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
-import { branchesSlug, slugDraftsSlug, uniqueSlug } from './shared.js'
+import { branchesSlug, pagesSlug, slugDraftsSlug, uniqueSlug } from './shared.js'
 import { createTrustedPayload } from './trustedPayload.js'
 
 const branch = 'Indexed translations'
@@ -77,6 +77,65 @@ test.suite(
         ['fr', 'data.customSlug'],
         ['fr', 'data.localizedSlug'],
         ['fr', 'data.site'],
+      ])
+    })
+
+    test('should validate a published translation when a partial draft candidate omits status', async ({
+      payload,
+    }) => {
+      const trusted = createTrustedPayload(payload)
+      const collection = pagesSlug
+      const main = await trusted.create({
+        collection,
+        data: { _branch: 'main', title: 'Main', _status: 'published' },
+      })
+      await trusted.update({
+        id: main.id,
+        collection,
+        locale: frenchLocale,
+        data: { title: 'Taken', _status: 'published' },
+      })
+      await trusted.create({ collection: branchesSlug, data: { name: branch } })
+      const page = await trusted.create({
+        branch,
+        collection,
+        data: { _branch: branch, title: 'English', _status: 'published' },
+      })
+      await trusted.update({
+        id: page.id,
+        branch,
+        collection,
+        locale: frenchLocale,
+        data: { title: 'French', _status: 'published' },
+      })
+      await trusted.update({
+        id: page.id,
+        branch,
+        collection,
+        draft: true,
+        data: { title: 'New English draft', _status: 'draft' },
+      })
+
+      const validate = payload.config.branching.validate
+      vi.spyOn(payload.config.branching, 'validate').mockImplementation(async (args) => {
+        const translation = args.candidates.find(
+          ({ draft, locale }) => draft && locale === frenchLocale,
+        )!
+        expect(translation.data?._status).toBe('published')
+        for (const status of ['draft', null]) {
+          const explicit = await validate({
+            ...args,
+            candidates: [{ ...translation, data: { title: 'Taken', _status: status } }],
+          })
+          expect(explicit.valid).toBe(true)
+        }
+        return validate({ ...args, candidates: [{ ...translation, data: { title: 'Taken' } }] })
+      })
+
+      const { validationErrors } = await trusted.branches.merge({ branch, dryRun: true })
+
+      expect(validationErrors.map(({ locale, path }) => [locale, path])).toEqual([
+        ['fr', 'data.title'],
       ])
     })
 

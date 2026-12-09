@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { slugDraftsSlug, uniqueSlug } from '../shared.js'
+import { pagesSlug, slugDraftsSlug, uniqueSlug } from '../shared.js'
 
 export const IndexedTranslations: CollectionConfig = {
   slug: uniqueSlug,
@@ -26,4 +26,10 @@ export const DraftIndexedTranslations: CollectionConfig = {
   ],
   indexes: [{ fields: ['slug', 'code'], requireExists: ['slug'], unique: true }],
   versions: { drafts: { validate: true } },
+}
+
+export const DraftPages: CollectionConfig = {
+  slug: pagesSlug,
+  fields: [{ name: 'title', type: 'text', localized: true, unique: true }],
+  versions: { drafts: { validate: false } },
 }
