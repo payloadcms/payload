@@ -1,4 +1,10 @@
-import type { GroupField, Payload, RelationshipField } from 'payload'
+import type {
+  GroupField,
+  Payload,
+  RelationshipField,
+  RelationshipFieldSingleValidation,
+  RichTextField,
+} from 'payload'
 
 import { createPayloadRequest } from 'payload'
 import { expect, vi } from 'vitest'
@@ -8,6 +14,7 @@ import { nativeDraftValidationSlug, nativeValidationSlug } from './native-valida
 import {
   branchChangesSlug,
   branchesSlug,
+  translatedBlockGlobalSlug,
   translatedBlockOwnersSlug,
   translatedLinkBlockSlug,
 } from './shared.js'
@@ -214,7 +221,16 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
 
       await expect(trusted.branches.merge({ branch })).rejects.toMatchObject({
         name: 'ValidationError',
-        data: { errors: expect.arrayContaining([expect.objectContaining({ path: fieldPath })]) },
+        data: {
+          errors: expect.arrayContaining([
+            expect.objectContaining({
+              path: fieldPath,
+              ...(fieldPath === 'translatedContent.target'
+                ? { label: 'Translated Content > Target' }
+                : {}),
+            }),
+          ]),
+        },
       })
       expect(
         await trusted.findByID({
@@ -226,6 +242,57 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
       ).toBeNull()
     })
   }
+
+  test('should yield the first stored editor block before reading the next node', async ({
+    payload,
+  }) => {
+    const field = payload.collections[nativeValidationSlug]!.config.fields.find(
+      (field): field is RichTextField =>
+        field.type === 'richText' && field.name === 'translatedContent',
+    )!
+    const editor = field.editor
+    if (!editor || typeof editor === 'function' || !editor.getStoredSubFields) {
+      throw new Error('Missing stored node reader')
+    }
+    const req = await createPayloadRequest({ payload })
+    const children = [
+      { type: 'block', fields: { id: 'first', blockType: 'filtered-link' } },
+      {
+        type: 'paragraph',
+        get children() {
+          throw new Error('Read past the first block')
+        },
+      },
+    ]
+    const nodes = editor.getStoredSubFields({ req, value: { root: { children } } })
+
+    expect(nodes[Symbol.iterator]().next().value).toMatchObject({ id: 'first' })
+  })
+
+  test('should prepare both merge locales when a global has a translation in a referenced block', async ({
+    payload,
+  }) => {
+    const trusted = createTrustedPayload(payload)
+    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    await trusted.updateGlobal({
+      branch,
+      slug: translatedBlockGlobalSlug,
+      data: { layout: [{ blockType: translatedLinkBlockSlug }] },
+    })
+
+    const locales: (string | undefined)[] = []
+    vi.spyOn(payload.config.branching, 'validate').mockImplementation(({ candidates }) => {
+      for (const candidate of candidates) {
+        if (candidate.globalSlug === translatedBlockGlobalSlug) {
+          locales.push(candidate.locale)
+        }
+      }
+      return { errors: [], valid: true }
+    })
+    await trusted.branches.merge({ branch, dryRun: true })
+
+    expect(locales).toEqual(['en', 'fr'])
+  })
 
   test('should validate a translation when the only localized field is inside a referenced block', async ({
     payload,
@@ -291,6 +358,49 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
       locale: 'fr',
     })
     expect(main.legacyRelated).toBe(target.id)
+  })
+
+  test('should isolate nested data changed by a stored translation validator', async ({
+    payload,
+  }) => {
+    const trusted = createTrustedPayload(payload)
+    const collection = nativeValidationSlug
+    const target = await trusted.create({ collection, data: validData })
+    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    const created = await trusted.create({ branch, collection, data: validData })
+    await trusted.update({
+      branch,
+      collection,
+      id: created.id,
+      locale: 'fr',
+      data: { legacyRelated: target.id, items: [{ label: 'Original' }] },
+    })
+    const related = payload.collections[collection]!.config.fields.find(
+      (field): field is RelationshipField =>
+        field.type === 'relationship' && field.name === 'legacyRelated',
+    )!
+    const operations: string[] = []
+    const changeValidationData: RelationshipFieldSingleValidation = (
+      _value,
+      { data, operation, req },
+    ) => {
+      if (req.locale === 'fr') {
+        operations.push(operation!)
+        const { items } = data as typeof validData
+        items[0]!.label = 'Changed in validation'
+      }
+      return true
+    }
+    vi.spyOn(related, 'validate').mockImplementation(changeValidationData)
+    expect((await trusted.branches.merge({ branch })).merged).toHaveLength(1)
+    expect(new Set(operations)).toEqual(new Set(['create', 'validate']))
+    const main = await trusted.findByID({
+      collection,
+      id: created.id,
+      locale: 'fr',
+      fallbackLocale: false,
+    })
+    expect(main.items[0].label).toBe('Original')
   })
 
   test('should preview and merge a filtered relationship to a selected create', async ({

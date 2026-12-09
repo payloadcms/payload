@@ -4,7 +4,7 @@ import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { TranslatedBlockOwners } from './collections/TranslatedBlockOwners.js'
-import { translatedLinkBlockSlug } from './shared.js'
+import { translatedBlockGlobalSlug, translatedLinkBlockSlug } from './shared.js'
 
 export const nativeLifecycleEvents: {
   locale: unknown
@@ -216,7 +216,13 @@ export default buildConfigWithDefaults({
       },
       { slug: nativeDraftValidationSlug, fields: [...fields], versions: { drafts: true } },
     ],
-    globals: [{ slug: nativeValidationGlobalSlug, fields: [...fields] }],
+    globals: [
+      { slug: nativeValidationGlobalSlug, fields: [...fields] },
+      {
+        slug: translatedBlockGlobalSlug,
+        fields: [{ name: 'layout', type: 'blocks', blocks: [translatedLinkBlockSlug] }],
+      },
+    ],
     jobs: { tasks: [{ slug: 'nativeValidationProbe', handler: () => ({ output: {} }) }] },
     localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
   },
