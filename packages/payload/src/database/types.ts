@@ -321,6 +321,8 @@ export type QueryDraftsArgs = {
   req?: Partial<PayloadRequest>
   select?: SelectType
   sort?: Sort
+  /** Records the version behind each returned document for operations that recheck it before writing. */
+  versionIDsByDocument?: WeakMap<object, number | string>
   where?: Where
 }
 

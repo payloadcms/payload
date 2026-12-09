@@ -1,6 +1,7 @@
 import type { DeepPartial } from 'ts-essentials'
 
 import fs from 'node:fs/promises'
+import { isDeepStrictEqual } from 'node:util'
 
 import type { AccessResult } from '../../config/types.js'
 import type { PayloadRequest, PopulateType, SelectType, Sort, Where } from '../../types/index.js'
@@ -294,9 +295,13 @@ export const updateOperation = async <
     })
 
     let docs
+    let versionIDsByDocument: undefined | WeakMap<object, number | string>
 
     if (hasDraftsEnabled(collectionConfig) && (shouldSaveDraft || isTrashAttempt)) {
       const versionsWhere = appendVersionToQueryKey(fullWhere)
+      if (collectionConfig.upload?.localized) {
+        versionIDsByDocument = new WeakMap()
+      }
 
       const query = await payload.db.queryDrafts<DataFromCollectionSlug<TSlug>>({
         collection: collectionConfig.slug,
@@ -305,6 +310,7 @@ export const updateOperation = async <
         pagination: false,
         req,
         sort: getQueryDraftsSort({ collectionConfig, sort }),
+        versionIDsByDocument,
         where: versionsWhere,
       })
 
@@ -371,6 +377,7 @@ export const updateOperation = async <
         }
         if (collectionConfig.upload?.localized) {
           const where = combineQueries(fullWhere, { id: { equals: id } })
+          const versionID = versionIDsByDocument?.get(incomingDoc)
           const query = {
             collection: collectionConfig.slug,
             locale: locale!,
@@ -384,12 +391,20 @@ export const updateOperation = async <
                     ...query,
                     limit: 1,
                     pagination: false,
-                    where: appendVersionToQueryKey(where),
+                    sort: getQueryDraftsSort({ collectionConfig, sort }),
+                    where: combineQueries(
+                      appendVersionToQueryKey(where),
+                      versionID === undefined || { id: { equals: versionID } },
+                    ),
                   })
                 ).docs[0]
               : await payload.db.findOne<DataFromCollectionSlug<TSlug>>(query)
           if (!latest) {
             throw new NotFound(req.t)
+          }
+          // Autosave updates the selected version in place and can keep its ID.
+          if (versionIDsByDocument && !isDeepStrictEqual(incomingDoc, latest)) {
+            throw new APIError(req.t('general:documentOutOfDate'), 409)
           }
           await assertNoCompetingUploadSession({
             id: latest.id,

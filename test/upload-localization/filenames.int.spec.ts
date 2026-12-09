@@ -1,10 +1,12 @@
 /* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test"] }] -- Tests use the shared fixture wrapper. */
+import type { QueryDraftsArgs } from 'payload'
+
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createPayloadRequest } from 'payload'
 import { createClientUploadReceipt } from 'payload/internal'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import {
@@ -21,6 +23,102 @@ function textFile({ content, name }: { content: string; name: string }) {
 
 test.suite('Localized filename allocation', { config: './config.ts' }, () => {
   isolateTestStorage()
+
+  test.options(
+    'updates the draft selected by the bulk sort when latest versions share a timestamp',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const collection = 'localized-drafts'
+      const doc = await payload.create({
+        collection,
+        data: { caption: 'initial' },
+        draft: true,
+        file: textFile({ content: 'draft', name: 'draft.txt' }),
+      })
+      const where = { parent: { equals: doc.id } }
+      const {
+        docs: [initial],
+      } = await payload.db.findVersions({ collection, where })
+      const timestamp = new Date(
+        Math.max(Date.now(), Date.parse(initial!.updatedAt) + 1),
+      ).toISOString()
+      for (const caption of ['z-last', 'a-first']) {
+        await payload.db.createVersion({
+          autosave: false,
+          collectionSlug: collection,
+          createdAt: timestamp,
+          parent: doc.id,
+          updatedAt: timestamp,
+          versionData: { ...initial!.version, caption },
+        })
+      }
+      const { docs, errors } = await payload.update({
+        collection,
+        data: { _status: 'draft' },
+        draft: true,
+        limit: 1,
+        sort: '-caption',
+        where: { id: { equals: doc.id } },
+      })
+      expect(errors).toEqual([])
+      expect(docs.map(({ caption }) => caption)).toEqual(['z-last'])
+      const latest = await payload.findByID({ collection, id: doc.id, draft: true })
+      expect(latest.caption).toBe('z-last')
+    },
+  )
+
+  for (const autosave of [false, true]) {
+    test(`preserves a newer ${autosave ? 'autosave' : 'draft'} when a bulk update has already selected the previous revision`, async ({
+      payload,
+    }) => {
+      const collection = 'localized-drafts'
+      const doc = await payload.create({
+        collection,
+        data: { caption: 'initial' },
+        draft: true,
+        file: textFile({ content: 'draft', name: 'selected.txt' }),
+      })
+      if (autosave) {
+        await payload.update({
+          collection,
+          id: doc.id,
+          data: { caption: 'first autosave' },
+          draft: true,
+          autosave,
+        })
+      }
+      const queryDrafts = payload.db.queryDrafts.bind(payload.db)
+      const spy = vi
+        .spyOn(payload.db, 'queryDrafts')
+        .mockImplementationOnce(async <T>(args: QueryDraftsArgs) => {
+          const selected = await queryDrafts<T>(args)
+          await payload.update({
+            collection,
+            id: doc.id,
+            autosave,
+            data: { caption: 'new revision' },
+            draft: true,
+            req: args.req,
+          })
+          return selected
+        })
+      try {
+        const result = await payload.update({
+          collection,
+          data: { caption: 'stale bulk edit' },
+          draft: true,
+          where: { id: { equals: doc.id } },
+        })
+        expect(result.docs).toEqual([])
+        expect(result.errors.map(({ id }) => id)).toEqual([doc.id])
+        expect((await payload.findByID({ collection, id: doc.id, draft: true })).caption).toBe(
+          'new revision',
+        )
+      } finally {
+        spy.mockRestore()
+      }
+    })
+  }
 
   for (const end of ['commitTransaction', 'rollbackTransaction'] as const) {
     test.options(
