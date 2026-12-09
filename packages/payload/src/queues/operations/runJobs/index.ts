@@ -357,7 +357,22 @@ export const runJobs = async (args: RunJobsArgs): Promise<RunJobsResult> => {
     if (!job.workflowSlug && !job.taskSlug) {
       throw new Error('Job must have either a workflowSlug or a taskSlug')
     }
-    const jobReq = isolateObjectProperty(req, 'transactionID')
+    const jobReq = isolateObjectProperty(req, [
+      'context',
+      'fallbackLocale',
+      'file',
+      'files',
+      'locale',
+      'payloadUploadSizes',
+      'query',
+      'transactionID',
+      'user',
+    ])
+    jobReq.context = req.context ? { ...req.context } : {}
+    jobReq.file = undefined
+    jobReq.files = undefined
+    jobReq.payloadUploadSizes = undefined
+    jobReq.query = req.query ? { ...req.query } : {}
 
     let workflowConfig: undefined | WorkflowConfig = undefined
 
