@@ -64,7 +64,7 @@
   }
 
   .hierarchy-deletion-warning__icon svg {
-    inline-size: var(--spacer-4);
-    block-size: var(--spacer-4);
+    inline-size: var(--spacer-3);
+    block-size: var(--spacer-3);
   }
 }
