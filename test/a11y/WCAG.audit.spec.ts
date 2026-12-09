@@ -12742,10 +12742,10 @@ test.describe('WCAG 2.2 Level AA', () => {
         const close = notification.getByRole('button', { name: 'Close toast', exact: true })
 
         await expect(notification).toBeVisible()
-        await expect(page.getByRole('region', { name: 'Notifications alt+T' })).toHaveAttribute(
-          'aria-live',
-          'polite',
-        )
+        await expectToastLiveRegion({
+          page,
+          region: page.getByRole('region', { name: 'Notifications alt+T' }),
+        })
         await expect(close).toHaveAttribute('aria-live', 'off')
         await close.focus()
         await expect(close).toBeFocused()
@@ -12797,73 +12797,100 @@ test.describe('WCAG 2.2 Level AA', () => {
       }
     })
 
-    test(
-      'should expose preview loading as a live status without moving focus',
-      { tag: ['@document-editing'] },
-      async () => {
-        // PYLD-3724
-        let releasePreview: () => void = () => {}
-        const pendingPreview = new Promise<void>((resolve) => {
-          releasePreview = resolve
-        })
-
-        const preferenceURL = formatAdminURL({
-          apiRoute: '/api',
-          path: '/payload-preferences/collection-posts',
-          serverURL,
-        })
-        const previousPreference = await (await page.request.get(preferenceURL)).json()
-
-        try {
-          const resetPreference = await page.request.post(preferenceURL, {
-            data: { value: { ...previousPreference.value, editViewType: 'default' } },
+    for (const hasNativeAnnouncements of [true, false]) {
+      test(
+        `should expose preview loading without moving focus (${hasNativeAnnouncements ? 'native' : 'fallback'})`,
+        { tag: ['@document-editing'] },
+        async ({ browser }) => {
+          const context = await browser.newContext({
+            storageState: await page.context().storageState(),
           })
-
-          expect(resetPreference.ok()).toBe(true)
-          await gotoFirstPost({ page, postsURL, serverURL })
-          const trigger = page.locator('#live-preview-toggler')
-
-          await expect(page.locator('.live-preview-window iframe')).toHaveCount(0)
-          await page.route('**/preview/**', async (route) => {
-            await pendingPreview
-            await route.fulfill({
-              body: '<html><body>Preview ready</body></html>',
-              contentType: 'text/html',
+          const previewPage = await context.newPage()
+          if (hasNativeAnnouncements) {
+            await captureToastNotifications({ page: previewPage })
+          } else {
+            await context.addInitScript(() => {
+              Object.defineProperty(document, 'ariaNotify', {
+                configurable: true,
+                value: undefined,
+              })
             })
-          })
-          await trigger.focus()
-          const savedPreference = page.waitForResponse(
-            (response) =>
-              response.url() === preferenceURL && response.request().method() === 'POST',
-          )
-
-          await trigger.press('Enter')
-          expect((await savedPreference).ok()).toBe(true)
-          const loading = page.locator('.live-preview-window .iframe-loader__loading')
-          await expect(loading).toBeVisible()
-          await expect(loading).toContainText(/loading/i)
-          await expect(trigger).toBeFocused()
-          await expect(
-            page
-              .locator('.live-preview-window')
-              .locator(
-                '[role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]',
-              )
-              .filter({ hasText: /loading/i })
-              .first(),
-          ).toBeVisible()
-          await expect(trigger).toBeFocused()
-        } finally {
-          releasePreview()
-          await page.unrouteAll({ behavior: 'wait' })
-          const restoredPreference = await page.request.post(preferenceURL, {
-            data: { value: previousPreference.value ?? {} },
+          }
+          // PYLD-3724
+          let releasePreview: () => void = () => {}
+          const pendingPreview = new Promise<void>((resolve) => {
+            releasePreview = resolve
           })
 
-          expect(restoredPreference.ok()).toBe(true)
-        }
-      },
-    )
+          const preferenceURL = formatAdminURL({
+            apiRoute: '/api',
+            path: '/payload-preferences/collection-posts',
+            serverURL,
+          })
+          const previousPreference = await (await previewPage.request.get(preferenceURL)).json()
+
+          try {
+            const resetPreference = await previewPage.request.post(preferenceURL, {
+              data: { value: { ...previousPreference.value, editViewType: 'default' } },
+            })
+
+            expect(resetPreference.ok()).toBe(true)
+            await gotoFirstPost({ page: previewPage, postsURL, serverURL })
+            const trigger = previewPage.locator('#live-preview-toggler')
+
+            await expect(previewPage.locator('.live-preview-window iframe')).toHaveCount(0)
+            await previewPage.route('**/preview/**', async (route) => {
+              await pendingPreview
+              await route.fulfill({
+                body: '<html><body>Preview ready</body></html>',
+                contentType: 'text/html',
+              })
+            })
+            await trigger.focus()
+            const savedPreference = previewPage.waitForResponse(
+              (response) =>
+                response.url() === preferenceURL && response.request().method() === 'POST',
+            )
+
+            await trigger.press('Enter')
+            expect((await savedPreference).ok()).toBe(true)
+            const loading = previewPage.locator('.live-preview-window .iframe-loader__loading')
+            await expect(loading).toBeVisible()
+            await expect(loading).toContainText(/loading/i)
+            await expect(trigger).toBeFocused()
+            const status = previewPage.locator('.live-preview-loading-status')
+            if (hasNativeAnnouncements) {
+              await expect
+                .poll(() =>
+                  previewPage.evaluate(
+                    () =>
+                      (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements,
+                  ),
+                )
+                .toContain('Live Preview: Loading')
+              await expect(status).toBeEmpty()
+            } else {
+              await expect(status).toHaveAttribute('role', 'status')
+              await expect(status).toHaveAttribute('aria-live', 'polite')
+              await expect(status).toHaveText('Live Preview: Loading')
+            }
+            releasePreview()
+            await expect(loading).toBeHidden()
+            await expect(status).toBeEmpty()
+            await expect(trigger).toBeFocused()
+          } finally {
+            releasePreview()
+            await previewPage.unrouteAll({ behavior: 'wait' })
+            const restoredPreference = await previewPage.request.post(preferenceURL, {
+              data: { value: previousPreference.value ?? {} },
+            })
+
+            expect(restoredPreference.ok()).toBe(true)
+            await context.close()
+          }
+        },
+      )
+    }
 
     test(
       'should expose successful Copy to locale as a live status',
