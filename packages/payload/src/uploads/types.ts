@@ -187,6 +187,15 @@ type Admin = {
      * when nothing matches.
      */
     filePreview?: PayloadComponent | UploadFilePreviewMap
+    /**
+     * Custom actions to render in the file toolbar of the upload panel, after the built-in actions.
+     *
+     * The toolbar shows only for a saved file. It does not show in bulk upload, or when
+     * `admin.components.edit.Upload` replaces the upload panel. Components render on the server
+     * once per document load, so read current document data in a client component with
+     * `useDocumentInfo()`. Use small icon buttons with an accessible name and a tooltip.
+     */
+    toolbarActions?: PayloadComponent[]
   }
 }
 

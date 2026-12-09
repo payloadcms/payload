@@ -87,7 +87,6 @@ export type {
   SaveDraftButtonServerPropsOnly,
 } from './elements/SaveDraftButton.js'
 export type { CustomStatus } from './elements/Status.js'
-
 export type { Column } from './elements/Table.js'
 
 export type {
@@ -97,6 +96,12 @@ export type {
 } from './elements/UnpublishButton.js'
 
 export type { CustomUpload } from './elements/Upload.js'
+
+export type {
+  UploadToolbarActionsClientProps,
+  UploadToolbarActionsServerProps,
+  UploadToolbarActionsServerPropsOnly,
+} from './elements/UploadToolbarActions.js'
 
 export type {
   WithServerSidePropsComponent,
@@ -533,6 +538,7 @@ export type DocumentSlots = {
   Upload?: React.ReactNode
   UploadControls?: React.ReactNode
   UploadFilePreview?: React.ReactNode
+  UploadToolbarActions?: React.ReactNode
 }
 
 export type {

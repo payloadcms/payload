@@ -18,6 +18,8 @@ import './index.css'
 const baseClass = 'file-toolbar'
 
 type Props = {
+  /** Custom actions rendered after the built-in actions. */
+  readonly actions?: React.ReactNode
   readonly filename: string
   readonly fileSrc?: null | string
   readonly fileUrl?: null | string
@@ -28,6 +30,7 @@ type Props = {
 }
 
 export const FileToolbar: React.FC<Props> = ({
+  actions,
   filename,
   fileSrc,
   fileUrl,
@@ -113,6 +116,7 @@ export const FileToolbar: React.FC<Props> = ({
             <DownloadIcon size={24} />
           </a>
         )}
+        {actions ? <div className={`${baseClass}__actions`}>{actions}</div> : null}
       </div>
     </div>
   )

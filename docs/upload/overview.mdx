@@ -544,6 +544,62 @@ export const MediaPreview: React.FC<UploadFilePreviewClientProps> = ({
 
 Component paths use the same syntax as other [Custom Components](../custom-components/overview#component-paths) — a string with `#ExportName`, or an object with `path` and `exportName`.
 
+## File Toolbar Actions
+
+The toolbar above a saved file has built-in actions, such as copy link, edit image, and download. To add your own actions after them, use the `upload.admin.components.toolbarActions` property:
+
+```ts
+import type { CollectionConfig } from 'payload'
+
+export const Media: CollectionConfig = {
+  slug: 'media',
+  upload: {
+    admin: {
+      components: {
+        // highlight-start
+        toolbarActions: ['/components/ShowFilename#ShowFilename'],
+        // highlight-end
+      },
+    },
+  },
+  fields: [],
+}
+```
+
+Each action is a [Custom Component](../custom-components/overview). Read the document in a client component with `useDocumentInfo()`. Its `data` holds the file fields, such as `filename` and `url`, and it updates when the document is saved.
+
+```tsx
+'use client'
+import { Button, InfoIcon, toast, useDocumentInfo } from '@payloadcms/ui'
+import React from 'react'
+
+export const ShowFilename: React.FC = () => {
+  const { data } = useDocumentInfo()
+
+  return (
+    <Button
+      aria-label="Show file name"
+      buttonStyle="ghost"
+      icon={<InfoIcon />}
+      margin={false}
+      onClick={() => toast.info(data?.filename)}
+      round={false}
+      tooltip="Show file name"
+    />
+  )
+}
+```
+
+To match the built-in actions, use an icon button with `buttonStyle="ghost"`, and give it an `aria-label` and a `tooltip`, so that screen readers can name it.
+
+The toolbar, and so your actions, do not show:
+
+- Before the file is saved.
+- In bulk upload.
+- When `admin.components.edit.Upload` replaces the upload panel.
+
+Server components receive `UploadToolbarActionsServerProps`. They render once when the document loads, so use a client component for anything that must change after a save.
+
 ## Upload Progress
 
 When a save includes a file, the Admin shows the transfer in the save's toast: "Uploading photo.png: 42%", then "Processing and saving photo.png…" once every byte is sent. The toast ends with the result of the save.

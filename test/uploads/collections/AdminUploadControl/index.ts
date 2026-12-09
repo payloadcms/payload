@@ -16,6 +16,9 @@ export const AdminUploadControl: CollectionConfig = {
         controls: [
           '/collections/AdminUploadControl/components/UploadControl/index.js#UploadControlRSC',
         ],
+        toolbarActions: [
+          '/collections/AdminUploadControl/components/ToolbarAction/index.js#ToolbarAction',
+        ],
       },
     },
   },

@@ -56,6 +56,10 @@ export function iterateCollections({
       addToImportMap(collection.upload?.admin?.components?.controls)
     }
 
+    if (collection.upload?.admin?.components?.toolbarActions) {
+      addToImportMap(collection.upload.admin.components.toolbarActions)
+    }
+
     const filePreview = collection.upload?.admin?.components?.filePreview
     if (filePreview) {
       if (
