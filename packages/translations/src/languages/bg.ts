@@ -644,6 +644,11 @@ export const bgTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Добавяне на файл',
     addFiles: 'Добави файлове',
+    bulkFileNotSaved: 'Не е запазено',
+    bulkFileProcessing: 'Обработване и запазване…',
+    bulkFileSaved: 'Запазено',
+    bulkFileUploading: 'Качване: {{percent}}%',
+    bulkFileWaiting: 'Изчаква',
     bulkUpload: 'Масово Качване',
     bulkUploadFailed: 'Неуспешно качване на {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

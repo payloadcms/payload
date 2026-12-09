@@ -630,6 +630,11 @@ export const myTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'ဖိုင်ထည့်ပါ',
     addFiles: 'ဖိုင်များ ထည့်ပါ',
+    bulkFileNotSaved: 'မသိမ်းရသေးပါ',
+    bulkFileProcessing: 'စီမံဆောင်ရွက်ပြီး သိမ်းဆည်းနေသည်…',
+    bulkFileSaved: 'သိမ်းဆည်းပြီး',
+    bulkFileUploading: 'အပ်လုဒ်လုပ်နေသည်: {{percent}}%',
+    bulkFileWaiting: 'စောင့်ဆိုင်းနေသည်',
     bulkUpload: 'အစုလိုက် အပ်လုဒ်',
     bulkUploadFailed: '{{label}} {{count}} ခု အပ်လုဒ်လုပ်၍ မရပါ။',
     bulkUploadPartiallySucceeded:

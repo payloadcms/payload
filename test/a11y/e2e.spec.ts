@@ -2,6 +2,7 @@ import type { Locator } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { formatAdminURL } from 'payload/shared'
 import * as qs from 'qs-esm'
@@ -1462,6 +1463,61 @@ test.describe('Admin accessibility', () => {
       await page.keyboard.press('Escape')
       await expect(dialog).toBeHidden()
       await expect(trigger).toBeFocused()
+    })
+
+    test('should keep focus in the bulk upload dialog and show each file while it saves', async ({
+      page,
+    }) => {
+      const filename = `bulk-a11y-${randomUUID()}.png`
+
+      try {
+        await page.goto(
+          formatAdminURL({ adminRoute: '/admin', path: '/collections/media', serverURL }),
+        )
+        await tabToWorkflowControl({
+          control: page.getByRole('button', { name: /bulk upload/i }),
+          page,
+        })
+        await page.keyboard.press('Enter')
+        await page.locator('.dropzone input[type="file"]').setInputFiles({
+          name: filename,
+          buffer: readFileSync(fileURLToPath(new URL('../uploads/image.png', import.meta.url))),
+          mimeType: 'image/png',
+        })
+
+        const dialog = page.locator('.bulk-upload--file-manager')
+        const save = dialog.getByRole('button', { name: 'Save', exact: true })
+        const fileRow = dialog.locator('.file-selections__fileRow').first()
+
+        await expect(save).toBeEnabled()
+
+        // About 6 seconds for the 88 KB image, so the batch runs long enough to inspect.
+        const stopThrottling = await throttleUploads({ bytesPerSecond: 15 * 1024, page })
+
+        try {
+          await tabToWorkflowControl({ control: save, page })
+          await page.keyboard.press('Enter')
+
+          // Save is disabled meanwhile; focus moves to the file's row, which names its state.
+          await expect(save).toBeDisabled()
+          await expect(fileRow).toBeFocused()
+          await expect(fileRow).toHaveAccessibleName(/Uploading: \d+%/)
+          await expectFocusInside({ container: dialog, page })
+          await scanA11y({ name: 'bulk upload dialog while saving', page })
+        } finally {
+          await stopThrottling()
+        }
+
+        await expect(dialog).toBeHidden({ timeout: 30000 })
+      } finally {
+        const result = await page.request.get(`${serverURL}/api/media`, {
+          params: { 'where[filename][like]': filename.replace(/\.png$/, '') },
+        })
+
+        for (const doc of (await result.json()).docs) {
+          await expect(await page.request.delete(`${serverURL}/api/media/${doc.id}`)).toBeOK()
+        }
+      }
     })
   })
 

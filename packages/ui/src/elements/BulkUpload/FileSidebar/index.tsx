@@ -4,8 +4,10 @@ import { isImage } from 'payload/shared'
 import React from 'react'
 
 import { SelectInput } from '../../../fields/Select/Input.js'
+import { CheckIcon } from '../../../icons/Check/index.js'
 import { XIcon } from '../../../icons/X/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
+import { getUploadPercent } from '../../../providers/UploadSessions/browser.js'
 import { ErrorPill } from '../../ErrorPill/index.js'
 import { ShimmerEffect } from '../../ShimmerEffect/index.js'
 import { createThumbnail } from '../../Thumbnail/createThumbnail.js'
@@ -18,10 +20,86 @@ import { useUploadCollectionOptions } from '../useUploadCollectionOptions.js'
 const baseClass = 'file-selections'
 
 export function FileSidebar() {
-  const { activeIndex, changeCollectionSlug, forms, isInitializing, removeFile, setActiveIndex } =
-    useFormsManager()
-  const { initialFiles, initialForms } = useBulkUpload()
+  const {
+    activeIndex,
+    changeCollectionSlug,
+    fileStatuses,
+    forms,
+    isInitializing,
+    isUploading,
+    removeFile,
+    setActiveIndex,
+  } = useFormsManager()
+  const { initialFiles, initialForms, uploadProgress } = useBulkUpload()
   const { i18n, t } = useTranslation()
+
+  /**
+   * The state of a file in the bulk save that is running, as text in its row, so it does not
+   * rely on color and reads as part of the row's name. The batch toast announces each file.
+   */
+  const getFileStatus = (
+    formID: string,
+  ):
+    | { kind: 'failed' | 'saved' | 'uploading' | 'waiting'; label: string; short?: string }
+    | undefined => {
+    if (!isUploading) {
+      return undefined
+    }
+
+    const status = fileStatuses[formID]
+    const current = uploadProgress?.current
+
+    if (status === 'waiting' && current?.formID === formID && current.status === 'uploading') {
+      // No percentage until the first bytes are reported; some upload handlers never report any.
+      if (current.totalBytes > 0 && current.loadedBytes === 0) {
+        return { kind: 'uploading', label: t('general:uploading') }
+      }
+
+      if (current.totalBytes > 0 && current.loadedBytes < current.totalBytes) {
+        const percent = getUploadPercent({ progress: current })
+
+        return {
+          kind: 'uploading',
+          label: t('upload:bulkFileUploading', { percent }),
+          short: `${percent}%`,
+        }
+      }
+
+      return { kind: 'uploading', label: t('upload:bulkFileProcessing') }
+    }
+
+    if (status === 'saved') {
+      return { kind: 'saved', label: t('upload:bulkFileSaved') }
+    }
+
+    if (status === 'failed') {
+      return { kind: 'failed', label: t('upload:bulkFileNotSaved') }
+    }
+
+    return status === 'waiting'
+      ? { kind: 'waiting', label: t('upload:bulkFileWaiting') }
+      : undefined
+  }
+
+  const rowButtonsRef = React.useRef<Array<HTMLButtonElement | null>>([])
+
+  // Save is disabled while the batch runs. If it had focus, focus would fall out of the dialog, so
+  // it moves to the active file's row, which shows how that file is doing.
+  React.useEffect(() => {
+    if (!isUploading) {
+      return
+    }
+
+    const { activeElement } = document
+
+    if (
+      !activeElement ||
+      activeElement === document.body ||
+      (activeElement instanceof HTMLButtonElement && activeElement.disabled)
+    ) {
+      rowButtonsRef.current[activeIndex]?.focus({ preventScroll: true })
+    }
+  }, [activeIndex, isUploading])
 
   const handleRemoveFile = React.useCallback(
     (indexToRemove: number) => {
@@ -62,7 +140,7 @@ export function FileSidebar() {
             }}
             options={collectionOptions}
             path="groupBy"
-            readOnly={isInitializing}
+            readOnly={isInitializing || isUploading}
             required
             value={bulkUploadCollectionSlug}
           />
@@ -84,12 +162,14 @@ export function FileSidebar() {
             : null}
           {forms.map(({ errorCount, formID, formState }, index) => {
             const currentFile = (formState?.file?.value as File) || ({} as File)
+            const fileStatus = getFileStatus(formID)
 
             return (
               <div
                 className={[
                   `${baseClass}__fileRowContainer`,
                   index === activeIndex && `${baseClass}__fileRowContainer--active`,
+                  fileStatus?.kind === 'waiting' && `${baseClass}__fileRowContainer--waiting`,
                   errorCount && errorCount > 0 && `${baseClass}__fileRowContainer--error`,
                 ]
                   .filter(Boolean)
@@ -100,13 +180,39 @@ export function FileSidebar() {
                   className={`${baseClass}__fileRow`}
                   disabled={isInitializing}
                   onClick={() => setActiveIndex(index)}
+                  ref={(element) => {
+                    rowButtonsRef.current[index] = element
+                  }}
                   type="button"
                 >
                   <SidebarThumbnail file={currentFile} formID={formID} />
+                  {/* The compact layout shows only thumbnails; this badge stands in for the status
+                      text, which stays in the row's name for screen readers. */}
+                  {fileStatus && fileStatus.kind !== 'waiting' ? (
+                    <span
+                      aria-hidden="true"
+                      className={`${baseClass}__statusBadge ${baseClass}__statusBadge--${fileStatus.kind}`}
+                    >
+                      {fileStatus.kind === 'saved' ? (
+                        <CheckIcon />
+                      ) : fileStatus.kind === 'failed' ? (
+                        <XIcon />
+                      ) : (
+                        (fileStatus.short ?? '…')
+                      )}
+                    </span>
+                  ) : null}
                   <div className={`${baseClass}__fileDetails`}>
                     <p className={`${baseClass}__fileName`} title={currentFile.name}>
                       {currentFile.name || t('upload:noFile')}
                     </p>
+                    {fileStatus ? (
+                      <p
+                        className={`${baseClass}__fileStatus ${baseClass}__fileStatus--${fileStatus.kind}`}
+                      >
+                        {fileStatus.label}
+                      </p>
+                    ) : null}
                   </div>
                   {currentFile instanceof File ? (
                     <p className={`${baseClass}__fileSize`}>{getFileSize(currentFile)}</p>
@@ -127,6 +233,7 @@ export function FileSidebar() {
                 <button
                   aria-label={`${t('general:remove')}: ${currentFile.name || t('upload:noFile')}`}
                   className={`${baseClass}__remove ${baseClass}__remove--overlay`}
+                  disabled={isUploading}
                   onClick={() => handleRemoveFile(index)}
                   type="button"
                 >
@@ -185,6 +292,8 @@ function SidebarThumbnail({ file, formID }: { file: File; formID: string }) {
 
   return (
     <Thumbnail
+      // The row's button already names the file.
+      alt=""
       className={`${baseClass}__thumbnail`}
       fileSrc={thumbnailURL}
       key={`${formID}-${thumbnailURL || 'placeholder'}`}

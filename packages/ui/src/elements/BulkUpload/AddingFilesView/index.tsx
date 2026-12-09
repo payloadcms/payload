@@ -15,7 +15,6 @@ import { DialogModal } from '../../Dialog/DialogModal/index.js'
 import { DialogTitle } from '../../Dialog/DialogTitle/index.js'
 import { Dropzone } from '../../Dropzone/index.js'
 import { ErrorPill } from '../../ErrorPill/index.js'
-import { LoadingOverlay } from '../../Loading/index.js'
 import { ActionsBar } from '../ActionsBar/index.js'
 import { AddFilesView } from '../AddFilesView/index.js'
 import { discardBulkUploadModalSlug, DiscardWithoutSaving } from '../DiscardWithoutSaving/index.js'
@@ -79,16 +78,18 @@ export function AddingFilesView({ modalSlug }: Props) {
 
   return (
     <>
-      <DialogModal className={baseClass} size="large" slug={modalSlug}>
+      {/* A bulk save locks only this dialog; its progress shows per file and in a toast. */}
+      <DialogModal className={baseClass} closeOnEsc={!isUploading} size="large" slug={modalSlug}>
         <Dropzone
           className={`${baseClass}__dropzone`}
-          disabled={!canAddFiles}
+          disabled={!canAddFiles || isUploading}
           dropzoneStyle="outline"
           isPasteEnabled={false}
           multipleFiles
           onChange={handleAddFiles}
         >
           <DialogHeader
+            closeDisabled={isUploading}
             onClose={() => openModal(discardBulkUploadModalSlug)}
             showClose={true}
             title={
@@ -103,6 +104,7 @@ export function AddingFilesView({ modalSlug }: Props) {
             {canAddFiles ? (
               <Button
                 buttonStyle="secondary"
+                disabled={isUploading}
                 icon={<PlusIcon size={24} />}
                 iconPosition="left"
                 onClick={() => openModal(addMoreFilesModalSlug)}
@@ -111,7 +113,7 @@ export function AddingFilesView({ modalSlug }: Props) {
               </Button>
             ) : null}
 
-            <EditManyBulkUploads collection={collectionConfig} />
+            <EditManyBulkUploads collection={collectionConfig} disabled={isUploading} />
           </DialogHeader>
 
           <div className={`${baseClass}__body`}>
@@ -150,9 +152,6 @@ export function AddingFilesView({ modalSlug }: Props) {
 
           <ActionsBar />
         </Dropzone>
-
-        {/* Inside the dialog, so the upload progress toast, which moves into it, stays on top. */}
-        {isUploading && <LoadingOverlay animationDuration="250ms" overlayType="fullscreen" show />}
 
         {/* Nested Modals */}
         <AddFilesView

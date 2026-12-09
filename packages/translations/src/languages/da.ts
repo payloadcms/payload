@@ -643,6 +643,11 @@ export const daTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Tilføj fil',
     addFiles: 'Tilføj Filer',
+    bulkFileNotSaved: 'Ikke gemt',
+    bulkFileProcessing: 'Behandler og gemmer…',
+    bulkFileSaved: 'Gemt',
+    bulkFileUploading: 'Uploader: {{percent}}%',
+    bulkFileWaiting: 'Venter',
     bulkUpload: 'Masseupload',
     bulkUploadFailed: 'Kunne ikke uploade {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

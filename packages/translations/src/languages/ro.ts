@@ -650,6 +650,11 @@ export const roTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Adaugă fișier',
     addFiles: 'Adăugați fișiere',
+    bulkFileNotSaved: 'Nesalvat',
+    bulkFileProcessing: 'Se procesează și se salvează…',
+    bulkFileSaved: 'Salvat',
+    bulkFileUploading: 'Se încarcă: {{percent}}%',
+    bulkFileWaiting: 'În așteptare',
     bulkUpload: 'Încărcare în masă',
     bulkUploadFailed: 'Nu s-au putut încărca {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

@@ -72,8 +72,14 @@ type ActionsProps = {
 export function Actions({ className }: ActionsProps) {
   const { getEntityConfig } = useConfig()
   const { t } = useTranslation()
-  const { collectionSlug, hasPublishPermission, hasSavePermission, isInitializing, saveAllDocs } =
-    useFormsManager()
+  const {
+    collectionSlug,
+    hasPublishPermission,
+    hasSavePermission,
+    isInitializing,
+    isUploading,
+    saveAllDocs,
+  } = useFormsManager()
 
   const collectionConfig = getEntityConfig({ collectionSlug })
 
@@ -82,19 +88,25 @@ export function Actions({ className }: ActionsProps) {
       {collectionConfig?.versions?.drafts && hasSavePermission && !isInitializing ? (
         <Button
           buttonStyle="secondary"
+          disabled={isUploading}
           onClick={() => void saveAllDocs({ overrides: { _status: 'draft' } })}
         >
           {t('version:saveDraft')}
         </Button>
       ) : null}
       {collectionConfig?.versions?.drafts && hasPublishPermission && !isInitializing ? (
-        <Button onClick={() => void saveAllDocs({ overrides: { _status: 'published' } })}>
+        <Button
+          disabled={isUploading}
+          onClick={() => void saveAllDocs({ overrides: { _status: 'published' } })}
+        >
           {t('version:publish')}
         </Button>
       ) : null}
 
       {!collectionConfig?.versions?.drafts && hasSavePermission && !isInitializing ? (
-        <Button onClick={() => void saveAllDocs()}>{t('general:save')}</Button>
+        <Button disabled={isUploading} onClick={() => void saveAllDocs()}>
+          {t('general:save')}
+        </Button>
       ) : null}
     </div>
   )

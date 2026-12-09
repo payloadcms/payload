@@ -12,6 +12,8 @@ const baseClass = 'dialog'
 export type DialogHeaderProps = {
   readonly children?: React.ReactNode
   readonly className?: string
+  /** Disables the close button, e.g. while the dialog finishes work it cannot abandon. */
+  readonly closeDisabled?: boolean
   readonly onClose?: ({ modalSlug }: { modalSlug: string }) => void
   readonly showClose?: boolean
   readonly title?: React.ReactNode
@@ -20,6 +22,7 @@ export type DialogHeaderProps = {
 export const DialogHeader: React.FC<DialogHeaderProps> = ({
   children,
   className,
+  closeDisabled = false,
   onClose,
   showClose,
   title,
@@ -44,7 +47,7 @@ export const DialogHeader: React.FC<DialogHeaderProps> = ({
           <Button
             aria-label="Close"
             buttonStyle="ghost"
-            disabled={isConfirming}
+            disabled={isConfirming || closeDisabled}
             icon={<XIcon />}
             margin={false}
             onClick={() => {

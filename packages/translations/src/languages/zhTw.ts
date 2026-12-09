@@ -612,6 +612,11 @@ export const zhTwTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: '新增檔案',
     addFiles: '新增多個檔案',
+    bulkFileNotSaved: '未儲存',
+    bulkFileProcessing: '正在處理並儲存…',
+    bulkFileSaved: '已儲存',
+    bulkFileUploading: '正在上傳：{{percent}}%',
+    bulkFileWaiting: '等待中',
     bulkUpload: '大量上傳',
     bulkUploadFailed: '{{count}} 個{{label}}上傳失敗。',
     bulkUploadPartiallySucceeded:

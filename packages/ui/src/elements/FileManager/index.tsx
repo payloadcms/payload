@@ -163,6 +163,11 @@ export const FileManager: React.FC<FileManagerProps> = ({
 
   const handleFileChange = useCallback(
     ({ file, isNewFile = true }: { file: File | null; isNewFile?: boolean }) => {
+      // The file stays as the save sends it, whichever control tries to change it.
+      if (isFileLocked) {
+        return
+      }
+
       if (
         file instanceof File &&
         !isFileTypeAccepted({ file, mimeTypes: uploadConfig.mimeTypes })
@@ -183,6 +188,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
       setUploadControlFile(null)
     },
     [
+      isFileLocked,
       onSessionFileChange,
       setValue,
       setUploadControlFile,
@@ -421,9 +427,10 @@ export const FileManager: React.FC<FileManagerProps> = ({
                 />
               )}
               {!value && (
-                <Dropzone onChange={handleFileSelection}>
+                <Dropzone disabled={isFileLocked} onChange={handleFileSelection}>
                   <UploadDropzoneContent
                     acceptMimeTypes={acceptMimeTypes}
+                    disabled={isFileLocked}
                     extraControls={UploadControls}
                     onFilesSelected={handleFileSelection}
                     onPasteFromClipboard={handlePasteFromClipboard}

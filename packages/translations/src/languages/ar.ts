@@ -631,6 +631,11 @@ export const arTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'إضافة ملف',
     addFiles: 'أضف ملفات',
+    bulkFileNotSaved: 'لم يُحفظ',
+    bulkFileProcessing: 'جارٍ المعالجة والحفظ…',
+    bulkFileSaved: 'تم الحفظ',
+    bulkFileUploading: 'جارٍ الرفع: {{percent}}%',
+    bulkFileWaiting: 'في الانتظار',
     bulkUpload: 'تحميل بالجملة',
     bulkUploadFailed: 'تعذّر رفع {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

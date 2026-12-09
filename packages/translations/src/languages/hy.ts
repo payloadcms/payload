@@ -648,6 +648,11 @@ export const hyTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Ավելացնել ֆայլ',
     addFiles: 'Ավելացնել ֆայլեր',
+    bulkFileNotSaved: 'Չի պահպանվել',
+    bulkFileProcessing: 'Մշակում և պահպանում…',
+    bulkFileSaved: 'Պահպանված է',
+    bulkFileUploading: 'Վերբեռնում՝ {{percent}}%',
+    bulkFileWaiting: 'Սպասում է',
     bulkUpload: 'Զանգվածային վերբեռնում',
     bulkUploadFailed: 'Չհաջողվեց վերբեռնել {{count}} {{label}}։',
     bulkUploadPartiallySucceeded:

@@ -648,6 +648,11 @@ export const ltTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Pridėti failą',
     addFiles: 'Pridėti failus',
+    bulkFileNotSaved: 'Neišsaugota',
+    bulkFileProcessing: 'Apdorojama ir išsaugoma…',
+    bulkFileSaved: 'Išsaugota',
+    bulkFileUploading: 'Įkeliama: {{percent}} %',
+    bulkFileWaiting: 'Laukiama',
     bulkUpload: 'Masinis įkėlimas',
     bulkUploadFailed: 'Nepavyko įkelti {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

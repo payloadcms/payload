@@ -544,6 +544,11 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'operators:intersects',
 
   'upload:addFile',
+  'upload:bulkFileNotSaved',
+  'upload:bulkFileProcessing',
+  'upload:bulkFileSaved',
+  'upload:bulkFileUploading',
+  'upload:bulkFileWaiting',
   'upload:bulkUploadFailed',
   'upload:bulkUploadPartiallySucceeded',
   'upload:bulkUploadPosition',

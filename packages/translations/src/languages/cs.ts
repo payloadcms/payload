@@ -640,6 +640,11 @@ export const csTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Přidat soubor',
     addFiles: 'Přidat soubory',
+    bulkFileNotSaved: 'Neuloženo',
+    bulkFileProcessing: 'Zpracování a ukládání…',
+    bulkFileSaved: 'Uloženo',
+    bulkFileUploading: 'Nahrávání: {{percent}} %',
+    bulkFileWaiting: 'Čeká',
     bulkUpload: 'Hromadné nahrání',
     bulkUploadFailed: 'Nepodařilo se nahrát {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

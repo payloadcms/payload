@@ -639,6 +639,11 @@ export const ukTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Додати файл',
     addFiles: 'Додати файли',
+    bulkFileNotSaved: 'Не збережено',
+    bulkFileProcessing: 'Обробка та збереження…',
+    bulkFileSaved: 'Збережено',
+    bulkFileUploading: 'Завантаження: {{percent}}%',
+    bulkFileWaiting: 'Очікує',
     bulkUpload: 'Масове завантаження',
     bulkUploadFailed: 'Не вдалося завантажити {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

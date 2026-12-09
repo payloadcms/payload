@@ -650,6 +650,11 @@ export const trTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Dosya ekle',
     addFiles: 'Dosya Ekle',
+    bulkFileNotSaved: 'Kaydedilmedi',
+    bulkFileProcessing: 'İşleniyor ve kaydediliyor…',
+    bulkFileSaved: 'Kaydedildi',
+    bulkFileUploading: 'Yükleniyor: %{{percent}}',
+    bulkFileWaiting: 'Bekliyor',
     bulkUpload: 'Toplu Yükleme',
     bulkUploadFailed: '{{count}} {{label}} yüklenemedi.',
     bulkUploadPartiallySucceeded:

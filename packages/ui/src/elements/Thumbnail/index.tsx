@@ -12,6 +12,8 @@ import { appendCacheTag } from '../../utilities/appendCacheTag.js'
 import { ShimmerEffect } from '../ShimmerEffect/index.js'
 
 export type ThumbnailProps = {
+  /** Defaults to the document's file name. Pass `''` when nearby text already names the file. */
+  alt?: string
   className?: string
   collectionSlug?: string
   doc?: Record<string, unknown>
@@ -25,6 +27,7 @@ export type ThumbnailProps = {
 
 export const Thumbnail: React.FC<ThumbnailProps> = (props) => {
   const {
+    alt,
     className = '',
     doc: { filename } = {},
     fileSrc,
@@ -62,7 +65,9 @@ export const Thumbnail: React.FC<ThumbnailProps> = (props) => {
   return (
     <div className={classNames}>
       {fileExists === undefined && <ShimmerEffect height="100%" />}
-      {fileExists && <img alt={filename as string} height={height} src={src} width={width} />}
+      {fileExists && (
+        <img alt={alt ?? (filename as string)} height={height} src={src} width={width} />
+      )}
       {fileExists === false && <File />}
     </div>
   )

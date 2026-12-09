@@ -641,6 +641,11 @@ export const isTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Bæta við skrá',
     addFiles: 'Bæta við skrám',
+    bulkFileNotSaved: 'Ekki vistað',
+    bulkFileProcessing: 'Vinn úr og vista…',
+    bulkFileSaved: 'Vistað',
+    bulkFileUploading: 'Hleð upp: {{percent}}%',
+    bulkFileWaiting: 'Í bið',
     bulkUpload: 'Magn upphal',
     bulkUploadFailed: 'Mistókst að hlaða upp {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

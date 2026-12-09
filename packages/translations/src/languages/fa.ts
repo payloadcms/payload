@@ -636,6 +636,11 @@ export const faTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'افزودن فایل',
     addFiles: 'افزودن فایل‌ها',
+    bulkFileNotSaved: 'ذخیره نشد',
+    bulkFileProcessing: 'در حال پردازش و ذخیره…',
+    bulkFileSaved: 'ذخیره شد',
+    bulkFileUploading: 'در حال بارگذاری: {{percent}}%',
+    bulkFileWaiting: 'در انتظار',
     bulkUpload: 'آپلود گروهی',
     bulkUploadFailed: 'بارگذاری {{count}} {{label}} ناموفق بود.',
     bulkUploadPartiallySucceeded:

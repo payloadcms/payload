@@ -639,6 +639,11 @@ export const etTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Lisa fail',
     addFiles: 'Lisa failid',
+    bulkFileNotSaved: 'Salvestamata',
+    bulkFileProcessing: 'Töödeldakse ja salvestatakse…',
+    bulkFileSaved: 'Salvestatud',
+    bulkFileUploading: 'Laaditakse üles: {{percent}}%',
+    bulkFileWaiting: 'Ootel',
     bulkUpload: 'Massiüleslaadimine',
     bulkUploadFailed: '{{count}} {{label}} üleslaadimine ebaõnnestus.',
     bulkUploadPartiallySucceeded:

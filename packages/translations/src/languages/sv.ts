@@ -645,6 +645,11 @@ export const svTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Lägg till fil',
     addFiles: 'Lägg till filer',
+    bulkFileNotSaved: 'Inte sparad',
+    bulkFileProcessing: 'Bearbetar och sparar…',
+    bulkFileSaved: 'Sparad',
+    bulkFileUploading: 'Laddar upp: {{percent}} %',
+    bulkFileWaiting: 'Väntar',
     bulkUpload: 'Massuppladdning',
     bulkUploadFailed: 'Det gick inte att ladda upp {{count}} {{label}}.',
     bulkUploadPartiallySucceeded:

@@ -652,6 +652,11 @@ export const huTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Fájl hozzáadása',
     addFiles: 'Fájlok hozzáadása',
+    bulkFileNotSaved: 'Nincs mentve',
+    bulkFileProcessing: 'Feldolgozás és mentés…',
+    bulkFileSaved: 'Mentve',
+    bulkFileUploading: 'Feltöltés: {{percent}}%',
+    bulkFileWaiting: 'Várakozik',
     bulkUpload: 'Tömeges feltöltés',
     bulkUploadFailed: 'Nem sikerült feltölteni {{count}} {{label}} elemet.',
     bulkUploadPartiallySucceeded:

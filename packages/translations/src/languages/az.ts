@@ -649,6 +649,11 @@ export const azTranslations: DefaultTranslationsObject = {
   upload: {
     addFile: 'Fayl əlavə et',
     addFiles: 'Faylları Əlavə Edin',
+    bulkFileNotSaved: 'Saxlanılmadı',
+    bulkFileProcessing: 'Emal olunur və saxlanılır…',
+    bulkFileSaved: 'Saxlanıldı',
+    bulkFileUploading: 'Yüklənir: {{percent}}%',
+    bulkFileWaiting: 'Gözləyir',
     bulkUpload: 'Kütləvi Yükləmə',
     bulkUploadFailed: '{{count}} {{label}} yüklənə bilmədi.',
     bulkUploadPartiallySucceeded:

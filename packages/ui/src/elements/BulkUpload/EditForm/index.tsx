@@ -39,6 +39,8 @@ export function EditForm({
   } = useDocumentInfo()
 
   const { drawerSlug, onSave: onSaveFromContext } = useDocumentDrawerContext()
+  // A bulk save sends the state each file had when it started, so edits meanwhile would be lost.
+  const { isUploading } = useFormsManager()
 
   const { getEntityConfig } = useConfig()
 
@@ -89,6 +91,7 @@ export function EditForm({
               collectionSlug={collectionConfig.slug}
               initialState={initialState}
               isUploadStartedOnSelect={false}
+              readOnly={isUploading}
               resetUploadEdits={resetUploadEdits}
               updateUploadEdits={updateUploadEdits}
               uploadConfig={collectionConfig.upload}
@@ -99,14 +102,31 @@ export function EditForm({
             docPermissions={docPermissions}
             fields={collectionConfig.fields}
             forceSidebarWrap
+            readOnly={isUploading}
             schemaPathSegments={[collectionConfig.slug]}
           />
         </div>
         <ReportAllErrors />
         <GetFieldProxy />
+        <LockWhileBatchSaves />
       </Form>
     </OperationProvider>
   )
+}
+
+/**
+ * Marks this file's form as processing while the bulk save runs, so every field, the file and a
+ * custom `Upload` component lock the way they do during a save, which field config cannot undo.
+ */
+function LockWhileBatchSaves() {
+  const { isUploading } = useFormsManager()
+  const { setProcessing } = useForm()
+
+  useEffect(() => {
+    setProcessing(isUploading)
+  }, [isUploading, setProcessing])
+
+  return null
 }
 
 function GetFieldProxy() {
