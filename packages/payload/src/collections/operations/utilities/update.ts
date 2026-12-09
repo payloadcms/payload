@@ -418,13 +418,12 @@ export const updateDocument = async <
   if (
     operation === 'create' &&
     config.localization &&
-    traverseForLocalizedFields(collectionConfig.fields)
+    traverseForLocalizedFields(collectionConfig.fields, req.payload.blocks)
   ) {
     await validatePromotedLocales({
       id,
       collection: collectionConfig,
       data: localizedPublishData ?? result,
-      docWithLocales,
       fieldsToValidate: submittedTopLevelFieldNames,
       localeCodes: config.localization.localeCodes,
       overrideAccess,

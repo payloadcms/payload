@@ -8,7 +8,9 @@ import type { GetFieldValidator } from './index.js'
 
 import { MissingEditorProp } from '../../../errors/index.js'
 import { type RequestContext, validateBlocksFilterOptions } from '../../../index.js'
+import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
 import { deepMergeWithSourceArrays } from '../../../utilities/deepMerge.js'
+import { flattenDataByLocale } from '../../../utilities/flattenDataByLocale.js'
 import { getTranslatedLabel } from '../../../utilities/getTranslatedLabel.js'
 import { isolateObjectProperty } from '../../../utilities/isolateObjectProperty.js'
 import { fieldAffectsData, fieldShouldBeLocalized, tabHasName } from '../../config/types.js'
@@ -711,6 +713,52 @@ export const promise = async ({
       }
 
       const editor: RichTextAdapter = field?.editor
+
+      if (skipHooks && getFieldValidator && !skipValidationFromHere && editor.getStoredSubFields) {
+        for (const node of editor.getStoredSubFields({ req, value: siblingData[field.name] })) {
+          const isLocalized = parentIsLocalized || Boolean(field.localized)
+          const nodeData = isLocalized
+            ? node.data
+            : flattenDataByLocale({
+                configBlockReferences: req.payload.config.blocks,
+                docWithLocales: node.data,
+                fields: node.fields,
+                locale: operationLocale,
+              })
+          await traverseFields({
+            id: node.id,
+            allowLocalizedFallback,
+            blockData: nodeData,
+            blockFields: node.fields,
+            collection,
+            context,
+            data,
+            doc,
+            docWithLocales,
+            errors,
+            fieldLabelPath: buildFieldLabel(
+              fieldLabelPath,
+              getTranslatedLabel(field.label || field.name, req.i18n),
+            ),
+            fields: node.fields,
+            getFieldValidator,
+            global,
+            isValidationOperation,
+            mergeLocaleActions,
+            operation,
+            overrideAccess,
+            parentIndexPath: indexPath,
+            parentIsLocalized: isLocalized,
+            parentPath: path,
+            parentSchemaPath: schemaPath,
+            req,
+            siblingData: nodeData,
+            siblingDoc: deepCopyObjectSimple(nodeData),
+            siblingDocWithLocales: node.data,
+            skipHooks,
+          })
+        }
+      }
 
       if (!skipHooks && editor?.hooks?.beforeChange?.length) {
         for (const hook of editor.hooks.beforeChange) {

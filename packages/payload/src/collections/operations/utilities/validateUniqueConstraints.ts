@@ -18,6 +18,8 @@ type Args = {
   id?: number | string
   /** Restricts cross-locale index probes when the caller validates each locale separately. */
   localesToValidate?: readonly string[]
+  /** Shared keys have already been checked in the promotion locale. */
+  localizedIndexesOnly?: boolean
   req: PayloadRequest
 }
 
@@ -32,13 +34,20 @@ export const validateUniqueConstraints = async ({
   data,
   dataWithLocales,
   localesToValidate,
+  localizedIndexesOnly = false,
   req,
 }: Args): Promise<void> => {
   const uniqueFieldValues: UniqueFieldValue[] = []
 
   traverseFields({
-    callback: ({ field, parentPath, ref }) => {
-      if (!fieldAffectsData(field) || !field.unique || !ref || typeof ref !== 'object') {
+    callback: ({ field, parentIsLocalized, parentPath, ref }) => {
+      if (
+        !fieldAffectsData(field) ||
+        !field.unique ||
+        (localizedIndexesOnly && !parentIsLocalized && !field.localized) ||
+        !ref ||
+        typeof ref !== 'object'
+      ) {
         return
       }
 
@@ -84,7 +93,12 @@ export const validateUniqueConstraints = async ({
       path,
     }))
 
-  const uniqueCompoundIndexes = collection.sanitizedIndexes.filter(({ unique }) => unique)
+  const uniqueCompoundIndexes = collection.sanitizedIndexes.filter(
+    ({ fields, requireExists, unique }) =>
+      unique &&
+      (!localizedIndexesOnly ||
+        [...fields, ...(requireExists ?? [])].some(({ pathHasLocalized }) => pathHasLocalized)),
+  )
   const compoundIndexConflicts = await Promise.all(
     uniqueCompoundIndexes.map(async (index) => {
       // Core performs uniqueness validation, and the adapter contract has no index-membership check.

@@ -6,6 +6,7 @@ import type { SanitizedCollectionConfig, TypeWithID } from '../collections/confi
 import type { ImportMapGenerators, PayloadComponent, SanitizedConfig } from '../config/types.js'
 import type { ValidationFieldError } from '../errors/ValidationError.js'
 import type {
+  Field,
   FieldAffectingData,
   RichTextField,
   RichTextFieldClient,
@@ -232,6 +233,11 @@ type RichTextAdapterBase<
     schemaMap: FieldSchemaMap
     schemaPath: string
   }) => FieldSchemaMap
+  /** Enumerates stored node fields for validation without running editor mutation hooks. */
+  getStoredSubFields?: (args: {
+    req: PayloadRequest
+    value: Value
+  }) => Iterable<{ data: JsonObject; fields: Field[]; id?: number | string }>
   /**
    * Like an afterRead hook, but runs only for the GraphQL resolver. For populating data, this should be used, as afterRead hooks do not have a depth in graphQL.
    *

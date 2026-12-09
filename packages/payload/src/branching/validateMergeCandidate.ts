@@ -20,6 +20,7 @@ import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersi
 import { getLatestGlobalVersion } from '../versions/getLatestGlobalVersion.js'
 import { setDeferredFilterOptionTargets } from './deferredFilterOptionTargets.js'
 import { branchField, MAIN_BRANCH } from './types.js'
+import { validateStoredTranslation } from './validatePromotedLocales.js'
 import { createBranchMergeValidationRequest } from './validation.js'
 
 /**
@@ -31,6 +32,7 @@ export const validateMergeCandidate = async ({
   branch,
   candidate,
   deferredFilterOptionTargets,
+  isStoredTranslation,
   overrideAccess,
   req,
   source,
@@ -39,6 +41,7 @@ export const validateMergeCandidate = async ({
   branch?: string
   candidate: BranchMergeValidationCandidate
   deferredFilterOptionTargets?: DeferredFilterOptionTargets
+  isStoredTranslation: boolean
   overrideAccess: boolean
   req: PayloadRequest
   source?: JsonObject
@@ -114,6 +117,35 @@ export const validateMergeCandidate = async ({
     throw new NotFound(validationReq.t)
   }
 
+  const localeStatus = candidate.data?._status
+  const defaultLocale = payload.config.localization
+    ? payload.config.localization.defaultLocale
+    : undefined
+  // A missing status in a secondary locale represents an untranslated draft.
+  const isUntranslatedLocale =
+    localeStatus == null && defaultLocale !== undefined && validationReq.locale !== defaultLocale
+  const isDraftLocale =
+    hasLocalizeStatusEnabled(entity) && (localeStatus === 'draft' || isUntranslatedLocale)
+  const shouldSkipValidation = Boolean(
+    (candidate.draft || isDraftLocale) &&
+    localeStatus !== 'published' &&
+    hasDraftsEnabled(entity) &&
+    !hasDraftValidationEnabled(entity),
+  )
+
+  if (isStoredTranslation && collection && candidate.docID !== undefined) {
+    return shouldSkipValidation
+      ? { errors: [], valid: true }
+      : validateStoredTranslation({
+          id: candidate.docID,
+          collection,
+          data: candidate.data!,
+          docWithLocales,
+          overrideAccess,
+          req: validationReq,
+        })
+  }
+
   const originalDoc =
     isCreate && !Object.keys(docWithLocales).length
       ? {}
@@ -131,22 +163,6 @@ export const validateMergeCandidate = async ({
           req: validationReq,
           showHiddenFields: true,
         })
-  const localeStatus = candidate.data?._status
-  const defaultLocale = payload.config.localization
-    ? payload.config.localization.defaultLocale
-    : undefined
-  // A missing status in a secondary locale represents an untranslated draft.
-  const isUntranslatedLocale =
-    localeStatus == null && defaultLocale !== undefined && validationReq.locale !== defaultLocale
-  const isDraftLocale =
-    hasLocalizeStatusEnabled(entity) && (localeStatus === 'draft' || isUntranslatedLocale)
-  const shouldSkipValidation = Boolean(
-    (candidate.draft || isDraftLocale) &&
-    localeStatus !== 'published' &&
-    hasDraftsEnabled(entity) &&
-    !hasDraftValidationEnabled(entity),
-  )
-
   const shouldLimitValidationToSubmittedFields = Boolean(
     collection?.trash &&
     (candidate.data?.deletedAt ||
@@ -192,7 +208,9 @@ export const validateMergeCandidate = async ({
               data: { ...data, [branchField]: MAIN_BRANCH },
               dataWithLocales: { ...dataWithLocales, [branchField]: MAIN_BRANCH },
               localesToValidate:
-                hasLocalizeStatusEnabled(collection) && validationReq.locale
+                (hasLocalizeStatusEnabled(collection) ||
+                  (isCreate && (source || branch) && candidate.locale)) &&
+                validationReq.locale
                   ? [validationReq.locale]
                   : undefined,
               req: validationReq,

@@ -7,6 +7,7 @@ import type { MergeValidationSources } from './mergeValidationSources.js'
 import { getDataLoader } from '../collections/dataloader.js'
 import { fieldIsVirtual, tabHasName } from '../fields/config/types.js'
 import { cloneValidationRequest } from '../utilities/cloneValidationRequest.js'
+import { flattenDataByLocale } from '../utilities/flattenDataByLocale.js'
 import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
 import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
 import { collectDeferredFilterOptionTargets } from './deferredFilterOptionTargets.js'
@@ -116,7 +117,7 @@ async function* prepareCandidates({
     const collectionConfig = payload.collections[resolved.collectionSlug]!.config
     const localization = payload.config.localization
     const locales =
-      localization && traverseForLocalizedFields(collectionConfig.fields)
+      localization && traverseForLocalizedFields(collectionConfig.fields, payload.blocks)
         ? localization.localeCodes
         : undefined
 
@@ -160,9 +161,28 @@ async function* prepareCandidates({
       }
 
       for (const locale of locales) {
-        if (native && isPromotedTranslation({ candidate: { ...baseCandidate, locale }, payload })) {
+        // These translations are carried with the stored row, including in write-time validation.
+        if (
+          native &&
+          source &&
+          isPromotedTranslation({ candidate: { ...baseCandidate, locale }, payload })
+        ) {
+          yield {
+            candidate: {
+              ...baseCandidate,
+              data: flattenDataByLocale({
+                configBlockReferences: payload.config.blocks,
+                docWithLocales: write.data,
+                fields: collectionConfig.fields,
+                locale,
+              }),
+              locale,
+            },
+            source: write.data,
+          }
           continue
         }
+
         const data = await readLocalizedBranchWrite({
           branch: resolved.change.branch as string,
           collectionSlug: resolved.collectionSlug,
@@ -347,11 +367,7 @@ async function validateCandidates({
 
   // Sequential passes preserve caller-owned transaction/session semantics.
   for await (const { candidate, source } of candidates) {
-    if (
-      !candidate.data ||
-      candidate.operation === 'delete' ||
-      (branch && isPromotedTranslation({ candidate, payload: req.payload }))
-    ) {
+    if (!candidate.data || candidate.operation === 'delete') {
       continue
     }
 
@@ -361,6 +377,8 @@ async function validateCandidates({
       branch,
       candidate,
       deferredFilterOptionTargets,
+      isStoredTranslation:
+        Boolean(source || branch) && isPromotedTranslation({ candidate, payload: req.payload }),
       overrideAccess,
       req,
       source: source ?? authorized?.source,

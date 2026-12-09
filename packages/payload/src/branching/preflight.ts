@@ -321,7 +321,7 @@ const getProposedWrites = async ({
 
   const fields = payload.collections[collectionSlug]!.config.fields
   const localeCodes = payload.config.localization
-    ? traverseForLocalizedFields(fields)
+    ? traverseForLocalizedFields(fields, payload.blocks)
       ? payload.config.localization.localeCodes
       : undefined
     : undefined

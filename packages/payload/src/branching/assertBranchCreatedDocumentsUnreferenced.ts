@@ -525,7 +525,8 @@ export const hasConfiguredRelationshipValue = ({
 
     if (field.type === 'richText') {
       if (
-        !onlyLocalizedFilters &&
+        (!onlyLocalizedFilters ||
+          (typeof field.editor === 'object' && field.editor?.getStoredSubFields)) &&
         fieldValues.some((value) => value !== undefined && value !== null)
       ) {
         return true

@@ -445,6 +445,7 @@ export const applyChange = async ({
     const localization = payload.config.localization
     const hasLocalizedFields = traverseForLocalizedFields(
       payload.collections[collectionSlug]!.config.fields,
+      payload.blocks,
     )
     const localeCodes = localization && hasLocalizedFields ? localization.localeCodes : undefined
     let localizedWrites: Map<string, Record<string, unknown>>[] | undefined
@@ -476,7 +477,7 @@ export const applyChange = async ({
     }
 
     const applyCreateWrites = async () => {
-      const branchMergeStorageReq = withoutBranch({ req: req })
+      const branchMergeStorageReq = withoutBranch({ req })
       const createTargetReq = mainWriteReq
 
       // Updated in place rather than recreated. The row already holds the ID that
@@ -583,7 +584,7 @@ export const applyChange = async ({
   }
 
   const localization = payload.config.localization
-  const hasLocalizedFields = traverseForLocalizedFields(fields)
+  const hasLocalizedFields = traverseForLocalizedFields(fields, payload.blocks)
   const localeCodes = localization && hasLocalizedFields ? localization.localeCodes : undefined
   const mainRowIDsBySource: NestedRowIDMap = new Map()
 
@@ -703,7 +704,7 @@ const withLocale = ({
   locale: string
   req: PayloadRequest
 }): PayloadRequest => {
-  const isolated = isolateBranchState({ req: req })
+  const isolated = isolateBranchState({ req })
 
   isolated.locale = locale
 

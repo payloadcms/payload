@@ -470,7 +470,7 @@ const findNewerDraft = async ({
 }): Promise<null | Record<string, unknown>> => {
   const collectionConfig = payload.collections[collectionSlug]!.config
   const localization = payload.config.localization
-  const hasLocalizedFields = traverseForLocalizedFields(collectionConfig.fields)
+  const hasLocalizedFields = traverseForLocalizedFields(collectionConfig.fields, payload.blocks)
   const locale = localization
     ? hasLocalizedFields
       ? 'all'

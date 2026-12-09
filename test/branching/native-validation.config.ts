@@ -186,7 +186,7 @@ export default buildConfigWithDefaults({
             localized: true,
             relationTo: nativeValidationSlug,
             filterOptions: () => false,
-            validate: () => true,
+            validate: (): true => true,
           },
           {
             name: 'translatedContent',
