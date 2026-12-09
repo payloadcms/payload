@@ -181,6 +181,49 @@ test.suite('Merge relationship filters', { config: './merge-relationships.config
     vi.restoreAllMocks()
   })
 
+  test('should promote a stored translation that contains a retired block type', async ({
+    payload,
+  }) => {
+    const user = await createBranchEditor({ payload })
+    const collection = nativeValidationSlug
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+    const owner = await payload.create({ branch, collection, data: validData, user })
+    await payload.update({
+      id: owner.id,
+      branch,
+      collection,
+      locale: 'fr',
+      user,
+      data: { layout: [{ blockType: 'archived', label: 'Ancien' }] },
+    })
+
+    const layout = payload.collections[collection]!.config.fields.find(
+      (field) => field.type === 'blocks' && field.name === 'layout',
+    )
+    if (layout?.type !== 'blocks') {
+      throw new Error('Missing layout field')
+    }
+    const originalBlocks = layout.blocks
+    layout.blocks = originalBlocks.filter(
+      (block) => typeof block === 'string' || block.slug !== 'archived',
+    )
+    try {
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
+      expect(preview.validationErrors).toEqual([])
+      expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
+    } finally {
+      layout.blocks = originalBlocks
+    }
+    const main = await payload.findByID({
+      collection,
+      id: owner.id,
+      locale: 'fr',
+      fallbackLocale: false,
+      user,
+    })
+    expect(main.layout).toMatchObject([{ blockType: 'archived', label: 'Ancien' }])
+  })
+
   test('should preserve the delegated order of ordinary updates across documents', async ({
     payload,
   }) => {
