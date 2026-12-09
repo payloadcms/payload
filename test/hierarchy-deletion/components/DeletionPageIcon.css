@@ -1,0 +1,6 @@
+@layer payload-default {
+  .deletion-page-icon {
+    color: var(--color-icon-brand);
+    line-height: 0;
+  }
+}

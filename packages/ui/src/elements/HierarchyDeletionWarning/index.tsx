@@ -13,6 +13,7 @@ import { useConfig } from '../../providers/Config/index.js'
 import { useServerFunctions } from '../../providers/ServerFunctions/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { requests } from '../../utilities/api.js'
+import { Spinner } from '../Spinner/index.js'
 import './index.css'
 
 const baseClass = 'hierarchy-deletion-warning'
@@ -38,11 +39,20 @@ function getCollectionSlugs(items: PreviewItem[]): string[] {
 
 type Selection = Record<string, { all?: boolean; ids?: (number | string)[] }>
 
+type PreviewRequest = {
+  permanentlyDelete: boolean
+  search?: string
+  selections: Selection
+  viewType?: 'trash'
+  where?: Where
+}
+
 type Props = {
   collections: ClientCollectionConfig[]
   id?: string
   isOpen: boolean
   permanentlyDelete: boolean
+  permanentlyDeleteCollections?: string[]
   search?: string
   selections: Selection
   viewType?: 'trash'
@@ -54,6 +64,7 @@ export function HierarchyDeletionWarning({
   collections,
   isOpen,
   permanentlyDelete,
+  permanentlyDeleteCollections,
   search,
   selections,
   viewType,
@@ -72,22 +83,42 @@ export function HierarchyDeletionWarning({
     items: PreviewItem[]
     request: string
     status: 'error' | 'idle' | 'loading' | 'ready'
-  }>({ icons: {}, items: [], request: '', status: 'idle' })
+    target: string
+  }>({ icons: {}, items: [], request: '', status: 'idle', target: '' })
 
-  const previewRequest = useMemo(
-    () =>
-      JSON.stringify({
-        permanentlyDelete,
-        search,
+  const previewParams = useMemo(
+    () => ({
+      search,
+      selections: Object.fromEntries(
+        collections
+          .filter(({ hierarchy }) => hierarchy)
+          .map(({ slug }) => [slug, selections[slug]]),
+      ),
+      viewType,
+      where,
+    }),
+    [collections, search, selections, viewType, where],
+  )
+  const previewTarget = JSON.stringify(previewParams)
+  const previewRequest = JSON.stringify(
+    [false, true]
+      .map((deletePermanently): PreviewRequest => ({
+        ...previewParams,
+        permanentlyDelete: deletePermanently,
         selections: Object.fromEntries(
           collections
-            .filter(({ hierarchy }) => hierarchy)
+            .filter(({ slug, hierarchy }) => {
+              if (!hierarchy) {
+                return false
+              }
+              return permanentlyDeleteCollections
+                ? permanentlyDeleteCollections.includes(slug) === deletePermanently
+                : permanentlyDelete === deletePermanently
+            })
             .map(({ slug }) => [slug, selections[slug]]),
         ),
-        viewType,
-        where,
-      }),
-    [collections, permanentlyDelete, search, selections, viewType, where],
+      }))
+      .filter(({ selections }) => Object.keys(selections).length > 0),
   )
 
   useEffect(() => {
@@ -99,22 +130,34 @@ export function HierarchyDeletionWarning({
     void (async () => {
       try {
         const url = formatAdminURL({ apiRoute: api, path: '/hierarchy/deletion-preview' })
-        const response = await requests.post(url, {
-          body: previewRequest,
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-        })
-        if (!response.ok) {
-          throw new Error('Could not load hierarchy deletion preview')
-        }
-        const result = (await response.json()) as { items: PreviewItem[] }
+        const previewRequests = JSON.parse(previewRequest) as PreviewRequest[]
+        const results = await Promise.all(
+          previewRequests.map(async (request) => {
+            const response = await requests.post(url, {
+              body: JSON.stringify(request),
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+            })
+            if (!response.ok) {
+              throw new Error('Could not load hierarchy deletion preview')
+            }
+            return (await response.json()) as { items: PreviewItem[] }
+          }),
+        )
+        const items = results.flatMap(({ items }) => items)
         if (!controller.signal.aborted) {
-          setPreview({ icons: {}, items: result.items, request: previewRequest, status: 'ready' })
+          setPreview((current) => ({
+            icons: current.target === previewTarget ? current.icons : {},
+            items,
+            request: previewRequest,
+            status: 'ready',
+            target: previewTarget,
+          }))
         }
         try {
           const iconResult = (await serverFunction({
             name: 'render-hierarchy-deletion-icons',
-            args: { collectionSlugs: getCollectionSlugs(result.items) },
+            args: { collectionSlugs: getCollectionSlugs(items) },
           })) as { icons: Record<string, React.ReactNode> }
           if (!controller.signal.aborted) {
             setPreview((current) =>
@@ -128,19 +171,26 @@ export function HierarchyDeletionWarning({
         }
       } catch {
         if (!controller.signal.aborted) {
-          setPreview({ icons: {}, items: [], request: previewRequest, status: 'error' })
+          setPreview({
+            icons: {},
+            items: [],
+            request: previewRequest,
+            status: 'error',
+            target: previewTarget,
+          })
         }
       }
     })()
 
     return () => controller.abort()
-  }, [api, collections.length, isOpen, previewRequest, serverFunction])
+  }, [api, collections.length, isOpen, previewRequest, previewTarget, serverFunction])
 
   if (collections.length === 0) {
     return null
   }
 
   const previewStatus = preview.request === previewRequest ? preview.status : 'loading'
+  const showItems = preview.target === previewTarget && preview.status === 'ready'
 
   const renderItem = (item: PreviewItem, index: number): React.ReactNode => {
     const collection = allCollections.find(({ slug }) => slug === item.collectionSlug)
@@ -179,13 +229,20 @@ export function HierarchyDeletionWarning({
 
   return (
     <div className={baseClass} id={id}>
-      {previewStatus === 'ready' ? (
-        <ul className={`${baseClass}__items`}>{preview.items.map(renderItem)}</ul>
-      ) : (
+      {showItems ? (
+        <ul aria-busy={previewStatus === 'loading'} className={`${baseClass}__items`}>
+          {preview.items.map(renderItem)}
+        </ul>
+      ) : null}
+      {previewStatus === 'loading' && showItems ? (
+        <div className={`${baseClass}__overlay`} role="status">
+          <Spinner size="sm" />
+        </div>
+      ) : !showItems ? (
         <p className={`${baseClass}__status`} role="status">
           {previewStatus === 'error' ? t('error:unknown') : t('general:loading')}
         </p>
-      )}
+      ) : null}
     </div>
   )
 }

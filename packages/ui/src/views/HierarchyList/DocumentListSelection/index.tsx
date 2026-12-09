@@ -98,27 +98,15 @@ function DeleteSelectedDocuments({
                   isTrashView: viewType === 'trash',
                 }),
               )
-              const collectionsToTrash = selectedHierarchyCollections.filter(
-                (collection) => !collectionsToDelete.includes(collection),
-              )
-
               return (
-                <>
-                  <HierarchyDeletionWarning
-                    collections={collectionsToTrash}
-                    isOpen={isOpen}
-                    permanentlyDelete={false}
-                    selections={selections}
-                    viewType={viewType === 'trash' ? 'trash' : undefined}
-                  />
-                  <HierarchyDeletionWarning
-                    collections={collectionsToDelete}
-                    isOpen={isOpen}
-                    permanentlyDelete
-                    selections={selections}
-                    viewType={viewType === 'trash' ? 'trash' : undefined}
-                  />
-                </>
+                <HierarchyDeletionWarning
+                  collections={selectedHierarchyCollections}
+                  isOpen={isOpen}
+                  permanentlyDelete={false}
+                  permanentlyDeleteCollections={collectionsToDelete.map(({ slug }) => slug)}
+                  selections={selections}
+                  viewType={viewType === 'trash' ? 'trash' : undefined}
+                />
               )
             }
           : undefined
