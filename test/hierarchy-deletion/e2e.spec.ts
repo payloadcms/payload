@@ -153,6 +153,7 @@ test('keeps the impact list visible while permanent deletion preview refreshes',
       hasText: child.title,
     })
     await expect(childRow.locator('.deletion-page-icon .icon--document')).toBeVisible()
+    await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Trash')
 
     let finishPreview: (() => void) | undefined
     const previewCanFinish = new Promise<void>((resolve) => {

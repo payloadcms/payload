@@ -79,15 +79,7 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
     })
     expect(deleted[0]?.action).toBe('delete')
     expect(deleted[0]?.children[0]?.action).toBe('delete')
-    expect(deleted[0]?.children[1]?.action).toBe('trash')
-
-    const permanentlyDeleted = await getHierarchyDeletionPreview({
-      permanentlyDelete: true,
-      permanentlyDeleteAssignedDocuments: true,
-      req,
-      selections,
-    })
-    expect(permanentlyDeleted[0]?.children[1]?.action).toBe('delete')
+    expect(deleted[0]?.children[1]?.action).toBe('delete')
   })
 
   test('previews a document assigned only in its latest draft', async ({ payload }) => {

@@ -34,18 +34,12 @@ export const hierarchyDeletionPreviewEndpoint: Endpoint = {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       throw new APIError('Invalid hierarchy deletion preview request', 400)
     }
-    const {
-      permanentlyDelete,
-      permanentlyDeleteAssignedDocuments,
-      search,
-      selections,
-      viewType,
-      where,
-    } = body as Record<string, unknown>
+    const { permanentlyDelete, search, selections, viewType, where } = body as Record<
+      string,
+      unknown
+    >
     if (
       typeof permanentlyDelete !== 'boolean' ||
-      (permanentlyDeleteAssignedDocuments !== undefined &&
-        typeof permanentlyDeleteAssignedDocuments !== 'boolean') ||
       !isSelection(selections) ||
       (search !== undefined && typeof search !== 'string') ||
       (viewType !== undefined && viewType !== 'trash') ||
@@ -56,7 +50,6 @@ export const hierarchyDeletionPreviewEndpoint: Endpoint = {
 
     const items = await getHierarchyDeletionPreview({
       permanentlyDelete,
-      permanentlyDeleteAssignedDocuments,
       req,
       search,
       selections,

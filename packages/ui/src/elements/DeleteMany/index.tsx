@@ -166,9 +166,6 @@ export function DeleteMany({
             {
               limit: 0,
               locale,
-              ...(collectionConfig.hierarchy && (deletePermanently || viewType === 'trash')
-                ? { permanentlyDeleteAssignedDocuments: true }
-                : {}),
               select: {},
               where: mergeListSearchAndWhere({
                 collectionConfig,
