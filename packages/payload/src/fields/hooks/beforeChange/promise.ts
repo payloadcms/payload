@@ -568,10 +568,12 @@ export const promise = async ({
           )
 
           if (!fieldBlock) {
-            errors.push({
-              message: req.t('validation:invalidBlock', { block: blockTypeToMatch }),
-              path: `${path}.${rowIndex}.blockType`,
-            })
+            if (!readOnly) {
+              errors.push({
+                message: req.t('validation:invalidBlock', { block: blockTypeToMatch }),
+                path: `${path}.${rowIndex}.blockType`,
+              })
+            }
             return
           }
 
