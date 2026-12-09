@@ -25,6 +25,8 @@ export function getVersionFileSelect({
     const fileSelect = getFileReadSelect({ collection, select: select.version })
     if (fileSelect) {
       expanded.version = fileSelect
+    } else if (include) {
+      expanded.version = true
     } else {
       delete expanded.version
     }

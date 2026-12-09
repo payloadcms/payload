@@ -84,6 +84,48 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     expect(stored.filename).toEqual({ en: english.filename, fr: renamed.filename })
   })
 
+  for (const overrideAccess of [false, true]) {
+    test(`returns selected version fields with a custom thumbnail when overrideAccess is ${overrideAccess}`, async ({
+      payload,
+    }) => {
+      const collection = 'localized-restore-media'
+      const upload = payload.collections[collection].config.upload
+      const previous = upload.adminThumbnail
+      try {
+        upload.adminThumbnail = ({ doc }) =>
+          typeof doc.credit === 'string' ? '/thumb/' + doc.credit : null
+        const doc = await payload.create({
+          collection,
+          data: { caption: 'French caption', credit: 'French credit' },
+          file: await imageFile({ name: 'french', red: 20 }),
+          locale: 'fr',
+        })
+        const where = { parent: { equals: doc.id } }
+        const {
+          docs: [version],
+        } = await payload.findVersions({ collection, where })
+        const read = {
+          collection,
+          locale: 'fr',
+          overrideAccess,
+          select: { createdAt: true, version: { caption: true, thumbnailURL: true } },
+        } as const
+        const expected = {
+          id: version!.id,
+          createdAt: version!.createdAt,
+          version: { caption: 'French caption', thumbnailURL: '/thumb/French credit' },
+        }
+
+        const listed = await payload.findVersions({ ...read, where })
+        const byID = await payload.findVersionByID({ ...read, id: String(version!.id) })
+        expect(listed.docs).toEqual([expected])
+        expect(byID).toEqual(expected)
+      } finally {
+        upload.adminThumbnail = previous
+      }
+    })
+  }
+
   test('returns the saved autosave when its file cleanup query fails without a transaction', async ({
     payload,
   }) => {
