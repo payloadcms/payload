@@ -1,5 +1,7 @@
 import type { Field } from 'payload'
 
+import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
+
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 
 export const nativeLifecycleEvents: {
@@ -150,7 +152,42 @@ export default buildConfigWithDefaults({
             },
           ],
         },
-        fields: [...fields],
+        fields: [
+          ...fields,
+          { name: 'translatedKey', type: 'text', localized: true, unique: true },
+          {
+            name: 'legacyRelated',
+            type: 'relationship',
+            localized: true,
+            relationTo: nativeValidationSlug,
+            filterOptions: () => false,
+            validate: () => true,
+          },
+          {
+            name: 'translatedContent',
+            type: 'richText',
+            localized: true,
+            editor: lexicalEditor({
+              features: [
+                BlocksFeature({
+                  blocks: [
+                    {
+                      slug: 'filtered-link',
+                      fields: [
+                        {
+                          name: 'target',
+                          type: 'relationship',
+                          filterOptions: { title: { equals: 'Eligible target' } },
+                          relationTo: nativeValidationSlug,
+                        },
+                      ],
+                    },
+                  ],
+                }),
+              ],
+            }),
+          },
+        ],
       },
       { slug: nativeDraftValidationSlug, fields: [...fields], versions: { drafts: true } },
     ],

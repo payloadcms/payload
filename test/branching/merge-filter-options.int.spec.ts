@@ -80,6 +80,70 @@ const prepareTranslatedRelationship = async ({
   return { dependent, target, trusted }
 }
 
+async function prepareConflictingTranslation({ payload }: { payload: Payload }) {
+  const trusted = createTrustedPayload(payload)
+  const collection = nativeValidationSlug
+  const main = await trusted.create({ collection, data: { ...validData, translatedKey: 'main' } })
+  await trusted.update({ id: main.id, collection, locale: 'fr', data: { translatedKey: 'shared' } })
+  await trusted.create({ collection: branchesSlug, data: { name: branch } })
+  const created = await trusted.create({
+    branch,
+    collection,
+    data: { ...validData, translatedKey: 'branch' },
+  })
+  await trusted.update({
+    id: created.id,
+    branch,
+    collection,
+    locale: 'fr',
+    data: { translatedKey: 'shared' },
+  })
+
+  return { created, trusted }
+}
+
+async function prepareFilteredTranslation({
+  payload,
+  richText,
+}: {
+  payload: Payload
+  richText: boolean
+}) {
+  const trusted = createTrustedPayload(payload)
+  const collection = nativeValidationSlug
+  const target = await trusted.create({
+    collection,
+    data: { ...validData, title: 'Eligible target' },
+  })
+  await trusted.create({ collection: branchesSlug, data: { name: branch } })
+  const created = await trusted.create({ branch, collection, data: validData })
+  const data = richText
+    ? {
+        translatedContent: {
+          root: {
+            type: 'root',
+            direction: null,
+            format: '',
+            indent: 0,
+            version: 1,
+            children: [
+              {
+                type: 'block',
+                version: 2,
+                format: '',
+                fields: { id: 'link-node', blockType: 'filtered-link', target: target.id },
+              },
+            ],
+          },
+        },
+      }
+    : { related: target.id }
+  await trusted.update({ id: created.id, branch, collection, locale: 'fr', data })
+  await trusted.update({ id: target.id, collection, data: { title: 'Ineligible target' } })
+
+  return { created, trusted }
+}
+
 test.suite('Branch merge relationship filters', { config: './native-validation.config.ts' }, () => {
   let reference: RelationshipField
   let previousFilter: RelationshipField['filterOptions']
@@ -103,6 +167,82 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test.afterEach(() => {
     reference.filterOptions = previousFilter
     vi.restoreAllMocks()
+  })
+
+  for (const [fieldPath, prepare] of [
+    ['translatedKey', prepareConflictingTranslation],
+    [
+      'related',
+      ({ payload }: { payload: Payload }) =>
+        prepareFilteredTranslation({ payload, richText: false }),
+    ],
+    [
+      'translatedContent.target',
+      ({ payload }: { payload: Payload }) =>
+        prepareFilteredTranslation({ payload, richText: true }),
+    ],
+  ] as const) {
+    test(`should report an invalid French ${fieldPath} in merge preview`, async ({ payload }) => {
+      const { created, trusted } = await prepare({ payload })
+      const result = await trusted.branches.merge({ branch, dryRun: true })
+
+      expect(result.validationErrors).toContainEqual(
+        expect.objectContaining({
+          docID: created.id,
+          locale: 'fr',
+          path: `data.${fieldPath}`,
+        }),
+      )
+      expect(result.canMerge).toBe(false)
+    })
+
+    test(`should reject an invalid French ${fieldPath} when promoting the document`, async ({
+      payload,
+    }) => {
+      const { created, trusted } = await prepare({ payload })
+      vi.spyOn(payload.config.branching, 'validate').mockResolvedValue({ valid: true, errors: [] })
+
+      await expect(trusted.branches.merge({ branch })).rejects.toMatchObject({
+        name: 'ValidationError',
+        data: { errors: expect.arrayContaining([expect.objectContaining({ path: fieldPath })]) },
+      })
+      expect(
+        await trusted.findByID({
+          id: created.id,
+          collection: nativeValidationSlug,
+          branch: 'main',
+          disableErrors: true,
+        }),
+      ).toBeNull()
+    })
+  }
+
+  test('should promote a translated relationship accepted by its custom validator', async ({
+    payload,
+  }) => {
+    const trusted = createTrustedPayload(payload)
+    const collection = nativeValidationSlug
+    const target = await trusted.create({ collection, data: validData })
+    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    const created = await trusted.create({ branch, collection, data: validData })
+    await trusted.update({
+      id: created.id,
+      branch,
+      collection,
+      locale: 'fr',
+      data: { legacyRelated: target.id },
+    })
+
+    expect((await trusted.branches.merge({ branch, dryRun: true })).canMerge).toBe(true)
+    expect((await trusted.branches.merge({ branch })).merged).toHaveLength(1)
+    const main = await trusted.findByID({
+      id: created.id,
+      collection,
+      depth: 0,
+      fallbackLocale: false,
+      locale: 'fr',
+    })
+    expect(main.legacyRelated).toBe(target.id)
   })
 
   test('should preview and merge a filtered relationship to a selected create', async ({
