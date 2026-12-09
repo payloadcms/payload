@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useMemo } from 'react'
 
 import type { EditFormProps } from './types.js'
 
-import { Form, useForm } from '../../../forms/Form/index.js'
+import { useFormInitializing } from '../../../forms/Form/context.js'
+import { Form, useForm, useFormProcessing } from '../../../forms/Form/index.js'
 import { WatchChildErrors } from '../../../forms/WatchChildErrors/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentEvents } from '../../../providers/DocumentEvents/index.js'
@@ -117,14 +118,21 @@ export function EditForm({
 /**
  * Marks this file's form as processing while the bulk save runs, so every field, the file and a
  * custom `Upload` component lock the way they do during a save, which field config cannot undo.
+ * A form that mounts during the batch resets its processing state once it initializes, after
+ * this component's effects, so the lock is applied once initialization ends and again whenever
+ * the form drops it while the batch still runs.
  */
 function LockWhileBatchSaves() {
   const { isUploading } = useFormsManager()
   const { setProcessing } = useForm()
+  const isInitializing = useFormInitializing()
+  const isProcessing = useFormProcessing()
 
   useEffect(() => {
-    setProcessing(isUploading)
-  }, [isUploading, setProcessing])
+    if (!isInitializing && isProcessing !== isUploading) {
+      setProcessing(isUploading)
+    }
+  }, [isInitializing, isProcessing, isUploading, setProcessing])
 
   return null
 }

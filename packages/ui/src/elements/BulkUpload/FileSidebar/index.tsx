@@ -5,6 +5,7 @@ import React from 'react'
 
 import { SelectInput } from '../../../fields/Select/Input.js'
 import { CheckIcon } from '../../../icons/Check/index.js'
+import { ClockIcon } from '../../../icons/Clock/index.js'
 import { XIcon } from '../../../icons/X/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { getUploadPercent } from '../../../providers/UploadSessions/browser.js'
@@ -188,7 +189,7 @@ export function FileSidebar() {
                   <SidebarThumbnail file={currentFile} formID={formID} />
                   {/* The compact layout shows only thumbnails; this badge stands in for the status
                       text, which stays in the row's name for screen readers. */}
-                  {fileStatus && fileStatus.kind !== 'waiting' ? (
+                  {fileStatus ? (
                     <span
                       aria-hidden="true"
                       className={`${baseClass}__statusBadge ${baseClass}__statusBadge--${fileStatus.kind}`}
@@ -197,6 +198,8 @@ export function FileSidebar() {
                         <CheckIcon />
                       ) : fileStatus.kind === 'failed' ? (
                         <XIcon />
+                      ) : fileStatus.kind === 'waiting' ? (
+                        <ClockIcon />
                       ) : (
                         (fileStatus.short ?? '…')
                       )}

@@ -1896,6 +1896,17 @@ describe('Uploads', () => {
         ).toBeDisabled()
         await expect(page.locator('#field-alt')).not.toBeEditable()
 
+        // Showing another file mounts its form during the batch. That form counts as processing
+        // too, which locks every field, also one with `admin.readOnly: false`.
+        await fileRows.nth(1).click()
+        await expect(page.locator('#field-filemanager-filename')).toHaveValue('image.png')
+        await expect(dialog.locator('form[data-form-ready]')).toHaveAttribute(
+          'data-form-ready',
+          'false',
+        )
+        await expect(page.locator('#field-alt')).not.toBeEditable()
+        await expect(page.locator('.file-manager__remove')).toBeDisabled()
+
         // A finished file says so while the next one is sent.
         await expect(fileRows.nth(0)).toContainText('Saved', { timeout: POLL_TOPASS_TIMEOUT })
       } finally {
@@ -1940,6 +1951,13 @@ describe('Uploads', () => {
           // The strip shows only thumbnails, so a badge shows the progress; the row's name keeps
           // the file name and the full status.
           await expect(firstRow.locator('.file-selections__statusBadge')).toHaveText(/\d+%|…/)
+          // A waiting file shows a badge too, not only a dimmed thumbnail.
+          await expect(
+            page
+              .locator('.file-selections__fileRow')
+              .nth(1)
+              .locator('.file-selections__statusBadge--waiting'),
+          ).toBeVisible()
           await expect(firstRow).toHaveAccessibleName(/ios-image\.jpeg.*Uploading/)
         } finally {
           await stopThrottling()
