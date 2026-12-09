@@ -37,6 +37,7 @@ export default buildConfigWithDefaults({
         ...media,
         fields: [
           ...media.fields,
+          { name: 'location', type: 'point' },
           { name: 'relatedMedia', type: 'relationship', relationTo: 'localized-unversioned' },
         ],
       },

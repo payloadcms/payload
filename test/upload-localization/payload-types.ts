@@ -241,6 +241,11 @@ export interface UserAuthOperations {
 export interface LocalizedMedia {
   id: string;
   caption?: string | null;
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  location?: [number, number] | null;
   relatedMedia?: (string | null) | LocalizedUnversioned;
   createdBy?: {
     relationTo: 'users';
@@ -1008,6 +1013,7 @@ export interface PayloadLlmInstruction {
  */
 export interface LocalizedMediaSelect<T extends boolean = true> {
   caption?: T;
+  location?: T;
   relatedMedia?: T;
   createdBy?: T;
   updatedBy?: T;

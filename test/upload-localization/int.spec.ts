@@ -320,7 +320,12 @@ test.suite('Localized uploads', { config: './config.ts' }, () => {
       payload,
       restClient,
     }) => {
-      const english = await payload.create({ collection, data: {}, filePath: image, locale: 'en' })
+      const english = await payload.create({
+        collection,
+        data: { location: [1, 2] },
+        filePath: image,
+        locale: 'en',
+      })
       const options = { collection, id: english.id, locale: 'fr' } as const
       const versions = async () =>
         (
@@ -352,6 +357,7 @@ test.suite('Localized uploads', { config: './config.ts' }, () => {
       expect(await remove()).toBe(english.id)
       const afterRemoval = await payload.findByID({ ...options, fallbackLocale: false })
       expect(afterRemoval.filename).toBeFalsy()
+      expect(afterRemoval.location).toEqual([1, 2])
       const retained = (await versions()).map(({ id }) => id)
       expect(retained).toHaveLength(3)
       const directory = payload.collections[collection].config.upload.staticDir!
@@ -481,6 +487,46 @@ test.suite('Localized uploads', { config: './config.ts' }, () => {
         caption: 'Changed by hook',
       })
     } finally {
+      config.hooks.beforeChange = beforeChange
+    }
+  })
+
+  test('saves a write hook change when an empty file removal matches a read hook value', async ({
+    payload,
+  }) => {
+    const { id } = await payload.create({
+      collection,
+      data: { caption: 'stored caption' },
+      filePath: image,
+      locale: 'en',
+    })
+    const config = payload.collections[collection].config
+    const caption = config.flattenedFields.find((field) => field.name === 'caption')
+    if (caption?.type !== 'text') {
+      throw new Error('Expected the caption text field')
+    }
+    const fieldHooks = caption.hooks
+    const beforeChange = config.hooks.beforeChange
+    const versions = () => payload.findVersions({ collection, where: { parent: { equals: id } } })
+    const count = (await versions()).totalDocs
+    const retry = () => payload.update({ collection, id, data: { filename: null }, locale: 'fr' })
+    try {
+      caption.hooks = { ...fieldHooks, afterRead: [() => 'display caption'] }
+      config.hooks.beforeChange = [
+        ...beforeChange,
+        ({ data }) => ({ ...data, caption: 'display caption' }),
+      ]
+      await retry()
+      const stored = await payload.db.findOne<{ caption?: null | string; id: typeof id }>({
+        collection,
+        where: { id: { equals: id } },
+      })
+      expect(stored?.caption).toBe('display caption')
+      expect((await versions()).totalDocs).toBe(count + 1)
+      await retry()
+      expect((await versions()).totalDocs).toBe(count + 1)
+    } finally {
+      caption.hooks = fieldHooks
       config.hooks.beforeChange = beforeChange
     }
   })

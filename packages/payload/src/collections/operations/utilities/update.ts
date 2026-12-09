@@ -39,6 +39,7 @@ import { deleteAssociatedFiles } from '../../../uploads/deleteAssociatedFiles.js
 import { runLocalFileUpdate } from '../../../uploads/fileVersioning/archive.js'
 import { uploadFiles } from '../../../uploads/uploadFiles.js'
 import { checkDocumentLockStatus } from '../../../utilities/checkDocumentLockStatus.js'
+import { flattenDataByLocale } from '../../../utilities/flattenDataByLocale.js'
 import { getTopLevelFieldNames } from '../../../utilities/getTopLevelFieldNames.js'
 import {
   hasDraftsEnabled,
@@ -178,7 +179,14 @@ export const updateDocument = async <
     req,
     showHiddenFields: true,
   })
-  // Compare after validation and field hooks so a retry still saves any actual changes.
+  const flattenRemovalData = (doc: JsonObject) =>
+    flattenDataByLocale({
+      configBlockReferences: config.blocks,
+      docWithLocales: doc,
+      fallbackLocale: false,
+      fields: collectionConfig.fields,
+      locale,
+    })
   const unchangedRemovalData: JsonObject | undefined =
     emptyFileData &&
     !publishAllLocalesArg &&
@@ -186,7 +194,7 @@ export const updateDocument = async <
     (!hasDraftsEnabled(collectionConfig) ||
       originalDoc._status === (isSavingDraft ? 'draft' : 'published'))
       ? {
-          ...originalDoc,
+          ...flattenRemovalData(docWithLocales),
           ...emptyFileData,
           ...(collectionConfig.authorship.updatedBy && req.user
             ? { updatedBy: { relationTo: req.user.collection, value: req.user.id } }
@@ -339,19 +347,21 @@ export const updateDocument = async <
   // /////////////////////////////////////
 
   let statusFieldValue: unknown
-  let unchangedFileRemoval = false
-
   let result: JsonObject = await beforeChange({
     ...beforeChangeArgs,
     onDataProcessed: (processedData) => {
       statusFieldValue = processedData._status
-      if (unchangedRemovalData) {
-        unchangedFileRemoval = Object.entries(processedData).every(([key, value]) =>
-          isDeepStrictEqual(value ?? null, unchangedRemovalData[key] ?? null),
-        )
-      }
     },
   })
+
+  let unchangedFileRemoval = false
+  if (unchangedRemovalData) {
+    // Compare the same locale and field representations after write hooks and storage transforms.
+    const processedData = flattenRemovalData(result)
+    unchangedFileRemoval = Object.keys(result).every((key) =>
+      isDeepStrictEqual(processedData[key] ?? null, unchangedRemovalData[key] ?? null),
+    )
+  }
 
   const shouldApplyAllLocalesStatusChange = canApplyAllLocalesStatusChange({
     canUpdateStatus: statusFieldAccess,
