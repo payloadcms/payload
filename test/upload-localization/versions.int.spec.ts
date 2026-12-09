@@ -263,9 +263,18 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     })
     const { access } = payload.collections[collection].config
     const previous = access.update
+    const findVersions = vi.spyOn(payload.db, 'findVersions')
+    let latestReadsAtFrenchAccess: number | undefined
     try {
-      access.update = ({ req }) =>
-        req.locale === 'fr' ? { caption: { equals: 'editable' } } : true
+      access.update = ({ req }) => {
+        if (req.locale === 'fr') {
+          latestReadsAtFrenchAccess = findVersions.mock.calls.filter(([query]) =>
+            JSON.stringify(query.where ?? {}).includes('"latest"'),
+          ).length
+          return { caption: { equals: 'editable' } }
+        }
+        return true
+      }
       await expect(
         payload.restoreVersion({
           collection,
@@ -275,7 +284,9 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
           overrideAccess: false,
         }),
       ).resolves.toHaveProperty('id', doc.id)
+      expect(latestReadsAtFrenchAccess).toBe(1)
     } finally {
+      findVersions.mockRestore()
       access.update = previous
     }
   })

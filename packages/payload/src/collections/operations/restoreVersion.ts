@@ -47,7 +47,7 @@ import { killTransaction } from '../../utilities/killTransaction.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
 import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
-import { getLatestCollectionVersion } from '../../versions/getLatestCollectionVersion.js'
+import { getLatestCollectionVersionWithMetadata } from '../../versions/getLatestCollectionVersion.js'
 import { getRestoredStatusesToAuthorize } from '../../versions/getRestoredStatusesToAuthorize.js'
 import { saveVersion } from '../../versions/saveVersion.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
@@ -216,13 +216,14 @@ export const restoreVersionOperation = async <
     // /////////////////////////////////////
     // fetch previousDoc
     // /////////////////////////////////////
-    const prevDocWithLocales = await getLatestCollectionVersion({
-      id: parentDocID,
-      config: collectionConfig,
-      payload,
-      query: findOneArgs,
-      req,
-    })
+    const { doc: prevDocWithLocales, version: currentVersion } =
+      await getLatestCollectionVersionWithMetadata({
+        id: parentDocID,
+        config: collectionConfig,
+        payload,
+        query: findOneArgs,
+        req,
+      })
 
     if (collectionConfig.upload?.localized && !overrideAccess) {
       const collection = collectionConfig
@@ -233,19 +234,7 @@ export const restoreVersionOperation = async <
         ...getFileLocales({ collection, doc: versionToRestoreWithLocales }),
         ...getFileLocales({ collection, doc: prevDocWithLocales }),
       ])
-      const latestDraft =
-        draftArg && collection.versions?.drafts
-          ? (
-              await payload.db.findVersions({
-                collection: collection.slug,
-                limit: 1,
-                pagination: false,
-                req,
-                select: { id: true },
-                where: { and: [{ parent: { equals: parentDocID } }, { latest: { equals: true } }] },
-              })
-            ).docs[0]
-          : undefined
+      const latestDraft = draftArg ? currentVersion : undefined
       for (const fileLocale of locales) {
         const scoped = isolateObjectProperty(req, ['fallbackLocale', 'locale'])
         scoped.locale = fileLocale
