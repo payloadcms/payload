@@ -971,12 +971,14 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
     })
   } else if (field.type === 'tabs') {
     if (!filter || filter(args)) {
+      const tabPreferences = preferences?.fields?.[path]
+      const storedTab = tabPreferences?.activeTab ?? tabPreferences?.tabIndex
       const activeTab =
         previousFormState?.[path]?.activeTab ??
-        resolveRestoredTabIndex({
-          storedTabIndex: preferences?.fields?.[path]?.tabIndex,
-          tabCount: field.tabs.length,
-        })
+        // The tabs field falls back to its first visible tab for unknown names
+        (typeof storedTab === 'string'
+          ? storedTab
+          : resolveRestoredTabIndex({ storedTabIndex: storedTab, tabCount: field.tabs.length }))
 
       state[path] = {
         ...(activeTab !== undefined && { activeTab }),

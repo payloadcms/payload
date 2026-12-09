@@ -1,6 +1,6 @@
 type Args = {
   /**
-   * The `tabIndex` read back from the document's stored preferences. Untyped
+   * The tab index read back from the document's stored preferences. Untyped
    * because preferences are user data and may hold anything.
    */
   storedTabIndex: unknown
