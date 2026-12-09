@@ -111,7 +111,7 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
   }
 
   for (const operation of ['delete', 'trash'] as const) {
-    test(`should retain default tag relationships and trash folder contents on ${operation}`, async ({
+    test(`should retain default tag relationships and handle folder contents on ${operation}`, async ({
       payload,
     }) => {
       const removedFolder = await payload.create({
@@ -224,36 +224,48 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
       await expect(
         payload.findByID({ id: childPage.id, collection: localizedPagesSlug }),
       ).rejects.toThrow()
-      expect(
-        (await payload.findByID({ id: page.id, collection: localizedPagesSlug, trash: true }))
-          .deletedAt,
-      ).toBeTruthy()
-      expect(
-        (await payload.findByID({ id: childPage.id, collection: localizedPagesSlug, trash: true }))
-          .deletedAt,
-      ).toBeTruthy()
-      const trashedDraft = await payload.findByID({
-        id: page.id,
+      const expectedRemaining = operation === 'trash' ? 1 : 0
+      const storedAfter = await payload.find({
+        collection: localizedPagesSlug,
+        depth: 0,
+        trash: true,
+        where: { id: { equals: page.id } },
+      })
+      const childAfter = await payload.find({
+        collection: localizedPagesSlug,
+        depth: 0,
+        trash: true,
+        where: { id: { equals: childPage.id } },
+      })
+      const draftAfter = await payload.find({
         collection: localizedPagesSlug,
         depth: 0,
         draft: true,
         locale: 'es',
         trash: true,
+        where: { id: { equals: page.id } },
       })
-      expect(trashedDraft).toMatchObject({
-        _status: 'draft',
-        title: 'Draft title',
-      })
-      expect(trashedDraft[folderFieldName]).toBe(draftFolder.id)
-      expect(trashedDraft.deletedAt).toBeTruthy()
-      const trashedVersions = await payload.db.findVersions({
+      const versionsAfterFolder = await payload.db.findVersions({
         collection: localizedPagesSlug,
         locale: 'all',
         pagination: false,
         where: { parent: { equals: page.id } },
       })
-      expect(trashedVersions.docs.find(({ latest }) => latest)?.version._status).toEqual(
-        versionsAfter.docs.find(({ latest }) => latest)?.version._status,
+      expect(storedAfter.docs).toHaveLength(expectedRemaining)
+      expect(childAfter.docs).toHaveLength(expectedRemaining)
+      expect(draftAfter.docs).toHaveLength(expectedRemaining)
+      expect(Boolean(storedAfter.docs[0]?.deletedAt)).toBe(operation === 'trash')
+      expect(Boolean(childAfter.docs[0]?.deletedAt)).toBe(operation === 'trash')
+      expect(draftAfter.docs[0]?._status).toBe(operation === 'trash' ? 'draft' : undefined)
+      expect(draftAfter.docs[0]?.title).toBe(operation === 'trash' ? 'Draft title' : undefined)
+      expect(draftAfter.docs[0]?.[folderFieldName]).toBe(
+        operation === 'trash' ? draftFolder.id : undefined,
+      )
+      expect(versionsAfterFolder.docs.length > 0).toBe(operation === 'trash')
+      expect(versionsAfterFolder.docs.find(({ latest }) => latest)?.version._status).toEqual(
+        operation === 'trash'
+          ? versionsAfter.docs.find(({ latest }) => latest)?.version._status
+          : undefined,
       )
     })
   }
@@ -310,7 +322,7 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
     expect(pending.deletedAt).toBeTruthy()
   })
 
-  test('permanently deletes assigned pages when requested', async ({ payload }) => {
+  test('permanently deletes assigned pages when deleting a folder', async ({ payload }) => {
     const folder = await payload.create({ collection: foldersSlug, data: { title: 'Old folder' } })
     const page = await payload.create({
       collection: localizedPagesSlug,
@@ -324,7 +336,6 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
     await payload.delete({
       collection: foldersSlug,
       id: folder.id,
-      permanentlyDeleteAssignedDocuments: true,
     })
 
     await expect(

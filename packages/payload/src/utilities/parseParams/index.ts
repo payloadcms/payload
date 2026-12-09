@@ -21,7 +21,6 @@ export type RawParams = {
   overrideLock?: string
   page?: string
   pagination?: string
-  permanentlyDeleteAssignedDocuments?: string
   populate?: unknown
   publishAllLocales?: string
   select?: unknown
@@ -44,7 +43,6 @@ export type ParsedParams = {
   overrideLock?: boolean
   page?: number
   pagination?: boolean
-  permanentlyDeleteAssignedDocuments?: boolean
   populate?: PopulateType
   publishAllLocales?: boolean
   select?: SelectType
@@ -60,7 +58,6 @@ export const booleanParams = [
   'draft',
   'trash',
   'overrideLock',
-  'permanentlyDeleteAssignedDocuments',
   'pagination',
   'flattenLocales',
   'publishAllLocales',
