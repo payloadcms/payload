@@ -58,7 +58,7 @@ export function getUploadStorage({
     uploadReference && typeof uploadReference === 'object' && !('uploadId' in uploadReference)
   const verifiedOriginal = getVerifiedProviderOriginal({ file, req })
   const providerOriginal =
-    hasProviderDirectReference && verifiedOriginal && typeof upload.adapter === 'string'
+    hasProviderDirectReference && verifiedOriginal
       ? {
           _objectKey: verifiedOriginal._objectKey,
           filename: verifiedOriginal.filename,

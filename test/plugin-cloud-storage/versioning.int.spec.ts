@@ -72,7 +72,9 @@ async function storeSessionFile({
     collection: uploadSessionsCollectionSlug,
     where: { id: { equals: session.id } },
   })
-  versionedCloudFiles.set(record!.storage.object.storageFilePath, bytes)
+  const key = record!.storage.object.storageFilePath
+  versionedCloudFiles.set(key, bytes)
+  return key
 }
 
 test.suite('versioned cloud storage', { config: './config.ts' }, () => {
@@ -758,38 +760,61 @@ test.suite('versioned cloud storage', { config: './config.ts' }, () => {
     expect((await create()).status).toBe(201)
   })
 
-  test('finishes a custom segmented upload without requiring an adapter name', async ({
-    payload,
-    restClient,
-  }) => {
-    const collection = 'localized-cloud'
-    const doc = await payload.create({ collection, data: {}, filePath: firstFile })
-    const sessions = `/${uploadSessionsCollectionSlug}` as const
-    const upload = payload.collections[collection].config.upload
-    const adapterName = upload.adapter
-    try {
-      delete upload.adapter
-      const bytes = await readFile(secondFile)
-      const created = await restClient.POST(sessions, {
-        body: JSON.stringify({
-          collectionSlug: collection,
-          file: { filename: 'custom.png', mimeType: 'image/png', size: bytes.length },
-          operation: 'update',
-          targetID: String(doc.id),
-        }),
-      })
-      expect(created.status).toBe(201)
-      const session: ClientUploadSession = await created.json()
-      await storeSessionFile({ bytes, payload, session })
-      const saved = await restClient.POST(`${sessions}/${session.id}/complete`, {
-        body: JSON.stringify({ data: {} }),
-      })
-      expect(saved.status).toBe(200)
-      expect((await saved.json()).doc.id).toBe(doc.id)
-    } finally {
-      upload.adapter = adapterName
-    }
-  })
+  for (const nameSetting of ['with', 'without']) {
+    test(`preserves the stored file of a custom segmented upload ${nameSetting} an adapter name`, async ({
+      payload,
+      restClient,
+    }) => {
+      const collection = 'localized-cloud'
+      const doc = await payload.create({ collection, data: {}, filePath: firstFile })
+      const sessions = `/${uploadSessionsCollectionSlug}` as const
+      const upload = payload.collections[collection].config.upload
+      const adapterName = upload.adapter
+      try {
+        if (nameSetting === 'without') {
+          delete upload.adapter
+        }
+        const bytes = await readFile(secondFile)
+        const created = await restClient.POST(sessions, {
+          body: JSON.stringify({
+            collectionSlug: collection,
+            file: { filename: 'custom.png', mimeType: 'image/png', size: bytes.length },
+            operation: 'update',
+            targetID: String(doc.id),
+          }),
+        })
+        expect(created.status).toBe(201)
+        const session: ClientUploadSession = await created.json()
+        const uploadedKey = await storeSessionFile({ bytes, payload, session })
+        const saved = await restClient.POST(`${sessions}/${session.id}/complete`, {
+          body: JSON.stringify({ data: {} }),
+        })
+        expect(saved.status).toBe(200)
+        const { doc: completed } = await saved.json()
+        expect(completed.id).toBe(doc.id)
+        const stored = await payload.findByID({
+          collection,
+          id: completed.id,
+          showHiddenFields: true,
+        })
+        expect(stored.original).toBeDefined()
+        for (const role of [stored, stored.original!]) {
+          const url = new URL(role.url!, restClient.serverURL)
+          const download = await restClient.GET(
+            `/${url.pathname.slice('/api/'.length)}${url.search}`,
+          )
+          expect(download.status).toBe(200)
+          expect(Buffer.from(await download.arrayBuffer())).toEqual(bytes)
+          expect(role.filename).toBe('custom.png')
+          expect(path.posix.join(role.prefix ?? '', role._objectKey ?? '', role.filename!)).toBe(
+            uploadedKey,
+          )
+        }
+      } finally {
+        upload.adapter = adapterName
+      }
+    })
+  }
 
   test('allows a new localized session after an abandoned upload expires', async ({
     payload,
