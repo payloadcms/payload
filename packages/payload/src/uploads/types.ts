@@ -266,6 +266,8 @@ export type UploadConfig = {
       trackStagedObject: (object: StagedObject) => void
     }) => Promise<void>
     resolveStorageKey: (args: { _objectKey?: string; filename: string; prefix?: string }) => string
+    /** The document prefix used when storing a new upload. */
+    resolveUploadPrefix?: (args: { prefix?: string }) => string
     stage: (args: {
       data: Record<string, unknown>
       files: FileToSave[]

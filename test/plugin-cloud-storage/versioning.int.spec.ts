@@ -76,6 +76,49 @@ async function storeSessionFile({
 }
 
 test.suite('versioned cloud storage', { config: './config.ts' }, () => {
+  test('serves both localized uploads when their prefixes normalize to the same folder', async ({
+    payload,
+    restClient,
+  }) => {
+    const collection = 'localized-cloud'
+    const englishBytes = await readFile(firstFile)
+    const frenchBytes = await readFile(secondFile)
+    const english = await payload.create({
+      collection,
+      data: { prefix: 'one/two' },
+      file: {
+        name: 'photo.png',
+        data: englishBytes,
+        mimetype: 'image/png',
+        size: englishBytes.length,
+      },
+      locale: 'en',
+    })
+    const french = await payload.create({
+      collection,
+      data: { prefix: 'one//two' },
+      file: {
+        name: 'photo.png',
+        data: frenchBytes,
+        mimetype: 'image/png',
+        size: frenchBytes.length,
+      },
+      locale: 'fr',
+    })
+
+    expect(french.prefix).toBe(english.prefix)
+    expect(french.url).not.toBe(english.url)
+    for (const [doc, bytes] of [
+      [english, englishBytes],
+      [french, frenchBytes],
+    ] as const) {
+      const url = new URL(doc.url!, restClient.serverURL)
+      const download = await restClient.GET(`/${url.pathname.slice('/api/'.length)}${url.search}`)
+      expect(download.status).toBe(200)
+      expect(Buffer.from(await download.arrayBuffer())).toEqual(bytes)
+    }
+  })
+
   test('restores a historical file into the current shared prefix', async ({ payload }) => {
     const collection = 'localized-cloud'
     const doc = await payload.create({

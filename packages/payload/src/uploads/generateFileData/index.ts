@@ -387,6 +387,15 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
           })
         : undefined
 
+    const submittedPrefix = (data as { prefix?: unknown } | undefined)?.prefix
+    let prefix = typeof submittedPrefix === 'string' ? submittedPrefix : undefined
+    if (collection.upload.localized && collection.upload.fileOperations?.resolveUploadPrefix) {
+      // An unprefixed file URL searches all prefixes.
+      prefix =
+        collection.upload.fileOperations.resolveUploadPrefix({
+          prefix: prefix ?? currentFileData?.prefix,
+        }) || undefined
+    }
     output = await buildUploadOutput({
       collection,
       currentFileData,
@@ -397,8 +406,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
       isResettingCrop,
       pipelineDoc,
       pipelineOriginalDoc,
-      // Extract prefix if present (added by plugin-cloud-storage)
-      prefix: (data as Record<string, unknown>)?.prefix as string | undefined,
+      prefix,
       req,
       retainedOriginal,
       shouldOverwriteExistingFiles,
