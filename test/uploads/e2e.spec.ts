@@ -1085,8 +1085,9 @@ describe('Uploads', () => {
     await page.setInputFiles('input[type="file"]', path.resolve(dirname, './ios-image.jpeg'))
     await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
 
-    // 1.1 MB at 200 KB/s takes about 5 seconds to send.
-    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+    // 1.1 MB at 50 KB/s takes about 20 seconds, so the form unmounts while the file is still sent
+    // even when the next page loads slowly.
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 50 * 1024, page })
 
     try {
       await page.click('#action-save')
@@ -1287,6 +1288,65 @@ describe('Uploads', () => {
         ),
       )
       .toEqual(['Keep me'])
+
+    await payload.delete({ collection: uploadWithRowsSlug, id: doc.id })
+  })
+
+  test('should not send a row the save removed after editing during the upload', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+
+    const doc = await payload.create({
+      collection: uploadWithRowsSlug,
+      data: { notes: [{ text: 'Keep me' }, { text: 'Second' }], title: 'Before' },
+      filePath: path.resolve(dirname, './image.png'),
+    })
+    const uploadWithRowsURL = new AdminUrlUtil(serverURL, uploadWithRowsSlug)
+
+    await gotoAndWaitForForm(page, uploadWithRowsURL.edit(doc.id))
+    // A beforeChange hook removes this row while the save runs.
+    await page.locator('#field-notes__1__text').fill('Dropped by hook')
+    await page.locator('.file-toolbar__filename-btn').click()
+    await page.locator('.popup-button-list__button', { hasText: 'Replace file' }).click()
+    await page.setInputFiles(
+      '.file-manager input[type="file"]',
+      path.join(dirname, 'ios-image.jpeg'),
+    )
+
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    try {
+      await page.click('#action-save')
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+      await page.locator('#field-title').fill('Edited while uploading')
+    } finally {
+      await stopThrottling()
+    }
+
+    await expect(page.locator('.payload-toast-container')).toContainText('successfully', {
+      timeout: POLL_TOPASS_TIMEOUT,
+    })
+    await expect(page.locator('#field-notes .array-field__row')).toHaveCount(1)
+    await expect(page.locator('#field-notes__0__text')).toHaveValue('Keep me')
+    await expect(page.locator('#field-title')).toHaveValue('Edited while uploading')
+
+    // The next save sends the title edit, without the row the server removed.
+    await closeAllToasts(page)
+
+    const saveResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' &&
+        response.url().includes(`/api/${uploadWithRowsSlug}/${doc.id}`),
+    )
+
+    await saveDocAndAssert(page)
+    expect((await saveResponse).request().postData() ?? '').not.toContain('Dropped by hook')
+
+    const saved = await payload.findByID({ collection: uploadWithRowsSlug, id: doc.id })
+
+    expect(saved.title).toBe('Edited while uploading')
+    expect(saved.notes?.map(({ text }) => text)).toEqual(['Keep me'])
 
     await payload.delete({ collection: uploadWithRowsSlug, id: doc.id })
   })

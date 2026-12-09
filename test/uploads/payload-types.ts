@@ -3743,6 +3743,7 @@ export interface FileAccessMedia {
  */
 export interface UploadWithRow {
   id: string;
+  title?: string | null;
   notes?:
     | {
         text?: string | null;
@@ -7536,6 +7537,7 @@ export interface FileAccessMediaSelect<T extends boolean = true> {
  * via the `definition` "upload-with-rows_select".
  */
 export interface UploadWithRowsSelect<T extends boolean = true> {
+  title?: T;
   notes?:
     | T
     | {
