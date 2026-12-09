@@ -9,13 +9,7 @@ import { deleteByIDOperation } from '../operations/deleteByID.js'
 export const deleteByIDHandler: PayloadHandler = async (req) => {
   const { id, collection } = getRequestCollectionWithID(req)
 
-  const { depth, overrideLock, permanentlyDeleteAssignedDocuments, populate, select, trash } =
-    parseParams(req.query)
-
-  if (permanentlyDeleteAssignedDocuments !== undefined) {
-    req.context._payloadHierarchyPermanentlyDeleteAssignedDocuments =
-      permanentlyDeleteAssignedDocuments
-  }
+  const { depth, overrideLock, populate, select, trash } = parseParams(req.query)
 
   const doc = await deleteByIDOperation({
     id,

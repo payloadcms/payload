@@ -57,13 +57,6 @@ export type BaseOptions<TSlug extends CollectionSlug, TSelect extends SelectType
    */
   overrideLock?: boolean
   /**
-   * Permanently delete documents assigned through a single-value relationship to a deleted
-   * hierarchy item, even when their collection has Trash enabled. By default, those documents
-   * move to Trash. This has no effect when trashing the hierarchy item.
-   * @default false
-   */
-  permanentlyDeleteAssignedDocuments?: boolean
-  /**
    * Specify [populate](https://payloadcms.com/docs/queries/select#populate) to control which fields to include to the result from populated documents.
    */
   populate?: PopulateType
@@ -191,11 +184,6 @@ async function deleteLocal<
     showHiddenFields,
     trash,
     where,
-  }
-
-  if (options.permanentlyDeleteAssignedDocuments !== undefined) {
-    args.req.context._payloadHierarchyPermanentlyDeleteAssignedDocuments =
-      options.permanentlyDeleteAssignedDocuments
   }
 
   if (options.id) {

@@ -26,8 +26,6 @@ export async function handleHierarchyAssignmentsOnDelete({
 
   const allLocalesReq = isolateObjectProperty(req, 'locale')
   allLocalesReq.locale = 'all'
-  const deleteAssignedPermanently =
-    !deletedAt && req.context._payloadHierarchyPermanentlyDeleteAssignedDocuments === true
 
   for (const [collectionSlug, { fieldName, hasMany }] of Object.entries(
     collection.hierarchy.relatedCollections,
@@ -81,12 +79,12 @@ export async function handleHierarchyAssignmentsOnDelete({
     }
 
     for (const document of assignedDocuments.values()) {
-      if (relatedCollection.trash && !deleteAssignedPermanently) {
+      if (relatedCollection.trash && deletedAt) {
         if (document.needsTrash) {
           await req.payload.update({
             id: document.id,
             collection: collectionSlug,
-            data: { deletedAt: deletedAt ?? new Date().toISOString() },
+            data: { deletedAt },
             overrideAccess,
             req,
             trash: true,
