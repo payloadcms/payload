@@ -294,7 +294,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     and: 'Un',
     anotherUser: 'Cits lietotājs',
     anotherUserTakenOver: 'Cits lietotājs ir pārņēmis šī dokumenta rediģēšanu.',
-    apiResponse: 'API atbilde',
+    apiResponse: 'API atbilde, tikai lasāma',
     applyChanges: 'Pielietot izmaiņas',
     ascending: 'Augošā secībā',
     auto: 'Automātiska',

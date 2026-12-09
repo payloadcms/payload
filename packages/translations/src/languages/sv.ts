@@ -295,7 +295,7 @@ export const svTranslations: DefaultTranslationsObject = {
     and: 'Och',
     anotherUser: 'En annan användare',
     anotherUserTakenOver: 'En annan användare har tagit över redigeringen av detta dokument.',
-    apiResponse: 'API-svar',
+    apiResponse: 'API-svar, skrivskyddat',
     applyChanges: 'Verkställ ändringar',
     ascending: 'Stigande',
     auto: 'Automatiskt',

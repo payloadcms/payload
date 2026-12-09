@@ -293,7 +293,7 @@ export const csTranslations: DefaultTranslationsObject = {
     and: 'a',
     anotherUser: 'Jiný uživatel',
     anotherUserTakenOver: 'Jiný uživatel převzal úpravy tohoto dokumentu.',
-    apiResponse: 'Odpověď API',
+    apiResponse: 'Odpověď API, pouze pro čtení',
     applyChanges: 'Použít změny',
     ascending: 'Vzestupně',
     auto: 'Automaticky',

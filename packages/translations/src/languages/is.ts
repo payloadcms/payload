@@ -294,7 +294,7 @@ export const isTranslations: DefaultTranslationsObject = {
     and: 'Og',
     anotherUser: 'Annar notandi',
     anotherUserTakenOver: 'Annar notandi hefur tekið yfir skráningu þessarar færslu.',
-    apiResponse: 'API-svar',
+    apiResponse: 'API-svar, skrifvarið',
     applyChanges: 'Virkja breytingar',
     ascending: 'Hækkandi',
     auto: 'Sjálfvirkt',

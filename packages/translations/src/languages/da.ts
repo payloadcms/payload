@@ -294,7 +294,7 @@ export const daTranslations: DefaultTranslationsObject = {
     and: 'Og',
     anotherUser: 'En anden bruger',
     anotherUserTakenOver: 'En anden bruger har overtaget denne ressource.',
-    apiResponse: 'API-svar',
+    apiResponse: 'API-svar, skrivebeskyttet',
     applyChanges: 'Tilføj ændringer',
     ascending: 'Stigende',
     auto: 'Automatisk',

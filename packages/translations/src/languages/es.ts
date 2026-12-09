@@ -302,7 +302,7 @@ export const esTranslations: DefaultTranslationsObject = {
     and: 'Y',
     anotherUser: 'Otro usuario',
     anotherUserTakenOver: 'Otro usuario ha tomado el control de la edición de este documento.',
-    apiResponse: 'Respuesta de la API',
+    apiResponse: 'Respuesta de la API, solo lectura',
     applyChanges: 'Aplicar Cambios',
     ascending: 'Ascendente',
     auto: 'Automático',

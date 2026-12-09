@@ -295,7 +295,7 @@ export const plTranslations: DefaultTranslationsObject = {
     and: 'i',
     anotherUser: 'Inny użytkownik',
     anotherUserTakenOver: 'Inny użytkownik przejął edycję tego dokumentu.',
-    apiResponse: 'Odpowiedź API',
+    apiResponse: 'Odpowiedź API, tylko do odczytu',
     applyChanges: 'Zastosuj zmiany',
     ascending: 'Rosnąco',
     auto: 'Automatyczny',

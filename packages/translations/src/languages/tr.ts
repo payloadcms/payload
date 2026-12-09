@@ -299,7 +299,7 @@ export const trTranslations: DefaultTranslationsObject = {
     and: 've',
     anotherUser: 'Başka bir kullanıcı',
     anotherUserTakenOver: 'Başka bir kullanıcı bu belgenin düzenlemesini devraldı.',
-    apiResponse: 'API yanıtı',
+    apiResponse: 'API yanıtı, salt okunur',
     applyChanges: 'Değişiklikleri Uygula',
     ascending: 'artan',
     auto: 'Otomatik',

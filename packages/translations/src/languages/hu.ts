@@ -301,7 +301,7 @@ export const huTranslations: DefaultTranslationsObject = {
     and: 'És',
     anotherUser: 'Egy másik felhasználó',
     anotherUserTakenOver: 'Egy másik felhasználó átvette ennek a dokumentumnak a szerkesztését.',
-    apiResponse: 'API-válasz',
+    apiResponse: 'API-válasz, csak olvasható',
     applyChanges: 'Változtatások alkalmazása',
     ascending: 'Növekvő',
     auto: 'Automatikus',

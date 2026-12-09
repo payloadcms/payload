@@ -284,7 +284,7 @@ export const heTranslations: DefaultTranslationsObject = {
     and: 'וגם',
     anotherUser: 'משתמש אחר',
     anotherUserTakenOver: 'משתמש אחר השתלט על עריכת מסמך זה.',
-    apiResponse: 'תגובת API',
+    apiResponse: 'תגובת API, לקריאה בלבד',
     applyChanges: 'החל שינויים',
     ascending: 'בסדר עולה',
     auto: 'אוטו',

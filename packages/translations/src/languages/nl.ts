@@ -302,7 +302,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     and: 'En',
     anotherUser: 'Een andere gebruiker',
     anotherUserTakenOver: 'Een andere gebruiker heeft de bewerking van dit document overgenomen.',
-    apiResponse: 'API-antwoord',
+    apiResponse: 'API-antwoord, alleen-lezen',
     applyChanges: 'Breng wijzigingen aan',
     ascending: 'Oplopend',
     auto: 'Automatisch',

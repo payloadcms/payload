@@ -289,7 +289,7 @@ export const faTranslations: DefaultTranslationsObject = {
     and: 'و',
     anotherUser: 'کاربر دیگر',
     anotherUserTakenOver: 'کاربر دیگری ویرایش این صفحه را در دست گرفته است.',
-    apiResponse: 'پاسخ API',
+    apiResponse: 'پاسخ API, فقط خواندنی',
     applyChanges: 'اعمال تغییرات',
     ascending: 'صعودی',
     auto: 'خودکار',

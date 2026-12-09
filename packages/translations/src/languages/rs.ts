@@ -296,7 +296,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     and: 'И',
     anotherUser: 'Други корисник',
     anotherUserTakenOver: 'Други корисник је преузео уређивање овог документа.',
-    apiResponse: 'API одговор',
+    apiResponse: 'API одговор, само за читање',
     applyChanges: 'Примени промене',
     ascending: 'Узлазно',
     auto: 'Automatski',

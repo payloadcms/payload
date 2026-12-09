@@ -297,7 +297,7 @@ export const idTranslations: DefaultTranslationsObject = {
     and: 'Dan',
     anotherUser: 'Pengguna lain',
     anotherUserTakenOver: 'Pengguna lain telah mengambil alih pengeditan dokumen ini.',
-    apiResponse: 'Respons API',
+    apiResponse: 'Respons API, hanya baca',
     applyChanges: 'Terapkan Perubahan',
     ascending: 'Naik',
     auto: 'Otomatis',

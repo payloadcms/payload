@@ -295,7 +295,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     and: 'এবং',
     anotherUser: 'অন্য ব্যবহারকারী',
     anotherUserTakenOver: 'অন্য একজন ব্যবহারকারী এই ডকুমেন্ট সম্পাদনার দায়িত্ব নিয়েছেন।',
-    apiResponse: 'API প্রতিক্রিয়া',
+    apiResponse: 'API প্রতিক্রিয়া, শুধু পড়ার জন্য',
     applyChanges: 'পরিবর্তনগুলি প্রয়োগ করুন',
     ascending: 'আরোহী',
     auto: 'স্বয়ংক্রিয়',

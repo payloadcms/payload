@@ -288,7 +288,7 @@ export const arTranslations: DefaultTranslationsObject = {
     and: 'و',
     anotherUser: 'مستخدم آخر',
     anotherUserTakenOver: 'قام مستخدم آخر بالاستيلاء على تحرير هذا المستند.',
-    apiResponse: 'استجابة API',
+    apiResponse: 'استجابة API, للقراءة فقط',
     applyChanges: 'طبق التغييرات',
     ascending: 'تصاعدي',
     auto: 'تلقائي',

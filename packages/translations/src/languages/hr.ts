@@ -296,7 +296,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     and: 'i',
     anotherUser: 'Drugi korisnik',
     anotherUserTakenOver: 'Drugi korisnik je preuzeo uređivanje ovog dokumenta.',
-    apiResponse: 'API odgovor',
+    apiResponse: 'API odgovor, samo za čitanje',
     applyChanges: 'Primijeni promjene',
     ascending: 'Uzlazno',
     auto: 'Automatski',

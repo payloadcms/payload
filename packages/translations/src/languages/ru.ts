@@ -299,7 +299,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     and: 'А также',
     anotherUser: 'Другой пользователь',
     anotherUserTakenOver: 'Другой пользователь взял на себя редактирование этого документа.',
-    apiResponse: 'Ответ API',
+    apiResponse: 'Ответ API, только для чтения',
     applyChanges: 'Применить изменения',
     ascending: 'Восходящий',
     auto: 'Автоматически',

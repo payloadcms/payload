@@ -294,7 +294,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     and: 'і',
     anotherUser: 'Інший користувач',
     anotherUserTakenOver: 'Інший користувач взяв на себе редагування цього документа.',
-    apiResponse: 'Відповідь API',
+    apiResponse: 'Відповідь API, лише для читання',
     applyChanges: 'Застосувати зміни',
     ascending: 'В порядку зростання',
     auto: 'Авто',

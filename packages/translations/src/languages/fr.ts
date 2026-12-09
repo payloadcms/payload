@@ -306,7 +306,7 @@ export const frTranslations: DefaultTranslationsObject = {
     and: 'Et',
     anotherUser: 'Un autre utilisateur',
     anotherUserTakenOver: 'Un autre utilisateur a pris en charge la modification de ce document.',
-    apiResponse: 'Réponse de l’API',
+    apiResponse: 'Réponse de l’API, lecture seule',
     applyChanges: 'Appliquer les modifications',
     ascending: 'Ascendant',
     auto: 'Automatique',

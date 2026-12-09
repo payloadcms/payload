@@ -15,6 +15,20 @@ function compare({ from, to }: { from: string; to: string }) {
 }
 
 describe('spoken deletion boundaries', () => {
+  it.each([
+    { from: 'a  b', to: 'a b' },
+    { from: 'a b', to: 'a  b' },
+    { from: 'a\tb', to: 'a b' },
+    { from: 'a\nb', to: 'a b' },
+  ])('should preserve whitespace-only changes from $from to $to', ({ from, to }) => {
+    const [previous, current] = compare({ from: `<p>${from}</p>`, to: `<p>${to}</p>` })
+
+    expect(previous).toBe(`<p data-seq="1">${from}</p>`)
+    expect(current).toBe(`<p data-seq="1">${to}</p>`)
+    expect(previous).not.toContain('Deleted text')
+    expect(current).not.toContain('Deleted text')
+  })
+
   it('should identify only the deleted words in their original position', () => {
     const [previous, current] = compare({
       from: '<p>The quick brown fox</p>',

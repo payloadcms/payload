@@ -296,7 +296,7 @@ export const skTranslations: DefaultTranslationsObject = {
     and: 'a',
     anotherUser: 'Iný používateľ',
     anotherUserTakenOver: 'Iný používateľ prevzal úpravy tohto dokumentu.',
-    apiResponse: 'Odpoveď API',
+    apiResponse: 'Odpoveď API, iba na čítanie',
     applyChanges: 'Použiť zmeny',
     ascending: 'Vzostupne',
     auto: 'Automaticky',

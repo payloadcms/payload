@@ -301,7 +301,7 @@ export const roTranslations: DefaultTranslationsObject = {
     and: 'Şi',
     anotherUser: 'Un alt utilizator',
     anotherUserTakenOver: 'Un alt utilizator a preluat editarea acestui document.',
-    apiResponse: 'Răspuns API',
+    apiResponse: 'Răspuns API, doar citire',
     applyChanges: 'Aplicați modificările',
     ascending: 'Ascendant',
     auto: 'Automat',

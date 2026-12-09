@@ -175,6 +175,43 @@ test.describe('WCAG 2.2 Level AA', () => {
       }
     })
 
+    test('should preserve comparison file-card wrappers at mobile and desktop widths', async () => {
+      const viewport = page.viewportSize()!
+      try {
+        await page.goto(`${postsURL.admin}/status-messages`)
+        const comparison = page.locator('.version-file-comparison')
+        const sides = comparison.locator('.field-diff-content > [role="group"]')
+        await expect(sides).toHaveCount(2)
+        for (const width of [390, 1024]) {
+          await page.setViewportSize({ width, height: 844 })
+          for (const side of await sides.all()) {
+            await expect(side).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+            await expect(side).toHaveCSS('min-height', 'auto')
+            await expect(side).toHaveCSS('overflow', 'visible')
+            await expect(side).toHaveCSS('padding-top', '0px')
+          }
+          await expect(sides.first()).toHaveCSS('padding-inline-end', width < 768 ? '0px' : '12px')
+          await expect(sides.last()).toHaveCSS('padding-inline-start', width < 768 ? '0px' : '12px')
+          await expect(sides.first()).toHaveAccessibleName('Comparing against')
+          await expect(sides.last()).toHaveAccessibleName('Currently viewing')
+        }
+      } finally {
+        await page.setViewportSize(viewport)
+      }
+    })
+
+    test('should preserve custom sort-header names without abbreviating them to field keys', async () => {
+      await page.goto(`${postsURL.admin}/status-messages`)
+      const table = page.getByRole('table', { name: 'Sort header regressions' })
+      const custom = table.getByRole('columnheader', { name: 'Invoice total', exact: true })
+      await expect(custom).toBeVisible()
+      await expect(custom).not.toHaveAttribute('abbr')
+      await expect(custom).toHaveAttribute('aria-labelledby', /.+/)
+      await expect(
+        table.getByRole('columnheader', { name: 'Plain label', exact: true }),
+      ).toHaveAttribute('abbr', 'Plain label')
+    })
+
     test('should associate duplicate locale checkboxes with their visible labels', async () => {
       // PYLD-3671: native association and operation; one VoiceOver browse stop needs manual verification.
       await gotoFirstPost({ page, postsURL, serverURL })
@@ -183,8 +220,8 @@ test.describe('WCAG 2.2 Level AA', () => {
       const drawer = page.locator('.select-locales-drawer')
 
       await expect(drawer).toBeVisible()
-      await expect(drawer.getByRole('checkbox')).toHaveCount(3)
-      for (const name of ['English', 'Spanish']) {
+      await expect(drawer.getByRole('checkbox')).toHaveCount(4)
+      for (const name of ['English', 'Spanish', 'French']) {
         const checkbox = drawer.getByRole('checkbox', { name, exact: true })
         const id = await checkbox.getAttribute('id')
 
@@ -5857,6 +5894,51 @@ test.describe('WCAG 2.2 Level AA', () => {
       await expect(page.locator('.rs__menu')).toBeHidden()
     })
 
+    test('should keep focused line controls inside the editor and clear of text in narrow RTL layouts', async () => {
+      test.setTimeout(90000)
+      const viewport = page.viewportSize()!
+      try {
+        for (const isDrawer of [false, true]) {
+          const container = await openRichTextContext({ isDrawer, page, postsURL })
+          const field = container.locator('[data-field-path="content"]').first()
+          const editor = field.locator('[contenteditable="true"]').first()
+          for (const width of [375, 1024]) {
+            await page.setViewportSize({ width, height: 844 })
+            for (const direction of ['ltr', 'rtl']) {
+              await field.evaluate((element, dir) => element.setAttribute('dir', dir), direction)
+              const text = direction === 'rtl' ? 'سطر قابل للقراءة' : 'Readable keyboard line'
+              await editor.fill(text)
+              await editor.press('Tab')
+              const move = field.getByRole('button', { name: `Drag to move: ${text}`, exact: true })
+              await expect(move).toBeFocused()
+              await expect(move).not.toHaveCSS('outline-style', 'none')
+              await expect(move).not.toHaveCSS('outline-width', '0px')
+              await expect
+                .poll(() =>
+                  move.evaluate((button) => {
+                    const controls = button
+                      .closest('.keyboard-line-controls')!
+                      .getBoundingClientRect()
+                    const anchor = button.closest('.editor')!
+                    const bounds = anchor.getBoundingClientRect()
+                    const text = anchor.querySelector('p')!.getBoundingClientRect()
+                    const isRTL = getComputedStyle(anchor).direction === 'rtl'
+                    return (
+                      controls.left >= Math.max(0, bounds.left) - 1 &&
+                      controls.right <= Math.min(innerWidth, bounds.right) + 1 &&
+                      (isRTL ? controls.left >= text.right : controls.right <= text.left)
+                    )
+                  }),
+                )
+                .toBe(true)
+            }
+          }
+        }
+      } finally {
+        await page.setViewportSize(viewport)
+      }
+    })
+
     test('should enter and leave plain-line controls in keyboard order from the editor toolbar', async () => {
       await gotoCreatePost({ page, postsURL })
       const field = page.locator('[data-field-path="content"]')
@@ -5882,6 +5964,8 @@ test.describe('WCAG 2.2 Level AA', () => {
         await page.keyboard.press('Tab')
         await expect(field.getByRole('button', { name, exact: true })).toBeFocused()
         await expectPaintedFocus({ page })
+        await expect(page.locator(':focus')).not.toHaveCSS('outline-style', 'none')
+        await expect(page.locator(':focus')).not.toHaveCSS('outline-width', '0px')
       }
       await page.keyboard.press('Tab')
       await expect(
@@ -5905,7 +5989,9 @@ test.describe('WCAG 2.2 Level AA', () => {
       await gotoCreatePost({ page, postsURL })
       const editor = page.locator('[contenteditable="true"]').first()
 
-      await editor.locator('p').last().click()
+      await editor.fill('Before keyboard block')
+      await editor.press('End')
+      await editor.press('Enter')
       await page.keyboard.type('/keyboard')
       await page
         .locator('#slash-menu')
@@ -5928,6 +6014,20 @@ test.describe('WCAG 2.2 Level AA', () => {
       await tagInput.fill('new keyboard tag')
       await tagInput.press('Tab')
       await expect(tags.locator('.rs__multi-value')).toContainText(['initial', 'new keyboard tag'])
+      await editor.locator('p').last().click()
+      await page.keyboard.insertText('After keyboard block')
+      await selectField.getByRole('button', { name: 'Clear', exact: true }).click()
+      await expect(selectField.locator('.rs__single-value')).toHaveCount(0)
+      await input.click()
+      await input.press('ArrowDown')
+      await expect(input).toHaveAttribute('aria-expanded', 'true')
+      await input.press('Escape')
+      await expect(input).toHaveAttribute('aria-expanded', 'false')
+      await expect(input).toBeFocused()
+      await input.press('Tab')
+      await expect(
+        page.getByRole('button', { name: 'Drag to move: After keyboard block', exact: true }),
+      ).toBeFocused()
     })
 
     test('should tab to every plain-line move and add control without hovering in both editor contexts', async () => {
@@ -5961,6 +6061,8 @@ test.describe('WCAG 2.2 Level AA', () => {
         }
         await expect(firstMove).toBeFocused()
         await expectPaintedFocus({ page })
+        await expect(page.locator(':focus')).not.toHaveCSS('outline-style', 'none')
+        await expect(page.locator(':focus')).not.toHaveCSS('outline-width', '0px')
         await page.keyboard.press('Space')
         await expect(page.getByRole('menuitem', { name: 'Move Up', exact: true })).toBeFocused()
         await page.keyboard.press('ArrowDown')
@@ -12441,6 +12543,38 @@ test.describe('WCAG 2.2 Level AA', () => {
       await expect(status.filter({ hasText: /dropped/i })).not.toContainText('Decorative')
     })
 
+    test('should announce confirmations during continuous upload progress without repeating the filename', async () => {
+      await captureToastNotifications({ page })
+      await page.goto(`${postsURL.admin}/status-messages`)
+      try {
+        await page.getByRole('button', { name: 'Show updating toast and confirmation' }).click()
+        await expect
+          .poll(
+            () =>
+              page.evaluate(
+                () => (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements,
+              ),
+            { timeout: 2500 },
+          )
+          .toContain('Background confirmation')
+        await expect(
+          page.locator('[data-sonner-toast]').filter({ hasText: 'Uploading review file' }),
+        ).toContainText(/(?:[5-9]|[1-9]\d)%/)
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () =>
+                (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements.filter(
+                  (message) => message === 'Uploading review file',
+                ).length,
+            ),
+          )
+          .toBe(1)
+      } finally {
+        await page.getByRole('button', { name: 'Stop toast updates' }).click()
+      }
+    })
+
     test('should keep the toast close button accessible with its live announcements off', async () => {
       await page.goto(`${postsURL.admin}/status-messages`)
       await page.getByRole('button', { name: 'Show action toast' }).click()
@@ -12470,12 +12604,12 @@ test.describe('WCAG 2.2 Level AA', () => {
     })
 
     test('should expose toast actions and descriptions in the native live region', async () => {
-      await page.goto(`${postsURL.admin}/status-messages`)
       await captureToastNotifications({ page })
+      await page.goto(`${postsURL.admin}/status-messages`)
       await page.getByRole('button', { name: 'Show action toast' }).click()
       const announcement = page.getByRole('region', { name: 'Notifications alt+T' })
 
-      await expect(announcement).toHaveAttribute('aria-live', 'polite')
+      await expect(announcement).toHaveAttribute('aria-live', 'off')
       await expect(announcement).toContainText('Action notification')
       await expect(announcement).toContainText('Action description')
       await expect(announcement).toContainText('Undo change')
@@ -12492,12 +12626,12 @@ test.describe('WCAG 2.2 Level AA', () => {
 
     test('should preserve accessible names and controls in the native toast content', async () => {
       // Exact spontaneous speech remains a manual AT check; this guards the native content and controls.
-      await page.goto(`${postsURL.admin}/status-messages`)
       await captureToastNotifications({ page })
+      await page.goto(`${postsURL.admin}/status-messages`)
       await page.getByRole('button', { name: 'Show custom toast' }).click()
       const announcement = page.getByRole('region', { name: 'Notifications alt+T' })
 
-      await expect(announcement).toHaveAttribute('aria-live', 'polite')
+      await expect(announcement).toHaveAttribute('aria-live', 'off')
       await expect(announcement).toContainText('Custom notification')
       await expect(announcement.getByRole('img', { name: 'Upload complete' })).toBeVisible()
       await expect(announcement.getByRole('button', { name: 'Retry upload' })).toBeVisible()
@@ -12517,8 +12651,8 @@ test.describe('WCAG 2.2 Level AA', () => {
     })
 
     test('should retain both rapid toast messages in the native live region', async () => {
-      await page.goto(`${postsURL.admin}/status-messages`)
       await captureToastNotifications({ page })
+      await page.goto(`${postsURL.admin}/status-messages`)
       await page.getByRole('button', { name: 'Show rapid toasts' }).click()
       const region = page.getByRole('region', { name: 'Notifications alt+T' })
 
@@ -12543,8 +12677,8 @@ test.describe('WCAG 2.2 Level AA', () => {
     })
 
     test('should expose promise toast completion in the native live region', async () => {
-      await page.goto(`${postsURL.admin}/status-messages`)
       await captureToastNotifications({ page })
+      await page.goto(`${postsURL.admin}/status-messages`)
       await page.getByRole('button', { name: 'Start upload' }).click()
       await expect(page.getByRole('region', { name: 'Notifications alt+T' })).toHaveText(
         'Uploading file',
@@ -12757,8 +12891,8 @@ test.describe('WCAG 2.2 Level AA', () => {
         const loginPage = await browser.newPage({ extraHTTPHeaders: { DisableAutologin: 'true' } })
 
         try {
-          await loginPage.goto(formatAdminURL({ adminRoute: '/admin', path: '/login', serverURL }))
           await captureToastNotifications({ page: loginPage })
+          await loginPage.goto(formatAdminURL({ adminRoute: '/admin', path: '/login', serverURL }))
           await loginPage.locator('#field-email').fill('dev@payloadcms.com')
           const password = loginPage.locator('#field-password')
           const error = loginPage.locator('.field-error')
@@ -13039,8 +13173,8 @@ test.describe('WCAG 2.2 Level AA', () => {
       const { doc } = await response.json()
 
       try {
-        await gotoPostsList({ page, postsURL })
         await captureToastNotifications({ page })
+        await gotoPostsList({ page, postsURL })
         await page
           .getByRole('row')
           .filter({ hasText: 'Collection toast verification' })
@@ -13106,13 +13240,14 @@ test.describe('WCAG 2.2 Level AA', () => {
       const { doc } = await response.json()
 
       try {
+        await captureToastNotifications({ page })
         await page.goto(`${postsURL.list}/${doc.id}`)
         await waitForFormReady(page)
-        await captureToastNotifications({ page })
         await page.locator('.doc-controls__popup .popup__trigger-wrap button').click()
         await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
         await page
-          .getByRole('dialog', { name: /confirm deletion/i })
+          .getByRole('alertdialog')
+          .filter({ has: page.getByRole('heading', { name: 'Confirm deletion', exact: true }) })
           .locator('[data-dialog-action="confirm"]')
           .click()
         const notification = page
@@ -13212,6 +13347,14 @@ test.describe('WCAG 2.2 Level AA', () => {
         const multiLog = multiField.locator('[role="log"]')
 
         await multiInput.click()
+        await expect(macPage.locator('.rs__menu')).toHaveText('No options')
+        await expect(multiInput).not.toHaveAttribute('aria-activedescendant', /option/)
+        await expect(multiLog.locator('[id="aria-results"]')).not.toHaveAttribute(
+          'aria-hidden',
+          'true',
+        )
+        await expect.poll(async () => multiLog.ariaSnapshot()).toContain('0 results available')
+        await multiInput.press('Escape')
         await multiInput.press('ArrowLeft')
         await expect.poll(async () => multiLog.ariaSnapshot()).toMatch(/value Value Two focused/i)
         await multiInput.press('Backspace')
@@ -13581,6 +13724,7 @@ async function enterWorkflowGrid({ grid, page }: { grid: Locator; page: Page }) 
 }
 
 async function expectCountNounClipped({ count }: { count: Locator }) {
+  await expect(count.locator('.page-controls__count-window')).toHaveCSS('overflow', 'hidden')
   await expect
     .poll(() =>
       count.evaluate((element) => {
@@ -13621,9 +13765,14 @@ async function expectCountNounClipped({ count }: { count: Locator }) {
 }
 
 async function captureToastNotifications({ page }: { page: Page }) {
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
     const doc = document as Document & {
       ariaNotify?: (message: string, options?: { priority: string }) => void
+    }
+    if (
+      Array.isArray((window as unknown as { toastAnnouncements?: string[] }).toastAnnouncements)
+    ) {
+      return
     }
     const notify = doc.ariaNotify
     const messages: string[] = []

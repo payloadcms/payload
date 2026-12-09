@@ -297,7 +297,7 @@ export const azTranslations: DefaultTranslationsObject = {
     and: 'Və',
     anotherUser: 'Başqa bir istifadəçi',
     anotherUserTakenOver: 'Başqa bir istifadəçi bu sənədin redaktəsini ələ keçirdi.',
-    apiResponse: 'API cavabı',
+    apiResponse: 'API cavabı, yalnız oxumaq üçün',
     applyChanges: 'Dəyişiklikləri Tətbiq Edin',
     ascending: 'Artan',
     auto: 'Avtomatik',

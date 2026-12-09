@@ -42,6 +42,7 @@ export const ToastContainer: React.FC<{
     }
 
     let timer: ReturnType<typeof setTimeout>
+    let maximumWaitTimer: ReturnType<typeof setTimeout> | undefined
     const announceMessages = () => {
       // Sonner renders newest first; announce a burst in the order it was created.
       const notifications = Array.from(
@@ -66,10 +67,18 @@ export const ToastContainer: React.FC<{
         }
       }
     }
+    const flushAnnouncements = () => {
+      clearTimeout(timer)
+      clearTimeout(maximumWaitTimer)
+      maximumWaitTimer = undefined
+      announceMessages()
+    }
     const scheduleAnnouncement = () => {
       clearTimeout(timer)
       // Let confirmation dismissal and route focus settle before announcing.
-      timer = setTimeout(announceMessages, 200)
+      timer = setTimeout(flushAnnouncements, 200)
+      // Continuous upload progress must not postpone unrelated confirmations indefinitely.
+      maximumWaitTimer ??= setTimeout(flushAnnouncements, 1000)
     }
     const observer = new MutationObserver(scheduleAnnouncement)
 
@@ -78,6 +87,7 @@ export const ToastContainer: React.FC<{
 
     return () => {
       clearTimeout(timer)
+      clearTimeout(maximumWaitTimer)
       observer.disconnect()
     }
   }, [portalContainer])

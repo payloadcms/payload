@@ -295,7 +295,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     and: 'Եվ',
     anotherUser: 'Այլ օգտատեր',
     anotherUserTakenOver: 'Այլ օգտատեր ստանձել է այս փաստաթղթի խմբագրումը։',
-    apiResponse: 'API պատասխան',
+    apiResponse: 'API պատասխան, միայն ընթերցման համար',
     applyChanges: 'Կիրառել փոփոխությունները',
     ascending: 'Աճող',
     auto: 'Ավտո',

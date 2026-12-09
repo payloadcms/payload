@@ -296,7 +296,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     and: 'Og',
     anotherUser: 'En annen bruker',
     anotherUserTakenOver: 'En annen bruker har tatt over redigeringen av dette dokumentet.',
-    apiResponse: 'API-svar',
+    apiResponse: 'API-svar, skrivebeskyttet',
     applyChanges: 'Bruk endringer',
     ascending: 'Stigende',
     auto: 'Automatisk',

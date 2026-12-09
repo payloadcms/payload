@@ -296,7 +296,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     and: 'И',
     anotherUser: 'Друг потребител',
     anotherUserTakenOver: 'Друг потребител пое редактирането на този документ.',
-    apiResponse: 'API отговор',
+    apiResponse: 'API отговор, само за четене',
     applyChanges: 'Приложи промените',
     ascending: 'Възходящ',
     auto: 'Автоматично',

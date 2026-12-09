@@ -1,7 +1,28 @@
 @layer payload-default {
+  .rich-text-lexical
+    > .rich-text-lexical__wrap
+    > .rich-text-lexical__editor-content
+    > .editor-container
+    > .editor-scroller
+    > .editor:has(> .keyboard-line-controls:focus-within) {
+    --keyboard-line-controls-width: calc(var(--spacer-4) * 2);
+    --content-editable-padding-inline-start: calc(
+      var(--keyboard-line-controls-width) + var(--spacer-1) * 2
+    );
+
+    &:has(> .keyboard-line-controls[data-action-count='1']) {
+      --keyboard-line-controls-width: var(--spacer-4);
+    }
+
+    > .ContentEditable__root {
+      /* Keep focused controls and their outline inside the editor, including with hideGutter. */
+      padding-inline-start: var(--content-editable-padding-inline-start);
+    }
+  }
+
   .keyboard-line-controls {
     position: absolute;
-    inset-inline-start: 0;
+    inset-inline-start: var(--spacer-1);
     inset-block-start: 0;
     pointer-events: none;
   }

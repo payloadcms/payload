@@ -298,7 +298,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     and: 'かつ',
     anotherUser: '別のユーザー',
     anotherUserTakenOver: '別のユーザーがこのドキュメントの編集を引き継ぎました。',
-    apiResponse: 'API レスポンス',
+    apiResponse: 'API レスポンス, 読み取り専用',
     applyChanges: '変更を適用する',
     ascending: '昇順',
     auto: '自動',

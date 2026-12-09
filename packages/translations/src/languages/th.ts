@@ -281,7 +281,7 @@ export const thTranslations: DefaultTranslationsObject = {
     and: 'และ',
     anotherUser: 'ผู้ใช้อื่น',
     anotherUserTakenOver: 'ผู้ใช้อื่นเข้าครอบครองการแก้ไขเอกสารนี้แล้ว',
-    apiResponse: 'การตอบกลับ API',
+    apiResponse: 'การตอบกลับ API, อ่านอย่างเดียว',
     applyChanges: 'ใช้การเปลี่ยนแปลง',
     ascending: 'น้อยไปมาก',
     auto: 'อัตโนมัติ',

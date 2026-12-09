@@ -236,6 +236,7 @@ export const PostsCollection: CollectionConfig = {
               {
                 slug: 'keyboardFields',
                 fields: [
+                  { name: 'tags', type: 'text', hasMany: true, defaultValue: ['initial'] },
                   {
                     name: 'selection',
                     type: 'select',
@@ -245,7 +246,6 @@ export const PostsCollection: CollectionConfig = {
                       { label: 'Value Two', value: 'two' },
                     ],
                   },
-                  { name: 'tags', type: 'text', hasMany: true, defaultValue: ['initial'] },
                 ],
                 labels: { plural: 'Keyboard fields', singular: 'Keyboard fields' },
               },

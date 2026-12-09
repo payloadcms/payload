@@ -294,7 +294,7 @@ export const slTranslations: DefaultTranslationsObject = {
     and: 'In',
     anotherUser: 'Drug uporabnik',
     anotherUserTakenOver: 'Drug uporabnik je prevzel urejanje tega dokumenta.',
-    apiResponse: 'Odgovor API',
+    apiResponse: 'Odgovor API, samo za branje',
     applyChanges: 'Uporabi spremembe',
     ascending: 'Naraščajoče',
     auto: 'Samodejno',

@@ -294,7 +294,7 @@ export const etTranslations: DefaultTranslationsObject = {
     and: 'Ja',
     anotherUser: 'Teine kasutaja',
     anotherUserTakenOver: 'Teine kasutaja on võtnud selle dokumendi muutmise üle.',
-    apiResponse: 'API vastus',
+    apiResponse: 'API vastus, kirjutuskaitstud',
     applyChanges: 'Rakenda muudatused',
     ascending: 'Kasvav',
     auto: 'Auto',

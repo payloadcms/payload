@@ -317,7 +317,7 @@ export class HtmlDiff {
   private dressUpText(type: BaseOpType, tokens: string[]): string {
     const text = tokens.join('')
     if (!text.trim()) {
-      return ''
+      return this.config.deletionBoundaryHTML ? text : ''
     }
     if (type === 'create') {
       return `<span data-match-type="create">${text}</span>`

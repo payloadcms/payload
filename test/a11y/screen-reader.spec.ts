@@ -104,6 +104,7 @@ test.describe('WCAG 2.2 Level AA — Screen readers', () => {
       expect(oldGroup).toMatch(/Comparing against/i)
       const capture = await captureScreenReader({
         action: async () => {
+          let hasReadStartBoundary = false
           let hasReadRemovedText = false
           let hasReadEndBoundary = false
 
@@ -111,10 +112,11 @@ test.describe('WCAG 2.2 Level AA — Screen readers', () => {
             await screenReader.next()
             const item = await screenReader.itemText()
 
-            hasReadRemovedText ||= item.includes(removedText)
+            hasReadStartBoundary ||= /(?<!end )\bdeleted text\b/i.test(item.replace(/\s+/g, ' '))
+            hasReadRemovedText ||= hasReadStartBoundary && item.includes(removedText)
             hasReadEndBoundary ||= /End deleted text/i.test(item)
 
-            if (hasReadRemovedText && hasReadEndBoundary) {
+            if (hasReadStartBoundary && hasReadRemovedText && hasReadEndBoundary) {
               return
             }
           }
@@ -124,8 +126,16 @@ test.describe('WCAG 2.2 Level AA — Screen readers', () => {
       })
 
       expect(capture.spokenPhrase).toContain(removedText)
-      expect(capture.spokenPhrase).toMatch(/Deleted text/i)
-      expect(capture.spokenPhrase).toMatch(/End deleted text/i)
+      const spoken = capture.spokenPhrase.replace(/\s+/g, ' ')
+      const startIndex = spoken.search(/(?<!end )\bdeleted text\b/i)
+      const removedIndex = spoken.indexOf(removedText, startIndex)
+      const endIndex = spoken
+        .toLowerCase()
+        .indexOf('end deleted text', removedIndex + removedText.length)
+
+      expect(startIndex).toBeGreaterThanOrEqual(0)
+      expect(removedIndex).toBeGreaterThan(startIndex)
+      expect(endIndex).toBeGreaterThan(removedIndex)
       const newGroup = await navigateScreenReaderTo({
         matches: /Currently viewing.*group|group.*Currently viewing/i,
         screenReader,

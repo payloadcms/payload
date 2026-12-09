@@ -45,7 +45,7 @@ export const Input: React.FC<InputProps<Option, any>> = (props) => {
           const shouldHide =
             message.id === 'aria-focused'
               ? Boolean(option)
-              : message.id === 'aria-guidance' || !inputValue
+              : message.id === 'aria-guidance' || (!inputValue && Boolean(option))
           const previousHidden = hiddenMessages.get(message)
 
           if (shouldHide) {

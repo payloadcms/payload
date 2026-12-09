@@ -27,13 +27,12 @@ export function KeyboardLineControls({ anchorElem }: { anchorElem: HTMLElement }
   const controlsRef = useRef(new Map<string, HTMLDivElement>())
   const canMove = !editorConfig.admin?.hideDraggableBlockElement
   const canAdd = !editorConfig.admin?.hideAddBlockButton
-  const offset = editorConfig.admin?.hideGutter ? -48 : -16
 
   useEffect(() => {
     let frame = 0
     const positionControls = () => {
       for (const [key, controls] of controlsRef.current) {
-        setHandlePosition(editor.getElementByKey(key), controls, anchorElem, offset)
+        setHandlePosition(editor.getElementByKey(key), controls, anchorElem)
       }
     }
     const updateLines = () => {
@@ -78,7 +77,7 @@ export function KeyboardLineControls({ anchorElem }: { anchorElem: HTMLElement }
       resizeObserver.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [anchorElem, editor, offset, t])
+  }, [anchorElem, editor, t])
 
   useEffect(() => {
     let isPointerInteraction = false
@@ -114,6 +113,14 @@ export function KeyboardLineControls({ anchorElem }: { anchorElem: HTMLElement }
         return
       }
       if (event.key === 'Escape' && !(event.target as HTMLElement).closest('[role="menu"]')) {
+        // Closing an embedded select keeps focus in place, so retain the editor's Tab order.
+        if (
+          event.target instanceof HTMLElement &&
+          event.target.closest('[role="combobox"][aria-expanded="true"]')
+        ) {
+          shouldExitEditor = false
+          return
+        }
         shouldExitEditor = true
         shouldNavigateControls = false
         return
@@ -281,12 +288,13 @@ export function KeyboardLineControls({ anchorElem }: { anchorElem: HTMLElement }
       {lines.map((line) => (
         <div
           className="keyboard-line-controls"
+          data-action-count={Number(canMove) + Number(canAdd)}
           data-lexical-line-controls={line.key}
           key={line.key}
           ref={(element) => {
             if (element) {
               controlsRef.current.set(line.key, element)
-              setHandlePosition(editor.getElementByKey(line.key), element, anchorElem, offset)
+              setHandlePosition(editor.getElementByKey(line.key), element, anchorElem)
             } else {
               controlsRef.current.delete(line.key)
             }

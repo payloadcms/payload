@@ -306,7 +306,7 @@ export const deTranslations: DefaultTranslationsObject = {
     and: 'Und',
     anotherUser: 'Ein anderer Benutzer',
     anotherUserTakenOver: 'Ein anderer Benutzer hat die Bearbeitung dieses Dokuments übernommen.',
-    apiResponse: 'API-Antwort',
+    apiResponse: 'API-Antwort, schreibgeschützt',
     applyChanges: 'Änderungen anwenden',
     ascending: 'Aufsteigend',
     auto: 'Automatisch',

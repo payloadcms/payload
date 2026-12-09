@@ -1,13 +1,81 @@
 'use client'
+/* oxlint-disable payload/no-relative-monorepo-imports -- Exercise the real upload-progress toast; it has no public export. */
 
-import { toast } from '@payloadcms/ui'
-import { useRef } from 'react'
+import { ListQueryProvider, SortColumn, toast, VersionFileComparison } from '@payloadcms/ui'
+import { useEffect, useRef } from 'react'
+
+import { createProgressToast } from '../../../../packages/ui/src/providers/UploadSessions/browser.js'
 
 export function StatusMessages() {
   const resolvePromise = useRef<() => void>(undefined)
 
+  const progressTimer = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
+
+  useEffect(() => () => clearInterval(progressTimer.current), [])
+
   return (
     <>
+      <ListQueryProvider collectionSlug="posts" query={{ limit: 10 }}>
+        <table aria-label="Sort header regressions">
+          <thead>
+            <tr>
+              <th>
+                <SortColumn Label={<span>Invoice total</span>} name="x1" />
+              </th>
+              <th>
+                <SortColumn Label="Plain label" name="plain" />
+              </th>
+            </tr>
+          </thead>
+        </table>
+      </ListQueryProvider>
+      <VersionFileComparison
+        comparison={{
+          fileFrom: {
+            filename: 'before.png',
+            filesize: 100,
+            mimeType: 'image/png',
+            previewSrc: null,
+            url: '#before',
+          },
+          fileTo: {
+            filename: 'after.png',
+            filesize: 120,
+            mimeType: 'image/png',
+            previewSrc: null,
+            url: '#after',
+          },
+          hasChanged: true,
+        }}
+        showPreview={false}
+      />
+      <button
+        onClick={() => {
+          clearInterval(progressTimer.current)
+          const progress = createProgressToast({ id: 'review-progress' })
+          let percent = 0
+          const update = () =>
+            progress.show({
+              announcement: 'Uploading review file',
+              message: `Uploading review file ${++percent}%`,
+            })
+          update()
+          toast.success('Background confirmation')
+          progressTimer.current = setInterval(update, 100)
+        }}
+        type="button"
+      >
+        Show updating toast and confirmation
+      </button>
+      <button
+        onClick={() => {
+          clearInterval(progressTimer.current)
+          toast.dismiss('review-progress')
+        }}
+        type="button"
+      >
+        Stop toast updates
+      </button>
       <button
         onClick={() =>
           toast('Action notification', {
