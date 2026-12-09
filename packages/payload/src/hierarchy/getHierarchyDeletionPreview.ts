@@ -13,7 +13,7 @@ import { appendVersionToQueryKey } from '../versions/drafts/appendVersionToQuery
 type Document = { deletedAt?: string } & JsonObject & TypeWithID
 
 export type HierarchyDeletionPreviewItem = {
-  action: 'alreadyTrashed' | 'delete' | 'removeReference' | 'trash'
+  action: 'alreadyTrashed' | 'delete' | 'trash'
   children: HierarchyDeletionPreviewItem[]
   collectionSlug: string
   title: null | string
@@ -262,6 +262,9 @@ export async function getHierarchyDeletionPreview({
       if (!relatedCollection) {
         continue
       }
+      if (hasMany) {
+        continue
+      }
       const assigned = await findAssignedDocuments({
         id,
         collection: relatedCollection,
@@ -271,22 +274,17 @@ export async function getHierarchyDeletionPreview({
 
       for (const doc of assigned.values()) {
         const assignedKey = `${collectionSlug}:${doc.id}`
-        const action = hasMany
-          ? 'removeReference'
-          : relatedCollection.trash
-            ? doc.needsTrash
-              ? 'trash'
-              : 'alreadyTrashed'
-            : 'delete'
+        const action = relatedCollection.trash
+          ? doc.needsTrash
+            ? 'trash'
+            : 'alreadyTrashed'
+          : 'delete'
         const existing = assignedItems.get(assignedKey)
         if (existing) {
-          if (existing.action === 'removeReference' && action !== 'removeReference') {
-            existing.action = action
-          }
           continue
         }
         const assignedItem: HierarchyDeletionPreviewItem | undefined =
-          relatedCollection.hierarchy && action !== 'removeReference' && action !== 'alreadyTrashed'
+          relatedCollection.hierarchy && action !== 'alreadyTrashed'
             ? await visitHierarchy({
                 id: doc.id,
                 collection: relatedCollection,
