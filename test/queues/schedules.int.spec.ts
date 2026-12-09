@@ -448,12 +448,47 @@ test.suite(
         setNow(1100)
         await payload.jobs.run({ overrideAccess: true, queue: 'autorunSecond', silent: true })
 
-        // The scheduler was down for a minute. The next check should queue the next slot from now,
-        // not every slot that was missed in between.
+        // The scheduler was down for a minute. The next check should queue only the most recent
+        // missed slot, not every slot that was missed in between.
         setNow(61_100)
         const result = await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
         expect(result.queued).toHaveLength(1)
-        expect(result.queued[0]?.waitUntil?.getTime()).toBe(base + 62_000)
+        expect(result.queued[0]?.waitUntil?.getTime()).toBe(base + 61_000)
+
+        // After that, the schedule continues from the slot that was queued
+        await payload.jobs.run({ overrideAccess: true, queue: 'autorunSecond', silent: true })
+        setNow(62_100)
+        const next = await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
+        expect(next.queued[0]?.waitUntil?.getTime()).toBe(base + 62_000)
+      })
+    })
+
+    test('ensure a job runs on every cron slot when scheduling and running happen on the same tick', async ({
+      payload,
+    }) => {
+      const base = Math.floor(Date.now() / 1000) * 1000 + 10_000
+      const setNow = (offsetMs: number) => {
+        const date = new Date(base + offsetMs)
+        _internal_jobSystemGlobals.getCurrentDate = () => date
+      }
+
+      await withoutAutoRun(async () => {
+        // Like autoRun with scheduling enabled: every tick schedules first, then runs
+        for (const offset of [100, 1100, 2100, 3100]) {
+          setNow(offset)
+          await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
+          await payload.jobs.run({ overrideAccess: true, queue: 'autorunSecond', silent: true })
+        }
+
+        const allSimples = await payload.find({
+          collection: 'simple',
+          limit: 100,
+          overrideAccess: true,
+        })
+
+        // Slots base + 1s, 2s and 3s each ran once. A slot that comes due while the previous job is
+        // still pending must not be skipped.
+        expect(allSimples.totalDocs).toBe(3)
       })
     })
 

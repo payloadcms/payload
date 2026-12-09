@@ -142,11 +142,19 @@ export function checkQueueableTimeConstraints({
     ? queueScheduleStats?.tasks?.[taskConfig.slug]?.lastScheduledRun
     : queueScheduleStats?.workflows?.[workflowConfig?.slug ?? '']?.lastScheduledRun
 
-  // `lastScheduledRun` is the last cron slot a job was queued for. Start from whichever is later,
-  // that slot or now, so the same slot is never queued twice and missed slots are not backfilled.
+  // `lastScheduledRun` is the last cron slot a job was queued for, so the next slot is strictly
+  // after it and the same slot is never queued twice.
+  const cron = new Cron(scheduleConfig.cron)
   const now = getCurrentDate()
   const lastSlot = lastScheduledRun ? new Date(lastScheduledRun) : undefined
-  const nextRun = new Cron(scheduleConfig.cron).nextRun(lastSlot && lastSlot > now ? lastSlot : now)
+  let nextRun = cron.nextRun(lastSlot ?? now)
+
+  // If slots came due since then (the previous job was still pending, or the scheduler was down),
+  // queue only the most recent one instead of backfilling every missed slot.
+  if (lastSlot && nextRun && nextRun <= now) {
+    const upcoming = cron.nextRun(now)
+    nextRun = (upcoming && cron.previousRuns(1, upcoming)[0]) || nextRun
+  }
 
   if (!nextRun) {
     return false
