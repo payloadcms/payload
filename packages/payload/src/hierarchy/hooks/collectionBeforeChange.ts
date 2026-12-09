@@ -7,6 +7,7 @@ import type {
 } from '../../index.js'
 
 import { NotFound } from '../../errors/NotFound.js'
+import { ValidationError } from '../../errors/ValidationError.js'
 import { extractID } from '../../utilities/extractID.js'
 import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
 
@@ -62,7 +63,7 @@ export const hierarchyCollectionBeforeChange =
     }
 
     if (parentId === documentId) {
-      throw new Error('Document cannot be its own parent')
+      throw invalidParentError({ collection, parentFieldName, req })
     }
 
     await validateNoCircularReference({
@@ -104,11 +105,11 @@ async function validateNoCircularReference({
     const nodeKey = `${collection.slug}:${ancestorId}`
 
     if (visitedNodes.has(nodeKey)) {
-      throw new Error('Circular reference detected: the parent chain contains a loop')
+      throw invalidParentError({ collection, parentFieldName, req })
     }
 
     if (ancestorId === currentDocId) {
-      throw new Error('Document cannot be nested beneath one of its descendants')
+      throw invalidParentError({ collection, parentFieldName, req })
     }
 
     visitedNodes.add(nodeKey)
@@ -150,4 +151,26 @@ async function validateNoCircularReference({
   if (hasDraftsEnabled(collection)) {
     await checkAncestor({ ancestorId: parentId, draft: true })
   }
+}
+
+function invalidParentError({
+  collection,
+  parentFieldName,
+  req,
+}: {
+  collection: CollectionConfig
+  parentFieldName: string
+  req: PayloadRequest
+}): ValidationError {
+  const message = req.t('hierarchy:invalidParent')
+  const error = new ValidationError(
+    {
+      collection: collection.slug,
+      errors: [{ message, path: parentFieldName }],
+    },
+    req.t,
+  )
+
+  error.message = message
+  return error
 }

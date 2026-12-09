@@ -582,6 +582,7 @@ export const isTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Staðsetning möppu',
     goTo: 'Farðu á "{{name}}"',
+    invalidParent: 'Veldu annað yfirskjal. Þetta val myndi mynda lykkju.',
     itemsMovedTo: '{{title}} flutt til {{destination}}',
     itemsMovedToRoot: '{{title}} flutt til rót',
     moveTo: 'Flytja í...',

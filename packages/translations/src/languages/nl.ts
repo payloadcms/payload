@@ -593,6 +593,7 @@ export const nlTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Maplocatie',
     goTo: 'Ga naar "{{name}}"',
+    invalidParent: 'Kies een ander bovenliggend document. Deze keuze zou een lus veroorzaken.',
     itemsMovedTo: '{{title}} verplaatst naar {{destination}}',
     itemsMovedToRoot: '{{title}} verplaatst naar root',
     moveTo: 'Verplaatsen naar...',

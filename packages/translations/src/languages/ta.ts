@@ -577,6 +577,7 @@ export const taTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'கோப்புறையின் இருப்பிடம்',
     goTo: '"{{name}}"க்கு செல்லுங்கள்',
+    invalidParent: 'வேறொரு மூல ஆவணத்தைத் தேர்ந்தெடுக்கவும். இந்தத் தேர்வு ஒரு சுழற்சியை உருவாக்கும்.',
     itemsMovedTo: '{{title}} ஐ {{destination}} க்கு நகர்த்தினோம்',
     itemsMovedToRoot: '{{title}} மூலத்திற்கு நகர்த்தப்பட்டது',
     moveTo: 'அடைப்பதற்கு...',

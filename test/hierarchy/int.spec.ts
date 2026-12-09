@@ -7,6 +7,8 @@ import type { Organization } from './payload-types.js'
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
 
+const invalidParentMessage = 'Choose a different parent. This selection would create a loop.'
+
 test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () => {
   test.describe('Collection Config Property', () => {
     test('should add virtual path fields to collection', ({ payload }) => {
@@ -266,7 +268,7 @@ test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () 
           data: { parent: page.id },
           overrideAccess: true,
         }),
-      ).rejects.toThrow('Document cannot be its own parent')
+      ).rejects.toThrow(invalidParentMessage)
     })
 
     test('should prevent self-referential parent during validation', async ({ payload }) => {
@@ -284,10 +286,16 @@ test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () 
           locale: 'en',
           overrideAccess: true,
         }),
-      ).rejects.toThrow('Document cannot be its own parent')
+      ).resolves.toMatchObject({
+        errors: [{ message: invalidParentMessage, path: 'parent' }],
+        valid: false,
+      })
     })
 
-    test('should prevent circular reference with direct child', async ({ payload }) => {
+    test('should return a parent field error when moving a document under its child', async ({
+      payload,
+      restClient,
+    }) => {
       const parentPage = await payload.create({
         collection: 'organizations',
         data: { parent: null, title: 'Parent' },
@@ -300,14 +308,22 @@ test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () 
         overrideAccess: true,
       })
 
-      await expect(
-        payload.update({
-          id: parentPage.id,
-          collection: 'organizations',
-          data: { parent: childPage.id },
-          overrideAccess: true,
-        }),
-      ).rejects.toThrow('Document cannot be nested beneath one of its descendants')
+      const response = await restClient.PATCH(`/organizations/${parentPage.id}`, {
+        body: JSON.stringify({ parent: childPage.id }),
+      })
+
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({
+        errors: [
+          {
+            data: {
+              collection: 'organizations',
+              errors: [{ message: invalidParentMessage, path: 'parent' }],
+            },
+            message: invalidParentMessage,
+          },
+        ],
+      })
     })
 
     test('should prevent circular reference with grandchild', async ({ payload }) => {
@@ -336,7 +352,7 @@ test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () 
           data: { parent: child.id },
           overrideAccess: true,
         }),
-      ).rejects.toThrow('Document cannot be nested beneath one of its descendants')
+      ).rejects.toThrow(invalidParentMessage)
     })
 
     test('should allow moving to a non-circular parent', async ({ payload }) => {

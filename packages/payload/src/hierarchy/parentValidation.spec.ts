@@ -1,3 +1,4 @@
+import { enTranslations } from '@payloadcms/translations/languages/en'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { CollectionBeforeChangeHook, CollectionConfig } from '../collections/config/types.js'
@@ -9,6 +10,7 @@ import { sanitizeHierarchyCollection } from './sanitizeHierarchyCollection.js'
 
 type HookArgs = Parameters<CollectionBeforeChangeHook>[0]
 
+const invalidParentMessage = enTranslations.hierarchy.invalidParent
 const hook = hierarchyCollectionBeforeChange({ parentFieldName: 'parent' })
 
 function makeArgs({
@@ -34,7 +36,7 @@ function makeArgs({
     draft,
     operation,
     originalDoc,
-    req: { payload: { db: { findOne }, findByID } },
+    req: { payload: { db: { findOne }, findByID }, t: () => invalidParentMessage },
   } as unknown as HookArgs
 }
 
@@ -71,7 +73,7 @@ describe('hierarchy parent validation', () => {
           originalDoc: {},
         }),
       ),
-    ).rejects.toThrow('own parent')
+    ).rejects.toThrow(invalidParentMessage)
   })
 
   it('should reject a create that closes a cycle through its custom ID', async () => {
@@ -86,13 +88,13 @@ describe('hierarchy parent validation', () => {
           originalDoc: {},
         }),
       ),
-    ).rejects.toThrow('Document cannot be nested beneath one of its descendants')
+    ).rejects.toThrow(invalidParentMessage)
   })
 
   it('should validate zero-valued parent and document IDs', async () => {
     await expect(
       hook(makeArgs({ data: { id: 0, parent: 0 }, operation: 'create', originalDoc: {} })),
-    ).rejects.toThrow('own parent')
+    ).rejects.toThrow(invalidParentMessage)
   })
 
   it('should include hidden structural fields while walking ancestor links', async () => {
@@ -112,15 +114,13 @@ describe('hierarchy parent validation', () => {
   it('should reject a descendant parent reached through an ancestor', async () => {
     const findByID = vi.fn().mockResolvedValue({ id: 'other', parent: 'current' })
 
-    await expect(hook(makeArgs({ findByID }))).rejects.toThrow(
-      'Document cannot be nested beneath one of its descendants',
-    )
+    await expect(hook(makeArgs({ findByID }))).rejects.toThrow(invalidParentMessage)
   })
 
   it('should reject an existing loop in an ancestor chain', async () => {
     const findByID = vi.fn().mockResolvedValue({ id: 'other', parent: 'other' })
 
-    await expect(hook(makeArgs({ findByID }))).rejects.toThrow('Circular reference')
+    await expect(hook(makeArgs({ findByID }))).rejects.toThrow(invalidParentMessage)
   })
 
   it('should propagate structural read failures', async () => {
@@ -167,7 +167,7 @@ describe('hierarchy parent validation', () => {
           versions: { drafts: true },
         }),
       ),
-    ).rejects.toThrow('Document cannot be nested beneath one of its descendants')
+    ).rejects.toThrow(invalidParentMessage)
   })
 
   it('should use the submitted draft status during validation-only calls', async () => {
@@ -214,7 +214,7 @@ describe('hierarchy parent validation', () => {
           versions: { drafts: true },
         }),
       ),
-    ).rejects.toThrow('Document cannot be nested beneath one of its descendants')
+    ).rejects.toThrow(invalidParentMessage)
   })
 
   it.each([undefined, 'draft'])(
@@ -237,7 +237,7 @@ describe('hierarchy parent validation', () => {
             versions: { drafts: true },
           }),
         ),
-      ).rejects.toThrow('Document cannot be nested beneath one of its descendants')
+      ).rejects.toThrow(invalidParentMessage)
 
       expect(findByID).toHaveBeenCalledWith(expect.objectContaining({ draft: false }))
     },
@@ -249,9 +249,7 @@ describe('hierarchy parent validation', () => {
       parent: id === 'other' ? 0 : 'current',
     }))
 
-    await expect(hook(makeArgs({ findByID }))).rejects.toThrow(
-      'Document cannot be nested beneath one of its descendants',
-    )
+    await expect(hook(makeArgs({ findByID }))).rejects.toThrow(invalidParentMessage)
     expect(findByID.mock.calls.map(([args]) => args.id)).toEqual(['other', 0])
   })
 
