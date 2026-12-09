@@ -5,7 +5,6 @@ import { assert, expect } from 'vitest'
 import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -22,24 +21,14 @@ let user: User
 
 let restClient: RESTClient
 
-let token: string
-
 test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false }, () => {
   test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
     payload = payloadInstance
     restClient = restClientInstance
 
-    const response = await restClient.POST('/users/login', {
-      body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-    })
-    assert(response.ok, `Expected login to succeed, received HTTP ${response.status}.`)
-
-    const login = await response.json()
-    assert(login.user?.id, 'Expected the seeded user to sign in.')
-    assert(typeof login.token === 'string' && login.token.length > 0, 'Expected a login token.')
-
-    token = login.token
-    user = { ...login.user, collection: 'users' }
+    const login = await restClient.login({ slug: 'users' })
+    assert(login.user?.id && login.token, 'Expected a signed-in user and token.')
+    user = login.user
   })
 
   test.describe('Read path — documents created on a branch', () => {
@@ -427,12 +416,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         user,
       })
 
-      const viaQueryParam = await restClient.GET(
-        `/${postsSlug}/${doc.id}?branch=${branch}&depth=0`,
-        {
-          headers: { Authorization: `JWT ${token}` },
-        },
-      )
+      const viaQueryParam = await restClient.GET(`/${postsSlug}/${doc.id}?branch=${branch}&depth=0`)
 
       expect(viaArgument.title).toBe('on branch')
       expect((await viaQueryParam.json()).title).toBe(viaArgument.title)
@@ -674,9 +658,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
     })
 
     test('should serve the branch copy to a reader who can see the branch', async () => {
-      const res = await restClient.GET(`/${publicSlug}/${publicDocID}?branch=visibility`, {
-        headers: { Authorization: `JWT ${token}` },
-      })
+      const res = await restClient.GET(`/${publicSlug}/${publicDocID}?branch=visibility`)
 
       expect(res.status).toBe(200)
       expect((await res.json()).title).toBe('unreleased on branch')
@@ -685,9 +667,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
     test('should refuse a branch that does not exist', async () => {
       // Same answer as an unreadable branch, deliberately: distinguishing them would
       // tell an anonymous caller which branch names exist.
-      const res = await restClient.GET(`/${publicSlug}/${publicDocID}?branch=no-such-branch`, {
-        headers: { Authorization: `JWT ${token}` },
-      })
+      const res = await restClient.GET(`/${publicSlug}/${publicDocID}?branch=no-such-branch`)
 
       expect(res.status).toBe(403)
     })

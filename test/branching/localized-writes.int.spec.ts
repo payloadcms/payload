@@ -2,12 +2,12 @@
 import type { Payload, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
-import { assert, expect } from 'vitest'
+import { expect } from 'vitest'
 
 import { readLocalizedBranchWrite } from '../../packages/payload/src/branching/readLocalizedBranchWrite.js'
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import { branchChangesSlug, branchesSlug, localizedSlug, nestedSlug } from './shared.js'
 
 let payload: Payload
@@ -20,9 +20,7 @@ test.suite(
     test.beforeAll(async ({ payloadInstance }) => {
       payload = payloadInstance
 
-      const login = await payload.login({ collection: 'users', data: devUser })
-      assert(login.user, 'Expected the seeded user to sign in.')
-      editor = login.user
+      editor = await loginBranchUser({ payload })
     })
 
     /**

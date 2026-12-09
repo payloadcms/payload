@@ -1,13 +1,13 @@
 import type { Payload, PayloadRequest, User } from 'payload'
 
 import { commitTransaction, createPayloadRequest, initTransaction, killTransaction } from 'payload'
-import { assert, expect, vi } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import { mongooseList } from '../__helpers/shared/isMongoose.js'
-import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -84,10 +84,7 @@ test.suite(
     test.beforeAll(async ({ payloadInstance }) => {
       payload = payloadInstance
 
-      const login = await payload.login({ collection: 'users', data: devUser })
-      assert(login.user, 'Expected the seeded user to sign in.')
-
-      user = { ...login.user, collection: 'users' }
+      user = await loginBranchUser({ payload })
     })
 
     /**

@@ -1,11 +1,11 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb'
 import type { Payload, User } from 'payload'
 
-import { assert, expect } from 'vitest'
+import { expect } from 'vitest'
 
 import { migrateBranching } from '../../packages/db-mongodb/src/predefinedMigrations/migrateBranching.js'
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -24,9 +24,7 @@ test.suite(
     test.beforeAll(async ({ payloadInstance }) => {
       payload = payloadInstance
 
-      const login = await payload.login({ collection: 'users', data: devUser })
-      assert(login.user, 'Expected the seeded user to sign in.')
-      editor = login.user
+      editor = await loginBranchUser({ payload })
     })
 
     test.options.describe('Existing MongoDB data migration', { db: 'mongo' }, () => {

@@ -1,9 +1,9 @@
 import type { Payload, User } from 'payload'
 
-import { assert, expect } from 'vitest'
+import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import { postsSlug, uniqueSlug } from './shared.js'
 
 let payload: Payload
@@ -13,10 +13,7 @@ test.suite('Branching: main-writes', { config: './config.ts', resetBetweenTests:
   test.beforeAll(async ({ payloadInstance }) => {
     payload = payloadInstance
 
-    const login = await payload.login({ collection: 'users', data: devUser })
-    assert(login.user?.id, 'Expected the seeded user to sign in.')
-
-    user = { ...login.user, collection: 'users' }
+    user = await loginBranchUser({ payload })
   })
 
   test.describe('Writes on main', () => {

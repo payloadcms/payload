@@ -5,7 +5,6 @@ import { assert, expect } from 'vitest'
 import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import { branchChangesSlug, branchesSlug, pagesSlug } from './shared.js'
 
 let payload: Payload
@@ -13,24 +12,14 @@ let user: User
 
 let restClient: RESTClient
 
-let token: string
-
 test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: false }, () => {
   test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
     payload = payloadInstance
     restClient = restClientInstance
 
-    const response = await restClient.POST('/users/login', {
-      body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-    })
-    assert(response.ok, `Expected login to succeed, received HTTP ${response.status}.`)
-
-    const login = await response.json()
-    assert(login.user?.id, 'Expected the seeded user to sign in.')
-    assert(typeof login.token === 'string' && login.token.length > 0, 'Expected a login token.')
-
-    token = login.token
-    user = { ...login.user, collection: 'users' }
+    const login = await restClient.login({ slug: 'users' })
+    assert(login.user?.id && login.token, 'Expected a signed-in user and token.')
+    user = login.user
   })
 
   test.describe('Drafts and publishing on a branch', () => {
@@ -602,7 +591,6 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
     test('should record a draft created through the REST API with a branch param', async () => {
       const res = await restClient.POST(`/${pagesSlug}?branch=draftwork&draft=true`, {
         body: JSON.stringify({ _status: 'draft', title: 'rest draft on branch' }),
-        headers: { Authorization: `JWT ${token}` },
       })
       const { doc } = await res.json()
 
@@ -630,18 +618,14 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         user,
       })
 
-      const res = await restClient.GET(`/${pagesSlug}/${pageID}?branch=draftwork&depth=0`, {
-        headers: { Authorization: `JWT ${token}` },
-      })
+      const res = await restClient.GET(`/${pagesSlug}/${pageID}?branch=draftwork&depth=0`)
       const doc = await res.json()
 
       expect(res.status).toBe(200)
       expect(doc.title).toBe('updated on branch')
 
       // And main is unaffected by the same read, so this is scoping and not leakage.
-      const onMain = await restClient.GET(`/${pagesSlug}/${pageID}?depth=0`, {
-        headers: { Authorization: `JWT ${token}` },
-      })
+      const onMain = await restClient.GET(`/${pagesSlug}/${pageID}?depth=0`)
 
       expect((await onMain.json()).title).toBe('published on main')
     })
@@ -651,7 +635,6 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
     test('should fork onto the branch when updating through REST with a branch param', async () => {
       const res = await restClient.PATCH(`/${pagesSlug}/${pageID}?branch=draftwork&depth=0`, {
         body: JSON.stringify({ title: 'patched on branch' }),
-        headers: { Authorization: `JWT ${token}` },
       })
 
       expect(res.status).toBe(200)
@@ -669,9 +652,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
     })
 
     test('should tombstone rather than delete when deleting through REST with a branch param', async () => {
-      const res = await restClient.DELETE(`/${pagesSlug}/${pageID}?branch=draftwork&depth=0`, {
-        headers: { Authorization: `JWT ${token}` },
-      })
+      const res = await restClient.DELETE(`/${pagesSlug}/${pageID}?branch=draftwork&depth=0`)
 
       expect(res.status).toBe(200)
 
@@ -702,9 +683,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         user,
       })
 
-      const res = await restClient.GET(`/${pagesSlug}?branch=draftwork&depth=0`, {
-        headers: { Authorization: `JWT ${token}` },
-      })
+      const res = await restClient.GET(`/${pagesSlug}?branch=draftwork&depth=0`)
       const { docs } = await res.json()
 
       const matching = docs.filter((doc: { id: number | string }) => {

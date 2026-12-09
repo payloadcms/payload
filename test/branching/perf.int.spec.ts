@@ -2,10 +2,10 @@ import type { Payload, User } from 'payload'
 
 import fs from 'fs'
 import { createPayloadRequest } from 'payload'
-import { assert, expect } from 'vitest'
+import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import { branchesSlug, excludedSlug, headerGlobalSlug, pagesSlug, postsSlug } from './shared.js'
 
 let payload: Payload
@@ -111,9 +111,7 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
 
   test.beforeAll(async ({ payloadInstance }) => {
     payload = payloadInstance
-    const login = await payload.login({ collection: 'users', data: devUser })
-    assert(login.user, 'Expected the seeded user to sign in.')
-    editor = login.user
+    editor = await loginBranchUser({ payload })
     install()
 
     await payload.create({
