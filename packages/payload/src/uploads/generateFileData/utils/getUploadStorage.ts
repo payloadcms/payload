@@ -1,5 +1,6 @@
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { PayloadRequest } from '../../../types/index.js'
+import type { UploadSessionRetry } from '../../docWithFilenameExists.js'
 
 /** An original that the client uploaded to the storage provider itself. */
 export type ProviderOriginal = {
@@ -7,6 +8,8 @@ export type ProviderOriginal = {
   filename: string
   key: string
   prefix?: string
+  /** A failed save may have already written this exact object to the session's target. */
+  sessionRetry?: UploadSessionRetry
   uploadSessionID?: number | string
 }
 
@@ -64,6 +67,7 @@ export function getUploadStorage({
           filename: verifiedOriginal.filename,
           key: verifiedOriginal.key,
           prefix: verifiedOriginal.prefix,
+          sessionRetry: verifiedOriginal.sessionRetry,
           uploadSessionID: verifiedOriginal.uploadSessionID,
         }
       : undefined

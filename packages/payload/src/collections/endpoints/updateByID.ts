@@ -1,5 +1,6 @@
 import type { PayloadHandler } from '../../config/types.js'
 
+import { withUploadSessionFormSave } from '../../uploads/sessions/operations.js'
 import { getRequestCollectionWithID } from '../../utilities/getRequestEntity.js'
 import { headersWithCors } from '../../utilities/headersWithCors.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
@@ -21,21 +22,23 @@ export const updateByIDHandler: PayloadHandler = async (req) => {
     unpublishAllLocales,
   } = parseParams(req.query)
 
-  const doc = await updateByIDOperation({
-    id,
-    autosave,
-    collection,
-    data: req.data!,
-    depth,
-    draft,
-    overrideLock: overrideLock ?? false,
-    populate,
-    publishAllLocales,
-    req,
-    select,
-    trash,
-    unpublishAllLocales,
-  })
+  const save = () =>
+    updateByIDOperation({
+      id,
+      autosave,
+      collection,
+      data: req.data!,
+      depth,
+      draft,
+      overrideLock: overrideLock ?? false,
+      populate,
+      publishAllLocales,
+      req,
+      select,
+      trash,
+      unpublishAllLocales,
+    })
+  const doc = await withUploadSessionFormSave({ id, collection: collection.config, req, save })
 
   let message = req.t('general:updatedSuccessfully')
 

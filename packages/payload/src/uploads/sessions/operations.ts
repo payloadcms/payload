@@ -131,8 +131,7 @@ export const createUploadSession = async ({
     req,
   })
 
-  // Listing also reconciles sessions finished through a normal form submit, which stay active
-  // until then, so they do not count as unfinished.
+  // Listing also reconciles objects already claimed by a document so they do not count as unfinished.
   const { length: activeSessionCount } = await listUploadSessions({ req })
   const maxActive = req.payload.config.upload.sessions?.maxActive ?? DEFAULT_MAX_ACTIVE
 
@@ -380,6 +379,82 @@ export const completeUploadSessionStorage = async ({
   return { file, session: toClientSession({ session }) }
 }
 
+/** Holds a localized update's target through the form's document write, hooks and transaction. */
+export async function withUploadSessionFormSave<T extends { id: number | string }>({
+  id,
+  collection,
+  req,
+  save,
+}: {
+  collection: SanitizedCollectionConfig
+  id: number | string
+  req: PayloadRequest
+  save: () => Promise<T>
+}): Promise<T> {
+  const sessionID = collection.upload?.localized
+    ? getVerifiedProviderOriginal({ file: req.file, req })?.uploadSessionID
+    : undefined
+  if (sessionID === undefined) {
+    return save()
+  }
+
+  let session = await findOwnedSession({ id: String(sessionID), req })
+  if (
+    session.operation !== 'update' ||
+    (session.status !== 'pending' && session.status !== 'active')
+  ) {
+    return save()
+  }
+  if (session.activeTarget !== getDocumentUploadKey({ id, collection, req })) {
+    throw new APIError('Invalid upload reference.', 400)
+  }
+
+  session = await claimLease({ documentSavePending: true, req, session })
+  let renewal: Promise<void> | undefined
+  // Renew outside the document transaction so other requests can see a long-running save.
+  const timer = setInterval(() => {
+    if (!renewal) {
+      renewal = updateSession({
+        data: { finalizingUntil: new Date(Date.now() + LEASE_MS).toISOString() },
+        matchLease: true,
+        req,
+        session,
+      })
+        .then((renewed) => {
+          session = renewed
+        })
+        .catch((err) => {
+          req.payload.logger.error({ err, msg: 'Failed to renew the form upload session lease' })
+        })
+        .finally(() => {
+          renewal = undefined
+        })
+    }
+  }, LEASE_MS / 3)
+  timer.unref?.()
+
+  let doc: T | undefined
+  try {
+    doc = await save()
+    return doc
+  } finally {
+    clearInterval(timer)
+    await renewal
+    if (doc) {
+      await markCompleted({ documentID: String(doc.id), matchLease: true, req, session })
+    } else {
+      await updateSession({
+        data: { finalizingUntil: null, status: 'pending' },
+        matchLease: true,
+        req,
+        session,
+      }).catch((err) => {
+        req.payload.logger.error({ err, msg: 'Failed to release the form upload session lease' })
+      })
+    }
+  }
+}
+
 /**
  * Stores document data the user has already submitted while the upload is still running, so the
  * save can be finished by `completeUploadSession` after navigation or a reload. This is
@@ -500,7 +575,9 @@ export const completeUploadSession = async ({
     }
 
     // A previous attempt may have created the document and crashed before recording it.
-    const claimedDocument = await findDocumentByObjectKey({ req, session })
+    const claimedDocument = session.storage.documentSavePending
+      ? null
+      : await findDocumentByObjectKey({ req, session })
 
     if (claimedDocument) {
       session = await markCompleted({ documentID: String(claimedDocument.id), req, session })
@@ -517,6 +594,7 @@ export const completeUploadSession = async ({
       collectionSlug: session.collectionSlug,
       file: createFileReference({ req, session }),
       req,
+      targetID: session.targetID ?? undefined,
     })
 
     const doc =
@@ -971,13 +1049,15 @@ const getReservationKey = ({
  * and completions cannot both run. An expired lease from a crashed request can be taken over.
  */
 const claimLease = async ({
+  documentSavePending,
   req,
   session,
 }: {
+  documentSavePending?: boolean
   req: PayloadRequest
   session: UploadSessionDoc
 }): Promise<UploadSessionDoc> => {
-  const claimedSession = await tryClaimLease({ req, session })
+  const claimedSession = await tryClaimLease({ documentSavePending, req, session })
 
   if (!claimedSession) {
     throw new APIError('Another request is already working on this upload. Try again shortly.', 409)
@@ -988,9 +1068,11 @@ const claimLease = async ({
 
 /** Like `claimLease`, but returns `null` when the lease is held or the session is no longer resumable. */
 const tryClaimLease = async ({
+  documentSavePending,
   req,
   session,
 }: {
+  documentSavePending?: boolean
   req: PayloadRequest
   session: UploadSessionDoc
 }): Promise<null | UploadSessionDoc> => {
@@ -999,6 +1081,7 @@ const tryClaimLease = async ({
   const claimedSession = await req.payload.db.updateOne({
     collection: slug,
     data: {
+      ...(documentSavePending && { storage: { ...session.storage, documentSavePending } }),
       finalizingUntil: new Date(now.getTime() + LEASE_MS).toISOString(),
       lastActivityAt: now.toISOString(),
       status: 'active',
@@ -1198,8 +1281,8 @@ const findDocumentByObjectKey = async ({
 }
 
 /**
- * When storage was completed for a normal form submit, the document request does not know about
- * the session. Detect the claimed object here and mark the session completed.
+ * Recover a session whose object was saved without recording the completed session. An
+ * unfinished localized form update must finish its version and hooks before it can release its target.
  */
 const reconcileClaimedObject = async ({
   req,
@@ -1209,7 +1292,12 @@ const reconcileClaimedObject = async ({
   session: UploadSessionDoc
 }): Promise<UploadSessionDoc> => {
   // A completed session always has a `documentID`.
-  if (!session.storageCompletedAt || session.documentID || session.status === 'failed') {
+  if (
+    !session.storageCompletedAt ||
+    session.storage.documentSavePending ||
+    session.documentID ||
+    session.status === 'failed'
+  ) {
     return session
   }
 
@@ -1233,6 +1321,13 @@ const reconcileClaimedObject = async ({
     localizedUpdate && session.status !== 'cancelled'
       ? await tryClaimLease({ req, session })
       : session
+  if (owned?.storage.documentSavePending && owned.status === 'active') {
+    return updateSession({
+      data: { finalizingUntil: null, status: 'pending' },
+      req,
+      session: owned,
+    })
+  }
   return owned
     ? markCompleted({ documentID: String(claimedDocument.id), req, session: owned })
     : session
@@ -1308,6 +1403,7 @@ export async function assertNoCompetingUploadSession({
       }
     } else if (
       session.storageCompletedAt &&
+      !session.storage.documentSavePending &&
       (!session.finalizingUntil || session.finalizingUntil <= now)
     ) {
       if (startingSession) {
@@ -1324,15 +1420,18 @@ export async function assertNoCompetingUploadSession({
 
 const markCompleted = ({
   documentID,
+  matchLease,
   req,
   session,
 }: {
   documentID: string
+  matchLease?: boolean
   req: PayloadRequest
   session: UploadSessionDoc
 }) =>
   endSession({
     data: { completedAt: new Date().toISOString(), documentID, error: null, status: 'completed' },
+    matchLease,
     req,
     session,
   })
@@ -1340,15 +1439,18 @@ const markCompleted = ({
 /** Releases the lease, drops the stored intent and frees the reserved filename. */
 const endSession = ({
   data,
+  matchLease,
   req,
   session,
 }: {
   data: Record<string, unknown>
+  matchLease?: boolean
   req: PayloadRequest
   session: UploadSessionDoc
 }) =>
   updateSession({
     data: { ...data, finalizingUntil: null, intent: null, reservationKey: getReservationKey() },
+    matchLease,
     req,
     session,
   })
@@ -1426,7 +1528,13 @@ const cleanupSessionStorage = async ({
 
     cleanupSession = claimedSession
 
-    await segmented.abort({ ...getInitiatedStorage({ session: cleanupSession }), req })
+    // A failed form may already have written the file to the document without its version.
+    if (
+      !cleanupSession.storage.documentSavePending ||
+      !(await findDocumentByObjectKey({ req, session: cleanupSession }))
+    ) {
+      await segmented.abort({ ...getInitiatedStorage({ session: cleanupSession }), req })
+    }
   }
 
   return updateSession({
@@ -1641,15 +1749,27 @@ const getMissingSegments = ({
 
 const updateSession = async ({
   data,
+  matchLease,
   req,
   session,
 }: {
   data: Record<string, unknown>
+  matchLease?: boolean
   req: PayloadRequest
   session: UploadSessionDoc
 }): Promise<UploadSessionDoc> => {
   const updatedSession = await req.payload.db.updateOne({
-    id: session.id,
+    ...(matchLease
+      ? {
+          options: { atomic: true },
+          where: {
+            and: [
+              { id: { equals: session.id } },
+              { finalizingUntil: { equals: session.finalizingUntil } },
+            ],
+          },
+        }
+      : { id: session.id }),
     collection: slug,
     data: {
       ...data,
@@ -1660,9 +1780,12 @@ const updateSession = async ({
         : {}),
       updatedAt: new Date().toISOString(),
     },
-    req,
+    req: matchLease ? undefined : req,
   })
 
+  if (!updatedSession) {
+    throw new APIError(req.t('error:uploadSessionBusy'), 409)
+  }
   return updatedSession as UploadSessionDoc
 }
 

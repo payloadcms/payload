@@ -1,6 +1,7 @@
 import sanitize from 'sanitize-filename'
 
 import type { PayloadRequest } from '../types/index.js'
+import type { UploadSessionRetry } from './docWithFilenameExists.js'
 
 import { docWithFilenameExists } from './docWithFilenameExists.js'
 import { fileExists } from './fileExists.js'
@@ -48,6 +49,7 @@ type Args = {
   requireExactName?: boolean
   /** Hold the chosen logical route through the enclosing file operation. */
   reserve?: boolean
+  sessionRetry?: UploadSessionRetry
   /**
    * Filesystem path where uploads are stored. When omitted, only the database
    * is consulted for filename conflicts - useful for cloud-storage adapters
@@ -89,6 +91,7 @@ export async function getSafeFileName({
   req,
   requireExactName,
   reserve,
+  sessionRetry,
   staticPath,
   uploadSessionID,
 }: Args): Promise<string> {
@@ -102,6 +105,7 @@ export async function getSafeFileName({
       path: staticPath ?? '',
       prefix,
       req,
+      sessionRetry,
     })
   while (
     (await exists(modifiedFilename)) ||

@@ -148,6 +148,7 @@ export async function buildUploadOutput({
       req,
       requireExactName: true,
       reserve: true,
+      sessionRetry: localizedProviderOriginal.sessionRetry,
       uploadSessionID: localizedProviderOriginal.uploadSessionID,
     })
   }

@@ -5,7 +5,7 @@ import { cloudStoragePlugin } from '@payloadcms/plugin-cloud-storage'
 import { EventEmitter, once } from 'node:events'
 import { readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { createPayloadRequest } from 'payload'
+import { createPayloadRequest, defaultBeginTransaction } from 'payload'
 import { uploadSessionsCollectionSlug } from 'payload/internal'
 import sharp from 'sharp'
 import { expect, vi } from 'vitest'
@@ -759,6 +759,130 @@ test.suite('versioned cloud storage', { config: './config.ts' }, () => {
     expect((await finishing).status).toBe(200)
     expect((await create()).status).toBe(201)
   })
+
+  for (const [recovery, outcome] of [
+    ['none', 'saves its version'],
+    ['form', 'retries a failed version through the form'],
+    ['session', 'retries a failed version through the session'],
+    ['cancel', 'cancels after a version fails'],
+  ] as const) {
+    test(`keeps the upload session until a form update ${outcome}`, async ({
+      payload,
+      restClient,
+    }) => {
+      const collection = 'localized-cloud'
+      const doc = await payload.create({ collection, data: {}, filePath: firstFile })
+      const bytes = await readFile(secondFile)
+      const sessions = `/${uploadSessionsCollectionSlug}` as const
+      const start = (locale: string) =>
+        restClient.POST(`${sessions}?locale=${locale}`, {
+          body: JSON.stringify({
+            collectionSlug: collection,
+            file: { filename: 'replacement.png', mimeType: 'image/png', size: bytes.length },
+            operation: 'update',
+            targetID: String(doc.id),
+          }),
+        })
+      const created = await start('fr')
+      expect(created.status).toBe(201)
+      const session: ClientUploadSession = await created.json()
+      const sessionPath = `${sessions}/${session.id}` as const
+      await storeSessionFile({ bytes, payload, session })
+      const storage = await restClient.POST(`${sessionPath}/storage`)
+      expect(storage.status).toBe(200)
+      const { file } = await storage.json()
+      const form = new FormData()
+      form.set('_payload', '{}')
+      form.set('file', JSON.stringify(file))
+      const complete = () =>
+        restClient.POST(`${sessionPath}/complete`, { body: JSON.stringify({ data: {} }) })
+
+      const gate = new EventEmitter()
+      const entered = once(gate, 'version')
+      const released = once(gate, 'release')
+      const { beginTransaction, createVersion } = payload.db
+      const submit = () => restClient.PATCH(`/${collection}/${doc.id}?locale=fr`, { body: form })
+      // Use the adapter's transaction-disabled behavior: the document write is already visible.
+      const withoutTransactions = defaultBeginTransaction()
+      payload.db.beginTransaction = () => withoutTransactions()
+      const writeVersion = createVersion.bind(payload.db)
+      payload.db.createVersion = async (args) => {
+        gate.emit('version')
+        await released
+        if (recovery !== 'none') {
+          throw new Error('Test version write failure')
+        }
+        return writeVersion(args)
+      }
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+      const saving = submit()
+      try {
+        await Promise.race([
+          entered,
+          saving.then((response) => {
+            throw new Error(`Form returned ${response.status} before writing its version`)
+          }),
+        ])
+        const listed = await restClient.GET(sessions)
+        expect((await listed.json()).docs).toContainEqual(
+          expect.objectContaining({ id: session.id, status: 'active' }),
+        )
+        // Advance beyond the original lease while the write is still pending.
+        const readLeaseExpiry = async () => {
+          const stored = await payload.db.findOne<{ finalizingUntil: string; id: number | string }>(
+            {
+              collection: uploadSessionsCollectionSlug,
+              where: { id: { equals: session.id } },
+            },
+          )
+          return Date.parse(stored!.finalizingUntil)
+        }
+        const expires = await readLeaseExpiry()
+        await vi.advanceTimersByTimeAsync(4 * 60 * 1000)
+        await expect.poll(readLeaseExpiry).toBeGreaterThan(expires)
+        vi.setSystemTime(expires + 1)
+        expect((await start('en')).status).toBe(409)
+        expect((await submit()).status).toBe(409)
+        expect((await complete()).status).toBe(409)
+        expect((await restClient.DELETE(sessionPath)).status).toBe(409)
+      } finally {
+        gate.emit('release')
+        await saving.finally(() => {
+          payload.db.createVersion = createVersion
+          payload.db.beginTransaction = beginTransaction
+          vi.useRealTimers()
+        })
+      }
+
+      expect((await saving).status).toBe(recovery === 'none' ? 200 : 500)
+      if (recovery !== 'none') {
+        const observed = await restClient.GET(sessionPath)
+        // eslint-disable-next-line @vitest/no-conditional-expect -- A failed save must remain available for retry.
+        expect((await observed.json()).status).toBe('pending')
+      }
+      if (recovery === 'cancel') {
+        await restClient.DELETE(sessionPath)
+        const cancelled = await restClient.GET(sessionPath)
+        // eslint-disable-next-line @vitest/no-conditional-expect -- The document file alone cannot complete a cancelled, failed form save.
+        expect((await cancelled.json()).status).toBe('cancelled')
+        return
+      }
+      const recovered = recovery === 'form' ? await submit() : await complete()
+      expect(recovered.status).toBe(200)
+      const versions = await payload.findVersions({
+        collection,
+        locale: 'fr',
+        where: {
+          and: [
+            { parent: { equals: doc.id } },
+            { 'version.filename': { equals: 'replacement.png' } },
+          ],
+        },
+      })
+      expect(versions.totalDocs).toBe(1)
+      expect((await start('en')).status).toBe(201)
+    })
+  }
 
   for (const nameSetting of ['with', 'without']) {
     test(`preserves the stored file of a custom segmented upload ${nameSetting} an adapter name`, async ({

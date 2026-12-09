@@ -214,6 +214,8 @@ export type UploadSessionDoc = {
   storage: {
     /** Only needed until the provider upload is initiated. */
     docPrefix?: string
+    /** The form started a document update. A visible file alone cannot prove the update finished. */
+    documentSavePending?: boolean
     /** Destination of a localized file, fixed when the upload starts. */
     locale?: string
     object: null | ReservedObject
