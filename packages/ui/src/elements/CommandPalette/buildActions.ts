@@ -40,6 +40,9 @@ export function buildActions({
   const collectionActions: CommandPaletteAction[] = collections
     .filter(
       (entity) =>
+        // `createUnauthenticatedClientConfig` reduces entities to `{ slug, auth }`, and the
+        // palette can render once with that config while an admin session ends.
+        Boolean(entity.admin) &&
         isNavEntityVisible({
           adminGroup: entity.admin.group,
           entityPermissions: permissions?.collections?.[entity.slug],
@@ -63,6 +66,7 @@ export function buildActions({
   const globalActions: CommandPaletteAction[] = globals
     .filter(
       (entity) =>
+        Boolean(entity.admin) &&
         isNavEntityVisible({
           adminGroup: entity.admin.group,
           entityPermissions: permissions?.globals?.[entity.slug],
