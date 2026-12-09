@@ -46,20 +46,17 @@ export const APIKeyAuthentication =
           where.apiKeyIndex = { in: apiKeyIndexes }
         }
 
-        const userQuery = await payload.find({
+        const user = await payload.findOne({
           collection: collectionConfig.slug,
           depth: isGraphQL ? 0 : collectionConfig.auth.depth,
           fallbackLocale: requestFallbackLocale,
-          limit: 1,
           locale: requestLocale,
           overrideAccess: true,
-          pagination: false,
           req,
           where,
         })
 
-        if (userQuery.docs && userQuery.docs.length > 0) {
-          const user = userQuery.docs[0]
+        if (user) {
           const apiKeyLast4 = getAPIKeyLast4(apiKey)
           const requestPathname = req?.pathname ? stripTrailingSlash(req.pathname) : undefined
           const isValidationRequest =

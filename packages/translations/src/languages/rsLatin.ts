@@ -659,6 +659,8 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     cropBottom: 'Donja ručica za isecanje',
     cropBottomLeft: 'Donja leva ručica za isecanje',
     cropBottomRight: 'Donja desna ručica za isecanje',
+    cropLargerThanImage:
+      'Područje isecanja veće je od slike. Područje isecanja ima {{cropWidth}} × {{cropHeight}} piksela, a slika ima {{imageWidth}} × {{imageHeight}} piksela.',
     cropLeft: 'Leva ručica za isecanje',
     cropRight: 'Desna ručica za isecanje',
     cropToolDescription:
@@ -670,6 +672,7 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Prevucite i ispustite datoteku',
     dragAndDropHere: 'ili povucite i ispustite datoteku ovde',
     editImage: 'Uredi sliku',
+    file: 'Datoteka',
     fileName: 'Ime datoteke',
     fileSize: 'Veličina datoteke',
     filesToUpload: 'Fajlovi za Slanje',
@@ -698,6 +701,16 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Postavite centralnu tačku',
     sizes: 'Veličine',
     sizesFor: 'Veličine za {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Nijedan konfigurisani transformator ne primenjuje ovaj ključ pri otpremanju. {{owners}} pravi {{mimeType}} varijante kolekcije "{{collection}}" na zahtev, a originalna datoteka se ne čuva.',
+    transformKeyNeedsStoredOriginal_other:
+      'Nijedan konfigurisani transformator ne primenjuje ovaj ključ pri otpremanju. {{owners}} prave {{mimeType}} varijante kolekcije "{{collection}}" na zahtev, a originalna datoteka se ne čuva.',
+    transformKeyNotAppliedAtRequest_one:
+      'Nijedan konfigurisani transformator ne primenjuje ovaj ključ pri otpremanju. {{owners}} pravi {{mimeType}} varijante kolekcije "{{collection}}" na zahtev, ali ne primenjuje ovaj ključ u trenutku zahteva.',
+    transformKeyNotAppliedAtRequest_other:
+      'Nijedan konfigurisani transformator ne primenjuje ovaj ključ pri otpremanju. {{owners}} prave {{mimeType}} varijante kolekcije "{{collection}}" na zahtev, ali ne primenjuju ovaj ključ u trenutku zahteva.',
+    transformKeySkippedByCompleteStage:
+      'Transformator "{{completedTransformer}}" vratio je complete, pa transformator "{{skippedTransformer}}", koji primenjuje ovaj ključ, nije pokrenut.',
     uploadFileMismatch: 'Izabrana datoteka ne odgovara prekinutom otpremanju.',
     uploadingFile: 'Otpremanje datoteke {{filename}}',
     uploadingFileProgress: 'Otpremanje datoteke {{filename}}: {{percent}}%',
@@ -776,6 +789,8 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     draft: 'Nacrt',
     draftHasPublishedVersion: 'Nacrt (ima objavljenu verziju)',
     draftSavedSuccessfully: 'Nacrt uspešno sačuvan.',
+    duplicateScheduledEvent:
+      'Ovaj događaj je već zakazan za ovo vreme. Izaberite drugo vreme ili izbrišite postojeći događaj.',
     lastSavedAgo: 'Sačuvano pre {{distance}}',
     modifiedOnly: 'Samo izmenjen',
     moreVersions: 'Više verzija...',
@@ -804,6 +819,7 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Vrati na objavljeno',
     revertUnsuccessful: 'Povratak nije uspeo. Nije pronađena prethodno objavljena verzija.',
     saveDraft: 'Sačuvaj nacrt',
+    scheduleAs: 'Zakaži kao',
     scheduledSuccessfully: 'Uspešno zakazano.',
     schedulePublish: 'Zakaži objavljivanje',
     selectLocales: 'Odaberite jezike',

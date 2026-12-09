@@ -55,6 +55,9 @@ export type ReservedObject = {
  */
 export type ProviderState = Record<string, unknown>
 
+/** The committed object's size, or progress for core to store before `complete` runs again. */
+export type SegmentedUploadCompleteResult = { providerState: ProviderState } | { size: number }
+
 /**
  * Optional storage-adapter capability for native multipart or resumable uploads. Every method
  * runs on the server after core has authenticated the request and verified session ownership
@@ -72,15 +75,39 @@ export type SegmentedUploadCapability = {
    */
   authorize?: (args: { collectionSlug: string; req: PayloadRequest }) => Promise<void> | void
   /**
-   * Commits the provider upload and returns the committed object size for verification. Core can
-   * call it again after the object is committed, so it must then only finish any cleanup.
+   * Removes the staged segments of an upload, never its committed object. Core calls it once more
+   * after the last segment URL it signed for the session has expired, because a segment sent just
+   * before the session ended can still land after `complete` or `abort` cleaned up.
+   *
+   * Only needed when a segment URL can still write after that cleanup, like signed URLs for staged
+   * objects. A part sent to a completed or aborted multipart upload is refused, so S3 leaves this out.
+   *
+   * Core can call it again after a call that already removed everything, so it must succeed when
+   * there are no staged segments left.
+   */
+  cleanupStaging?: (args: {
+    object: ReservedObject
+    providerState: ProviderState
+    req: PayloadRequest
+  }) => Promise<void>
+  /**
+   * Commits the provider upload and returns the committed object size for verification. With
+   * `getStoredSize`, core calls it only while no object is stored, and runs `cleanupStaging` once
+   * one is. Without it, core can call it again after the object is committed, so it must then only
+   * finish any cleanup.
+   *
+   * When committing takes more than one request can do, return progress as `providerState` instead.
+   * Core stores it, and the browser calls again right away until the size comes back, so move the
+   * commit forward on every call. Keep every staged segment until then: core reconciles before each
+   * call and refuses to continue while one is missing, and a call may have to start the commit
+   * over.
    */
   complete: (args: {
     object: ReservedObject
     providerState: ProviderState
     req: PayloadRequest
     segments: ReconciledSegments
-  }) => Promise<{ size: number }>
+  }) => Promise<SegmentedUploadCompleteResult>
   getSegmentRequests: (args: {
     collectionSlug: string
     expiresIn: number
@@ -92,8 +119,9 @@ export type SegmentedUploadCapability = {
   }) => Promise<UploadSegmentRequest[]>
   /**
    * The size of the committed object, or `null` while there is none. Core asks before it
-   * reconciles, so a completion whose response was lost still finishes once the provider no
-   * longer reports the uploaded segments. Only report an object that is fully written.
+   * reconciles or completes, so a completion whose response was lost finishes without calling
+   * `complete` again, even once the provider no longer reports the uploaded segments. Only report
+   * an object that is fully written.
    *
    * Only needed when `reconcile` stops reporting segments once the upload is committed, like S3
    * multipart uploads. Azure keeps the block list on the final blob, so it leaves this out.
@@ -138,11 +166,8 @@ export type UploadSessionsConfig = {
 
 export type UploadSessionError = {
   attempts: number
-  code: string
   message: string
-  occurredAt: string
   retryable: boolean
-  source: 'adapter' | 'client' | 'payload' | 'provider'
 }
 
 /** The shape stored in the internal upload-sessions collection. */
@@ -181,6 +206,10 @@ export type UploadSessionDoc = {
   reservationKey: string
   /** The filename this session's object key uses, held until the session ends. */
   reservedFilename?: null | string
+  /** Late staging cleanups started since the last one was scheduled. */
+  stagingCleanupAttempts?: null | number
+  /** When to run the adapter's `cleanupStaging` once more, after the session's segment URLs expire. */
+  stagingCleanupDueAt?: null | string
   status: UploadSessionStatus
   storage: {
     /** Only needed until the provider upload is initiated. */
@@ -195,7 +224,6 @@ export type UploadSessionDoc = {
   transfer: {
     concurrency: number
     segments: UploadSegment[]
-    strategy: 'segmented'
   }
   updatedAt: string
 }
@@ -218,6 +246,12 @@ export type UploadSessionIntent = {
   options?: UploadSessionSaveOptions
   submittedAt: string
 }
+
+/**
+ * Returned with a 202 while the provider is still committing the upload in steps. Call the same
+ * endpoint again to continue.
+ */
+export type UploadSessionCommittingResult = { committing: true; session: ClientUploadSession }
 
 /** The browser-safe projection. Storage state and provider credentials are never included. */
 export type ClientUploadSession = {

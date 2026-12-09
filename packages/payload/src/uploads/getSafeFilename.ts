@@ -27,7 +27,9 @@ export const incrementName = (name: string): string => {
   } else {
     const matchedName = found[1]
     const matchedNumber = found[2]
-    const incremented = Number(matchedNumber) + 1
+    // BigInt keeps suffixes above Number.MAX_SAFE_INTEGER moving, so the name always changes. The
+    // regex always captures the number when it matches.
+    const incremented = BigInt(matchedNumber!) + 1n
     incrementedName = `${matchedName}-${incremented}`
   }
   return `${incrementedName}${extension}`
@@ -126,6 +128,26 @@ export async function getSafeFileName({
   }
 
   return modifiedFilename
+}
+
+/**
+ * Finds a name that `canUseName` accepts for this save, without looking in storage. Use it when
+ * storage is not checked, so that the files of one save still get different names.
+ */
+export function getUnplannedFileName({
+  canUseName,
+  desiredFilename,
+}: {
+  canUseName: (filename: string) => boolean
+  desiredFilename: string
+}): string {
+  let filename = desiredFilename
+
+  while (!canUseName(filename)) {
+    filename = incrementName(filename)
+  }
+
+  return filename
 }
 
 /** Finds a name that is free in storage and that `canUseName` accepts for this save. */

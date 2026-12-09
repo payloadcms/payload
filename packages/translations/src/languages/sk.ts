@@ -655,6 +655,8 @@ export const skTranslations: DefaultTranslationsObject = {
     cropBottom: 'Dolná rukoväť orezania',
     cropBottomLeft: 'Ľavá dolná rukoväť orezania',
     cropBottomRight: 'Pravá dolná rukoväť orezania',
+    cropLargerThanImage:
+      'Oblasť orezania je väčšia ako obrázok. Oblasť orezania má {{cropWidth}} × {{cropHeight}} pixelov a obrázok má {{imageWidth}} × {{imageHeight}} pixelov.',
     cropLeft: 'Ľavá rukoväť orezania',
     cropRight: 'Pravá rukoväť orezania',
     cropToolDescription:
@@ -666,6 +668,7 @@ export const skTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Potiahnite a pusťte súbor',
     dragAndDropHere: 'alebo sem potiahnite a pusťte súbor',
     editImage: 'Upraviť obrázok',
+    file: 'Súbor',
     fileName: 'Názov súboru',
     fileSize: 'Veľkosť súboru',
     filesToUpload: 'Súbory na nahranie',
@@ -694,6 +697,16 @@ export const skTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Nastaviť stredobod',
     sizes: 'Veľkosti',
     sizesFor: 'Veľkosti pre {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužíva. {{owners}} vytvára varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie a pôvodný súbor sa neukladá.',
+    transformKeyNeedsStoredOriginal_other:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužíva. {{owners}} vytvárajú varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie a pôvodný súbor sa neukladá.',
+    transformKeyNotAppliedAtRequest_one:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužíva. {{owners}} vytvára varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie, ale tento kľúč v čase požiadavky nepoužíva.',
+    transformKeyNotAppliedAtRequest_other:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužíva. {{owners}} vytvárajú varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie, ale tento kľúč v čase požiadavky nepoužívajú.',
+    transformKeySkippedByCompleteStage:
+      'Transformátor "{{completedTransformer}}" vrátil complete, takže transformátor "{{skippedTransformer}}", ktorý tento kľúč používa, nebol spustený.',
     uploadFileMismatch: 'Vybraný súbor nezodpovedá prerušenému nahrávaniu.',
     uploadingFile: 'Nahráva sa {{filename}}',
     uploadingFileProgress: 'Nahráva sa {{filename}}: {{percent}} %',
@@ -773,6 +786,8 @@ export const skTranslations: DefaultTranslationsObject = {
     draft: 'Návrh',
     draftHasPublishedVersion: 'Koncept (má publikovanú verziu)',
     draftSavedSuccessfully: 'Návrh úspešne uložený.',
+    duplicateScheduledEvent:
+      'Táto udalosť je už naplánovaná na tento čas. Vyberte iný čas alebo odstráňte existujúcu udalosť.',
     lastSavedAgo: 'Uložené pred {{distance}}',
     modifiedOnly: 'Iba upravené',
     moreVersions: 'Viac verzií...',
@@ -802,6 +817,7 @@ export const skTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Vrátenie neúspešné. Nebola nájdená žiadna predchádzajúca publikovaná verzia.',
     saveDraft: 'Uložiť návrh',
+    scheduleAs: 'Naplánovať ako',
     scheduledSuccessfully: 'Úspešne naplánované.',
     schedulePublish: 'Naplánovať publikovanie',
     selectLocales: 'Vybrať lokálne verzie na zobrazenie',

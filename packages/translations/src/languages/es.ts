@@ -668,6 +668,8 @@ export const esTranslations: DefaultTranslationsObject = {
     cropBottom: 'Controlador de recorte inferior',
     cropBottomLeft: 'Controlador de recorte inferior izquierdo',
     cropBottomRight: 'Controlador de recorte inferior derecho',
+    cropLargerThanImage:
+      'El área de recorte es más grande que la imagen. El área de recorte mide {{cropWidth}} × {{cropHeight}} píxeles y la imagen mide {{imageWidth}} × {{imageHeight}} píxeles.',
     cropLeft: 'Controlador de recorte izquierdo',
     cropRight: 'Controlador de recorte derecho',
     cropToolDescription:
@@ -679,6 +681,7 @@ export const esTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Arrastra y suelta un archivo',
     dragAndDropHere: 'o arrastra un archivo aquí',
     editImage: 'Editar imagen',
+    file: 'Archivo',
     fileName: 'Nombre del archivo',
     fileSize: 'Tamaño del archivo',
     filesToUpload: 'Archivos para subir',
@@ -707,6 +710,16 @@ export const esTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Establecer punto focal',
     sizes: 'Tamaños',
     sizesFor: 'Tamaños para {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ningún transformador configurado aplica esta clave durante la carga. {{owners}} genera las variantes {{mimeType}} de "{{collection}}" a petición, y el archivo original no se almacena.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ningún transformador configurado aplica esta clave durante la carga. {{owners}} generan las variantes {{mimeType}} de "{{collection}}" a petición, y el archivo original no se almacena.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ningún transformador configurado aplica esta clave durante la carga. {{owners}} genera las variantes {{mimeType}} de "{{collection}}" a petición, pero no aplica esta clave en el momento de la solicitud.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ningún transformador configurado aplica esta clave durante la carga. {{owners}} generan las variantes {{mimeType}} de "{{collection}}" a petición, pero no aplican esta clave en el momento de la solicitud.',
+    transformKeySkippedByCompleteStage:
+      'El transformador "{{completedTransformer}}" devolvió complete, por lo que el transformador "{{skippedTransformer}}", que aplica esta clave, no se ejecutó.',
     uploadFileMismatch: 'El archivo seleccionado no coincide con la carga interrumpida.',
     uploadingFile: 'Cargando {{filename}}',
     uploadingFileProgress: 'Cargando {{filename}}: {{percent}} %',
@@ -789,6 +802,8 @@ export const esTranslations: DefaultTranslationsObject = {
     draft: 'Borrador',
     draftHasPublishedVersion: 'Borrador (tiene versión publicada)',
     draftSavedSuccessfully: 'Borrador guardado con éxito.',
+    duplicateScheduledEvent:
+      'Este evento ya está programado para esta hora. Elija otra hora o elimine el evento existente.',
     lastSavedAgo: 'Guardado hace {{distance}}',
     modifiedOnly: 'Modificado solamente',
     moreVersions: 'Más versiones...',
@@ -818,6 +833,7 @@ export const esTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Reversión no exitosa. No se encontró ninguna versión previamente publicada.',
     saveDraft: 'Guardar borrador',
+    scheduleAs: 'Programar como',
     scheduledSuccessfully: 'Programado con éxito.',
     schedulePublish: 'Programar publicación',
     selectLocales: 'Seleccionar idiomas a mostrar',

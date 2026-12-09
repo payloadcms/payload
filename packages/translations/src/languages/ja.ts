@@ -659,6 +659,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     cropBottom: '下の切り抜きハンドル',
     cropBottomLeft: '左下の切り抜きハンドル',
     cropBottomRight: '右下の切り抜きハンドル',
+    cropLargerThanImage:
+      '切り抜き範囲が画像より大きくなっています。切り抜き範囲は {{cropWidth}} × {{cropHeight}} ピクセル、画像は {{imageWidth}} × {{imageHeight}} ピクセルです。',
     cropLeft: '左の切り抜きハンドル',
     cropRight: '右の切り抜きハンドル',
     cropToolDescription:
@@ -670,6 +672,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'ファイルをドラッグ & ドロップする',
     dragAndDropHere: 'または、このエリアにファイルをドラッグ & ドロップ',
     editImage: '画像を編集する',
+    file: 'ファイル',
     fileName: 'ファイル名',
     fileSize: 'ファイル容量',
     filesToUpload: 'アップロードするファイル',
@@ -698,6 +701,16 @@ export const jaTranslations: DefaultTranslationsObject = {
     setFocalPoint: '焦点を設定する',
     sizes: '容量',
     sizesFor: '{{label}}のサイズ',
+    transformKeyNeedsStoredOriginal_one:
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成し、元のファイルは保存されません。',
+    transformKeyNeedsStoredOriginal_other:
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成し、元のファイルは保存されません。',
+    transformKeyNotAppliedAtRequest_one:
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成しますが、リクエスト時にこのキーを適用しません。',
+    transformKeyNotAppliedAtRequest_other:
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成しますが、リクエスト時にこのキーを適用しません。',
+    transformKeySkippedByCompleteStage:
+      'トランスフォーマー "{{completedTransformer}}" が complete を返したため、このキーを適用するトランスフォーマー "{{skippedTransformer}}" は実行されませんでした。',
     uploadFileMismatch: '選択したファイルは中断されたアップロードと一致しません。',
     uploadingFile: '{{filename}} をアップロード中',
     uploadingFileProgress: '{{filename}} をアップロード中: {{percent}}%',
@@ -778,6 +791,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     draft: 'ドラフト',
     draftHasPublishedVersion: 'ドラフト（公開版が存在する）',
     draftSavedSuccessfully: '下書きは正常に保存されました。',
+    duplicateScheduledEvent:
+      'このイベントはすでにこの日時に予定されています。別の日時を選択するか、既存のイベントを削除してください。',
     lastSavedAgo: '{{distance}}前に保存されました',
     modifiedOnly: '変更済みのみ',
     moreVersions: 'さらに多くのバージョン...',
@@ -807,6 +822,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       '元に戻すことができませんでした。以前に公開されたバージョンが見つかりませんでした。',
     saveDraft: 'ドラフトを保存',
+    scheduleAs: '予約実行後のステータス',
     scheduledSuccessfully: '正常にスケジュールされました。',
     schedulePublish: 'スケジュール公開',
     selectLocales: '表示するロケールを選択',

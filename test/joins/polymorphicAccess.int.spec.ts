@@ -24,125 +24,122 @@ test.suite('Polymorphic join collection access', { config: './config.ts' }, () =
         })
 
         for (const depth of [0, 1]) {
-          // With the trash filter, this polymorphic join binds more than D1's 100 parameters
-          test.options(
-            `should exclude trashed join targets before pagination at depth ${depth}`,
-            { db: (adapter) => adapter !== 'd1' },
-            async ({ payload }) => {
-              const {
-                docs: [user],
-              } = await payload.find({ collection: 'users', overrideAccess: true })
-              const parent = await payload.create({
-                collection: accessJoinParentsSlug,
-                data: {},
-                overrideAccess: true,
-              })
-              await payload.create({
-                collection: accessJoinArticlesSlug,
-                data: {
-                  deletedAt: new Date().toISOString(),
-                  parent: parent.id,
-                  tags: ['available'],
-                  title: 'A trashed article',
-                },
-                overrideAccess: true,
-              })
-              const article = await payload.create({
-                collection: accessJoinArticlesSlug,
-                data: { parent: parent.id, tags: ['available'], title: 'B live article' },
-                overrideAccess: true,
-              })
-              const note = await payload.create({
-                collection: accessJoinNotesSlug,
-                data: { parent: parent.id, tags: ['available'], title: 'C live note' },
-                overrideAccess: true,
-              })
-              const joins = {
-                articles: { count: true, limit: 1, sort: 'title' },
-                children: { count: true, limit: 1, sort: 'title' },
-              }
+          test(`should exclude trashed join targets before pagination at depth ${depth}`, async ({
+            payload,
+          }) => {
+            const {
+              docs: [user],
+            } = await payload.find({ collection: 'users', overrideAccess: true })
+            const parent = await payload.create({
+              collection: accessJoinParentsSlug,
+              data: {},
+              overrideAccess: true,
+            })
+            await payload.create({
+              collection: accessJoinArticlesSlug,
+              data: {
+                deletedAt: new Date().toISOString(),
+                parent: parent.id,
+                tags: ['available'],
+                title: 'A trashed article',
+              },
+              overrideAccess: true,
+            })
+            const article = await payload.create({
+              collection: accessJoinArticlesSlug,
+              data: { parent: parent.id, tags: ['available'], title: 'B live article' },
+              overrideAccess: true,
+            })
+            const note = await payload.create({
+              collection: accessJoinNotesSlug,
+              data: { parent: parent.id, tags: ['available'], title: 'C live note' },
+              overrideAccess: true,
+            })
+            const joins = {
+              articles: { count: true, limit: 1, sort: 'title' },
+              children: { count: true, limit: 1, sort: 'title' },
+            }
 
-              for (const trash of [false, true]) {
-                if (trash) {
-                  await payload.update({
-                    collection: accessJoinParentsSlug,
-                    id: parent.id,
-                    data: { deletedAt: new Date().toISOString() },
-                    overrideAccess: true,
-                  })
-                }
-
-                const first = await payload.findByID({
+            for (const trash of [false, true]) {
+              if (trash) {
+                await payload.update({
                   collection: accessJoinParentsSlug,
                   id: parent.id,
-                  depth,
-                  joins,
-                  overrideAccess: false,
-                  trash,
-                  user,
-                })
-                const second = await payload.findByID({
-                  collection: accessJoinParentsSlug,
-                  id: parent.id,
-                  depth,
-                  joins: { ...joins, children: { ...joins.children, page: 2 } },
-                  overrideAccess: false,
-                  trash,
-                  user,
-                })
-
-                expect(first.articles).toMatchObject({
-                  docs: [depth ? { id: article.id } : article.id],
-                  hasNextPage: false,
-                  totalDocs: 1,
-                })
-                expect(first.children).toMatchObject({
-                  docs: [
-                    {
-                      relationTo: accessJoinArticlesSlug,
-                      value: depth ? { id: article.id } : article.id,
-                    },
-                  ],
-                  hasNextPage: true,
-                  totalDocs: 2,
-                })
-                expect(second.children).toMatchObject({
-                  docs: [
-                    {
-                      relationTo: accessJoinNotesSlug,
-                      value: depth ? { id: note.id } : note.id,
-                    },
-                  ],
-                  hasNextPage: false,
-                  totalDocs: 2,
-                })
-
-                const list = await payload.find({
-                  collection: accessJoinParentsSlug,
-                  depth,
-                  joins,
+                  data: { deletedAt: new Date().toISOString() },
                   overrideAccess: true,
-                  trash,
-                  where: { id: { equals: parent.id } },
-                })
-                expect(list.docs).toHaveLength(1)
-                expect(list.docs[0].articles).toMatchObject({
-                  docs: [depth ? { id: article.id } : article.id],
-                  totalDocs: 1,
-                })
-                expect(list.docs[0].children).toMatchObject({
-                  docs: [
-                    {
-                      relationTo: accessJoinArticlesSlug,
-                      value: depth ? { id: article.id } : article.id,
-                    },
-                  ],
-                  hasNextPage: true,
-                  totalDocs: 2,
                 })
               }
-            },
-          )
+
+              const first = await payload.findByID({
+                collection: accessJoinParentsSlug,
+                id: parent.id,
+                depth,
+                joins,
+                overrideAccess: false,
+                trash,
+                user,
+              })
+              const second = await payload.findByID({
+                collection: accessJoinParentsSlug,
+                id: parent.id,
+                depth,
+                joins: { ...joins, children: { ...joins.children, page: 2 } },
+                overrideAccess: false,
+                trash,
+                user,
+              })
+
+              expect(first.articles).toMatchObject({
+                docs: [depth ? { id: article.id } : article.id],
+                hasNextPage: false,
+                totalDocs: 1,
+              })
+              expect(first.children).toMatchObject({
+                docs: [
+                  {
+                    relationTo: accessJoinArticlesSlug,
+                    value: depth ? { id: article.id } : article.id,
+                  },
+                ],
+                hasNextPage: true,
+                totalDocs: 2,
+              })
+              expect(second.children).toMatchObject({
+                docs: [
+                  {
+                    relationTo: accessJoinNotesSlug,
+                    value: depth ? { id: note.id } : note.id,
+                  },
+                ],
+                hasNextPage: false,
+                totalDocs: 2,
+              })
+
+              const list = await payload.find({
+                collection: accessJoinParentsSlug,
+                depth,
+                joins,
+                overrideAccess: true,
+                trash,
+                where: { id: { equals: parent.id } },
+              })
+              expect(list.docs).toHaveLength(1)
+              expect(list.docs[0].articles).toMatchObject({
+                docs: [depth ? { id: article.id } : article.id],
+                totalDocs: 1,
+              })
+              expect(list.docs[0].children).toMatchObject({
+                docs: [
+                  {
+                    relationTo: accessJoinArticlesSlug,
+                    value: depth ? { id: article.id } : article.id,
+                  },
+                ],
+                hasNextPage: true,
+                totalDocs: 2,
+              })
+            }
+          })
         }
 
         for (const deniedCollection of [accessJoinArticlesSlug, accessJoinNotesSlug]) {

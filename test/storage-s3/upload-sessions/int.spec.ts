@@ -11,7 +11,7 @@ import {
 import { randomBytes } from 'node:crypto'
 import { uploadSessionsCollectionSlug } from 'payload/internal'
 import sharp from 'sharp'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import type { RESTClient } from '../../__helpers/shared/RESTClient.js'
 
@@ -21,7 +21,12 @@ import {
   uploadWithSession,
 } from '../../../packages/ui/src/utilities/uploadWithSession.js'
 /* eslint-enable payload/no-relative-monorepo-imports */
-import { createUploadSessionHelpers, withBrowserFetch } from '../../__helpers/int/uploadSessions.js'
+import {
+  createUploadSessionHelpers,
+  getStagingCleanupDueAt,
+  makeStagingCleanupDue,
+  withBrowserFetch,
+} from '../../__helpers/int/uploadSessions.js'
 import { test } from '../../__helpers/int/vitest.js'
 import { RESTClient as RESTClientClass } from '../../__helpers/shared/RESTClient.js'
 import { regularUser } from '../../credentials.js'
@@ -158,6 +163,34 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
     const { doc } = await complete({ data: { title: 'Completed earlier' }, restClient, session })
 
     expect(doc.filesize).toBe(fileBytes.length)
+  })
+
+  test('should clean up staging instead of completing again once the object is stored', async ({
+    payload,
+    restClient,
+  }) => {
+    const { cleanupStaging, restore } = addCleanupStaging({ payload })
+    const segmented = payload.collections[videosSlug]!.config.upload.uploadInstructions!.segmented!
+    const { complete: adapterComplete } = segmented
+    const completeSpy = vi.fn(adapterComplete)
+
+    segmented.complete = completeSpy
+
+    try {
+      const session = await createSession({ restClient })
+
+      await uploadAllSegments({ restClient, session })
+      await completeMultipartUploads()
+
+      const { doc } = await complete({ data: { title: 'Stored earlier' }, restClient, session })
+
+      expect(doc.filesize).toBe(fileBytes.length)
+      expect(completeSpy).not.toHaveBeenCalled()
+      expect(cleanupStaging).toHaveBeenCalledTimes(1)
+    } finally {
+      segmented.complete = adapterComplete
+      restore()
+    }
   })
 
   test('should report every segment once S3 completed the multipart upload', async ({
@@ -841,7 +874,7 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
             },
             providerState: { uploadId: `stuck-${i}` },
           },
-          transfer: { concurrency: 1, segments: [], strategy: 'segmented' },
+          transfer: { concurrency: 1, segments: [] },
           updatedAt: now,
         },
       })
@@ -1010,14 +1043,43 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
     expect(completion.status).toBe(400)
   })
 
-  test('should reject invalid save options', async ({ restClient }) => {
+  test('should reject malformed request bodies', async ({ restClient }) => {
     const session = await createSession({ restClient })
+    const validCreateBody = createBody({})
+    const cases = [
+      ...[
+        { ...validCreateBody, operation: 'delete' },
+        { ...validCreateBody, file: undefined },
+        { ...validCreateBody, file: { ...validCreateBody.file, size: 0 } },
+        { ...validCreateBody, file: { ...validCreateBody.file, lastModified: 1.5 } },
+      ].map((body) => ({ body, message: 'Invalid upload session request.', path: sessionsPath })),
+      ...[
+        {},
+        { data: [] },
+        { data: {}, draft: 'yes' },
+        { data: {}, options: { locale: 1 } },
+        { data: {}, options: { uploadEdits: [] } },
+      ].map((body) => ({
+        body,
+        message: 'Invalid upload session intent request.',
+        path: `${sessionsPath}/${session.id}/intent`,
+      })),
+      ...[[], { data: 'title' }, { draft: 'yes' }].map((body) => ({
+        body,
+        message: 'Invalid upload session completion request.',
+        path: `${sessionsPath}/${session.id}/complete`,
+      })),
+    ]
+    const results: { body: unknown; message?: string; status: number }[] = []
 
-    const response = await restClient.POST(`${sessionsPath}/${session.id}/intent`, {
-      body: JSON.stringify({ data: {}, options: { locale: 1 } }),
-    })
+    for (const { body, path } of cases) {
+      const response = await restClient.POST(path, { body: JSON.stringify(body) })
+      const { errors } = await response.json<{ errors: { message: string }[] }>()
 
-    expect(response.status).toBe(400)
+      results.push({ body, message: errors[0]?.message, status: response.status })
+    }
+
+    expect(results).toEqual(cases.map(({ body, message }) => ({ body, message, status: 400 })))
   })
 
   test('should complete a session whose object was kept as the original of a transformed file', async ({
@@ -1072,6 +1134,285 @@ test.suite('@payloadcms/storage-s3 upload sessions', { config: './config.ts' }, 
     )
 
     expect(Uploads ?? []).toHaveLength(0)
+  })
+
+  test('should keep storage pending while an adapter commits in steps', async ({
+    payload,
+    restClient,
+  }) => {
+    const { restore, seenProgress } = commitInSteps({ payload, steps: 2 })
+
+    try {
+      const session = await createSession({ restClient })
+
+      await uploadAllSegments({ restClient, session })
+
+      for (const step of [1, 2]) {
+        const pending = await restClient.POST(`${sessionsPath}/${session.id}/storage`)
+
+        expect(pending.status).toBe(202)
+        expect(await pending.json()).toMatchObject({
+          committing: true,
+          session: { id: session.id },
+        })
+        expect(seenProgress).toHaveLength(step)
+      }
+
+      const stored = await restClient.POST(`${sessionsPath}/${session.id}/storage`)
+
+      expect(stored.status).toBe(200)
+      // Each call got the progress the previous one returned.
+      expect(seenProgress).toEqual([undefined, 1, 2])
+    } finally {
+      restore()
+    }
+  })
+
+  test('should save the document once an adapter that commits in steps is done', async ({
+    payload,
+    restClient,
+  }) => {
+    const { restore } = commitInSteps({ payload, steps: 1 })
+
+    try {
+      const session = await createSession({ restClient })
+
+      await uploadAllSegments({ restClient, session })
+
+      const body = JSON.stringify({ data: { title: 'In steps' } })
+      const pending = await restClient.POST(`${sessionsPath}/${session.id}/complete`, { body })
+
+      expect(pending.status).toBe(202)
+
+      const saved = await restClient.POST(`${sessionsPath}/${session.id}/complete`, { body })
+
+      expect(saved.status).toBe(200)
+      expect((await saved.json()).doc).toMatchObject({ title: 'In steps' })
+    } finally {
+      restore()
+    }
+  })
+
+  test('should finish a browser upload while an adapter commits in steps', async ({
+    payload,
+    restClient,
+  }) => {
+    const { restore } = commitInSteps({ payload, steps: 2 })
+
+    try {
+      const file = new File([fileBytes], 'steps.mp4', {
+        type: 'video/mp4',
+        lastModified: 1_700_000_000_000,
+      })
+
+      const uploadedFile = await withBrowserFetch({
+        onStoragePut: () => {},
+        restClient,
+        run: () =>
+          uploadWithSession({ apiRoute: '/api', collectionSlug: videosSlug, file, serverURL: '' }),
+      })
+
+      const response = await createWithFileReference({
+        file: uploadedFile,
+        restClient,
+        title: 'Browser in steps',
+      })
+
+      expect(response.status).toBe(201)
+    } finally {
+      restore()
+    }
+  })
+
+  test('should not schedule a late staging cleanup for an adapter without one', async ({
+    payload,
+    restClient,
+  }) => {
+    const session = await createSession({ restClient })
+
+    await uploadAllSegments({ restClient, session })
+    await complete({ data: { title: 'No staging cleanup' }, restClient, session })
+
+    expect(await getStagingCleanupDueAt({ id: session.id, payload })).toBeNull()
+  })
+
+  test('should clean up staging once more after the segment URLs of a completed session expire', async ({
+    payload,
+    restClient,
+  }) => {
+    const { cleanupStaging, restore } = addCleanupStaging({ payload })
+
+    try {
+      const session = await createSession({ restClient })
+
+      await uploadAllSegments({ restClient, session })
+      await complete({ data: { title: 'Late segments' }, restClient, session })
+
+      const dueAt = await getStagingCleanupDueAt({ id: session.id, payload })
+
+      // Not before the segment URLs it handed out, which last 15 minutes, have expired.
+      expect(new Date(dueAt!).getTime()).toBeGreaterThan(Date.now() + 15 * 60 * 1000)
+
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).not.toHaveBeenCalled()
+
+      await makeStagingCleanupDue({ id: session.id, payload })
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).toHaveBeenCalledTimes(1)
+      expect(cleanupStaging.mock.calls[0]![0].object.filename).toBe('video.mp4')
+      expect(await getStagingCleanupDueAt({ id: session.id, payload })).toBeNull()
+
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).toHaveBeenCalledTimes(1)
+    } finally {
+      restore()
+    }
+  })
+
+  test('should clean up staging once more after the segment URLs of a cancelled session expire', async ({
+    payload,
+    restClient,
+  }) => {
+    const { cleanupStaging, restore } = addCleanupStaging({ payload })
+
+    try {
+      const session = await createSession({ restClient })
+      const { requests } = await getInstructions({ restClient, session })
+
+      await putSegment({ request: requests[0]!, session })
+      await restClient.DELETE(`${sessionsPath}/${session.id}`)
+
+      expect(await getStagingCleanupDueAt({ id: session.id, payload })).not.toBeNull()
+
+      await makeStagingCleanupDue({ id: session.id, payload })
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).toHaveBeenCalledTimes(1)
+      expect(await getStagingCleanupDueAt({ id: session.id, payload })).toBeNull()
+    } finally {
+      restore()
+    }
+  })
+
+  test('should retry a late staging cleanup that failed', async ({ payload, restClient }) => {
+    const { cleanupStaging, restore } = addCleanupStaging({ payload })
+
+    try {
+      const session = await createSession({ restClient })
+
+      await uploadAllSegments({ restClient, session })
+      await complete({ data: { title: 'Retried cleanup' }, restClient, session })
+
+      cleanupStaging.mockRejectedValueOnce(new Error('Storage is unavailable'))
+      await makeStagingCleanupDue({ id: session.id, payload })
+      await restClient.GET(sessionsPath)
+
+      // Moved forward by a lease, so the next sweeps leave it until then.
+      const retryAt = await getStagingCleanupDueAt({ id: session.id, payload })
+
+      expect(new Date(retryAt!).getTime()).toBeGreaterThan(Date.now())
+
+      await makeStagingCleanupDue({ id: session.id, payload })
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).toHaveBeenCalledTimes(2)
+      expect(await getStagingCleanupDueAt({ id: session.id, payload })).toBeNull()
+    } finally {
+      restore()
+    }
+  })
+
+  test('should stop retrying a late staging cleanup after five failed attempts', async ({
+    payload,
+    restClient,
+  }) => {
+    const { cleanupStaging, restore } = addCleanupStaging({ payload })
+
+    try {
+      const session = await createSession({ restClient })
+
+      await uploadAllSegments({ restClient, session })
+      await complete({ data: { title: 'Failing cleanup' }, restClient, session })
+
+      cleanupStaging.mockRejectedValue(new Error('Storage is unavailable'))
+
+      for (let attempt = 1; attempt <= 4; attempt++) {
+        await makeStagingCleanupDue({ id: session.id, payload })
+        await restClient.GET(sessionsPath)
+      }
+
+      expect(await getStagingCleanupDueAt({ id: session.id, payload })).not.toBeNull()
+
+      await makeStagingCleanupDue({ id: session.id, payload })
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).toHaveBeenCalledTimes(5)
+      expect(await getStagingCleanupDueAt({ id: session.id, payload })).toBeNull()
+    } finally {
+      restore()
+    }
+  })
+
+  test('should not run a late staging cleanup that another sweep attempted since it was read', async ({
+    payload,
+    restClient,
+  }) => {
+    const { cleanupStaging, restore } = addCleanupStaging({ payload })
+
+    try {
+      const sessions: ClientUploadSession[] = []
+
+      for (const title of ['First', 'Second']) {
+        const session = await createSession({ restClient })
+
+        await uploadAllSegments({ restClient, session })
+        await complete({ data: { title }, restClient, session })
+        sessions.push(session)
+      }
+
+      const [first, second] = sessions as [ClientUploadSession, ClientUploadSession]
+      const setStagingCleanup = ({
+        id,
+        attempts,
+        dueAgoMs,
+      }: {
+        attempts: number
+        dueAgoMs: number
+        id: number | string
+      }) =>
+        payload.db.updateOne({
+          id,
+          collection: uploadSessionsCollectionSlug,
+          data: {
+            stagingCleanupAttempts: attempts,
+            stagingCleanupDueAt: new Date(Date.now() - dueAgoMs).toISOString(),
+          },
+        })
+
+      // The sweep reads both, then cleans the first one up while it still holds its old read of the
+      // second. Meanwhile, another sweep failed an attempt on the second and its lease expired.
+      await setStagingCleanup({ id: first.id, attempts: 0, dueAgoMs: 2000 })
+      await setStagingCleanup({ id: second.id, attempts: 0, dueAgoMs: 1000 })
+      cleanupStaging.mockImplementationOnce(async () => {
+        await setStagingCleanup({ id: second.id, attempts: 3, dueAgoMs: 1000 })
+      })
+
+      await restClient.GET(sessionsPath)
+
+      expect(cleanupStaging).toHaveBeenCalledTimes(1)
+
+      const secondDoc = await payload.db.findOne<{ stagingCleanupAttempts?: null | number }>({
+        collection: uploadSessionsCollectionSlug,
+        where: { id: { equals: second.id } },
+      })
+
+      expect(secondDoc?.stagingCleanupAttempts).toBe(3)
+    } finally {
+      restore()
+    }
   })
 
   test('should not cancel while a completion holds the lease', async ({ payload, restClient }) => {
@@ -1455,4 +1796,62 @@ const uploadImageSession = async ({
   })
 
   return uploadSession!
+}
+
+/**
+ * Gives the S3 collection a `cleanupStaging` spy, as an adapter whose segment URLs can still write
+ * after cleanup would have. S3 itself needs none.
+ */
+const addCleanupStaging = ({ payload }: { payload: Payload }) => {
+  const segmented = payload.collections[videosSlug]?.config.upload?.uploadInstructions?.segmented
+
+  if (!segmented) {
+    throw new Error(`${videosSlug} has no upload sessions.`)
+  }
+
+  const cleanupStaging = vi.fn<NonNullable<typeof segmented.cleanupStaging>>(async () => {})
+
+  segmented.cleanupStaging = cleanupStaging
+
+  return {
+    cleanupStaging,
+    restore: () => {
+      delete segmented.cleanupStaging
+    },
+  }
+}
+
+/**
+ * Makes the S3 collection's `complete` return progress `steps` times before committing, as an
+ * adapter that copies parts within a time limit would. `seenProgress` records the step each call
+ * received from core.
+ */
+const commitInSteps = ({ payload, steps }: { payload: Payload; steps: number }) => {
+  const segmented = payload.collections[videosSlug]?.config.upload?.uploadInstructions?.segmented
+
+  if (!segmented) {
+    throw new Error(`${videosSlug} has no upload sessions.`)
+  }
+
+  const { complete } = segmented
+  const seenProgress: (number | undefined)[] = []
+
+  segmented.complete = (args) => {
+    const { step, ...providerState } = args.providerState as { step?: number }
+
+    seenProgress.push(step)
+
+    if ((step ?? 0) < steps) {
+      return Promise.resolve({ providerState: { ...providerState, step: (step ?? 0) + 1 } })
+    }
+
+    return complete({ ...args, providerState })
+  }
+
+  return {
+    restore: () => {
+      segmented.complete = complete
+    },
+    seenProgress,
+  }
 }

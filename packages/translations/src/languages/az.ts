@@ -665,6 +665,8 @@ export const azTranslations: DefaultTranslationsObject = {
     cropBottom: 'Aşağı kəsmə tutacağı',
     cropBottomLeft: 'Aşağı sol kəsmə tutacağı',
     cropBottomRight: 'Aşağı sağ kəsmə tutacağı',
+    cropLargerThanImage:
+      'Kəsmə sahəsi şəkildən böyükdür. Kəsmə sahəsi {{cropWidth}} × {{cropHeight}} pikseldir, şəkil isə {{imageWidth}} × {{imageHeight}} pikseldir.',
     cropLeft: 'Sol kəsmə tutacağı',
     cropRight: 'Sağ kəsmə tutacağı',
     cropToolDescription:
@@ -676,6 +678,7 @@ export const azTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Faylı buraya sürükləyin və buraxın',
     dragAndDropHere: 'və ya faylı buraya sürükləyin və buraxın',
     editImage: 'Şəkili Redaktə Et',
+    file: 'Fayl',
     fileName: 'Faylın Adı',
     fileSize: 'Faylım Ölçüsü',
     filesToUpload: 'Yükləmək üçün fayllar',
@@ -704,6 +707,16 @@ export const azTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Fokus nöqtəsi təyin et',
     sizes: 'Ölçülər',
     sizesFor: '{{label}} üçün ölçülər',
+    transformKeyNeedsStoredOriginal_one:
+      'Konfiqurasiya edilmiş heç bir transformator bu açarı yükləmə zamanı tətbiq etmir. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradır və orijinal fayl saxlanılmır.',
+    transformKeyNeedsStoredOriginal_other:
+      'Konfiqurasiya edilmiş heç bir transformator bu açarı yükləmə zamanı tətbiq etmir. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradırlar və orijinal fayl saxlanılmır.',
+    transformKeyNotAppliedAtRequest_one:
+      'Konfiqurasiya edilmiş heç bir transformator bu açarı yükləmə zamanı tətbiq etmir. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradır, lakin bu açarı sorğu zamanı tətbiq etmir.',
+    transformKeyNotAppliedAtRequest_other:
+      'Konfiqurasiya edilmiş heç bir transformator bu açarı yükləmə zamanı tətbiq etmir. {{owners}} "{{collection}}" üçün {{mimeType}} variantlarını sorğu zamanı yaradırlar, lakin bu açarı sorğu zamanı tətbiq etmirlər.',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" transformatoru complete qaytardı, buna görə də bu açarı tətbiq edən "{{skippedTransformer}}" transformatoru işə salınmadı.',
     uploadFileMismatch: 'Seçilmiş fayl kəsilmiş yükləmə ilə uyğun gəlmir.',
     uploadingFile: '{{filename}} yüklənir',
     uploadingFileProgress: '{{filename}} yüklənir: {{percent}}%',
@@ -782,6 +795,8 @@ export const azTranslations: DefaultTranslationsObject = {
     draft: 'Qaralama',
     draftHasPublishedVersion: 'Qaralamalar (nəşr olunmuş versiyası var)',
     draftSavedSuccessfully: 'Qaralama uğurla yadda saxlandı.',
+    duplicateScheduledEvent:
+      'Bu hadisə artıq bu vaxta planlaşdırılıb. Başqa vaxt seçin və ya mövcud hadisəni silin.',
     lastSavedAgo: '{{distance}} əvvəl saxlanıldı',
     modifiedOnly: 'Yalnızca dəyişdirilmişdir',
     moreVersions: 'Daha çox versiyalar...',
@@ -810,6 +825,7 @@ export const azTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Dərc edilmişə qayıt',
     revertUnsuccessful: 'Bərpa uğursuz oldu. Əvvəlki nəşr olunmuş versiya tapılmadı.',
     saveDraft: 'Qaralamayı yadda saxla',
+    scheduleAs: 'Bu kimi planlaşdır',
     scheduledSuccessfully: 'Uğurla cədvələ qoyuldu.',
     schedulePublish: 'Nəşr Cədvəli',
     selectLocales: 'Göstərmək üçün lokalları seçin',

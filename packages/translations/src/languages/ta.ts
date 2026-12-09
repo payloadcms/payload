@@ -652,6 +652,8 @@ export const taTranslations: DefaultTranslationsObject = {
     cropBottom: 'செதுக்கலின் கீழ் கைப்பிடி',
     cropBottomLeft: 'செதுக்கலின் கீழ் இடது கைப்பிடி',
     cropBottomRight: 'செதுக்கலின் கீழ் வலது கைப்பிடி',
+    cropLargerThanImage:
+      'வெட்டும் பகுதி படத்தை விடப் பெரியது. வெட்டும் பகுதி {{cropWidth}} × {{cropHeight}} பிக்சல்கள், படம் {{imageWidth}} × {{imageHeight}} பிக்சல்கள்.',
     cropLeft: 'செதுக்கலின் இடது கைப்பிடி',
     cropRight: 'செதுக்கலின் வலது கைப்பிடி',
     cropToolDescription:
@@ -663,6 +665,7 @@ export const taTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'கோப்பை இழுத்து விடுக',
     dragAndDropHere: 'அல்லது கோப்பை இங்கே இழுத்து விடுக',
     editImage: 'படத்தை திருத்துக',
+    file: 'கோப்பு',
     fileName: 'கோப்புப் பெயர்',
     fileSize: 'கோப்பின் அளவு',
     filesToUpload: 'பதிவேற்ற வேண்டிய கோப்புகள்',
@@ -691,6 +694,16 @@ export const taTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'கவனப்புள்ளியை அமைக்கவும்',
     sizes: 'அளவுகள்',
     sizesFor: '{{label}} க்கான அளவுகள்',
+    transformKeyNeedsStoredOriginal_one:
+      'பதிவேற்றத்தின்போது இந்த விசையைப் பயன்படுத்தும் கட்டமைக்கப்பட்ட மாற்றி எதுவும் இல்லை. {{owners}} "{{collection}}" இன் {{mimeType}} மாறுபாடுகளைக் கோரிக்கையின்போது உருவாக்குகிறது, மேலும் அசல் கோப்பு சேமிக்கப்படுவதில்லை.',
+    transformKeyNeedsStoredOriginal_other:
+      'பதிவேற்றத்தின்போது இந்த விசையைப் பயன்படுத்தும் கட்டமைக்கப்பட்ட மாற்றி எதுவும் இல்லை. {{owners}} "{{collection}}" இன் {{mimeType}} மாறுபாடுகளைக் கோரிக்கையின்போது உருவாக்குகின்றன, மேலும் அசல் கோப்பு சேமிக்கப்படுவதில்லை.',
+    transformKeyNotAppliedAtRequest_one:
+      'பதிவேற்றத்தின்போது இந்த விசையைப் பயன்படுத்தும் கட்டமைக்கப்பட்ட மாற்றி எதுவும் இல்லை. {{owners}} "{{collection}}" இன் {{mimeType}} மாறுபாடுகளைக் கோரிக்கையின்போது உருவாக்குகிறது, ஆனால் கோரிக்கை நேரத்தில் இந்த விசையைப் பயன்படுத்துவதில்லை.',
+    transformKeyNotAppliedAtRequest_other:
+      'பதிவேற்றத்தின்போது இந்த விசையைப் பயன்படுத்தும் கட்டமைக்கப்பட்ட மாற்றி எதுவும் இல்லை. {{owners}} "{{collection}}" இன் {{mimeType}} மாறுபாடுகளைக் கோரிக்கையின்போது உருவாக்குகின்றன, ஆனால் கோரிக்கை நேரத்தில் இந்த விசையைப் பயன்படுத்துவதில்லை.',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" மாற்றி complete ஐத் திருப்பியது, எனவே இந்த விசையைப் பயன்படுத்தும் "{{skippedTransformer}}" மாற்றி இயங்கவில்லை.',
     uploadFileMismatch: 'தேர்ந்தெடுத்த கோப்பு தடைபட்ட பதிவேற்றத்துடன் பொருந்தவில்லை.',
     uploadingFile: '{{filename}} பதிவேற்றப்படுகிறது',
     uploadingFileProgress: '{{filename}} பதிவேற்றப்படுகிறது: {{percent}}%',
@@ -769,6 +782,8 @@ export const taTranslations: DefaultTranslationsObject = {
     draft: 'வரைவு',
     draftHasPublishedVersion: 'வரைவு (வெளியிடப்பட்ட பதிப்பு உள்ளது)',
     draftSavedSuccessfully: 'வரைவு வெற்றிகரமாக சேமிக்கப்பட்டது.',
+    duplicateScheduledEvent:
+      'இந்த நிகழ்வு ஏற்கனவே இந்த நேரத்திற்குத் திட்டமிடப்பட்டுள்ளது. வேறு நேரத்தைத் தேர்ந்தெடுக்கவும் அல்லது ஏற்கனவே உள்ள நிகழ்வை நீக்கவும்.',
     lastSavedAgo: '{{distance}} முன்பு சேமிக்கப்பட்டது',
     modifiedOnly: 'மாற்றப்பட்டவை மட்டும்',
     moreVersions: 'மேலும் பதிப்புகள்...',
@@ -798,6 +813,7 @@ export const taTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'மீளமைப்பு வெற்றிகரமாக செயல்படவில்லை. முன்புவே வெளியிடப்பட்ட பதிப்புகள் எதுவும் காணப்படவில்லை.',
     saveDraft: 'வரைவை சேமிக்கவும்',
+    scheduleAs: 'இவ்வாறு அட்டவணைப்படுத்து',
     scheduledSuccessfully: 'அட்டவணைப்படுத்தப்பட்டது வெற்றிகரமாக.',
     schedulePublish: 'வெளியீட்டை அட்டவணைப்படுத்தவும்',
     selectLocales: 'காண்பிக்க மொழிகளைத் தேர்வு செய்க',

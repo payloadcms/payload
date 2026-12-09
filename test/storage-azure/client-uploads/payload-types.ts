@@ -162,6 +162,8 @@ export interface Config {
     'media-with-doc-prefix': MediaWithDocPrefix;
     'media-header-only': MediaHeaderOnly;
     'media-header-only-with-sizes': MediaHeaderOnlyWithSize;
+    'media-header-only-video': MediaHeaderOnlyVideo;
+    'media-video-allow-list': MediaVideoAllowList;
     users: User;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -178,6 +180,8 @@ export interface Config {
     'media-with-doc-prefix': MediaWithDocPrefixSelect<false> | MediaWithDocPrefixSelect<true>;
     'media-header-only': MediaHeaderOnlySelect<false> | MediaHeaderOnlySelect<true>;
     'media-header-only-with-sizes': MediaHeaderOnlyWithSizesSelect<false> | MediaHeaderOnlyWithSizesSelect<true>;
+    'media-header-only-video': MediaHeaderOnlyVideoSelect<false> | MediaHeaderOnlyVideoSelect<true>;
+    'media-video-allow-list': MediaVideoAllowListSelect<false> | MediaVideoAllowListSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -527,6 +531,114 @@ export interface MediaHeaderOnlyWithSize {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media-header-only-video".
+ */
+export interface MediaHeaderOnlyVideo {
+  id: string;
+  prefix?: string | null;
+  _objectKey?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+  variants?: {
+    thumbnail?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media-video-allow-list".
+ */
+export interface MediaVideoAllowList {
+  id: string;
+  prefix?: string | null;
+  _objectKey?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+  variants?: {
+    thumbnail?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -572,6 +684,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'media-header-only-with-sizes';
         value: string | MediaHeaderOnlyWithSize;
+      } | null)
+    | ({
+        relationTo: 'media-header-only-video';
+        value: string | MediaHeaderOnlyVideo;
+      } | null)
+    | ({
+        relationTo: 'media-video-allow-list';
+        value: string | MediaVideoAllowList;
       } | null)
     | ({
         relationTo: 'users';
@@ -655,6 +775,8 @@ export interface PayloadUploadSession {
   completedAt?: string | null;
   cancelledAt?: string | null;
   cleanupCompletedAt?: string | null;
+  stagingCleanupDueAt?: string | null;
+  stagingCleanupAttempts?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -950,6 +1072,112 @@ export interface MediaHeaderOnlyWithSizesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media-header-only-video_select".
+ */
+export interface MediaHeaderOnlyVideoSelect<T extends boolean = true> {
+  prefix?: T;
+  _objectKey?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+  variants?:
+    | T
+    | {
+        thumbnail?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media-video-allow-list_select".
+ */
+export interface MediaVideoAllowListSelect<T extends boolean = true> {
+  prefix?: T;
+  _objectKey?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+  variants?:
+    | T
+    | {
+        thumbnail?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
@@ -1026,6 +1254,8 @@ export interface PayloadUploadSessionsSelect<T extends boolean = true> {
   completedAt?: T;
   cancelledAt?: T;
   cleanupCompletedAt?: T;
+  stagingCleanupDueAt?: T;
+  stagingCleanupAttempts?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1100,6 +1330,8 @@ export interface CollectionQueryWidget {
       | 'media-with-doc-prefix'
       | 'media-header-only'
       | 'media-header-only-with-sizes'
+      | 'media-header-only-video'
+      | 'media-video-allow-list'
       | 'users';
     where?:
       | {
@@ -1130,6 +1362,8 @@ export interface ActivityWidget {
           | 'media-with-doc-prefix'
           | 'media-header-only'
           | 'media-header-only-with-sizes'
+          | 'media-header-only-video'
+          | 'media-video-allow-list'
           | 'users'
         )[]
       | null;
@@ -1150,6 +1384,8 @@ export interface UploadDropzoneWidget {
           | 'media-with-doc-prefix'
           | 'media-header-only'
           | 'media-header-only-with-sizes'
+          | 'media-header-only-video'
+          | 'media-video-allow-list'
         )[]
       | null;
   };
