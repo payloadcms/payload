@@ -15,6 +15,7 @@ import {
   openListColumns,
   toggleColumns,
 } from '../__helpers/e2e/columns/index.js'
+import { removeArrayRow } from '../__helpers/e2e/fields/array/index.js'
 import { openListFilters } from '../__helpers/e2e/filters/index.js'
 import {
   closeAllToasts,
@@ -71,6 +72,7 @@ import {
   restrictedMimeTypesSlug,
   svgOnlySlug,
   threeDimensionalSlug,
+  uploadWithRowsSlug,
   withMetadataSlug,
   withOnlyJPEGMetadataSlug,
   withoutEnlargeSlug,
@@ -1208,19 +1210,85 @@ describe('Uploads', () => {
     expect(replaced.filename).toMatch(/^ios-image/)
     expect(replaced.alt).not.toBe(alt)
 
-    // The next save sends the edit, not the file again.
-    const saveRequest = page.waitForRequest(
-      (request) =>
-        request.method() === 'PATCH' && request.url().includes(`/api/${mediaSlug}/${id}`),
+    // The next save sends the edit, not the file again. The first save's toast must not stand in
+    // for this one.
+    await closeAllToasts(page)
+
+    const saveResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' &&
+        response.url().includes(`/api/${mediaSlug}/${id}`),
     )
 
     await saveDocAndAssert(page)
-    expect((await saveRequest).postData() ?? '').not.toContain('filename="ios-image')
+    expect((await saveResponse).request().postData() ?? '').not.toContain('filename="ios-image')
 
     const saved = await payload.findByID({ collection: mediaSlug, id, overrideAccess: true })
 
     expect(saved.alt).toBe(alt)
     expect(saved.filename).toBe(replaced.filename)
+  })
+
+  test('should keep a row removed while an update uploads', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+
+    const doc = await payload.create({
+      collection: uploadWithRowsSlug,
+      data: { notes: [{ text: 'Keep me' }, { text: 'Remove me' }] },
+      filePath: path.resolve(dirname, './image.png'),
+    })
+    const uploadWithRowsURL = new AdminUrlUtil(serverURL, uploadWithRowsSlug)
+    const rows = page.locator('#field-notes .array-field__row')
+
+    await gotoAndWaitForForm(page, uploadWithRowsURL.edit(doc.id))
+    await expect(rows).toHaveCount(2)
+    await page.locator('.file-toolbar__filename-btn').click()
+    await page.locator('.popup-button-list__button', { hasText: 'Replace file' }).click()
+    await page.setInputFiles(
+      '.file-manager input[type="file"]',
+      path.join(dirname, 'ios-image.jpeg'),
+    )
+
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+
+    try {
+      await page.click('#action-save')
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+      await removeArrayRow(page, { fieldName: 'notes', rowIndex: 1 })
+    } finally {
+      await stopThrottling()
+    }
+
+    await expect(page.locator('.payload-toast-container')).toContainText('successfully', {
+      timeout: POLL_TOPASS_TIMEOUT,
+    })
+
+    // The save had both rows; the removal made since then stays an unsaved change.
+    await expect
+      .poll(
+        async () =>
+          (await payload.findByID({ collection: uploadWithRowsSlug, id: doc.id })).filename,
+      )
+      .toMatch(/^ios-image/)
+    expect(
+      (await payload.findByID({ collection: uploadWithRowsSlug, id: doc.id })).notes,
+    ).toHaveLength(2)
+    await expect(rows).toHaveCount(1)
+    await expect(page.locator('#field-notes__0__text')).toHaveValue('Keep me')
+
+    await closeAllToasts(page)
+    await saveDocAndAssert(page)
+    await expect
+      .poll(async () =>
+        (await payload.findByID({ collection: uploadWithRowsSlug, id: doc.id })).notes?.map(
+          ({ text }) => text,
+        ),
+      )
+      .toEqual(['Keep me'])
+
+    await payload.delete({ collection: uploadWithRowsSlug, id: doc.id })
   })
 
   test('should ask before leaving with edits made while a save uploads', async () => {

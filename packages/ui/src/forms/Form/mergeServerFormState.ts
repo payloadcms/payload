@@ -23,6 +23,17 @@ export const mergeServerFormState = ({
   const currentState: FormState = acceptValues === true ? {} : previousState
   const acceptsValueAt = (path: string) =>
     acceptValues === true || (typeof acceptValues === 'function' && acceptValues(path))
+  // A path the function rejects keeps its local state, and so does everything below it, even what
+  // the server reports as added: a row removed locally would otherwise come back.
+  const keepsLocalStateAt = (path: string) => {
+    if (typeof acceptValues !== 'function') {
+      return false
+    }
+
+    const segments = path.split('.')
+
+    return segments.some((_, index) => !acceptValues(segments.slice(0, index + 1).join('.')))
+  }
 
   // Keep local fields attached to row IDs when authoritative responses change their paths.
   if (acceptValues === true) {
@@ -82,7 +93,7 @@ export const mergeServerFormState = ({
   const newState = { ...currentState }
 
   for (const [path, incomingField] of Object.entries(incomingState || {})) {
-    if (!(path in previousState) && !incomingField.addedByServer) {
+    if ((!(path in previousState) && !incomingField.addedByServer) || keepsLocalStateAt(path)) {
       continue
     }
 

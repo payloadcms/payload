@@ -862,6 +862,8 @@ export const useFormSubmission = ({
           // A create redirects to its document, whose form would drop edits made since the file
           // started sending; hold them so that form shows them as unsaved changes.
           if (hasEditsSinceUpload() && hasCreatedDocument && collectionSlug && editSnapshot) {
+            // Editing ends here: the held state must be the last one, and this form is replaced.
+            setFieldsEditableWhileProcessing(false)
             holdEditsForCreatedDocument({
               id: (json.doc || json.result).id,
               collectionSlug,
@@ -898,17 +900,23 @@ export const useFormSubmission = ({
                 successToast(json.message || t('general:submissionSuccessful'))
               }
 
-              await refreshFormState({
-                type: 'afterSave',
-                acceptValues: true,
-                isCurrent: () => !requestContext.isQueueReset(),
-                keepEditsSince: editSnapshot,
-                refreshPermissions: context?.getDocPermissions !== false,
-                savedDocument: json?.doc ?? json?.result,
-              })
-
-              if (!requestContext.isQueueReset() && contextRef.current.fields?.file) {
-                dispatchFields({ type: 'UPDATE', path: 'file', value: null })
+              try {
+                await refreshFormState({
+                  type: 'afterSave',
+                  acceptValues: true,
+                  isCurrent: () => !requestContext.isQueueReset(),
+                  keepEditsSince: editSnapshot,
+                  refreshPermissions: context?.getDocPermissions !== false,
+                  savedDocument: json?.doc ?? json?.result,
+                })
+              } catch (err) {
+                // Persistence succeeded; a refresh failure must not turn this into a failed save.
+                toast.error(err instanceof Error ? err.message : t('error:unknown'))
+              } finally {
+                // `undefined` is no new file; `null` would fail the file field's validation.
+                if (!requestContext.isQueueReset() && contextRef.current.fields?.file) {
+                  dispatchFields({ type: 'UPDATE', path: 'file', value: undefined })
+                }
               }
             }
 
@@ -1028,6 +1036,15 @@ export const useFormSubmission = ({
             t,
             toastID: uploadToast?.id ?? promiseToastID,
           })
+          return
+        }
+
+        // Edits made since the file started sending do not hide a failure to send it.
+        if (hasEditsSinceUpload()) {
+          saveUpload?.settle({ isSuccessful: false })
+          preservePromiseToast = true
+          console.error('Error submitting form', err) // eslint-disable-line no-console
+          errorToast(err instanceof Error ? err.message : t('error:unknown'))
           return
         }
 

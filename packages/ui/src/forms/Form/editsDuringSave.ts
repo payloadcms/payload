@@ -5,8 +5,9 @@ import { dequal } from 'dequal/lite' // lite: no need for Map and Set support
 
 /**
  * The paths whose value or rows changed since `snapshot`, such as edits made while a save sent its
- * file. A field whose rows changed marks every path below it, so its rows stay together. The file
- * itself is never included: the save that sent it owns it.
+ * file. A field with rows that holds an edit, or whose rows changed, counts as edited with every
+ * path below it, so its rows stay together in the order the user left them. The file itself is
+ * never included: the save that sent it owns it.
  */
 export const getPathsEditedSince = ({
   current,
@@ -16,8 +17,9 @@ export const getPathsEditedSince = ({
   snapshot: FormState
 }): Set<string> => {
   const edited = new Set<string>()
-  const pathsWithChangedRows: string[] = []
   const paths = new Set([...Object.keys(current), ...Object.keys(snapshot)])
+  const hasRows = (path: string) =>
+    Array.isArray(current[path]?.rows) || Array.isArray(snapshot[path]?.rows)
 
   for (const path of paths) {
     if (path === 'file') {
@@ -26,20 +28,34 @@ export const getPathsEditedSince = ({
 
     const now = current[path]
     const before = snapshot[path]
-    const haveRowsChanged = !dequal(getRowIdentity(now?.rows), getRowIdentity(before?.rows))
 
-    if (haveRowsChanged) {
-      pathsWithChangedRows.push(path)
-    }
-
-    if (haveRowsChanged || !dequal(now?.value, before?.value)) {
+    if (
+      !dequal(getRowIdentity(now?.rows), getRowIdentity(before?.rows)) ||
+      !dequal(now?.value, before?.value)
+    ) {
       edited.add(path)
     }
   }
 
+  const pathsWithEditedRows = new Set<string>()
+
+  for (const path of edited) {
+    const segments = path.split('.')
+
+    for (let length = segments.length; length > 0; length--) {
+      const ancestor = segments.slice(0, length).join('.')
+
+      if (hasRows(ancestor)) {
+        pathsWithEditedRows.add(ancestor)
+      }
+    }
+  }
+
   for (const path of paths) {
-    if (pathsWithChangedRows.some((parentPath) => path.startsWith(`${parentPath}.`))) {
-      edited.add(path)
+    for (const parentPath of pathsWithEditedRows) {
+      if (path === parentPath || path.startsWith(`${parentPath}.`)) {
+        edited.add(path)
+      }
     }
   }
 
