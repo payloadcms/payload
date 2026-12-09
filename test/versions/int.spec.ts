@@ -1614,6 +1614,50 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         })
       })
 
+      test('should not give global afterChange hooks draft text that a published locale shows through its fallback locale', async ({
+        payload,
+      }) => {
+        await cleanupGlobal({ globalSlug: localizedGlobalSlug, payload })
+
+        await payload.updateGlobal({
+          slug: localizedGlobalSlug,
+          data: { _status: 'published', content: 'spanish content' },
+          locale: 'es',
+          overrideAccess: true,
+        })
+
+        await payload.updateGlobal({
+          slug: localizedGlobalSlug,
+          data: { _status: 'published', title: 'published english' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        await payload.updateGlobal({
+          slug: localizedGlobalSlug,
+          data: { title: 'pending english' },
+          draft: true,
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        const context: Record<string, unknown> = {}
+
+        await payload.updateGlobal({
+          slug: localizedGlobalSlug,
+          context,
+          data: { content: 'changed spanish content' },
+          draft: true,
+          fallbackLocale: 'en',
+          locale: 'es',
+          overrideAccess: true,
+        })
+
+        expect(context.previousPublishedTitle).toBe('published english')
+
+        await cleanupGlobal({ globalSlug: localizedGlobalSlug, payload })
+      })
+
       test('should allow a draft to be patched', async ({ payload }) => {
         const originalTitle = 'Here is a published post'
 

@@ -5,7 +5,7 @@ import type { JsonObject, PayloadRequest } from '../../types/index.js'
 
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { deepCopyObjectSimple } from '../../utilities/deepCopyObject.js'
-import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
+import { hasDraftsEnabled, hasLocalizeStatusEnabled } from '../../utilities/getVersionsConfig.js'
 
 /**
  * The published state of a document or global before an update, for `afterChange` hooks.
@@ -44,7 +44,19 @@ export const getPreviousPublishedDoc = async ({
   }
 
   // The latest version stands for the published state only when no locale it returns has a draft.
-  if (isPublished({ every: true, locale: req.locale ?? undefined, status: previousDoc._status })) {
+  // With a fallback locale and a status per locale, a published locale can show another locale's
+  // draft text, and its own status says nothing about that, so the stored document is read.
+  const fallbackCanShowDraft =
+    hasLocalizeStatusEnabled(entityConfig) &&
+    req.locale !== 'all' &&
+    fallbackLocale !== null &&
+    fallbackLocale !== false &&
+    fallbackLocale !== 'none'
+
+  if (
+    !fallbackCanShowDraft &&
+    isPublished({ every: true, locale: req.locale ?? undefined, status: previousDoc._status })
+  ) {
     return previousDoc
   }
 
