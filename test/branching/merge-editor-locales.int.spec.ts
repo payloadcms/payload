@@ -1,0 +1,129 @@
+import type { Payload } from 'payload'
+
+import { expect, vi } from 'vitest'
+
+import { test } from '../__helpers/int/vitest.js'
+import { nativeValidationSlug } from './native-validation.config.js'
+import { branchesSlug, translatedEditorOwnersSlug, translatedLinkBlockSlug } from './shared.js'
+import { createTrustedPayload } from './trustedPayload.js'
+
+const branch = 'Translated editor blocks'
+const collection = translatedEditorOwnersSlug
+
+function editorContent({ target }: { target?: number | string }) {
+  return {
+    root: {
+      children: [
+        {
+          type: 'block',
+          fields: { id: '66685716795f191f08367b1a', blockType: translatedLinkBlockSlug, target },
+          version: 2,
+        },
+      ],
+      direction: 'ltr',
+      format: '',
+      indent: 0,
+      type: 'root',
+      version: 1,
+    },
+  }
+}
+
+async function prepareEditorTranslation({
+  payload,
+  makeTargetIneligible = false,
+}: {
+  makeTargetIneligible?: boolean
+  payload: Payload
+}) {
+  const trusted = createTrustedPayload(payload)
+  const target = await trusted.create({
+    collection: nativeValidationSlug,
+    data: {
+      title: 'Eligible target',
+      link: { type: 'custom', url: 'https://example.com' },
+      items: [{ label: 'Item' }],
+      layout: [{ blockType: 'text', label: 'Block' }],
+    },
+  })
+  await trusted.create({ collection: branchesSlug, data: { name: branch } })
+  const owner = await trusted.create({
+    branch,
+    collection,
+    data: { content: editorContent({}) },
+  })
+  await trusted.update({
+    id: owner.id,
+    branch,
+    collection,
+    data: { content: editorContent({ target: target.id }) },
+    locale: 'fr',
+  })
+
+  if (makeTargetIneligible) {
+    await trusted.update({
+      id: target.id,
+      collection: nativeValidationSlug,
+      data: { title: 'Ineligible target' },
+    })
+  }
+
+  return { owner, target, trusted }
+}
+
+test.suite(
+  'Merge translations inside a shared Lexical editor',
+  { config: './native-validation.config.ts' },
+  () => {
+    test.afterEach(() => vi.restoreAllMocks())
+
+    test('should preserve a valid translated block relationship on promotion', async ({
+      payload,
+    }) => {
+      const { owner, target, trusted } = await prepareEditorTranslation({ payload })
+
+      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      expect(preview.validationErrors).toEqual([])
+      expect((await trusted.branches.merge({ branch })).merged).toHaveLength(1)
+
+      const main = await trusted.findByID({
+        id: owner.id,
+        collection,
+        depth: 0,
+        fallbackLocale: false,
+        locale: 'fr',
+      })
+      expect(main.content.root.children[0].fields.target).toBe(target.id)
+    })
+
+    test('should report an ineligible translated block relationship in preview', async ({
+      payload,
+    }) => {
+      const { owner, trusted } = await prepareEditorTranslation({
+        payload,
+        makeTargetIneligible: true,
+      })
+      const preview = await trusted.branches.merge({ branch, dryRun: true })
+
+      expect(preview.validationErrors).toContainEqual(
+        expect.objectContaining({ docID: owner.id, locale: 'fr', path: 'data.content.target' }),
+      )
+    })
+
+    test('should reject an ineligible translated block relationship during promotion', async ({
+      payload,
+    }) => {
+      const { trusted } = await prepareEditorTranslation({ payload, makeTargetIneligible: true })
+      vi.spyOn(payload.config.branching, 'validate').mockResolvedValue({ valid: true, errors: [] })
+
+      await expect(trusted.branches.merge({ branch })).rejects.toMatchObject({
+        name: 'ValidationError',
+        data: {
+          errors: expect.arrayContaining([
+            expect.objectContaining({ locale: 'fr', path: 'content.target' }),
+          ]),
+        },
+      })
+    })
+  },
+)

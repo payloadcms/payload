@@ -172,6 +172,100 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     vi.restoreAllMocks()
   })
 
+  for (const delegated of [false, true]) {
+    test(`should use prepared shared values for a stored translation in ${delegated ? 'delegated' : 'native'} validation`, async ({
+      payload,
+    }) => {
+      const collection = nativeValidationSlug
+      const trusted = createTrustedPayload(payload)
+      const target = await trusted.create({
+        collection,
+        data: { ...validData, title: 'Eligible target' },
+      })
+      await trusted.create({ collection: branchesSlug, data: { name: branch } })
+      const owner = await trusted.create({ branch, collection, data: validData })
+      await trusted.update({
+        id: owner.id,
+        branch,
+        collection,
+        locale: 'fr',
+        data: { related: target.id, translatedKey: 'Stored translation' },
+      })
+
+      const config = payload.collections[collection]!.config
+      const related = config.fields.find(
+        (field): field is RelationshipField =>
+          field.type === 'relationship' && field.name === 'related',
+      )!
+      const localization = payload.config.localization
+      if (!localization) {
+        throw new Error('This test requires localization.')
+      }
+      const localeCodes = localization.localeCodes
+      const beforeChange = config.hooks.beforeChange
+      const filterOptions = related.filterOptions
+      const previewLocales: string[] = []
+      const validate = payload.config.branching.validate
+      if (delegated) {
+        vi.spyOn(payload.config.branching, 'validate').mockImplementation((args) =>
+          validate({
+            ...args,
+            candidates: args.candidates
+              .map((candidate) =>
+                candidate.locale === 'fr'
+                  ? {
+                      ...candidate,
+                      data: { ...candidate.data, translatedKey: 'Delegated translation' },
+                    }
+                  : candidate,
+              )
+              .sort((a) => (a.locale === 'fr' ? -1 : 1)),
+          }),
+        )
+      }
+      try {
+        localization.localeCodes = ['fr', 'en']
+        config.hooks.beforeChange = [
+          ...beforeChange,
+          ({ data, operation, req }) => {
+            if (req.branch === 'main' && data.title === validData.title) {
+              if (operation === 'validate') {
+                previewLocales.push(req.locale!)
+              }
+              return { ...data, title: 'Prepared title' }
+            }
+            return data
+          },
+        ]
+        related.filterOptions = ({ data, req }) =>
+          data.title === 'Prepared title' &&
+          data.translatedKey ===
+            (delegated && req.operation === 'validate'
+              ? 'Delegated translation'
+              : 'Stored translation')
+
+        const preview = await trusted.branches.merge({ branch, dryRun: true })
+
+        expect(preview.validationErrors).toEqual([])
+        expect(preview.canMerge).toBe(true)
+        expect(previewLocales).toEqual(['en'])
+        const branchOwner = await trusted.findByID({
+          id: owner.id,
+          branch,
+          collection,
+          locale: 'fr',
+        })
+        expect(branchOwner.title).toBe(validData.title)
+        expect(branchOwner.translatedKey).toBe('Stored translation')
+        expect((await trusted.branches.merge({ branch })).merged).toHaveLength(1)
+      } finally {
+        related.filterOptions = filterOptions
+        config.hooks.beforeChange = beforeChange
+        localization.localeCodes = localeCodes
+      }
+    })
+  }
+
   for (const [fieldPath, prepare] of [
     ['translatedKey', prepareConflictingTranslation],
     [
@@ -820,6 +914,48 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
       expect(preview.blocked).toContainEqual(
         expect.objectContaining({ docID, reason: 'dependency' }),
       )
+    }
+  })
+
+  test('should use the owning document ID to filter a stored rich text relationship', async ({
+    payload,
+  }) => {
+    const trusted = createTrustedPayload(payload)
+    const collection = nativeValidationSlug
+    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    const target = await trusted.create({
+      collection,
+      data: { ...validData, title: 'Eligible target' },
+    })
+    const owner = await trusted.create({ branch, collection, data: validData })
+    await trusted.update({
+      id: owner.id,
+      branch,
+      collection,
+      locale: 'fr',
+      data: { translatedContent: { links: [{ id: 'node-id', target: target.id }] } },
+    })
+    const field = payload.blocks[translatedLinkBlockSlug]!.fields.find(
+      (field) => field.type === 'relationship',
+    )
+    if (!field) {
+      throw new Error('Missing relationship field')
+    }
+    const previousFilter = field.filterOptions
+
+    try {
+      const operations = new Set<string | undefined>()
+      field.filterOptions = ({ id, req }) => {
+        operations.add(req.operation)
+        return id === owner.id
+      }
+      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      expect(preview.validationErrors).toEqual([])
+      const result = await trusted.branches.merge({ branch })
+      expect(result.merged.map(({ docID }) => docID)).toEqual([owner.id])
+      expect(operations).toEqual(new Set(['create', 'validate']))
+    } finally {
+      field.filterOptions = previousFilter
     }
   })
 })
