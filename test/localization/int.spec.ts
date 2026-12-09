@@ -4012,7 +4012,11 @@ test.suite('Localization', { config: './config.ts', resetBetweenTests: false }, 
       }) => {
         const {
           docs: [user],
-        } = await payload.find({ collection: 'users', limit: 1, overrideAccess: true })
+        } = await payload.find({
+          collection: 'users',
+          overrideAccess: true,
+          where: { email: { equals: devUser.email } },
+        })
 
         const req = await createPayloadRequest({ payload, user })
 
@@ -4029,7 +4033,7 @@ test.suite('Localization', { config: './config.ts', resetBetweenTests: false }, 
           getClientConfig({
             config: payload.config,
             i18n: req.i18n,
-            importMap: {},
+            importMap: payload.importMap,
             user: req.user,
           })
 

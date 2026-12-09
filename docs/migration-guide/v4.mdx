@@ -1051,6 +1051,22 @@ When a missing locale is already valid for the receiving API, optional chaining 
 const locale = useLocale()?.code
 ```
 
+### `applyLocaleFiltering` returns the filtered client config
+
+`applyLocaleFiltering` from `payload/shared` no longer writes the filtered locales onto the client config it is given. It returns a new client config with the filtered locales and leaves its argument untouched. The config returned by `getClientConfig` is shared by every request, so writing onto it leaked one request's locales into other requests.
+
+Code that calls it, such as a custom root view, must use the returned config:
+
+```diff
+-const clientConfig = getClientConfig({ config, i18n, importMap, user })
+-await applyLocaleFiltering({ clientConfig, config, req })
++const clientConfig = await applyLocaleFiltering({
++  clientConfig: getClientConfig({ config, i18n, importMap, user }),
++  config,
++  req,
++})
+```
+
 ### `readOnly` removed from the `useField` return type
 
 The deprecated `readOnly` property has been removed from `FieldType`, the object returned by `useField`. `useField` already stopped returning it in 3.x, so it was always `undefined` at runtime.
