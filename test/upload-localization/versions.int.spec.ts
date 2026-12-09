@@ -876,7 +876,8 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
   test('last owner deletes migrated pre-original files shared across locales and documents', async ({
     payload,
   }) => {
-    const slug = 'localized-unversioned'
+    // This collection indexes its prefix, so two records can own the same legacy file on disk.
+    const slug = 'localized-shared-index'
     const { cleanup, directory } = await temporaryStorage({ payload, slug })
     try {
       const file = await imageFile({ name: 'migrated', red: 90 })
@@ -888,6 +889,7 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
             filename: { [locale]: file.name },
             filesize: { [locale]: file.size },
             mimeType: { [locale]: file.mimetype },
+            prefix: locale,
             url: { [locale]: `/api/${slug}/file/${file.name}` },
           },
         })
