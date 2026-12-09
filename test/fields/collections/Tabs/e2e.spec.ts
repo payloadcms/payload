@@ -199,14 +199,22 @@ describe('Tabs', () => {
     })
   })
 
-  test('should switch tabs with useTabsField', async () => {
+  test('should switch and save tabs with useTabsField', async () => {
     await navigateToDoc(page, url)
+    const namedTab = page.getByRole('tab', { exact: true, name: 'Tab with Name' })
 
-    await page.locator('#open-named-tab').click()
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes(`/payload-preferences/collection-${tabsFieldsSlug}-`) &&
+          res.request().method() === 'POST',
+      ),
+      page.locator('#open-named-tab').click(),
+    ])
+    await expect(namedTab).toHaveAttribute('aria-selected', 'true')
 
-    await expect(
-      page.locator('.tabs-field__tabs button', { hasText: 'Tab with Name' }).first(),
-    ).toHaveClass(/--active/)
+    await page.reload()
+    await expect(namedTab).toHaveAttribute('aria-selected', 'true')
   })
 
   test('should keep the saved tab when a requested tab is hidden', async () => {
@@ -215,7 +223,7 @@ describe('Tabs', () => {
     await Promise.all([
       page.waitForResponse(
         (res) =>
-          res.url().includes('/payload-preferences/collection-') &&
+          res.url().includes(`/payload-preferences/collection-${tabsFieldsSlug}-`) &&
           res.request().method() === 'POST',
       ),
       savedTab.click(),

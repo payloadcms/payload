@@ -32,14 +32,23 @@ export { TabsProvider }
 
 /**
  * Reads or sets the tab a `tabs` field shows, by tab name or index. Works before the field mounts.
+ * Saves the tab to the document's preferences unless `persist` is `false`.
  */
 export const useTabsField = ({ path }: { path: string }) => {
   const activeTab = useFormFields(([fields]) => fields[path]?.activeTab)
   const dispatchFields = useFormFields(([, dispatch]) => dispatch)
+  const { setDocFieldPreferences } = useDocumentInfo()
 
   const setActiveTab = useCallback(
-    (tab: number | string) => dispatchFields({ type: 'UPDATE', activeTab: tab, path }),
-    [dispatchFields, path],
+    (tab: number | string, { persist = true }: { persist?: boolean } = {}) => {
+      dispatchFields({ type: 'UPDATE', activeTab: tab, path })
+
+      if (persist) {
+        // Undefined outside a document, such as in dashboard widgets
+        setDocFieldPreferences?.(path, { activeTab: tab })
+      }
+    },
+    [dispatchFields, path, setDocFieldPreferences],
   )
 
   return { activeTab, setActiveTab }
@@ -56,7 +65,6 @@ const TabsFieldComponent: React.FC<TabsFieldClientProps> = (props) => {
     schemaPath = '',
   } = props
 
-  const { setDocFieldPreferences } = useDocumentInfo()
   const { i18n } = useTranslation()
   const { isWithinCollapsible } = useCollapsible()
   const tabsID = useId()
@@ -94,19 +102,12 @@ const TabsFieldComponent: React.FC<TabsFieldClientProps> = (props) => {
 
   const hasVisibleTabs = tabStates.some(({ passesCondition }) => passesCondition)
 
-  const selectTab = useCallback(
-    (index: number) => {
-      setActiveTab(index)
-      setDocFieldPreferences?.(path, { tabIndex: index })
-    },
-    [path, setActiveTab, setDocFieldPreferences],
-  )
-
   useEffect(() => {
     if (activeTabInfo?.passesCondition === false) {
       const nextTab = tabStates.find(({ passesCondition }) => passesCondition)
       if (nextTab) {
-        setActiveTab(nextTab.index)
+        // Keep the saved tab so it comes back once it's visible again
+        setActiveTab(nextTab.index, { persist: false })
       }
     }
   }, [activeTabInfo, tabStates, setActiveTab])
@@ -136,7 +137,7 @@ const TabsFieldComponent: React.FC<TabsFieldClientProps> = (props) => {
               key={index}
               panelID={`${tabsID}-panel-${index}`}
               parentPath={path}
-              setIsActive={() => selectTab(index)}
+              setIsActive={() => setActiveTab(index)}
               tab={tab}
             />
           ))}

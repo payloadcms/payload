@@ -10,7 +10,7 @@ export const ActiveTabButton: React.FC = () => {
       <button id="open-named-tab" onClick={() => setActiveTab('tab')} type="button">
         Open named tab
       </button>
-      <button onClick={() => setActiveTab('conditionalTab')} type="button">
+      <button onClick={() => setActiveTab('conditionalTab', { persist: false })} type="button">
         Open conditional tab
       </button>
     </>

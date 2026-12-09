@@ -255,7 +255,8 @@ test.suite('Form State', { config: './config.ts', resetBetweenTests: false }, ()
       docPermissions: undefined,
       docPreferences: {
         fields: {
-          '_index-7': { collapsed: [], tabIndex: 0 },
+          // `activeTab` takes precedence over the legacy `tabIndex`
+          '_index-7': { activeTab: 0, collapsed: [], tabIndex: 5 },
           '_index-7-0-0': { collapsed: [], tabIndex: 0 },
         },
       },
