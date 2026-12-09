@@ -377,7 +377,9 @@ test.suite('Merge relationship filters', { config: './merge-relationships.config
         prepareFilteredTranslation({ payload, richText: true }),
     ],
   ] as const) {
-    test(`should report an invalid French ${fieldPath} in merge preview`, async ({ payload }) => {
+    test(`should reject an invalid French ${fieldPath} in preview and during promotion`, async ({
+      payload,
+    }) => {
       const { created, user } = await prepare({ payload })
       const result = await payload.branches.merge({ branch, dryRun: true, user })
 
@@ -389,12 +391,7 @@ test.suite('Merge relationship filters', { config: './merge-relationships.config
         }),
       ])
       expect(result.canMerge).toBe(false)
-    })
 
-    test(`should reject an invalid French ${fieldPath} when promoting the document`, async ({
-      payload,
-    }) => {
-      const { created, user } = await prepare({ payload })
       vi.spyOn(payload.config.branching, 'validate').mockResolvedValue({
         valid: true,
         errors: [],
