@@ -35,6 +35,7 @@ export const branchMergesSlug = 'payload-branch-merges'
 export const whereAccessSlug = 'where-access-docs'
 
 export const translatedBlockOwnersSlug = 'translated-block-owners'
+export const translatedDraftBlockOwnersSlug = 'translated-draft-block-owners'
 export const translatedLinkBlockSlug = 'translated-link'
 export const translatedBlockGlobalSlug = 'translated-block-global'
 export const translatedEditorOwnersSlug = 'translated-editor-owners'

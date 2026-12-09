@@ -1,9 +1,7 @@
-import type { Payload, PayloadRequest } from 'payload'
+import type { Payload, PayloadRequest, User } from 'payload'
 
 import { createDataloaderCacheKey, createPayloadRequest, isolateObjectProperty } from 'payload'
-import { expect } from 'vitest'
-
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
@@ -15,26 +13,18 @@ import {
   pagesSlug,
   postsSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite('Branching: relationships', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
+    const login = await payload.login({ collection: 'users', data: devUser })
+    assert(login.user?.id, 'Expected the seeded user to sign in.')
 
-    token = login.token
+    user = { ...login.user, collection: 'users' }
   })
 
   /**
@@ -52,6 +42,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         const existing = await payload.find({
           collection: branchesSlug,
           pagination: false,
+          user,
           where: { name: { equals: slug } },
         })
 
@@ -59,6 +50,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
           await payload.create({
             collection: branchesSlug,
             data: { name: slug },
+            user,
           })
         }
       }
@@ -66,21 +58,24 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
 
     test.afterEach(async () => {
       for (const collection of [postsSlug, categoriesSlug, numericIDSlug] as const) {
-        const rows = await payload.find({ branch: false, collection, pagination: false })
+        const rows = await payload.find({ branch: false, collection, pagination: false, user })
 
         for (const row of rows.docs) {
-          await payload.delete({ id: row.id, branch: false, collection }).catch(() => {})
+          await payload.delete({ id: row.id, branch: false, collection, user }).catch(() => {})
         }
       }
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { in: [branch, other] } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug }).catch(() => {})
+        await payload
+          .delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
+          .catch(() => {})
       }
     })
 
@@ -111,12 +106,14 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         const category = await payload.create({
           collection: categoriesSlug,
           data: { name: 'main category' },
+          user,
         })
         const post = await payload.create({
           collection: postsSlug,
           data: { category: category.id, title: 'points at updated category' },
+          user,
         })
-        const req = await createPayloadRequest({ branch, payload })
+        const req = await createPayloadRequest({ branch, payload, user })
         const beforeUpdate = await payload.findByID({
           id: post.id,
           collection: postsSlug,
@@ -143,12 +140,14 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         branch,
         collection: categoriesSlug,
         data: { name: 'branch only category' },
+        user,
       })
 
       const post = await payload.create({
         branch,
         collection: postsSlug,
         data: { category: category.id, title: 'points at branch-only category' },
+        user,
       })
 
       const onBranch = await payload.findByID({
@@ -156,6 +155,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         branch,
         collection: postsSlug,
         depth: 1,
+        user,
       })
 
       // Populated, not left as a bare ID: the population read carried the branch, so it
@@ -168,6 +168,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
       const category = await payload.create({
         collection: categoriesSlug,
         data: { name: 'main category' },
+        user,
       })
 
       await payload.update({
@@ -175,11 +176,13 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         branch,
         collection: categoriesSlug,
         data: { name: 'branch category' },
+        user,
       })
 
       const post = await payload.create({
         collection: postsSlug,
         data: { category: category.id, title: 'points at forked category' },
+        user,
       })
 
       const onBranch = await payload.findByID({
@@ -187,8 +190,9 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         branch,
         collection: postsSlug,
         depth: 1,
+        user,
       })
-      const onMain = await payload.findByID({ id: post.id, collection: postsSlug, depth: 1 })
+      const onMain = await payload.findByID({ id: post.id, collection: postsSlug, depth: 1, user })
 
       expect((onBranch.category as { name?: string })?.name).toBe('branch category')
       expect((onMain.category as { name?: string })?.name).toBe('main category')
@@ -198,12 +202,14 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
       const category = await payload.create({
         collection: categoriesSlug,
         data: { name: 'main category' },
+        user,
       })
       const post = await payload.create({
         collection: postsSlug,
         data: { category: category.id, title: 'points at deleted category' },
+        user,
       })
-      const req = await createPayloadRequest({ branch, payload })
+      const req = await createPayloadRequest({ branch, payload, user })
       const beforeDelete = await payload.findByID({
         id: post.id,
         collection: postsSlug,
@@ -225,7 +231,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
     })
 
     test('should refresh populated relationships after a branch create on the same request', async () => {
-      const req = await createPayloadRequest({ branch, payload })
+      const req = await createPayloadRequest({ branch, payload, user })
       const documentID = 9_812_345
       const cacheKey = createDataloaderCacheKey({
         branch,
@@ -236,7 +242,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         draft: false,
         fallbackLocale: req.fallbackLocale!,
         locale: req.locale!,
-        overrideAccess: true,
+        overrideAccess: false,
         showHiddenFields: false,
         transactionID: req.transactionID!,
       })
@@ -258,6 +264,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
       const category = await payload.create({
         collection: categoriesSlug,
         data: { name: 'main category' },
+        user,
       })
 
       for (const [slug, name] of [
@@ -269,12 +276,14 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
           branch: slug,
           collection: categoriesSlug,
           data: { name },
+          user,
         })
       }
 
       const post = await payload.create({
         collection: postsSlug,
         data: { category: category.id, title: 'read from two branches' },
+        user,
       })
 
       // Two branch-scoped views of one request, each with its own branch state but sharing
@@ -282,7 +291,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
       // A shared `req` on its own resolves a single branch by design (§15); this is the
       // shape that legitimately reads two, and the dataloader's cache key has to tell them
       // apart or the second field is served the first field's populated document.
-      const base = await createPayloadRequest({ payload })
+      const base = await createPayloadRequest({ payload, user })
 
       const readOn = async (slug: string) => {
         const scoped = isolateObjectProperty(base, ['branch', 'context'])
@@ -315,17 +324,20 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
       await payload.create({
         collection: branchesSlug,
         data: { name: 'joinwork' },
+        user,
       })
 
       const category = await payload.create({
         collection: categoriesSlug,
         data: { name: 'News' },
+        user,
       })
       categoryID = category.id
 
       const mainPost = await payload.create({
         collection: postsSlug,
         data: { category: categoryID, title: 'main post' },
+        user,
       })
       mainPostID = mainPost.id
 
@@ -333,6 +345,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         branch: 'joinwork',
         collection: postsSlug,
         data: { category: categoryID, title: 'branch post' },
+        user,
       })
       branchPostID = branchPost.id
     })
@@ -343,6 +356,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
           branch: false,
           collection: slug,
           pagination: false,
+          user,
         })
 
         for (const row of rows.docs) {
@@ -350,6 +364,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
             id: row.id,
             branch: false,
             collection: slug,
+            user,
           })
         }
       }
@@ -357,18 +372,19 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
       for (const collection of [branchChangesSlug, branchesSlug]) {
         const rows = await payload.find({
           collection,
+          overrideAccess: true,
           pagination: false,
           where: { [collection === branchesSlug ? 'name' : 'branch']: { equals: 'joinwork' } },
         })
 
         for (const row of rows.docs) {
-          await payload.delete({ id: row.id, collection })
+          await payload.delete({ id: row.id, collection, overrideAccess: true })
         }
       }
     })
 
     test('should exclude branch-created documents from a join read on main', async () => {
-      const onMain = await payload.findByID({ id: categoryID, collection: categoriesSlug })
+      const onMain = await payload.findByID({ id: categoryID, collection: categoriesSlug, user })
       const ids = (onMain.posts?.docs ?? []).map((doc: any) => String(doc?.id ?? doc))
 
       expect(ids).toContain(String(mainPostID))
@@ -380,6 +396,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         id: categoryID,
         branch: 'joinwork',
         collection: categoriesSlug,
+        user,
       })
       const ids = (onBranch.posts?.docs ?? []).map((doc: any) => String(doc?.id ?? doc))
 
@@ -388,14 +405,15 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
     })
 
     test('should exclude branch-deleted documents from a join read on that branch', async () => {
-      await payload.delete({ id: mainPostID, branch: 'joinwork', collection: postsSlug })
+      await payload.delete({ id: mainPostID, branch: 'joinwork', collection: postsSlug, user })
 
       const onBranch = await payload.findByID({
         id: categoryID,
         branch: 'joinwork',
         collection: categoriesSlug,
+        user,
       })
-      const onMain = await payload.findByID({ id: categoryID, collection: categoriesSlug })
+      const onMain = await payload.findByID({ id: categoryID, collection: categoriesSlug, user })
 
       const branchIDs = (onBranch.posts?.docs ?? []).map((doc: any) => String(doc?.id ?? doc))
       const mainIDs = (onMain.posts?.docs ?? []).map((doc: any) => String(doc?.id ?? doc))
@@ -410,12 +428,14 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         branch: 'joinwork',
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
 
       const onBranch = await payload.findByID({
         id: categoryID,
         branch: 'joinwork',
         collection: categoriesSlug,
+        user,
       })
       const ids = (onBranch.posts?.docs ?? []).map((doc: any) => String(doc?.id ?? doc))
 
@@ -428,21 +448,25 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         branch: 'joinwork',
         collection: postsSlug,
         data: { title: 'edited join title' },
+        user,
       })
 
       const mainTitleOnBranch = await payload.find({
         branch: 'joinwork',
         collection: categoriesSlug,
+        user,
         where: { 'posts.title': { equals: 'main post' } },
       })
       const branchTitleOnBranch = await payload.find({
         branch: 'joinwork',
         collection: categoriesSlug,
+        user,
         where: { 'posts.title': { equals: 'edited join title' } },
       })
       const mainTitleCount = await payload.count({
         branch: 'joinwork',
         collection: categoriesSlug,
+        user,
         where: { 'posts.title': { equals: 'main post' } },
       })
 
@@ -457,6 +481,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         collection: pagesSlug,
         data: { _status: 'draft', category: categoryID, title: 'main draft' },
         draft: true,
+        user,
       })
 
       await payload.update({
@@ -465,6 +490,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         collection: pagesSlug,
         data: { title: 'branch draft' },
         draft: true,
+        user,
       })
 
       const onBranch = await payload.findByID({
@@ -472,11 +498,13 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         branch: 'joinwork',
         collection: categoriesSlug,
         draft: true,
+        user,
       })
       const onMain = await payload.findByID({
         id: categoryID,
         collection: categoriesSlug,
         draft: true,
+        user,
       })
       const branchDraft = (onBranch as any).pages?.docs[0]
       const mainDraft = (onMain as any).pages?.docs[0]
@@ -490,6 +518,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         collection: pagesSlug,
         data: { _status: 'draft', category: categoryID, title: 'main draft' },
         draft: true,
+        user,
       })
 
       await payload.update({
@@ -498,6 +527,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         collection: pagesSlug,
         data: { title: 'branch draft' },
         draft: true,
+        user,
       })
 
       const onBranch = await payload.findByID({
@@ -505,6 +535,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         branch: 'joinwork',
         collection: categoriesSlug,
         draft: true,
+        user,
       })
       const branchDraft = (onBranch as any).pages?.docs[0]
 
@@ -515,11 +546,13 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
       const mainPage = await payload.create({
         collection: pagesSlug,
         data: { category: categoryID, title: 'main page' },
+        user,
       })
       const branchPage = await payload.create({
         branch: 'joinwork',
         collection: pagesSlug,
         data: { category: categoryID, title: 'branch page' },
+        user,
       })
 
       await payload.update({
@@ -527,15 +560,17 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
         branch: 'joinwork',
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
-      await payload.delete({ id: mainPage.id, branch: 'joinwork', collection: pagesSlug })
+      await payload.delete({ id: mainPage.id, branch: 'joinwork', collection: pagesSlug, user })
 
       const onBranch = await payload.findByID({
         id: categoryID,
         branch: 'joinwork',
         collection: categoriesSlug,
+        user,
       })
-      const onMain = await payload.findByID({ id: categoryID, collection: categoriesSlug })
+      const onMain = await payload.findByID({ id: categoryID, collection: categoriesSlug, user })
       const getReferences = (
         docs: Array<{ relationTo: string; value: { id: number | string } | number | string }>,
       ) =>

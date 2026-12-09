@@ -5,11 +5,11 @@ import type {
   RelationshipFieldSingleValidation,
 } from 'payload'
 
-import { createPayloadRequest } from 'payload'
 import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
-import { nativeDraftValidationSlug, nativeValidationSlug } from './native-validation.config.js'
+import { createBranchEditor } from './createBranchEditor.js'
+import { nativeDraftValidationSlug, nativeValidationSlug } from './getNativeValidationConfig.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -17,7 +17,6 @@ import {
   translatedBlockOwnersSlug,
   translatedLinkBlockSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 const branch = 'Filtered relationship merge'
 const validData = {
@@ -34,15 +33,16 @@ const prepareRelatedDocuments = async ({
   payload: Payload
   targetOnMain?: boolean
 }) => {
-  const trusted = createTrustedPayload(payload)
+  const user = await createBranchEditor({ payload })
 
-  await trusted.create({ collection: branchesSlug, data: { name: branch } })
-  const target = await trusted.create({
+  await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+  const target = await payload.create({
     collection: nativeValidationSlug,
     branch: targetOnMain ? false : branch,
     data: validData,
+    user,
   })
-  const dependent = await trusted.create({
+  const dependent = await payload.create({
     collection: nativeValidationSlug,
     branch,
     data: {
@@ -50,14 +50,10 @@ const prepareRelatedDocuments = async ({
       title: 'Dependent',
       link: { type: 'internal', reference: { relationTo: nativeValidationSlug, value: target.id } },
     },
+    user,
   })
-  const user = await trusted.create({
-    collection: 'users',
-    data: { email: 'relationship-merge@example.com', password: 'test' },
-  })
-  const req = await createPayloadRequest({ payload, user: { ...user, collection: 'users' } })
 
-  return { dependent, req, target, trusted }
+  return { dependent, target, user }
 }
 
 const prepareTranslatedRelationship = async ({
@@ -67,50 +63,65 @@ const prepareTranslatedRelationship = async ({
   collection?: typeof nativeDraftValidationSlug | typeof nativeValidationSlug
   payload: Payload
 }) => {
-  const trusted = createTrustedPayload(payload)
-  await trusted.create({ collection: branchesSlug, data: { name: branch } })
-  const target = await trusted.create({
+  const user = await createBranchEditor({ payload })
+  await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+  const target = await payload.create({
     branch,
     collection: nativeValidationSlug,
     data: { ...validData, title: 'Eligible target' },
+    user,
   })
-  const dependent = await trusted.create({
+  const dependent = await payload.create({
     branch,
     collection,
     data: { ...validData, _status: 'published' },
     locale: 'en',
+    user,
   })
-  await trusted.update({
+  await payload.update({
     id: dependent.id,
     branch,
     collection,
     data: { ...validData, _status: 'published', items: null, layout: null, related: target.id },
     locale: 'fr',
+    user,
   })
 
-  return { dependent, target, trusted }
+  return { dependent, target, user }
 }
 
 async function prepareConflictingTranslation({ payload }: { payload: Payload }) {
-  const trusted = createTrustedPayload(payload)
+  const user = await createBranchEditor({ payload })
   const collection = nativeValidationSlug
-  const main = await trusted.create({ collection, data: { ...validData, translatedKey: 'main' } })
-  await trusted.update({ id: main.id, collection, locale: 'fr', data: { translatedKey: 'shared' } })
-  await trusted.create({ collection: branchesSlug, data: { name: branch } })
-  const created = await trusted.create({
+  const main = await payload.create({
+    collection,
+    data: { ...validData, translatedKey: 'main' },
+    user,
+  })
+  await payload.update({
+    id: main.id,
+    collection,
+    locale: 'fr',
+    data: { translatedKey: 'shared' },
+    user,
+  })
+  await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+  const created = await payload.create({
     branch,
     collection,
     data: { ...validData, translatedKey: 'branch' },
+    user,
   })
-  await trusted.update({
+  await payload.update({
     id: created.id,
     branch,
     collection,
     locale: 'fr',
     data: { translatedKey: 'shared' },
+    user,
   })
 
-  return { created, trusted }
+  return { created, user }
 }
 
 async function prepareFilteredTranslation({
@@ -120,18 +131,19 @@ async function prepareFilteredTranslation({
   payload: Payload
   richText: boolean
 }) {
-  const trusted = createTrustedPayload(payload)
+  const user = await createBranchEditor({ payload })
   const collection = nativeValidationSlug
-  const target = await trusted.create({
+  const target = await payload.create({
     collection,
     data: { ...validData, title: 'Eligible target' },
+    user,
   })
-  await trusted.create({ collection: branchesSlug, data: { name: branch } })
-  const created = await trusted.create({ branch, collection, data: validData })
+  await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+  const created = await payload.create({ branch, collection, data: validData, user })
   const targets = [target]
   if (richText) {
     targets.push(
-      await trusted.create({ collection, data: { ...validData, title: 'Eligible target' } }),
+      await payload.create({ collection, data: { ...validData, title: 'Eligible target' }, user }),
     )
   }
   const data = richText
@@ -141,13 +153,13 @@ async function prepareFilteredTranslation({
         },
       }
     : { related: target.id }
-  await trusted.update({ id: created.id, branch, collection, locale: 'fr', data })
-  await trusted.update({ id: target.id, collection, data: { title: 'Ineligible target' } })
+  await payload.update({ id: created.id, branch, collection, locale: 'fr', data, user })
+  await payload.update({ id: target.id, collection, data: { title: 'Ineligible target' }, user })
 
-  return { created, trusted }
+  return { created, user }
 }
 
-test.suite('Branch merge relationship filters', { config: './native-validation.config.ts' }, () => {
+test.suite('Merge relationship filters', { config: './merge-relationships.config.ts' }, () => {
   let reference: RelationshipField
   let previousFilter: RelationshipField['filterOptions']
 
@@ -162,9 +174,6 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     ) as RelationshipField
     previousFilter = reference.filterOptions
     reference.filterOptions = () => true
-    // This suite isolates filter membership from the fixture's request-operation access probes.
-    vi.spyOn(collection.access, 'create').mockReturnValue(true)
-    vi.spyOn(collection.access, 'update').mockReturnValue(true)
   })
 
   test.afterEach(() => {
@@ -176,11 +185,11 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     payload,
   }) => {
     const collection = nativeValidationSlug
-    const trusted = createTrustedPayload(payload)
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    const user = await createBranchEditor({ payload })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
     for (const title of ['First', 'Second']) {
-      const doc = await trusted.create({ collection, data: { ...validData, title } })
-      await trusted.update({ id: doc.id, branch, collection, data: { title } })
+      const doc = await payload.create({ collection, data: { ...validData, title }, user })
+      await payload.update({ id: doc.id, branch, collection, data: { title }, user })
     }
 
     const expected: string[] = []
@@ -201,7 +210,7 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
       },
     ]
     try {
-      await trusted.branches.merge({ branch, dryRun: true })
+      await payload.branches.merge({ branch, dryRun: true, user })
       expect(expected).toHaveLength(4)
       expect(actual).toEqual(expected)
     } finally {
@@ -214,19 +223,21 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
       payload,
     }) => {
       const collection = nativeValidationSlug
-      const trusted = createTrustedPayload(payload)
-      const target = await trusted.create({
+      const user = await createBranchEditor({ payload })
+      const target = await payload.create({
         collection,
         data: { ...validData, title: 'Eligible target' },
+        user,
       })
-      await trusted.create({ collection: branchesSlug, data: { name: branch } })
-      const owner = await trusted.create({ branch, collection, data: validData })
-      await trusted.update({
+      await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+      const owner = await payload.create({ branch, collection, data: validData, user })
+      await payload.update({
         id: owner.id,
         branch,
         collection,
         locale: 'fr',
         data: { related: target.id, translatedKey: 'Stored translation' },
+        user,
       })
 
       const config = payload.collections[collection]!.config
@@ -287,20 +298,21 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
               ? 'Delegated translation'
               : 'Stored translation')
 
-        const preview = await trusted.branches.merge({ branch, dryRun: true })
+        const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
         expect(preview.validationErrors).toEqual([])
         expect(preview.canMerge).toBe(true)
         expect(previewLocales).toEqual(['en'])
-        const branchOwner = await trusted.findByID({
+        const branchOwner = await payload.findByID({
           id: owner.id,
           branch,
           collection,
           locale: 'fr',
+          user,
         })
         expect(branchOwner.title).toBe(validData.title)
         expect(branchOwner.translatedKey).toBe('Stored translation')
-        expect((await trusted.branches.merge({ branch })).merged).toHaveLength(1)
+        expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
       } finally {
         related.filterOptions = filterOptions
         config.hooks.beforeChange = beforeChange
@@ -323,8 +335,8 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     ],
   ] as const) {
     test(`should report an invalid French ${fieldPath} in merge preview`, async ({ payload }) => {
-      const { created, trusted } = await prepare({ payload })
-      const result = await trusted.branches.merge({ branch, dryRun: true })
+      const { created, user } = await prepare({ payload })
+      const result = await payload.branches.merge({ branch, dryRun: true, user })
 
       expect(result.validationErrors).toEqual([
         expect.objectContaining({
@@ -339,10 +351,13 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     test(`should reject an invalid French ${fieldPath} when promoting the document`, async ({
       payload,
     }) => {
-      const { created, trusted } = await prepare({ payload })
-      vi.spyOn(payload.config.branching, 'validate').mockResolvedValue({ valid: true, errors: [] })
+      const { created, user } = await prepare({ payload })
+      vi.spyOn(payload.config.branching, 'validate').mockResolvedValue({
+        valid: true,
+        errors: [],
+      })
 
-      await expect(trusted.branches.merge({ branch })).rejects.toMatchObject({
+      await expect(payload.branches.merge({ branch, user })).rejects.toMatchObject({
         name: 'ValidationError',
         data: {
           errors: expect.arrayContaining([
@@ -356,11 +371,12 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
         },
       })
       expect(
-        await trusted.findByID({
+        await payload.findByID({
           id: created.id,
           collection: nativeValidationSlug,
           branch: 'main',
           disableErrors: true,
+          user,
         }),
       ).toBeNull()
     })
@@ -369,12 +385,13 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should prepare both merge locales when a global has a translation in a referenced block', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
-    await trusted.updateGlobal({
+    const user = await createBranchEditor({ payload })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+    await payload.updateGlobal({
       branch,
       slug: translatedBlockGlobalSlug,
       data: { layout: [{ blockType: translatedLinkBlockSlug }] },
+      user,
     })
 
     const locales: (string | undefined)[] = []
@@ -386,7 +403,7 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
       }
       return { errors: [], valid: true }
     })
-    await trusted.branches.merge({ branch, dryRun: true })
+    await payload.branches.merge({ branch, dryRun: true, user })
 
     expect(locales).toEqual(['en', 'fr'])
   })
@@ -394,37 +411,41 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should validate a translation when the only localized field is inside a referenced block', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
-    const target = await trusted.create({
+    const user = await createBranchEditor({ payload })
+    const target = await payload.create({
       collection: nativeValidationSlug,
       data: { ...validData, title: 'Eligible target' },
+      user,
     })
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
     const collection = translatedBlockOwnersSlug
-    const created = await trusted.create({
+    const created = await payload.create({
       branch,
       collection,
       data: { layout: [{ blockType: translatedLinkBlockSlug }] },
+      user,
     })
-    await trusted.update({
+    await payload.update({
       id: created.id,
       branch,
       collection,
       locale: 'fr',
       data: { layout: [{ ...created.layout[0], target: target.id }] },
+      user,
     })
-    await trusted.update({
+    await payload.update({
       id: target.id,
       collection: nativeValidationSlug,
       data: { title: 'Ineligible target' },
+      user,
     })
 
-    const preview = await trusted.branches.merge({ branch, dryRun: true })
+    const preview = await payload.branches.merge({ branch, dryRun: true, user })
     expect(preview.validationErrors).toContainEqual(
       expect.objectContaining({ docID: created.id, locale: 'fr', path: 'data.layout.0.target' }),
     )
     vi.spyOn(payload.config.branching, 'validate').mockResolvedValue({ valid: true, errors: [] })
-    await expect(trusted.branches.merge({ branch })).rejects.toMatchObject({
+    await expect(payload.branches.merge({ branch, user })).rejects.toMatchObject({
       name: 'ValidationError',
     })
   })
@@ -432,27 +453,29 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should promote a translated relationship accepted by its custom validator', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
+    const user = await createBranchEditor({ payload })
     const collection = nativeValidationSlug
-    const target = await trusted.create({ collection, data: validData })
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
-    const created = await trusted.create({ branch, collection, data: validData })
-    await trusted.update({
+    const target = await payload.create({ collection, data: validData, user })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+    const created = await payload.create({ branch, collection, data: validData, user })
+    await payload.update({
       id: created.id,
       branch,
       collection,
       locale: 'fr',
       data: { legacyRelated: target.id },
+      user,
     })
 
-    expect((await trusted.branches.merge({ branch, dryRun: true })).canMerge).toBe(true)
-    expect((await trusted.branches.merge({ branch })).merged).toHaveLength(1)
-    const main = await trusted.findByID({
+    expect((await payload.branches.merge({ branch, dryRun: true, user })).canMerge).toBe(true)
+    expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
+    const main = await payload.findByID({
       id: created.id,
       collection,
       depth: 0,
       fallbackLocale: false,
       locale: 'fr',
+      user,
     })
     expect(main.legacyRelated).toBe(target.id)
   })
@@ -460,17 +483,18 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should isolate nested data changed by a stored translation validator', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
+    const user = await createBranchEditor({ payload })
     const collection = nativeValidationSlug
-    const target = await trusted.create({ collection, data: validData })
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
-    const created = await trusted.create({ branch, collection, data: validData })
-    await trusted.update({
+    const target = await payload.create({ collection, data: validData, user })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+    const created = await payload.create({ branch, collection, data: validData, user })
+    await payload.update({
       branch,
       collection,
       id: created.id,
       locale: 'fr',
       data: { legacyRelated: target.id, items: [{ label: 'Original' }] },
+      user,
     })
     const related = payload.collections[collection]!.config.fields.find(
       (field): field is RelationshipField =>
@@ -489,13 +513,14 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
       return true
     }
     vi.spyOn(related, 'validate').mockImplementation(changeValidationData)
-    expect((await trusted.branches.merge({ branch })).merged).toHaveLength(1)
+    expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
     expect(new Set(operations)).toEqual(new Set(['create', 'validate']))
-    const main = await trusted.findByID({
+    const main = await payload.findByID({
       collection,
       id: created.id,
       locale: 'fr',
       fallbackLocale: false,
+      user,
     })
     expect(main.items[0].label).toBe('Original')
   })
@@ -503,20 +528,23 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should preview and merge a filtered relationship to a selected create', async ({
     payload,
   }) => {
-    const { dependent, req, target, trusted } = await prepareRelatedDocuments({ payload })
-    const preview = await trusted.branches.merge({
+    const { dependent, target, user } = await prepareRelatedDocuments({ payload })
+    const preview = await payload.branches.merge({
       branch,
       dryRun: true,
-      overrideAccess: false,
-      req,
+      user,
     })
 
     expect(preview.blocked).toEqual([])
     expect(preview.validationErrors).toEqual([])
     expect(preview.canMerge).toBe(true)
 
-    const result = await trusted.branches.merge({ branch, overrideAccess: false, req })
-    const merged = await trusted.findByID({ collection: nativeValidationSlug, id: dependent.id })
+    const result = await payload.branches.merge({ branch, user })
+    const merged = await payload.findByID({
+      collection: nativeValidationSlug,
+      id: dependent.id,
+      user,
+    })
 
     expect(result.merged).toHaveLength(2)
     expect(merged.link.reference.value.id).toBe(target.id)
@@ -533,41 +561,44 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
         candidates: args.candidates.map((candidate) => ({ ...candidate })),
       }),
     )
-    const { dependent, req, target, trusted } = await prepareRelatedDocuments({ payload })
-    const preview = await trusted.branches.merge({
+    const { dependent, target, user } = await prepareRelatedDocuments({ payload })
+    const preview = await payload.branches.merge({
       branch,
       dryRun: true,
-      overrideAccess: false,
-      req,
+      user,
     })
 
     expect(preview.canMerge).toBe(true)
     expect(preview.validationErrors).toEqual([])
 
-    const result = await trusted.branches.merge({ branch, overrideAccess: false, req })
-    const merged = await trusted.findByID({ collection: nativeValidationSlug, id: dependent.id })
+    const result = await payload.branches.merge({ branch, user })
+    const merged = await payload.findByID({
+      collection: nativeValidationSlug,
+      id: dependent.id,
+      user,
+    })
 
     expect(result.merged).toHaveLength(2)
     expect(merged.link.reference.value.id).toBe(target.id)
   })
 
   test('should keep rejecting a dependency whose create is not selected', async ({ payload }) => {
-    const { dependent, req, trusted } = await prepareRelatedDocuments({ payload })
-    const changes = await trusted.find({
+    const { dependent, user } = await prepareRelatedDocuments({ payload })
+    const changes = await payload.find({
       collection: branchChangesSlug,
       depth: 0,
       pagination: false,
       where: { branch: { equals: branch } },
+      overrideAccess: true,
     })
     const change = changes.docs.find(
       (change) => String((change.doc as { value: number | string }).value) === String(dependent.id),
     )!
-    const preview = await trusted.branches.merge({
+    const preview = await payload.branches.merge({
       branch,
       changes: [change.id],
       dryRun: true,
-      overrideAccess: false,
-      req,
+      user,
     })
 
     expect(preview.canMerge).toBe(false)
@@ -577,14 +608,13 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   })
 
   test('should reject an explicit false filter even for a selected create', async ({ payload }) => {
-    const { dependent, req, trusted } = await prepareRelatedDocuments({ payload })
+    const { dependent, user } = await prepareRelatedDocuments({ payload })
 
     reference.filterOptions = () => false
-    const preview = await trusted.branches.merge({
+    const preview = await payload.branches.merge({
       branch,
       dryRun: true,
-      overrideAccess: false,
-      req,
+      user,
     })
 
     expect(preview.canMerge).toBe(false)
@@ -596,17 +626,16 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should keep validating filter membership for existing main targets', async ({
     payload,
   }) => {
-    const { dependent, req, trusted } = await prepareRelatedDocuments({
+    const { dependent, user } = await prepareRelatedDocuments({
       payload,
       targetOnMain: true,
     })
 
     reference.filterOptions = { title: { equals: 'Not the target title' } }
-    const preview = await trusted.branches.merge({
+    const preview = await payload.branches.merge({
       branch,
       dryRun: true,
-      overrideAccess: false,
-      req,
+      user,
     })
 
     expect(preview.canMerge).toBe(false)
@@ -618,20 +647,19 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should enforce a deferred filter when the dependent document is written', async ({
     payload,
   }) => {
-    const { req, trusted } = await prepareRelatedDocuments({ payload })
+    const { user } = await prepareRelatedDocuments({ payload })
 
     reference.filterOptions = { title: { equals: 'Not the target title' } }
-    const preview = await trusted.branches.merge({
+    const preview = await payload.branches.merge({
       branch,
       dryRun: true,
-      overrideAccess: false,
-      req,
+      user,
     })
 
     expect(preview.canMerge).toBe(true)
-    await expect(
-      trusted.branches.merge({ branch, overrideAccess: false, req }),
-    ).rejects.toMatchObject({ name: 'ValidationError' })
+    await expect(payload.branches.merge({ branch, user })).rejects.toMatchObject({
+      name: 'ValidationError',
+    })
   })
 
   for (const [scenario, collection] of [
@@ -641,21 +669,22 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     test(`should check the secondary locale filter on promotion with ${scenario}`, async ({
       payload,
     }) => {
-      const { dependent, target, trusted } = await prepareTranslatedRelationship({
+      const { dependent, target, user } = await prepareTranslatedRelationship({
         collection,
         payload,
       })
-      await trusted.update({
+      await payload.update({
         id: target.id,
         branch,
         collection: nativeValidationSlug,
         data: { title: 'Ineligible target' },
+        user,
       })
 
-      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
       expect(preview.canMerge).toBe(true)
-      await expect(trusted.branches.merge({ branch })).rejects.toMatchObject({
+      await expect(payload.branches.merge({ branch, user })).rejects.toMatchObject({
         name: 'ValidationError',
         data: {
           errors: expect.arrayContaining([
@@ -663,12 +692,13 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
           ]),
         },
       })
-      const main = await trusted.findByID({
+      const main = await payload.findByID({
         id: dependent.id,
         branch: 'main',
         collection,
         disableErrors: true,
         locale: 'fr',
+        user,
       })
 
       expect(main).toBeNull()
@@ -678,17 +708,18 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should promote a valid filtered translation with untranslated rows', async ({
     payload,
   }) => {
-    const { dependent, target, trusted } = await prepareTranslatedRelationship({ payload })
-    const result = await trusted.branches.merge({ branch })
+    const { dependent, target, user } = await prepareTranslatedRelationship({ payload })
+    const result = await payload.branches.merge({ branch, user })
 
     expect(result.merged).toHaveLength(2)
-    const main = await trusted.findByID({
+    const main = await payload.findByID({
       id: dependent.id,
       branch: 'main',
       collection: nativeDraftValidationSlug,
       depth: 0,
       fallbackLocale: false,
       locale: 'fr',
+      user,
     })
 
     expect(main.related).toBe(target.id)
@@ -699,20 +730,21 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     payload,
   }) => {
     reference.filterOptions = ({ req }) => req.locale === 'en'
-    const { dependent, req, target, trusted } = await prepareRelatedDocuments({
+    const { dependent, target, user } = await prepareRelatedDocuments({
       payload,
       targetOnMain: true,
     })
-    const options = { branch, overrideAccess: false, req }
+    const options = { branch, user }
 
-    expect((await trusted.branches.merge({ ...options, dryRun: true })).canMerge).toBe(true)
-    const result = await trusted.branches.merge(options)
+    expect((await payload.branches.merge({ ...options, dryRun: true })).canMerge).toBe(true)
+    const result = await payload.branches.merge(options)
     expect(result.merged.map(({ docID }) => docID)).toEqual([dependent.id])
-    const main = await trusted.findByID({
+    const main = await payload.findByID({
       id: dependent.id,
       branch: 'main',
       collection: nativeValidationSlug,
       depth: 0,
+      user,
     })
     expect(main.link.reference.value).toBe(target.id)
   })
@@ -720,19 +752,15 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should promote a required filtered relationship stored only in English', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
+    const user = await createBranchEditor({ payload })
     const collection = nativeValidationSlug
-    const user = await trusted.create({
-      collection: 'users',
-      data: { email: 'translated-relationship@example.com', password: 'test' },
-    })
-    const req = await createPayloadRequest({ payload, user: { ...user, collection: 'users' } })
-    const options = { branch, overrideAccess: false, req }
-    const target = await trusted.create({
+    const options = { branch, user }
+    const target = await payload.create({
       collection,
       data: { ...validData, title: 'Eligible target' },
+      user,
     })
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
     const related = payload.collections[collection]!.config.fields.find(
       (field): field is RelationshipField =>
         field.type === 'relationship' && field.name === 'related',
@@ -741,7 +769,7 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
 
     try {
       related.required = true
-      const dependent = await trusted.create({
+      const dependent = await payload.create({
         branch,
         collection,
         data: {
@@ -750,17 +778,19 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
           related: target.id,
         },
         locale: 'en',
+        user,
       })
-      expect((await trusted.branches.merge({ ...options, dryRun: true })).canMerge).toBe(true)
+      expect((await payload.branches.merge({ ...options, dryRun: true })).canMerge).toBe(true)
 
-      const result = await trusted.branches.merge(options)
+      const result = await payload.branches.merge(options)
       expect(result.merged.map(({ docID }) => docID)).toEqual([dependent.id])
-      const main = await trusted.findByID({
+      const main = await payload.findByID({
         id: dependent.id,
         branch: 'main',
         collection,
         depth: 0,
         locale: 'en',
+        user,
       })
       expect(main.related).toBe(target.id)
     } finally {
@@ -772,16 +802,17 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     payload,
   }) => {
     const collection = nativeValidationSlug
-    const { dependent, target, trusted } = await prepareTranslatedRelationship({
+    const { dependent, target, user } = await prepareTranslatedRelationship({
       collection,
       payload,
     })
-    await trusted.update({
+    await payload.update({
       id: dependent.id,
       branch,
       collection,
       locale: 'fr',
       data: { translatedLinks: [target.id] },
+      user,
     })
     const field = payload.collections[collection]!.config.fields.find(
       (field): field is { hasMany: true } & RelationshipField =>
@@ -790,7 +821,7 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     const previousMinimum = field.minRows
     try {
       field.minRows = 2
-      const result = await trusted.branches.merge({ branch })
+      const result = await payload.branches.merge({ branch, user })
       expect(result.merged.map(({ docID }) => docID)).toContain(dependent.id)
     } finally {
       field.minRows = previousMinimum
@@ -800,8 +831,8 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should check a filtered relationship inside a translated array row', async ({
     payload,
   }) => {
-    const { dependent, target, trusted } = await prepareTranslatedRelationship({ payload })
-    await trusted.update({
+    const { dependent, target, user } = await prepareTranslatedRelationship({ payload })
+    await payload.update({
       id: dependent.id,
       branch,
       collection: nativeDraftValidationSlug,
@@ -811,15 +842,17 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
         related: null,
       },
       locale: 'fr',
+      user,
     })
-    await trusted.update({
+    await payload.update({
       id: target.id,
       branch,
       collection: nativeValidationSlug,
       data: { title: 'Ineligible target' },
+      user,
     })
 
-    await expect(trusted.branches.merge({ branch })).rejects.toMatchObject({
+    await expect(payload.branches.merge({ branch, user })).rejects.toMatchObject({
       name: 'ValidationError',
       data: {
         errors: expect.arrayContaining([
@@ -832,20 +865,17 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should enforce an explicit false polymorphic filter during the ordered write', async ({
     payload,
   }) => {
-    const { req, trusted } = await prepareRelatedDocuments({ payload })
+    const { user } = await prepareRelatedDocuments({ payload })
     reference.filterOptions = ({ req }) => req.operation === 'validate'
 
-    const preview = await trusted.branches.merge({
+    const preview = await payload.branches.merge({
       branch,
       dryRun: true,
-      overrideAccess: false,
-      req,
+      user,
     })
 
     expect(preview.canMerge).toBe(true)
-    await expect(
-      trusted.branches.merge({ branch, overrideAccess: false, req }),
-    ).rejects.toMatchObject({
+    await expect(payload.branches.merge({ branch, user })).rejects.toMatchObject({
       name: 'ValidationError',
       data: {
         errors: expect.arrayContaining([expect.objectContaining({ path: 'link.reference' })]),
@@ -856,7 +886,7 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should keep selected targets available across delegated validation batches', async ({
     payload,
   }) => {
-    const { dependent, req, target, trusted } = await prepareRelatedDocuments({ payload })
+    const { dependent, target, user } = await prepareRelatedDocuments({ payload })
     const validate = payload.config.branching.validate
 
     vi.spyOn(payload.config.branching, 'validate').mockImplementation(async (args) => {
@@ -868,7 +898,7 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
       }
       return { errors: [], valid: true }
     })
-    const result = await trusted.branches.merge({ branch, overrideAccess: false, req })
+    const result = await payload.branches.merge({ branch, user })
 
     expect(result.validationErrors).toEqual([])
     expect(result.merged.map(({ docID }) => docID)).toEqual([target.id, dependent.id])
@@ -878,11 +908,16 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     test(`should return blocked changes for a cycle with an unselected target created ${excludedFirst ? 'first' : 'last'}`, async ({
       payload,
     }) => {
-      const trusted = createTrustedPayload(payload)
+      const user = await createBranchEditor({ payload })
       const collection = nativeValidationSlug
-      await trusted.create({ collection: branchesSlug, data: { name: branch } })
+      await payload.create({ collection: branchesSlug, data: { name: branch }, user })
       const createDocument = () =>
-        trusted.create({ branch, collection, data: { ...validData, title: 'Eligible target' } })
+        payload.create({
+          branch,
+          collection,
+          data: { ...validData, title: 'Eligible target' },
+          user,
+        })
       const first = await createDocument()
       const earlierTarget = await createDocument()
       const laterTarget = await createDocument()
@@ -890,7 +925,7 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
         ? [earlierTarget, laterTarget]
         : [laterTarget, earlierTarget]
 
-      await trusted.update({
+      await payload.update({
         id: first.id,
         branch,
         collection,
@@ -898,32 +933,35 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
           link: { type: 'internal', reference: { relationTo: collection, value: second.id } },
           related: excluded.id,
         },
+        user,
       })
-      await trusted.update({
+      await payload.update({
         id: second.id,
         branch,
         collection,
         data: {
           link: { type: 'internal', reference: { relationTo: collection, value: first.id } },
         },
+        user,
       })
-      const { docs: selected } = await trusted.find({
+      const { docs: selected } = await payload.find({
         collection: branchChangesSlug,
         depth: 0,
         pagination: false,
         where: {
           and: [{ branch: { equals: branch } }, { 'doc.value': { in: [first.id, second.id] } }],
         },
+        overrideAccess: true,
       })
       expect(selected).toHaveLength(2)
-      const options = { branch, changes: selected.map(({ id }) => id) }
-      const preview = await trusted.branches.merge({ ...options, dryRun: true })
+      const options = { branch, changes: selected.map(({ id }) => id), user }
+      const preview = await payload.branches.merge({ ...options, dryRun: true })
       expect(preview.canMerge).toBe(false)
       expect(preview.blocked.map(({ docID }) => docID)).toEqual(
         expect.arrayContaining([first.id, second.id]),
       )
 
-      const result = await trusted.branches.merge(options)
+      const result = await payload.branches.merge(options)
       expect(result).toMatchObject({ blocked: preview.blocked, canMerge: false, merged: [] })
     })
   }
@@ -931,8 +969,8 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should report both documents in a filtered dependency cycle during preview', async ({
     payload,
   }) => {
-    const { dependent, req, target, trusted } = await prepareRelatedDocuments({ payload })
-    await trusted.update({
+    const { dependent, target, user } = await prepareRelatedDocuments({ payload })
+    await payload.update({
       id: target.id,
       branch,
       collection: nativeValidationSlug,
@@ -942,13 +980,13 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
           reference: { relationTo: nativeValidationSlug, value: dependent.id },
         },
       },
+      user,
     })
 
-    const preview = await trusted.branches.merge({
+    const preview = await payload.branches.merge({
       branch,
       dryRun: true,
-      overrideAccess: false,
-      req,
+      user,
     })
 
     expect(preview.canMerge).toBe(false)
@@ -963,20 +1001,22 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
   test('should use the owning document ID to filter a stored rich text relationship', async ({
     payload,
   }) => {
-    const trusted = createTrustedPayload(payload)
+    const user = await createBranchEditor({ payload })
     const collection = nativeValidationSlug
-    await trusted.create({ collection: branchesSlug, data: { name: branch } })
-    const target = await trusted.create({
+    await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+    const target = await payload.create({
       collection,
       data: { ...validData, title: 'Eligible target' },
+      user,
     })
-    const owner = await trusted.create({ branch, collection, data: validData })
-    await trusted.update({
+    const owner = await payload.create({ branch, collection, data: validData, user })
+    await payload.update({
       id: owner.id,
       branch,
       collection,
       locale: 'fr',
       data: { translatedContent: { links: [{ id: 'node-id', target: target.id }] } },
+      user,
     })
     const field = payload.blocks[translatedLinkBlockSlug]!.fields.find(
       (field) => field.type === 'relationship',
@@ -992,9 +1032,9 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
         operations.add(req.operation)
         return id === owner.id
       }
-      const preview = await trusted.branches.merge({ branch, dryRun: true })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
       expect(preview.validationErrors).toEqual([])
-      const result = await trusted.branches.merge({ branch })
+      const result = await payload.branches.merge({ branch, user })
       expect(result.merged.map(({ docID }) => docID)).toEqual([owner.id])
       expect(operations).toEqual(new Set(['create', 'validate']))
     } finally {

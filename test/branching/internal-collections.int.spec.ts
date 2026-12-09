@@ -1,6 +1,9 @@
-import { expect } from 'vitest'
+import type { User } from 'payload'
+
+import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { devUser } from '../credentials.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -10,25 +13,42 @@ import {
 } from './shared.js'
 
 test.suite('Branching internal collections', { config: './config.ts' }, () => {
+  let admin: User
+
+  test.beforeEach(async ({ payload }) => {
+    const login = await payload.login({ collection: 'users', data: devUser })
+    assert(login.user?.id, 'Expected the seeded user to sign in.')
+
+    admin = { ...login.user, collection: 'users' }
+  })
+
   test('should reject duplicate branch names instead of generating another identifier', async ({
     payload,
   }) => {
-    await payload.create({ collection: branchesSlug, data: { name: 'Campaign / 日本語' } })
+    await payload.create({
+      collection: branchesSlug,
+      data: { name: 'Campaign / 日本語' },
+      user: admin,
+    })
 
     await expect(
-      payload.create({ collection: branchesSlug, data: { name: 'Campaign / 日本語' } }),
+      payload.create({
+        collection: branchesSlug,
+        data: { name: 'Campaign / 日本語' },
+        user: admin,
+      }),
     ).rejects.toMatchObject({ data: { errors: [expect.objectContaining({ path: 'name' })] } })
   })
 
   test('should reject the reserved main branch name', async ({ payload }) => {
     await expect(
-      payload.create({ collection: branchesSlug, data: { name: 'main' } }),
+      payload.create({ collection: branchesSlug, data: { name: 'main' }, user: admin }),
     ).rejects.toMatchObject({ data: { errors: [expect.objectContaining({ path: 'name' })] } })
   })
 
   test('should require a branch name', async ({ payload }) => {
     await expect(
-      payload.create({ collection: branchesSlug, data: { name: '' } }),
+      payload.create({ collection: branchesSlug, data: { name: '' }, user: admin }),
     ).rejects.toMatchObject({ data: { errors: [expect.objectContaining({ path: 'name' })] } })
   })
 
@@ -36,12 +56,14 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
     const branch = await payload.create({
       collection: branchesSlug,
       data: { name: 'Campaign / 日本語' },
+      user: admin,
     })
 
     const updated = await payload.update({
       id: branch.id,
       collection: branchesSlug,
       data: { name: 'Renamed', description: 'Updated description' },
+      user: admin,
     })
 
     expect(updated).toMatchObject({ name: branch.name, description: 'Updated description' })
@@ -52,12 +74,12 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
     const user = await payload.create({
       collection: 'users',
       data: { email: 'branch-reader@example.com', password: 'test' },
-      overrideAccess: true,
+      user: admin,
     })
     const privateBranch = await payload.create({
       collection: branchesSlug,
       data: { name: 'Private Visibility' },
-      overrideAccess: true,
+      user: admin,
     })
 
     await expect(
@@ -66,7 +88,7 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
         collection: branchesSlug,
         data: { description: 'unauthorised change' },
         overrideAccess: false,
-        user: { ...user, collection: 'users' } as never,
+        user: { ...user, collection: 'users' },
       }),
     ).rejects.toThrow()
   })
@@ -75,12 +97,12 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
     const user = await payload.create({
       collection: 'users',
       data: { email: 'branch-editor@example.com', password: 'test' },
-      overrideAccess: true,
+      user: admin,
     })
     const branch = await payload.create({
       collection: branchesSlug,
       data: { name: 'Editable Branch' },
-      overrideAccess: true,
+      user: admin,
     })
 
     const updated = await payload.update({
@@ -92,7 +114,7 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
         status: 'closed',
       },
       overrideAccess: false,
-      user: { ...user, collection: 'users' } as never,
+      user: { ...user, collection: 'users' },
     })
 
     expect(updated.mergeProgress).toBeFalsy()
@@ -104,18 +126,18 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
     const user = await payload.create({
       collection: 'users',
       data: { email: 'change-reader@example.com', password: 'test' },
-      overrideAccess: true,
+      user: admin,
     })
 
     await payload.create({
       collection: branchesSlug,
       data: { name: 'Visible Branch' },
-      overrideAccess: true,
+      user: admin,
     })
     await payload.create({
       collection: branchesSlug,
       data: { name: 'Private Visibility' },
-      overrideAccess: true,
+      user: admin,
     })
     await payload.create({
       collection: branchChangesSlug,
@@ -143,7 +165,7 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
         collection: branchChangesSlug,
         overrideAccess: false,
         pagination: false,
-        user: { ...user, collection: 'users' } as never,
+        user: { ...user, collection: 'users' },
       }),
     ).rejects.toThrow()
   })
@@ -152,12 +174,12 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
     const user = await payload.create({
       collection: 'users',
       data: { email: 'change-writer@example.com', password: 'test' },
-      overrideAccess: true,
+      user: admin,
     })
     const branch = await payload.create({
       collection: branchesSlug,
       data: { name: 'Protected Registry' },
-      overrideAccess: true,
+      user: admin,
     })
     const existing = await payload.create({
       collection: branchChangesSlug,
@@ -169,7 +191,7 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
       },
       overrideAccess: true,
     })
-    const actingUser = { ...user, collection: 'users' } as never
+    const actingUser = { ...user, collection: 'users' } as const
 
     await expect(
       payload.create({
@@ -209,12 +231,12 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
     const branch = await payload.create({
       collection: branchesSlug,
       data: { name: 'Disposable Branch' },
-      overrideAccess: true,
+      user: admin,
     })
     const post = await payload.create({
       collection: postsSlug,
       data: { title: 'main title' },
-      overrideAccess: true,
+      user: admin,
     })
 
     await payload.update({
@@ -222,7 +244,7 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
       branch: branch.name,
       collection: postsSlug,
       data: { title: 'discarded branch title' },
-      overrideAccess: true,
+      user: admin,
     })
     await payload.create({
       collection: branchMergesSlug,
@@ -242,19 +264,19 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
     await payload.delete({
       id: branch.id,
       collection: branchesSlug,
-      overrideAccess: true,
+      user: admin,
     })
     await payload.create({
       collection: branchesSlug,
       data: { name: 'Disposable Branch' },
-      overrideAccess: true,
+      user: admin,
     })
 
     const postOnRecreatedBranch = await payload.findByID({
       id: post.id,
       branch: branch.name,
       collection: postsSlug,
-      overrideAccess: true,
+      user: admin,
     })
     const remainingChanges = await payload.find({
       collection: branchChangesSlug,
@@ -290,7 +312,7 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
     const branch = await payload.create({
       collection: branchesSlug,
       data: { name: 'Running Merge Branch' },
-      overrideAccess: true,
+      user: admin,
     })
 
     await payload.create({
@@ -308,14 +330,14 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
       payload.delete({
         id: branch.id,
         collection: branchesSlug,
-        overrideAccess: true,
+        user: admin,
       }),
     ).rejects.toThrow()
 
     const preservedBranch = await payload.findByID({
       id: branch.id,
       collection: branchesSlug,
-      overrideAccess: true,
+      user: admin,
     })
 
     expect(preservedBranch.name).toBe(branch.name)
@@ -327,25 +349,25 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
     const branch = await payload.create({
       collection: branchesSlug,
       data: { name: 'Referenced Branch Target' },
-      overrideAccess: true,
+      user: admin,
     })
     const branchCategory = await payload.create({
       branch: branch.name,
       collection: categoriesSlug,
       data: { name: 'branch category' },
-      overrideAccess: true,
+      user: admin,
     })
     const mainPost = await payload.create({
       collection: postsSlug,
       data: { category: branchCategory.id, title: 'main post' },
-      overrideAccess: true,
+      user: admin,
     })
 
     await expect(
       payload.delete({
         id: branch.id,
         collection: branchesSlug,
-        overrideAccess: true,
+        user: admin,
       }),
     ).rejects.toThrow()
 
@@ -353,12 +375,12 @@ test.suite('Branching internal collections', { config: './config.ts' }, () => {
       id: mainPost.id,
       collection: postsSlug,
       depth: 0,
-      overrideAccess: true,
+      user: admin,
     })
     const preservedBranch = await payload.findByID({
       id: branch.id,
       collection: branchesSlug,
-      overrideAccess: true,
+      user: admin,
     })
 
     expect(preservedMainPost.category).toBe(branchCategory.id)

@@ -1,32 +1,36 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
-import { expect } from 'vitest'
+import { assert, expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
 import { branchChangesSlug, branchesSlug, pagesSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
+let user: User
 
-let restClient: NextRESTClient
+let restClient: RESTClient
 
 let token: string
 
 test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: false }, () => {
   test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
+    payload = payloadInstance
     restClient = restClientInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
+    const response = await restClient.POST('/users/login', {
+      body: JSON.stringify({ email: devUser.email, password: devUser.password }),
+    })
+    assert(response.ok, `Expected login to succeed, received HTTP ${response.status}.`)
+
+    const login = await response.json()
+    assert(login.user?.id, 'Expected the seeded user to sign in.')
+    assert(typeof login.token === 'string' && login.token.length > 0, 'Expected a login token.')
 
     token = login.token
+    user = { ...login.user, collection: 'users' }
   })
 
   test.describe('Drafts and publishing on a branch', () => {
@@ -37,6 +41,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
       const existing = await payload.find({
         collection: branchesSlug,
         pagination: false,
+        user,
         where: { name: { equals: 'draftwork' } },
       })
 
@@ -44,6 +49,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         await payload.create({
           collection: branchesSlug,
           data: { name: 'draftwork' },
+          user,
         })
       }
     })
@@ -52,6 +58,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
       const page = await payload.create({
         collection: pagesSlug,
         data: { _status: 'published', title: 'published on main' },
+        user,
       })
       pageID = page.id
       cleanup.push(page.id)
@@ -61,27 +68,29 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
       const shadows = await payload.find({
         branch: false,
         collection: pagesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { _branch: { not_equals: 'main' } },
       })
 
       for (const shadow of shadows.docs) {
-        await payload.delete({ id: shadow.id, branch: false, collection: pagesSlug })
+        await payload.delete({ id: shadow.id, branch: false, collection: pagesSlug, user })
       }
 
       for (const id of cleanup) {
-        await payload.delete({ id, branch: false, collection: pagesSlug })
+        await payload.delete({ id, branch: false, collection: pagesSlug, user })
       }
       cleanup.length = 0
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'draftwork' } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug })
+        await payload.delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
       }
     })
 
@@ -92,12 +101,14 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'draft on branch' },
         draft: true,
+        user,
       })
 
       const mainDraft = await payload.findByID({
         id: pageID,
         collection: pagesSlug,
         draft: true,
+        user,
       })
 
       expect(mainDraft.title).toBe('published on main')
@@ -110,6 +121,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'draft on branch' },
         draft: true,
+        user,
       })
 
       const branchDraft = await payload.findByID({
@@ -117,6 +129,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         branch: 'draftwork',
         collection: pagesSlug,
         draft: true,
+        user,
       })
 
       expect(branchDraft.title).toBe('draft on branch')
@@ -128,13 +141,15 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         branch: 'draftwork',
         collection: pagesSlug,
         data: { _status: 'published', title: 'published on branch' },
+        user,
       })
 
-      const onMain = await payload.findByID({ id: pageID, collection: pagesSlug })
+      const onMain = await payload.findByID({ id: pageID, collection: pagesSlug, user })
       const onBranch = await payload.findByID({
         id: pageID,
         branch: 'draftwork',
         collection: pagesSlug,
+        user,
       })
 
       expect(onMain.title).toBe('published on main')
@@ -148,11 +163,13 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'draft on branch' },
         draft: true,
+        user,
       })
 
       const mainVersions = await payload.findVersions({
         collection: pagesSlug,
         pagination: false,
+        user,
         where: { parent: { equals: pageID } },
       })
 
@@ -168,6 +185,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'draft on branch' },
         draft: true,
+        user,
       })
 
       const onBranch = await payload.find({
@@ -175,6 +193,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         draft: true,
         pagination: false,
+        user,
       })
 
       const matching = onBranch.docs.filter((doc) => String(doc.id) === String(pageID))
@@ -195,15 +214,17 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'draft on branch' },
         draft: true,
+        user,
       })
 
-      await payload.delete({ id: pageID, branch: 'draftwork', collection: pagesSlug })
+      await payload.delete({ id: pageID, branch: 'draftwork', collection: pagesSlug, user })
 
       const onBranch = await payload.find({
         branch: 'draftwork',
         collection: pagesSlug,
         draft: true,
         pagination: false,
+        user,
       })
 
       expect(onBranch.docs.map((doc) => String(doc.id))).not.toContain(String(pageID))
@@ -216,14 +237,16 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'draft on branch' },
         draft: true,
+        user,
       })
 
-      await payload.delete({ id: pageID, branch: 'draftwork', collection: pagesSlug })
+      await payload.delete({ id: pageID, branch: 'draftwork', collection: pagesSlug, user })
 
       const onMain = await payload.find({
         collection: pagesSlug,
         draft: true,
         pagination: false,
+        user,
       })
 
       expect(onMain.docs.map((doc) => String(doc.id))).toContain(String(pageID))
@@ -239,13 +262,15 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'draft on branch' },
         draft: true,
+        user,
       })
 
-      await payload.delete({ id: pageID, branch: 'draftwork', collection: pagesSlug })
+      await payload.delete({ id: pageID, branch: 'draftwork', collection: pagesSlug, user })
 
       const mainVersions = await payload.findVersions({
         collection: pagesSlug,
         pagination: false,
+        user,
         where: { parent: { equals: pageID } },
       })
 
@@ -255,19 +280,21 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         id: pageID,
         collection: pagesSlug,
         draft: true,
+        user,
       })
 
       expect(mainDraft.title).toBe('published on main')
     })
 
     test('should hide a document deleted on a branch without a prior branch edit', async () => {
-      await payload.delete({ id: pageID, branch: 'draftwork', collection: pagesSlug })
+      await payload.delete({ id: pageID, branch: 'draftwork', collection: pagesSlug, user })
 
       const onBranch = await payload.find({
         branch: 'draftwork',
         collection: pagesSlug,
         draft: true,
         pagination: false,
+        user,
       })
 
       expect(onBranch.docs.map((doc) => String(doc.id))).not.toContain(String(pageID))
@@ -283,6 +310,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'unpublished draft on main' },
         draft: true,
+        user,
       })
 
       await payload.update({
@@ -291,12 +319,14 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'edited on branch' },
         draft: true,
+        user,
       })
 
       const history = await payload.findVersions({
         branch: 'draftwork',
         collection: pagesSlug,
         pagination: false,
+        user,
         where: { parent: { equals: pageID } },
       })
 
@@ -321,6 +351,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'edited on branch' },
         draft: true,
+        user,
       })
 
       await payload.update({
@@ -328,17 +359,20 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'later draft on main' },
         draft: true,
+        user,
       })
 
       const history = await payload.findVersions({
         branch: 'draftwork',
         collection: pagesSlug,
         pagination: false,
+        user,
         where: { parent: { equals: pageID } },
       })
       const counted = await payload.countVersions({
         branch: 'draftwork',
         collection: pagesSlug,
+        user,
         where: { parent: { equals: pageID } },
       })
       const titles = history.docs.map((doc) => doc.version?.title)
@@ -356,11 +390,13 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'edited on branch' },
         draft: true,
+        user,
       })
 
       const beforeDelete = (
         await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: {
             and: [
@@ -380,11 +416,12 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
       expect(beforeDelete.baseVersionID).toBeTruthy()
       expect(beforeDelete.baseVersionUpdatedAt).toBeTruthy()
 
-      await payload.delete({ id: pageID, branch: 'draftwork', collection: pagesSlug })
+      await payload.delete({ id: pageID, branch: 'draftwork', collection: pagesSlug, user })
 
       const afterDelete = (
         await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: {
             and: [
@@ -418,17 +455,20 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'edited on branch' },
         draft: true,
+        user,
       })
 
       const listed = await payload.findVersions({
         branch: 'draftwork',
         collection: pagesSlug,
         pagination: false,
+        user,
         where: { parent: { equals: pageID } },
       })
       const counted = await payload.countVersions({
         branch: 'draftwork',
         collection: pagesSlug,
+        user,
         where: { parent: { equals: pageID } },
       })
 
@@ -437,10 +477,12 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
       const listedOnMain = await payload.findVersions({
         collection: pagesSlug,
         pagination: false,
+        user,
         where: { parent: { equals: pageID } },
       })
       const countedOnMain = await payload.countVersions({
         collection: pagesSlug,
+        user,
         where: { parent: { equals: pageID } },
       })
 
@@ -452,6 +494,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
       const existing = await payload.find({
         collection: branchesSlug,
         pagination: false,
+        user,
         where: { name: { equals: 'otherwork' } },
       })
 
@@ -459,6 +502,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         await payload.create({
           collection: branchesSlug,
           data: { name: 'otherwork' },
+          user,
         })
       }
 
@@ -468,6 +512,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'edited on draftwork' },
         draft: true,
+        user,
       })
       await payload.update({
         id: pageID,
@@ -475,17 +520,20 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'edited on otherwork' },
         draft: true,
+        user,
       })
 
       const onDraftwork = await payload.findVersions({
         branch: 'draftwork',
         collection: pagesSlug,
         pagination: false,
+        user,
         where: { parent: { equals: pageID } },
       })
       const onMain = await payload.findVersions({
         collection: pagesSlug,
         pagination: false,
+        user,
         where: { parent: { equals: pageID } },
       })
 
@@ -497,12 +545,13 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'otherwork' } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug })
+        await payload.delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
       }
     })
 
@@ -512,10 +561,12 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { _status: 'draft', title: 'draft created on branch' },
         draft: true,
+        user,
       })
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'draftwork' } },
       })
@@ -533,10 +584,12 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { title: 'draft on branch' },
         draft: true,
+        user,
       })
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'draftwork' } },
       })
@@ -555,6 +608,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'draftwork' } },
       })
@@ -573,6 +627,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         branch: 'draftwork',
         collection: pagesSlug,
         data: { title: 'updated on branch' },
+        user,
       })
 
       const res = await restClient.GET(`/${pagesSlug}/${pageID}?branch=draftwork&depth=0`, {
@@ -605,8 +660,9 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         id: pageID,
         branch: 'draftwork',
         collection: pagesSlug,
+        user,
       })
-      const onMain = await payload.findByID({ id: pageID, collection: pagesSlug })
+      const onMain = await payload.findByID({ id: pageID, collection: pagesSlug, user })
 
       expect(onBranch.title).toBe('patched on branch')
       expect(onMain.title).toBe('published on main')
@@ -624,9 +680,10 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         branch: 'draftwork',
         collection: pagesSlug,
         pagination: false,
+        user,
         where: { id: { equals: pageID } },
       })
-      const onMain = await payload.findByID({ id: pageID, collection: pagesSlug })
+      const onMain = await payload.findByID({ id: pageID, collection: pagesSlug, user })
 
       expect(onBranch.docs).toHaveLength(0)
       expect(onMain.title).toBe('published on main')
@@ -642,6 +699,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         branch: 'draftwork',
         collection: pagesSlug,
         data: { title: 'updated on branch' },
+        user,
       })
 
       const res = await restClient.GET(`/${pagesSlug}?branch=draftwork&depth=0`, {
@@ -663,12 +721,14 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         data: { _status: 'draft', title: 'draft created on branch' },
         draft: true,
+        user,
       })
 
       const onMain = await payload.find({
         collection: pagesSlug,
         draft: true,
         pagination: false,
+        user,
         where: { id: { equals: created.id } },
       })
       const onBranch = await payload.find({
@@ -676,6 +736,7 @@ test.suite('Branching: drafts', { config: './config.ts', resetBetweenTests: fals
         collection: pagesSlug,
         draft: true,
         pagination: false,
+        user,
         where: { id: { equals: created.id } },
       })
 

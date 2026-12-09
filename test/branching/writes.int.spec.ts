@@ -1,40 +1,23 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
-import { expect } from 'vitest'
-
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
-import {
-  branchChangesSlug,
-  branchesSlug,
-  categoriesSlug,
-  localizedSlug,
-  postsSlug,
-  uniqueSlug,
-} from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
+import { branchChangesSlug, branchesSlug, categoriesSlug, postsSlug, uniqueSlug } from './shared.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
+    const login = await payload.login({ collection: 'users', data: devUser })
+    assert(login.user?.id, 'Expected the seeded user to sign in.')
 
-    token = login.token
+    user = { ...login.user, collection: 'users' }
   })
 
   test.describe('Write path — copy-on-write updates', () => {
@@ -42,14 +25,8 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
     const cleanup: (number | string)[] = []
 
     test.beforeAll(async () => {
-      const existing = await payload.find({
-        collection: branchesSlug,
-        pagination: false,
-        where: { name: { equals: 'cow' } },
-      })
-
-      if (!existing.docs.length) {
-        await payload.create({ collection: branchesSlug, data: { name: 'cow' } })
+      for (const name of ['cow', 'q4']) {
+        await payload.create({ collection: branchesSlug, data: { name }, user })
       }
     })
 
@@ -57,6 +34,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
       const doc = await payload.create({
         collection: postsSlug,
         data: { order: 1, title: 'original on main' },
+        user,
       })
       mainDocID = doc.id
       cleanup.push(doc.id)
@@ -66,27 +44,29 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
       const shadows = await payload.find({
         branch: false,
         collection: postsSlug,
+        overrideAccess: true,
         pagination: false,
         where: { _branch: { not_equals: 'main' } },
       })
 
       for (const shadow of shadows.docs) {
-        await payload.delete({ id: shadow.id, branch: false, collection: postsSlug })
+        await payload.delete({ id: shadow.id, branch: false, collection: postsSlug, user })
       }
 
       for (const id of cleanup) {
-        await payload.delete({ id, branch: false, collection: postsSlug })
+        await payload.delete({ id, branch: false, collection: postsSlug, user })
       }
       cleanup.length = 0
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'cow' } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug })
+        await payload.delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
       }
     })
 
@@ -96,15 +76,16 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
 
-      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
       expect(onMain.title).toBe('original on main')
     })
 
     test('should refresh branch state across several writes on one request', async () => {
-      const req = await createPayloadRequest({ branch: 'cow', payload })
+      const req = await createPayloadRequest({ branch: 'cow', payload, user })
       const beforeWrites = await payload.findByID({ id: mainDocID, collection: postsSlug, req })
 
       const created = await payload.create({
@@ -142,6 +123,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
 
       // `_branchDocID` is `hidden`, so it is stripped from API responses.
@@ -149,6 +131,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
       const shadows = await payload.find({
         branch: false,
         collection: postsSlug,
+        overrideAccess: true,
         pagination: false,
         showHiddenFields: true,
         where: { _branch: { equals: 'cow' } },
@@ -166,17 +149,20 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'first branch edit' },
+        user,
       })
       await payload.update({
         id: mainDocID,
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'second branch edit' },
+        user,
       })
 
       const shadows = await payload.find({
         branch: false,
         collection: postsSlug,
+        overrideAccess: true,
         pagination: false,
         where: { _branch: { equals: 'cow' } },
       })
@@ -191,12 +177,14 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
 
       const onBranch = await payload.findByID({
         id: mainDocID,
         branch: 'cow',
         collection: postsSlug,
+        user,
       })
 
       expect(onBranch.title).toBe('edited on branch')
@@ -214,6 +202,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
 
       const result = await payload.find({
@@ -221,6 +210,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         collection: postsSlug,
         pagination: false,
         select: { title: true },
+        user,
         where: { title: { equals: 'edited on branch' } },
       })
 
@@ -234,6 +224,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
 
       const onBranch = await payload.findByID({
@@ -241,6 +232,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         select: { title: true },
+        user,
       })
 
       expect(String(onBranch.id)).toBe(String(mainDocID))
@@ -252,6 +244,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
 
       const result = await payload.find({
@@ -259,6 +252,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         collection: postsSlug,
         pagination: false,
         select: { order: false },
+        user,
         where: { title: { equals: 'edited on branch' } },
       })
 
@@ -272,6 +266,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
 
       expect(String(updated.id)).toBe(String(mainDocID))
@@ -283,9 +278,10 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'forked on branch' },
+        user,
       })
 
-      const req = await createPayloadRequest({ branch: 'cow', payload })
+      const req = await createPayloadRequest({ branch: 'cow', payload, user })
       const updated = await payload.db.updateOne({
         branch: 'cow',
         collection: postsSlug,
@@ -303,6 +299,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
       const second = await payload.create({
         collection: postsSlug,
         data: { order: 2, title: 'b second on main' },
+        user,
       })
       cleanup.push(second.id)
 
@@ -313,6 +310,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { order: 99 },
+        user,
       })
 
       const onBranch = await payload.find({
@@ -320,11 +318,13 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         collection: postsSlug,
         pagination: false,
         sort: 'order',
+        user,
       })
       const onMain = await payload.find({
         collection: postsSlug,
         pagination: false,
         sort: 'order',
+        user,
       })
 
       const branchIDs = onBranch.docs.map((doc) => String(doc.id))
@@ -340,12 +340,14 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
       const category = await payload.create({
         collection: categoriesSlug,
         data: { name: 'main category' },
+        user,
       })
 
       await payload.update({
         id: mainDocID,
         collection: postsSlug,
         data: { category: category.id },
+        user,
       })
 
       await payload.update({
@@ -353,6 +355,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: categoriesSlug,
         data: { name: 'branch category' },
+        user,
       })
 
       const onBranch = await payload.findByID({
@@ -360,11 +363,13 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         depth: 1,
+        user,
       })
       const onMain = await payload.findByID({
         id: mainDocID,
         collection: postsSlug,
         depth: 1,
+        user,
       })
 
       expect((onBranch.category as { name: string }).name).toBe('branch category')
@@ -373,15 +378,16 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
       const shadows = await payload.find({
         branch: false,
         collection: categoriesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { _branch: { not_equals: 'main' } },
       })
 
       for (const shadow of shadows.docs) {
-        await payload.delete({ id: shadow.id, branch: false, collection: categoriesSlug })
+        await payload.delete({ id: shadow.id, branch: false, collection: categoriesSlug, user })
       }
 
-      await payload.delete({ id: category.id, branch: false, collection: categoriesSlug })
+      await payload.delete({ id: category.id, branch: false, collection: categoriesSlug, user })
     })
 
     test('should not double-count a document edited on a branch', async () => {
@@ -390,14 +396,16 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
 
       const onBranch = await payload.find({
         branch: 'cow',
         collection: postsSlug,
         pagination: false,
+        user,
       })
-      const onMain = await payload.find({ collection: postsSlug, pagination: false })
+      const onMain = await payload.find({ collection: postsSlug, pagination: false, user })
 
       expect(onBranch.docs).toHaveLength(onMain.docs.length)
       expect(onBranch.docs.filter((doc) => String(doc.id) === String(mainDocID))).toHaveLength(1)
@@ -409,17 +417,20 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'Halloween Sale' },
+        user,
       })
 
       const onBranch = await payload.find({
         branch: 'cow',
         collection: postsSlug,
         pagination: false,
+        user,
         where: { title: { like: 'Halloween' } },
       })
       const onMain = await payload.find({
         collection: postsSlug,
         pagination: false,
+        user,
         where: { title: { like: 'Halloween' } },
       })
 
@@ -433,6 +444,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'does not match main' },
+        user,
       })
 
       const onBranch = await payload.find({
@@ -440,16 +452,19 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         collection: postsSlug,
         limit: 1,
         page: 1,
+        user,
         where: { title: { equals: 'original on main' } },
       })
       const count = await payload.count({
         branch: 'cow',
         collection: postsSlug,
+        user,
         where: { title: { equals: 'original on main' } },
       })
       const onMain = await payload.find({
         collection: postsSlug,
         pagination: false,
+        user,
         where: { title: { equals: 'original on main' } },
       })
 
@@ -464,30 +479,35 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
       const category = await payload.create({
         collection: categoriesSlug,
         data: { name: 'main relationship match' },
+        user,
       })
 
       await payload.update({
         id: mainDocID,
         collection: postsSlug,
         data: { category: category.id },
+        user,
       })
       await payload.update({
         id: category.id,
         branch: 'cow',
         collection: categoriesSlug,
         data: { name: 'branch relationship replacement' },
+        user,
       })
 
       const mainValueOnBranch = await payload.find({
         branch: 'cow',
         collection: postsSlug,
         pagination: false,
+        user,
         where: { 'category.name': { equals: 'main relationship match' } },
       })
       const branchValueOnBranch = await payload.find({
         branch: 'cow',
         collection: postsSlug,
         pagination: false,
+        user,
         where: { 'category.name': { equals: 'branch relationship replacement' } },
       })
 
@@ -497,6 +517,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
       const categoryRows = await payload.find({
         branch: false,
         collection: categoriesSlug,
+        overrideAccess: true,
         pagination: false,
         where: {
           or: [{ id: { equals: category.id } }, { _branchDocID: { equals: category.id } }],
@@ -508,6 +529,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
           id: categoryRow.id,
           branch: false,
           collection: categoriesSlug,
+          user,
         })
       }
     })
@@ -518,10 +540,12 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'cow' } },
       })
@@ -535,31 +559,32 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
     })
 
     test('should tombstone rather than delete when deleting a main document on a branch', async () => {
-      await payload.delete({ id: mainDocID, branch: 'cow', collection: postsSlug })
+      await payload.delete({ id: mainDocID, branch: 'cow', collection: postsSlug, user })
 
-      const stillOnMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+      const stillOnMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
       expect(stillOnMain.title).toBe('original on main')
     })
 
     test('should hide a document deleted on a branch from that branch only', async () => {
-      await payload.delete({ id: mainDocID, branch: 'cow', collection: postsSlug })
+      await payload.delete({ id: mainDocID, branch: 'cow', collection: postsSlug, user })
 
       const onBranch = await payload.find({
         branch: 'cow',
         collection: postsSlug,
         pagination: false,
+        user,
       })
-      const onMain = await payload.find({ collection: postsSlug, pagination: false })
+      const onMain = await payload.find({ collection: postsSlug, pagination: false, user })
 
       expect(onBranch.docs.map((doc) => String(doc.id))).not.toContain(String(mainDocID))
       expect(onMain.docs.map((doc) => String(doc.id))).toContain(String(mainDocID))
     })
 
     test('should store deletion state only in the delete change', async () => {
-      await payload.delete({ id: mainDocID, branch: 'cow', collection: postsSlug })
+      await payload.delete({ id: mainDocID, branch: 'cow', collection: postsSlug, user })
 
-      const rawReq = await createPayloadRequest({ branch: false, payload })
+      const rawReq = await createPayloadRequest({ branch: false, payload, user })
       const tombstone = await payload.db.findOne({
         branch: false,
         collection: postsSlug,
@@ -574,8 +599,9 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         disableErrors: true,
+        user,
       })
-      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
       expect(tombstone).not.toHaveProperty('_branchOp')
       expect(onBranch).toBeNull()
@@ -583,10 +609,11 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
     })
 
     test('should record the delete in the changeset registry', async () => {
-      await payload.delete({ id: mainDocID, branch: 'cow', collection: postsSlug })
+      await payload.delete({ id: mainDocID, branch: 'cow', collection: postsSlug, user })
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'cow' } },
       })
@@ -600,14 +627,16 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'created then deleted on branch' },
+        user,
       })
 
-      await payload.delete({ id: created.id, branch: 'cow', collection: postsSlug })
+      await payload.delete({ id: created.id, branch: 'cow', collection: postsSlug, user })
 
       const rows = await payload.find({
         branch: false,
         collection: postsSlug,
         pagination: false,
+        user,
         where: { id: { equals: created.id } },
       })
 
@@ -619,10 +648,11 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'created then deleted by change operation' },
+        user,
       })
-      const rawReq = await createPayloadRequest({ branch: false, payload })
+      const rawReq = await createPayloadRequest({ branch: false, payload, user })
 
-      await payload.delete({ id: created.id, branch: 'cow', collection: postsSlug })
+      await payload.delete({ id: created.id, branch: 'cow', collection: postsSlug, user })
 
       const rows = await payload.db.find({
         branch: false,
@@ -648,18 +678,20 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'edited before delete' },
+        user,
       })
 
-      const rawReq = await createPayloadRequest({ branch: false, payload })
-      await payload.delete({ id: mainDocID, branch: 'cow', collection: postsSlug })
+      const rawReq = await createPayloadRequest({ branch: false, payload, user })
+      await payload.delete({ id: mainDocID, branch: 'cow', collection: postsSlug, user })
 
       const onBranch = await payload.findByID({
         id: mainDocID,
         branch: 'cow',
         collection: postsSlug,
         disableErrors: true,
+        user,
       })
-      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
       const changes = await payload.db.find({
         collection: branchChangesSlug,
         pagination: false,
@@ -679,9 +711,10 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'orphaned branch edit' },
+        user,
       })
 
-      const rawReq = await createPayloadRequest({ branch: false, payload })
+      const rawReq = await createPayloadRequest({ branch: false, payload, user })
       const changes = await payload.db.find({
         collection: branchChangesSlug,
         pagination: false,
@@ -696,10 +729,10 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
       })
 
       await expect(
-        payload.delete({ id: mainDocID, branch: 'cow', collection: postsSlug }),
+        payload.delete({ id: mainDocID, branch: 'cow', collection: postsSlug, user }),
       ).rejects.toMatchObject({ status: 409 })
 
-      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
       const shadows = await payload.db.find({
         branch: false,
         collection: postsSlug,
@@ -721,9 +754,10 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: postsSlug,
         data: { title: 'orphaned branch edit' },
+        user,
       })
 
-      const rawReq = await createPayloadRequest({ branch: false, payload })
+      const rawReq = await createPayloadRequest({ branch: false, payload, user })
       const changes = await payload.db.find({
         collection: branchChangesSlug,
         pagination: false,
@@ -743,10 +777,11 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
           branch: 'cow',
           collection: postsSlug,
           data: { title: 'second branch edit' },
+          user,
         }),
       ).rejects.toMatchObject({ status: 409 })
 
-      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
       const shadows = await payload.db.find({
         branch: false,
         collection: postsSlug,
@@ -766,6 +801,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
       const onMain = await payload.create({
         collection: uniqueSlug,
         data: { slug: 'shared' },
+        user,
       })
 
       // The unique index is rewritten to `(slug, _branch)`, so each branch may hold
@@ -774,11 +810,13 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: uniqueSlug,
         data: { slug: 'shared' },
+        user,
       })
       const onQ4 = await payload.create({
         branch: 'q4',
         collection: uniqueSlug,
         data: { slug: 'shared' },
+        user,
       })
 
       expect(String(onCow.id)).not.toBe(String(onMain.id))
@@ -786,21 +824,22 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
 
       // Still enforced within a single branch.
       await expect(
-        payload.create({ branch: 'cow', collection: uniqueSlug, data: { slug: 'shared' } }),
+        payload.create({ branch: 'cow', collection: uniqueSlug, data: { slug: 'shared' }, user }),
       ).rejects.toThrow()
 
       for (const id of [onMain.id, onCow.id, onQ4.id]) {
-        await payload.delete({ id, branch: false, collection: uniqueSlug })
+        await payload.delete({ id, branch: false, collection: uniqueSlug, user })
       }
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { collectionSlug: { equals: uniqueSlug } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug })
+        await payload.delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
       }
     })
 
@@ -809,6 +848,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         collection: uniqueSlug,
         data: { localizedSlug: 'localized-shared' },
         locale: 'en',
+        user,
       })
 
       await payload.update({
@@ -816,6 +856,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         collection: uniqueSlug,
         data: { localizedSlug: 'main-spanish' },
         locale: 'es',
+        user,
       })
 
       const onCow = await payload.create({
@@ -823,6 +864,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         collection: uniqueSlug,
         data: { localizedSlug: 'localized-shared' },
         locale: 'en',
+        user,
       })
 
       await expect(
@@ -830,6 +872,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
           collection: uniqueSlug,
           data: { localizedSlug: 'localized-shared' },
           locale: 'en',
+          user,
         }),
       ).rejects.toThrow()
       await expect(
@@ -838,21 +881,23 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
           collection: uniqueSlug,
           data: { localizedSlug: 'localized-shared' },
           locale: 'en',
+          user,
         }),
       ).rejects.toThrow()
 
       for (const id of [onMain.id, onCow.id]) {
-        await payload.delete({ id, branch: false, collection: uniqueSlug })
+        await payload.delete({ id, branch: false, collection: uniqueSlug, user })
       }
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { collectionSlug: { equals: uniqueSlug } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug })
+        await payload.delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
       }
     })
 
@@ -860,17 +905,19 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
       const onMain = await payload.create({
         collection: uniqueSlug,
         data: { metadata: { code: 'nested-shared' } },
+        user,
       })
       const onBranch = await payload.create({
         branch: 'cow',
         collection: uniqueSlug,
         data: { metadata: { code: 'nested-shared' } },
+        user,
       })
 
       expect(String(onBranch.id)).not.toBe(String(onMain.id))
 
       for (const id of [onMain.id, onBranch.id]) {
-        await payload.delete({ id, branch: false, collection: uniqueSlug })
+        await payload.delete({ id, branch: false, collection: uniqueSlug, user })
       }
     })
 
@@ -879,6 +926,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: uniqueSlug,
         data: { metadata: { code: 'nested-duplicate' } },
+        user,
       })
 
       await expect(
@@ -886,27 +934,30 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
           branch: 'cow',
           collection: uniqueSlug,
           data: { metadata: { code: 'nested-duplicate' } },
+          user,
         }),
       ).rejects.toThrow()
 
-      await payload.delete({ id: first.id, branch: false, collection: uniqueSlug })
+      await payload.delete({ id: first.id, branch: false, collection: uniqueSlug, user })
     })
 
     test('should allow a custom compound value on main and a branch', async () => {
       const onMain = await payload.create({
         collection: uniqueSlug,
         data: { customSlug: 'shared', site: 'example' },
+        user,
       })
       const onBranch = await payload.create({
         branch: 'cow',
         collection: uniqueSlug,
         data: { customSlug: 'shared', site: 'example' },
+        user,
       })
 
       expect(String(onBranch.id)).not.toBe(String(onMain.id))
 
       for (const id of [onMain.id, onBranch.id]) {
-        await payload.delete({ id, branch: false, collection: uniqueSlug })
+        await payload.delete({ id, branch: false, collection: uniqueSlug, user })
       }
     })
 
@@ -915,6 +966,7 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
         branch: 'cow',
         collection: uniqueSlug,
         data: { customSlug: 'duplicate', site: 'example' },
+        user,
       })
 
       await expect(
@@ -922,10 +974,11 @@ test.suite('Branching: writes', { config: './config.ts', resetBetweenTests: fals
           branch: 'cow',
           collection: uniqueSlug,
           data: { customSlug: 'duplicate', site: 'example' },
+          user,
         }),
       ).rejects.toThrow()
 
-      await payload.delete({ id: first.id, branch: false, collection: uniqueSlug })
+      await payload.delete({ id: first.id, branch: false, collection: uniqueSlug, user })
     })
   })
 })

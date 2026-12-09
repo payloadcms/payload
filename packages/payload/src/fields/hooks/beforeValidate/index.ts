@@ -12,6 +12,7 @@ type Args<T extends JsonObject> = {
   doc?: T
   docForHooks?: T
   duplicate?: boolean
+  fallbackDoc?: JsonObject
   global: null | SanitizedGlobalConfig
   id?: number | string
   onFieldAccess?: (args: { accessResult: boolean; path: string }) => void
@@ -37,6 +38,7 @@ export const beforeValidate = async <T extends JsonObject>({
   data: incomingData,
   doc,
   docForHooks,
+  fallbackDoc,
   global,
   onFieldAccess,
   operation,
@@ -63,6 +65,7 @@ export const beforeValidate = async <T extends JsonObject>({
     req,
     siblingData: incomingData,
     siblingDoc: doc!,
+    siblingDocForFallback: fallbackDoc,
     skipAccessControl,
   })
 

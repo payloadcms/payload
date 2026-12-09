@@ -2,6 +2,7 @@ import { createPayloadRequest } from 'payload'
 import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { createBranchEditor } from './createBranchEditor.js'
 import {
   nativeDraftValidationSlug,
   nativeLifecycleEvents,
@@ -9,7 +10,6 @@ import {
   nativeValidationSlug,
 } from './native-validation.config.js'
 import { branchesSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 const branch = 'Native merge'
 const validData = {
@@ -32,16 +32,13 @@ test.suite(
       test(`should pass the merge's overrideAccess to ${delegated ? 'delegated' : 'native'} field validation`, async ({
         payload,
       }) => {
-        const trusted = createTrustedPayload(payload)
-        const user = await trusted.create({
-          collection: 'users',
-          data: { email: 'import@example.com', password: 'test' },
-        })
-        await trusted.create({ collection: branchesSlug, data: { name: branch } })
-        const doc = await trusted.create({
+        const user = await createBranchEditor({ payload })
+        await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+        const doc = await payload.create({
           branch,
           collection: nativeValidationSlug,
           data: { ...validData, custom: 'batch-import' },
+          overrideAccess: true,
         })
 
         if (delegated) {
@@ -54,7 +51,7 @@ test.suite(
         const preview = await payload.branches.merge({
           branch,
           dryRun: true,
-          user: { ...user, collection: 'users' },
+          user,
         })
         expect(preview.validationErrors).toContainEqual(
           expect.objectContaining({
@@ -64,13 +61,17 @@ test.suite(
         )
 
         const options = { branch, overrideAccess: true }
-        const trustedPreview = await payload.branches.merge({ ...options, dryRun: true })
-        expect(trustedPreview.validationErrors).toEqual([])
-        expect(trustedPreview.canMerge).toBe(true)
+        const importPreview = await payload.branches.merge({ ...options, dryRun: true })
+        expect(importPreview.validationErrors).toEqual([])
+        expect(importPreview.canMerge).toBe(true)
 
         const result = await payload.branches.merge(options)
         expect(result.merged.map(({ docID }) => docID)).toEqual([doc.id])
-        const merged = await trusted.findByID({ id: doc.id, collection: nativeValidationSlug })
+        const merged = await payload.findByID({
+          id: doc.id,
+          collection: nativeValidationSlug,
+          user,
+        })
         expect(merged.custom).toBe('batch-import')
       })
 
@@ -79,14 +80,10 @@ test.suite(
         : 'after the source cache fills'
 
       test(`should use the original document that passed update access ${scenario}`, async ({
-        payload: instance,
+        payload,
       }) => {
-        const payload = createTrustedPayload(instance)
-        const user = await payload.create({
-          collection: 'users',
-          data: { email: 'merge-access@example.com', password: 'test' },
-        })
-        await payload.create({ collection: branchesSlug, data: { name: branch } })
+        const user = await createBranchEditor({ payload })
+        await payload.create({ collection: branchesSlug, data: { name: branch }, user })
 
         // Each document has two locales. Seventeen documents exceed the 32-source cache.
         const documentCount = delegated ? 1 : 17
@@ -95,6 +92,7 @@ test.suite(
             collection: nativeDraftValidationSlug,
             data: { ...validData, _status: 'published', custom: 'eligible' },
             locale: 'en',
+            user,
           })
           await payload.update({
             id: doc.id,
@@ -103,6 +101,7 @@ test.suite(
             data: { _status: 'draft', title: 'Branch draft' },
             draft: true,
             locale: 'en',
+            user,
           })
           await payload.update({
             id: doc.id,
@@ -110,13 +109,14 @@ test.suite(
             data: { _status: 'draft', custom: 'ineligible' },
             draft: true,
             locale: 'en',
+            user,
           })
         }
 
-        const config = instance.collections[nativeDraftValidationSlug]!.config
+        const config = payload.collections[nativeDraftValidationSlug]!.config
         const originalUpdateAccess = config.access.update
         const originalBeforeChange = config.hooks.beforeChange
-        const originalValidate = instance.config.branching.validate
+        const originalValidate = payload.config.branching.validate
         const originalValues: unknown[] = []
         config.access.update = () => ({ custom: { equals: 'eligible' } })
         config.hooks.beforeChange = [
@@ -128,7 +128,7 @@ test.suite(
           },
         ]
         if (delegated) {
-          instance.config.branching.validate = (args) =>
+          payload.config.branching.validate = (args) =>
             originalValidate({
               ...args,
               candidates: args.candidates.map((candidate) => ({ ...candidate })),
@@ -136,10 +136,10 @@ test.suite(
         }
 
         try {
-          const result = await instance.branches.merge({
+          const result = await payload.branches.merge({
             branch,
             dryRun: true,
-            user: { ...user, collection: 'users' },
+            user,
           })
 
           expect(result.blocked).toEqual([])
@@ -148,25 +148,26 @@ test.suite(
         } finally {
           config.access.update = originalUpdateAccess
           config.hooks.beforeChange = originalBeforeChange
-          instance.config.branching.validate = originalValidate
+          payload.config.branching.validate = originalValidate
         }
       })
     }
 
     test('should let a replacement validator reject a translation of a branch-created collection document', async ({
-      payload: instance,
+      payload,
     }) => {
-      const payload = createTrustedPayload(instance)
+      const user = await createBranchEditor({ payload })
 
-      await payload.create({ collection: branchesSlug, data: { name: branch } })
+      await payload.create({ collection: branchesSlug, data: { name: branch }, user })
       const doc = await payload.create({
         branch,
         collection: nativeValidationSlug,
         data: validData,
         locale: 'en',
+        overrideAccess: true,
       })
-      const originalValidate = instance.config.branching.validate
-      instance.config.branching.validate = (args) => {
+      const originalValidate = payload.config.branching.validate
+      payload.config.branching.validate = (args) => {
         const errors = args.candidates
           .filter(
             ({ data, locale }) =>
@@ -184,7 +185,7 @@ test.suite(
       }
 
       try {
-        const untranslated = await payload.branches.merge({ branch, dryRun: true })
+        const untranslated = await payload.branches.merge({ branch, dryRun: true, user })
 
         expect(untranslated.canMerge).toBe(true)
         await payload.update({
@@ -193,29 +194,31 @@ test.suite(
           collection: nativeValidationSlug,
           data: { items: [{ label: 'Pending review' }] },
           locale: 'fr',
+          overrideAccess: true,
         })
-        const preview = await payload.branches.merge({ branch, dryRun: true })
+        const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
         expect(preview.validationErrors).toEqual([
           expect.objectContaining({ locale: 'fr', message: 'Translation needs review' }),
         ])
         expect(preview.canMerge).toBe(false)
       } finally {
-        instance.config.branching.validate = originalValidate
+        payload.config.branching.validate = originalValidate
       }
     })
 
     test('should pass the stored row as the original document when merging a newer draft of a branch-created document', async ({
-      payload: instance,
+      payload,
     }) => {
-      const payload = createTrustedPayload(instance)
+      const user = await createBranchEditor({ payload })
 
-      await payload.create({ collection: branchesSlug, data: { name: branch } })
+      await payload.create({ collection: branchesSlug, data: { name: branch }, user })
       const doc = await payload.create({
         branch,
         collection: nativeDraftValidationSlug,
         data: { ...validData, _status: 'published', title: 'Published title' },
         locale: 'en',
+        user,
       })
       await payload.update({
         id: doc.id,
@@ -224,9 +227,10 @@ test.suite(
         data: { _status: 'draft', title: 'Newer draft' },
         draft: true,
         locale: 'en',
+        user,
       })
 
-      const hooks = instance.collections[nativeDraftValidationSlug]!.config.hooks
+      const hooks = payload.collections[nativeDraftValidationSlug]!.config.hooks
       const beforeChange = hooks.beforeChange
       const observedTitles: { operation: string; originalTitle: unknown; title: unknown }[] = []
       hooks.beforeChange = [
@@ -239,7 +243,7 @@ test.suite(
       ]
 
       try {
-        const result = await payload.branches.merge({ branch })
+        const result = await payload.branches.merge({ branch, user })
 
         expect(result.merged).toHaveLength(1)
         expect(observedTitles).toEqual([
@@ -253,19 +257,21 @@ test.suite(
     })
 
     test('should preview and merge a link with an unused internal reference', async ({
-      payload: instance,
+      payload,
     }) => {
-      const payload = createTrustedPayload(instance)
+      const user = await createBranchEditor({ payload })
 
-      await payload.create({ collection: branchesSlug, data: { name: branch } })
+      await payload.create({ collection: branchesSlug, data: { name: branch }, user })
       const doc = await payload.create({
         branch,
         collection: nativeValidationSlug,
         data: validData,
+        overrideAccess: true,
       })
       const req = await createPayloadRequest({
-        payload: instance,
+        payload,
         context: { recordNativeLifecycle: true, decorateOriginalTitle: true },
+        user,
       })
       const preview = await payload.branches.merge({ branch, dryRun: true, req })
 
@@ -273,11 +279,13 @@ test.suite(
       expect(preview.canMerge).toBe(true)
       nativeLifecycleEvents.length = 0
 
-      const result = await payload.branches.merge({ branch, req })
+      // The collection allows operation-scoped preflight but denies ordinary writes.
+      const result = await payload.branches.merge({ branch, overrideAccess: true, req })
       const merged = await payload.findByID({
         id: doc.id,
         collection: nativeValidationSlug,
         locale: 'en',
+        user,
       })
 
       expect(result.merged).toHaveLength(1)
@@ -302,29 +310,32 @@ test.suite(
     })
 
     test('should preview and merge an existing target with untranslated localized rows', async ({
-      payload: instance,
+      payload,
     }) => {
-      const payload = createTrustedPayload(instance)
+      const user = await createBranchEditor({ payload })
       const doc = await payload.create({
-        collection: nativeValidationSlug,
-        data: validData,
+        collection: nativeDraftValidationSlug,
+        data: { ...validData, _status: 'published' },
         locale: 'en',
+        user,
       })
 
-      await payload.create({ collection: branchesSlug, data: { name: branch } })
+      await payload.create({ collection: branchesSlug, data: { name: branch }, user })
       await payload.update({
         id: doc.id,
         branch,
-        collection: nativeValidationSlug,
-        data: { title: 'Branch title' },
+        collection: nativeDraftValidationSlug,
+        data: { _status: 'published', title: 'Branch title' },
         locale: 'en',
+        user,
       })
-      const preview = await payload.branches.merge({ branch, dryRun: true })
-      const result = await payload.branches.merge({ branch })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
+      const result = await payload.branches.merge({ branch, user })
       const merged = await payload.findByID({
         id: doc.id,
-        collection: nativeValidationSlug,
+        collection: nativeDraftValidationSlug,
         locale: 'en',
+        user,
       })
 
       expect(preview.validationErrors).toEqual([])
@@ -333,25 +344,31 @@ test.suite(
     })
 
     test('should preview and merge a global with untranslated localized rows', async ({
-      payload: instance,
+      payload,
     }) => {
-      const payload = createTrustedPayload(instance)
+      const user = await createBranchEditor({ payload })
 
       await payload.updateGlobal({
         slug: nativeValidationGlobalSlug,
         data: validData,
         locale: 'en',
+        user,
       })
-      await payload.create({ collection: branchesSlug, data: { name: branch } })
+      await payload.create({ collection: branchesSlug, data: { name: branch }, user })
       await payload.updateGlobal({
         branch,
         slug: nativeValidationGlobalSlug,
         data: { title: 'Branch global' },
         locale: 'en',
+        user,
       })
-      const preview = await payload.branches.merge({ branch, dryRun: true })
-      const result = await payload.branches.merge({ branch })
-      const merged = await payload.findGlobal({ slug: nativeValidationGlobalSlug, locale: 'en' })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
+      const result = await payload.branches.merge({ branch, user })
+      const merged = await payload.findGlobal({
+        slug: nativeValidationGlobalSlug,
+        locale: 'en',
+        user,
+      })
 
       expect(preview.validationErrors).toEqual([])
       expect(result.merged).toHaveLength(1)
@@ -359,26 +376,23 @@ test.suite(
     })
 
     test('should authorize create-only preflight using the create request operation', async ({
-      payload: instance,
+      payload,
     }) => {
-      const payload = createTrustedPayload(instance)
-      const user = await payload.create({
-        collection: 'users',
-        data: { email: 'create-only@example.com', password: 'test' },
-      })
+      const user = await createBranchEditor({ payload })
 
-      await payload.create({ collection: branchesSlug, data: { name: branch } })
+      await payload.create({ collection: branchesSlug, data: { name: branch }, user })
       await payload.create({
         branch,
         collection: nativeValidationSlug,
         data: validData,
+        overrideAccess: true,
       })
       const req = await createPayloadRequest({
-        payload: instance,
-        user: { ...user, collection: 'users' },
+        payload,
+        user,
         context: { denyUpdate: true, recordNativeLifecycle: true },
       })
-      const result = await instance.branches.merge({ branch, dryRun: true, req })
+      const result = await payload.branches.merge({ branch, dryRun: true, req })
 
       expect(result.canMerge).toBe(true)
       expect(result.blocked).toEqual([])
@@ -390,34 +404,30 @@ test.suite(
       ).toEqual([['validate', 'validate']])
     })
 
-    test('should exclude denied changes from native validation hooks', async ({
-      payload: instance,
-    }) => {
-      const payload = createTrustedPayload(instance)
+    test('should exclude denied changes from native validation hooks', async ({ payload }) => {
+      const user = await createBranchEditor({ payload })
       const doc = await payload.create({
         collection: nativeValidationSlug,
         data: validData,
         locale: 'en',
+        overrideAccess: true,
       })
 
-      await payload.create({ collection: branchesSlug, data: { name: branch } })
+      await payload.create({ collection: branchesSlug, data: { name: branch }, user })
       await payload.update({
         id: doc.id,
         branch,
         collection: nativeValidationSlug,
         data: { title: 'Branch title' },
         locale: 'en',
-      })
-      const user = await payload.create({
-        collection: 'users',
-        data: { email: 'native-merge@example.com', password: 'test' },
+        overrideAccess: true,
       })
       const req = await createPayloadRequest({
-        payload: instance,
-        user: { ...user, collection: 'users' },
+        payload,
+        user,
         context: { denyUpdate: true, recordNativeLifecycle: true },
       })
-      const result = await instance.branches.merge({ branch, dryRun: true, req })
+      const result = await payload.branches.merge({ branch, dryRun: true, req })
 
       expect(result.canMerge).toBe(false)
       expect(result.blocked).toContainEqual(expect.objectContaining({ reason: 'access' }))

@@ -1,36 +1,25 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
-import { expect } from 'vitest'
-
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
 import { branchChangesSlug, branchesSlug, localizedSlug, nestedSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let editor: User
 
 test.suite(
   'Branching: localized-writes-merge',
   { config: './config.ts', resetBetweenTests: false },
   () => {
-    test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-      payload = createTrustedPayload(payloadInstance)
-      restClient = restClientInstance
+    test.beforeAll(async ({ payloadInstance }) => {
+      payload = payloadInstance
 
-      const login = await restClient
-        .POST('/users/login', {
-          body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-        })
-        .then((res) => res.json())
-
-      token = login.token
+      const login = await payload.login({ collection: 'users', data: devUser })
+      assert(login.user, 'Expected the seeded user to sign in.')
+      editor = login.user
     })
 
     /**
@@ -43,16 +32,14 @@ test.suite(
 
       test.beforeAll(async () => {
         const existing = await payload.find({
+          user: editor,
           collection: branchesSlug,
           pagination: false,
           where: { name: { equals: branch } },
         })
 
         if (!existing.docs.length) {
-          await payload.create({
-            collection: branchesSlug,
-            data: { name: branch },
-          })
+          await payload.create({ user: editor, collection: branchesSlug, data: { name: branch } })
         }
       })
 
@@ -61,32 +48,44 @@ test.suite(
         hookSpy.postDefaultValueCount = undefined
 
         for (const collection of [localizedSlug, nestedSlug] as const) {
-          const rows = await payload.find({ branch: false, collection, pagination: false })
+          const rows = await payload.find({
+            user: editor,
+            branch: false,
+            collection,
+            pagination: false,
+          })
 
           for (const row of rows.docs) {
-            await payload.delete({ id: row.id, branch: false, collection }).catch(() => {})
+            await payload
+              .delete({ user: editor, id: row.id, branch: false, collection })
+              .catch(() => {})
           }
         }
 
         const changes = await payload.find({
+          overrideAccess: true,
           collection: branchChangesSlug,
           pagination: false,
           where: { branch: { equals: branch } },
         })
 
         for (const change of changes.docs) {
-          await payload.delete({ id: change.id, collection: branchChangesSlug }).catch(() => {})
+          await payload
+            .delete({ overrideAccess: true, id: change.id, collection: branchChangesSlug })
+            .catch(() => {})
         }
       })
 
       test('should merge a localized edit into the right locale only', async () => {
         const doc = await payload.create({
+          user: editor,
           collection: localizedSlug,
           data: { _status: 'published', title: 'main english' },
           locale: 'en',
         })
 
         await payload.update({
+          user: editor,
           id: doc.id,
           collection: localizedSlug,
           data: { _status: 'published', title: 'main spanish' },
@@ -94,6 +93,7 @@ test.suite(
         })
 
         await payload.update({
+          user: editor,
           id: doc.id,
           branch,
           collection: localizedSlug,
@@ -101,14 +101,16 @@ test.suite(
           locale: 'es',
         })
 
-        await payload.branches.merge({ branch })
+        await payload.branches.merge({ user: editor, branch })
 
         const mainES = await payload.findByID({
+          user: editor,
           id: doc.id,
           collection: localizedSlug,
           locale: 'es',
         })
         const mainEN = await payload.findByID({
+          user: editor,
           id: doc.id,
           collection: localizedSlug,
           locale: 'en',
@@ -120,6 +122,7 @@ test.suite(
 
       test('should preserve one localized nested row across every merged locale', async () => {
         const doc = await payload.create({
+          user: editor,
           collection: localizedSlug,
           data: {
             _status: 'published',
@@ -130,6 +133,7 @@ test.suite(
         })
 
         await payload.update({
+          user: editor,
           id: doc.id,
           collection: localizedSlug,
           data: {
@@ -141,6 +145,7 @@ test.suite(
         })
 
         await payload.update({
+          user: editor,
           id: doc.id,
           branch,
           collection: localizedSlug,
@@ -154,14 +159,16 @@ test.suite(
 
         hookSpy.localizedChangeRows = []
 
-        await payload.branches.merge({ branch })
+        await payload.branches.merge({ user: editor, branch })
 
         const mainEN = await payload.findByID({
+          user: editor,
           id: doc.id,
           collection: localizedSlug,
           locale: 'en',
         })
         const mainES = await payload.findByID({
+          user: editor,
           id: doc.id,
           collection: localizedSlug,
           locale: 'es',
@@ -176,6 +183,7 @@ test.suite(
 
       test('should preserve nested row identity when a later branch draft reorders rows', async () => {
         const doc = await payload.create({
+          user: editor,
           collection: localizedSlug,
           data: {
             _status: 'published',
@@ -186,6 +194,7 @@ test.suite(
         })
 
         const publishedOnBranch = await payload.update({
+          user: editor,
           id: doc.id,
           branch,
           collection: localizedSlug,
@@ -198,6 +207,7 @@ test.suite(
         })
 
         await payload.update({
+          user: editor,
           id: doc.id,
           branch,
           collection: localizedSlug,
@@ -212,14 +222,16 @@ test.suite(
           locale: 'en',
         })
 
-        await payload.branches.merge({ branch })
+        await payload.branches.merge({ user: editor, branch })
 
         const publishedOnMain = await payload.findByID({
+          user: editor,
           id: doc.id,
           collection: localizedSlug,
           locale: 'en',
         })
         const draftOnMain = await payload.findByID({
+          user: editor,
           id: doc.id,
           collection: localizedSlug,
           draft: true,
@@ -240,6 +252,7 @@ test.suite(
 
       test('should preserve nested row identity when a later branch draft removes a row', async () => {
         const doc = await payload.create({
+          user: editor,
           collection: localizedSlug,
           data: {
             _status: 'published',
@@ -250,6 +263,7 @@ test.suite(
         })
 
         const publishedOnBranch = await payload.update({
+          user: editor,
           id: doc.id,
           branch,
           collection: localizedSlug,
@@ -266,6 +280,7 @@ test.suite(
         })
 
         await payload.update({
+          user: editor,
           id: doc.id,
           branch,
           collection: localizedSlug,
@@ -280,14 +295,16 @@ test.suite(
           locale: 'en',
         })
 
-        await payload.branches.merge({ branch })
+        await payload.branches.merge({ user: editor, branch })
 
         const publishedOnMain = await payload.findByID({
+          user: editor,
           id: doc.id,
           collection: localizedSlug,
           locale: 'en',
         })
         const draftOnMain = await payload.findByID({
+          user: editor,
           id: doc.id,
           collection: localizedSlug,
           draft: true,
@@ -308,6 +325,7 @@ test.suite(
 
       test('should merge array and block rows into main', async () => {
         const doc = await payload.create({
+          user: editor,
           collection: nestedSlug,
           data: {
             items: [{ label: 'main one' }, { label: 'main two' }],
@@ -317,6 +335,7 @@ test.suite(
         })
 
         await payload.update({
+          user: editor,
           id: doc.id,
           branch,
           collection: nestedSlug,
@@ -327,9 +346,9 @@ test.suite(
           },
         })
 
-        await payload.branches.merge({ branch })
+        await payload.branches.merge({ user: editor, branch })
 
-        const onMain = await payload.findByID({ id: doc.id, collection: nestedSlug })
+        const onMain = await payload.findByID({ user: editor, id: doc.id, collection: nestedSlug })
 
         expect(onMain.title).toBe('nested on branch')
         expect(onMain.items).toHaveLength(1)

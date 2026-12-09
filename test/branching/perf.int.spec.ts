@@ -1,18 +1,22 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import fs from 'fs'
-import { expect } from 'vitest'
+import { createPayloadRequest } from 'payload'
+import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { devUser } from '../credentials.js'
 import { branchesSlug, excludedSlug, headerGlobalSlug, pagesSlug, postsSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
+let editor: User
 
 /**
  * How many database queries branching costs, per operation.
  *
- * A budget rather than a benchmark: the numbers are asserted, so adding a query to a hot
+ * The budgets include branch access checks and recording the signed-in author of changes.
+ * Reads use depth zero to measure the document query without populating the author.
+ * The numbers are asserted, so adding a query to a hot
  * path fails here with the count that changed. Wall-clock timings would be noise on CI;
  * query counts are exact, and they are the thing that scales.
  *
@@ -106,15 +110,30 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
   const branch = 'perfwork'
 
   test.beforeAll(async ({ payloadInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
+    payload = payloadInstance
+    const login = await payload.login({ collection: 'users', data: devUser })
+    assert(login.user, 'Expected the seeded user to sign in.')
+    editor = login.user
     install()
 
-    await payload.create({ collection: branchesSlug, data: { name: branch } })
+    await payload.create({
+      depth: 0,
+      user: editor,
+      collection: branchesSlug,
+      data: { name: branch },
+    })
   })
 
-  test('should keep branch reads to one database query, like main', async () => {
-    const post = await payload.create({ collection: postsSlug, data: { title: 'main' } })
-    const page = await payload.create({
+  test('should add one branch access lookup to each read', async () => {
+    const post = await payload.create({
+      depth: 0,
+      user: editor,
+      collection: postsSlug,
+      data: { title: 'main' },
+    })
+    await payload.create({
+      depth: 0,
+      user: editor,
       collection: pagesSlug,
       data: { _status: 'published', title: 'main' },
     })
@@ -122,48 +141,87 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
     const reads = [
       {
         label: 'find',
-        onBranch: () => payload.find({ branch, collection: postsSlug, pagination: false }),
-        onMain: () => payload.find({ collection: postsSlug, pagination: false }),
-        overhead: 0,
+        onBranch: () =>
+          payload.find({
+            depth: 0,
+            user: editor,
+            branch,
+            collection: postsSlug,
+            pagination: false,
+          }),
+        onMain: () =>
+          payload.find({ depth: 0, user: editor, collection: postsSlug, pagination: false }),
       },
       {
         label: 'findByID',
-        onBranch: () => payload.findByID({ id: post.id, branch, collection: postsSlug }),
-        onMain: () => payload.findByID({ id: post.id, collection: postsSlug }),
-        overhead: 0,
+        onBranch: () =>
+          payload.findByID({ depth: 0, user: editor, id: post.id, branch, collection: postsSlug }),
+        onMain: () =>
+          payload.findByID({ depth: 0, user: editor, id: post.id, collection: postsSlug }),
       },
       {
         label: 'count',
-        onBranch: () => payload.count({ branch, collection: postsSlug }),
-        onMain: () => payload.count({ collection: postsSlug }),
-        overhead: 0,
+        onBranch: () => payload.count({ user: editor, branch, collection: postsSlug }),
+        onMain: () => payload.count({ user: editor, collection: postsSlug }),
       },
       {
         label: 'findDistinct',
-        onBranch: () => payload.findDistinct({ branch, collection: postsSlug, field: 'title' }),
-        onMain: () => payload.findDistinct({ collection: postsSlug, field: 'title' }),
-        overhead: 0,
+        onBranch: () =>
+          payload.findDistinct({
+            depth: 0,
+            user: editor,
+            branch,
+            collection: postsSlug,
+            field: 'title',
+          }),
+        onMain: () =>
+          payload.findDistinct({ depth: 0, user: editor, collection: postsSlug, field: 'title' }),
       },
       {
         label: 'find (drafts)',
         onBranch: () =>
-          payload.find({ branch, collection: pagesSlug, draft: true, pagination: false }),
-        onMain: () => payload.find({ collection: pagesSlug, draft: true, pagination: false }),
-        overhead: 0,
+          payload.find({
+            depth: 0,
+            user: editor,
+            branch,
+            collection: pagesSlug,
+            draft: true,
+            pagination: false,
+          }),
+        onMain: () =>
+          payload.find({
+            depth: 0,
+            user: editor,
+            collection: pagesSlug,
+            draft: true,
+            pagination: false,
+          }),
       },
       {
         // Official adapters resolve the branch fork boundary in the database query.
         label: 'findVersions',
-        onBranch: () => payload.findVersions({ branch, collection: pagesSlug, pagination: false }),
-        onMain: () => payload.findVersions({ collection: pagesSlug, pagination: false }),
-        overhead: 0,
+        onBranch: () =>
+          payload.findVersions({
+            depth: 0,
+            user: editor,
+            branch,
+            collection: pagesSlug,
+            pagination: false,
+          }),
+        onMain: () =>
+          payload.findVersions({
+            depth: 0,
+            user: editor,
+            collection: pagesSlug,
+            pagination: false,
+          }),
       },
       {
         // A global fetches both candidate rows in one query and picks.
         label: 'findGlobal',
-        onBranch: () => payload.findGlobal({ slug: headerGlobalSlug, branch }),
-        onMain: () => payload.findGlobal({ slug: headerGlobalSlug }),
-        overhead: 0,
+        onBranch: () =>
+          payload.findGlobal({ depth: 0, user: editor, slug: headerGlobalSlug, branch }),
+        onMain: () => payload.findGlobal({ depth: 0, user: editor, slug: headerGlobalSlug }),
       },
     ]
 
@@ -173,13 +231,7 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
 
       record({ branch: onBranch, label: read.label, main })
 
-      // `toMatchObject` rather than an assertion message: the extra keys are ignored when
-      // it passes and printed when it fails, which is when the query list is wanted.
-      expect({
-        label: read.label,
-        overhead: onBranch.total - main.total,
-        queries: onBranch.calls,
-      }).toMatchObject({ label: read.label, overhead: read.overhead })
+      expect(onBranch.calls).toEqual([`find:${branchesSlug}`, ...main.calls])
     }
   })
 
@@ -194,6 +246,8 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
 
     for (let index = 0; index < 10; index++) {
       const doc = await payload.create({
+        depth: 0,
+        user: editor,
         collection: pagesSlug,
         data: { _status: 'published', title: `n+1 main ${index}` },
       })
@@ -205,6 +259,8 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
     // the branch created, and one is tombstoned — every case the predicate has to resolve.
     for (const id of mainDocs.slice(0, 3)) {
       await payload.update({
+        depth: 0,
+        user: editor,
         id,
         branch,
         collection: pagesSlug,
@@ -214,6 +270,8 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
 
     for (let index = 0; index < 2; index++) {
       const doc = await payload.create({
+        depth: 0,
+        user: editor,
         branch,
         collection: pagesSlug,
         data: { _status: 'published', title: `branch only ${index}` },
@@ -222,19 +280,45 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
       branchDocs.push(doc.id)
     }
 
-    await payload.delete({ id: mainDocs[9]!, branch, collection: pagesSlug })
+    await payload.delete({
+      depth: 0,
+      user: editor,
+      id: mainDocs[9]!,
+      branch,
+      collection: pagesSlug,
+    })
 
     const many = await measure(() =>
-      payload.find({ branch, collection: pagesSlug, pagination: false }),
+      payload.find({ depth: 0, user: editor, branch, collection: pagesSlug, pagination: false }),
     )
     const one = await measure(() =>
-      payload.find({ branch, collection: pagesSlug, limit: 1, pagination: false }),
+      payload.find({
+        depth: 0,
+        user: editor,
+        branch,
+        collection: pagesSlug,
+        limit: 1,
+        pagination: false,
+      }),
     )
     const manyDrafts = await measure(() =>
-      payload.find({ branch, collection: pagesSlug, draft: true, pagination: false }),
+      payload.find({
+        depth: 0,
+        user: editor,
+        branch,
+        collection: pagesSlug,
+        draft: true,
+        pagination: false,
+      }),
     )
 
-    const page = await payload.find({ branch, collection: pagesSlug, pagination: false })
+    const page = await payload.find({
+      depth: 0,
+      user: editor,
+      branch,
+      collection: pagesSlug,
+      pagination: false,
+    })
 
     record({ branch: many, label: 'find — 11 documents on a branch (mixed)' })
     record({ branch: manyDrafts, label: 'find (drafts) — 11 documents on a branch' })
@@ -247,42 +331,43 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
     // forks are the branch's copies of documents already counted, not extra rows.
     expect(visible).toHaveLength(11)
 
-    expect({
-      many: many.total,
-      manyQueries: many.calls,
-      one: one.total,
-    }).toMatchObject({ many: 1, one: 1 })
-
-    expect({ drafts: manyDrafts.total, draftsQueries: manyDrafts.calls }).toMatchObject({
-      drafts: 1,
-    })
+    expect(one.calls).toEqual([`find:${branchesSlug}`, `find:${pagesSlug}`])
+    expect(many.calls).toEqual(one.calls)
+    expect(manyDrafts.calls).toEqual([`find:${branchesSlug}`, `queryDrafts:${pagesSlug}`])
 
     for (const id of [...mainDocs, ...branchDocs]) {
-      await payload.delete({ id, branch: false, collection: pagesSlug }).catch(() => {})
+      await payload
+        .delete({ user: editor, id, branch: false, collection: pagesSlug })
+        .catch(() => {})
     }
   })
 
   test('should not load a manifest for database-native reads', async () => {
-    const req = { branch } as never
+    const req = await createPayloadRequest({ branch, payload, user: editor })
 
     const shared = await measure(async () => {
-      await payload.find({ branch, collection: postsSlug, pagination: false, req })
-      await payload.find({ branch, collection: pagesSlug, pagination: false, req })
-      await payload.find({ branch, collection: postsSlug, pagination: false, req })
+      await payload.find({ depth: 0, branch, collection: postsSlug, pagination: false, req })
+      await payload.find({ depth: 0, branch, collection: pagesSlug, pagination: false, req })
+      await payload.find({ depth: 0, branch, collection: postsSlug, pagination: false, req })
     })
 
     record({ branch: shared, label: 'three reads sharing one request' })
 
-    expect(shared.branching).toBe(0)
-    expect(shared.total).toBe(3)
+    expect(shared.calls[0]).toBe(`find:${branchesSlug}`)
+    expect(shared.calls.filter((call) => call !== `find:${branchesSlug}`)).toEqual([
+      `find:${postsSlug}`,
+      `find:${pagesSlug}`,
+      `find:${postsSlug}`,
+    ])
+    expect(shared.total).toBeLessThanOrEqual(6)
   })
 
   test('should cost nothing on a branchable collection read from main', async () => {
     const excluded = await measure(() =>
-      payload.find({ collection: excludedSlug, pagination: false }),
+      payload.find({ depth: 0, user: editor, collection: excludedSlug, pagination: false }),
     )
     const branchable = await measure(() =>
-      payload.find({ collection: postsSlug, pagination: false }),
+      payload.find({ depth: 0, user: editor, collection: postsSlug, pagination: false }),
     )
 
     rows.push(
@@ -293,17 +378,47 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
   })
 
   test('should fork once per document and charge later writes less', async () => {
-    const doc = await payload.create({ collection: postsSlug, data: { title: 'to fork' } })
-    const onMainDoc = await payload.create({ collection: postsSlug, data: { title: 'main only' } })
+    const doc = await payload.create({
+      depth: 0,
+      user: editor,
+      collection: postsSlug,
+      data: { title: 'to fork' },
+    })
+    const onMainDoc = await payload.create({
+      depth: 0,
+      user: editor,
+      collection: postsSlug,
+      data: { title: 'main only' },
+    })
 
     const mainWrite = await measure(() =>
-      payload.update({ id: onMainDoc.id, collection: postsSlug, data: { title: 'main 2' } }),
+      payload.update({
+        depth: 0,
+        user: editor,
+        id: onMainDoc.id,
+        collection: postsSlug,
+        data: { title: 'main 2' },
+      }),
     )
     const firstWrite = await measure(() =>
-      payload.update({ id: doc.id, branch, collection: postsSlug, data: { title: 'fork 1' } }),
+      payload.update({
+        depth: 0,
+        user: editor,
+        id: doc.id,
+        branch,
+        collection: postsSlug,
+        data: { title: 'fork 1' },
+      }),
     )
     const laterWrite = await measure(() =>
-      payload.update({ id: doc.id, branch, collection: postsSlug, data: { title: 'fork 2' } }),
+      payload.update({
+        depth: 0,
+        user: editor,
+        id: doc.id,
+        branch,
+        collection: postsSlug,
+        data: { title: 'fork 2' },
+      }),
     )
 
     record({ branch: firstWrite, label: 'update — first write on branch (forks)', main: mainWrite })
@@ -317,40 +432,85 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
       // The write first reads an access-filtered document. A first write then creates the
       // shadow, records its change and verifies that pair. Later writes reuse the resolved
       // branch row identity. These reads keep denied or inconsistent writes from changing state.
-    }).toMatchObject({ first: 7, later: 3 })
+    }).toMatchObject({ first: 9, later: 4 })
   })
 
   test('should charge a known amount for create, delete and global writes', async () => {
     const mainCreate = await measure(() =>
-      payload.create({ collection: postsSlug, data: { title: 'm' } }),
+      payload.create({ depth: 0, user: editor, collection: postsSlug, data: { title: 'm' } }),
     )
     const branchCreate = await measure(() =>
-      payload.create({ branch, collection: postsSlug, data: { title: 'b' } }),
+      payload.create({
+        depth: 0,
+        user: editor,
+        branch,
+        collection: postsSlug,
+        data: { title: 'b' },
+      }),
     )
 
     record({ branch: branchCreate, label: 'create', main: mainCreate })
 
-    const toDeleteMain = await payload.create({ collection: postsSlug, data: { title: 'd1' } })
-    const toDeleteBranch = await payload.create({ collection: postsSlug, data: { title: 'd2' } })
+    const toDeleteMain = await payload.create({
+      depth: 0,
+      user: editor,
+      collection: postsSlug,
+      data: { title: 'd1' },
+    })
+    const toDeleteBranch = await payload.create({
+      depth: 0,
+      user: editor,
+      collection: postsSlug,
+      data: { title: 'd2' },
+    })
 
     const mainDelete = await measure(() =>
-      payload.delete({ id: toDeleteMain.id, collection: postsSlug }),
+      payload.delete({ depth: 0, user: editor, id: toDeleteMain.id, collection: postsSlug }),
     )
     const branchDelete = await measure(() =>
-      payload.delete({ id: toDeleteBranch.id, branch, collection: postsSlug }),
+      payload.delete({
+        depth: 0,
+        user: editor,
+        id: toDeleteBranch.id,
+        branch,
+        collection: postsSlug,
+      }),
     )
 
     record({ branch: branchDelete, label: 'delete (tombstone on branch)', main: mainDelete })
 
     // Warm the branch's copy of the global so the steady-state cost is what is measured.
-    await payload.updateGlobal({ slug: headerGlobalSlug, branch, data: { navLabel: 'warm' } })
-    await payload.updateGlobal({ slug: headerGlobalSlug, branch, data: { navLabel: 'warmer' } })
+    await payload.updateGlobal({
+      depth: 0,
+      user: editor,
+      slug: headerGlobalSlug,
+      branch,
+      data: { navLabel: 'warm' },
+    })
+    await payload.updateGlobal({
+      depth: 0,
+      user: editor,
+      slug: headerGlobalSlug,
+      branch,
+      data: { navLabel: 'warmer' },
+    })
 
     const mainGlobal = await measure(() =>
-      payload.updateGlobal({ slug: headerGlobalSlug, data: { navLabel: 'm' } }),
+      payload.updateGlobal({
+        depth: 0,
+        user: editor,
+        slug: headerGlobalSlug,
+        data: { navLabel: 'm' },
+      }),
     )
     const branchGlobal = await measure(() =>
-      payload.updateGlobal({ slug: headerGlobalSlug, branch, data: { navLabel: 'b' } }),
+      payload.updateGlobal({
+        depth: 0,
+        user: editor,
+        slug: headerGlobalSlug,
+        branch,
+        data: { navLabel: 'b' },
+      }),
     )
 
     record({ branch: branchGlobal, label: 'updateGlobal — steady state', main: mainGlobal })
@@ -366,7 +526,7 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
       // hooks, because hooks can add references before the delete reaches the adapter. The
       // tombstone shares the delete operation's transaction instead of opening its own.
       // A branch global update also checks that the caller can read the target branch.
-    }).toMatchObject({ create: 2, delete: 7, global: 2 })
+    }).toMatchObject({ create: 4, delete: 9, global: 3 })
 
     // A human-readable table of the numbers above; the assertions are what actually guards them.
     fs.writeFileSync(

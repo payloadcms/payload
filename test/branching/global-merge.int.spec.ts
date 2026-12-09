@@ -1,9 +1,7 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
-import { expect, vi } from 'vitest'
-
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import { assert, expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
@@ -15,26 +13,18 @@ import {
   headerGlobalSlug,
   homepageGlobalSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
+    const login = await payload.login({ collection: 'users', data: devUser })
+    assert(login.user?.id, 'Expected the seeded user to sign in.')
 
-    token = login.token
+    user = { ...login.user, collection: 'users' }
   })
 
   /**
@@ -50,6 +40,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
       const branchDoc = await payload.create({
         collection: branchesSlug,
         data: { name: branch },
+        user,
       })
 
       branchID = branchDoc.id
@@ -57,12 +48,14 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
       await payload.updateGlobal({
         slug: headerGlobalSlug,
         data: { navLabel: 'main label' },
+        user,
       })
 
       await payload.updateGlobal({
         slug: headerGlobalSlug,
         branch,
         data: { navLabel: 'branch label' },
+        user,
       })
     })
 
@@ -73,31 +66,34 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
       for (const collection of [branchChangesSlug, branchMergesSlug]) {
         const rows = await payload.find({
           collection,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: branch } },
         })
 
         for (const row of rows.docs) {
-          await payload.delete({ id: row.id, collection }).catch(() => {})
+          await payload.delete({ id: row.id, collection, overrideAccess: true }).catch(() => {})
         }
       }
 
-      await payload.delete({ id: branchID, collection: branchesSlug }).catch(() => {})
+      await payload.delete({ id: branchID, collection: branchesSlug, user }).catch(() => {})
 
       const ledgerReaders = await payload.find({
         collection: 'users',
         pagination: false,
+        user,
         where: { email: { equals: 'ledger-reader@example.com' } },
       })
 
       for (const ledgerReader of ledgerReaders.docs) {
-        await payload.delete({ id: ledgerReader.id, collection: 'users' })
+        await payload.delete({ id: ledgerReader.id, collection: 'users', user })
       }
     })
 
     test('should record the global edit as a pending change', async () => {
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: branch } },
       })
@@ -108,45 +104,47 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
     })
 
     test('should apply a global edit to main on merge', async () => {
-      const result = await payload.branches.merge({ branch })
+      const result = await payload.branches.merge({ branch, user })
 
       expect(result.merged).toHaveLength(1)
       expect(result.merged[0]!.globalSlug).toBe(headerGlobalSlug)
 
-      const onMain = await payload.findGlobal({ slug: headerGlobalSlug })
+      const onMain = await payload.findGlobal({ slug: headerGlobalSlug, user })
 
       expect(onMain.navLabel).toBe('branch label')
     })
 
     test('should read through to main again after merging a global', async () => {
-      await payload.branches.merge({ branch })
+      await payload.branches.merge({ branch, user })
 
       // The branch's copy is gone, so a later edit on main is visible on the branch —
       // which is the whole reason the copy has to be deleted rather than reset.
       await payload.updateGlobal({
         slug: headerGlobalSlug,
         data: { navLabel: 'edited on main afterwards' },
+        user,
       })
 
-      const onBranch = await payload.findGlobal({ slug: headerGlobalSlug, branch })
+      const onBranch = await payload.findGlobal({ slug: headerGlobalSlug, branch, user })
 
       expect(onBranch.navLabel).toBe('edited on main afterwards')
     })
 
     test('should close the branch when the only change was a global', async () => {
-      await payload.branches.merge({ branch, closeBranch: true })
+      await payload.branches.merge({ branch, closeBranch: true, user })
 
-      const branchDoc = await payload.findByID({ id: branchID, collection: branchesSlug })
+      const branchDoc = await payload.findByID({ id: branchID, collection: branchesSlug, user })
 
       expect(branchDoc.status).toBe('closed')
     })
 
     test('should record the merged global in the ledger', async () => {
-      await payload.branches.merge({ branch })
+      await payload.branches.merge({ branch, user })
 
       const merges = await payload.find({
         collection: branchMergesSlug,
         pagination: false,
+        user,
         where: { branch: { equals: branch } },
       })
 
@@ -162,21 +160,24 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
       const mergingUser = await payload.create({
         collection: 'users',
         data: { email: 'ledger-reader@example.com', password: 'test' },
+        user,
       })
+
+      const ledgerReader = { ...mergingUser, collection: 'users' } as const
 
       hookSpy.postBeforeRead = () => {
         throw new Error('snapshot global read hook must not run')
       }
       const result = await payload.branches.merge({
         branch,
-        overrideAccess: true,
-        user: { ...mergingUser, collection: 'users' } as never,
+        user: ledgerReader,
       })
 
       const event = (
         await payload.find({
           collection: branchMergesSlug,
           pagination: false,
+          user: ledgerReader,
           where: { branch: { equals: branch } },
         })
       ).docs[0]! as unknown as {
@@ -189,18 +190,19 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
     })
 
     test('should return the global to main state on discard', async () => {
-      const result = await payload.branches.discard({ branch })
+      const result = await payload.branches.discard({ branch, user })
 
       expect(result.discarded).toHaveLength(1)
 
-      const onBranch = await payload.findGlobal({ slug: headerGlobalSlug, branch })
-      const onMain = await payload.findGlobal({ slug: headerGlobalSlug })
+      const onBranch = await payload.findGlobal({ slug: headerGlobalSlug, branch, user })
+      const onMain = await payload.findGlobal({ slug: headerGlobalSlug, user })
 
       expect(onBranch.navLabel).toBe('main label')
       expect(onMain.navLabel).toBe('main label')
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: branch } },
       })
@@ -213,7 +215,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
     const branch = 'versioned-global-work'
 
     const cleanBranchState = async () => {
-      const req = await createPayloadRequest({ branch: false, payload })
+      const req = await createPayloadRequest({ branch: false, payload, user })
 
       await payload.db.deleteVersions({
         globalSlug: homepageGlobalSlug,
@@ -237,8 +239,8 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
 
       const branches = await payload.find({
         collection: branchesSlug,
-        overrideAccess: true,
         pagination: false,
+        user,
         where: { name: { equals: branch } },
       })
 
@@ -246,7 +248,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         await payload.delete({
           id: branchDoc.id,
           collection: branchesSlug,
-          overrideAccess: true,
+          user,
         })
       }
     }
@@ -256,10 +258,12 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
       await payload.create({
         collection: branchesSlug,
         data: { name: branch },
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         data: { _status: 'published', heroTitle: 'main published' },
+        user,
       })
     })
 
@@ -275,17 +279,19 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         slug: homepageGlobalSlug,
         data: { heroTitle: 'newer main draft' },
         draft: true,
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         branch,
         data: { _status: 'published', heroTitle: 'branch publish' },
+        user,
       })
 
       for (const overrideAccess of [false, true]) {
         hookSpy.mainMergeGlobalOriginalHeroTitles = []
 
-        const preview = await payload.branches.merge({ branch, dryRun: true, overrideAccess })
+        const preview = await payload.branches.merge({ branch, dryRun: true, overrideAccess, user })
 
         expect(preview.canMerge).toBe(true)
         expect(hookSpy.mainMergeGlobalOriginalHeroTitles).toEqual([
@@ -299,21 +305,25 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         data: { _status: 'published', heroTitle: 'unlocked global' },
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         data: { heroTitle: 'unlocked global', localizedTitle: 'main draft' },
         draft: true,
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         branch,
         data: { _status: 'published', heroTitle: 'requires unlocked global' },
+        user,
       })
 
       const latest = await payload.findGlobalVersions({
         slug: homepageGlobalSlug,
         limit: 1,
+        user,
         where: { latest: { equals: true } },
       })
       const findGlobalVersions = vi.spyOn(payload.db, 'findGlobalVersions')
@@ -331,6 +341,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
           branch,
           dryRun: true,
           overrideAccess: false,
+          user,
         })
 
         expect(preview.canMerge).toBe(true)
@@ -356,10 +367,12 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         branch,
         data: { heroTitle: 'branch draft' },
         draft: true,
+        user,
       })
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: branch } },
       })
@@ -367,7 +380,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
       expect(changes.docs).toHaveLength(1)
       expect(changes.docs[0]!.globalSlug).toBe(homepageGlobalSlug)
 
-      await payload.branches.discard({ branch })
+      await payload.branches.discard({ branch, user })
 
       const branchVersions = await payload.findGlobalVersions({
         slug: homepageGlobalSlug,
@@ -385,23 +398,27 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         slug: homepageGlobalSlug,
         branch,
         data: { _status: 'published', heroTitle: 'branch historical' },
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         branch,
         data: { _status: 'published', heroTitle: 'branch current' },
+        user,
       })
 
       const versions = await payload.findGlobalVersions({
         slug: homepageGlobalSlug,
         branch,
         pagination: false,
+        user,
       })
       const historicalVersion = versions.docs.find(
         ({ version }) => version.heroTitle === 'branch historical',
       )
       const existingChanges = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: branch } },
       })
@@ -420,11 +437,12 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         id: historicalVersion!.id,
         slug: homepageGlobalSlug,
         branch,
-        overrideAccess: true,
+        user,
       })
 
       const restoredChanges = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: branch } },
       })
@@ -432,6 +450,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         slug: homepageGlobalSlug,
         branch,
         draft: true,
+        user,
       })
 
       expect(restoredChanges.docs).toHaveLength(1)
@@ -445,11 +464,12 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         branch,
         data: { heroTitle: 'branch draft' },
         draft: true,
+        user,
       })
 
-      const result = await payload.branches.merge({ branch })
-      const publishedOnMain = await payload.findGlobal({ slug: homepageGlobalSlug })
-      const draftOnMain = await payload.findGlobal({ slug: homepageGlobalSlug, draft: true })
+      const result = await payload.branches.merge({ branch, user })
+      const publishedOnMain = await payload.findGlobal({ slug: homepageGlobalSlug, user })
+      const draftOnMain = await payload.findGlobal({ slug: homepageGlobalSlug, draft: true, user })
 
       expect(result.merged).toHaveLength(1)
       expect(publishedOnMain.heroTitle).toBe('main published')
@@ -457,7 +477,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
     })
 
     test('should record the exact target versions for a versioned global merge', async () => {
-      const req = await createPayloadRequest({ branch: false, payload })
+      const req = await createPayloadRequest({ branch: false, payload, user })
       const beforeVersions = await payload.db.findGlobalVersions({
         branch: false,
         global: homepageGlobalSlug,
@@ -473,8 +493,9 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         branch,
         data: { heroTitle: 'global version reference after' },
         draft: true,
+        user,
       })
-      await payload.branches.merge({ branch })
+      await payload.branches.merge({ branch, user })
 
       const afterVersions = await payload.db.findGlobalVersions({
         branch: false,
@@ -489,6 +510,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         await payload.find({
           collection: branchMergesSlug,
           pagination: false,
+          user,
           where: { branch: { equals: branch } },
         })
       ).docs[0] as unknown as {
@@ -504,27 +526,31 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
       const mainVersionsBefore = await payload.findGlobalVersions({
         slug: homepageGlobalSlug,
         pagination: false,
+        user,
       })
 
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         branch,
         data: { _status: 'published', heroTitle: 'branch published' },
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         branch,
         data: { heroTitle: 'branch draft' },
         draft: true,
+        user,
       })
 
-      await payload.branches.merge({ branch })
+      await payload.branches.merge({ branch, user })
 
-      const publishedOnMain = await payload.findGlobal({ slug: homepageGlobalSlug })
-      const draftOnMain = await payload.findGlobal({ slug: homepageGlobalSlug, draft: true })
+      const publishedOnMain = await payload.findGlobal({ slug: homepageGlobalSlug, user })
+      const draftOnMain = await payload.findGlobal({ slug: homepageGlobalSlug, draft: true, user })
       const mainVersionsAfter = await payload.findGlobalVersions({
         slug: homepageGlobalSlug,
         pagination: false,
+        user,
       })
 
       expect(publishedOnMain.heroTitle).toBe('main published')
@@ -536,39 +562,45 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
       const mainVersionsBefore = await payload.findGlobalVersions({
         slug: homepageGlobalSlug,
         pagination: false,
+        user,
       })
 
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         data: { _status: 'published', localizedTitle: 'main English' },
         locale: 'en',
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         data: { _status: 'published', localizedTitle: 'main Spanish' },
         locale: 'es',
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         branch,
         data: { _status: 'published', localizedTitle: 'branch English' },
         locale: 'en',
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         branch,
         data: { _status: 'published', localizedTitle: 'branch Spanish' },
         locale: 'es',
+        user,
       })
 
-      await payload.branches.merge({ branch })
+      await payload.branches.merge({ branch, user })
 
-      const mainEN = await payload.findGlobal({ slug: homepageGlobalSlug, locale: 'en' })
-      const mainES = await payload.findGlobal({ slug: homepageGlobalSlug, locale: 'es' })
+      const mainEN = await payload.findGlobal({ slug: homepageGlobalSlug, locale: 'en', user })
+      const mainES = await payload.findGlobal({ slug: homepageGlobalSlug, locale: 'es', user })
       const mainVersionsAfter = await payload.findGlobalVersions({
         slug: homepageGlobalSlug,
         locale: 'all',
         pagination: false,
+        user,
       })
 
       expect(mainEN.localizedTitle).toBe('branch English')
@@ -585,17 +617,20 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         slug: homepageGlobalSlug,
         data: { _status: 'published', localizedTitle: 'main English' },
         locale: 'en',
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         data: { _status: 'published', localizedTitle: 'main Spanish' },
         locale: 'es',
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         branch,
         data: { _status: 'published', localizedTitle: 'branch English' },
         locale: 'en',
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
@@ -603,16 +638,18 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         data: { localizedTitle: 'branch Spanish draft' },
         draft: true,
         locale: 'es',
+        user,
       })
 
-      await payload.branches.merge({ branch })
+      await payload.branches.merge({ branch, user })
 
-      const publishedEN = await payload.findGlobal({ slug: homepageGlobalSlug, locale: 'en' })
-      const publishedES = await payload.findGlobal({ slug: homepageGlobalSlug, locale: 'es' })
+      const publishedEN = await payload.findGlobal({ slug: homepageGlobalSlug, locale: 'en', user })
+      const publishedES = await payload.findGlobal({ slug: homepageGlobalSlug, locale: 'es', user })
       const draftES = await payload.findGlobal({
         slug: homepageGlobalSlug,
         draft: true,
         locale: 'es',
+        user,
       })
 
       expect(publishedEN.localizedTitle).toBe('branch English')
@@ -633,6 +670,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
           localizedTitle: 'published English',
         },
         locale: 'en',
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
@@ -643,6 +681,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
           localizedTitle: 'published Spanish',
         },
         locale: 'es',
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
@@ -650,6 +689,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         data: { heroTitle: 'branch draft', localizedTitle: 'draft English' },
         draft: true,
         locale: 'en',
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
@@ -657,6 +697,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         data: { heroTitle: 'branch draft', localizedTitle: 'draft Spanish' },
         draft: true,
         locale: 'es',
+        user,
       })
 
       hookSpy.homepageGlobalAccessWrites = []
@@ -665,13 +706,7 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         branch,
         dryRun: true,
         overrideAccess: false,
-        user: (
-          await payload.find({
-            collection: 'users',
-            pagination: false,
-            where: { email: { equals: devUser.email } },
-          })
-        ).docs[0] as never,
+        user,
       })
 
       expect(hookSpy.homepageGlobalAccessWrites).toEqual([
@@ -685,25 +720,21 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         slug: homepageGlobalSlug,
         branch,
         data: { _status: 'published', heroTitle: 'published before draft' },
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         branch,
         data: { heroTitle: 'draft allowed only off main' },
         draft: true,
+        user,
       })
 
       const result = await payload.branches.merge({
         branch,
         dryRun: true,
         overrideAccess: false,
-        user: (
-          await payload.find({
-            collection: 'users',
-            pagination: false,
-            where: { email: { equals: devUser.email } },
-          })
-        ).docs[0] as never,
+        user,
       })
 
       expect(result.blocked).toContainEqual(
@@ -717,12 +748,14 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         branch,
         data: { _status: 'published', localizedTitle: 'published English' },
         locale: 'en',
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         branch,
         data: { _status: 'published', localizedTitle: 'published Spanish' },
         locale: 'es',
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
@@ -730,26 +763,23 @@ test.suite('Branching: global-merge', { config: './config.ts', resetBetweenTests
         data: { localizedTitle: 'draft English' },
         draft: true,
         locale: 'en',
+        user,
       })
+      // Seed a draft that access control must reject when the branch is merged.
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         branch,
         data: { localizedTitle: 'blocked Spanish draft' },
         draft: true,
         locale: 'es',
+        overrideAccess: true,
       })
 
       const result = await payload.branches.merge({
         branch,
         dryRun: true,
         overrideAccess: false,
-        user: (
-          await payload.find({
-            collection: 'users',
-            pagination: false,
-            where: { email: { equals: devUser.email } },
-          })
-        ).docs[0] as never,
+        user,
       })
 
       expect(result.blocked).toContainEqual(
