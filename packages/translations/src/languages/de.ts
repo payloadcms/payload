@@ -215,6 +215,8 @@ export const deTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Bitte verifiziere deine E-Mail, bevor du dich anmeldest.',
     uploadFilenameBusy:
       'Dieser Dateiname wird bereits verwendet. Wählen Sie einen anderen Dateinamen und versuchen Sie es erneut.',
+    uploadRestoreRequiresTransactions:
+      'Für die Wiederherstellung dieser Dateiversion ist eine Datenbanktransaktion erforderlich. Verwenden Sie eine Datenbankkonfiguration, die die Wiederherstellung in einer Transaktion unterstützt, und versuchen Sie es erneut.',
     uploadSessionBusy:
       'Für dieses Dokument gibt es einen unvollständigen Upload. Schließen Sie den Upload ab oder brechen Sie ihn ab und versuchen Sie es erneut.',
     urlNotAllowed: 'Die angegebene URL ist nicht zulässig.',

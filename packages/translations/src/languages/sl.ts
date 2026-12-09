@@ -207,6 +207,8 @@ export const slTranslations: DefaultTranslationsObject = {
     unspecific: 'Prišlo je do napake.',
     unverifiedEmail: 'Pred prijavo preverite svoj e-poštni naslov.',
     uploadFilenameBusy: 'To ime datoteke je že v uporabi. Izberite drugo ime in poskusite znova.',
+    uploadRestoreRequiresTransactions:
+      'Za obnovitev te različice datoteke je potrebna transakcija podatkovne zbirke. Uporabite konfiguracijo podatkovne zbirke, ki podpira obnovitev v transakciji, in poskusite znova.',
     uploadSessionBusy:
       'Nalaganje datoteke za ta dokument še ni končano. Dokončajte ali prekličite nalaganje in poskusite znova.',
     urlNotAllowed: 'Navedeni URL ni dovoljen.',

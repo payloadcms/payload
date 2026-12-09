@@ -211,6 +211,8 @@ export const esTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Por favor, verifica tu correo electrónico antes de iniciar sesión.',
     uploadFilenameBusy:
       'Este nombre de archivo ya está en uso. Elija otro nombre y vuelva a intentarlo.',
+    uploadRestoreRequiresTransactions:
+      'Para restaurar esta versión del archivo se necesita una transacción de base de datos. Utilice una configuración de base de datos que admita la restauración mediante transacciones y vuelva a intentarlo.',
     uploadSessionBusy:
       'Hay una carga pendiente para este documento. Complete o cancele la carga y vuelva a intentarlo.',
     urlNotAllowed: 'La URL proporcionada no está permitida.',

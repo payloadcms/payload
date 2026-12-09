@@ -26,6 +26,9 @@ import { updateByIDOperation } from '../../collections/operations/updateByID.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { APIError, Forbidden, NotFound, ValidationError } from '../../errors/index.js'
 import { sanitizeLocales } from '../../utilities/addLocalesToRequest.js'
+import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
+import { hasActiveTransaction } from '../../utilities/initTransaction.js'
+import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
 import { assertClientUploadAllowed } from '../assertClientUploadAllowed.js'
 import { checkFileMetadataRestrictions } from '../checkFileRestrictions.js'
 import {
@@ -33,7 +36,10 @@ import {
   createClientUploadReceipt,
   getClientUploadLocale,
 } from '../clientUploadReceipt.js'
-import { documentUploadSessionID } from '../fileVersioning/fileOperationManager.js'
+import {
+  documentUploadSessionID,
+  shareFileOperationScope,
+} from '../fileVersioning/fileOperationManager.js'
 import { getVerifiedProviderOriginal } from '../generateFileData/utils/getUploadStorage.js'
 import { getFileFromUploadInstructions } from '../getFileFromUploadInstructions.js'
 import { uploadRequiresServerValidation } from '../getFileTypeIdentity.js'
@@ -60,6 +66,62 @@ const MAX_INTENT_BYTES = 256 * 1024
 const SWEEP_BATCH_SIZE = 10
 
 const slug = uploadSessionsCollectionSlug as CollectionSlug
+
+/** Hold a database transaction on the parent until the restore writes or the new session is visible. */
+export async function withUploadVersionLock<T>({
+  id,
+  collection,
+  req,
+  requireLock,
+  write,
+}: {
+  collection: SanitizedCollectionConfig
+  id: number | string | undefined
+  req: PayloadRequest
+  requireLock?: boolean
+  write: (req: PayloadRequest) => Promise<T>
+}): Promise<T> {
+  if (
+    id === undefined ||
+    !collection.upload?.localized ||
+    !collection.upload.uploadInstructions?.segmented ||
+    !hasDraftsEnabled(collection)
+  ) {
+    return write(req)
+  }
+  const callerHasTransaction = await hasActiveTransaction({ req })
+  const transactionReq = callerHasTransaction ? req : isolateObjectProperty(req, 'transactionID')
+  if (requireLock && transactionReq !== req) {
+    shareFileOperationScope({ owner: req, req: transactionReq })
+  }
+  const { db } = req.payload
+  try {
+    const started = await db.lockUploadVersionParent?.({
+      id,
+      collection: collection.slug,
+      req: transactionReq,
+    })
+    if (started === undefined && requireLock) {
+      throw new APIError(req.t('error:uploadRestoreRequiresTransactions'), 409)
+    }
+    const result = await write(transactionReq)
+    if (started) {
+      await db.commitTransaction(transactionReq.transactionID!)
+    }
+    return result
+  } catch (err) {
+    if (!callerHasTransaction && transactionReq.transactionID) {
+      // This short database transaction can run inside another operation's file scope.
+      // Only the owner of that scope can decide which staged files to remove.
+      await db.rollbackTransaction(transactionReq.transactionID)
+    }
+    throw err
+  } finally {
+    if (!callerHasTransaction) {
+      delete transactionReq.transactionID
+    }
+  }
+}
 
 export type CreateUploadSessionArgs = {
   collectionSlug: string
@@ -158,40 +220,47 @@ export const createUploadSession = async ({
       : undefined
   let session: UploadSessionDoc
   try {
-    if (activeTarget && targetDocumentID) {
-      await assertNoCompetingUploadSession({
-        id: targetDocumentID,
-        collection: collection.config,
-        req,
-        startingSession: true,
-      })
-    }
-    session = (await req.payload.db.create({
-      collection: slug,
-      data: {
-        ...(activeTarget && { activeTarget }),
-        collectionSlug,
-        createdAt: now.toISOString(),
-        expiresAt: new Date(now.getTime() + expiresIn).toISOString(),
-        file: {
-          filename: file.filename,
-          lastModified: file.lastModified,
-          mimeType: file.mimeType,
-          size: file.size,
-        },
-        lastActivityAt: now.toISOString(),
-        operation,
-        ownerCollection: owner.ownerCollection,
-        ownerID: owner.ownerID,
-        reservationKey: getReservationKey(),
-        status: 'pending',
-        storage: { docPrefix, locale: fileLocale, object: null, providerState: null },
-        targetID: (activeTarget ? targetDocumentID : targetID) ?? null,
-        transfer: { concurrency, segments },
-        updatedAt: now.toISOString(),
-      },
+    session = await withUploadVersionLock({
+      id: activeTarget ? targetDocumentID : undefined,
+      collection: collection.config,
       req,
-    })) as UploadSessionDoc
+      write: async (sessionReq) => {
+        if (activeTarget && targetDocumentID) {
+          await assertNoCompetingUploadSession({
+            id: targetDocumentID,
+            collection: collection.config,
+            req: sessionReq,
+            startingSession: true,
+          })
+        }
+        return (await req.payload.db.create({
+          collection: slug,
+          data: {
+            ...(activeTarget && { activeTarget }),
+            collectionSlug,
+            createdAt: now.toISOString(),
+            expiresAt: new Date(now.getTime() + expiresIn).toISOString(),
+            file: {
+              filename: file.filename,
+              lastModified: file.lastModified,
+              mimeType: file.mimeType,
+              size: file.size,
+            },
+            lastActivityAt: now.toISOString(),
+            operation,
+            ownerCollection: owner.ownerCollection,
+            ownerID: owner.ownerID,
+            reservationKey: getReservationKey(),
+            status: 'pending',
+            storage: { docPrefix, locale: fileLocale, object: null, providerState: null },
+            targetID: (activeTarget ? targetDocumentID : targetID) ?? null,
+            transfer: { concurrency, segments },
+            updatedAt: now.toISOString(),
+          },
+          req: sessionReq,
+        })) as UploadSessionDoc
+      },
+    })
   } catch (err) {
     if (
       activeTarget &&

@@ -204,6 +204,8 @@ export const arTranslations: DefaultTranslationsObject = {
     unspecific: 'حدث خطأ.',
     unverifiedEmail: 'يرجى التحقق من بريدك الإلكتروني قبل تسجيل الدخول.',
     uploadFilenameBusy: 'اسم الملف هذا مستخدم بالفعل. اختر اسمًا آخر وحاول مرة أخرى.',
+    uploadRestoreRequiresTransactions:
+      'تتطلب استعادة هذا الإصدار من الملف معاملة في قاعدة البيانات. استخدم إعدادات قاعدة بيانات تدعم المعاملات عند الاستعادة، ثم حاول مرة أخرى.',
     uploadSessionBusy:
       'توجد عملية رفع غير مكتملة لهذا المستند. أكمل الرفع أو ألغِه، ثم حاول مرة أخرى.',
     urlNotAllowed: 'عنوان URL المقدم غير مسموح به.',

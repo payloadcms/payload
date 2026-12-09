@@ -206,6 +206,8 @@ export const csTranslations: DefaultTranslationsObject = {
     unspecific: 'Došlo k chybě.',
     unverifiedEmail: 'Před přihlášením ověřte svůj e-mail.',
     uploadFilenameBusy: 'Tento název souboru se již používá. Zvolte jiný název a zkuste to znovu.',
+    uploadRestoreRequiresTransactions:
+      'Obnovení této verze souboru vyžaduje databázovou transakci. Použijte konfiguraci databáze, která podporuje obnovení v transakci, a zkuste to znovu.',
     uploadSessionBusy:
       'Nahrávání souboru pro tento dokument nebylo dokončeno. Dokončete nebo zrušte nahrávání a zkuste to znovu.',
     urlNotAllowed: 'Poskytnutá adresa URL není povolena.',

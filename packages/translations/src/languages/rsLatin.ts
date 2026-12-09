@@ -209,6 +209,8 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Molimo vas da verifikujete svoju e-poštu pre prijave.',
     uploadFilenameBusy:
       'Ovaj naziv datoteke se već koristi. Izaberite drugi naziv i pokušajte ponovo.',
+    uploadRestoreRequiresTransactions:
+      'Vraćanje ove verzije datoteke zahteva transakciju baze podataka. Koristite konfiguraciju baze podataka koja podržava vraćanje u okviru transakcije i pokušajte ponovo.',
     uploadSessionBusy:
       'Otpremanje datoteke za ovaj dokument nije završeno. Završite ili otkažite otpremanje i pokušajte ponovo.',
     urlNotAllowed: 'Pruženi URL nije dozvoljen.',

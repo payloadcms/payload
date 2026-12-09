@@ -207,6 +207,8 @@ export const enTranslations = {
     unspecific: 'An error has occurred.',
     unverifiedEmail: 'Please verify your email before logging in.',
     uploadFilenameBusy: 'This filename is already in use. Choose another filename and try again.',
+    uploadRestoreRequiresTransactions:
+      'Restoring this file version requires a database transaction. Use a database configuration that supports transactional restores, then try again.',
     uploadSessionBusy:
       'This document has an unfinished upload. Finish or cancel the upload, then try again.',
     urlNotAllowed: 'The provided URL is not allowed.',

@@ -213,6 +213,8 @@ export const frTranslations: DefaultTranslationsObject = {
     unspecific: 'Une erreur est survenue.',
     unverifiedEmail: 'Veuillez vérifier votre e-mail avant de vous connecter.',
     uploadFilenameBusy: 'Ce nom de fichier est déjà utilisé. Choisissez un autre nom et réessayez.',
+    uploadRestoreRequiresTransactions:
+      'La restauration de cette version du fichier nécessite une transaction de base de données. Utilisez une configuration de base de données qui permet la restauration dans une transaction, puis réessayez.',
     uploadSessionBusy:
       'Un téléversement est en attente pour ce document. Terminez ou annulez le téléversement, puis réessayez.',
     urlNotAllowed: 'L’URL fournie n’est pas autorisée.',

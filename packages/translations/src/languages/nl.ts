@@ -211,6 +211,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Verifieer uw e-mail voordat u inlogt.',
     uploadFilenameBusy:
       'Deze bestandsnaam is al in gebruik. Kies een andere bestandsnaam en probeer het opnieuw.',
+    uploadRestoreRequiresTransactions:
+      'Voor het herstellen van deze bestandsversie is een databasetransactie vereist. Gebruik een databaseconfiguratie die herstel binnen een transactie ondersteunt en probeer het opnieuw.',
     uploadSessionBusy:
       'Dit document heeft een onvoltooide upload. Voltooi of annuleer de upload en probeer het opnieuw.',
     urlNotAllowed: 'De opgegeven URL is niet toegestaan.',

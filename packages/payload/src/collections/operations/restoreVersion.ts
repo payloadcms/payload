@@ -36,6 +36,7 @@ import {
 } from '../../uploads/localizedFile.js'
 import { restoreUploadDataFromDocument } from '../../uploads/sanitizeUploadData.js'
 import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
+import { withRestoreVersionWrite } from '../../uploads/sessions/withRestoreVersionWrite.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
 import { deepCopyObjectSimple } from '../../utilities/deepCopyObject.js'
@@ -463,7 +464,10 @@ export const restoreVersionOperation = async <
     result.updatedAt = new Date().toISOString()
     // Ensure status respects restoreAsDraft arg
     result._status = draftArg ? 'draft' : result._status
-    const writeRestoredVersion = async (restored: JsonObject) => {
+    const writeRestoredVersion = async (
+      restored: JsonObject,
+      writeReq: PayloadRequest = reqWithValidationLocale,
+    ) => {
       if (collectionConfig.upload?.localized) {
         for (const name of coreFileFields) {
           result[name] = restored[name] ?? null
@@ -476,7 +480,7 @@ export const restoreVersionOperation = async <
           id: parentDocID,
           collection: collectionConfig.slug,
           data: result,
-          req: reqWithValidationLocale,
+          req: writeReq,
         })
       }
 
@@ -488,7 +492,7 @@ export const restoreVersionOperation = async <
         draft: draftArg,
         operation: 'restoreVersion',
         payload,
-        req: reqWithValidationLocale,
+        req: writeReq,
         select: getFileReadSelect({ collection: collectionConfig, select }),
       })
       return savedVersion
@@ -501,7 +505,14 @@ export const restoreVersionOperation = async <
           current: prevDocWithLocales,
           req,
           selected: versionToRestoreWithLocales,
-          write: writeRestoredVersion,
+          write: (restored) =>
+            withRestoreVersionWrite({
+              id: parentDocID,
+              collection: collectionConfig,
+              expectedVersion: currentVersion,
+              req: reqWithValidationLocale,
+              write: (writeReq) => writeRestoredVersion(restored, writeReq),
+            }),
         })
       : await writeRestoredVersion(versionToRestoreWithLocales)
 

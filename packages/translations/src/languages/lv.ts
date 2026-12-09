@@ -207,6 +207,8 @@ export const lvTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Lūdzu, verificējiet savu e-pastu pirms pieslēgšanās.',
     uploadFilenameBusy:
       'Šis faila nosaukums jau tiek izmantots. Izvēlieties citu nosaukumu un mēģiniet vēlreiz.',
+    uploadRestoreRequiresTransactions:
+      'Lai atjaunotu šo faila versiju, ir vajadzīga datubāzes transakcija. Izmantojiet datubāzes konfigurāciju, kas atbalsta atjaunošanu transakcijā, un mēģiniet vēlreiz.',
     uploadSessionBusy:
       'Šī dokumenta faila augšupielāde nav pabeigta. Pabeidziet vai atceliet augšupielādi un mēģiniet vēlreiz.',
     urlNotAllowed: 'Norādītā URL nav atļauta.',

@@ -207,6 +207,8 @@ export const svTranslations: DefaultTranslationsObject = {
     unspecific: 'Ett fel har uppstått.',
     unverifiedEmail: 'Vänligen verifiera din e-post innan du loggar in.',
     uploadFilenameBusy: 'Filnamnet används redan. Välj ett annat filnamn och försök igen.',
+    uploadRestoreRequiresTransactions:
+      'Återställning av den här filversionen kräver en databastransaktion. Använd en databaskonfiguration som stöder återställning i en transaktion och försök igen.',
     uploadSessionBusy:
       'En uppladdning för dokumentet är inte klar. Slutför eller avbryt uppladdningen och försök igen.',
     urlNotAllowed: 'Den angivna URL:en är inte tillåten.',

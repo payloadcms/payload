@@ -212,6 +212,8 @@ export const roTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Vă rugăm să vă verificați e-mailul înainte de a vă autentifica.',
     uploadFilenameBusy:
       'Acest nume de fișier este deja utilizat. Alegeți alt nume și încercați din nou.',
+    uploadRestoreRequiresTransactions:
+      'Restaurarea acestei versiuni a fișierului necesită o tranzacție a bazei de date. Folosiți o configurație a bazei de date care permite restaurarea în cadrul unei tranzacții și încercați din nou.',
     uploadSessionBusy:
       'O încărcare pentru acest document nu a fost finalizată. Finalizați sau anulați încărcarea și încercați din nou.',
     urlNotAllowed: 'URL-ul furnizat nu este permis.',

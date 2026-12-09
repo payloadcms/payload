@@ -206,6 +206,8 @@ export const daTranslations: DefaultTranslationsObject = {
     unspecific: 'En fejl er opstået.',
     unverifiedEmail: 'Bekræft venligst din e-mail, før du logger ind.',
     uploadFilenameBusy: 'Dette filnavn er allerede i brug. Vælg et andet filnavn, og prøv igen.',
+    uploadRestoreRequiresTransactions:
+      'Gendannelse af denne filversion kræver en databasetransaktion. Brug en databasekonfiguration, der understøtter gendannelse i en transaktion, og prøv igen.',
     uploadSessionBusy:
       'Dette dokument har en uafsluttet upload. Afslut eller annuller uploaden, og prøv igen.',
     urlNotAllowed: 'Den angivne URL er ikke tilladt.',

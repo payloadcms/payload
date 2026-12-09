@@ -211,6 +211,8 @@ export const trTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Giriş yapmadan önce e-posta adresinizi doğrulayın.',
     uploadFilenameBusy:
       'Bu dosya adı zaten kullanılıyor. Başka bir dosya adı seçip yeniden deneyin.',
+    uploadRestoreRequiresTransactions:
+      'Bu dosya sürümünü geri yüklemek için bir veritabanı işlemi gerekir. İşlem içinde geri yüklemeyi destekleyen bir veritabanı yapılandırması kullanıp yeniden deneyin.',
     uploadSessionBusy:
       'Bu belge için tamamlanmamış bir yükleme var. Yüklemeyi tamamlayın veya iptal edin, ardından yeniden deneyin.',
     urlNotAllowed: "Sağlanan URL'e izin verilmemektedir.",

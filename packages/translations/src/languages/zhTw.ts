@@ -193,6 +193,8 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     unspecific: '發生錯誤。',
     unverifiedEmail: '請先完成電子郵件驗證後再登入。',
     uploadFilenameBusy: '此檔案名稱已被使用。請選擇其他檔名後再試一次。',
+    uploadRestoreRequiresTransactions:
+      '還原此檔案版本需要資料庫交易。請使用支援在交易中還原檔案的資料庫設定，然後再試一次。',
     uploadSessionBusy: '此文件有尚未完成的上傳。請完成或取消上傳後再試一次。',
     urlNotAllowed: '所提供的網址不被允許。',
     userEmailAlreadyRegistered: '該電子郵件已註冊為使用者帳號。',

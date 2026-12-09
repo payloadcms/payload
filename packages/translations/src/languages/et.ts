@@ -207,6 +207,8 @@ export const etTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Palun kinnitage oma e-posti aadress enne sisselogimist.',
     uploadFilenameBusy:
       'See failinimi on juba kasutusel. Valige teine failinimi ja proovige uuesti.',
+    uploadRestoreRequiresTransactions:
+      'Selle failiversiooni taastamiseks on vaja andmebaasitehingut. Kasutage andmebaasi seadistust, mis toetab taastamist tehingu raames, ja proovige uuesti.',
     uploadSessionBusy:
       'Selle dokumendi faili üleslaadimine on pooleli. Viige üleslaadimine lõpule või tühistage see ja proovige uuesti.',
     urlNotAllowed: 'Antud URL ei ole lubatud.',

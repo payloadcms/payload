@@ -26,6 +26,7 @@ import {
   getFileFieldNames,
 } from '../../uploads/localizedFile.js'
 import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
+import { withRestoreVersionWrite } from '../../uploads/sessions/withRestoreVersionWrite.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
 import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
@@ -145,6 +146,7 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
     }
     await assertNoCompetingUploadSession({ id: parent.id, collection, req })
     let current = parent
+    let expectedVersion: { id: number | string; updatedAt: string } | undefined
     if (draft) {
       const {
         docs: [latest],
@@ -154,9 +156,11 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
         locale,
         pagination: false,
         req,
+        sort: '-updatedAt',
         where: { and: [{ parent: { equals: parentID } }, { latest: { equals: true } }] },
       })
       if (latest) {
+        expectedVersion = { id: latest.id, updatedAt: latest.updatedAt }
         if (typeof update === 'object' || typeof read === 'object') {
           const { docs: allowed } = await db.findVersions({
             collection: collection.slug,
@@ -232,25 +236,32 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
       req,
       selected,
       write: (file) =>
-        updateDocument({
+        withRestoreVersionWrite({
           id: parentID,
-          autosave: false,
-          collectionConfig: collection,
-          config,
-          data: fileData(file),
-          depth,
-          docWithLocales: current,
-          draftArg: draft,
-          fallbackLocale: null,
-          filesToUpload: [],
-          locale,
-          overrideAccess,
-          overrideLock: false,
-          payload: req.payload,
+          collection,
+          expectedVersion,
           req,
-          select,
-          shouldManageLocalFiles: false,
-          showHiddenFields: false,
+          write: (writeReq) =>
+            updateDocument({
+              id: parentID,
+              autosave: false,
+              collectionConfig: collection,
+              config,
+              data: fileData(file),
+              depth,
+              docWithLocales: current,
+              draftArg: draft,
+              fallbackLocale: null,
+              filesToUpload: [],
+              locale,
+              overrideAccess,
+              overrideLock: false,
+              payload: req.payload,
+              req: writeReq,
+              select,
+              shouldManageLocalFiles: false,
+              showHiddenFields: false,
+            }),
         }),
     })
     const finalResult = await buildAfterOperation({

@@ -208,6 +208,8 @@ export const nbTranslations: DefaultTranslationsObject = {
     unspecific: 'En feil har oppstått.',
     unverifiedEmail: 'Vennligst bekreft e-posten din før du logger inn.',
     uploadFilenameBusy: 'Dette filnavnet er allerede i bruk. Velg et annet filnavn og prøv igjen.',
+    uploadRestoreRequiresTransactions:
+      'Gjenoppretting av denne filversjonen krever en databasetransaksjon. Bruk en databasekonfigurasjon som støtter gjenoppretting i en transaksjon, og prøv på nytt.',
     uploadSessionBusy:
       'En opplasting for dette dokumentet er ikke fullført. Fullfør eller avbryt opplastingen, og prøv igjen.',
     urlNotAllowed: 'Den oppgitte URL-en er ikke tillatt.',

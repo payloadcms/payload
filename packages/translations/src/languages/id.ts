@@ -209,6 +209,8 @@ export const idTranslations: DefaultTranslationsObject = {
     unspecific: 'Terjadi kesalahan.',
     unverifiedEmail: 'Harap verifikasi email Anda sebelum masuk.',
     uploadFilenameBusy: 'Nama berkas ini sudah digunakan. Pilih nama lain dan coba lagi.',
+    uploadRestoreRequiresTransactions:
+      'Pemulihan versi berkas ini memerlukan transaksi basis data. Gunakan konfigurasi basis data yang mendukung pemulihan dalam transaksi, lalu coba lagi.',
     uploadSessionBusy:
       'Ada unggahan yang belum selesai untuk dokumen ini. Selesaikan atau batalkan unggahan, lalu coba lagi.',
     urlNotAllowed: 'URL yang diberikan tidak diizinkan.',

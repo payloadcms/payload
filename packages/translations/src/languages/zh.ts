@@ -195,6 +195,8 @@ export const zhTranslations: DefaultTranslationsObject = {
     unspecific: '发生了一个错误。',
     unverifiedEmail: '请在登录前验证您的电子邮件。',
     uploadFilenameBusy: '此文件名已被使用。请选择其他文件名后重试。',
+    uploadRestoreRequiresTransactions:
+      '恢复此文件版本需要数据库事务。请使用支持在事务中恢复文件的数据库配置，然后重试。',
     uploadSessionBusy: '本文档有一个尚未完成的上传。请完成或取消上传后重试。',
     urlNotAllowed: '所提供的网址不被允许。',
     userEmailAlreadyRegistered: '给定电子邮件的用户已经注册。',

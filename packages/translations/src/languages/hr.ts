@@ -210,6 +210,8 @@ export const hrTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Molimo potvrdite svoju e-mail adresu prije prijave.',
     uploadFilenameBusy:
       'Ovaj naziv datoteke već se koristi. Odaberite drugi naziv i pokušajte ponovno.',
+    uploadRestoreRequiresTransactions:
+      'Za vraćanje ove verzije datoteke potrebna je transakcija baze podataka. Upotrijebite konfiguraciju baze podataka koja podržava vraćanje unutar transakcije pa pokušajte ponovno.',
     uploadSessionBusy:
       'Prijenos datoteke za ovaj dokument nije dovršen. Dovršite ili otkažite prijenos pa pokušajte ponovno.',
     urlNotAllowed: 'Navedeni URL nije dopušten.',

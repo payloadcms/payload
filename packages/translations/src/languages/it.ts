@@ -213,6 +213,8 @@ export const itTranslations: DefaultTranslationsObject = {
     unspecific: 'Si è verificato un errore.',
     unverifiedEmail: 'Verifica la tua email prima di accedere.',
     uploadFilenameBusy: 'Questo nome di file è già in uso. Scegli un altro nome e riprova.',
+    uploadRestoreRequiresTransactions:
+      'Il ripristino di questa versione del file richiede una transazione del database. Utilizza una configurazione del database che supporti il ripristino in una transazione e riprova.',
     uploadSessionBusy:
       'È presente un caricamento incompleto per questo documento. Completa o annulla il caricamento, quindi riprova.',
     urlNotAllowed: "L'URL fornito non è consentito.",

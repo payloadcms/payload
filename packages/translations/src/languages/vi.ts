@@ -209,6 +209,8 @@ export const viTranslations: DefaultTranslationsObject = {
     unspecific: 'Lỗi - Đã xảy ra (unspecific error).',
     unverifiedEmail: 'Vui lòng xác minh email trước khi đăng nhập.',
     uploadFilenameBusy: 'Tên tệp này đã được sử dụng. Hãy chọn tên khác rồi thử lại.',
+    uploadRestoreRequiresTransactions:
+      'Việc khôi phục phiên bản tệp này yêu cầu một giao dịch cơ sở dữ liệu. Hãy sử dụng cấu hình cơ sở dữ liệu hỗ trợ khôi phục trong giao dịch rồi thử lại.',
     uploadSessionBusy:
       'Tài liệu này có một lượt tải lên chưa hoàn tất. Hãy hoàn tất hoặc hủy lượt tải lên rồi thử lại.',
     urlNotAllowed: 'URL được cung cấp không được phép.',

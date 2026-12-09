@@ -208,6 +208,8 @@ export const plTranslations: DefaultTranslationsObject = {
     unspecific: 'Wystąpił błąd',
     unverifiedEmail: 'Proszę zweryfikować swój e-mail przed zalogowaniem się.',
     uploadFilenameBusy: 'Ta nazwa pliku jest już używana. Wybierz inną nazwę i spróbuj ponownie.',
+    uploadRestoreRequiresTransactions:
+      'Przywrócenie tej wersji pliku wymaga transakcji bazodanowej. Użyj konfiguracji bazy danych obsługującej przywracanie w ramach transakcji i spróbuj ponownie.',
     uploadSessionBusy:
       'Przesyłanie pliku dla tego dokumentu nie zostało ukończone. Zakończ lub anuluj przesyłanie i spróbuj ponownie.',
     urlNotAllowed: 'Podany adres URL nie jest dozwolony.',

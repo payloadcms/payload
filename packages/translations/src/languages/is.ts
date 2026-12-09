@@ -207,6 +207,8 @@ export const isTranslations: DefaultTranslationsObject = {
     unspecific: 'Villa hefur komið upp.',
     unverifiedEmail: 'Vinsamlegast staðfestu netfangið þitt áður en þú skráir þig inn.',
     uploadFilenameBusy: 'Þetta skráarheiti er þegar í notkun. Veldu annað heiti og reyndu aftur.',
+    uploadRestoreRequiresTransactions:
+      'Endurheimt þessarar skráarútgáfu krefst færslu í gagnagrunni. Notaðu gagnagrunnsstillingar sem styðja endurheimt innan færslu og reyndu aftur.',
     uploadSessionBusy:
       'Upphleðslu fyrir þetta skjal er ólokið. Ljúktu við upphleðsluna eða hættu við hana og reyndu aftur.',
     urlNotAllowed: 'Uppgefin vefslóð er ekki leyfð.',

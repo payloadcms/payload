@@ -210,6 +210,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'ログインする前にメールを確認してください。',
     uploadFilenameBusy:
       'このファイル名はすでに使用されています。別の名前を選んでもう一度お試しください。',
+    uploadRestoreRequiresTransactions:
+      'このファイルのバージョンを復元するには、データベーストランザクションが必要です。トランザクション内での復元をサポートするデータベース構成を使用して、もう一度お試しください。',
     uploadSessionBusy:
       'このドキュメントには未完了のアップロードがあります。アップロードを完了するかキャンセルしてから、もう一度お試しください。',
     urlNotAllowed: '指定されたURLは許可されていません。',

@@ -199,6 +199,8 @@ export const heTranslations: DefaultTranslationsObject = {
     unspecific: 'אירעה שגיאה.',
     unverifiedEmail: 'אנא אמת את כתובת האימייל שלך לפני ההתחברות.',
     uploadFilenameBusy: 'שם הקובץ הזה כבר בשימוש. יש לבחור שם אחר ולנסות שוב.',
+    uploadRestoreRequiresTransactions:
+      'שחזור גרסה זו של הקובץ דורש טרנזקציה במסד הנתונים. יש להשתמש בתצורת מסד נתונים שתומכת בשחזור במסגרת טרנזקציה ולנסות שוב.',
     uploadSessionBusy: 'העלאת קובץ למסמך הזה טרם הושלמה. יש לסיים או לבטל את ההעלאה ולנסות שוב.',
     urlNotAllowed: 'ה-URL שסופק אינו מורשה.',
     userEmailAlreadyRegistered: 'משתמש עם האימייל הנתון כבר רשום.',

@@ -212,6 +212,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Prieš prisijungdami patvirtinkite savo el. paštą.',
     uploadFilenameBusy:
       'Šis failo vardas jau naudojamas. Pasirinkite kitą vardą ir bandykite dar kartą.',
+    uploadRestoreRequiresTransactions:
+      'Šiai failo versijai atkurti reikia duomenų bazės operacijos (transakcijos). Naudokite duomenų bazės konfigūraciją, kuri palaiko atkūrimą transakcijoje, ir bandykite dar kartą.',
     uploadSessionBusy:
       'Šio dokumento failo įkėlimas nebaigtas. Užbaikite arba atšaukite įkėlimą ir bandykite dar kartą.',
     urlNotAllowed: 'Pateiktas URL nėra leidžiamas.',

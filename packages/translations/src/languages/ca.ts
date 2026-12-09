@@ -212,6 +212,8 @@ export const caTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Si us plau, verifica el teu correu electrònic abans d’iniciar sessió.',
     uploadFilenameBusy:
       'Aquest nom de fitxer ja s’utilitza. Trieu-ne un altre i torneu-ho a provar.',
+    uploadRestoreRequiresTransactions:
+      'Per restaurar aquesta versió del fitxer cal una transacció de base de dades. Utilitzeu una configuració de la base de dades que admeti la restauració amb transaccions i torneu-ho a provar.',
     uploadSessionBusy:
       'Aquest document té una càrrega pendent. Completeu o cancel·leu la càrrega i torneu-ho a provar.',
     urlNotAllowed: "L'URL proporcionada no està permesa.",

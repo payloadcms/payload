@@ -206,6 +206,8 @@ export const koTranslations: DefaultTranslationsObject = {
     unspecific: '오류가 발생했습니다.',
     unverifiedEmail: '로그인하기 전에 이메일을 확인하세요.',
     uploadFilenameBusy: '이미 사용 중인 파일 이름입니다. 다른 이름을 선택한 후 다시 시도하세요.',
+    uploadRestoreRequiresTransactions:
+      '이 파일 버전을 복원하려면 데이터베이스 트랜잭션이 필요합니다. 트랜잭션 내 복원을 지원하는 데이터베이스 구성을 사용한 후 다시 시도하세요.',
     uploadSessionBusy:
       '이 문서에 완료되지 않은 업로드가 있습니다. 업로드를 완료하거나 취소한 후 다시 시도하세요.',
     urlNotAllowed: '제공된 URL은 허용되지 않습니다.',

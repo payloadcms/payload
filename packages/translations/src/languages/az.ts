@@ -209,6 +209,8 @@ export const azTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Zəhmət olmasa, daxil olmadan əvvəl e-poçtunuzu təsdiqləyin.',
     uploadFilenameBusy:
       'Bu fayl adı artıq istifadə olunur. Başqa fayl adı seçin və yenidən cəhd edin.',
+    uploadRestoreRequiresTransactions:
+      'Faylın bu versiyasını bərpa etmək üçün verilənlər bazası tranzaksiyası tələb olunur. Tranzaksiya ilə bərpanı dəstəkləyən verilənlər bazası konfiqurasiyasından istifadə edin və yenidən cəhd edin.',
     uploadSessionBusy:
       'Bu sənəd üçün fayl yükləməsi tamamlanmayıb. Yükləməni tamamlayın və ya ləğv edin, sonra yenidən cəhd edin.',
     urlNotAllowed: 'Təqdim olunan URL-ə icazə verilmir.',

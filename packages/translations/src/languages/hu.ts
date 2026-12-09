@@ -213,6 +213,8 @@ export const huTranslations: DefaultTranslationsObject = {
     unverifiedEmail: 'Kérjük, erősítse meg e-mail címét, mielőtt bejelentkezik.',
     uploadFilenameBusy:
       'Ez a fájlnév már használatban van. Válasszon másik fájlnevet, majd próbálja újra.',
+    uploadRestoreRequiresTransactions:
+      'A fájl ezen verziójának visszaállításához adatbázis-tranzakció szükséges. Használjon olyan adatbázis-konfigurációt, amely támogatja a tranzakción belüli visszaállítást, majd próbálja újra.',
     uploadSessionBusy:
       'A dokumentumhoz tartozó feltöltés nem fejeződött be. Fejezze be vagy szakítsa meg a feltöltést, majd próbálja újra.',
     urlNotAllowed: 'A megadott URL nem engedélyezett.',
