@@ -31,7 +31,7 @@ export { TabsProvider }
 
 /**
  * Reads or sets the tab a `tabs` field shows, by tab name or index. Works before the field mounts.
- * Saves the tab to the document's preferences unless `persist` is `false`.
+ * Saves the tab to the document's preferences unless `saveToPreferences` is `false`.
  */
 export const useTabsField = ({ path }: { path: string }) => {
   const activeTab = useFormFields(([fields]) => fields[path]?.activeTab)
@@ -39,10 +39,10 @@ export const useTabsField = ({ path }: { path: string }) => {
   const { setDocFieldPreferences } = useDocumentInfo()
 
   const setActiveTab = useCallback(
-    (tab: number | string, { persist = true }: { persist?: boolean } = {}) => {
+    (tab: number | string, { saveToPreferences = true }: { saveToPreferences?: boolean } = {}) => {
       dispatchFields({ type: 'UPDATE', activeTab: tab, path })
 
-      if (persist) {
+      if (saveToPreferences) {
         // Undefined outside a document, such as in dashboard widgets
         setDocFieldPreferences?.(path, { activeTab: tab })
       }
