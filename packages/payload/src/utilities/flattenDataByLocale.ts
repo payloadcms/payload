@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import type { RichTextAdapter } from '../admin/RichText.js'
 import type { Field, Tab } from '../fields/config/types.js'
 import type { SanitizedConfig } from '../index.js'
@@ -20,6 +22,12 @@ const localizedEditorFieldsByConfig = new WeakMap<
   SanitizedConfig,
   WeakMap<RichTextAdapter, boolean>
 >()
+
+type StoredFieldContainer = { data: JsonObject; id?: number | string }
+type ProjectedFieldContainers = Map<JsonObject, StoredFieldContainer['id']>
+
+const projectedEditorFields = new WeakMap<object, ProjectedFieldContainers>()
+const noProjectedFields: ProjectedFieldContainers = new Map()
 
 /**
  * Returns a copy of locale-keyed data flattened to one locale and converts field storage
@@ -146,8 +154,9 @@ export function projectStoredRichTextByLocale({
   ) {
     return value
   }
-  const replacements = new Map<JsonObject, JsonObject>()
-  for (const { data, fields } of editor.getStoredSubFields({ req, value })) {
+  const replacements = new Map<JsonObject, StoredFieldContainer>()
+  const read = editor.getStoredSubFieldContainers ?? editor.getStoredSubFields
+  for (const { id, data, fields } of read.call(editor, { req, value })) {
     const projected = projectDataByLocale({
       configBlockReferences: req.payload.config.blocks,
       docWithLocales: data,
@@ -156,15 +165,18 @@ export function projectStoredRichTextByLocale({
       req,
     })
     if (projected !== data) {
-      replacements.set(data, projected)
+      replacements.set(data, { id, data: projected })
     }
   }
   if (!replacements.size) {
+    projectedEditorFields.set(value, noProjectedFields)
     return value
   }
 
+  const projectedFields: ProjectedFieldContainers = new Map()
   function replaceNodeData(source: JsonObject): JsonObject {
-    const projected = replacements.get(source) ?? source
+    const replacement = replacements.get(source)
+    const projected = replacement?.data ?? source
     let result = projected
     for (const [key, child] of Object.entries(projected)) {
       if (child && typeof child === 'object') {
@@ -177,9 +189,157 @@ export function projectStoredRichTextByLocale({
         }
       }
     }
+    if (replacement) {
+      projectedFields.set(result, replacement.id)
+    }
     return result
   }
-  return replaceNodeData(value)
+  const result = replaceNodeData(value)
+  projectedEditorFields.set(result, projectedFields)
+  return result
+}
+
+/**
+ * A read-only adapter can assemble field data from its own storage format. Embedded field
+ * objects were projected with the editor value; detached views still contain stored locales.
+ */
+export function* getStoredEditorFieldsForValidation({
+  editor,
+  isLocalized,
+  req,
+  value,
+}: {
+  editor: RichTextAdapter
+  isLocalized: boolean
+  req: PayloadRequest
+  value: JsonObject
+}) {
+  if (
+    !editor.getStoredSubFields ||
+    (!isLocalized && !hasLocalizedEditorFields({ config: req.payload.config, editor }))
+  ) {
+    return
+  }
+  let projectedFields = projectedEditorFields.get(value)
+  let embedded: undefined | WeakSet<object>
+  let matchesContainer: ReturnType<typeof createContainerMatcher> | undefined
+  for (const node of editor.getStoredSubFields({ req, value })) {
+    if (isLocalized || node.data === value || projectedFields?.has(node.data)) {
+      yield node
+      continue
+    }
+    const data = projectDataByLocale({
+      configBlockReferences: req.payload.config.blocks,
+      docWithLocales: node.data,
+      fields: node.fields,
+      locale: req.locale!,
+      req,
+    })
+    if (data === node.data) {
+      yield node
+      continue
+    }
+
+    // A delegated validator can submit its own copy without the original projection's index.
+    if (!projectedFields) {
+      embedded ??= getEmbeddedObjects(value)
+      if (embedded.has(node.data)) {
+        yield node
+        continue
+      }
+      projectedFields = new Map()
+      const read = editor.getStoredSubFieldContainers ?? editor.getStoredSubFields
+      for (const { id, data } of read.call(editor, { req, value })) {
+        if (embedded.has(data)) {
+          projectedFields.set(data, id)
+        }
+      }
+      projectedEditorFields.set(value, projectedFields)
+    }
+
+    if (projectedFields.size) {
+      matchesContainer ??= createContainerMatcher({ containers: projectedFields })
+      if (matchesContainer(node)) {
+        yield node
+        continue
+      }
+    }
+    yield { ...node, data }
+  }
+}
+
+// A reader can return a deep copy of an already projected container. Compare its stored
+// values only when flattening them again would change the validation input.
+function createContainerMatcher({ containers }: { containers: ProjectedFieldContainers }) {
+  const byID = new Map<number | string, JsonObject[]>()
+  let byValue: Map<string, JsonObject[]> | undefined
+  for (const [data, id] of containers) {
+    if (id != null) {
+      addContainer({ data, index: byID, key: id })
+    }
+    if (data.id != null && data.id !== id) {
+      addContainer({ data, index: byID, key: data.id })
+    }
+  }
+  return ({ id, data }: StoredFieldContainer): boolean => {
+    const rowID = id ?? data.id
+    let candidates: JsonObject[] | undefined
+    if (rowID != null) {
+      candidates = byID.get(rowID)
+    } else {
+      if (!byValue) {
+        byValue = new Map()
+        for (const stored of containers.keys()) {
+          addContainer({ data: stored, index: byValue, key: getStoredValueKey({ value: stored }) })
+        }
+      }
+      candidates = byValue.get(getStoredValueKey({ value: data }))
+    }
+    return Boolean(candidates?.some((stored) => isDeepStrictEqual(stored, data)))
+  }
+}
+
+function addContainer<Key>({
+  data,
+  index,
+  key,
+}: {
+  data: JsonObject
+  index: Map<Key, JsonObject[]>
+  key: Key
+}) {
+  const rows = index.get(key)
+  if (rows) {
+    rows.push(data)
+  } else {
+    index.set(key, [data])
+  }
+}
+
+function getStoredValueKey({ value }: { value: unknown }): string {
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => getStoredValueKey({ value: item })).join(',')}]`
+  }
+  if (value && typeof value === 'object') {
+    const data = value as JsonObject
+    const keys = Object.keys(data).sort()
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${getStoredValueKey({ value: data[key] })}`).join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'undefined'
+}
+
+function getEmbeddedObjects(value: JsonObject): WeakSet<object> {
+  const objects = new WeakSet<object>()
+  function visit(value: JsonObject) {
+    objects.add(value)
+    for (const child of Object.values(value)) {
+      if (child && typeof child === 'object' && !objects.has(child)) {
+        visit(child)
+      }
+    }
+  }
+  visit(value)
+  return objects
 }
 
 function hasLocalizedEditorFields({

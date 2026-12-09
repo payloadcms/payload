@@ -11,7 +11,10 @@ import { type RequestContext, validateBlocksFilterOptions } from '../../../index
 import { cloneValidationData } from '../../../utilities/cloneValidationRequest.js'
 import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
 import { deepMergeWithSourceArrays } from '../../../utilities/deepMerge.js'
-import { flattenDataByLocale } from '../../../utilities/flattenDataByLocale.js'
+import {
+  flattenDataByLocale,
+  getStoredEditorFieldsForValidation,
+} from '../../../utilities/flattenDataByLocale.js'
 import { getTranslatedLabel } from '../../../utilities/getTranslatedLabel.js'
 import { isolateObjectProperty } from '../../../utilities/isolateObjectProperty.js'
 import { fieldAffectsData, fieldShouldBeLocalized, tabHasName } from '../../config/types.js'
@@ -774,8 +777,12 @@ export const promise = async ({
       const editor: RichTextAdapter = field?.editor
 
       if (skipHooks && getFieldValidator && !skipValidationFromHere && editor.getStoredSubFields) {
-        for (const node of editor.getStoredSubFields({ req, value: siblingData[field.name] })) {
-          const isLocalized = parentIsLocalized || Boolean(field.localized)
+        const isLocalized = parentIsLocalized || Boolean(field.localized)
+        const value = siblingData[field.name]
+        const nodes = readOnly
+          ? getStoredEditorFieldsForValidation({ editor, isLocalized, req, value })
+          : editor.getStoredSubFields({ req, value })
+        for (const node of nodes) {
           const nodeData =
             readOnly || isLocalized
               ? node.data
