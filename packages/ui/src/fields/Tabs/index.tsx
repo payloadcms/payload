@@ -9,7 +9,7 @@ import type {
 
 import { getTranslation } from '@payloadcms/translations'
 import { getFieldPaths, toKebabCase } from 'payload/shared'
-import React, { useCallback, useEffect } from 'react'
+import React, { useCallback } from 'react'
 
 import { useCollapsible } from '../../elements/Collapsible/provider.js'
 import { RenderCustomComponent } from '../../elements/RenderCustomComponent/index.js'
@@ -84,8 +84,9 @@ const TabsFieldComponent: TabsFieldClientComponent = (props) => {
     typeof activeTab === 'string'
       ? tabs.findIndex((tab) => 'name' in tab && tab.name === activeTab)
       : activeTab
+  // A hidden tab stays requested, so it comes back once it's visible again
   const activeTabIndex =
-    requestedTabIndex !== undefined && tabs[requestedTabIndex]
+    requestedTabIndex !== undefined && tabStates[requestedTabIndex]?.passesCondition
       ? requestedTabIndex
       : (tabStates.find(({ passesCondition }) => passesCondition)?.index ?? 0)
 
@@ -99,16 +100,6 @@ const TabsFieldComponent: TabsFieldClientComponent = (props) => {
       : activeTabDescription
 
   const hasVisibleTabs = tabStates.some(({ passesCondition }) => passesCondition)
-
-  useEffect(() => {
-    if (activeTabInfo?.passesCondition === false) {
-      const nextTab = tabStates.find(({ passesCondition }) => passesCondition)
-      if (nextTab) {
-        // Keep the saved tab so it comes back once it's visible again
-        setActiveTab(nextTab.index, { persist: false })
-      }
-    }
-  }, [activeTabInfo, tabStates, setActiveTab])
 
   return (
     <div
