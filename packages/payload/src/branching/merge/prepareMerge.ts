@@ -1,14 +1,17 @@
 import type { Payload, PayloadRequest } from '../../types/index.js'
+import type { ResolvedChange } from '../effectiveOperations.js'
 import type { MergeResult } from '../merge.js'
 import type { BranchOperation, MergeableChange, MergeWarning } from '../types.js'
 import type { BranchMergeValidationError } from '../validation.js'
 
+import { APIError } from '../../errors/index.js'
 import { createPayloadRequest } from '../../utilities/createPayloadRequest.js'
 import { assertBranchActionAccess } from '../assertBranchActionAccess.js'
 import { resolveEffectiveOperations } from '../effectiveOperations.js'
+import { MergeValidationSources } from '../mergeValidationSources.js'
 import {
+  resolveMergeDependencies,
   runGlobalMergePreflight,
-  runMergeDependencyPreflight,
   runMergePreflight,
 } from '../preflight.js'
 import { withoutBranch } from '../resolveBranch.js'
@@ -20,9 +23,9 @@ import {
   MAIN_BRANCH,
 } from '../types.js'
 import {
-  createBranchMergeValidationRequest,
   createMainBranchRequest,
-  prepareBranchMergeValidationCandidates,
+  defaultBranchMergeValidation,
+  validatePendingMerge,
 } from '../validation.js'
 import { inspectFailedCleanups } from './retryFailedCleanups.js'
 import { changeDocID } from './utilities.js'
@@ -109,37 +112,17 @@ export const prepareMerge = async ({
     (change) => change.entityType === 'global',
   ) as PreparedBranchChange[]
   const resolved = await resolveEffectiveOperations({ branch, changes: pending, payload, req })
-  const targetReq = createMainBranchRequest({ req })
-  const blocked = overrideAccess
-    ? []
-    : await runMergePreflight({ payload, pending: resolved, req: targetReq })
-  const blockedGlobals = overrideAccess
-    ? []
-    : await runGlobalMergePreflight({ payload, pending: pendingGlobals, req: targetReq })
-
-  blocked.push(...blockedGlobals)
-  blocked.push(
-    ...(await runMergeDependencyPreflight({
-      initiallyBlocked: blocked,
-      payload,
-      pending: resolved,
-      pendingGlobals,
-      req: targetReq,
-    })),
-  )
-
-  const validationCandidates = await prepareBranchMergeValidationCandidates({
-    payload,
-    pending: resolved,
-    pendingGlobals,
-    req: targetReq,
-  })
-  const validation = await payload.config.branching.validate({
+  const { blocked, cycleError, validation } = await checkPendingMerge({
     branch,
-    candidates: validationCandidates,
-    req: createBranchMergeValidationRequest({ req: targetReq }),
-    target: MAIN_BRANCH,
+    overrideAccess,
+    payload,
+    pendingGlobals,
+    req,
+    resolved,
   })
+  if (!dryRun && cycleError) {
+    throw cycleError
+  }
   const hasPreflightErrors = blocked.length > 0 || !validation.valid
   const applicable = hasPreflightErrors ? [] : pending
   const applicableGlobals = hasPreflightErrors ? [] : pendingGlobals
@@ -238,45 +221,88 @@ export const revalidatePreparedMerge = async ({
     payload,
     req,
   })
-  const targetReq = createMainBranchRequest({ req })
-  const blocked = overrideAccess
-    ? []
-    : await runMergePreflight({ payload, pending: refreshedResolved, req: targetReq })
-  const blockedGlobals = overrideAccess
-    ? []
-    : await runGlobalMergePreflight({
-        payload,
-        pending: applicableGlobals,
-        req: targetReq,
-      })
-
-  blocked.push(...blockedGlobals)
-  blocked.push(
-    ...(await runMergeDependencyPreflight({
-      initiallyBlocked: blocked,
-      payload,
-      pending: refreshedResolved,
-      pendingGlobals: applicableGlobals,
-      req: targetReq,
-    })),
-  )
-
-  const validationCandidates = await prepareBranchMergeValidationCandidates({
-    payload,
-    pending: refreshedResolved,
-    pendingGlobals: applicableGlobals,
-    req: targetReq,
-  })
-  const validation = await payload.config.branching.validate({
+  const { blocked, cycleError, validation } = await checkPendingMerge({
     branch,
-    candidates: validationCandidates,
-    req: createBranchMergeValidationRequest({ req: targetReq }),
-    target: MAIN_BRANCH,
+    overrideAccess,
+    payload,
+    pendingGlobals: applicableGlobals,
+    req,
+    resolved: refreshedResolved,
   })
+
+  if (cycleError) {
+    throw cycleError
+  }
 
   return {
     blocked,
     isValid: blocked.length === 0 && validation.valid,
     validationErrors: validation.errors,
   }
+}
+
+async function checkPendingMerge({
+  branch,
+  overrideAccess,
+  payload,
+  pendingGlobals,
+  req,
+  resolved,
+}: {
+  branch: string
+  overrideAccess: boolean
+  payload: Payload
+  pendingGlobals: PreparedBranchChange[]
+  req: PayloadRequest
+  resolved: ResolvedChange[]
+}) {
+  const targetReq = createMainBranchRequest({ req })
+  const validationSources = overrideAccess
+    ? undefined
+    : new MergeValidationSources({
+        cacheDocuments: payload.config.branching.validate === defaultBranchMergeValidation,
+      })
+  const blocked = overrideAccess
+    ? []
+    : await runMergePreflight({ payload, pending: resolved, req: targetReq, validationSources })
+  const blockedGlobals = overrideAccess
+    ? []
+    : await runGlobalMergePreflight({
+        payload,
+        pending: pendingGlobals,
+        req: targetReq,
+        validationSources,
+      })
+
+  blocked.push(...blockedGlobals)
+  const dependencies = await resolveMergeDependencies({
+    initiallyBlocked: blocked,
+    payload,
+    pending: resolved,
+    pendingGlobals,
+    req: targetReq,
+  })
+  blocked.push(...dependencies.blocked)
+
+  const blockedChangeIDs = blocked.length
+    ? new Set(blocked.map(({ changeID }) => String(changeID)))
+    : undefined
+  const validation = await validatePendingMerge({
+    branch,
+    overrideAccess,
+    payload,
+    pending: blockedChangeIDs
+      ? resolved.filter(({ change }) => !blockedChangeIDs.has(String(change.id)))
+      : resolved,
+    pendingGlobals: blockedChangeIDs
+      ? pendingGlobals.filter(({ id }) => !blockedChangeIDs.has(String(id)))
+      : pendingGlobals,
+    req: targetReq,
+    validationSources,
+  })
+  const cycleError =
+    dependencies.isBlockedOnlyByCycle && validation.valid
+      ? new APIError('The selected changes contain a circular dependency.', 409)
+      : undefined
+  return { blocked, cycleError, validation }
 }

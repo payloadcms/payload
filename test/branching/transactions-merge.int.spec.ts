@@ -1,15 +1,13 @@
-import type { Payload, PayloadRequest } from 'payload'
+import type { Payload, PayloadRequest, User } from 'payload'
 
 import { commitTransaction, createPayloadRequest, initTransaction, killTransaction } from 'payload'
 import { expect, vi } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
 import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import { mongooseList } from '../__helpers/shared/isMongoose.js'
-import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -19,13 +17,9 @@ import {
   pagesSlug,
   postsSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 type BranchMergeTestChange = {
   afterVersionID?: string
@@ -56,11 +50,12 @@ const transactionCapableMongooseAdapters = new Set(
 )
 
 const createBranchRecord = ({ name }: { name: string }) =>
-  payload.create({ collection: branchesSlug, data: { name } })
+  payload.create({ collection: branchesSlug, data: { name }, user })
 
 const findBranchChanges = ({ branch }: { branch: string }) =>
   payload.find({
     collection: branchChangesSlug,
+    overrideAccess: true,
     pagination: false,
     where: { branch: { equals: branch } },
   })
@@ -73,6 +68,7 @@ const findBranchMergeEvent = async ({
   const mergeEvents = await payload.find({
     collection: branchMergesSlug,
     pagination: false,
+    user,
     where: { branch: { equals: branch } },
   })
 
@@ -85,17 +81,10 @@ test.suite(
   'Branching: transactions-merge',
   { config: './config.ts', resetBetweenTests: false },
   () => {
-    test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-      payload = createTrustedPayload(payloadInstance)
-      restClient = restClientInstance
+    test.beforeAll(async ({ payloadInstance }) => {
+      payload = payloadInstance
 
-      const login = await restClient
-        .POST('/users/login', {
-          body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-        })
-        .then((res) => res.json())
-
-      token = login.token
+      user = await loginBranchUser({ payload })
     })
 
     /**
@@ -115,22 +104,23 @@ test.suite(
         deleteOneSpy = undefined
 
         for (const collection of [pagesSlug, postsSlug]) {
-          const rows = await payload.find({ branch: false, collection, pagination: false })
+          const rows = await payload.find({ branch: false, collection, pagination: false, user })
 
           for (const row of rows.docs) {
-            await payload.delete({ id: row.id, branch: false, collection })
+            await payload.delete({ id: row.id, branch: false, collection, user })
           }
         }
 
         for (const collection of [branchChangesSlug, branchMergesSlug, branchesSlug]) {
           const found = await payload.find({
             collection,
+            overrideAccess: true,
             pagination: false,
             where: { [collection === branchesSlug ? 'name' : 'branch']: { equals: branchName } },
           })
 
           for (const row of found.docs) {
-            await payload.delete({ id: row.id, collection })
+            await payload.delete({ id: row.id, collection, overrideAccess: true })
           }
         }
       })
@@ -145,6 +135,7 @@ test.suite(
           const mainDocument = await payload.create({
             collection: postsSlug,
             data: { title: 'Unknown commit original' },
+            user,
           })
 
           await payload.update({
@@ -152,6 +143,7 @@ test.suite(
             branch: branchName,
             collection: postsSlug,
             data: { title: 'Unknown commit edited' },
+            user,
           })
 
           const beginTransaction = payload.db.beginTransaction.bind(payload.db)
@@ -183,14 +175,15 @@ test.suite(
             })
 
           try {
-            await expect(
-              payload.branches.merge({ branch: branchName, overrideAccess: true }),
-            ).rejects.toBe(commitError)
+            await expect(payload.branches.merge({ branch: branchName, user })).rejects.toBe(
+              commitError,
+            )
 
             const branch = (
               await payload.find({
                 collection: branchesSlug,
                 pagination: false,
+                user,
                 where: { name: { equals: branchName } },
               })
             ).docs[0]
@@ -213,7 +206,7 @@ test.suite(
             })
 
             await expect(
-              payload.branches.merge({ branch: branchName, overrideAccess: true }),
+              payload.branches.merge({ branch: branchName, user }),
             ).rejects.toMatchObject({ status: 409 })
           } finally {
             commitSpy.mockRestore()
@@ -230,10 +223,12 @@ test.suite(
         const first = await payload.create({
           collection: postsSlug,
           data: { title: 'First original' },
+          user,
         })
         const second = await payload.create({
           collection: postsSlug,
           data: { title: 'Second original' },
+          user,
         })
 
         await payload.update({
@@ -241,30 +236,43 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'First edited' },
+          user,
         })
         await payload.update({
           id: second.id,
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Second edited' },
+          user,
         })
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Second edited') {
             throw new Error('Simulated non-transactional merge failure')
           }
         }
 
         try {
-          await expect(
-            payload.branches.merge({ branch: branchName, overrideAccess: true }),
-          ).rejects.toThrow('Simulated non-transactional merge failure')
+          await expect(payload.branches.merge({ branch: branchName, user })).rejects.toThrow(
+            'Simulated non-transactional merge failure',
+          )
 
           const sourceRows = await payload.find({
             branch: false,
             collection: postsSlug,
+            overrideAccess: true,
             pagination: false,
             showHiddenFields: true,
             where: { _branch: { equals: branchName } },
@@ -295,10 +303,12 @@ test.suite(
         const versionedDocument = await payload.create({
           collection: pagesSlug,
           data: { title: 'Versioned original' },
+          user,
         })
         const failingDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Failure original' },
+          user,
         })
 
         await payload.update({
@@ -306,37 +316,51 @@ test.suite(
           branch: branchName,
           collection: pagesSlug,
           data: { title: 'Versioned edited' },
+          user,
         })
         await payload.update({
           id: failingDocument.id,
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Failure edited' },
+          user,
         })
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Failure edited') {
             throw new Error('Simulated failure after versioned write')
           }
         }
 
         try {
-          await expect(
-            payload.branches.merge({ branch: branchName, overrideAccess: true }),
-          ).rejects.toThrow('Simulated failure after versioned write')
+          await expect(payload.branches.merge({ branch: branchName, user })).rejects.toThrow(
+            'Simulated failure after versioned write',
+          )
 
           const onMain = await payload.findByID({
             id: versionedDocument.id,
             collection: pagesSlug,
             draft: true,
+            user,
           })
           const onBranch = await payload.findByID({
             id: versionedDocument.id,
             branch: branchName,
             collection: pagesSlug,
             draft: true,
+            user,
           })
           const remainingChanges = await findBranchChanges({ branch: branchName })
           const mergeEvent = await findBranchMergeEvent({ branch: branchName })
@@ -366,21 +390,25 @@ test.suite(
         await payload.updateGlobal({
           slug: homepageGlobalSlug,
           data: { _status: 'published', heroTitle: 'Global versioned original' },
+          user,
         })
         await payload.updateGlobal({
           slug: headerGlobalSlug,
           data: { navLabel: 'Global failure original' },
+          user,
         })
         await payload.updateGlobal({
           slug: homepageGlobalSlug,
           branch: branchName,
           data: { heroTitle: 'Global versioned edited' },
           draft: true,
+          user,
         })
         await payload.updateGlobal({
           slug: headerGlobalSlug,
           branch: branchName,
           data: { navLabel: 'Global failure edited' },
+          user,
         })
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
@@ -390,18 +418,20 @@ test.suite(
         }
 
         try {
-          await expect(
-            payload.branches.merge({ branch: branchName, overrideAccess: true }),
-          ).rejects.toThrow('Simulated failure after versioned global write')
+          await expect(payload.branches.merge({ branch: branchName, user })).rejects.toThrow(
+            'Simulated failure after versioned global write',
+          )
 
           const onMain = await payload.findGlobal({
             slug: homepageGlobalSlug,
             draft: true,
+            user,
           })
           const onBranch = await payload.findGlobal({
             slug: homepageGlobalSlug,
             branch: branchName,
             draft: true,
+            user,
           })
           const remainingChanges = await findBranchChanges({ branch: branchName })
           const mergeEvent = await findBranchMergeEvent({ branch: branchName })
@@ -423,7 +453,7 @@ test.suite(
           hookSpy.headerBeforeOperation = undefined
           beginTransactionSpy.mockRestore()
 
-          const req = await createPayloadRequest({ branch: false, payload })
+          const req = await createPayloadRequest({ branch: false, payload, user })
 
           await payload.db.deleteBranchGlobal?.({
             branch: branchName,
@@ -438,10 +468,12 @@ test.suite(
           await payload.updateGlobal({
             slug: homepageGlobalSlug,
             data: { _status: 'published', heroTitle: 'main published' },
+            user,
           })
           await payload.updateGlobal({
             slug: headerGlobalSlug,
             data: { navLabel: 'main label' },
+            user,
           })
         }
       })
@@ -454,10 +486,12 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Created on branch' },
+          user,
         })
         const failingDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Failure original' },
+          user,
         })
 
         await payload.update({
@@ -465,24 +499,36 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Failure edited' },
+          user,
         })
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Failure edited') {
             throw new Error('Simulated failure after branch create')
           }
         }
 
         try {
-          await expect(
-            payload.branches.merge({ branch: branchName, overrideAccess: true }),
-          ).rejects.toThrow('Simulated failure after branch create')
+          await expect(payload.branches.merge({ branch: branchName, user })).rejects.toThrow(
+            'Simulated failure after branch create',
+          )
 
           const onMain = await payload.find({
             branch: false,
             collection: postsSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [{ id: { equals: createdOnBranch.id } }, { _branch: { equals: 'main' } }],
@@ -492,6 +538,7 @@ test.suite(
             id: createdOnBranch.id,
             branch: branchName,
             collection: postsSlug,
+            user,
           })
           const remainingChanges = await findBranchChanges({ branch: branchName })
           const mergeEvent = await findBranchMergeEvent({ branch: branchName })
@@ -520,6 +567,7 @@ test.suite(
         const versionedDocument = await payload.create({
           collection: pagesSlug,
           data: { title: 'Unknown application original' },
+          user,
         })
 
         await payload.update({
@@ -527,6 +575,7 @@ test.suite(
           branch: branchName,
           collection: pagesSlug,
           data: { title: 'Unknown application edited' },
+          user,
         })
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
@@ -546,20 +595,22 @@ test.suite(
         })
 
         try {
-          await expect(
-            payload.branches.merge({ branch: branchName, overrideAccess: true }),
-          ).rejects.toThrow('Simulated application progress failure')
+          await expect(payload.branches.merge({ branch: branchName, user })).rejects.toThrow(
+            'Simulated application progress failure',
+          )
 
           const onMain = await payload.findByID({
             id: versionedDocument.id,
             collection: pagesSlug,
             draft: true,
+            user,
           })
           const onBranch = await payload.findByID({
             id: versionedDocument.id,
             branch: branchName,
             collection: pagesSlug,
             draft: true,
+            user,
           })
           const remainingChanges = await findBranchChanges({ branch: branchName })
           const mergeEvent = await findBranchMergeEvent({ branch: branchName })
@@ -587,10 +638,12 @@ test.suite(
         const versionedDocument = await payload.create({
           collection: pagesSlug,
           data: { title: 'Unknown recovery original' },
+          user,
         })
         const failingDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Unknown recovery failure original' },
+          user,
         })
 
         await payload.update({
@@ -598,12 +651,14 @@ test.suite(
           branch: branchName,
           collection: pagesSlug,
           data: { title: 'Unknown recovery edited' },
+          user,
         })
         await payload.update({
           id: failingDocument.id,
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Unknown recovery failure edited' },
+          user,
         })
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
@@ -622,27 +677,39 @@ test.suite(
           return updateOne(args)
         })
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Unknown recovery failure edited') {
             throw new Error('Simulated original merge failure')
           }
         }
 
         try {
-          await expect(
-            payload.branches.merge({ branch: branchName, overrideAccess: true }),
-          ).rejects.toThrow('Simulated original merge failure')
+          await expect(payload.branches.merge({ branch: branchName, user })).rejects.toThrow(
+            'Simulated original merge failure',
+          )
 
           const onMain = await payload.findByID({
             id: versionedDocument.id,
             collection: pagesSlug,
             draft: true,
+            user,
           })
           const onBranch = await payload.findByID({
             id: versionedDocument.id,
             branch: branchName,
             collection: pagesSlug,
             draft: true,
+            user,
           })
           const remainingChanges = await findBranchChanges({ branch: branchName })
           const mergeEvent = await findBranchMergeEvent({ branch: branchName })
@@ -673,10 +740,12 @@ test.suite(
         const versionedDocument = await payload.create({
           collection: pagesSlug,
           data: { title: 'Pruned recovery original' },
+          user,
         })
         const failingDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Pruned recovery failure original' },
+          user,
         })
         const req = await createPayloadRequest({ branch: false, payload })
         const beforeVersions = await payload.db.findVersions({
@@ -695,17 +764,29 @@ test.suite(
           branch: branchName,
           collection: pagesSlug,
           data: { title: 'Pruned recovery edited' },
+          user,
         })
         await payload.update({
           id: failingDocument.id,
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Pruned recovery failure edited' },
+          user,
         })
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
 
-        hookSpy.beforeChange = async ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = async ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Pruned recovery failure edited') {
             await payload.db.deleteVersions({
               collection: pagesSlug,
@@ -717,20 +798,22 @@ test.suite(
         }
 
         try {
-          await expect(
-            payload.branches.merge({ branch: branchName, overrideAccess: true }),
-          ).rejects.toThrow('Simulated failure after pruning the recovery version')
+          await expect(payload.branches.merge({ branch: branchName, user })).rejects.toThrow(
+            'Simulated failure after pruning the recovery version',
+          )
 
           const onMain = await payload.findByID({
             id: versionedDocument.id,
             collection: pagesSlug,
             draft: true,
+            user,
           })
           const onBranch = await payload.findByID({
             id: versionedDocument.id,
             branch: branchName,
             collection: pagesSlug,
             draft: true,
+            user,
           })
           const mergeEvent = await findBranchMergeEvent({ branch: branchName })
           const unresolvedChange = mergeEvent.changes.find(
@@ -758,10 +841,12 @@ test.suite(
         const versionedDocument = await payload.create({
           collection: pagesSlug,
           data: { title: 'Intervening recovery original' },
+          user,
         })
         const failingDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Intervening recovery failure original' },
+          user,
         })
 
         await payload.update({
@@ -769,37 +854,51 @@ test.suite(
           branch: branchName,
           collection: pagesSlug,
           data: { title: 'Intervening recovery branch edit' },
+          user,
         })
         await payload.update({
           id: failingDocument.id,
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Intervening recovery failure edit' },
+          user,
         })
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
 
-        hookSpy.beforeChange = async ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = async ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Intervening recovery failure edit') {
             await payload.update({
               id: versionedDocument.id,
               collection: pagesSlug,
               data: { title: 'Intervening main edit' },
               draft: true,
+              user,
             })
             throw new Error('Simulated failure after intervening target edit')
           }
         }
 
         try {
-          await expect(
-            payload.branches.merge({ branch: branchName, overrideAccess: true }),
-          ).rejects.toThrow('Simulated failure after intervening target edit')
+          await expect(payload.branches.merge({ branch: branchName, user })).rejects.toThrow(
+            'Simulated failure after intervening target edit',
+          )
 
           const onMain = await payload.findByID({
             id: versionedDocument.id,
             collection: pagesSlug,
             draft: true,
+            user,
           })
           const mergeEvent = await findBranchMergeEvent({ branch: branchName })
           const recoveredChange = mergeEvent.changes.find(
@@ -826,10 +925,12 @@ test.suite(
         const versionedDocument = await payload.create({
           collection: pagesSlug,
           data: { title: 'Recovery failure original' },
+          user,
         })
         const failingDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Later failure original' },
+          user,
         })
 
         await payload.update({
@@ -837,12 +938,14 @@ test.suite(
           branch: branchName,
           collection: pagesSlug,
           data: { title: 'Recovery failure branch edit' },
+          user,
         })
         await payload.update({
           id: failingDocument.id,
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Later failure branch edit' },
+          user,
         })
 
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
@@ -850,21 +953,32 @@ test.suite(
           .spyOn(payload, 'restoreVersion')
           .mockRejectedValueOnce(new Error('Simulated target recovery failure'))
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Later failure branch edit') {
             throw new Error('Simulated original merge failure before recovery')
           }
         }
 
         try {
-          await expect(
-            payload.branches.merge({ branch: branchName, overrideAccess: true }),
-          ).rejects.toThrow('Simulated original merge failure before recovery')
+          await expect(payload.branches.merge({ branch: branchName, user })).rejects.toThrow(
+            'Simulated original merge failure before recovery',
+          )
 
           const onMain = await payload.findByID({
             id: versionedDocument.id,
             collection: pagesSlug,
             draft: true,
+            user,
           })
           const remainingChanges = await findBranchChanges({ branch: branchName })
           const mergeEvent = await findBranchMergeEvent({ branch: branchName })
@@ -895,6 +1009,7 @@ test.suite(
         const mainDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Cleanup original' },
+          user,
         })
 
         await payload.update({
@@ -902,12 +1017,14 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Cleanup edited' },
+          user,
         })
 
         const shadow = (
           await payload.find({
             branch: false,
             collection: postsSlug,
+            overrideAccess: true,
             pagination: false,
             showHiddenFields: true,
             where: { _branch: { equals: branchName } },
@@ -925,15 +1042,16 @@ test.suite(
 
         const result = await payload.branches.merge({
           branch: branchName,
-          overrideAccess: true,
+          user,
         })
 
         expect(result.merged).toHaveLength(1)
 
-        const onMain = await payload.findByID({ id: mainDocument.id, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocument.id, collection: postsSlug, user })
         const sourceRows = await payload.find({
           branch: false,
           collection: postsSlug,
+          overrideAccess: true,
           pagination: false,
           showHiddenFields: true,
           where: { _branch: { equals: branchName } },
@@ -962,6 +1080,7 @@ test.suite(
         const mainDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Cleanup retry original' },
+          user,
         })
 
         await payload.update({
@@ -969,12 +1088,14 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Cleanup retry edited' },
+          user,
         })
 
         const shadow = (
           await payload.find({
             branch: false,
             collection: postsSlug,
+            overrideAccess: true,
             pagination: false,
             showHiddenFields: true,
             where: { _branch: { equals: branchName } },
@@ -991,13 +1112,23 @@ test.suite(
 
           return originalDeleteOne(args)
         })
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Cleanup retry edited') {
             targetWriteCount += 1
           }
         }
 
-        await payload.branches.merge({ branch: branchName, overrideAccess: true })
+        await payload.branches.merge({ branch: branchName, user })
 
         expect(targetWriteCount).toBeGreaterThan(0)
 
@@ -1017,12 +1148,13 @@ test.suite(
           status: 'cleanupFailed',
         })
 
-        await payload.branches.merge({ branch: branchName, overrideAccess: true })
+        await payload.branches.merge({ branch: branchName, user })
 
-        const onMain = await payload.findByID({ id: mainDocument.id, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocument.id, collection: postsSlug, user })
         const sourceRows = await payload.find({
           branch: false,
           collection: postsSlug,
+          overrideAccess: true,
           pagination: false,
           showHiddenFields: true,
           where: { _branch: { equals: branchName } },
@@ -1049,6 +1181,7 @@ test.suite(
         const mainDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Cleanup retry claim original' },
+          user,
         })
 
         await payload.update({
@@ -1056,12 +1189,14 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Cleanup retry claim edited' },
+          user,
         })
 
         const shadow = (
           await payload.find({
             branch: false,
             collection: postsSlug,
+            overrideAccess: true,
             pagination: false,
             showHiddenFields: true,
             where: { _branch: { equals: branchName } },
@@ -1078,7 +1213,7 @@ test.suite(
           return originalDeleteOne(args)
         })
 
-        await payload.branches.merge({ branch: branchName, overrideAccess: true })
+        await payload.branches.merge({ branch: branchName, user })
 
         deleteOneSpy.mockRestore()
 
@@ -1090,7 +1225,7 @@ test.suite(
               await payload.findByID({
                 id: branchDocument.id,
                 collection: branchesSlug,
-                overrideAccess: true,
+                user,
               })
             ).status
           }
@@ -1100,7 +1235,7 @@ test.suite(
         const retryResult = await payload.branches
           .merge({
             branch: branchName,
-            overrideAccess: true,
+            user,
           })
           .finally(() => {
             updateSpy.mockRestore()
@@ -1119,6 +1254,7 @@ test.suite(
         const mainDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Cleanup retry original' },
+          user,
         })
 
         await payload.update({
@@ -1126,12 +1262,14 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'First merged source' },
+          user,
         })
 
         const shadow = (
           await payload.find({
             branch: false,
             collection: postsSlug,
+            overrideAccess: true,
             pagination: false,
             showHiddenFields: true,
             where: { _branch: { equals: branchName } },
@@ -1148,27 +1286,30 @@ test.suite(
           return originalDeleteOne(args)
         })
 
-        await payload.branches.merge({ branch: branchName, overrideAccess: true })
+        await payload.branches.merge({ branch: branchName, user })
         await payload.update({
           id: mainDocument.id,
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Newer source work' },
+          user,
         })
 
         const retryResult = await payload.branches.merge({
           branch: branchName,
-          overrideAccess: true,
+          user,
         })
-        const onMain = await payload.findByID({ id: mainDocument.id, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocument.id, collection: postsSlug, user })
         const onBranch = await payload.findByID({
           id: mainDocument.id,
           branch: branchName,
           collection: postsSlug,
+          user,
         })
         const sourceRows = await payload.find({
           branch: false,
           collection: postsSlug,
+          overrideAccess: true,
           pagination: false,
           showHiddenFields: true,
           where: { _branch: { equals: branchName } },
@@ -1197,6 +1338,7 @@ test.suite(
           branch: branchName,
           collection: pagesSlug,
           data: { title: 'Created version cleanup retry' },
+          user,
         })
         const beginTransactionSpy = vi.spyOn(payload.db, 'beginTransaction').mockResolvedValue(null)
         const originalDeleteVersions = payload.db.deleteVersions.bind(payload.db)
@@ -1217,7 +1359,7 @@ test.suite(
         }
 
         try {
-          await payload.branches.merge({ branch: branchName, overrideAccess: true })
+          await payload.branches.merge({ branch: branchName, user })
 
           const targetWriteCountAfterFirstMerge = targetWriteCount
           const failedEvent = await findBranchMergeEvent({ branch: branchName })
@@ -1227,12 +1369,13 @@ test.suite(
 
           const retryResult = await payload.branches.merge({
             branch: branchName,
-            overrideAccess: true,
+            user,
           })
           const onMain = await payload.findByID({
             id: createdOnBranch.id,
             collection: pagesSlug,
             draft: true,
+            user,
           })
           const remainingChanges = await findBranchChanges({ branch: branchName })
           const eventAfterRetry = await findBranchMergeEvent({ branch: branchName })
@@ -1261,18 +1404,21 @@ test.suite(
         const mainDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Delete after commit' },
+          user,
         })
 
         await payload.delete({
           id: mainDocument.id,
           branch: branchName,
           collection: postsSlug,
+          user,
         })
 
         const deletionMarker = (
           await payload.find({
             branch: false,
             collection: postsSlug,
+            overrideAccess: true,
             pagination: false,
             showHiddenFields: true,
             where: { _branch: { equals: branchName } },
@@ -1291,17 +1437,19 @@ test.suite(
 
         const result = await payload.branches.merge({
           branch: branchName,
-          overrideAccess: true,
+          user,
         })
 
         const onMain = await payload.find({
           collection: postsSlug,
           pagination: false,
+          user,
           where: { id: { equals: mainDocument.id } },
         })
         const sourceRows = await payload.find({
           branch: false,
           collection: postsSlug,
+          overrideAccess: true,
           pagination: false,
           showHiddenFields: true,
           where: { _branch: { equals: branchName } },
@@ -1321,17 +1469,19 @@ test.suite(
 
         const retryResult = await payload.branches.merge({
           branch: branchName,
-          overrideAccess: true,
+          user,
         })
         const sourceRowsAfterRetry = await payload.find({
           branch: false,
           collection: postsSlug,
+          overrideAccess: true,
           pagination: false,
           showHiddenFields: true,
           where: { _branch: { equals: branchName } },
         })
         const changesAfterRetry = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: branchName } },
         })
@@ -1355,11 +1505,13 @@ test.suite(
         await payload.updateGlobal({
           slug: headerGlobalSlug,
           data: { navLabel: 'Global cleanup original' },
+          user,
         })
         await payload.updateGlobal({
           slug: headerGlobalSlug,
           branch: branchName,
           data: { navLabel: 'Global cleanup edited' },
+          user,
         })
 
         const deleteBranchGlobalSpy = vi
@@ -1374,10 +1526,14 @@ test.suite(
         try {
           const result = await payload.branches.merge({
             branch: branchName,
-            overrideAccess: true,
+            user,
           })
-          const onMain = await payload.findGlobal({ slug: headerGlobalSlug })
-          const onBranch = await payload.findGlobal({ slug: headerGlobalSlug, branch: branchName })
+          const onMain = await payload.findGlobal({ slug: headerGlobalSlug, user })
+          const onBranch = await payload.findGlobal({
+            slug: headerGlobalSlug,
+            branch: branchName,
+            user,
+          })
           const remainingChanges = await findBranchChanges({ branch: branchName })
           const failedEvent = await findBranchMergeEvent({ branch: branchName })
 
@@ -1395,10 +1551,11 @@ test.suite(
           const targetWriteCountAfterFirstMerge = targetWriteCount
           const retryResult = await payload.branches.merge({
             branch: branchName,
-            overrideAccess: true,
+            user,
           })
           const changesAfterRetry = await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: { branch: { equals: branchName } },
           })
@@ -1424,6 +1581,7 @@ test.suite(
           await payload.updateGlobal({
             slug: headerGlobalSlug,
             data: { navLabel: 'main label' },
+            user,
           })
         }
       })
@@ -1435,11 +1593,13 @@ test.suite(
         await payload.updateGlobal({
           slug: headerGlobalSlug,
           data: { navLabel: 'Global cleanup retry original' },
+          user,
         })
         await payload.updateGlobal({
           slug: headerGlobalSlug,
           branch: branchName,
           data: { navLabel: 'First global merged source' },
+          user,
         })
 
         const deleteBranchGlobalSpy = vi
@@ -1447,21 +1607,23 @@ test.suite(
           .mockRejectedValueOnce(new Error('Simulated global cleanup failure before newer work'))
 
         try {
-          await payload.branches.merge({ branch: branchName, overrideAccess: true })
+          await payload.branches.merge({ branch: branchName, user })
           await payload.updateGlobal({
             slug: headerGlobalSlug,
             branch: branchName,
             data: { navLabel: 'Newer global source work' },
+            user,
           })
 
           const retryResult = await payload.branches.merge({
             branch: branchName,
-            overrideAccess: true,
+            user,
           })
-          const onMain = await payload.findGlobal({ slug: headerGlobalSlug })
+          const onMain = await payload.findGlobal({ slug: headerGlobalSlug, user })
           const onBranch = await payload.findGlobal({
             slug: headerGlobalSlug,
             branch: branchName,
+            user,
           })
           const remainingChanges = await findBranchChanges({ branch: branchName })
           const mergeEvent = await findBranchMergeEvent({ branch: branchName })
@@ -1487,6 +1649,7 @@ test.suite(
           await payload.updateGlobal({
             slug: headerGlobalSlug,
             data: { navLabel: 'main label' },
+            user,
           })
         }
       })
@@ -1498,10 +1661,12 @@ test.suite(
         const firstDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Batch cleanup first original' },
+          user,
         })
         const secondDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Batch cleanup second original' },
+          user,
         })
 
         await payload.update({
@@ -1509,16 +1674,19 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Batch cleanup first edited' },
+          user,
         })
         await payload.update({
           id: secondDocument.id,
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Batch cleanup second edited' },
+          user,
         })
 
         const pendingChanges = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           sort: 'createdAt',
           where: { branch: { equals: branchName } },
@@ -1532,11 +1700,17 @@ test.suite(
 
         hookSpy.beforeChange = async ({
           data,
+          operation,
           req,
         }: {
           data: Record<string, unknown>
+          operation: string
           req: PayloadRequest
         }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (typeof data.title === 'string') {
             targetHookTitles.push(data.title)
           }
@@ -1553,7 +1727,7 @@ test.suite(
         }
 
         try {
-          await payload.branches.merge({ branch: branchName, overrideAccess: true })
+          await payload.branches.merge({ branch: branchName, user })
 
           expect(batchProcessingSpy).toHaveBeenCalledWith({
             operations: pendingChanges.docs.map(({ id }) => ({
@@ -1576,6 +1750,7 @@ test.suite(
             collection: postsSlug,
             pagination: false,
             sort: 'createdAt',
+            user,
             where: { id: { in: [firstDocument.id, secondDocument.id] } },
           })
 
@@ -1595,10 +1770,12 @@ test.suite(
         const firstDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Partial batch first original' },
+          user,
         })
         const secondDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Partial batch second original' },
+          user,
         })
 
         await payload.update({
@@ -1606,12 +1783,14 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Partial batch first edited' },
+          user,
         })
         await payload.update({
           id: secondDocument.id,
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Partial batch second edited' },
+          user,
         })
 
         const deleteOne = payload.db.deleteOne.bind(payload.db)
@@ -1630,10 +1809,11 @@ test.suite(
         try {
           const result = await payload.branches.merge({
             branch: branchName,
-            overrideAccess: true,
+            user,
           })
           const remainingChanges = await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             sort: 'createdAt',
             where: { branch: { equals: branchName } },
@@ -1656,10 +1836,11 @@ test.suite(
 
           const retryResult = await payload.branches.merge({
             branch: branchName,
-            overrideAccess: true,
+            user,
           })
           const changesAfterRetry = await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: { branch: { equals: branchName } },
           })
@@ -1678,6 +1859,7 @@ test.suite(
         const mainDocument = await payload.create({
           collection: postsSlug,
           data: { title: 'Rejected batch original' },
+          user,
         })
 
         await payload.update({
@@ -1685,6 +1867,7 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Rejected batch edited' },
+          user,
         })
 
         const batchProcessing = payload.db.batchProcessing.bind(payload.db)
@@ -1694,7 +1877,17 @@ test.suite(
           .mockImplementation((args) => batchProcessing(args))
         let targetWriteCount = 0
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Rejected batch edited') {
             targetWriteCount += 1
           }
@@ -1703,7 +1896,7 @@ test.suite(
         try {
           const firstResult = await payload.branches.merge({
             branch: branchName,
-            overrideAccess: true,
+            user,
           })
           const targetWriteCountAfterFirstMerge = targetWriteCount
           const failedEvent = await findBranchMergeEvent({ branch: branchName })
@@ -1718,7 +1911,7 @@ test.suite(
 
           const retryResult = await payload.branches.merge({
             branch: branchName,
-            overrideAccess: true,
+            user,
           })
           const remainingChanges = await findBranchChanges({ branch: branchName })
           const eventAfterRetry = await findBranchMergeEvent({ branch: branchName })
@@ -1742,6 +1935,7 @@ test.suite(
         const mainDoc = await payload.create({
           collection: postsSlug,
           data: { title: 'Caller-owned original' },
+          user,
         })
 
         await payload.update({
@@ -1749,22 +1943,33 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'Caller-owned edited' },
+          user,
         })
 
-        const req = await createPayloadRequest({ branch: false, payload })
+        const req = await createPayloadRequest({ branch: false, payload, user })
         req.transactionID = 'caller-owned-merge-transaction'
         const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'Caller-owned edited') {
             throw new Error('Simulated caller-owned merge failure')
           }
         }
 
         try {
-          await expect(
-            payload.branches.merge({ branch: branchName, overrideAccess: true, req }),
-          ).rejects.toThrow('Simulated caller-owned merge failure')
+          await expect(payload.branches.merge({ branch: branchName, req })).rejects.toThrow(
+            'Simulated caller-owned merge failure',
+          )
 
           expect(rollbackTransactionSpy).not.toHaveBeenCalled()
           expect(req.transactionID).toBe('caller-owned-merge-transaction')
@@ -1785,6 +1990,7 @@ test.suite(
           const mainDocument = await payload.create({
             collection: postsSlug,
             data: { title: 'Caller-owned success original' },
+            user,
           })
 
           await payload.update({
@@ -1792,14 +1998,15 @@ test.suite(
             branch: branchName,
             collection: postsSlug,
             data: { title: 'Caller-owned success edited' },
+            user,
           })
 
-          const req = await createPayloadRequest({ branch: false, payload })
+          const req = await createPayloadRequest({ branch: false, payload, user })
 
           expect(await initTransaction(req)).toBe(true)
 
           try {
-            await payload.branches.merge({ branch: branchName, overrideAccess: true, req })
+            await payload.branches.merge({ branch: branchName, req })
 
             const beforeCommit = await findBranchMergeEvent({ branch: branchName })
 
@@ -1832,6 +2039,7 @@ test.suite(
           const mainDocument = await payload.create({
             collection: postsSlug,
             data: { title: 'Newer source original' },
+            user,
           })
 
           await payload.update({
@@ -1839,14 +2047,15 @@ test.suite(
             branch: branchName,
             collection: postsSlug,
             data: { title: 'Merge candidate' },
+            user,
           })
 
-          const req = await createPayloadRequest({ branch: false, payload })
+          const req = await createPayloadRequest({ branch: false, payload, user })
 
           expect(await initTransaction(req)).toBe(true)
 
           try {
-            await payload.branches.merge({ branch: branchName, overrideAccess: true, req })
+            await payload.branches.merge({ branch: branchName, req })
 
             await expect(
               payload.update({
@@ -1854,22 +2063,29 @@ test.suite(
                 branch: branchName,
                 collection: postsSlug,
                 data: { title: 'Newer branch work' },
+                user,
               }),
             ).rejects.toMatchObject({ status: 403 })
 
             await commitTransaction(req)
 
-            const onMain = await payload.findByID({ id: mainDocument.id, collection: postsSlug })
+            const onMain = await payload.findByID({
+              id: mainDocument.id,
+              collection: postsSlug,
+              user,
+            })
             const onBranch = await payload.findByID({
               id: mainDocument.id,
               branch: branchName,
               collection: postsSlug,
+              user,
             })
             const remainingChanges = await findBranchChanges({ branch: branchName })
             const branch = (
               await payload.find({
                 collection: branchesSlug,
                 pagination: false,
+                user,
                 where: { name: { equals: branchName } },
               })
             ).docs[0]
@@ -1902,34 +2118,38 @@ test.suite(
           await payload.updateGlobal({
             slug: headerGlobalSlug,
             data: { navLabel: 'Global source original' },
+            user,
           })
           await payload.updateGlobal({
             slug: headerGlobalSlug,
             branch: branchName,
             data: { navLabel: 'Global merge candidate' },
+            user,
           })
 
-          const req = await createPayloadRequest({ branch: false, payload })
+          const req = await createPayloadRequest({ branch: false, payload, user })
 
           expect(await initTransaction(req)).toBe(true)
 
           try {
-            await payload.branches.merge({ branch: branchName, overrideAccess: true, req })
+            await payload.branches.merge({ branch: branchName, req })
 
             await expect(
               payload.updateGlobal({
                 slug: headerGlobalSlug,
                 branch: branchName,
                 data: { navLabel: 'Newer global branch work' },
+                user,
               }),
             ).rejects.toMatchObject({ status: 403 })
 
             await commitTransaction(req)
 
-            const onMain = await payload.findGlobal({ slug: headerGlobalSlug })
+            const onMain = await payload.findGlobal({ slug: headerGlobalSlug, user })
             const onBranch = await payload.findGlobal({
               slug: headerGlobalSlug,
               branch: branchName,
+              user,
             })
             const remainingChanges = await findBranchChanges({ branch: branchName })
             const mergeEvent = await findBranchMergeEvent({ branch: branchName })
@@ -1955,6 +2175,7 @@ test.suite(
             await payload.updateGlobal({
               slug: headerGlobalSlug,
               data: { navLabel: 'main label' },
+              user,
             })
           }
         },
@@ -1970,6 +2191,7 @@ test.suite(
           const mainDocument = await payload.create({
             collection: postsSlug,
             data: { title: 'Caller-owned rollback original' },
+            user,
           })
 
           await payload.update({
@@ -1977,27 +2199,34 @@ test.suite(
             branch: branchName,
             collection: postsSlug,
             data: { title: 'Caller-owned rollback edited' },
+            user,
           })
 
-          const req = await createPayloadRequest({ branch: false, payload })
+          const req = await createPayloadRequest({ branch: false, payload, user })
 
           expect(await initTransaction(req)).toBe(true)
 
           try {
-            await payload.branches.merge({ branch: branchName, overrideAccess: true, req })
+            await payload.branches.merge({ branch: branchName, req })
             await killTransaction(req)
 
-            const onMain = await payload.findByID({ id: mainDocument.id, collection: postsSlug })
+            const onMain = await payload.findByID({
+              id: mainDocument.id,
+              collection: postsSlug,
+              user,
+            })
             const onBranch = await payload.findByID({
               id: mainDocument.id,
               branch: branchName,
               collection: postsSlug,
+              user,
             })
             const remainingChanges = await findBranchChanges({ branch: branchName })
             const branch = (
               await payload.find({
                 collection: branchesSlug,
                 pagination: false,
+                user,
                 where: { name: { equals: branchName } },
               })
             ).docs[0]
@@ -2028,14 +2257,16 @@ test.suite(
         await payload.updateGlobal({
           slug: headerGlobalSlug,
           data: { navLabel: 'Caller-owned global original' },
+          user,
         })
         await payload.updateGlobal({
           slug: headerGlobalSlug,
           branch: branchName,
           data: { navLabel: 'Caller-owned global edited' },
+          user,
         })
 
-        const req = await createPayloadRequest({ branch: false, payload })
+        const req = await createPayloadRequest({ branch: false, payload, user })
         req.transactionID = 'caller-owned-global-merge-transaction'
         const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
 
@@ -2044,9 +2275,9 @@ test.suite(
         }
 
         try {
-          await expect(
-            payload.branches.merge({ branch: branchName, overrideAccess: true, req }),
-          ).rejects.toThrow('Simulated caller-owned global merge failure')
+          await expect(payload.branches.merge({ branch: branchName, req })).rejects.toThrow(
+            'Simulated caller-owned global merge failure',
+          )
 
           expect(rollbackTransactionSpy).not.toHaveBeenCalled()
           expect(req.transactionID).toBe('caller-owned-global-merge-transaction')
@@ -2063,6 +2294,7 @@ test.suite(
           await payload.updateGlobal({
             slug: headerGlobalSlug,
             data: { navLabel: 'main label' },
+            user,
           })
         }
       })
@@ -2074,11 +2306,12 @@ test.suite(
         const mainDoc = await payload.create({
           collection: postsSlug,
           data: { title: 'Caller-owned delete original' },
+          user,
         })
 
-        await payload.delete({ id: mainDoc.id, branch: branchName, collection: postsSlug })
+        await payload.delete({ id: mainDoc.id, branch: branchName, collection: postsSlug, user })
 
-        const req = await createPayloadRequest({ branch: false, payload })
+        const req = await createPayloadRequest({ branch: false, payload, user })
         req.transactionID = 'caller-owned-delete-merge-transaction'
         const originalDeleteOne = payload.db.deleteOne.bind(payload.db)
 
@@ -2093,9 +2326,9 @@ test.suite(
         const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
 
         try {
-          await expect(
-            payload.branches.merge({ branch: branchName, overrideAccess: true, req }),
-          ).rejects.toThrow('Simulated caller-owned delete merge failure')
+          await expect(payload.branches.merge({ branch: branchName, req })).rejects.toThrow(
+            'Simulated caller-owned delete merge failure',
+          )
 
           expect(rollbackTransactionSpy).not.toHaveBeenCalled()
           expect(req.transactionID).toBe('caller-owned-delete-merge-transaction')

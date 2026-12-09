@@ -37,14 +37,9 @@ const dirname = path.dirname(filename)
 const mergeRestrictedEditorEmail = 'editor@example.com'
 export const localizedCategoryBlockSlug = 'localized-category-block'
 
-const deleteBranchAccess: Access = ({ req }) =>
-  req.payloadAPI === 'local' && !req.user ? true : req.user?.email === devUser.email
+const deleteBranchAccess: Access = ({ req }) => req.user?.email === devUser.email
 
 const readBranchAccess: Access = ({ req }) => {
-  if (req.payloadAPI === 'local' && !req.user) {
-    return true
-  }
-
   if (!req.user) {
     return false
   }
@@ -93,17 +88,15 @@ export default buildConfigWithDefaults({
     blocks: [localizedCategoryBlock],
     branching: {
       access: {
-        createBranch: ({ req }) => req.payloadAPI === 'local' || Boolean(req.user),
+        createBranch: ({ req }) => Boolean(req.user),
         deleteBranch: deleteBranchAccess,
-        discardBranch: (args) => hookSpy.discardBranchAccess?.(args) ?? deleteBranchAccess(args),
-        mergeBranch: (args) => hookSpy.mergeBranchAccess?.(args) ?? readBranchAccess(args),
         readBranch: readBranchAccess,
         updateBranch: ({ req }) => {
-          if (req.payloadAPI === 'local' && !req.user) {
-            return true
+          if (!req.user) {
+            return false
           }
 
-          return req.user?.email === devUser.email ? true : { name: { not_equals: 'scheduled' } }
+          return req.user.email === devUser.email ? true : { name: { not_equals: 'scheduled' } }
         },
       },
       hooks: {

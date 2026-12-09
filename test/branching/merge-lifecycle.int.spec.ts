@@ -1,15 +1,13 @@
 /* eslint-disable payload/no-relative-monorepo-imports -- Integration tests exercise internal branch helpers. */
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
 import { expect, vi } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { readCollectionMergeSnapshot } from '../../packages/payload/src/branching/readMergeSnapshot.js'
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -17,29 +15,18 @@ import {
   pagesSlug,
   postsSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite(
   'Branching: merge-lifecycle',
   { config: './config.ts', resetBetweenTests: false },
   () => {
-    test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-      payload = createTrustedPayload(payloadInstance)
-      restClient = restClientInstance
+    test.beforeAll(async ({ payloadInstance }) => {
+      payload = payloadInstance
 
-      const login = await restClient
-        .POST('/users/login', {
-          body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-        })
-        .then((res) => res.json())
-
-      token = login.token
+      user = await loginBranchUser({ payload })
     })
 
     /**
@@ -54,6 +41,7 @@ test.suite(
           await payload.find({
             collection: branchesSlug,
             pagination: false,
+            user,
             where: { name: { equals: slug } },
           })
         ).docs[0]
@@ -62,6 +50,7 @@ test.suite(
         await payload.create({
           collection: branchesSlug,
           data: { name: 'lifecycle' },
+          user,
         })
 
         const doc = await payload.create({
@@ -72,6 +61,7 @@ test.suite(
             order: 1,
             title: 'original on main',
           },
+          user,
         })
 
         mainDocID = doc.id
@@ -81,6 +71,7 @@ test.suite(
           branch: 'lifecycle',
           collection: postsSlug,
           data: { title: 'edited on branch' },
+          user,
         })
       })
 
@@ -93,33 +84,35 @@ test.suite(
         hookSpy.restrictLedgerSnapshotGlobalRead = undefined
 
         for (const collection of [pagesSlug, postsSlug]) {
-          const rows = await payload.find({ branch: false, collection, pagination: false })
+          const rows = await payload.find({ branch: false, collection, pagination: false, user })
 
           for (const row of rows.docs) {
-            await payload.delete({ id: row.id, branch: false, collection })
+            await payload.delete({ id: row.id, branch: false, collection, user })
           }
         }
 
         for (const collection of [branchChangesSlug, branchMergesSlug, branchesSlug]) {
           const found = await payload.find({
             collection,
+            overrideAccess: true,
             pagination: false,
             where: { [collection === branchesSlug ? 'name' : 'branch']: { equals: 'lifecycle' } },
           })
 
           for (const row of found.docs) {
-            await payload.delete({ id: row.id, collection })
+            await payload.delete({ id: row.id, collection, overrideAccess: true })
           }
         }
 
         const ledgerReaders = await payload.find({
           collection: 'users',
           pagination: false,
+          user,
           where: { email: { equals: 'ledger-reader@example.com' } },
         })
 
         for (const ledgerReader of ledgerReaders.docs) {
-          await payload.delete({ id: ledgerReader.id, collection: 'users' })
+          await payload.delete({ id: ledgerReader.id, collection: 'users', user })
         }
       })
 
@@ -152,11 +145,11 @@ test.suite(
           }
         }
 
-        const firstMerge = payload.branches.merge({ branch: 'lifecycle' })
+        const firstMerge = payload.branches.merge({ branch: 'lifecycle', user })
 
         await firstMergeReady
 
-        const secondMerge = payload.branches.merge({ branch: 'lifecycle' })
+        const secondMerge = payload.branches.merge({ branch: 'lifecycle', user })
         const secondOutcome = await Promise.race([
           secondMerge.then(
             () => 'fulfilled' as const,
@@ -168,7 +161,7 @@ test.suite(
         releaseFirstMerge()
 
         const [firstResult] = await Promise.all([firstMerge, secondMerge.catch(() => undefined)])
-        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
         expect(secondOutcome).toMatchObject({ status: 409 })
         expect(beforeMergeCalls).toBe(1)
@@ -193,10 +186,11 @@ test.suite(
             branch: 'lifecycle',
             collection: postsSlug,
             data: { title: 'write during merge' },
+            user,
           }),
         ).rejects.toThrow()
 
-        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
         expect(onMain.title).toBe('original on main')
       })
@@ -206,7 +200,7 @@ test.suite(
           throw new Error('Simulated merge hook failure')
         }
 
-        await expect(payload.branches.merge({ branch: 'lifecycle' })).rejects.toThrow(
+        await expect(payload.branches.merge({ branch: 'lifecycle', user })).rejects.toThrow(
           'Simulated merge hook failure',
         )
 
@@ -214,11 +208,12 @@ test.suite(
       })
 
       test('should record a ledger entry naming what the merge applied', async () => {
-        await payload.branches.merge({ branch: 'lifecycle' })
+        await payload.branches.merge({ branch: 'lifecycle', user })
 
         const events = await payload.find({
           collection: branchMergesSlug,
           pagination: false,
+          user,
           where: { branch: { equals: 'lifecycle' } },
         })
 
@@ -247,6 +242,7 @@ test.suite(
             branch: 'lifecycle',
             collection: postsSlug,
             data: { title: `checkpoint document ${index}` },
+            user,
           })
         }
 
@@ -261,7 +257,7 @@ test.suite(
         })
 
         try {
-          await payload.branches.merge({ branch: 'lifecycle' })
+          await payload.branches.merge({ branch: 'lifecycle', user })
         } finally {
           updateOneSpy.mockRestore()
         }
@@ -270,6 +266,7 @@ test.suite(
           await payload.find({
             collection: branchMergesSlug,
             pagination: false,
+            user,
             where: { branch: { equals: 'lifecycle' } },
           })
         ).docs[0] as unknown as {
@@ -287,12 +284,13 @@ test.suite(
       })
 
       test('should not store full document snapshots in a merge event', async () => {
-        await payload.branches.merge({ branch: 'lifecycle' })
+        await payload.branches.merge({ branch: 'lifecycle', user })
 
         const event = (
           await payload.find({
             collection: branchMergesSlug,
             pagination: false,
+            user,
             where: { branch: { equals: 'lifecycle' } },
           })
         ).docs[0]! as unknown as {
@@ -307,6 +305,7 @@ test.suite(
         const page = await payload.create({
           collection: pagesSlug,
           data: { title: 'version reference before' },
+          user,
         })
 
         try {
@@ -325,8 +324,9 @@ test.suite(
             branch: 'lifecycle',
             collection: pagesSlug,
             data: { title: 'version reference after' },
+            user,
           })
-          await payload.branches.merge({ branch: 'lifecycle' })
+          await payload.branches.merge({ branch: 'lifecycle', user })
 
           const afterVersions = await payload.db.findVersions({
             branch: false,
@@ -341,6 +341,7 @@ test.suite(
             await payload.find({
               collection: branchMergesSlug,
               pagination: false,
+              user,
               where: { branch: { equals: 'lifecycle' } },
             })
           ).docs[0] as unknown as {
@@ -358,27 +359,21 @@ test.suite(
           expect(pageChange?.afterVersionID).toBe(String(afterVersions.docs[0]?.id))
           expect(pageChange?.afterVersionID).not.toBe(pageChange?.beforeVersionID)
         } finally {
-          await payload.delete({ id: page.id, branch: false, collection: pagesSlug })
+          await payload.delete({ id: page.id, branch: false, collection: pagesSlug, user })
         }
       })
 
       test('should expose a merge ledger entry only to the user who created it', async () => {
-        const mergingUser = (
-          await payload.find({
-            collection: 'users',
-            pagination: false,
-            where: { email: { equals: devUser.email } },
-          })
-        ).docs[0]!
         const otherUser = await payload.create({
           collection: 'users',
           data: { email: 'ledger-reader@example.com', password: 'test' },
+          user,
         })
 
         await payload.branches.merge({
           branch: 'lifecycle',
           overrideAccess: false,
-          user: { ...mergingUser, collection: 'users' } as never,
+          user,
         })
 
         await payload.create({
@@ -387,29 +382,30 @@ test.suite(
             branch: 'lifecycle',
             changes: [],
             mergedAt: new Date().toISOString(),
-            mergedByID: String(mergingUser.id),
+            mergedByID: String(user.id),
           },
+          overrideAccess: true,
         })
 
         const ownEvents = await payload.find({
           collection: branchMergesSlug,
           overrideAccess: false,
           pagination: false,
-          user: { ...mergingUser, collection: 'users' } as never,
+          user,
           where: { branch: { equals: 'lifecycle' } },
         })
         const otherEvents = await payload.find({
           collection: branchMergesSlug,
           overrideAccess: false,
           pagination: false,
-          user: { ...otherUser, collection: 'users' } as never,
+          user: { ...otherUser, collection: 'users' },
           where: { branch: { equals: 'lifecycle' } },
         })
         const collidingAuthCollectionEvents = await payload.find({
           collection: branchMergesSlug,
           overrideAccess: false,
           pagination: false,
-          user: { ...mergingUser, collection: 'secondary-users' } as never,
+          user: { ...user, collection: 'secondary-users' } as never,
           where: { branch: { equals: 'lifecycle' } },
         })
 
@@ -418,22 +414,25 @@ test.suite(
         expect(collidingAuthCollectionEvents.docs).toHaveLength(0)
       })
 
-      test('should enforce field read rules when recording a merge-event title', async () => {
-        const mergingUser = await payload.create({
+      test('should enforce field read rules for an overrideAccess merge-event title', async () => {
+        const ledgerReader = await payload.create({
           collection: 'users',
           data: { email: 'ledger-reader@example.com', password: 'test' },
+          user,
         })
+        const mergingUser = { ...ledgerReader, collection: 'users' as const }
 
         await payload.branches.merge({
           branch: 'lifecycle',
           overrideAccess: true,
-          user: { ...mergingUser, collection: 'users' } as never,
+          user: mergingUser,
         })
 
         const event = (
           await payload.find({
             collection: branchMergesSlug,
             pagination: false,
+            user: mergingUser,
             where: { branch: { equals: 'lifecycle' } },
           })
         ).docs[0]! as unknown as {
@@ -449,11 +448,13 @@ test.suite(
         expect(event.changes[0]?.docTitle).toBe(String(mainDocID))
       })
 
-      test('should apply collection read constraints to a merge-event title', async () => {
-        const mergingUser = await payload.create({
+      test('should enforce collection read rules for an overrideAccess merge-event title', async () => {
+        const ledgerReader = await payload.create({
           collection: 'users',
           data: { email: 'ledger-reader@example.com', password: 'test' },
+          user,
         })
+        const mergingUser = { ...ledgerReader, collection: 'users' as const }
 
         hookSpy.restrictLedgerSnapshotEntityRead = true
 
@@ -462,18 +463,20 @@ test.suite(
           branch: 'lifecycle',
           collection: postsSlug,
           data: { order: 2 },
+          user,
         })
 
         await payload.branches.merge({
           branch: 'lifecycle',
           overrideAccess: true,
-          user: { ...mergingUser, collection: 'users' } as never,
+          user: mergingUser,
         })
 
         const event = (
           await payload.find({
             collection: branchMergesSlug,
             pagination: false,
+            user: mergingUser,
             where: { branch: { equals: 'lifecycle' } },
           })
         ).docs[0]! as unknown as {
@@ -490,7 +493,7 @@ test.suite(
       })
 
       test('should not evaluate field defaults while resolving a merge-event title', async () => {
-        const req = await createPayloadRequest({ branch: false, payload })
+        const req = await createPayloadRequest({ branch: false, payload, user })
 
         hookSpy.postDefaultValueCount = 0
 
@@ -506,7 +509,7 @@ test.suite(
       })
 
       test('should not run field read hooks while resolving a merge-event title', async () => {
-        const req = await createPayloadRequest({ branch: false, payload })
+        const req = await createPayloadRequest({ branch: false, payload, user })
 
         hookSpy.postTitleAfterReadCount = 0
 
@@ -528,57 +531,34 @@ test.suite(
 
         const result = await payload.branches.merge({
           branch: 'lifecycle',
-          overrideAccess: true,
+          user,
         })
 
         expect(result.merged).toHaveLength(1)
       })
 
       test('should keep merge ledger writes server-owned', async () => {
-        const user = (
-          await payload.find({
-            collection: 'users',
-            pagination: false,
-            where: { email: { equals: devUser.email } },
-          })
-        ).docs[0]!
-
-        await payload.branches.merge({ branch: 'lifecycle' })
+        await payload.branches.merge({ branch: 'lifecycle', user })
 
         const event = (
           await payload.find({
             collection: branchMergesSlug,
             pagination: false,
+            user,
             where: { branch: { equals: 'lifecycle' } },
           })
         ).docs[0]!
-        const createResult = await payload
-          .create({
+        await expect(
+          payload.create({
             collection: branchMergesSlug,
             data: { branch: 'lifecycle', changes: [], mergedAt: new Date().toISOString() },
-            overrideAccess: false,
-            user: { ...user, collection: 'users' } as never,
-          })
-          .then(
-            () => 'fulfilled',
-            () => 'rejected',
-          )
-        const deleteResult = await payload
-          .delete({
-            id: event.id,
-            collection: branchMergesSlug,
-            overrideAccess: false,
-            user: { ...user, collection: 'users' } as never,
-          })
-          .then(
-            () => 'fulfilled',
-            () => 'rejected',
-          )
+            user,
+          }),
+        ).rejects.toMatchObject({ status: 403 })
 
-        expect({ createResult, deleteResult }).toEqual({
-          createResult: 'rejected',
-          deleteResult: 'rejected',
-        })
+        await expect(
+          payload.delete({ id: event.id, collection: branchMergesSlug, user }),
+        ).rejects.toMatchObject({ status: 403 })
       })
 
       test('should record a branch-created title without full document snapshots', async () => {
@@ -586,10 +566,12 @@ test.suite(
           branch: 'lifecycle',
           collection: postsSlug,
           data: { title: 'created on branch' },
+          user,
         })
 
         const changes = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: 'lifecycle' } },
         })
@@ -600,12 +582,13 @@ test.suite(
             String((change.doc as { value?: unknown })?.value) === String(created.id),
         )
 
-        await payload.branches.merge({ branch: 'lifecycle', changes: [createChange!.id] })
+        await payload.branches.merge({ branch: 'lifecycle', changes: [createChange!.id], user })
 
         const event = (
           await payload.find({
             collection: branchMergesSlug,
             pagination: false,
+            user,
             where: { branch: { equals: 'lifecycle' } },
           })
         ).docs[0]! as unknown as {
@@ -622,17 +605,19 @@ test.suite(
           branch: 'lifecycle',
           collection: postsSlug,
           data: { title: 'created on branch' },
+          user,
         })
 
         const changes = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: 'lifecycle' } },
         })
 
         const updateChange = changes.docs.find((change) => change.operation === 'update')
 
-        await payload.branches.merge({ branch: 'lifecycle', changes: [updateChange!.id] })
+        await payload.branches.merge({ branch: 'lifecycle', changes: [updateChange!.id], user })
 
         expect((await branchStatus('lifecycle'))?.status).toBe('open')
 
@@ -641,13 +626,14 @@ test.suite(
           id: second.id,
           branch: 'lifecycle',
           collection: postsSlug,
+          user,
         })
 
         expect(onBranch.title).toBe('created on branch')
       })
 
       test('should mark the branch merged but not closed when everything is applied', async () => {
-        await payload.branches.merge({ branch: 'lifecycle' })
+        await payload.branches.merge({ branch: 'lifecycle', user })
 
         const branch = await branchStatus('lifecycle')
 
@@ -656,7 +642,7 @@ test.suite(
       })
 
       test('should reopen a merged branch as soon as it has a change again', async () => {
-        await payload.branches.merge({ branch: 'lifecycle' })
+        await payload.branches.merge({ branch: 'lifecycle', user })
 
         expect((await branchStatus('lifecycle'))?.status).toBe('merged')
 
@@ -664,6 +650,7 @@ test.suite(
           branch: 'lifecycle',
           collection: postsSlug,
           data: { title: 'more work after merging' },
+          user,
         })
 
         // The branch is the workspace; merging it did not end it.
@@ -674,7 +661,7 @@ test.suite(
       })
 
       test('should close the branch when the merge asks for it', async () => {
-        await payload.branches.merge({ branch: 'lifecycle', closeBranch: true })
+        await payload.branches.merge({ branch: 'lifecycle', closeBranch: true, user })
 
         const branch = await branchStatus('lifecycle')
 
@@ -687,10 +674,12 @@ test.suite(
           branch: 'lifecycle',
           collection: postsSlug,
           data: { title: 'created on branch' },
+          user,
         })
 
         const changes = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: 'lifecycle' } },
         })
@@ -702,19 +691,21 @@ test.suite(
           branch: 'lifecycle',
           changes: [updateChange!.id],
           closeBranch: true,
+          user,
         })
 
         expect((await branchStatus('lifecycle'))?.status).toBe('open')
       })
 
       test('should refuse writes to a closed branch', async () => {
-        await payload.branches.merge({ branch: 'lifecycle', closeBranch: true })
+        await payload.branches.merge({ branch: 'lifecycle', closeBranch: true, user })
 
         await expect(
           payload.create({
             branch: 'lifecycle',
             collection: postsSlug,
             data: { title: 'work after closing' },
+            user,
           }),
         ).rejects.toThrow()
 
@@ -724,48 +715,52 @@ test.suite(
             branch: 'lifecycle',
             collection: postsSlug,
             data: { title: 'edit after closing' },
+            user,
           }),
         ).rejects.toThrow()
 
         await expect(
-          payload.delete({ id: mainDocID, branch: 'lifecycle', collection: postsSlug }),
+          payload.delete({ id: mainDocID, branch: 'lifecycle', collection: postsSlug, user }),
         ).rejects.toThrow()
 
         // Main is untouched by any of the refusals.
-        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
         expect(onMain.title).toBe('edited on branch')
       })
 
       test('should still allow reading a closed branch', async () => {
-        await payload.branches.merge({ branch: 'lifecycle', closeBranch: true })
+        await payload.branches.merge({ branch: 'lifecycle', closeBranch: true, user })
 
         // The archive has to remain readable, or the ledger would be unreachable.
         const onBranch = await payload.find({
           branch: 'lifecycle',
           collection: postsSlug,
           pagination: false,
+          user,
         })
 
         expect(onBranch.docs.map((doc) => doc.title)).toContain('edited on branch')
       })
 
       test('should accumulate one ledger entry per merge across a reused branch', async () => {
-        await payload.branches.merge({ branch: 'lifecycle' })
+        await payload.branches.merge({ branch: 'lifecycle', user })
 
         await payload.update({
           id: mainDocID,
           branch: 'lifecycle',
           collection: postsSlug,
           data: { title: 'edited again on branch' },
+          user,
         })
 
-        await payload.branches.merge({ branch: 'lifecycle' })
+        await payload.branches.merge({ branch: 'lifecycle', user })
 
         const events = await payload.find({
           collection: branchMergesSlug,
           pagination: false,
           sort: 'mergedAt',
+          user,
           where: { branch: { equals: 'lifecycle' } },
         })
 

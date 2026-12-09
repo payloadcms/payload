@@ -26,7 +26,7 @@ export const readLocalizedBranchWrite = async ({
   payload,
   req,
 }: Args): Promise<null | Record<string, unknown>> => {
-  const branchReq = isolateBranchState({ req: req })
+  const branchReq = isolateBranchState({ req })
 
   branchReq.branch = branch
   branchReq.locale = locale

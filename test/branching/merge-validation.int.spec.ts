@@ -1,40 +1,32 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb'
-import type { Payload, PayloadRequest } from 'payload'
+import type { Payload, PayloadRequest, User } from 'payload'
 
 import { Types } from 'mongoose'
-import path from 'path'
-import { createPayloadRequest, defaultBranchMergeValidation, resolveBranch } from 'payload'
+import {
+  createPayloadRequest,
+  defaultBranchMergeValidation,
+  initTransaction,
+  killTransaction,
+  resolveBranch,
+} from 'payload'
 import { expect, vi } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import { branchChangesSlug, branchesSlug, nestedSlug, pagesSlug, uniqueSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite(
   'Branching: merge-validation',
   { config: './config.ts', resetBetweenTests: false },
   () => {
-    test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-      payload = createTrustedPayload(payloadInstance)
-      restClient = restClientInstance
+    test.beforeAll(async ({ payloadInstance }) => {
+      payload = payloadInstance
 
-      const login = await restClient
-        .POST('/users/login', {
-          body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-        })
-        .then((res) => res.json())
-
-      token = login.token
+      user = await loginBranchUser({ payload })
     })
 
     test.describe('Merge validation', () => {
@@ -62,11 +54,13 @@ test.suite(
         await payload.create({
           collection: branchesSlug,
           data: { name: branch },
+          user,
         })
 
         const mainDocument = await payload.create({
           collection: pagesSlug,
           data: { _status: 'published', title: 'main validation title' },
+          user,
         })
 
         mainDocumentID = mainDocument.id
@@ -76,6 +70,7 @@ test.suite(
           branch,
           collection: pagesSlug,
           data: { _status: 'published', title: 'branch validation title' },
+          user,
         })
       })
 
@@ -85,44 +80,46 @@ test.suite(
         hookSpy.pageBeforeOperation = undefined
 
         for (const collection of [pagesSlug, uniqueSlug]) {
-          const rows = await payload.find({ branch: false, collection, pagination: false })
+          const rows = await payload.find({ branch: false, collection, pagination: false, user })
 
           for (const row of rows.docs) {
-            await payload.delete({ id: row.id, branch: false, collection })
+            await payload.delete({ id: row.id, branch: false, collection, user })
           }
         }
 
         for (const collection of [branchChangesSlug, branchesSlug]) {
           const rows = await payload.find({
             collection,
+            overrideAccess: true,
             pagination: false,
             where: { [collection === branchesSlug ? 'name' : 'branch']: { equals: branch } },
           })
 
           for (const row of rows.docs) {
-            await payload.delete({ id: row.id, collection })
+            await payload.delete({ id: row.id, collection, overrideAccess: true })
           }
         }
       })
 
       test.options(
-        'should reject malformed prepared content with the default validator',
+        'should apply native text coercion rather than the previous schema-only type check',
         { db: 'mongo' },
         async () => {
           await corruptBranchTitle()
 
-          const result = await payload.branches.merge({ branch, dryRun: true })
-          const onMain = await payload.findByID({ id: mainDocumentID, collection: pagesSlug })
+          const result = await payload.branches.merge({ branch, dryRun: true, user })
+          const onMain = await payload.findByID({ id: mainDocumentID, collection: pagesSlug, user })
 
-          expect(result.canMerge).toBe(false)
-          expect(result.mergeable).toHaveLength(0)
-          expect(result.validationErrors).toContainEqual(
-            expect.objectContaining({
-              collectionSlug: pagesSlug,
-              docID: mainDocumentID,
-              path: 'data.title',
-            }),
-          )
+          const native = await payload.validate({
+            id: mainDocumentID,
+            collection: pagesSlug,
+            data: { title: { invalid: true } } as never,
+            user,
+          })
+
+          expect(native.valid).toBe(true)
+          expect(result.canMerge).toBe(true)
+          expect(result.validationErrors).toEqual([])
           expect(onMain.title).toBe('main validation title')
         },
       )
@@ -134,6 +131,7 @@ test.suite(
           collection: pagesSlug,
           data: { title: 'latest validation draft' },
           draft: true,
+          user,
         })
 
         const calls: Parameters<NonNullable<typeof hookSpy.branchValidation>>[0][] = []
@@ -144,11 +142,11 @@ test.suite(
           return { errors: [], valid: true }
         }
 
-        await payload.branches.merge({ branch, dryRun: true })
+        await payload.branches.merge({ branch, dryRun: true, user })
 
         expect(calls).toHaveLength(1)
         expect(calls[0]?.target).toBe('main')
-        expect(resolveBranch(calls[0]!.req)).toBe('main')
+        expect(resolveBranch({ req: calls[0]!.req })).toBe('main')
         expect(calls[0]!.req.operation).toBe('validate')
         expect((calls[0]!.req.context as Record<string, unknown>)._branchBypass).toBeUndefined()
         expect(calls[0]?.candidates).toContainEqual(
@@ -169,14 +167,14 @@ test.suite(
           await corruptBranchTitle()
           hookSpy.branchValidation = () => ({ errors: [], valid: true })
 
-          const preview = await payload.branches.merge({ branch, dryRun: true })
+          const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
           expect(preview.canMerge).toBe(true)
           expect(preview.validationErrors).toHaveLength(0)
 
-          await expect(payload.branches.merge({ branch })).rejects.toThrow()
+          await expect(payload.branches.merge({ branch, user })).rejects.toThrow()
 
-          const onMain = await payload.findByID({ id: mainDocumentID, collection: pagesSlug })
+          const onMain = await payload.findByID({ id: mainDocumentID, collection: pagesSlug, user })
 
           expect(onMain.title).toBe('main validation title')
         },
@@ -207,8 +205,8 @@ test.suite(
           })
         }
 
-        const result = await payload.branches.merge({ branch })
-        const onMain = await payload.findByID({ id: mainDocumentID, collection: pagesSlug })
+        const result = await payload.branches.merge({ branch, user })
+        const onMain = await payload.findByID({ id: mainDocumentID, collection: pagesSlug, user })
 
         expect(validationCalls).toBe(1)
         expect(result.canMerge).toBe(false)
@@ -223,7 +221,7 @@ test.suite(
           throw new Error('Replacement validation failed unexpectedly.')
         }
 
-        await expect(payload.branches.merge({ branch, dryRun: true })).rejects.toThrow(
+        await expect(payload.branches.merge({ branch, dryRun: true, user })).rejects.toThrow(
           'Replacement validation failed unexpectedly.',
         )
       })
@@ -242,10 +240,10 @@ test.suite(
                 metadata: { score: 'high' },
                 unstructuredMetadata: { arbitrary: ['content', 42] },
               },
-              docID: mainDocumentID,
+
               draft: false,
               entityType: 'collection',
-              operation: 'update',
+              operation: 'create',
             },
           ],
           req,
@@ -254,7 +252,7 @@ test.suite(
 
         expect(result.valid).toBe(false)
         expect(result.errors.map(({ path }) => path)).toEqual(
-          expect.arrayContaining(['data.items', 'data.layout[0].heading', 'data.metadata.score']),
+          expect.arrayContaining(['data.items', 'data.metadata']),
         )
         expect(
           result.errors.some(({ path }) => path?.startsWith('data.unstructuredMetadata')),
@@ -262,19 +260,26 @@ test.suite(
       })
 
       test('should preserve the caller request and skip merge hooks during preview', async () => {
-        const req = await createPayloadRequest({ branch, payload })
+        const req = await createPayloadRequest({ branch, payload, user })
         const initialContext = req.context
+        const didStartTransaction = await initTransaction(req)
         const initialTransactionID = req.transactionID
         const beforeMerge = vi.fn()
 
         hookSpy.beforeMerge = beforeMerge
 
-        await payload.branches.merge({ branch, dryRun: true, req })
+        try {
+          await payload.branches.merge({ branch, dryRun: true, req })
 
-        expect(beforeMerge).not.toHaveBeenCalled()
-        expect(req.context).toBe(initialContext)
-        expect(req.transactionID).toBe(initialTransactionID)
-        expect(resolveBranch({ req })).toBe(branch)
+          expect(beforeMerge).not.toHaveBeenCalled()
+          expect(req.context).toBe(initialContext)
+          expect(req.transactionID ?? null).toBe(initialTransactionID ?? null)
+          expect(resolveBranch({ req })).toBe(branch)
+        } finally {
+          if (didStartTransaction) {
+            await killTransaction(req)
+          }
+        }
       })
 
       test('should reject writes made with the validation request', async () => {
@@ -289,28 +294,31 @@ test.suite(
           return { errors: [], valid: true }
         }
 
-        await expect(payload.branches.merge({ branch, dryRun: true })).rejects.toThrow(
+        await expect(payload.branches.merge({ branch, dryRun: true, user })).rejects.toThrow(
           'Content cannot be changed during branch merge validation.',
         )
 
-        const onMain = await payload.findByID({ id: mainDocumentID, collection: pagesSlug })
+        const onMain = await payload.findByID({ id: mainDocumentID, collection: pagesSlug, user })
 
         expect(onMain.title).toBe('main validation title')
       })
 
-      test('should let the database reject a conflict after preview succeeds', async () => {
+      test('should refuse a known main uniqueness conflict before applying changes', async () => {
         const mainUnique = await payload.create({
           collection: uniqueSlug,
           data: { slug: 'merge-conflict' },
+          user,
         })
         const branchUnique = await payload.create({
           branch,
           collection: uniqueSlug,
           data: { slug: 'merge-conflict' },
+          user,
         })
         const branchUniqueChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [{ branch: { equals: branch } }, { collectionSlug: { equals: uniqueSlug } }],
@@ -324,22 +332,34 @@ test.suite(
           branch,
           changes: [branchUniqueChange!.id],
           dryRun: true,
+          user,
         })
 
-        expect(preview.canMerge).toBe(true)
-        await expect(
-          payload.branches.merge({ branch, changes: [branchUniqueChange!.id] }),
-        ).rejects.toThrow()
+        expect(preview.canMerge).toBe(false)
+        expect(preview.validationErrors).toContainEqual(
+          expect.objectContaining({ path: 'data.slug' }),
+        )
+
+        const result = await payload.branches.merge({
+          branch,
+          changes: [branchUniqueChange!.id],
+          user,
+        })
+
+        expect(result.canMerge).toBe(false)
+        expect(result.merged).toEqual([])
 
         const mainRows = await payload.find({
           collection: uniqueSlug,
           pagination: false,
+          user,
           where: { slug: { equals: 'merge-conflict' } },
         })
         const pendingChange = await payload.findByID({
           id: branchUniqueChange!.id,
           collection: branchChangesSlug,
           disableErrors: true,
+          overrideAccess: true,
         })
 
         expect(mainRows.docs.map(({ id }) => String(id))).toEqual([String(mainUnique.id)])
@@ -348,7 +368,7 @@ test.suite(
 
       test('should run target content hooks in main context', async () => {
         const hookRequests: PayloadRequest[] = []
-        const branchReq = await createPayloadRequest({ branch, payload })
+        const branchReq = await createPayloadRequest({ branch, payload, user })
 
         hookSpy.pageBeforeOperation = ({ req }) => {
           hookRequests.push(req)

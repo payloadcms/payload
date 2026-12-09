@@ -877,6 +877,8 @@ export interface SanitizedCollectionConfig
    * Rows / collapsible / tabs w/o name `fields` merged to top, UIs are excluded
    */
   flattenedFields: FlattenedField[]
+  /** Includes translations inside referenced blocks. */
+  hasLocalizedFields: boolean
   /**
    * Hierarchy configuration (when collection is a hierarchy type like folders or tags)
    */

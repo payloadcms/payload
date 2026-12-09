@@ -1,14 +1,13 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
+import { createPayloadRequest } from 'payload'
 import { expect, vi } from 'vitest'
-
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
 import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import { mongooseList } from '../__helpers/shared/isMongoose.js'
-import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -16,13 +15,9 @@ import {
   pagesSlug,
   postsSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 const transactionCapableMongooseAdapters = new Set(
   mongooseList.filter((adapter) => databaseAdapterSupportsTransactions({ adapter })),
@@ -31,22 +26,16 @@ const transactionCapableMongooseAdapters = new Set(
 const findBranchChanges = ({ branch }: { branch: string }) =>
   payload.find({
     collection: branchChangesSlug,
+    overrideAccess: true,
     pagination: false,
     where: { branch: { equals: branch } },
   })
 
 test.suite('Branching: transactions', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
-    token = login.token
+    user = await loginBranchUser({ payload })
   })
 
   /**
@@ -66,22 +55,23 @@ test.suite('Branching: transactions', { config: './config.ts', resetBetweenTests
       deleteOneSpy = undefined
 
       for (const collection of [pagesSlug, postsSlug]) {
-        const rows = await payload.find({ branch: false, collection, pagination: false })
+        const rows = await payload.find({ branch: false, collection, pagination: false, user })
 
         for (const row of rows.docs) {
-          await payload.delete({ id: row.id, branch: false, collection })
+          await payload.delete({ id: row.id, branch: false, collection, user })
         }
       }
 
       for (const collection of [branchChangesSlug, branchMergesSlug, branchesSlug]) {
         const found = await payload.find({
           collection,
+          overrideAccess: true,
           pagination: false,
           where: { [collection === branchesSlug ? 'name' : 'branch']: { equals: branchName } },
         })
 
         for (const row of found.docs) {
-          await payload.delete({ id: row.id, collection })
+          await payload.delete({ id: row.id, collection, overrideAccess: true })
         }
       }
     })
@@ -92,52 +82,77 @@ test.suite('Branching: transactions', { config: './config.ts', resetBetweenTests
       async () => {
         branchName = 'txnmerge'
 
-        const branchDoc = await payload.create({
+        await payload.create({
           collection: branchesSlug,
           data: { name: branchName },
+          user,
         })
 
-        const a = await payload.create({ collection: postsSlug, data: { title: 'A original' } })
-        const b = await payload.create({ collection: postsSlug, data: { title: 'B original' } })
-        const c = await payload.create({ collection: postsSlug, data: { title: 'C original' } })
+        const a = await payload.create({
+          collection: postsSlug,
+          data: { title: 'A original' },
+          user,
+        })
+        const b = await payload.create({
+          collection: postsSlug,
+          data: { title: 'B original' },
+          user,
+        })
+        const c = await payload.create({
+          collection: postsSlug,
+          data: { title: 'C original' },
+          user,
+        })
 
         await payload.update({
           id: a.id,
-          branch: 'txnmerge',
+          branch: branchName,
           collection: postsSlug,
           data: { title: 'A edited' },
+          user,
         })
         await payload.update({
           id: b.id,
-          branch: 'txnmerge',
+          branch: branchName,
           collection: postsSlug,
           data: { title: 'B edited' },
+          user,
         })
         await payload.update({
           id: c.id,
-          branch: 'txnmerge',
+          branch: branchName,
           collection: postsSlug,
           data: { title: 'C edited' },
+          user,
         })
 
-        hookSpy.beforeChange = ({ data }: { data: Record<string, unknown> }) => {
+        hookSpy.beforeChange = ({
+          data,
+          operation,
+        }: {
+          data: Record<string, unknown>
+          operation: string
+        }) => {
+          if (operation === 'validate') {
+            return
+          }
+
           if (data.title === 'B edited') {
             throw new Error('Simulated validation failure')
           }
         }
 
-        const res = await restClient.POST(`/${branchesSlug}/${branchDoc.id}/merge`, {
-          body: JSON.stringify({}),
-          headers: { Authorization: `JWT ${token}` },
-        })
+        const req = await createPayloadRequest({ payload, user })
+
+        await expect(payload.branches.merge({ branch: branchName, req })).rejects.toThrow(
+          'Simulated validation failure',
+        )
 
         hookSpy.beforeChange = undefined
 
-        expect(res.status).toBeGreaterThanOrEqual(400)
-
-        const onMainA = await payload.findByID({ id: a.id, collection: postsSlug })
-        const onMainB = await payload.findByID({ id: b.id, collection: postsSlug })
-        const onMainC = await payload.findByID({ id: c.id, collection: postsSlug })
+        const onMainA = await payload.findByID({ id: a.id, collection: postsSlug, user })
+        const onMainB = await payload.findByID({ id: b.id, collection: postsSlug, user })
+        const onMainC = await payload.findByID({ id: c.id, collection: postsSlug, user })
 
         // Not "B was rejected but A and C went through" — the batch is one unit.
         expect(onMainA.title).toBe('A original')
@@ -146,12 +161,14 @@ test.suite('Branching: transactions', { config: './config.ts', resetBetweenTests
 
         const remainingChanges = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: 'txnmerge' } },
         })
         const mergeEvents = await payload.find({
           collection: branchMergesSlug,
           pagination: false,
+          user,
           where: { branch: { equals: 'txnmerge' } },
         })
         const mergeEvent = mergeEvents.docs[0] as unknown as {
@@ -176,37 +193,54 @@ test.suite('Branching: transactions', { config: './config.ts', resetBetweenTests
       async () => {
         branchName = 'txndiscard'
 
-        const branchDoc = await payload.create({
+        await payload.create({
           collection: branchesSlug,
           data: { name: branchName },
+          user,
         })
 
-        const a = await payload.create({ collection: postsSlug, data: { title: 'A original' } })
-        const b = await payload.create({ collection: postsSlug, data: { title: 'B original' } })
-        const c = await payload.create({ collection: postsSlug, data: { title: 'C original' } })
+        const a = await payload.create({
+          collection: postsSlug,
+          data: { title: 'A original' },
+          user,
+        })
+        const b = await payload.create({
+          collection: postsSlug,
+          data: { title: 'B original' },
+          user,
+        })
+        const c = await payload.create({
+          collection: postsSlug,
+          data: { title: 'C original' },
+          user,
+        })
 
         await payload.update({
           id: a.id,
           branch: branchName,
           collection: postsSlug,
           data: { title: 'A edited' },
+          user,
         })
         await payload.update({
           id: b.id,
           branch: branchName,
           collection: postsSlug,
           data: { title: 'B edited' },
+          user,
         })
         await payload.update({
           id: c.id,
           branch: branchName,
           collection: postsSlug,
           data: { title: 'C edited' },
+          user,
         })
 
         const shadowRows = await payload.find({
           branch: false,
           collection: postsSlug,
+          overrideAccess: true,
           pagination: false,
           showHiddenFields: true,
           where: { _branch: { equals: branchName } },
@@ -224,12 +258,11 @@ test.suite('Branching: transactions', { config: './config.ts', resetBetweenTests
           return originalDeleteOne(args)
         })
 
-        const res = await restClient.POST(`/${branchesSlug}/${branchDoc.id}/discard`, {
-          body: JSON.stringify({}),
-          headers: { Authorization: `JWT ${token}` },
-        })
+        const req = await createPayloadRequest({ payload, user })
 
-        expect(res.status).toBeGreaterThanOrEqual(400)
+        await expect(payload.branches.discard({ branch: branchName, req })).rejects.toThrow(
+          'Simulated database failure',
+        )
 
         // A's shadow row was already dropped by the time B failed — the whole
         // batch is one transaction, so that drop must be undone too.
@@ -237,6 +270,7 @@ test.suite('Branching: transactions', { config: './config.ts', resetBetweenTests
           id: a.id,
           branch: branchName,
           collection: postsSlug,
+          user,
         })
 
         expect(onBranchA.title).toBe('A edited')

@@ -1,11 +1,9 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   autosaveSlug,
   branchChangesSlug,
@@ -13,26 +11,15 @@ import {
   maxVersionsSlug,
   pagesSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite('Branching: versions', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
-    token = login.token
+    user = await loginBranchUser({ payload })
   })
 
   /**
@@ -46,6 +33,7 @@ test.suite('Branching: versions', { config: './config.ts', resetBetweenTests: fa
       const existing = await payload.find({
         collection: branchesSlug,
         pagination: false,
+        user,
         where: { name: { equals: branch } },
       })
 
@@ -53,27 +41,31 @@ test.suite('Branching: versions', { config: './config.ts', resetBetweenTests: fa
         await payload.create({
           collection: branchesSlug,
           data: { name: branch },
+          user,
         })
       }
     })
 
     test.afterEach(async () => {
       for (const collection of [maxVersionsSlug, autosaveSlug, pagesSlug] as const) {
-        const rows = await payload.find({ branch: false, collection, pagination: false })
+        const rows = await payload.find({ branch: false, collection, pagination: false, user })
 
         for (const row of rows.docs) {
-          await payload.delete({ id: row.id, branch: false, collection }).catch(() => {})
+          await payload.delete({ id: row.id, branch: false, collection, user }).catch(() => {})
         }
       }
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: branch } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug }).catch(() => {})
+        await payload
+          .delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
+          .catch(() => {})
       }
     })
 
@@ -85,16 +77,19 @@ test.suite('Branching: versions', { config: './config.ts', resetBetweenTests: fa
       const doc = await payload.create({
         collection: maxVersionsSlug,
         data: { _status: 'published', title: 'main v1' },
+        user,
       })
 
       await payload.update({
         id: doc.id,
         collection: maxVersionsSlug,
         data: { _status: 'published', title: 'main v2' },
+        user,
       })
 
       const mainVersionsBefore = await payload.countVersions({
         collection: maxVersionsSlug,
+        user,
         where: { parent: { equals: doc.id } },
       })
 
@@ -105,17 +100,20 @@ test.suite('Branching: versions', { config: './config.ts', resetBetweenTests: fa
           branch,
           collection: maxVersionsSlug,
           data: { _status: 'published', title },
+          user,
         })
       }
 
       const mainVersionsAfter = await payload.countVersions({
         collection: maxVersionsSlug,
+        user,
         where: { parent: { equals: doc.id } },
       })
 
       const branchVersionsAfter = await payload.countVersions({
         branch,
         collection: maxVersionsSlug,
+        overrideAccess: true,
         where: { and: [{ parent: { equals: doc.id } }, { _branch: { equals: branch } }] },
       })
 
@@ -123,7 +121,7 @@ test.suite('Branching: versions', { config: './config.ts', resetBetweenTests: fa
       expect(mainVersionsAfter.totalDocs).toBe(mainVersionsBefore.totalDocs)
 
       // And main's document still reads as main's.
-      const onMain = await payload.findByID({ id: doc.id, collection: maxVersionsSlug })
+      const onMain = await payload.findByID({ id: doc.id, collection: maxVersionsSlug, user })
 
       expect(onMain.title).toBe('main v2')
     })
@@ -137,11 +135,13 @@ test.suite('Branching: versions', { config: './config.ts', resetBetweenTests: fa
       const doc = await payload.create({
         collection: pagesSlug,
         data: { _status: 'published', title: 'published on main' },
+        user,
       })
 
       const before = await payload.findVersions({
         collection: pagesSlug,
         pagination: false,
+        user,
         where: { parent: { equals: doc.id } },
       })
 
@@ -152,11 +152,13 @@ test.suite('Branching: versions', { config: './config.ts', resetBetweenTests: fa
         data: { _status: 'draft', title: 'unpublished on branch' },
         draft: true,
         unpublishAllLocales: true,
+        user,
       })
 
       const after = await payload.findVersions({
         collection: pagesSlug,
         pagination: false,
+        user,
         where: { parent: { equals: doc.id } },
       })
 
@@ -166,7 +168,12 @@ test.suite('Branching: versions', { config: './config.ts', resetBetweenTests: fa
       expect(after.docs).toHaveLength(before.docs.length)
 
       // Main's document is still published, with main's content.
-      const onMain = await payload.findByID({ id: doc.id, collection: pagesSlug, draft: true })
+      const onMain = await payload.findByID({
+        id: doc.id,
+        collection: pagesSlug,
+        draft: true,
+        user,
+      })
 
       expect(onMain.title).toBe('published on main')
       expect(onMain._status).toBe('published')
@@ -179,6 +186,7 @@ test.suite('Branching: versions', { config: './config.ts', resetBetweenTests: fa
       const doc = await payload.create({
         collection: autosaveSlug,
         data: { _status: 'published', title: 'main published' },
+        user,
       })
 
       await payload.update({
@@ -187,11 +195,13 @@ test.suite('Branching: versions', { config: './config.ts', resetBetweenTests: fa
         collection: autosaveSlug,
         data: { title: 'autosaved on branch' },
         draft: true,
+        user,
       })
 
       const mainVersions = await payload.findVersions({
         collection: autosaveSlug,
         pagination: false,
+        user,
         where: { parent: { equals: doc.id } },
       })
 
@@ -201,7 +211,12 @@ test.suite('Branching: versions', { config: './config.ts', resetBetweenTests: fa
 
       expect(titles).not.toContain('autosaved on branch')
 
-      const onMain = await payload.findByID({ id: doc.id, collection: autosaveSlug, draft: true })
+      const onMain = await payload.findByID({
+        id: doc.id,
+        collection: autosaveSlug,
+        draft: true,
+        user,
+      })
 
       expect(onMain.title).toBe('main published')
     })

@@ -1,39 +1,26 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import path from 'path'
 import { createPayloadRequest } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import { branchChangesSlug, branchesSlug, mediaSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let editor: User
 
 const filename = fileURLToPath(import.meta.url)
 
 const dirname = path.dirname(filename)
 
 test.suite('Branching: uploads-merge', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
-    token = login.token
+    editor = await loginBranchUser({ payload })
   })
 
   test.describe('Uploads on a branch', () => {
@@ -41,6 +28,7 @@ test.suite('Branching: uploads-merge', { config: './config.ts', resetBetweenTest
 
     test.beforeAll(async () => {
       const existing = await payload.find({
+        user: editor,
         collection: branchesSlug,
         pagination: false,
         where: { name: { equals: 'uploadwork' } },
@@ -48,6 +36,7 @@ test.suite('Branching: uploads-merge', { config: './config.ts', resetBetweenTest
 
       if (!existing.docs.length) {
         await payload.create({
+          user: editor,
           collection: branchesSlug,
           data: { name: 'uploadwork' },
         })
@@ -56,6 +45,7 @@ test.suite('Branching: uploads-merge', { config: './config.ts', resetBetweenTest
 
     test.afterEach(async () => {
       const shadows = await payload.find({
+        overrideAccess: true,
         branch: false,
         collection: mediaSlug,
         pagination: false,
@@ -63,28 +53,32 @@ test.suite('Branching: uploads-merge', { config: './config.ts', resetBetweenTest
       })
 
       for (const shadow of shadows.docs) {
-        await payload.delete({ id: shadow.id, branch: false, collection: mediaSlug })
+        await payload.delete({ user: editor, id: shadow.id, branch: false, collection: mediaSlug })
       }
 
       for (const id of cleanup) {
-        await payload.delete({ id, branch: false, collection: mediaSlug }).catch(() => {})
+        await payload
+          .delete({ user: editor, id, branch: false, collection: mediaSlug })
+          .catch(() => {})
       }
       cleanup.length = 0
 
       const changes = await payload.find({
+        overrideAccess: true,
         collection: branchChangesSlug,
         pagination: false,
         where: { branch: { equals: 'uploadwork' } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug })
+        await payload.delete({ overrideAccess: true, id: change.id, collection: branchChangesSlug })
       }
     })
 
     const createOnMain = async (name: string) => {
       const data = Buffer.from(`bytes for ${name}`)
       const doc = await payload.create({
+        user: editor,
         collection: mediaSlug,
         data: { alt: 'on main' },
         file: {
@@ -105,6 +99,7 @@ test.suite('Branching: uploads-merge', { config: './config.ts', resetBetweenTest
       const mainFilePath = path.resolve(dirname, 'media', media.filename)
       const replacementData = Buffer.from('merged branch replacement bytes')
       const replaced = await payload.update({
+        user: editor,
         id: media.id,
         branch: 'uploadwork',
         collection: mediaSlug,
@@ -120,9 +115,9 @@ test.suite('Branching: uploads-merge', { config: './config.ts', resetBetweenTest
 
       expect(replaced.filename).toContain('uploadwork')
 
-      await payload.branches.merge({ branch: 'uploadwork' })
+      await payload.branches.merge({ user: editor, branch: 'uploadwork' })
 
-      const onMain = await payload.findByID({ id: media.id, collection: mediaSlug })
+      const onMain = await payload.findByID({ user: editor, id: media.id, collection: mediaSlug })
 
       expect(fs.existsSync(mainFilePath)).toBe(false)
       expect(fs.existsSync(replacementFilePath)).toBe(true)
@@ -133,6 +128,7 @@ test.suite('Branching: uploads-merge', { config: './config.ts', resetBetweenTest
       const fs = await import('fs')
       const mainFileData = fs.readFileSync(path.resolve(process.cwd(), 'test/uploads/image.png'))
       const media = await payload.create({
+        user: editor,
         collection: mediaSlug,
         data: { alt: 'main image' },
         file: {
@@ -144,6 +140,7 @@ test.suite('Branching: uploads-merge', { config: './config.ts', resetBetweenTest
       })
       const replacementData = fs.readFileSync(path.resolve(process.cwd(), 'test/uploads/image.jpg'))
       const replaced = await payload.update({
+        user: editor,
         id: media.id,
         branch: 'uploadwork',
         collection: mediaSlug,
@@ -157,7 +154,7 @@ test.suite('Branching: uploads-merge', { config: './config.ts', resetBetweenTest
       })
       const replacementFilePath = path.resolve(dirname, 'media', replaced.filename)
       const expectedReplacementData = fs.readFileSync(replacementFilePath)
-      const req = await createPayloadRequest({ payload })
+      const req = await createPayloadRequest({ user: editor, payload })
       const uploadEdits = {
         crop: { height: 50, unit: '%' as const, width: 50, x: 0, y: 0 },
         heightInPixels: 20,
@@ -169,7 +166,7 @@ test.suite('Branching: uploads-merge', { config: './config.ts', resetBetweenTest
 
       await payload.branches.merge({ branch: 'uploadwork', req })
 
-      const onMain = await payload.findByID({ id: media.id, collection: mediaSlug })
+      const onMain = await payload.findByID({ user: editor, id: media.id, collection: mediaSlug })
 
       expect(onMain.filename).toBe(replaced.filename)
       expect(fs.readFileSync(replacementFilePath)).toEqual(expectedReplacementData)

@@ -16,7 +16,7 @@ import { fieldAffectsData } from '../../fields/config/types.js'
 import { mergeBaseFields } from '../../fields/mergeBaseFields.js'
 import { flattenAllFields } from '../../utilities/flattenAllFields.js'
 import { toWords } from '../../utilities/formatLabels.js'
-import { traverseForLocalizedFields } from '../../utilities/traverseForLocalizedFields.js'
+import { configureEntityLocalization } from '../../utilities/getLocalizationSource.js'
 import { baseVersionFields } from '../../versions/baseFields.js'
 import { versionDefaults } from '../../versions/defaults.js'
 import { appendGlobalVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
@@ -159,6 +159,12 @@ export const sanitizeGlobal = (
     }
   }
 
+  const hasLocalizedDraftStatus = configureEntityLocalization({
+    config,
+    entity: global,
+    richTextSanitizers,
+  })
+
   global.versions = global.versions ?? true
 
   if (global.versions) {
@@ -179,12 +185,7 @@ export const sanitizeGlobal = (
         }
       }
 
-      const hasLocalizedFields = traverseForLocalizedFields(global.fields)
-
-      // Auto-enable per-locale status when localization is configured and the global has localized fields.
-      ;(global.versions.drafts as SanitizedDrafts).localizeStatus = !!(
-        config.localization && hasLocalizedFields
-      )
+      ;(global.versions.drafts as SanitizedDrafts).localizeStatus = hasLocalizedDraftStatus
 
       if (global.versions.drafts.autosave === true) {
         global.versions.drafts.autosave = {

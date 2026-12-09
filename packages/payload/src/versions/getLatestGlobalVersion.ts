@@ -13,9 +13,11 @@ type Args = {
   payload: Payload
   published?: boolean
   req?: PayloadRequest
+  /** Also apply the access condition to the stored global when publishing over it. */
+  requirePublishedAccess?: boolean
   slug: string
   storageWhere?: Where
-  where: Where
+  where?: Where
 }
 
 export const getLatestGlobalVersion = async ({
@@ -25,6 +27,7 @@ export const getLatestGlobalVersion = async ({
   payload,
   published,
   req,
+  requirePublishedAccess,
   storageWhere,
   where,
 }: Args): Promise<{ global: Document; globalExists: boolean; latestVersionExists: boolean }> => {
@@ -49,32 +52,17 @@ export const getLatestGlobalVersion = async ({
     ).docs[0]
   }
 
-  const global = await payload.db.findGlobal({
+  const accessWhere = where && hasWhereAccessResult(where) ? where : undefined
+  const existingGlobal = await payload.db.findGlobal({
     slug,
     locale,
     req,
-    where: storageWhere ? combineQueries(where, storageWhere) : where,
+    where: storageWhere,
   })
-  const existingGlobal = hasWhereAccessResult(where)
-    ? await payload.db.findGlobal({
-        slug,
-        locale,
-        req,
-        where: storageWhere,
-      })
-    : global
   const globalExists = Boolean(existingGlobal && Object.keys(existingGlobal).length > 0)
   const latestVersionExists = Boolean(latestVersion)
 
-  if (!latestVersion) {
-    return {
-      global,
-      globalExists,
-      latestVersionExists,
-    }
-  }
-
-  if (hasWhereAccessResult(where)) {
+  if (latestVersion && accessWhere) {
     latestVersion = (
       await payload.db.findGlobalVersions({
         global: slug,
@@ -83,7 +71,7 @@ export const getLatestGlobalVersion = async ({
         pagination: false,
         req,
         where: combineQueries(
-          combineQueries(appendGlobalVersionToQueryKey(where), {
+          combineQueries(appendGlobalVersionToQueryKey(accessWhere), {
             id: { equals: latestVersion.id },
           }),
           storageWhere ?? {},
@@ -97,6 +85,22 @@ export const getLatestGlobalVersion = async ({
         globalExists,
         latestVersionExists,
       }
+    }
+  }
+
+  if (!latestVersion || (requirePublishedAccess && globalExists && accessWhere)) {
+    const global =
+      accessWhere && globalExists
+        ? await payload.db.findGlobal({
+            slug,
+            locale,
+            req,
+            where: storageWhere ? combineQueries(accessWhere, storageWhere) : accessWhere,
+          })
+        : existingGlobal
+
+    if (!latestVersion || !Object.keys(global ?? {}).length) {
+      return { global, globalExists, latestVersionExists }
     }
   }
 

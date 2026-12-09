@@ -1,32 +1,19 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import { branchChangesSlug, branchesSlug, pagesSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite('Branching: drafts-merge', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
-    token = login.token
+    user = await loginBranchUser({ payload })
   })
 
   test.describe('Drafts and publishing on a branch', () => {
@@ -37,6 +24,7 @@ test.suite('Branching: drafts-merge', { config: './config.ts', resetBetweenTests
       const existing = await payload.find({
         collection: branchesSlug,
         pagination: false,
+        user,
         where: { name: { equals: 'draftwork' } },
       })
 
@@ -44,6 +32,7 @@ test.suite('Branching: drafts-merge', { config: './config.ts', resetBetweenTests
         await payload.create({
           collection: branchesSlug,
           data: { name: 'draftwork' },
+          user,
         })
       }
     })
@@ -52,6 +41,7 @@ test.suite('Branching: drafts-merge', { config: './config.ts', resetBetweenTests
       const page = await payload.create({
         collection: pagesSlug,
         data: { _status: 'published', title: 'published on main' },
+        user,
       })
       pageID = page.id
       cleanup.push(page.id)
@@ -61,27 +51,29 @@ test.suite('Branching: drafts-merge', { config: './config.ts', resetBetweenTests
       const shadows = await payload.find({
         branch: false,
         collection: pagesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { _branch: { not_equals: 'main' } },
       })
 
       for (const shadow of shadows.docs) {
-        await payload.delete({ id: shadow.id, branch: false, collection: pagesSlug })
+        await payload.delete({ id: shadow.id, branch: false, collection: pagesSlug, user })
       }
 
       for (const id of cleanup) {
-        await payload.delete({ id, branch: false, collection: pagesSlug })
+        await payload.delete({ id, branch: false, collection: pagesSlug, user })
       }
       cleanup.length = 0
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'draftwork' } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug })
+        await payload.delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
       }
     })
 
@@ -95,17 +87,19 @@ test.suite('Branching: drafts-merge', { config: './config.ts', resetBetweenTests
         branch: 'draftwork',
         collection: pagesSlug,
         data: { _status: 'published', title: 'published on branch' },
+        user,
       })
 
       // Kept open, which is where the duplicate showed: closing the branch hides it
       // from the switcher, so nobody looked at its list again.
-      await payload.branches.merge({ branch: 'draftwork' })
+      await payload.branches.merge({ branch: 'draftwork', user })
 
       const onBranch = await payload.find({
         branch: 'draftwork',
         collection: pagesSlug,
         draft: true,
         pagination: false,
+        user,
       })
 
       const matching = onBranch.docs.filter((doc) => String(doc.id) === String(pageID))
@@ -118,6 +112,7 @@ test.suite('Branching: drafts-merge', { config: './config.ts', resetBetweenTests
         collection: pagesSlug,
         draft: true,
         pagination: false,
+        user,
         where: { id: { equals: pageID } },
       })
 
@@ -134,17 +129,19 @@ test.suite('Branching: drafts-merge', { config: './config.ts', resetBetweenTests
         branch: 'draftwork',
         collection: pagesSlug,
         data: { _status: 'published', title: 'created on branch' },
+        user,
       })
 
       cleanup.push(created.id)
 
-      await payload.branches.merge({ branch: 'draftwork' })
+      await payload.branches.merge({ branch: 'draftwork', user })
 
       const onBranch = await payload.find({
         branch: 'draftwork',
         collection: pagesSlug,
         draft: true,
         pagination: false,
+        user,
       })
 
       const matching = onBranch.docs.filter((doc) => doc.title === 'created on branch')
@@ -158,6 +155,7 @@ test.suite('Branching: drafts-merge', { config: './config.ts', resetBetweenTests
         collection: pagesSlug,
         draft: true,
         pagination: false,
+        user,
         where: { title: { equals: 'created on branch' } },
       })
 

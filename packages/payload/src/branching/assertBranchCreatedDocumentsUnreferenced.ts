@@ -467,37 +467,18 @@ export const hasConfiguredRelationshipValue = ({
   data,
   dataShape,
   fields,
+  parentIsLocalized = false,
   payloadBlocks,
 }: {
   data: unknown
   dataShape: BranchCreatedReferenceArgs['dataShape']
   fields: FlattenedField[]
-  payloadBlocks: PayloadRequest['payload']['blocks']
-}): boolean =>
-  hasConfiguredRelationshipValueInFields({
-    data,
-    dataShape,
-    fields,
-    parentIsLocalized: false,
-    payloadBlocks,
-  })
-
-const hasConfiguredRelationshipValueInFields = ({
-  data,
-  dataShape,
-  fields,
-  parentIsLocalized,
-  payloadBlocks,
-}: {
-  data: unknown
-  dataShape: BranchCreatedReferenceArgs['dataShape']
-  fields: FlattenedField[]
-  parentIsLocalized: boolean
+  parentIsLocalized?: boolean
   payloadBlocks: PayloadRequest['payload']['blocks']
 }): boolean => {
   if (Array.isArray(data)) {
     return data.some((entry) =>
-      hasConfiguredRelationshipValueInFields({
+      hasConfiguredRelationshipValue({
         data: entry,
         dataShape,
         fields,
@@ -549,7 +530,7 @@ const hasConfiguredRelationshipValueInFields = ({
     if (field.type === 'array' || field.type === 'group' || field.type === 'tab') {
       if (
         fieldValues.some((value) =>
-          hasConfiguredRelationshipValueInFields({
+          hasConfiguredRelationshipValue({
             data: value,
             dataShape,
             fields: field.flattenedFields,
@@ -580,7 +561,7 @@ const hasConfiguredRelationshipValueInFields = ({
             const block = resolveBlock({ blockType: rowRecord.blockType, field, payloadBlocks })
 
             return block
-              ? hasConfiguredRelationshipValueInFields({
+              ? hasConfiguredRelationshipValue({
                   data: rowRecord,
                   dataShape,
                   fields: block.flattenedFields,

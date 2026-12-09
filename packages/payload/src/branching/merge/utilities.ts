@@ -3,11 +3,7 @@ import { createHash } from 'node:crypto'
 import type { Payload, PayloadRequest } from '../../types/index.js'
 
 import { extractRelationshipID } from '../../utilities/extractRelationshipID.js'
-import {
-  getGlobalMergeLocales,
-  readBranchGlobalWrite,
-  resolveGlobalMergeWrites,
-} from '../globalMergeWrites.js'
+import { readBranchGlobalWrite, resolveGlobalMergeWrites } from '../globalMergeWrites.js'
 
 export type SourceCleanupOutcome = 'completed' | 'superseded'
 export type SourceRecoveryOutcome = 'deleted' | 'restored'
@@ -65,11 +61,10 @@ export const readSerializedGlobalSourceStates = async ({
   req: PayloadRequest
 }): Promise<SerializedGlobalSourceState[]> => {
   const writes = await resolveGlobalMergeWrites({ branch, globalSlug, payload, req })
-  const locales = getGlobalMergeLocales({ globalSlug, payload, req })
   const sourceStates: SerializedGlobalSourceState[] = []
 
   for (const write of writes) {
-    for (const locale of locales) {
+    for (const locale of write.locales) {
       const data = await readBranchGlobalWrite({
         branch,
         draft: write.draft,

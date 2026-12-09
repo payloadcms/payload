@@ -27,8 +27,8 @@ type TraverseArgs = {
 /**
  * Checks whether a proposed merge changes any field the merging user cannot write.
  *
- * This deliberately evaluates only field access functions. Running the normal field
- * pipeline would also run mutation hooks, defaults and validation during a dry run.
+ * Enforce changed-field write permission independently of native content validation, which
+ * must neither strip denied fields nor substitute access.validate for target-write access.
  */
 export const checkFieldAccess = async ({
   id,
