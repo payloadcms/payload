@@ -1152,8 +1152,11 @@ const result = await sdk.renameFile({
   collection: 'media',
   id: media.id,
   filename: 'new-name.jpg',
+  locale: 'fr', // Optional for localized uploads
 })
 ```
+
+Written with AI
 
 Every operation has optional 3rd parameter which is used to add additional data to the RequestInit object (like headers):
 

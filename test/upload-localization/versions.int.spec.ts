@@ -56,6 +56,34 @@ async function temporaryStorage({ payload, slug }: { payload: Payload; slug: Col
 test.suite('Localized upload versions', { config: './config.ts' }, () => {
   isolateTestStorage()
 
+  test('renames only the requested locale through the SDK', async ({ payload, sdk }) => {
+    const collection = 'localized-unversioned'
+    const english = await payload.create({
+      collection,
+      data: {},
+      file: await imageFile({ name: 'english', red: 10 }),
+      locale: 'en',
+    })
+    await payload.update({
+      collection,
+      id: english.id,
+      data: {},
+      file: await imageFile({ name: 'french', red: 20 }),
+      locale: 'fr',
+    })
+
+    const renamed = await sdk.renameFile({
+      collection,
+      id: english.id,
+      filename: 'renamed-french.png',
+      locale: 'fr',
+    })
+
+    expect(renamed.filename).toBe('renamed-french.png')
+    const stored = await payload.findByID({ collection, id: english.id, locale: 'all' })
+    expect(stored.filename).toEqual({ en: english.filename, fr: renamed.filename })
+  })
+
   test('returns the saved autosave when its file cleanup query fails without a transaction', async ({
     payload,
   }) => {
