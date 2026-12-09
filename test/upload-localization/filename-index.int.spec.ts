@@ -180,7 +180,7 @@ test.suite('Localized filename database indexes', { config: './config.ts' }, () 
       await expect(
         payload.db.create({ collection, data: { filename: { de: 'english.txt' } } }),
       ).rejects.toThrow()
-      await Promise.all([
+      const updates = await Promise.allSettled([
         payload.db.updateOne({
           collection,
           id: doc.id,
@@ -188,6 +188,7 @@ test.suite('Localized filename database indexes', { config: './config.ts' }, () 
         }),
         payload.db.updateOne({ collection, id: doc.id, data: { $unset: { 'filename.en': 1 } } }),
       ])
+      expect(updates.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled'])
       await payload.db.create({ collection, data: { filename: { de: 'english.txt' } } })
       await expect(
         payload.db.create({ collection, data: { filename: { de: 'new.txt' } } }),

@@ -90,7 +90,7 @@ export function addLocalizedFilenameIndex({
   }
 }
 
-export function getLocalizedFilenames(filename: unknown): string[] {
+export function getLocalizedFilenames({ filename }: { filename: unknown }): string[] {
   if (!filename || typeof filename !== 'object') {
     return []
   }
