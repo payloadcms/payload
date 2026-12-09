@@ -16,7 +16,9 @@ describe('upsertRow', () => {
     const insert = vi.fn()
     const adapter = {
       insert,
+      localesSuffix: '_locales',
       payload: { config: {} },
+      rawTables: {},
       readReplicasAfterWriteInterval: 2000,
       tables: { users: { id: sql`id` } },
       tableNameMap: new Map(),
