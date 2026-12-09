@@ -4006,60 +4006,6 @@ test.suite('Localization', { config: './config.ts', resetBetweenTests: false }, 
       })
     })
 
-    test.describe('Client config locale filtering', () => {
-      test('should keep the filtered locales of one request out of another', async ({
-        payload,
-      }) => {
-        const {
-          docs: [user],
-        } = await payload.find({
-          collection: 'users',
-          overrideAccess: true,
-          where: { email: { equals: devUser.email } },
-        })
-
-        const req = await createPayloadRequest({ payload, user })
-
-        const configOffering = ({ codes }: { codes: string[] }): SanitizedConfig => ({
-          ...payload.config,
-          localization: payload.config.localization && {
-            ...payload.config.localization,
-            filterAvailableLocales: ({ locales }) =>
-              locales.filter(({ code }) => codes.includes(code)),
-          },
-        })
-
-        const getRequestClientConfig = () =>
-          getClientConfig({
-            config: payload.config,
-            i18n: req.i18n,
-            importMap: payload.importMap,
-            user: req.user,
-          })
-
-        const englishClientConfig = await applyLocaleFiltering({
-          clientConfig: getRequestClientConfig(),
-          config: configOffering({ codes: [englishLocale] }),
-          req,
-        })
-
-        const spanishClientConfig = await applyLocaleFiltering({
-          clientConfig: getRequestClientConfig(),
-          config: configOffering({ codes: [spanishLocale] }),
-          req,
-        })
-
-        const localeCodesOf = ({ localization }: Pick<ClientConfig, 'localization'>) =>
-          localization && localization.localeCodes
-
-        expect(localeCodesOf(englishClientConfig)).toStrictEqual([englishLocale])
-        expect(localeCodesOf(spanishClientConfig)).toStrictEqual([spanishLocale])
-
-        // A later request still starts from the full list, not from an earlier request's filter.
-        expect(localeCodesOf(getRequestClientConfig())).toStrictEqual(localeCodesOf(payload.config))
-      })
-    })
-
     test.describe('Multiple fallback locales', () => {
       test.describe('Local API', () => {
         test.describe('Collections', () => {
@@ -4342,6 +4288,61 @@ test.suite('Localization', { config: './config.ts', resetBetweenTests: false }, 
           })
         })
       })
+    })
+  })
+
+  test.describe('Client config locale filtering', () => {
+    test('should keep the filtered locales of one request out of another', async ({ payload }) => {
+      const {
+        docs: [user],
+      } = await payload.find({
+        collection: 'users',
+        overrideAccess: true,
+        where: { email: { equals: devUser.email } },
+      })
+
+      const req = await createPayloadRequest({ payload, user })
+
+      const configOffering = ({ codes }: { codes: string[] }): SanitizedConfig => ({
+        ...payload.config,
+        localization: payload.config.localization && {
+          ...payload.config.localization,
+          filterAvailableLocales: ({ locales }) =>
+            locales.filter(({ code }) => codes.includes(code)),
+        },
+      })
+
+      const getRequestClientConfig = () =>
+        getClientConfig({
+          config: payload.config,
+          i18n: req.i18n,
+          importMap: payload.importMap,
+          user: req.user,
+        })
+
+      // Every request gets the same cached client config; that sharing is what a filter must not leak through.
+      expect(getRequestClientConfig()).toBe(getRequestClientConfig())
+
+      const englishClientConfig = await applyLocaleFiltering({
+        clientConfig: getRequestClientConfig(),
+        config: configOffering({ codes: [englishLocale] }),
+        req,
+      })
+
+      const spanishClientConfig = await applyLocaleFiltering({
+        clientConfig: getRequestClientConfig(),
+        config: configOffering({ codes: [spanishLocale] }),
+        req,
+      })
+
+      const localeCodesOf = ({ localization }: Pick<ClientConfig, 'localization'>) =>
+        localization && localization.localeCodes
+
+      expect(localeCodesOf(englishClientConfig)).toStrictEqual([englishLocale])
+      expect(localeCodesOf(spanishClientConfig)).toStrictEqual([spanishLocale])
+
+      // A later request still starts from the full list, not from an earlier request's filter.
+      expect(localeCodesOf(getRequestClientConfig())).toStrictEqual(localeCodesOf(payload.config))
     })
   })
 
