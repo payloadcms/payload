@@ -50,4 +50,33 @@ test.suite('trash: published document with a pending draft', { config: './config
       trash: true,
     })
   })
+
+  test('should still refuse an update of a live document that only sends deletedAt: null', async ({
+    payload,
+  }) => {
+    const doc = await payload.create({
+      collection: postsSlug,
+      data: { _status: 'published', title: 'live published title' },
+      overrideAccess: true,
+    })
+
+    await payload.update({
+      id: doc.id,
+      collection: postsSlug,
+      data: { title: 'live pending draft title' },
+      draft: true,
+      overrideAccess: true,
+    })
+
+    await expect(
+      payload.update({
+        id: doc.id,
+        collection: postsSlug,
+        data: { deletedAt: null, title: 'changed by code' },
+        overrideAccess: true,
+      }),
+    ).rejects.toThrow('has a draft that is not published yet')
+
+    await payload.delete({ id: doc.id, collection: postsSlug, overrideAccess: true })
+  })
 })

@@ -164,7 +164,7 @@ export const updateDocument = async <
     req,
     trashing:
       Boolean(collectionConfig.trash) &&
-      (data.deletedAt !== undefined || Boolean(docWithLocales.deletedAt)),
+      (Boolean(data.deletedAt) || Boolean(docWithLocales.deletedAt)),
   })
 
   // /////////////////////////////////////
