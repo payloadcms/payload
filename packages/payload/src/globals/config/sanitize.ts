@@ -16,7 +16,7 @@ import { fieldAffectsData } from '../../fields/config/types.js'
 import { mergeBaseFields } from '../../fields/mergeBaseFields.js'
 import { flattenAllFields } from '../../utilities/flattenAllFields.js'
 import { toWords } from '../../utilities/formatLabels.js'
-import { getLocalizationSource } from '../../utilities/getLocalizationSource.js'
+import { configureEntityLocalization } from '../../utilities/getLocalizationSource.js'
 import { baseVersionFields } from '../../versions/baseFields.js'
 import { versionDefaults } from '../../versions/defaults.js'
 import { appendGlobalVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
@@ -159,9 +159,11 @@ export const sanitizeGlobal = (
     }
   }
 
-  const localizationSource =
-    config.localization && getLocalizationSource({ blocks: config.blocks, fields: global.fields })
-  ;(global as SanitizedGlobalConfig).hasLocalizedFields = Boolean(localizationSource)
+  const hasLocalizedDraftStatus = configureEntityLocalization({
+    config,
+    entity: global,
+    richTextSanitizers,
+  })
 
   global.versions = global.versions ?? true
 
@@ -183,7 +185,7 @@ export const sanitizeGlobal = (
         }
       }
 
-      ;(global.versions.drafts as SanitizedDrafts).localizeStatus = localizationSource === 'inline'
+      ;(global.versions.drafts as SanitizedDrafts).localizeStatus = hasLocalizedDraftStatus
 
       if (global.versions.drafts.autosave === true) {
         global.versions.drafts.autosave = {

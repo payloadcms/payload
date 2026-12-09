@@ -11,7 +11,7 @@ import { type RequestContext, validateBlocksFilterOptions } from '../../../index
 import { cloneValidationData } from '../../../utilities/cloneValidationRequest.js'
 import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
 import { deepMergeWithSourceArrays } from '../../../utilities/deepMerge.js'
-import { flattenDataByLocale, projectDataByLocale } from '../../../utilities/flattenDataByLocale.js'
+import { flattenDataByLocale } from '../../../utilities/flattenDataByLocale.js'
 import { getTranslatedLabel } from '../../../utilities/getTranslatedLabel.js'
 import { isolateObjectProperty } from '../../../utilities/isolateObjectProperty.js'
 import { fieldAffectsData, fieldShouldBeLocalized, tabHasName } from '../../config/types.js'
@@ -773,26 +773,20 @@ export const promise = async ({
 
       const editor: RichTextAdapter = field?.editor
 
-      if (
-        skipHooks &&
-        getFieldValidator &&
-        !skipValidationFromHere &&
-        'getStoredSubFields' in editor &&
-        typeof editor.getStoredSubFields === 'function'
-      ) {
-        const projectNode = readOnly ? projectDataByLocale : flattenDataByLocale
+      if (skipHooks && getFieldValidator && !skipValidationFromHere && editor.getStoredSubFields) {
         for (const node of editor.getStoredSubFields({ req, value: siblingData[field.name] })) {
           const isLocalized = parentIsLocalized || Boolean(field.localized)
-          const nodeData = isLocalized
-            ? node.data
-            : projectNode({
-                configBlockReferences: req.payload.config.blocks,
-                docWithLocales: node.data,
-                fields: node.fields,
-                locale: operationLocale,
-              })
+          const nodeData =
+            readOnly || isLocalized
+              ? node.data
+              : flattenDataByLocale({
+                  configBlockReferences: req.payload.config.blocks,
+                  docWithLocales: node.data,
+                  fields: node.fields,
+                  locale: operationLocale,
+                })
           await traverseFields({
-            id: node.id,
+            id,
             allowLocalizedFallback,
             blockData: nodeData,
             blockFields: node.fields,
@@ -830,6 +824,7 @@ export const promise = async ({
       if (!skipHooks && editor?.hooks?.beforeChange?.length) {
         for (const hook of editor.hooks.beforeChange) {
           const hookedValue = await hook({
+            id,
             collection,
             context,
             data,

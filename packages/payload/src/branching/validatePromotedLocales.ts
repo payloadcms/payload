@@ -47,15 +47,16 @@ export async function validatePromotedLocales({
       continue
     }
 
+    const validationReq = createBranchMergeValidationRequest({ req })
+    validationReq.locale = locale
+    validationReq.operation = 'create'
     const incomingData = projectDataByLocale({
       configBlockReferences,
       docWithLocales: isPublished ? data : versionData,
       fields,
       locale,
+      req: validationReq,
     })
-    const validationReq = createBranchMergeValidationRequest({ req })
-    validationReq.locale = locale
-    validationReq.operation = 'create'
     const result = await validateStoredTranslation({
       id,
       collection,

@@ -150,6 +150,16 @@ export function lexicalEditor(args?: LexicalEditorArgs): LexicalRichTextAdapterP
           }
         }
       },
+      *getSubFieldSchemas() {
+        for (const feature of resolvedFeatureMap.values()) {
+          for (const node of feature.nodes ?? []) {
+            const fields = node.getSubFieldsData && node.getSubFields?.({})
+            if (fields?.length) {
+              yield fields
+            }
+          }
+        }
+      },
       graphQLPopulationPromises({
         context,
         currentDepth,

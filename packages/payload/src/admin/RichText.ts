@@ -112,6 +112,8 @@ export type BeforeChangeRichTextHookArgs<
    * @example "Group Field > Tab Field > Rich Text Field"
    */
   fieldLabelPath: string
+  /** The owning document ID, when available. */
+  id?: number | string
   /** Only available in `beforeChange` field hooks */
   mergeLocaleActions?: (() => Promise<void> | void)[]
   /** A string relating to which operation the field type is currently executing within. */
@@ -238,6 +240,8 @@ type RichTextAdapterBase<
     req: PayloadRequest
     value: Value
   }) => Iterable<{ data: JsonObject; fields: Field[]; id?: number | string }>
+  /** Lists the possible stored node field schemas without reading a document. */
+  getSubFieldSchemas?: () => Iterable<Field[]>
   /**
    * Like an afterRead hook, but runs only for the GraphQL resolver. For populating data, this should be used, as afterRead hooks do not have a depth in graphQL.
    *

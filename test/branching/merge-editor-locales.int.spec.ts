@@ -10,31 +10,26 @@ import { createTrustedPayload } from './trustedPayload.js'
 const branch = 'Translated editor blocks'
 const collection = translatedEditorOwnersSlug
 
-function editorContent({
-  target,
-  polymorphicTarget,
-}: {
-  polymorphicTarget?: { relationTo: string; value: number | string }
-  target?: number | string
-}) {
+function editorContent<
+  T extends {
+    polymorphicTarget?: { relationTo: typeof nativeValidationSlug; value: number | string }
+    target?: number | string
+  },
+>(fields: T) {
+  const block = {
+    type: 'block',
+    fields: { id: '66685716795f191f08367b1a', blockType: translatedLinkBlockSlug, ...fields },
+    format: '',
+    version: 2,
+  } as const
+
   return {
     root: {
-      children: [
-        {
-          type: 'block',
-          fields: {
-            id: '66685716795f191f08367b1a',
-            blockType: translatedLinkBlockSlug,
-            target,
-            polymorphicTarget,
-          },
-          version: 2,
-        },
-      ],
-      direction: 'ltr',
-      format: '',
+      children: [block],
+      direction: 'ltr' as const,
+      format: '' as const,
       indent: 0,
-      type: 'root',
+      type: 'root' as const,
       version: 1,
     },
   }
@@ -104,7 +99,7 @@ test.suite(
         fallbackLocale: false,
         locale: 'fr',
       })
-      expect(main.content.root.children[0].fields.target).toBe(target.id)
+      expect(main.content?.root.children[0]).toMatchObject({ fields: { target: target.id } })
     })
 
     test('should report an ineligible translated block relationship in preview', async ({
@@ -125,7 +120,7 @@ test.suite(
       payload,
     }) => {
       const { owner, target, trusted } = await prepareEditorTranslation({ payload })
-      const polymorphicTarget = { relationTo: nativeValidationSlug, value: target.id }
+      const polymorphicTarget = { relationTo: nativeValidationSlug, value: target.id } as const
       await trusted.update({
         id: owner.id,
         branch,

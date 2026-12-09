@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import type { JsonObject, PayloadRequest, Where } from '../types/index.js'
 import type { ValidationResult } from '../types/validation.js'
 import type { DeferredFilterOptionTargets } from './deferredFilterOptionTargets.js'
@@ -9,6 +11,8 @@ import { Forbidden, NotFound } from '../errors/index.js'
 import { afterRead } from '../fields/hooks/afterRead/index.js'
 import { setRequestLocale } from '../utilities/createPayloadRequest.js'
 import { deepCopyObjectSimple } from '../utilities/deepCopyObject.js'
+import { setOwnProperty } from '../utilities/fieldPath.js'
+import { projectDataByLocale } from '../utilities/flattenDataByLocale.js'
 import { getTopLevelFieldNames } from '../utilities/getTopLevelFieldNames.js'
 import {
   hasDraftsEnabled,
@@ -23,6 +27,15 @@ import { branchField, MAIN_BRANCH } from './types.js'
 import { validateStoredTranslation } from './validatePromotedLocales.js'
 import { createBranchMergeValidationRequest } from './validation.js'
 
+/** Retain only the current promotion while validating the translations it carries. */
+export type PromotionValidation = {
+  prepared?: {
+    original: JsonObject
+    primary: BranchMergeValidationCandidate
+    result: JsonObject
+  }
+}
+
 /**
  * Runs native validation for one locale using its prepared merge source.
  * Prepared values are discarded; writes rerun their own hooks. Other selected changes are not simulated.
@@ -34,6 +47,7 @@ export const validateMergeCandidate = async ({
   deferredFilterOptionTargets,
   isStoredTranslation,
   overrideAccess,
+  promotion,
   req,
   source,
 }: {
@@ -43,6 +57,7 @@ export const validateMergeCandidate = async ({
   deferredFilterOptionTargets?: DeferredFilterOptionTargets
   isStoredTranslation: boolean
   overrideAccess: boolean
+  promotion: PromotionValidation
   req: PayloadRequest
   source?: JsonObject
 }): Promise<ValidationResult> => {
@@ -134,17 +149,41 @@ export const validateMergeCandidate = async ({
   )
 
   if (isStoredTranslation && collection && candidate.docID !== undefined) {
-    return shouldSkipValidation
-      ? { errors: [], valid: true }
-      : validateStoredTranslation({
-          id: candidate.docID,
-          collection,
-          data: candidate.data!,
-          // Delegated candidates can differ from the stored partial-index membership.
-          docWithLocales: branch ? docWithLocales : undefined,
-          overrideAccess,
-          req: validationReq,
-        })
+    if (shouldSkipValidation) {
+      return { errors: [], valid: true }
+    }
+    const project = (row: JsonObject) =>
+      projectDataByLocale({
+        configBlockReferences: payload.config.blocks,
+        docWithLocales: row,
+        fields: collection.fields,
+        locale: candidate.locale!,
+        req: validationReq,
+      })
+    const prepared = promotion.prepared
+    let data: JsonObject
+    if (source && prepared?.original === source) {
+      // Native candidates normally refer to this exact stored row.
+      data = project(prepared.result)
+    } else {
+      data = source ? project(source) : candidate.data!
+      if (prepared) {
+        data = applyPreparedValues({
+          candidate: data,
+          original: project(prepared.original),
+          prepared: project(prepared.result),
+        }) as JsonObject
+      }
+    }
+    return validateStoredTranslation({
+      id: candidate.docID,
+      collection,
+      data,
+      // Delegated candidates can differ from the stored partial-index membership.
+      docWithLocales: branch ? (prepared?.result ?? docWithLocales) : undefined,
+      overrideAccess,
+      req: validationReq,
+    })
   }
 
   const originalDoc =
@@ -202,8 +241,21 @@ export const validateMergeCandidate = async ({
     skipFieldAccess: true,
     validateData:
       collection && !shouldSkipValidation
-        ? ({ data, dataWithLocales }) =>
-            validateUniqueConstraints({
+        ? ({ data, dataWithLocales }) => {
+            if (
+              isCreate &&
+              (source || branch) &&
+              defaultLocale &&
+              candidate.locale === defaultLocale &&
+              !hasLocalizeStatusEnabled(collection)
+            ) {
+              promotion.prepared = {
+                original: docWithLocales,
+                primary: candidate,
+                result: dataWithLocales,
+              }
+            }
+            return validateUniqueConstraints({
               id: candidate.docID,
               collection,
               data: { ...data, [branchField]: MAIN_BRANCH },
@@ -216,6 +268,70 @@ export const validateMergeCandidate = async ({
                   : undefined,
               req: validationReq,
             })
+          }
         : undefined,
   })
+}
+
+// A replacement can submit edits to a translation, and a newer draft can carry different
+// values from the stored row. Apply the primary preparation only to matching input values.
+function applyPreparedValues({
+  candidate,
+  original,
+  prepared,
+}: {
+  candidate: unknown
+  original: unknown
+  prepared: unknown
+}): unknown {
+  if (candidate === prepared || prepared === original) {
+    return candidate
+  }
+  if (candidate === original) {
+    return prepared
+  }
+  // An edited array is one submitted value. Its rows may have moved, been added or removed.
+  if (!isDocument(candidate) || !isDocument(original) || !isDocument(prepared)) {
+    return isDeepStrictEqual(candidate, original) && !isDeepStrictEqual(prepared, original)
+      ? prepared
+      : candidate
+  }
+
+  let result = candidate
+  for (const key of Object.keys(prepared)) {
+    const submitted = Object.hasOwn(candidate, key)
+    if (!submitted && Object.hasOwn(original, key)) {
+      continue
+    }
+    const value = applyPreparedValues({
+      candidate: submitted ? candidate[key] : undefined,
+      original: Object.hasOwn(original, key) ? original[key] : undefined,
+      prepared: prepared[key],
+    })
+    if (!submitted || value !== candidate[key]) {
+      if (result === candidate) {
+        result = { ...candidate }
+      }
+      setOwnProperty({ key, target: result, value })
+    }
+  }
+  for (const key of Object.keys(original)) {
+    if (
+      !Object.hasOwn(prepared, key) &&
+      Object.hasOwn(candidate, key) &&
+      isDeepStrictEqual(candidate[key], original[key])
+    ) {
+      if (result === candidate) {
+        result = { ...candidate }
+      }
+      delete result[key]
+    }
+  }
+  return result
+}
+
+function isDocument(value: unknown): value is JsonObject {
+  return Boolean(
+    value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype,
+  )
 }

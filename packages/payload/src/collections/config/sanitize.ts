@@ -29,7 +29,7 @@ import { withLegacyCloudUploadFileData } from '../../uploads/fileVersioning/stor
 import { getBaseUploadFields } from '../../uploads/getBaseFields.js'
 import { flattenAllFields } from '../../utilities/flattenAllFields.js'
 import { formatLabels } from '../../utilities/formatLabels.js'
-import { getLocalizationSource } from '../../utilities/getLocalizationSource.js'
+import { configureEntityLocalization } from '../../utilities/getLocalizationSource.js'
 import { baseVersionFields } from '../../versions/baseFields.js'
 import { versionDefaults } from '../../versions/defaults.js'
 import {
@@ -322,10 +322,11 @@ export const sanitizeCollection = (
     singular: sanitized.labels?.singular || defaultLabels.singular,
   }
 
-  const localizationSource =
-    config.localization &&
-    getLocalizationSource({ blocks: config.blocks, fields: sanitized.fields })
-  ;(sanitized as SanitizedCollectionConfig).hasLocalizedFields = Boolean(localizationSource)
+  const hasLocalizedDraftStatus = configureEntityLocalization({
+    config,
+    entity: sanitized,
+    richTextSanitizers,
+  })
 
   if (sanitized.versions) {
     if (sanitized.timestamps === false) {
@@ -350,8 +351,7 @@ export const sanitizeCollection = (
         }
       }
 
-      ;(sanitized.versions.drafts as SanitizedDrafts).localizeStatus =
-        localizationSource === 'inline'
+      ;(sanitized.versions.drafts as SanitizedDrafts).localizeStatus = hasLocalizedDraftStatus
 
       if (sanitized.versions.drafts.autosave === true) {
         sanitized.versions.drafts.autosave = {

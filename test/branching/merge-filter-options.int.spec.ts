@@ -24,7 +24,7 @@ const validData = {
   title: 'English',
   link: { type: 'custom' as const, url: 'https://example.com', reference: null },
   items: [{ label: 'Item' }],
-  layout: [{ blockType: 'text', label: 'Block' }],
+  layout: [{ blockType: 'text' as const, label: 'Block' }],
 }
 
 const prepareRelatedDocuments = async ({
@@ -188,7 +188,7 @@ test.suite('Branch merge relationship filters', { config: './native-validation.c
     const validate = payload.config.branching.validate
     vi.spyOn(payload.config.branching, 'validate').mockImplementation((args) => {
       const candidates = [...args.candidates].sort((a, b) => a.locale!.localeCompare(b.locale!))
-      expected.push(...candidates.map(({ data, locale }) => `${data?.title}:${locale}`))
+      expected.push(...candidates.map(({ data, locale }) => `${String(data?.title)}:${locale}`))
       return validate({ ...args, candidates })
     })
     const hooks = payload.collections[collection]!.config.hooks

@@ -3,6 +3,8 @@ import type { Payload } from 'payload'
 import { createPayloadRequest } from 'payload'
 import { expect } from 'vitest'
 
+import type { RichTextField } from './payload-types.js'
+
 import { test } from '../__helpers/int/vitest.js'
 import { richTextFieldsSlug, uploadsSlug } from './slugs.js'
 
@@ -52,12 +54,12 @@ test.suite('Stored Lexical fields', { config: './config.ts' }, () => {
           },
         ],
         direction: null,
-        format: '' as const,
+        format: '',
         indent: 0,
         type: 'root',
         version: 1,
       },
-    }
+    } satisfies RichTextField['lexicalCustomFields']
     const nodes = getEditor({ payload }).getStoredSubFields!({
       req: await createPayloadRequest({ payload }),
       value,
