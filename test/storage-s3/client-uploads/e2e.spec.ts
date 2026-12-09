@@ -115,6 +115,9 @@ test.describe('storage-s3 client uploads E2E', () => {
     }
     const countBefore = await countUploads()
 
+    // Leaving below must stay a client-side navigation, which keeps the save running. Open the
+    // page it goes to once first, so a cold compile cannot turn it into a full page load.
+    await page.goto(new AdminUrlUtil(mediaURL.serverURL, 'users').list)
     await gotoAndWaitForForm(page, mediaURL.create)
     await page.setInputFiles(
       'input[type="file"]',
@@ -122,8 +125,9 @@ test.describe('storage-s3 client uploads E2E', () => {
     )
     await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
 
-    // 1.1 MB at 200 KB/s takes several seconds to send to storage.
-    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+    // 1.1 MB at 50 KB/s takes about 20 seconds, so the form unmounts while the file is still sent
+    // even when the next page loads slowly.
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 50 * 1024, page })
 
     try {
       await page.click('#action-save')
@@ -132,9 +136,22 @@ test.describe('storage-s3 client uploads E2E', () => {
       )
 
       // The file is already on its way to storage, so the save must still create the document.
+      await page.evaluate(() => {
+        ;(window as { __payloadBeforeLeaving?: boolean } & Window).__payloadBeforeLeaving = true
+      })
       await page.locator('nav').getByRole('link', { exact: true, name: 'Users' }).click()
       await expect(page).toHaveURL(/\/collections\/users/)
       await expect(page.getByRole('button', { name: 'Leave anyway' })).toBeHidden()
+      expect(
+        await page.evaluate(
+          () => (window as { __payloadBeforeLeaving?: boolean } & Window).__payloadBeforeLeaving,
+        ),
+        'Leaving must be a client-side navigation',
+      ).toBe(true)
+      // The form is gone while the file is still sent, so the save continues on its own.
+      await expect(
+        page.getByText('The upload will finish in the background and the document will be saved'),
+      ).toBeVisible()
     } finally {
       await stopThrottling()
     }

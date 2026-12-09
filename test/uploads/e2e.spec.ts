@@ -1083,8 +1083,9 @@ describe('Uploads', () => {
     await page.setInputFiles('input[type="file"]', path.resolve(dirname, './ios-image.jpeg'))
     await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
 
-    // 1.1 MB at 200 KB/s takes about 5 seconds to send.
-    const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
+    // 1.1 MB at 50 KB/s takes about 20 seconds, so the form unmounts while the file is still sent
+    // even when the next page loads slowly.
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 50 * 1024, page })
 
     try {
       await page.click('#action-save')
