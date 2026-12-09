@@ -148,6 +148,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
   const ownerGenerationRef = useRef(0)
   /** Upload toasts that belong to the signed-in user and are dismissed when the user changes. */
   const toastIDsRef = useRef(new Set<string>())
+  const readyToastIDsBySession = useRef(new Map<string, string>())
 
   const trackToast = useCallback(({ id }: { id: string }) => {
     toastIDsRef.current.add(id)
@@ -230,14 +231,31 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
 
   const showReadyToFinish = useCallback(
     ({ session, toastID }: { session: ClientUploadSession; toastID?: string }) => {
+      const sessionID = String(session.id)
+      const readyToasts = readyToastIDsBySession.current
+      const id = readyToasts.get(sessionID) ?? toastID ?? `upload-session-ready-${uuidv4()}`
+      readyToasts.set(sessionID, id)
+
+      // Sonner finishes dismissing an action after its exit animation. A new offer needs its own ID.
+      const forgetOffer = () => {
+        if (readyToasts.get(sessionID) === id) {
+          readyToasts.delete(sessionID)
+          toastIDsRef.current.delete(id)
+        }
+      }
+
       toast.info(t('upload:uploadReadyToFinishSaving', { filename: session.file.filename }), {
-        id: trackToast({ id: toastID ?? `upload-session-ready-${session.id}` }),
+        id: trackToast({ id }),
         action: {
           label: t('upload:finishSaving'),
-          onClick: () => router.push(getFinishSavingURL({ session })),
+          onClick: () => {
+            forgetOffer()
+            router.push(getFinishSavingURL({ session }))
+          },
         },
         closeButton: true,
         duration: Infinity,
+        onDismiss: forgetOffer,
       })
     },
     [getFinishSavingURL, router, t, trackToast],
@@ -771,6 +789,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
     }
 
     toastIDsRef.current.clear()
+    readyToastIDsBySession.current.clear()
   }, [userID])
 
   useBeforeUnload(
