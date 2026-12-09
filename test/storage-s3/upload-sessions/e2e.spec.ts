@@ -408,7 +408,7 @@ test.describe('storage-s3 upload sessions E2E', () => {
     await expect.poll(() => log.isStorageComplete).toBe(true)
     await page.getByRole('link', { name: 'Users' }).first().click()
     await page.getByRole('button', { name: 'Leave anyway' }).click()
-    await page.getByRole('button', { name: 'Finish saving' }).click()
+    await page.getByRole('link', { name: 'Finish saving' }).click()
     await expect(page).toHaveURL(/uploadSession=/)
     // The attached upload shows in the form, so it can be removed before saving.
     await expect(page.locator('#field-filemanager-filename')).toHaveValue(/\.mp4$/)
@@ -434,7 +434,7 @@ test.describe('storage-s3 upload sessions E2E', () => {
     for (let visit = 0; visit < 2; visit++) {
       await page.getByRole('link', { name: 'Users' }).first().click()
       await page.getByRole('button', { name: 'Leave anyway' }).click()
-      await page.getByRole('button', { name: 'Finish saving' }).click()
+      await page.getByRole('link', { name: 'Finish saving' }).click()
       await expect(page).toHaveURL(/uploadSession=/)
       await expect(page.locator('#field-filemanager-filename')).toBeVisible()
     }
@@ -470,7 +470,7 @@ test.describe('storage-s3 upload sessions E2E', () => {
 
       await route.fallback()
     })
-    await page.getByRole('button', { name: 'Finish saving' }).click()
+    await page.getByRole('link', { name: 'Finish saving' }).click()
     await expect(page).toHaveURL(/uploadSession=/)
     await page
       .locator('input[type="file"]')
@@ -482,12 +482,12 @@ test.describe('storage-s3 upload sessions E2E', () => {
       })
     await expect(page.locator('#field-filemanager-filename')).toHaveValue('picked-meanwhile.mp4')
 
-    await expect(page.getByRole('button', { name: 'Finish saving' })).toBeHidden()
+    await expect(page.getByRole('link', { name: 'Finish saving' })).toBeHidden()
 
     releaseLookup()
 
     // The attached upload is set aside, and stays available to finish later.
-    await expect(page.getByRole('button', { name: 'Finish saving' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Finish saving' })).toBeVisible()
     await expect(page.locator('#field-filemanager-filename')).toHaveValue('picked-meanwhile.mp4')
 
     await context.close()
@@ -820,11 +820,11 @@ test.describe('storage-s3 upload sessions E2E', () => {
     await page.unroute(isVideosCollectionURL)
     await page.getByRole('link', { name: 'Users' }).first().click()
     await page.getByRole('button', { name: 'Leave anyway' }).click()
-    await expect(page.getByRole('button', { name: 'Finish saving' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Finish saving' })).toBeVisible()
 
     // A new Admin load offers the same instead of saving the abandoned data.
     await page.goto(`${serverURL}/admin`)
-    await expect(page.getByRole('button', { name: 'Finish saving' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Finish saving' })).toBeVisible()
     expect(await findVideo(title)).toBeUndefined()
 
     await context.close()

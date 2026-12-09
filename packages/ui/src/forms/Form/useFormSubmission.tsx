@@ -1,7 +1,7 @@
 'use client'
 
 import type { TFunction } from '@payloadcms/translations'
-import type { FormState, RouterAdapterRouter, ValidationFieldError } from 'payload'
+import type { FormState, ValidationFieldError } from 'payload'
 import type { Dispatch, RefObject } from 'react'
 
 import { dequal } from 'dequal/lite'
@@ -13,6 +13,7 @@ import {
   parseErrorResponse,
   wait,
 } from 'payload/shared'
+import * as qs from 'qs-esm'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { v4 as uuidv4 } from 'uuid'
@@ -27,6 +28,7 @@ import type {
 } from './types.js'
 import type { UseFormStateResult } from './useFormState.js'
 
+import { ToastActionLink } from '../../elements/Toasts/ActionLink.js'
 import { FieldErrorsToast } from '../../elements/Toasts/fieldErrors.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { useDocumentInfo } from '../../providers/DocumentInfo/index.js'
@@ -665,8 +667,8 @@ export const useFormSubmission = ({
               adminRoute: config.routes.admin,
               collectionSlug,
               json,
+              locale,
               res,
-              router,
               t,
               toastID: uploadToast?.id ?? promiseToastID,
             })
@@ -943,7 +945,6 @@ export const useFormSubmission = ({
             adminRoute: config.routes.admin,
             collectionSlug,
             errorMessage: err instanceof Error ? err.message : t('error:unknown'),
-            router,
             t,
             toastID: uploadToast?.id ?? promiseToastID,
           })
@@ -1008,6 +1009,7 @@ export const useFormSubmission = ({
     [
       id,
       config.routes.admin,
+      locale,
       applyFieldErrors,
       getFormSequence,
       isMountedRef,
@@ -1226,8 +1228,8 @@ const showBackgroundSaveResult = ({
   collectionSlug,
   errorMessage,
   json,
+  locale,
   res,
-  router,
   t,
   toastID,
 }: {
@@ -1238,8 +1240,9 @@ const showBackgroundSaveResult = ({
   id?: number | string
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   json?: Record<string, any>
+  /** The locale the save ran in, so Open shows the values it saved. */
+  locale?: string
   res?: Response
-  router: RouterAdapterRouter
   t: TFunction
   toastID?: number | string
 }): void => {
@@ -1253,18 +1256,21 @@ const showBackgroundSaveResult = ({
     return
   }
 
+  const documentURL =
+    collectionSlug && id != null
+      ? `${formatAdminURL({ adminRoute, path: `/collections/${collectionSlug}/${id}` })}${qs.stringify(
+          { locale },
+          { addQueryPrefix: true },
+        )}`
+      : undefined
+
   toast.success(t('upload:uploadSavedInBackground'), {
     id: toastID,
-    action:
-      collectionSlug && id != null
-        ? {
-            label: t('general:open'),
-            onClick: () =>
-              router.push(
-                formatAdminURL({ adminRoute, path: `/collections/${collectionSlug}/${id}` }),
-              ),
-          }
-        : undefined,
+    action: documentURL ? (
+      <ToastActionLink href={documentURL} toastID={toastID}>
+        {t('general:open')}
+      </ToastActionLink>
+    ) : undefined,
     closeButton: true,
     duration: Infinity,
   })
