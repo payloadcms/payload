@@ -1,15 +1,15 @@
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { createBranchEditor } from '../branching/createBranchEditor.js'
 import { branchesSlug, categoriesSlug } from '../branching/shared.js'
-import { devUser } from '../credentials.js'
 
 test.suite('Branching: category title translations', { config: './config.ts' }, () => {
   for (const hasTranslations of [false, true]) {
     test(`should merge an English title edit on ${hasTranslations ? 'a fully translated' : 'an English-only'} category`, async ({
       payload,
     }) => {
-      const { user } = await payload.login({ collection: 'users', data: devUser })
+      const user = await createBranchEditor({ payload })
       const category = await payload.create({
         collection: categoriesSlug,
         data: { slug: 'news', title: 'News' },
