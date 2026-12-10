@@ -47,6 +47,20 @@ export function probeImageSize(data: Buffer): ProbedImageSize {
   return isQuarterTurned(data) ? { height: dimensions.width, width: dimensions.height } : dimensions
 }
 
+/** The MIME types whose orientation the probe reads. */
+const ORIENTATION_MIME_TYPES = [
+  'image/avif',
+  'image/heic',
+  'image/heif',
+  'image/jpeg',
+  'image/png',
+  'image/tiff',
+]
+
+/** Whether the probe reads an orientation for files of this MIME type. */
+export const canCarryOrientation = ({ mimeType }: { mimeType?: string }): boolean =>
+  Boolean(mimeType && ORIENTATION_MIME_TYPES.includes(mimeType))
+
 /**
  * Bytes read from the start of the file. Comfortably covers every signature
  * `detectLegacyType` checks, and the orientation in JPEG, TIFF and PNG headers,

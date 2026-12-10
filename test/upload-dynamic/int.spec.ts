@@ -152,6 +152,54 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
     })
   })
 
+  test('should measure the stored original when a request-time doc in storage saved with its unturned size is cropped', async ({
+    payload,
+    restClient,
+  }) => {
+    // Stored as 1200 × 800 with EXIF orientation 6, so it shows as 800 × 1200
+    const data = await sharp({
+      create: { background: '#0000ff', channels: 3, height: 800, width: 1200 },
+    })
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toBuffer()
+    const created = await payload.create({
+      collection: publicCloudMediaSlug,
+      data: {},
+      file: { name: 'turned.jpg', data, mimetype: 'image/jpeg', size: data.length },
+    })
+
+    // A doc saved before sizes followed the EXIF orientation has the stored pixel size. `url` is
+    // added on read, so it is not written back.
+    const { url: _url, ...storedOriginal } = created.original ?? {}
+    await payload.db.updateOne({
+      id: created.id,
+      collection: publicCloudMediaSlug,
+      data: {
+        height: 800,
+        original: { ...storedOriginal, height: 800, width: 1200 },
+        width: 1200,
+      },
+    })
+
+    // The admin crop editor sends the bottom half of the photo as it is shown
+    const response = await restClient.PATCH(`/${publicCloudMediaSlug}/${created.id}`, {
+      body: JSON.stringify({}),
+      query: {
+        uploadEdits: {
+          crop: { height: 50, unit: '%', width: 100, x: 0, y: 50 },
+          heightInPixels: 600,
+          widthInPixels: 800,
+        },
+      },
+    })
+    const { doc } = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(doc._transforms.crop).toEqual({ height: 600, width: 800, x: 0, y: 600 })
+    expect(doc.original).toMatchObject({ height: 1200, width: 800 })
+  })
+
   test('should treat a plain read of a dynamic file as an ordinary read, and query parameters as a transform', async ({
     payload,
     restClient,

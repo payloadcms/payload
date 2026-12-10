@@ -4,9 +4,12 @@ import type { File, FileData, UploadConfig } from './types.js'
 import { APIError } from '../errors/index.js'
 import { getRequestOrigin } from '../utilities/getRequestOrigin.js'
 import { fetchWithRedirects, parseFileURL } from './fetchWithRedirects.js'
+import { readBoundedPrefix } from './readBoundedPrefix.js'
 
 type Args = {
   data: Pick<FileData, 'filename' | 'url'>
+  /** Reads at most this many bytes from the start of the file, as for reading only its header. */
+  maxBytes?: number
   req: PayloadRequest
   uploadConfig: UploadConfig
 }
@@ -25,7 +28,12 @@ const getRequestBaseURL = (req: PayloadRequest): undefined | URL => {
 }
 
 /** Downloads a file into a Payload File buffer, including existing files being resized or copied. */
-export const downloadFileToBuffer = async ({ data, req, uploadConfig }: Args): Promise<File> => {
+export const downloadFileToBuffer = async ({
+  data,
+  maxBytes,
+  req,
+  uploadConfig,
+}: Args): Promise<File> => {
   const { filename, url } = data
 
   if (typeof url === 'string') {
@@ -64,11 +72,14 @@ export const downloadFileToBuffer = async ({ data, req, uploadConfig }: Args): P
       throw new APIError(`Failed to fetch file from ${resolvedURL}`, response.status)
     }
 
-    const data = await response.arrayBuffer()
+    const data =
+      maxBytes === undefined
+        ? Buffer.from(await response.arrayBuffer())
+        : await readBoundedPrefix({ maxBytes, response })
 
     return {
       name: filename,
-      data: Buffer.from(data),
+      data,
       mimetype: response.headers.get('content-type') || undefined!,
       size: Number(response.headers.get('content-length')) || 0,
     }

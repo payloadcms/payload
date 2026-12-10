@@ -29,12 +29,22 @@ export function getShownSize({
     return undefined
   }
 
-  return orientation && orientation >= 5 ? { height: width, width: height } : { height, width }
+  return orientation && orientation >= 5 && orientation <= 8
+    ? { height: width, width: height }
+    : { height, width }
 }
 
 /**
- * The image's size as it is shown (see `getShownSize`), or `undefined` when Sharp cannot read it.
- * Sharp throws on truncated or header-only files, and an unreadable size must not fail the upload.
+ * Whether a file's EXIF orientation is applied when it is measured and cropped. Browsers show a
+ * WebP unturned, so the crop editor and core's probe use its stored pixels, and so does Sharp.
+ */
+export const usesOrientation = ({ mimeType }: { mimeType: string }): boolean =>
+  mimeType !== 'image/webp'
+
+/**
+ * The image's size as it is shown (see `getShownSize` and `usesOrientation`), or `undefined` when
+ * Sharp cannot read it. Sharp throws on truncated or header-only files, and an unreadable size must
+ * not fail the upload.
  */
 export async function probeImageFile({
   file,
@@ -44,7 +54,15 @@ export async function probeImageFile({
   sharpDependency: SharpDependency
 }): Promise<ProbedImageSize | undefined> {
   try {
-    return getShownSize(await (await createSharpFromFile({ file, sharpDependency })).metadata())
+    const metadata = await (await createSharpFromFile({ file, sharpDependency })).metadata()
+
+    if (!usesOrientation({ mimeType: file.type })) {
+      return metadata.width && metadata.height
+        ? { height: metadata.height, width: metadata.width }
+        : undefined
+    }
+
+    return getShownSize(metadata)
   } catch {
     return undefined
   }

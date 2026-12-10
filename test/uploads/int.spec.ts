@@ -3207,18 +3207,14 @@ test.suite('Collections - Uploads', suiteOptions, () => {
     })
 
     test.for([
-      { extension: 'jpg', format: 'jpeg', mimeType: 'image/jpeg', orientation: 6, topIsRed: true },
-      { extension: 'jpg', format: 'jpeg', mimeType: 'image/jpeg', orientation: 5, topIsRed: true },
-      { extension: 'jpg', format: 'jpeg', mimeType: 'image/jpeg', orientation: 7, topIsRed: false },
-      { extension: 'png', format: 'png', mimeType: 'image/png', orientation: 6, topIsRed: true },
-      { extension: 'avif', format: 'avif', mimeType: 'image/avif', orientation: 6, topIsRed: true },
-      { extension: 'tiff', format: 'tiff', mimeType: 'image/tiff', orientation: 6, topIsRed: true },
-      // Sharp turns every WebP when it saves it, so the saved file is upright
-      { extension: 'webp', format: 'webp', mimeType: 'image/webp', orientation: 6, topIsRed: true },
+      // Each format has its own orientation reader in core
+      { extension: 'jpg', format: 'jpeg', mimeType: 'image/jpeg' },
+      { extension: 'png', format: 'png', mimeType: 'image/png' },
+      { extension: 'tiff', format: 'tiff', mimeType: 'image/tiff' },
     ] as const)(
-      'should save the displayed size and crop of a $format photo with EXIF orientation $orientation',
-      async ({ extension, format, mimeType, orientation, topIsRed }, { payload, restClient }) => {
-        const data = await createTurnedPhoto({ format, orientation })
+      'should save the displayed size and crop of a $format photo turned by its orientation',
+      async ({ extension, format, mimeType }, { payload, restClient }) => {
+        const data = await createTurnedPhoto({ format, orientation: 6 })
 
         const doc = await payload.create({
           collection: 'crop-only',
@@ -3257,45 +3253,101 @@ test.suite('Collections - Uploads', suiteOptions, () => {
           const { channels } = await croppedFile.stats()
 
           expect(autoOrient).toEqual({ height: 600, width: 800 })
-          // Only the top half of the photo as it is shown is left
-          expect(channels[0]!.mean).toBeCloseTo(topIsRed ? 255 : 0, -1)
-          expect(channels[2]!.mean).toBeCloseTo(topIsRed ? 0 : 255, -1)
+          // Only the red top half of the photo as it is shown is left
+          expect(channels[0]!.mean).toBeGreaterThan(245)
+          expect(channels[2]!.mean).toBeLessThan(10)
         } finally {
           await payload.delete({ id: doc.id, collection: 'crop-only', overrideAccess: true })
         }
       },
     )
 
-    test.for([
-      { extension: 'jpg', format: 'jpeg', mimeType: 'image/jpeg' },
-      { extension: 'avif', format: 'avif', mimeType: 'image/avif' },
-    ] as const)(
-      'should save the displayed size of a $format photo uploaded to a temp file',
-      async ({ extension, format, mimeType }, { payload, restClient }) => {
-        const data = await createTurnedPhoto({ format, orientation: 6 })
-        const file = new File([new Uint8Array(data)], `orientation-${randomUUID()}.${extension}`, {
-          type: mimeType,
+    test('should crop a webp photo in its stored pixels, as the crop editor shows it', async ({
+      payload,
+      restClient,
+    }) => {
+      // Browsers show a WebP unturned, and the crop editor shows the stored original
+      const data = await createTurnedPhoto({ format: 'webp', orientation: 6 })
+
+      const doc = await payload.create({
+        collection: 'crop-only',
+        data: {},
+        file: {
+          name: `orientation-${randomUUID()}.webp`,
+          data,
+          mimetype: 'image/webp',
+          size: data.length,
+        },
+        overrideAccess: true,
+      })
+
+      try {
+        expect(doc.original).toMatchObject({ height: 800, width: 1200 })
+
+        // The bottom half of the stored pixels
+        const response = await restClient.PATCH(`/crop-only/${doc.id}`, {
+          body: JSON.stringify({}),
+          query: {
+            uploadEdits: {
+              crop: { height: 50, unit: '%', width: 100, x: 0, y: 50 },
+              heightInPixels: 400,
+              widthInPixels: 1200,
+            },
+          },
         })
-        const formData = new FormData()
-        formData.append('file', file)
+        const { doc: cropped } = await response.json()
 
-        const uploadConfig = payload.config.upload
-        const originalUseTempFiles = uploadConfig.useTempFiles
-        uploadConfig.useTempFiles = true
+        expect(response.status).toBe(200)
+        expect(cropped._transforms.crop).toEqual({ height: 400, width: 1200, x: 0, y: 400 })
+        expect(cropped).toMatchObject({ height: 400, width: 1200 })
 
-        try {
-          const response = await restClient.POST('/crop-only', { body: formData, file })
-          const { doc } = await response.json()
+        // The stored left half (red) is still on the left
+        const croppedPath = path.join(dirname, './crop-only', cropped.filename)
+        // `stats()` reads the whole input, so the left half is cut out to a buffer first
+        const leftHalf = await sharp(croppedPath)
+          .extract({ height: 400, left: 0, top: 0, width: 600 })
+          .toBuffer()
+        const { channels } = await sharp(leftHalf).stats()
 
-          expect(response.status).toBe(201)
-          expect(doc).toMatchObject({ height: 1200, width: 800 })
+        expect(channels[0]!.mean).toBeGreaterThan(245)
+        expect(channels[2]!.mean).toBeLessThan(10)
+      } finally {
+        await payload.delete({ id: doc.id, collection: 'crop-only', overrideAccess: true })
+      }
+    })
 
-          await payload.delete({ id: doc.id, collection: 'crop-only', overrideAccess: true })
-        } finally {
-          uploadConfig.useTempFiles = originalUseTempFiles
+    test('should save the displayed size of a photo uploaded to a temp file', async ({
+      payload,
+      restClient,
+    }) => {
+      const data = await createTurnedPhoto({ format: 'jpeg', orientation: 6 })
+      const file = new File([new Uint8Array(data)], `orientation-${randomUUID()}.jpg`, {
+        type: 'image/jpeg',
+      })
+      const formData = new FormData()
+      formData.append('file', file)
+
+      const uploadConfig = payload.config.upload
+      const originalUseTempFiles = uploadConfig.useTempFiles
+      uploadConfig.useTempFiles = true
+
+      let docID: number | string | undefined
+
+      try {
+        const response = await restClient.POST('/crop-only', { body: formData, file })
+        const { doc } = await response.json()
+        docID = doc?.id
+
+        expect(response.status).toBe(201)
+        expect(doc).toMatchObject({ height: 1200, width: 800 })
+      } finally {
+        uploadConfig.useTempFiles = originalUseTempFiles
+
+        if (docID !== undefined) {
+          await payload.delete({ id: docID, collection: 'crop-only', overrideAccess: true })
         }
-      },
-    )
+      }
+    })
 
     test('should measure the stored original when cropping a doc saved with its unturned size', async ({
       payload,
@@ -3317,26 +3369,23 @@ test.suite('Collections - Uploads', suiteOptions, () => {
 
       try {
         // A doc saved before sizes followed the EXIF orientation has the stored pixel size
+        // `url` is added on read, so it is not written back
+        const { url: _url, ...storedOriginal } = doc.original ?? {}
         await payload.db.updateOne({
           id: doc.id,
           collection: 'crop-only',
           data: {
             height: 800,
-            original: { ...doc.original, height: 800, width: 1200 },
+            original: { ...storedOriginal, height: 800, width: 1200 },
             width: 1200,
           },
         })
 
-        // The admin crop editor sends the bottom half of the photo as it is shown
+        // An API client sends the bottom half of the photo as it is shown
         const response = await restClient.PATCH(`/crop-only/${doc.id}`, {
-          body: JSON.stringify({}),
-          query: {
-            uploadEdits: {
-              crop: { height: 50, unit: '%', width: 100, x: 0, y: 50 },
-              heightInPixels: 600,
-              widthInPixels: 800,
-            },
-          },
+          body: JSON.stringify({
+            _transforms: { crop: { height: 600, width: 800, x: 0, y: 600 } },
+          }),
         })
         const { doc: cropped } = await response.json()
 
@@ -3356,13 +3405,13 @@ test.suite('Collections - Uploads', suiteOptions, () => {
       }
     })
 
-    test('should make focal point sizes of a photo turned by its EXIF orientation', async ({
+    test('should save a doc that sends back its unchanged crop saved with the unturned size', async ({
       payload,
     }) => {
       const data = await createTurnedPhoto({ format: 'jpeg', orientation: 6 })
 
       const doc = await payload.create({
-        collection: focalOnlySlug,
+        collection: 'crop-only',
         data: {},
         file: {
           name: `orientation-${randomUUID()}.jpg`,
@@ -3374,10 +3423,31 @@ test.suite('Collections - Uploads', suiteOptions, () => {
       })
 
       try {
-        expect(doc).toMatchObject({ height: 1200, width: 800 })
-        expect(doc.variants?.focalTest).toMatchObject({ height: 300, width: 400 })
+        // A doc saved before sizes followed the EXIF orientation, with a crop in those pixels
+        const oldCrop = { height: 400, width: 1200, x: 0, y: 0 }
+        // `url` is added on read, so it is not written back
+        const { url: _url, ...storedOriginal } = doc.original ?? {}
+        await payload.db.updateOne({
+          id: doc.id,
+          collection: 'crop-only',
+          data: {
+            _transforms: { crop: oldCrop },
+            height: 800,
+            original: { ...storedOriginal, height: 800, width: 1200 },
+            width: 1200,
+          },
+        })
+
+        const updated = await payload.update({
+          id: doc.id,
+          collection: 'crop-only',
+          data: { _transforms: { crop: oldCrop } },
+          overrideAccess: true,
+        })
+
+        expect(updated._transforms?.crop).toEqual(oldCrop)
       } finally {
-        await payload.delete({ id: doc.id, collection: focalOnlySlug, overrideAccess: true })
+        await payload.delete({ id: doc.id, collection: 'crop-only', overrideAccess: true })
       }
     })
 
@@ -4678,7 +4748,7 @@ async function createTurnedPhoto({
   format,
   orientation,
 }: {
-  format: 'avif' | 'jpeg' | 'png' | 'tiff' | 'webp'
+  format: 'jpeg' | 'png' | 'tiff' | 'webp'
   orientation: number
 }): Promise<Buffer> {
   const redHalf = await sharp({

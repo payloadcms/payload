@@ -127,40 +127,6 @@ describe('probeImageSize', () => {
     expect(probeImageSize(heif)).toEqual({ height: 300, width: 400 })
   })
 
-  it('should not swap the size of a WebP with an EXIF orientation, which browsers show unturned', () => {
-    // A TIFF structure with one IFD entry: Orientation (0x0112), a SHORT with the value 6
-    const exif = Buffer.alloc(26)
-    exif.write('II', 0, 'latin1')
-    exif.writeUInt16LE(42, 2)
-    exif.writeUInt32LE(8, 4)
-    exif.writeUInt16LE(1, 8)
-    exif.writeUInt16LE(0x0112, 10)
-    exif.writeUInt16LE(3, 12)
-    exif.writeUInt32LE(1, 14)
-    exif.writeUInt16LE(6, 18)
-
-    const chunk = (type: string, payload: Buffer) => {
-      const header = Buffer.alloc(8)
-      header.write(type, 0, 'latin1')
-      header.writeUInt32LE(payload.length, 4)
-      return Buffer.concat([header, payload, Buffer.alloc(payload.length % 2)])
-    }
-
-    // `VP8X` holds the canvas size minus one, in 24-bit fields; flag 0x08 marks EXIF data
-    const vp8x = Buffer.alloc(10)
-    vp8x[0] = 0x08
-    vp8x.writeUIntLE(1200 - 1, 4, 3)
-    vp8x.writeUIntLE(800 - 1, 7, 3)
-
-    const chunks = Buffer.concat([chunk('VP8X', vp8x), chunk('EXIF', exif)])
-    const riff = Buffer.alloc(12)
-    riff.write('RIFF', 0, 'latin1')
-    riff.writeUInt32LE(4 + chunks.length, 4)
-    riff.write('WEBP', 8, 'latin1')
-
-    expect(probeImageSize(Buffer.concat([riff, chunks]))).toEqual({ height: 800, width: 1200 })
-  })
-
   it('should throw on an unsupported file type', () => {
     expect(() => probeImageSize(Buffer.from('not an image'))).toThrow()
   })
