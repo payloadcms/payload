@@ -931,6 +931,69 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
         })
         expect(afterPublish.slug).toBe('draft-one')
       })
+
+      test('should skip a fallback slug still held by a published doc when its latest draft changed it', async ({
+        payload,
+      }) => {
+        const first = await payload.create({
+          collection: 'slug-autosave',
+          data: {},
+          overrideAccess: true,
+        })
+        created.push(first.id)
+        expect(first.slug).toBe('slug-autosave-1')
+
+        // Updating the draft changes the latest version's slug while the published doc still holds `slug-autosave-1`.
+        await payload.update({
+          collection: 'slug-autosave',
+          id: first.id,
+          draft: true,
+          data: { slug: 'renamed-draft-slug' },
+          overrideAccess: true,
+        })
+
+        const second = await payload.create({
+          collection: 'slug-autosave',
+          draft: true,
+          data: {},
+          overrideAccess: true,
+        })
+        created.push(second.id)
+        expect(second.slug).toBe('slug-autosave-2')
+      })
+
+      test('should skip a localized fallback slug still held by a published doc when its latest draft changed it', async ({
+        payload,
+      }) => {
+        const first = await payload.create({
+          collection: 'slug-autosave',
+          data: {},
+          locale: 'en',
+          overrideAccess: true,
+        })
+        created.push(first.id)
+        expect(first.localizedSlug).toBe('slug-autosave-1')
+
+        // Updating the draft changes the latest version's localizedSlug while the published doc still holds `slug-autosave-1`.
+        await payload.update({
+          collection: 'slug-autosave',
+          id: first.id,
+          draft: true,
+          data: { localizedSlug: 'renamed-localized-draft-slug' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        const second = await payload.create({
+          collection: 'slug-autosave',
+          draft: true,
+          data: {},
+          locale: 'en',
+          overrideAccess: true,
+        })
+        created.push(second.id)
+        expect(second.localizedSlug).toBe('slug-autosave-2')
+      })
     })
   })
 
