@@ -6,6 +6,15 @@ import { simpleDraftGlobalSlug } from '../slugs.js'
 const SimpleDraftGlobal: GlobalConfig = {
   slug: simpleDraftGlobalSlug,
   label: 'Simple Draft Global',
+  hooks: {
+    beforeRead: [
+      ({ context, doc }) => {
+        if (context.beforeReadTitle) {
+          return { ...doc, title: context.beforeReadTitle }
+        }
+      },
+    ],
+  },
   versions: {
     drafts: true,
   },
