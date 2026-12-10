@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildConfig } from './config/build.js'
 import { createDatabaseAdapter } from './database/createDatabaseAdapter.js'
-import { getPayload } from './index.js'
+import { getPayload, reload } from './index.js'
 
 describe('getPayload initialization', () => {
   const cacheKeys = new Set<string>()
@@ -26,7 +26,7 @@ describe('getPayload initialization', () => {
     vi.unstubAllEnvs()
   })
 
-  const createOptions = async () => {
+  const createOptions = async (localAPI?: Config['localAPI']) => {
     const key = randomUUID()
     const connect = vi
       .fn<NonNullable<BaseDatabaseAdapter['connect']>>()
@@ -43,6 +43,7 @@ describe('getPayload initialization', () => {
         admin: { disable: true, importMap: { autoGenerate: false } },
         collections: [],
         db: { defaultIDType: 'text', init: dbInit },
+        localAPI,
         logger: { options: { level: 'silent' } },
         onInit,
         secret: 'test-secret',
@@ -54,6 +55,48 @@ describe('getPayload initialization', () => {
 
     return { connect, dbInit, onInit, options }
   }
+
+  it('should register Local API methods before the database and onInit', async () => {
+    const latestPost = vi.fn()
+    const { dbInit, onInit, options } = await createOptions([
+      async ({ payload }) => {
+        expect(dbInit).not.toHaveBeenCalled()
+        await Promise.resolve()
+        Object.assign(payload, { latestPost })
+      },
+      ({ payload }) => {
+        expect(payload).toHaveProperty('latestPost', latestPost)
+      },
+    ])
+    onInit.mockImplementation((payload) => {
+      expect(payload).toHaveProperty('latestPost', latestPost)
+    })
+
+    const payload = await getPayload(options)
+
+    expect(onInit).toHaveBeenCalledExactlyOnceWith(payload)
+  })
+
+  it('should apply the current Local API on startup and reload with onInit disabled', async () => {
+    const { onInit, options } = await createOptions([
+      ({ payload }) => {
+        Object.assign(payload, { greeting: () => 'Hello' })
+      },
+    ])
+    const payload = await getPayload({ ...options, disableOnInit: true })
+    expect(payload).toHaveProperty('greeting', expect.any(Function))
+    const greeting = () => 'Bonjour'
+    const { options: updated } = await createOptions([
+      ({ payload }) => {
+        Object.assign(payload, { greeting })
+      },
+    ])
+
+    await reload(await updated.config, payload, true)
+
+    expect(payload).toHaveProperty('greeting', greeting)
+    expect(onInit).not.toHaveBeenCalled()
+  })
 
   it('should run onInit after retrying a failed database connection', async () => {
     const { connect, onInit, options } = await createOptions()
