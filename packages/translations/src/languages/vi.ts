@@ -585,6 +585,7 @@ export const viTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Vị trí thư mục',
     goTo: 'Đi đến "{{name}}"',
+    invalidParent: 'Chọn tài liệu cha khác. Lựa chọn này sẽ tạo ra vòng lặp.',
     itemsMovedTo: '{{title}} đã di chuyển đến {{destination}}',
     itemsMovedToRoot: '{{title}} đã được chuyển đến gốc',
     moveTo: 'Chuyển đến...',

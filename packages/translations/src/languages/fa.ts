@@ -577,6 +577,7 @@ export const faTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'محل پوشه',
     goTo: 'به "{{name}}" بروید.',
+    invalidParent: 'سند والد دیگری را انتخاب کنید. این انتخاب یک حلقه ایجاد می\u200cکند.',
     itemsMovedTo: '{{title}} به {{destination}} منتقل شد.',
     itemsMovedToRoot: '{{title}} به ریشه منتقل شد',
     moveTo: 'انتقال به...',

@@ -587,6 +587,7 @@ export const nbTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Mappeplassering',
     goTo: 'Gå til "{{name}}"',
+    invalidParent: 'Velg et annet overordnet dokument. Dette valget vil lage en løkke.',
     itemsMovedTo: '{{title}} flyttet til {{destination}}',
     itemsMovedToRoot: '{{title}} flyttet til roten',
     moveTo: 'Flytt til...',

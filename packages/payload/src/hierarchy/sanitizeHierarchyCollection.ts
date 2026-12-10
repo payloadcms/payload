@@ -58,7 +58,13 @@ export const sanitizeHierarchyCollection = (
       )
     }
 
-    if (existingParentField.hasMany !== false) {
+    if (existingParentField.relationTo !== collectionConfig.slug) {
+      throw new Error(
+        `Hierarchy parent field "${parentFieldName}" in collection "${collectionConfig.slug}" must use relationTo: "${collectionConfig.slug}"`,
+      )
+    }
+
+    if (existingParentField.hasMany === true) {
       throw new Error(
         `Hierarchy parent field "${parentFieldName}" in collection "${collectionConfig.slug}" must have hasMany set to false`,
       )
@@ -139,7 +145,7 @@ export const sanitizeHierarchyCollection = (
   ;(collectionConfig as unknown as { hierarchy: SanitizedHierarchyConfig }).hierarchy = {
     admin: {
       components: {
-        Icon: iconComponent || '@payloadcms/ui#TagIcon',
+        Icon: iconComponent || '@payloadcms/ui#DiagramIcon',
       },
       injectSidebarTab,
       treeLimit,

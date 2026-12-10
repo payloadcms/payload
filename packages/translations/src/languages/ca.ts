@@ -589,6 +589,7 @@ export const caTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Ubicació de la carpeta',
     goTo: 'Vés a "{{name}}"',
+    invalidParent: 'Trieu un altre document pare. Aquesta selecció crearia un cicle.',
     itemsMovedTo: "{{title}} s'ha traslladat a {{destination}}",
     itemsMovedToRoot: "{{title}} s'ha traslladat a l'arrel",
     moveTo: 'Mou a...',

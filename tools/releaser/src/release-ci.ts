@@ -1,14 +1,15 @@
 /**
  * Publish-workflow entry point. Reads the committed version from the checked-out
  * tag, builds, publishes to npm (fail-fast, idempotent, topological order), moves
- * `latest` for packages without a stable release, then generates release notes and
- * upserts a DRAFT GitHub release. No version bump — the bump workflow already
- * committed and tagged the version this run publishes.
+ * `latest` for packages without a stable release, waits up to 10 minutes for npm to
+ * resolve the new version, then publishes the GitHub release with generated notes.
+ * No version bump — the bump workflow already committed and tagged the version this
+ * run publishes.
  *
  * Usage: pnpm release-ci [--dry-run]
  *
- * In --dry-run, build/publish/draft are skipped (logged); the read-only notes
- * preview still runs.
+ * In --dry-run, build, npm publish, and the GitHub release are skipped (logged); the
+ * read-only notes preview still runs.
  */
 import minimist from 'minimist'
 import semver from 'semver'
@@ -18,13 +19,17 @@ import type { Workspace } from './lib/getWorkspace.js'
 
 import { addDistTag } from './lib/addDistTag.js'
 import { findChangelogBaseTag } from './lib/findChangelogBaseTag.js'
+import { getPackageDetails } from './lib/getPackageDetails.js'
 import { isVersionPublished } from './lib/getPackageRegistryVersions.js'
 import { getWorkspace } from './lib/getWorkspace.js'
 import { listReleaseTags } from './lib/listReleaseTags.js'
 import { PINNED_MAJOR } from './lib/pinnedMajor.js'
 import { isPreid, PREIDS } from './lib/preids.js'
-import { createDraftGitHubRelease } from './utils/createDraftGitHubRelease.js'
+import { packagePublishList } from './lib/publishList.js'
+import { getSentinelShortNames, waitForSentinelVersions } from './lib/publishSentinels.js'
+import { isSecurityReleaseCommit, prependSecurityNotice } from './lib/securityRelease.js'
 import { generateReleaseNotes } from './utils/generateReleaseNotes.js'
+import { isGitHubReleasePublished, publishGitHubRelease } from './utils/publishGitHubRelease.js'
 
 /**
  * Packages first published in v4, so they have no stable release for `latest`. A
@@ -38,24 +43,35 @@ export const V4_ONLY_PACKAGES = [
   '@payloadcms/transformer-sharp',
 ]
 
+// Templates and Next.js apps need @payloadcms/next to resolve alongside payload.
+export const releaseSentinelShortNames = [
+  ...getSentinelShortNames({ publishList: packagePublishList }),
+  'next',
+]
+
 const DIST_TAG_ATTEMPTS = 2
 
 type ReleaseCiDeps = {
   addDistTag: (args: { name: string; tag: string; version: string }) => Promise<void>
-  createDraftGitHubRelease: (args: {
-    branch: string
-    releaseNotes: string
-    tag: string
-  }) => Promise<{ releaseUrl: string }>
   findChangelogBaseTag: (args: { version: string }) => Promise<string | undefined>
   generateReleaseNotes: (args: {
     fromVersion?: string
     toVersion?: string
-  }) => Promise<{ releaseNotes: string; releaseUrl: string }>
+  }) => Promise<{ releaseNotes: string }>
   hasGithubToken: boolean
+  isGitHubReleasePublished: typeof isGitHubReleasePublished
+  /** Whether the release commit has the `Security-Release: true` trailer */
+  isSecurityRelease: boolean
   log: (message: string) => void
+  publishGitHubRelease: (args: {
+    branch: string
+    releaseNotes: string
+    tag: string
+  }) => Promise<{ releaseUrl: string }>
   /** Tag that triggered the workflow (`GITHUB_REF_NAME`). Required unless dry-run. */
   triggerTag: string | undefined
+  /** Resolves when the sentinel packages resolve `version` on npm, or on timeout with a warning */
+  waitForSentinelVersions: (args: { version: string }) => Promise<void>
   workspace: Pick<Workspace, 'build' | 'publish' | 'version'>
 }
 
@@ -68,16 +84,19 @@ export const runReleaseCi = async ({
 }): Promise<void> => {
   const {
     addDistTag,
-    createDraftGitHubRelease,
     findChangelogBaseTag,
     generateReleaseNotes,
     hasGithubToken,
+    isGitHubReleasePublished,
+    isSecurityRelease,
     log,
+    publishGitHubRelease,
     triggerTag,
+    waitForSentinelVersions,
     workspace,
   } = deps
 
-  // Fail fast before publishing: release notes and the draft release both need a
+  // Fail fast before publishing: release notes and the GitHub release both need a
   // token, so a missing one must abort up front rather than after packages ship.
   if (!hasGithubToken) {
     throw new Error('GITHUB_TOKEN env var is required')
@@ -114,6 +133,14 @@ export const runReleaseCi = async ({
     )
   }
 
+  // A full rerun can regenerate SBOMs without moving npm dist-tags back to this version.
+  if (!dryRun && (await isGitHubReleasePublished({ tag: releaseTag }))) {
+    log(
+      `::warning title=GitHub release already published::${releaseTag} is already published. Skipping npm and GitHub publication.`,
+    )
+    return
+  }
+
   log(`\n  Publishing ${version} to dist-tag '${tag}'${dryRun ? ' (dry-run)' : ''}\n`)
 
   const fromVersion = await findChangelogBaseTag({ version })
@@ -121,11 +148,14 @@ export const runReleaseCi = async ({
     throw new Error(`Could not determine changelog base tag for v${version}`)
   }
 
-  const { releaseNotes, releaseUrl } = await generateReleaseNotes({
+  const { releaseNotes: generatedNotes } = await generateReleaseNotes({
     fromVersion,
     toVersion: releaseTag,
   })
-  log(`Release URL: ${releaseUrl}`)
+  const releaseNotes = prependSecurityNotice({ isSecurityRelease, releaseNotes: generatedNotes })
+  if (isSecurityRelease) {
+    log(`Security release: the notes start with the security notice`)
+  }
 
   // Guards `latest` if another prerelease line joins PREIDS.
   const v4OnlyPackagesToTag = tag === 'beta' ? V4_ONLY_PACKAGES : []
@@ -136,7 +166,8 @@ export const runReleaseCi = async ({
     for (const name of v4OnlyPackagesToTag) {
       log(`[dry-run] would point dist-tag 'latest' at ${name}@${version}`)
     }
-    log(`[dry-run] would create/upsert draft GitHub release for ${releaseTag}`)
+    log(`[dry-run] would wait for ${version} to resolve on npm`)
+    log(`[dry-run] would publish GitHub release for ${releaseTag} with notes:\n${releaseNotes}`)
     return
   }
 
@@ -149,22 +180,26 @@ export const runReleaseCi = async ({
     await tagLatest({ addDistTag, log, name, version })
   }
 
-  const { releaseUrl: draftUrl } = await createDraftGitHubRelease({
+  // The published release announces the version (issue comments, Discord, website),
+  // so it waits until users can install it.
+  await waitForSentinelVersions({ version })
+
+  const { releaseUrl: publishedUrl } = await publishGitHubRelease({
     branch: 'main',
     releaseNotes,
     tag: releaseTag,
   })
-  log(`Draft release: ${draftUrl}`)
+  log(`GitHub release: ${publishedUrl}`)
 }
 
 async function main(): Promise<void> {
   const argv = minimist(process.argv.slice(2))
   const dryRun = Boolean(argv['dry-run'])
+  const sentinelNames = (await getPackageDetails(releaseSentinelShortNames)).map((pkg) => pkg.name)
 
   await runReleaseCi({
     deps: {
       addDistTag,
-      createDraftGitHubRelease,
       findChangelogBaseTag: ({ version }) =>
         findChangelogBaseTag({
           isPublished: isVersionPublished,
@@ -173,8 +208,18 @@ async function main(): Promise<void> {
         }),
       generateReleaseNotes,
       hasGithubToken: Boolean(process.env.GITHUB_TOKEN),
+      isGitHubReleasePublished,
+      isSecurityRelease: isSecurityReleaseCommit('HEAD'),
       log: console.log,
+      publishGitHubRelease,
       triggerTag: process.env.GITHUB_REF_NAME,
+      waitForSentinelVersions: ({ version }) =>
+        waitForSentinelVersions({
+          isPublished: isVersionPublished,
+          log: console.log,
+          sentinelNames,
+          version,
+        }),
       workspace: getWorkspace(),
     },
     dryRun,

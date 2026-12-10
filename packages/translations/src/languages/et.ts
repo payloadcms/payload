@@ -580,6 +580,7 @@ export const etTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Kausta asukoht',
     goTo: 'Mine "{{name}}" juurde',
+    invalidParent: 'Valige teine ülemdokument. See valik tekitaks tsükli.',
     itemsMovedTo: '{{title}} viidi üle {{destination}}',
     itemsMovedToRoot: '{{title}} liigutatud juurikasse',
     moveTo: 'Liiguta...',

@@ -584,6 +584,7 @@ export const plTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Lokalizacja folderu',
     goTo: 'Przejdź do "{{name}}"',
+    invalidParent: 'Wybierz inny dokument nadrzędny. Ten wybór utworzyłby cykl.',
     itemsMovedTo: '{{title}} został przeniesiony do {{destination}}',
     itemsMovedToRoot: '{{title}} przeniesiony do głównego katalogu',
     moveTo: 'Przenieś do...',

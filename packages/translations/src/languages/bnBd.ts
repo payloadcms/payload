@@ -586,6 +586,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'ফোল্ডারের অবস্থান',
     goTo: '"{{name}}" এ যান',
+    invalidParent: 'অন্য একটি মূল নথি বেছে নিন। এই নির্বাচন একটি চক্র তৈরি করবে।',
     itemsMovedTo: '{{title}} এখন {{destination}} এ স্থানান্তরিত হয়েছে',
     itemsMovedToRoot: '{{title}} মূলে সরানো হয়েছে',
     moveTo: 'সরান...',

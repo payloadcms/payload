@@ -589,6 +589,7 @@ export const hyTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Պանակի տեղադրություն',
     goTo: 'Անցեք "{{name}}"',
+    invalidParent: 'Ընտրեք մեկ այլ ծնող փաստաթուղթ։ Այս ընտրությունը կստեղծի փակ շղթա։',
     itemsMovedTo: '{{title}} տեղափոխվեց {{destination}}։',
     itemsMovedToRoot: '"{{title}}" տեղափոխվել է արմատը',
     moveTo: 'Տեղափոխել դեպի...',
