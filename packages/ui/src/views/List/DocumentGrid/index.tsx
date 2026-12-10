@@ -14,12 +14,12 @@ import { getDocumentListItemURL } from '../getDocumentListItemURL.js'
 
 type DocumentGridProps = {
   readonly adminRoute: string
-  readonly CollectionIcon?: React.ReactNode
   readonly collectionLabel: string
   readonly collectionSlug: string
   readonly docs: Record<string, unknown>[]
   readonly documentURLs?: Record<string, null | string>
   readonly enableRowSelections?: boolean
+  readonly GridIcon?: React.ReactNode
   readonly hierarchyParentFieldName?: string
   readonly id?: string
   readonly useAsThumbnail?: string
@@ -48,12 +48,12 @@ const getDocumentTitle = ({
 export const DocumentGrid: React.FC<DocumentGridProps> = ({
   id,
   adminRoute,
-  CollectionIcon,
   collectionLabel,
   collectionSlug,
   docs,
   documentURLs,
   enableRowSelections = true,
+  GridIcon,
   hierarchyParentFieldName,
   useAsThumbnail,
   useAsTitle,
@@ -102,7 +102,7 @@ export const DocumentGrid: React.FC<DocumentGridProps> = ({
                 ? () => setSelection(id)
                 : undefined
             }
-            placeholder={CollectionIcon ?? <DocumentIcon />}
+            placeholder={GridIcon ?? <DocumentIcon />}
             thumbnail={thumbnailSrc ? { alt: title, src: thumbnailSrc } : undefined}
             title={title}
           />

@@ -14,20 +14,20 @@ import { GroupByHeader } from '../GroupByHeader/index.js'
 import './index.css'
 
 type GroupedDocumentGridProps = {
-  readonly CollectionIcon?: React.ReactNode
   readonly collectionSlug: string
   readonly documentURLs?: Record<string, null | string>
   readonly enableRowSelections?: boolean
+  readonly GridIcon?: React.ReactNode
   readonly groups: ListViewGroup[]
   readonly hierarchyParentFieldName?: string
   readonly viewType?: ViewTypes
 }
 
 export const GroupedDocumentGrid: React.FC<GroupedDocumentGridProps> = ({
-  CollectionIcon,
   collectionSlug,
   documentURLs,
   enableRowSelections,
+  GridIcon,
   groups,
   hierarchyParentFieldName,
   viewType,
@@ -66,12 +66,12 @@ export const GroupedDocumentGrid: React.FC<GroupedDocumentGridProps> = ({
         <TableSection.Content>
           <DocumentGrid
             adminRoute={adminRoute}
-            CollectionIcon={CollectionIcon}
             collectionLabel={heading}
             collectionSlug={collectionSlug}
             docs={data.docs}
             documentURLs={documentURLs}
             enableRowSelections={enableRowSelections}
+            GridIcon={GridIcon}
             hierarchyParentFieldName={hierarchyParentFieldName}
             id={`payload-table-${collectionSlug}-${encodeURIComponent(value)}`}
             useAsThumbnail={collectionConfig.admin.useAsThumbnail}

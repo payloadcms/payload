@@ -50,7 +50,6 @@ export function DefaultListView(props: ListViewClientProps) {
     beforeActions,
     BeforeList,
     BeforeListTable,
-    CollectionIcon,
     collectionSlug,
     columnState,
     currentHierarchyItem,
@@ -61,6 +60,7 @@ export function DefaultListView(props: ListViewClientProps) {
     documentLayout,
     documentURLs,
     enableRowSelections,
+    GridIcon,
     groupedData,
     hasCreatePermission: hasCreatePermissionFromProps,
     hasDeletePermission,
@@ -397,8 +397,8 @@ export function DefaultListView(props: ListViewClientProps) {
                   <HierarchyTable
                     childrenData={hierarchyData.childrenData}
                     collectionSlug={collectionSlug}
-                    HierarchyIcon={HierarchyTableIcon}
                     hierarchyLabel={collectionLabel}
+                    HierarchyTableIcon={HierarchyTableIcon}
                     key={hierarchyData.parentId}
                     parentId={hierarchyData.parentId}
                     relatedGroups={Object.entries(hierarchyData.relatedDocumentsByCollection).map(
@@ -420,10 +420,10 @@ export function DefaultListView(props: ListViewClientProps) {
               ) : docs?.length > 0 ? (
                 shouldRenderGrid && isDataGrouped ? (
                   <GroupedDocumentGrid
-                    CollectionIcon={CollectionIcon}
                     collectionSlug={collectionSlug}
                     documentURLs={documentURLs}
                     enableRowSelections={enableRowSelections}
+                    GridIcon={GridIcon}
                     groups={groupedData}
                     hierarchyParentFieldName={hierarchyParentFieldName}
                     viewType={viewType}
@@ -431,12 +431,12 @@ export function DefaultListView(props: ListViewClientProps) {
                 ) : shouldRenderGrid ? (
                   <DocumentGrid
                     adminRoute={adminRoute}
-                    CollectionIcon={CollectionIcon}
                     collectionLabel={collectionLabel}
                     collectionSlug={collectionSlug}
                     docs={docs}
                     documentURLs={documentURLs}
                     enableRowSelections={enableRowSelections}
+                    GridIcon={GridIcon}
                     hierarchyParentFieldName={hierarchyParentFieldName}
                     useAsThumbnail={collectionConfig.admin.useAsThumbnail}
                     useAsTitle={collectionConfig.admin.useAsTitle}

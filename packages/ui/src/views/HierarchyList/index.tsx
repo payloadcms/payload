@@ -39,15 +39,15 @@ export function HierarchyListView(props: ListViewClientProps) {
     AfterList,
     baseFilter,
     BeforeList,
-    CollectionIcon,
     collectionSlug,
     currentHierarchyItem,
     Description,
     documentLayout,
+    GridIcon,
     hasCreatePermission: hasCreatePermissionFromProps,
     hierarchyData,
-    HierarchyIcon,
     HierarchyTableIcon,
+    MoveDrawerIcon,
     viewType,
   } = props
 
@@ -366,8 +366,8 @@ export function HierarchyListView(props: ListViewClientProps) {
                 </React.Fragment>
               }
               hasUpdatePermission={currentHierarchyItem?.hasUpdatePermission}
-              HierarchyIcon={HierarchyIcon}
               i18n={i18n}
+              MoveDrawerIcon={MoveDrawerIcon}
               viewType={viewType}
             />
 
@@ -404,10 +404,10 @@ export function HierarchyListView(props: ListViewClientProps) {
               childrenData={filteredChildrenData}
               collections={collections}
               collectionSlug={collectionSlug}
-              GridIcon={CollectionIcon}
+              GridIcon={GridIcon}
               hasCreatePermission={hasCreatePermission}
-              HierarchyIcon={HierarchyTableIcon ?? HierarchyIcon}
               hierarchyLabel={collectionLabel}
+              HierarchyTableIcon={HierarchyTableIcon}
               key={`${collectionSlug}-${parentId}-${searchFromURL}-${JSON.stringify(baseFilter)}-${filteredChildrenData?.totalDocs}-${Object.entries(
                 hierarchyData?.relatedDocumentsByCollection || {},
               )
