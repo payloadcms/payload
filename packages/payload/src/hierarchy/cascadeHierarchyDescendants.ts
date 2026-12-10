@@ -36,7 +36,6 @@ async function findHierarchyChildren({
     pagination: false,
     req,
     select: { id: true, deletedAt: true } as const,
-    showHiddenFields: true,
     sort: 'id',
     trash: true,
     where: { [parentFieldName]: { equals: id } },
