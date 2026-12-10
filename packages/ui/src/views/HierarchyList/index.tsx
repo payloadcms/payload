@@ -39,7 +39,7 @@ export function HierarchyListView(props: ListViewClientProps) {
     AfterList,
     baseFilter,
     BeforeList,
-    collectionIcon,
+    CollectionIcon,
     collectionSlug,
     currentHierarchyItem,
     Description,
@@ -47,7 +47,7 @@ export function HierarchyListView(props: ListViewClientProps) {
     hasCreatePermission: hasCreatePermissionFromProps,
     hierarchyData,
     HierarchyIcon,
-    hierarchyTableIcon,
+    HierarchyTableIcon,
     viewType,
   } = props
 
@@ -404,9 +404,9 @@ export function HierarchyListView(props: ListViewClientProps) {
               childrenData={filteredChildrenData}
               collections={collections}
               collectionSlug={collectionSlug}
-              gridIcon={collectionIcon}
+              GridIcon={CollectionIcon}
               hasCreatePermission={hasCreatePermission}
-              HierarchyIcon={hierarchyTableIcon ?? HierarchyIcon}
+              HierarchyIcon={HierarchyTableIcon ?? HierarchyIcon}
               hierarchyLabel={collectionLabel}
               key={`${collectionSlug}-${parentId}-${searchFromURL}-${JSON.stringify(baseFilter)}-${filteredChildrenData?.totalDocs}-${Object.entries(
                 hierarchyData?.relatedDocumentsByCollection || {},

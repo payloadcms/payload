@@ -29,7 +29,7 @@ const flattenOptionGroups = (groups: OptionGroup[]): Option[] =>
 
 export type HierarchyFieldClientProps = {
   Icon?: React.ReactNode
-  moveDrawerIcon?: React.ReactNode
+  MoveDrawerIcon?: React.ReactNode
 } & RelationshipFieldClientProps
 
 export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props) => {
@@ -44,7 +44,7 @@ export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props)
       required,
     },
     Icon,
-    moveDrawerIcon,
+    MoveDrawerIcon,
     path: pathFromProps,
     readOnly,
     validate,
@@ -121,7 +121,7 @@ export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props)
   const [HierarchyModal, , { openModal }] = useHierarchyModal({
     filterByCollection,
     hierarchyCollectionSlug: hierarchySlug,
-    Icon: moveDrawerIcon ?? Icon,
+    Icon: MoveDrawerIcon ?? Icon,
   })
   const handleModalSave = useCallback(
     ({

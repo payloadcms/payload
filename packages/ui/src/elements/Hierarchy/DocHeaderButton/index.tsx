@@ -26,7 +26,7 @@ export type HierarchyButtonClientProps = {
   hasMany?: boolean
   hierarchyCollectionSlug: string
   Icon?: React.ReactNode
-  moveDrawerIcon?: React.ReactNode
+  MoveDrawerIcon?: React.ReactNode
   readOnly?: boolean
 }
 
@@ -35,7 +35,7 @@ export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
   hasMany = false,
   hierarchyCollectionSlug,
   Icon,
-  moveDrawerIcon,
+  MoveDrawerIcon,
   readOnly: readOnlyFromProps,
 }) => {
   const { i18n, t } = useTranslation()
@@ -109,7 +109,7 @@ export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
     disabledIds,
     filterByCollection,
     hierarchyCollectionSlug,
-    Icon: moveDrawerIcon ?? Icon,
+    Icon: MoveDrawerIcon ?? Icon,
   })
 
   // Fetch item name when currentId changes

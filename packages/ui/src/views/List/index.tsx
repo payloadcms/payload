@@ -408,7 +408,7 @@ export const renderListView = async (
   })
 
   const isInDrawer = Boolean(drawerSlug)
-  const collectionIcon =
+  const CollectionIcon =
     !isInDrawer || (isHierarchyCollection && isHierarchyView)
       ? renderCollectionIcon({
           collectionConfig,
@@ -416,7 +416,7 @@ export const renderListView = async (
           placement: 'grid-card',
         })
       : undefined
-  const hierarchyTableIcon =
+  const HierarchyTableIcon =
     isHierarchyCollection && isHierarchyView
       ? renderCollectionIcon({
           collectionConfig,
@@ -459,14 +459,14 @@ export const renderListView = async (
     clientProps: {
       ...clientProps,
       baseFilter: baseFilterConstraint,
-      collectionIcon,
+      CollectionIcon,
       columnState,
       currentHierarchyItem,
       documentURLs,
       groupedData,
       hierarchyData,
       HierarchyIcon,
-      hierarchyTableIcon,
+      HierarchyTableIcon,
       queryPreset,
       queryPresetPermissions,
       renderedFilters,

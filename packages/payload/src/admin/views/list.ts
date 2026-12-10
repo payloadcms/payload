@@ -84,7 +84,7 @@ export type ListViewClientProps = {
   baseFilter?: Where
   beforeActions?: React.ReactNode[]
   /** Resolved icon for document cards without thumbnails. */
-  collectionIcon?: React.ReactNode
+  CollectionIcon?: React.ReactNode
   collectionSlug: SanitizedCollectionConfig['slug']
   columnState: Column[]
   /**
@@ -111,7 +111,7 @@ export type ListViewClientProps = {
    */
   HierarchyIcon?: React.ReactNode
   /** Resolved collection icon for hierarchy table cells. */
-  hierarchyTableIcon?: React.ReactNode
+  HierarchyTableIcon?: React.ReactNode
   /**
    * @deprecated
    */

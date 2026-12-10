@@ -44,7 +44,7 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
       ? collectionConfig.hierarchy
       : undefined
 
-  const icon = collectionConfig?.hierarchy ? (
+  const Icon = collectionConfig?.hierarchy ? (
     renderCollectionIcon({
       collectionConfig,
       importMap: payload.importMap,
@@ -191,7 +191,7 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
       baseFilter={baseFilter}
       collectionSpecificOptions={collectionSpecificOptions}
       hierarchyCollectionSlug={hierarchyCollectionSlug}
-      icon={icon}
+      icon={Icon}
       initialData={initialData}
       initialExpandedNodes={initialExpandedNodes}
       initialSelectedFilters={initialSelectedFilters}

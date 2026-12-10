@@ -11,7 +11,7 @@ export const HierarchyField: React.FC<RelationshipFieldServerProps> = (props) =>
 
   const hierarchySlug = Array.isArray(field.relationTo) ? field.relationTo[0] : field.relationTo
   const hierarchyCollectionConfig = payload.config.collections.find((c) => c.slug === hierarchySlug)
-  const renderedIcon = hierarchyCollectionConfig?.hierarchy
+  const Icon = hierarchyCollectionConfig?.hierarchy
     ? renderCollectionIcon({
         collectionConfig: hierarchyCollectionConfig,
         importMap: payload.importMap,
@@ -19,7 +19,7 @@ export const HierarchyField: React.FC<RelationshipFieldServerProps> = (props) =>
       })
     : undefined
 
-  const moveDrawerIcon = hierarchyCollectionConfig?.hierarchy
+  const MoveDrawerIcon = hierarchyCollectionConfig?.hierarchy
     ? renderCollectionIcon({
         collectionConfig: hierarchyCollectionConfig,
         importMap: payload.importMap,
@@ -30,8 +30,8 @@ export const HierarchyField: React.FC<RelationshipFieldServerProps> = (props) =>
   return (
     <HierarchyFieldClient
       field={clientField}
-      Icon={renderedIcon}
-      moveDrawerIcon={moveDrawerIcon}
+      Icon={Icon}
+      MoveDrawerIcon={MoveDrawerIcon}
       path={props.path}
       permissions={props.permissions}
       readOnly={props.readOnly}

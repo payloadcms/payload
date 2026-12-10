@@ -23,7 +23,7 @@ export const HierarchyButton: React.FC<HierarchyButtonServerProps> = ({
   const hierarchyCollectionConfig = payload.config.collections.find(
     (c) => c.slug === hierarchyCollectionSlug,
   )
-  const icon = hierarchyCollectionConfig?.hierarchy ? (
+  const Icon = hierarchyCollectionConfig?.hierarchy ? (
     renderCollectionIcon({
       collectionConfig: hierarchyCollectionConfig,
       importMap: payload.importMap,
@@ -33,7 +33,7 @@ export const HierarchyButton: React.FC<HierarchyButtonServerProps> = ({
     <DiagramIcon size={16} />
   )
 
-  const moveDrawerIcon = hierarchyCollectionConfig?.hierarchy
+  const MoveDrawerIcon = hierarchyCollectionConfig?.hierarchy
     ? renderCollectionIcon({
         collectionConfig: hierarchyCollectionConfig,
         importMap: payload.importMap,
@@ -46,8 +46,8 @@ export const HierarchyButton: React.FC<HierarchyButtonServerProps> = ({
       fieldName={fieldName}
       hasMany={hasMany}
       hierarchyCollectionSlug={hierarchyCollectionSlug}
-      Icon={icon}
-      moveDrawerIcon={moveDrawerIcon}
+      Icon={Icon}
+      MoveDrawerIcon={MoveDrawerIcon}
     />
   )
 }

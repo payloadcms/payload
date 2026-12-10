@@ -50,7 +50,7 @@ export function DefaultListView(props: ListViewClientProps) {
     beforeActions,
     BeforeList,
     BeforeListTable,
-    collectionIcon,
+    CollectionIcon,
     collectionSlug,
     columnState,
     currentHierarchyItem,
@@ -66,7 +66,7 @@ export function DefaultListView(props: ListViewClientProps) {
     hasDeletePermission,
     hasTrashPermission,
     hierarchyData,
-    hierarchyTableIcon,
+    HierarchyTableIcon,
     listMenuItems,
     newDocumentURL,
     NoResults,
@@ -397,7 +397,7 @@ export function DefaultListView(props: ListViewClientProps) {
                   <HierarchyTable
                     childrenData={hierarchyData.childrenData}
                     collectionSlug={collectionSlug}
-                    HierarchyIcon={hierarchyTableIcon}
+                    HierarchyIcon={HierarchyTableIcon}
                     hierarchyLabel={collectionLabel}
                     key={hierarchyData.parentId}
                     parentId={hierarchyData.parentId}
@@ -420,7 +420,7 @@ export function DefaultListView(props: ListViewClientProps) {
               ) : docs?.length > 0 ? (
                 shouldRenderGrid && isDataGrouped ? (
                   <GroupedDocumentGrid
-                    collectionIcon={collectionIcon}
+                    CollectionIcon={CollectionIcon}
                     collectionSlug={collectionSlug}
                     documentURLs={documentURLs}
                     enableRowSelections={enableRowSelections}
@@ -431,7 +431,7 @@ export function DefaultListView(props: ListViewClientProps) {
                 ) : shouldRenderGrid ? (
                   <DocumentGrid
                     adminRoute={adminRoute}
-                    collectionIcon={collectionIcon}
+                    CollectionIcon={CollectionIcon}
                     collectionLabel={collectionLabel}
                     collectionSlug={collectionSlug}
                     docs={docs}
