@@ -3,13 +3,13 @@ import type { Payload } from 'payload'
 import path from 'path'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
 import { devUser } from '../credentials.js'
-import { pagesSlug, postsSlug } from './shared.js'
+import { pagesSlug, postsSlug, secondarySearchSlug } from './shared.js'
 
 let payload: Payload
 let restClient: NextRESTClient
@@ -68,6 +68,105 @@ describe('@payloadcms/plugin-search', () => {
 
   afterAll(async () => {
     await payload.destroy()
+  })
+
+  describe('multiple search indexes', () => {
+    const createdPostIDs: Array<number | string> = []
+
+    afterEach(async () => {
+      for (const id of createdPostIDs) {
+        await payload.delete({ id, collection: postsSlug })
+      }
+
+      createdPostIDs.length = 0
+    })
+
+    it.each(['en', 'es'] as const)(
+      'should sync a published document to both indexes in %s',
+      async (locale) => {
+        const post = await payload.create({
+          collection: postsSlug,
+          data: { slug: `shared-${locale}`, _status: 'published', title: 'Shared post' },
+          locale,
+        })
+
+        createdPostIDs.push(post.id)
+
+        for (const collection of ['search', secondarySearchSlug] as const) {
+          const { docs } = await payload.find({
+            collection,
+            depth: 0,
+            fallbackLocale: false,
+            locale,
+            where: {
+              'doc.relationTo': { equals: postsSlug },
+              'doc.value': { equals: post.id },
+            },
+          })
+
+          expect(docs).toHaveLength(1)
+          expect(docs[0].doc).toEqual({ relationTo: postsSlug, value: post.id })
+          expect(docs[0].slug).toBe(`shared-${locale}`)
+        }
+      },
+    )
+
+    it('should update the existing document in both indexes', async () => {
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { slug: 'original-en', _status: 'published', title: 'Original post' },
+        locale: 'en',
+      })
+
+      createdPostIDs.push(post.id)
+
+      const searchDocIDs = new Map<string, number | string>()
+
+      for (const collection of ['search', secondarySearchSlug] as const) {
+        const { docs } = await payload.find({
+          collection,
+          depth: 0,
+          where: {
+            'doc.relationTo': { equals: postsSlug },
+            'doc.value': { equals: post.id },
+          },
+        })
+
+        expect(docs).toHaveLength(1)
+        searchDocIDs.set(collection, docs[0].id)
+      }
+
+      for (const locale of ['en', 'es'] as const) {
+        await payload.update({
+          id: post.id,
+          collection: postsSlug,
+          data: { slug: `updated-${locale}`, title: 'Updated post' },
+          locale,
+        })
+      }
+
+      for (const [collection, title] of [
+        ['search', 'Updated post'],
+        [secondarySearchSlug, 'Secondary: Updated post'],
+      ] as const) {
+        const { docs } = await payload.find({
+          collection,
+          depth: 0,
+          fallbackLocale: false,
+          locale: 'all',
+          where: {
+            'doc.relationTo': { equals: postsSlug },
+            'doc.value': { equals: post.id },
+          },
+        })
+
+        expect(docs).toHaveLength(1)
+        expect(docs[0].doc).toEqual({ relationTo: postsSlug, value: post.id })
+        expect(docs[0].id).toBe(searchDocIDs.get(collection))
+        expect(docs[0].title).toMatchObject({ en: title, es: title })
+        expect(docs[0].slug).toMatchObject({ en: 'updated-en', es: 'updated-es' })
+      }
+    })
   })
 
   it('should add a search collection', async () => {
