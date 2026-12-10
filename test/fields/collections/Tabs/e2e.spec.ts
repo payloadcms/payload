@@ -216,6 +216,64 @@ describe('Tabs', () => {
     })
   })
 
+  test('should switch and save tabs with useTabsField', async () => {
+    await navigateToDoc(page, url)
+    const namedTab = page.getByRole('button', { exact: true, name: 'Tab with Name' })
+
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes(`/payload-preferences/collection-${tabsFieldsSlug}-`) &&
+          res.request().method() === 'POST',
+      ),
+      page.locator('#open-named-tab').click(),
+    ])
+    await expect(namedTab).toHaveClass(/--active/)
+
+    await page.reload()
+    await expect(namedTab).toHaveClass(/--active/)
+  })
+
+  test('should keep the saved tab when a requested tab is hidden', async () => {
+    await navigateToDoc(page, url)
+    const savedTab = page.getByRole('button', { exact: true, name: 'Tab with Group' })
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes(`/payload-preferences/collection-${tabsFieldsSlug}-`) &&
+          res.request().method() === 'POST',
+      ),
+      savedTab.click(),
+    ])
+
+    await page.getByRole('button', { name: 'Open conditional tab' }).click()
+    await expect(page.getByRole('button', { exact: true, name: 'Tab with Array' })).toHaveClass(
+      /--active/,
+    )
+    await page.reload()
+    await expect(savedTab).toHaveClass(/--active/)
+  })
+
+  test('should not render a saved tab that is hidden on load', async () => {
+    await navigateToDoc(page, url)
+    const conditionalTab = page.locator('.tabs-field__tab-button:text-is("Conditional Tab")')
+    await page.locator('input#field-conditionalTabVisible').check()
+    await expect(conditionalTab).not.toHaveClass(/--hidden/)
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes(`/payload-preferences/collection-${tabsFieldsSlug}-`) &&
+          res.request().method() === 'POST',
+      ),
+      conditionalTab.click(),
+    ])
+
+    // The checkbox isn't saved, so the document now loads with the saved tab hidden
+    await expect
+      .poll(async () => (await page.request.get(page.url())).text())
+      .not.toContain('field-conditionalTab__conditionalTabField')
+  })
+
   describe('stored tab preferences', () => {
     const rowTabSelector = '.tabs-field__tab-button:has-text("Tab with Row")'
     const blocksTabSelector = '.tabs-field__tab-button:has-text("Tab with Blocks")'
