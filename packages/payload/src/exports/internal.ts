@@ -25,7 +25,9 @@ export {
   verifyClientUploadReceipt,
 } from '../uploads/clientUploadReceipt.js'
 export { downloadFileToBuffer } from '../uploads/downloadFileToBuffer.js'
+export { retrieveFileResponse } from '../uploads/endpoints/getFile.js'
 export { getUploadInstructions } from '../uploads/endpoints/uploadInstructions.js'
+export { fileSelectionParams } from '../uploads/fileSelectionParams.js'
 export { getFileFromUploadInstructions } from '../uploads/getFileFromUploadInstructions.js'
 export { isXmlMimeType } from '../uploads/getFileTypeIdentity.js'
 export { getRangeRequestInfo } from '../uploads/getRangeRequestInfo.js'
@@ -49,6 +51,13 @@ export {
   withPermanentStorageErrors,
 } from '../uploads/sessions/storageHelpers.js'
 export { createFileSource } from '../uploads/transformers/createFileSource.js'
+export { getSourceFileResponse } from '../uploads/transformers/getSourceFileResponse.js'
+export {
+  buildFilenameWhere,
+  getRequestedFile,
+  resolveUploadDocument,
+} from '../uploads/transformers/resolveUploadDocument.js'
+export type { ResolvedUploadDocument } from '../uploads/transformers/resolveUploadDocument.js'
 export {
   getFileSourceFile,
   getUploadFilePath,

@@ -8,13 +8,16 @@
  * Usage:
  *   GITHUB_TOKEN=... pnpm release-bump --preid beta \
  *     [--bump <auto|prerelease|prepatch|preminor|premajor>] \
- *     [--override-reason "<why>"] [--dry-run]
+ *     [--override-reason "<why>"] [--security-release] [--dry-run]
+ *
+ * --security-release adds a `Security-Release: true` trailer to the bump commit, and
+ * the publish workflow puts a security notice at the top of the release notes.
  *
  * In --dry-run, git commands are logged (not executed) and nothing is pushed, but
  * the version bump is still written to local package.json (bumpVersion has no
  * dry-run path). Discarded on ephemeral CI; locally revert with
  * `git checkout -- packages package.json`. The dry run also previews the release
- * notes CI drafts for the tag, in the log and the job summary.
+ * notes CI publishes for the tag, in the log and the job summary.
  */
 import { PROJECT_ROOT } from '@tools/constants'
 import { execSync } from 'child_process'
@@ -31,6 +34,7 @@ import { listReleaseTags } from './lib/listReleaseTags.js'
 import { pushWithRebaseRetry } from './lib/pushWithRebaseRetry.js'
 import { AUTO_BUMP, recommendBump, resolveBump } from './lib/resolveBump.js'
 import { runCommand } from './lib/runCommand.js'
+import { prependSecurityNotice, SECURITY_RELEASE_TRAILER } from './lib/securityRelease.js'
 import { writeStepSummary } from './lib/writeStepSummary.js'
 import { generateReleaseNotes } from './utils/generateReleaseNotes.js'
 import { getRecommendedBump } from './utils/getRecommendedBump.js'
@@ -60,12 +64,14 @@ export const runReleaseBump = async ({
   bump: requestedBump,
   deps,
   dryRun,
+  isSecurityRelease = false,
   overrideReason,
   preid,
 }: {
   bump: string
   deps: ReleaseBumpDeps
   dryRun: boolean
+  isSecurityRelease?: boolean
   overrideReason?: string
   preid: string
 }): Promise<string> => {
@@ -125,26 +131,29 @@ export const runReleaseBump = async ({
   log(`\n  ${validated.version} => ${nextVersion}  (tag ${tag})\n`)
 
   // The tag's range differs from base..HEAD only by its own bump commit, which the notes
-  // filter drops, so for the same commits this preview has the same entries as the CI draft.
+  // filter drops, so for the same commits this preview has the same entries as the published notes.
   if (dryRun) {
     const fromVersion = await findChangelogBaseTag({ version: nextVersion })
     if (!fromVersion) {
       throw new Error(`Could not determine changelog base tag for ${tag}`)
     }
 
-    const { releaseNotes } = await generateReleaseNotes({
+    const { releaseNotes: generatedNotes } = await generateReleaseNotes({
       fromVersion,
       releaseTag: tag,
       toVersion: 'HEAD',
     })
+    const releaseNotes = prependSecurityNotice({ isSecurityRelease, releaseNotes: generatedNotes })
     log(releaseNotes)
     writeSummary(releaseNotes)
   }
 
+  const trailerArg = isSecurityRelease ? ` -m "${SECURITY_RELEASE_TRAILER}: true"` : ''
+
   run(`git config user.name "github-actions[bot]"`)
   run(`git config user.email "github-actions[bot]@users.noreply.github.com"`)
   run(`git add packages/**/package.json package.json`)
-  run(`git commit -m "chore(release): ${tag}"`)
+  run(`git commit -m "chore(release): ${tag}"${trailerArg}`)
   run(`git tag -a ${tag} -m ${tag}`)
 
   await pushWithRebaseRetry({ dryRun, log, run, tag })
@@ -153,11 +162,15 @@ export const runReleaseBump = async ({
 }
 
 async function main(): Promise<void> {
-  const argv = minimist(process.argv.slice(2), { string: ['bump', 'override-reason', 'preid'] })
+  const argv = minimist(process.argv.slice(2), {
+    boolean: ['dry-run', 'security-release'],
+    string: ['bump', 'override-reason', 'preid'],
+  })
   const bump = argv.bump || AUTO_BUMP
   const preid = argv.preid || 'beta'
   const overrideReason = argv['override-reason'] || undefined
   const dryRun = Boolean(argv['dry-run'])
+  const isSecurityRelease = Boolean(argv['security-release'])
 
   const run = (cmd: string): void => {
     if (dryRun) {
@@ -188,6 +201,7 @@ async function main(): Promise<void> {
         writeStepSummary({ markdown, summaryPath: process.env.GITHUB_STEP_SUMMARY }),
     },
     dryRun,
+    isSecurityRelease,
     overrideReason,
     preid,
   })

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createDraftGitHubRelease } from './createDraftGitHubRelease.js'
+import { isGitHubReleasePublished, publishGitHubRelease } from './publishGitHubRelease.js'
 
 const jsonResponse = (body: unknown, ok = true): Response =>
   ({
@@ -9,8 +9,35 @@ const jsonResponse = (body: unknown, ok = true): Response =>
     text: async () => JSON.stringify(body),
   }) as Response
 
-describe('createDraftGitHubRelease', () => {
-  it('should POST a new release when none exists for the tag', async () => {
+describe('isGitHubReleasePublished', () => {
+  const tag = 'v4.0.0-beta.10'
+
+  it.each([
+    { status: 200, published: true },
+    { status: 404, published: false },
+  ])('should return $published on status $status', async ({ published, status }) => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status }))
+
+    await expect(isGitHubReleasePublished({ fetchImpl, tag })).resolves.toBe(published)
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://api.github.com/repos/payloadcms/payload/releases/tags/v4.0.0-beta.10',
+      expect.objectContaining({ method: 'GET' }),
+    )
+  })
+
+  it('should fail when GitHub cannot confirm whether the release exists', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('Service unavailable', { status: 503 }))
+
+    await expect(isGitHubReleasePublished({ fetchImpl, tag })).rejects.toThrow(
+      'Service unavailable',
+    )
+  })
+})
+
+describe('publishGitHubRelease', () => {
+  it('should POST a new published release when none exists for the tag', async () => {
     const fetchImpl = vi
       .fn()
       // page 1 of GET /releases: empty list -> no existing release
@@ -18,7 +45,7 @@ describe('createDraftGitHubRelease', () => {
       // POST /releases
       .mockResolvedValueOnce(jsonResponse({ html_url: 'https://gh/new' }))
 
-    const { releaseUrl } = await createDraftGitHubRelease({
+    const { releaseUrl } = await publishGitHubRelease({
       branch: 'main',
       tag: 'v4.0.0-canary.10',
       releaseNotes: 'notes',
@@ -28,6 +55,7 @@ describe('createDraftGitHubRelease', () => {
     expect(releaseUrl).toBe('https://gh/new')
     const lastCall = fetchImpl.mock.calls.at(-1)!
     expect(lastCall[1].method).toBe('POST')
+    expect(JSON.parse(lastCall[1].body).draft).toBe(false)
   })
 
   it.each([
@@ -40,7 +68,7 @@ describe('createDraftGitHubRelease', () => {
       .mockResolvedValueOnce(jsonResponse([]))
       .mockResolvedValueOnce(jsonResponse({ html_url: 'https://gh/new' }))
 
-    await createDraftGitHubRelease({
+    await publishGitHubRelease({
       branch: 'main',
       tag,
       releaseNotes: 'notes',
@@ -51,7 +79,7 @@ describe('createDraftGitHubRelease', () => {
     expect(postBody.prerelease).toBe(isPrerelease)
   })
 
-  it('should PATCH an existing draft release found by tag_name', async () => {
+  it('should PATCH and publish an existing draft release found by tag_name', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     const fetchImpl = vi
       .fn()
@@ -62,7 +90,7 @@ describe('createDraftGitHubRelease', () => {
       )
       .mockResolvedValueOnce(jsonResponse({ html_url: 'https://gh/existing' }))
 
-    const { releaseUrl } = await createDraftGitHubRelease({
+    const { releaseUrl } = await publishGitHubRelease({
       branch: 'main',
       tag: 'v4.0.0-canary.10',
       releaseNotes: 'notes',
@@ -73,12 +101,19 @@ describe('createDraftGitHubRelease', () => {
     const patchCall = fetchImpl.mock.calls.at(-1)!
     expect(patchCall[0]).toContain('/releases/42')
     expect(patchCall[1].method).toBe('PATCH')
+    expect(JSON.parse(patchCall[1].body)).toEqual({
+      body: 'notes',
+      draft: false,
+      name: 'v4.0.0-canary.10',
+      prerelease: true,
+    })
     expect(log).toHaveBeenCalledWith(expect.stringContaining('existing draft release'))
 
     log.mockRestore()
   })
 
-  it('should refuse to overwrite an already-published release', async () => {
+  it('should leave an already-published release unchanged and return its URL', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(
@@ -87,17 +122,19 @@ describe('createDraftGitHubRelease', () => {
         ]),
       )
 
-    await expect(
-      createDraftGitHubRelease({
-        branch: 'main',
-        tag: 'v4.0.0-canary.10',
-        releaseNotes: 'notes',
-        fetchImpl: fetchImpl as unknown as typeof fetch,
-      }),
-    ).rejects.toThrow(/already-published/)
+    const { releaseUrl } = await publishGitHubRelease({
+      branch: 'main',
+      tag: 'v4.0.0-canary.10',
+      releaseNotes: 'notes',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    })
 
+    expect(releaseUrl).toBe('https://github.com/payloadcms/payload/releases/tag/v4.0.0-canary.10')
     // Only the list call happened — no PATCH/POST was attempted.
     expect(fetchImpl).toHaveBeenCalledTimes(1)
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^::warning .*left unchanged/))
+
+    log.mockRestore()
   })
 
   it('should throw when the release response has no html_url', async () => {
@@ -107,7 +144,7 @@ describe('createDraftGitHubRelease', () => {
       .mockResolvedValueOnce(jsonResponse({}))
 
     await expect(
-      createDraftGitHubRelease({
+      publishGitHubRelease({
         branch: 'main',
         tag: 'v4.0.0-canary.10',
         releaseNotes: 'notes',
@@ -129,7 +166,7 @@ describe('createDraftGitHubRelease', () => {
       .mockResolvedValueOnce(jsonResponse(fullPage)) // page 1: 100 items, target absent
       .mockResolvedValueOnce(jsonResponse({ html_url: 'https://gh/new' })) // POST (treated as new)
 
-    const { releaseUrl } = await createDraftGitHubRelease({
+    const { releaseUrl } = await publishGitHubRelease({
       branch: 'main',
       tag: 'v4.0.0-beta.0',
       releaseNotes: 'notes',

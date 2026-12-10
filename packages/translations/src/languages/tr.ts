@@ -591,6 +591,7 @@ export const trTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Klasör konumu',
     goTo: '"{{name}}" öğesine gidin',
+    invalidParent: 'Başka bir üst belge seçin. Bu seçim bir döngü oluşturur.',
     itemsMovedTo: "{{title}} {{destination}}'ye taşındı",
     itemsMovedToRoot: '{{title}} kök bölüme taşındı.',
     moveTo: 'Taşı...',
