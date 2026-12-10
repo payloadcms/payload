@@ -20,7 +20,7 @@ export function buildNestedDocsHierarchy({
 
 /**
  * Builds hierarchy config from folders preset.
- * Applies folder defaults: allowHasMany: false, FolderIcon, useHeaderButton: true
+ * Applies folder defaults: allowHasMany: false, useHeaderButton: true
  */
 export function buildFoldersHierarchy(config: FoldersConfig | true, slug: string): HierarchyConfig {
   const options = config === true ? {} : config
@@ -31,13 +31,6 @@ export function buildFoldersHierarchy(config: FoldersConfig | true, slug: string
     ...options,
     admin: {
       ...options.admin,
-      components: {
-        Icon: {
-          clientProps: { color: 'muted' },
-          path: '@payloadcms/ui#FolderIcon',
-        },
-        ...options.admin?.components,
-      },
       useHeaderButton: options.admin?.useHeaderButton ?? true,
     },
     allowHasMany: false, // Enforced for folders
@@ -47,7 +40,7 @@ export function buildFoldersHierarchy(config: FoldersConfig | true, slug: string
 
 /**
  * Builds hierarchy config from tags preset.
- * Applies tag defaults: allowHasMany: true, TagIcon
+ * Applies tag defaults: allowHasMany: true
  */
 export function buildTagsHierarchy(config: TagsConfig | true, slug: string): HierarchyConfig {
   const options = config === true ? {} : config
@@ -56,16 +49,6 @@ export function buildTagsHierarchy(config: TagsConfig | true, slug: string): Hie
 
   return {
     ...options,
-    admin: {
-      ...options.admin,
-      components: {
-        Icon: {
-          clientProps: { color: 'muted' },
-          path: '@payloadcms/ui#TagIcon',
-        },
-        ...options.admin?.components,
-      },
-    },
     allowHasMany: options.allowHasMany ?? true, // Default true, can override
     parentFieldName,
   }

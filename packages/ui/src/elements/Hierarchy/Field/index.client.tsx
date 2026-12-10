@@ -27,7 +27,10 @@ type Value = (number | string)[] | null | (number | string)
 const flattenOptionGroups = (groups: OptionGroup[]): Option[] =>
   groups.flatMap((group) => group.options)
 
-export type HierarchyFieldClientProps = { Icon?: React.ReactNode } & RelationshipFieldClientProps
+export type HierarchyFieldClientProps = {
+  Icon?: React.ReactNode
+  MoveDrawerIcon?: React.ReactNode
+} & RelationshipFieldClientProps
 
 export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props) => {
   const {
@@ -41,6 +44,7 @@ export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props)
       required,
     },
     Icon,
+    MoveDrawerIcon,
     path: pathFromProps,
     readOnly,
     validate,
@@ -117,7 +121,7 @@ export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props)
   const [HierarchyModal, , { openModal }] = useHierarchyModal({
     filterByCollection,
     hierarchyCollectionSlug: hierarchySlug,
-    Icon,
+    Icon: MoveDrawerIcon ?? Icon,
   })
   const handleModalSave = useCallback(
     ({
