@@ -1,12 +1,10 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb'
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -14,46 +12,27 @@ import {
   homepageGlobalSlug,
   uninitializedGlobalSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite('Branching: globals', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
-    token = login.token
+    user = await loginBranchUser({ payload })
   })
 
   test.describe('Globals', () => {
     test.beforeAll(async () => {
-      const existing = await payload.find({
-        collection: branchesSlug,
-        pagination: false,
-        where: { name: { equals: 'globalwork' } },
-      })
-
-      if (!existing.docs.length) {
-        await payload.create({
-          collection: branchesSlug,
-          data: { name: 'globalwork' },
-        })
+      for (const name of ['globalwork', 'halloween', 'q4']) {
+        await payload.create({ collection: branchesSlug, data: { name }, user })
       }
 
       await payload.updateGlobal({
         slug: headerGlobalSlug,
         data: { navLabel: 'main nav' },
+        user,
       })
     })
 
@@ -66,26 +45,31 @@ test.suite('Branching: globals', { config: './config.ts', resetBetweenTests: fal
         const branchDoc = await payload.create({
           collection: branchesSlug,
           data: { name: branch },
+          user,
         })
 
         try {
           await payload.updateGlobal({
             slug: headerGlobalSlug,
             data: { navLabel: 'main nav' },
+            user,
           })
           await payload.updateGlobal({
             slug: uninitializedGlobalSlug,
             data: { branchValue: 'secondary on main' },
+            user,
           })
           await payload.updateGlobal({
             slug: headerGlobalSlug,
             branch,
             data: { navLabel: 'header on branch' },
+            user,
           })
           await payload.updateGlobal({
             slug: uninitializedGlobalSlug,
             branch,
             data: { branchValue: 'secondary on branch' },
+            user,
           })
 
           const rows = await adapter.globals
@@ -127,15 +111,20 @@ test.suite('Branching: globals', { config: './config.ts', resetBetweenTests: fal
 
           const changes = await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: { branch: { equals: branch } },
           })
 
           for (const change of changes.docs) {
-            await payload.delete({ id: change.id, collection: branchChangesSlug })
+            await payload.delete({
+              id: change.id,
+              collection: branchChangesSlug,
+              overrideAccess: true,
+            })
           }
 
-          await payload.delete({ id: branchDoc.id, collection: branchesSlug })
+          await payload.delete({ id: branchDoc.id, collection: branchesSlug, user })
         }
       },
     )
@@ -145,9 +134,10 @@ test.suite('Branching: globals', { config: './config.ts', resetBetweenTests: fal
         slug: headerGlobalSlug,
         branch: 'globalwork',
         data: { navLabel: 'branch nav' },
+        user,
       })
 
-      const onMain = await payload.findGlobal({ slug: headerGlobalSlug })
+      const onMain = await payload.findGlobal({ slug: headerGlobalSlug, user })
 
       expect(onMain.navLabel).toBe('main nav')
     })
@@ -157,11 +147,13 @@ test.suite('Branching: globals', { config: './config.ts', resetBetweenTests: fal
         slug: headerGlobalSlug,
         branch: 'globalwork',
         data: { navLabel: 'branch nav' },
+        user,
       })
 
       const onBranch = await payload.findGlobal({
         slug: headerGlobalSlug,
         branch: 'globalwork',
+        user,
       })
 
       expect(onBranch.navLabel).toBe('branch nav')
@@ -171,6 +163,7 @@ test.suite('Branching: globals', { config: './config.ts', resetBetweenTests: fal
       const onOtherBranch = await payload.findGlobal({
         slug: headerGlobalSlug,
         branch: 'halloween',
+        user,
       })
 
       expect(onOtherBranch.navLabel).toBe('main nav')
@@ -181,16 +174,18 @@ test.suite('Branching: globals', { config: './config.ts', resetBetweenTests: fal
         slug: headerGlobalSlug,
         branch: 'globalwork',
         data: { navLabel: 'globalwork nav' },
+        user,
       })
       await payload.updateGlobal({
         slug: headerGlobalSlug,
         branch: 'q4',
         data: { navLabel: 'q4 nav' },
+        user,
       })
 
-      const a = await payload.findGlobal({ slug: headerGlobalSlug, branch: 'globalwork' })
-      const b = await payload.findGlobal({ slug: headerGlobalSlug, branch: 'q4' })
-      const main = await payload.findGlobal({ slug: headerGlobalSlug })
+      const a = await payload.findGlobal({ slug: headerGlobalSlug, branch: 'globalwork', user })
+      const b = await payload.findGlobal({ slug: headerGlobalSlug, branch: 'q4', user })
+      const main = await payload.findGlobal({ slug: headerGlobalSlug, user })
 
       expect(a.navLabel).toBe('globalwork nav')
       expect(b.navLabel).toBe('q4 nav')
@@ -207,11 +202,13 @@ test.suite('Branching: globals', { config: './config.ts', resetBetweenTests: fal
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         data: { _status: 'published', heroTitle: 'published on main' },
+        user,
       })
       await payload.updateGlobal({
         slug: homepageGlobalSlug,
         data: { heroTitle: 'main draft' },
         draft: true,
+        user,
       })
 
       await payload.updateGlobal({
@@ -219,10 +216,12 @@ test.suite('Branching: globals', { config: './config.ts', resetBetweenTests: fal
         branch: 'globalwork',
         data: { heroTitle: 'branch draft' },
         draft: true,
+        user,
       })
 
       const mainLatest = await payload.findGlobalVersions({
         slug: homepageGlobalSlug,
+        overrideAccess: true,
         pagination: false,
         where: { and: [{ latest: { equals: true } }, { _branch: { equals: 'main' } }] },
       })
@@ -237,11 +236,13 @@ test.suite('Branching: globals', { config: './config.ts', resetBetweenTests: fal
         branch: 'globalwork',
         data: { heroTitle: 'branch draft only' },
         draft: true,
+        user,
       })
 
       const mainDraft = await payload.findGlobal({
         slug: homepageGlobalSlug,
         draft: true,
+        user,
       })
 
       expect(mainDraft.heroTitle).not.toBe('branch draft only')

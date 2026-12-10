@@ -53,6 +53,7 @@ type Args<T> = {
    * The original siblingData (not modified by any hooks)
    */
   siblingDoc: JsonObject
+  siblingDocForFallback?: JsonObject
   siblingFields?: (Field | TabAsField)[]
   skipAccessControl?: boolean
 }
@@ -86,6 +87,7 @@ export const promise = async <T>({
   req,
   siblingData,
   siblingDoc,
+  siblingDocForFallback,
   siblingFields,
   skipAccessControl,
 }: Args<T>): Promise<void> => {
@@ -302,7 +304,11 @@ export const promise = async <T>({
       value: undefined,
     }
     if (typeof siblingData[field.name!] === 'undefined' && !req.context?.isRestoringVersion) {
-      fallbackResult.value = await getFallbackValue({ field, req, siblingDoc })
+      fallbackResult.value = await getFallbackValue({
+        field,
+        req,
+        siblingDoc: siblingDocForFallback ?? siblingDoc,
+      })
       fallbackResult.executed = true
     }
 
@@ -394,7 +400,12 @@ export const promise = async <T>({
 
       siblingData[field.name!] =
         !fallbackResult.executed || !isDocumentValueAllowed
-          ? await getFallbackValue({ field, isDocumentValueAllowed, req, siblingDoc })
+          ? await getFallbackValue({
+              field,
+              isDocumentValueAllowed,
+              req,
+              siblingDoc: siblingDocForFallback ?? siblingDoc,
+            })
           : fallbackResult.value
     }
   }
@@ -436,6 +447,8 @@ export const promise = async <T>({
               req,
               siblingData: row,
               siblingDoc: getExistingRowDoc(row, siblingDoc[field.name]),
+              siblingDocForFallback:
+                siblingDocForFallback && getExistingRowDoc(row, siblingDocForFallback[field.name]),
               skipAccessControl,
             }),
           )
@@ -514,6 +527,9 @@ export const promise = async <T>({
                 req,
                 siblingData: row,
                 siblingDoc: rowSiblingDoc,
+                siblingDocForFallback:
+                  siblingDocForFallback &&
+                  getExistingRowDoc(row, siblingDocForFallback[field.name]),
                 skipAccessControl,
               }),
             )
@@ -548,6 +564,7 @@ export const promise = async <T>({
         req,
         siblingData,
         siblingDoc,
+        siblingDocForFallback,
         skipAccessControl,
       })
 
@@ -593,6 +610,10 @@ export const promise = async <T>({
         req,
         siblingData: groupSiblingData,
         siblingDoc: groupSiblingDoc,
+        siblingDocForFallback:
+          isNamedGroup && siblingDocForFallback
+            ? (siblingDocForFallback[field.name] ?? {})
+            : siblingDocForFallback,
         skipAccessControl,
       })
 
@@ -683,6 +704,10 @@ export const promise = async <T>({
         req,
         siblingData: tabSiblingData,
         siblingDoc: tabSiblingDoc,
+        siblingDocForFallback:
+          isNamedTab && siblingDocForFallback
+            ? (siblingDocForFallback[field.name] ?? {})
+            : siblingDocForFallback,
         skipAccessControl,
       })
 
@@ -710,6 +735,7 @@ export const promise = async <T>({
         req,
         siblingData,
         siblingDoc,
+        siblingDocForFallback,
         skipAccessControl,
       })
 

@@ -325,6 +325,8 @@ export interface SanitizedGlobalConfig
    * Rows / collapsible / tabs w/o name `fields` merged to top, UIs are excluded
    */
   flattenedFields: FlattenedField[]
+  /** Includes translations inside referenced blocks. */
+  hasLocalizedFields: boolean
   hooks: Required<GlobalHooks>
   slug: GlobalSlug
   versions?: SanitizedGlobalVersions

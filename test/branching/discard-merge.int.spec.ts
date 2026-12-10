@@ -1,33 +1,19 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
-import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import { branchChangesSlug, branchesSlug, branchMergesSlug, postsSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite('Branching: discard-merge', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
-    token = login.token
+    user = await loginBranchUser({ payload })
   })
 
   /**
@@ -35,80 +21,65 @@ test.suite('Branching: discard-merge', { config: './config.ts', resetBetweenTest
    * row, because that row *is* the change.
    */
   test.describe('Discarding changes', () => {
-    let mainDocID: number | string
-    let createdOnBranchID: number | string
-
-    const pendingChanges = async () =>
-      payload.find({
-        collection: branchChangesSlug,
-        pagination: false,
-        where: { branch: { equals: 'discardwork' } },
-      })
-
-    const asDevUser = async () =>
-      (
-        await payload.find({
-          collection: 'users',
-          pagination: false,
-          where: { email: { equals: devUser.email } },
-        })
-      ).docs[0]!
-
     test.beforeEach(async () => {
       await payload.create({
         collection: branchesSlug,
         data: { name: 'discardwork' },
+        user,
       })
 
       const doc = await payload.create({
         collection: postsSlug,
         data: { order: 1, title: 'original on main' },
+        user,
       })
 
-      mainDocID = doc.id
-
       await payload.update({
-        id: mainDocID,
+        id: doc.id,
         branch: 'discardwork',
         collection: postsSlug,
         data: { order: 99, title: 'edited on branch' },
+        user,
       })
 
-      const created = await payload.create({
+      await payload.create({
         branch: 'discardwork',
         collection: postsSlug,
         data: { title: 'created on branch' },
+        user,
       })
-
-      createdOnBranchID = created.id
     })
 
     test.afterEach(async () => {
-      hookSpy.discardBranchAccess = undefined
-
-      const rows = await payload.find({ branch: false, collection: postsSlug, pagination: false })
+      const rows = await payload.find({
+        branch: false,
+        collection: postsSlug,
+        pagination: false,
+        user,
+      })
 
       for (const row of rows.docs) {
-        await payload.delete({ id: row.id, branch: false, collection: postsSlug })
+        await payload.delete({ id: row.id, branch: false, collection: postsSlug, user })
       }
 
       for (const collection of [branchChangesSlug, branchMergesSlug, branchesSlug]) {
         const found = await payload.find({
           collection,
+          overrideAccess: true,
           pagination: false,
           where: { [collection === branchesSlug ? 'name' : 'branch']: { equals: 'discardwork' } },
         })
 
         for (const row of found.docs) {
-          await payload.delete({ id: row.id, collection })
+          await payload.delete({ id: row.id, collection, overrideAccess: true })
         }
       }
     })
 
     test('should refuse to discard on a closed branch', async () => {
-      await payload.branches.merge({ branch: 'discardwork', closeBranch: true })
+      await payload.branches.merge({ branch: 'discardwork', closeBranch: true, user })
 
-      await expect(payload.branches.discard({ branch: 'discardwork' })).rejects.toThrow()
+      await expect(payload.branches.discard({ branch: 'discardwork', user })).rejects.toThrow()
     })
   })
 })

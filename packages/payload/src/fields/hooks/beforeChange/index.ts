@@ -37,6 +37,8 @@ export type Args<T extends JsonObject> = {
   onDataProcessed?: (data: T) => void
   operation: FieldOperation
   overrideAccess?: boolean
+  /** Check a complete stored locale. The traversal only reads its input and skips write hooks and storage transforms. */
+  readOnly?: boolean
   req: PayloadRequest
   skipHooks?: boolean
   skipValidation?: boolean
@@ -67,17 +69,20 @@ export const beforeChange = async <T extends JsonObject>({
   onDataProcessed,
   operation,
   overrideAccess,
+  readOnly = false,
   req,
   skipHooks,
   skipValidation,
 }: Args<T>): Promise<T> => {
-  const data = deepCopyObjectSimple(incomingData)
+  const data = readOnly ? incomingData : deepCopyObjectSimple(incomingData)
   const mergeLocaleActions: (() => Promise<void> | void)[] = []
   const errors: ValidationFieldError[] = []
 
   // Record the first-write flag before traversal mutates `docWithLocales`, so `createdBy` is
   // stamped reliably.
-  recordNewDoc(context, !docWithLocales || Object.keys(docWithLocales).length === 0)
+  if (!readOnly) {
+    recordNewDoc(context, !docWithLocales || Object.keys(docWithLocales).length === 0)
+  }
 
   await traverseFields({
     id,
@@ -101,6 +106,7 @@ export const beforeChange = async <T extends JsonObject>({
     parentIsLocalized: false,
     parentPath: '',
     parentSchemaPath: '',
+    readOnly,
     req,
     siblingData: data,
     siblingDoc: doc,

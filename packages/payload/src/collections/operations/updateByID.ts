@@ -2,6 +2,7 @@ import type { DeepPartial } from 'ts-essentials'
 
 import type { FindOneArgs } from '../../database/types.js'
 import type {
+  JsonObject,
   PayloadRequest,
   PopulateType,
   SelectType,
@@ -134,12 +135,16 @@ export const updateByIDOperation = <
 export const updateByIDOperationForBranchMerge = <
   TSlug extends CollectionSlug,
   TSelect extends SelectFromCollectionSlug<TSlug> = SelectType,
->(
-  incomingArgs: Arguments<TSlug>,
-): Promise<TransformCollectionWithSelect<TSlug, TSelect>> =>
+>({
+  promotedDraftWithLocales,
+  ...incomingArgs
+}: { promotedDraftWithLocales?: JsonObject } & Arguments<TSlug>): Promise<
+  TransformCollectionWithSelect<TSlug, TSelect>
+> =>
   updateByIDOperationWithLifecycle<TSlug, TSelect>({
     incomingArgs,
     lifecycleOperation: 'create',
+    promotedDraftWithLocales,
     trustedUploadData: incomingArgs.data,
   })
 
@@ -149,10 +154,12 @@ const updateByIDOperationWithLifecycle = async <
 >({
   incomingArgs,
   lifecycleOperation,
+  promotedDraftWithLocales,
   trustedUploadData,
 }: {
   incomingArgs: Arguments<TSlug>
   lifecycleOperation: 'create' | 'update'
+  promotedDraftWithLocales?: JsonObject
   trustedUploadData?: unknown
 }): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
   assertNoValidationWrite(incomingArgs.req)
@@ -223,6 +230,7 @@ const updateByIDOperationWithLifecycle = async <
           hasCallerTransaction,
           incomingArgs: attemptArgs,
           lifecycleOperation,
+          promotedDraftWithLocales,
           reportFinalCommit: () => {
             didReachFinalCommit = true
           },
@@ -270,6 +278,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
   hasCallerTransaction,
   incomingArgs,
   lifecycleOperation,
+  promotedDraftWithLocales,
   reportFinalCommit,
   reportTransactionOwnership,
 }: {
@@ -277,6 +286,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
   hasCallerTransaction: boolean
   incomingArgs: Arguments<TSlug>
   lifecycleOperation: 'create' | 'update'
+  promotedDraftWithLocales?: JsonObject
   reportFinalCommit: () => void
   reportTransactionOwnership: (args: { isOperationTransaction: boolean }) => void
 }): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
@@ -421,7 +431,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
       trash,
     })
     let { docWithLocales } = authorizedDocument
-    const branch = resolveBranch({ req: req })
+    const branch = resolveBranch({ req })
     const isBranchingDocument =
       branch !== MAIN_BRANCH &&
       req.payload.config.branching?.branchableCollections.has(collectionConfig.slug)
@@ -532,6 +542,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
       overrideLock: overrideLock!,
       payload,
       populate,
+      promotedDraftWithLocales,
       publishAllLocales,
       req,
       select: select!,
@@ -605,7 +616,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
     }
 
     if (isBranchingDocument) {
-      refreshRequestDataLoader({ req: req })
+      refreshRequestDataLoader({ req })
     }
 
     if (hasFileOperationScope) {

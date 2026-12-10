@@ -13,6 +13,7 @@ import type { Block, Field, TabAsField } from '../../config/types.js'
 import type { AfterReadArgs } from './index.js'
 
 import { MissingEditorProp } from '../../../errors/index.js'
+import { projectStoredRichTextByLocale } from '../../../utilities/flattenDataByLocale.js'
 import { getBlockSelect } from '../../../utilities/getBlockSelect.js'
 import { stripUnselectedFields } from '../../../utilities/stripUnselectedFields.js'
 import { fieldAffectsData, fieldShouldBeLocalized, tabHasName } from '../../config/types.js'
@@ -829,6 +830,23 @@ export const promise = async ({
 
       const editor: RichTextAdapter = field?.editor
 
+      if (
+        !triggerHooks &&
+        !triggerPopulation &&
+        flattenLocales &&
+        locale &&
+        locale !== 'all' &&
+        !parentIsLocalized &&
+        !field.localized &&
+        editor.getStoredSubFields
+      ) {
+        siblingDoc[field.name] = projectStoredRichTextByLocale({
+          editor,
+          locale,
+          req,
+          value: siblingDoc[field.name],
+        })
+      }
       if (triggerHooks && editor?.hooks?.afterRead?.length) {
         for (const hook of editor.hooks.afterRead) {
           if (shouldRunHookOnAllLocales) {

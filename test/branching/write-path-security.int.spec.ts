@@ -1,6 +1,6 @@
 /* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test", "test.options"] }] -- Tests use the shared fixture wrapper. */
 
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import {
   commitTransaction,
@@ -13,6 +13,7 @@ import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -24,11 +25,19 @@ import {
   uninitializedGlobalSlug,
 } from './shared.js'
 
-const createBranch = async ({ name, payload }: { name: string; payload: Payload }) =>
+const createBranch = async ({
+  name,
+  payload,
+  user,
+}: {
+  name: string
+  payload: Payload
+  user: User
+}) =>
   payload.create({
     collection: branchesSlug,
     data: { name },
-    overrideAccess: true,
+    user,
   })
 
 const closeBranch = async ({ id, payload }: { id: number | string; payload: Payload }) =>
@@ -40,17 +49,23 @@ const closeBranch = async ({ id, payload }: { id: number | string; payload: Payl
   })
 
 test.suite('Branching write-path security', { config: './config.ts' }, () => {
+  let user: User
+
+  test.beforeEach(async ({ payload }) => {
+    user = await loginBranchUser({ payload })
+  })
+
   test('should not fork a document before a denied single update', async ({ payload }) => {
-    const branch = await createBranch({ name: 'Denied Update', payload })
+    const branch = await createBranch({ name: 'Denied Update', payload, user })
     const editor = await payload.create({
       collection: 'users',
       data: { email: 'editor@example.com', password: 'test' },
-      overrideAccess: true,
+      user,
     })
     const mainDocument = await payload.create({
       collection: restrictedSlug,
       data: { title: 'main title' },
-      overrideAccess: true,
+      user,
     })
 
     await expect(
@@ -61,9 +76,9 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
         data: { title: 'edited on branch' },
         disableTransaction: true,
         overrideAccess: false,
-        user: { ...editor, collection: 'users' } as never,
+        user: { ...editor, collection: 'users' },
       }),
-    ).rejects.toThrow()
+    ).rejects.toMatchObject({ status: 403 })
 
     const shadowRows = await payload.find({
       branch: false,
@@ -87,16 +102,16 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
   })
 
   test('should reject a bulk collection update on a closed branch', async ({ payload }) => {
-    const branch = await createBranch({ name: 'Closed Bulk Update', payload })
+    const branch = await createBranch({ name: 'Closed Bulk Update', payload, user })
     const first = await payload.create({
       collection: postsSlug,
       data: { title: 'first main title' },
-      overrideAccess: true,
+      user,
     })
     const second = await payload.create({
       collection: postsSlug,
       data: { title: 'second main title' },
-      overrideAccess: true,
+      user,
     })
 
     await closeBranch({ id: branch.id, payload })
@@ -110,11 +125,11 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
         overrideAccess: true,
         where: { id: { in: [first.id, second.id] } },
       }),
-    ).rejects.toThrow()
+    ).rejects.toMatchObject({ status: 403 })
 
     const mainDocuments = await payload.find({
       collection: postsSlug,
-      overrideAccess: true,
+      user,
       pagination: false,
       sort: 'title',
     })
@@ -133,11 +148,11 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
   })
 
   test('should reject a closed collection write before project hooks run', async ({ payload }) => {
-    const branch = await createBranch({ name: 'Closed Collection Hook', payload })
+    const branch = await createBranch({ name: 'Closed Collection Hook', payload, user })
     const mainDocument = await payload.create({
       collection: postsSlug,
       data: { title: 'main title' },
-      overrideAccess: true,
+      user,
     })
 
     await closeBranch({ id: branch.id, payload })
@@ -156,7 +171,7 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
           data: { title: 'closed branch title' },
           overrideAccess: true,
         }),
-      ).rejects.toThrow()
+      ).rejects.toMatchObject({ status: 403 })
     } finally {
       hookSpy.postBeforeOperation = undefined
     }
@@ -165,12 +180,12 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
   })
 
   test('should reject a global update on a closed branch', async ({ payload }) => {
-    const branch = await createBranch({ name: 'Closed Global Update', payload })
+    const branch = await createBranch({ name: 'Closed Global Update', payload, user })
 
     await payload.updateGlobal({
       slug: headerGlobalSlug,
       data: { navLabel: 'main navigation' },
-      overrideAccess: true,
+      user,
     })
     await closeBranch({ id: branch.id, payload })
 
@@ -182,11 +197,11 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
         disableTransaction: true,
         overrideAccess: true,
       }),
-    ).rejects.toThrow()
+    ).rejects.toMatchObject({ status: 403 })
 
     const main = await payload.findGlobal({
       slug: headerGlobalSlug,
-      overrideAccess: true,
+      user,
     })
     const changes = await payload.find({
       collection: branchChangesSlug,
@@ -200,12 +215,12 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
   })
 
   test('should reject a closed global write before project hooks run', async ({ payload }) => {
-    const branch = await createBranch({ name: 'Closed Global Hook', payload })
+    const branch = await createBranch({ name: 'Closed Global Hook', payload, user })
 
     await payload.updateGlobal({
       slug: headerGlobalSlug,
       data: { navLabel: 'main navigation' },
-      overrideAccess: true,
+      user,
     })
     await closeBranch({ id: branch.id, payload })
 
@@ -222,7 +237,7 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
           data: { navLabel: 'closed branch navigation' },
           overrideAccess: true,
         }),
-      ).rejects.toThrow()
+      ).rejects.toMatchObject({ status: 403 })
     } finally {
       hookSpy.headerBeforeOperation = undefined
     }
@@ -231,23 +246,23 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
   })
 
   test('should keep the first global write isolated to its branch', async ({ payload }) => {
-    const branch = await createBranch({ name: 'First Global Write', payload })
+    const branch = await createBranch({ name: 'First Global Write', payload, user })
 
     await payload.updateGlobal({
       slug: uninitializedGlobalSlug,
       branch: branch.name,
       data: { branchValue: 'branch-only value' },
-      overrideAccess: true,
+      user,
     })
 
     const onMain = await payload.findGlobal({
       slug: uninitializedGlobalSlug,
-      overrideAccess: true,
+      user,
     })
     const onBranch = await payload.findGlobal({
       slug: uninitializedGlobalSlug,
       branch: branch.name,
-      overrideAccess: true,
+      user,
     })
     const changes = await payload.find({
       collection: branchChangesSlug,
@@ -267,25 +282,25 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
   })
 
   test('should reject a global version restore on a closed branch', async ({ payload }) => {
-    const branch = await createBranch({ name: 'Closed Global Restore', payload })
+    const branch = await createBranch({ name: 'Closed Global Restore', payload, user })
 
     await payload.updateGlobal({
       slug: homepageGlobalSlug,
       branch: branch.name,
       data: { _status: 'published', heroTitle: 'historical branch title' },
-      overrideAccess: true,
+      user,
     })
     await payload.updateGlobal({
       slug: homepageGlobalSlug,
       branch: branch.name,
       data: { _status: 'published', heroTitle: 'current branch title' },
-      overrideAccess: true,
+      user,
     })
 
     const versions = await payload.findGlobalVersions({
       slug: homepageGlobalSlug,
       branch: branch.name,
-      overrideAccess: true,
+      user,
       pagination: false,
     })
     const historicalVersion = versions.docs.find(
@@ -303,12 +318,12 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
         branch: branch.name,
         overrideAccess: true,
       }),
-    ).rejects.toThrow()
+    ).rejects.toMatchObject({ status: 403 })
 
     const onBranch = await payload.findGlobal({
       slug: homepageGlobalSlug,
       branch: branch.name,
-      overrideAccess: true,
+      user,
     })
 
     expect(onBranch.heroTitle).toBe('current branch title')
@@ -317,7 +332,7 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
   test('should remove a rejected create from a closed branch without a transaction', async ({
     payload,
   }) => {
-    const branch = await createBranch({ name: 'Closed Create', payload })
+    const branch = await createBranch({ name: 'Closed Create', payload, user })
 
     await closeBranch({ id: branch.id, payload })
 
@@ -329,7 +344,7 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
         disableTransaction: true,
         overrideAccess: true,
       }),
-    ).rejects.toThrow()
+    ).rejects.toMatchObject({ status: 403 })
 
     const branchRows = await payload.find({
       branch: false,
@@ -349,19 +364,19 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
     const mainDocument = await payload.create({
       collection: pagesSlug,
       data: { _status: 'published', title: 'historical main title' },
-      overrideAccess: true,
+      user,
     })
 
     await payload.update({
       id: mainDocument.id,
       collection: pagesSlug,
       data: { _status: 'published', title: 'current main title' },
-      overrideAccess: true,
+      user,
     })
 
     const versions = await payload.findVersions({
       collection: pagesSlug,
-      overrideAccess: true,
+      user,
       pagination: false,
       where: { parent: { equals: mainDocument.id } },
     })
@@ -371,25 +386,25 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
 
     expect(historicalVersion).toBeDefined()
 
-    const branch = await createBranch({ name: 'Restore Untouched', payload })
+    const branch = await createBranch({ name: 'Restore Untouched', payload, user })
 
     await payload.restoreVersion({
       id: historicalVersion!.id,
       branch: branch.name,
       collection: pagesSlug,
-      overrideAccess: false,
+      user,
     })
 
     const onMain = await payload.findByID({
       id: mainDocument.id,
       collection: pagesSlug,
-      overrideAccess: true,
+      user,
     })
     const onBranch = await payload.findByID({
       id: mainDocument.id,
       branch: branch.name,
       collection: pagesSlug,
-      overrideAccess: true,
+      user,
     })
     const changes = await payload.find({
       collection: branchChangesSlug,
@@ -413,19 +428,19 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
     const mainDocument = await payload.create({
       collection: pagesSlug,
       data: { _status: 'published', title: 'historical main title' },
-      overrideAccess: true,
+      user,
     })
 
     await payload.update({
       id: mainDocument.id,
       collection: pagesSlug,
       data: { _status: 'published', title: 'current main title' },
-      overrideAccess: true,
+      user,
     })
 
     const versions = await payload.findVersions({
       collection: pagesSlug,
-      overrideAccess: true,
+      user,
       pagination: false,
       where: { parent: { equals: mainDocument.id } },
     })
@@ -435,8 +450,8 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
 
     expect(historicalVersion).toBeDefined()
 
-    const branch = await createBranch({ name: 'Restore Same Request', payload })
-    const req = await createPayloadRequest({ branch: branch.name, payload })
+    const branch = await createBranch({ name: 'Restore Same Request', payload, user })
+    const req = await createPayloadRequest({ branch: branch.name, payload, user })
     const cacheKey = createDataloaderCacheKey({
       branch: branch.name,
       collectionSlug: pagesSlug,
@@ -446,7 +461,7 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
       draft: false,
       fallbackLocale: req.fallbackLocale!,
       locale: req.locale!,
-      overrideAccess: true,
+      overrideAccess: false,
       showHiddenFields: false,
       transactionID: req.transactionID!,
     })
@@ -455,7 +470,6 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
     await payload.restoreVersion({
       id: historicalVersion!.id,
       collection: pagesSlug,
-      overrideAccess: true,
       req,
     })
 
@@ -474,19 +488,19 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
       const mainDocument = await payload.create({
         collection: pagesSlug,
         data: { _status: 'published', title: 'historical main title' },
-        overrideAccess: true,
+        user,
       })
 
       await payload.update({
         id: mainDocument.id,
         collection: pagesSlug,
         data: { _status: 'published', title: 'current main title' },
-        overrideAccess: true,
+        user,
       })
 
       const versions = await payload.findVersions({
         collection: pagesSlug,
-        overrideAccess: true,
+        user,
         pagination: false,
         where: { parent: { equals: mainDocument.id } },
       })
@@ -496,22 +510,22 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
 
       expect(historicalVersion).toBeDefined()
 
-      const branch = await createBranch({ name: 'Restore Hook Rollback', payload })
-      const req = await createPayloadRequest({ payload })
+      const branch = await createBranch({ name: 'Restore Hook Rollback', payload, user })
+      const req = await createPayloadRequest({ payload, user })
       const sentinelEmail = 'restore-hook-sentinel@example.com'
       let beforeOperationCalls = 0
       const operationOrder: string[] = []
 
       hookSpy.pageBeforeOperation = async ({ req }) => {
+        expect(req.user?.id).toBe(user.id)
         beforeOperationCalls += 1
-        operationOrder.push('beforeOperation')
 
         await req.payload.create({
           collection: 'users',
           data: { email: sentinelEmail, password: 'test' },
-          overrideAccess: true,
           req,
         })
+        operationOrder.push('beforeOperation')
       }
       hookSpy.pageBeforeChange = () => {
         operationOrder.push('beforeChange')
@@ -527,7 +541,6 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
             id: historicalVersion!.id,
             branch: branch.name,
             collection: pagesSlug,
-            overrideAccess: false,
             req,
           }),
         ).rejects.toThrow('Rejected after the restore beforeOperation hook')
@@ -539,7 +552,7 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
 
       const sentinelUsers = await payload.find({
         collection: 'users',
-        overrideAccess: true,
+        user,
         pagination: false,
         where: { email: { equals: sentinelEmail } },
       })
@@ -566,7 +579,6 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
         id: mainDocument.id,
         branch: branch.name,
         collection: pagesSlug,
-        overrideAccess: true,
         req,
       })
 
@@ -588,19 +600,19 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
       const mainDocument = await payload.create({
         collection: pagesSlug,
         data: { _status: 'published', title: 'historical main title' },
-        overrideAccess: true,
+        user,
       })
 
       await payload.update({
         id: mainDocument.id,
         collection: pagesSlug,
         data: { _status: 'published', title: 'current main title' },
-        overrideAccess: true,
+        user,
       })
 
       const versions = await payload.findVersions({
         collection: pagesSlug,
-        overrideAccess: true,
+        user,
         pagination: false,
         where: { parent: { equals: mainDocument.id } },
       })
@@ -610,8 +622,8 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
 
       expect(historicalVersion).toBeDefined()
 
-      const branch = await createBranch({ name: 'Caller Restore Untouched', payload })
-      const req = await createPayloadRequest({ payload })
+      const branch = await createBranch({ name: 'Caller Restore Untouched', payload, user })
+      const req = await createPayloadRequest({ payload, user })
       const didStartTransaction = await initTransaction(req)
       const callerTransactionID = await req.transactionID
 
@@ -620,7 +632,6 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
       const earlierDocument = await payload.create({
         collection: postsSlug,
         data: { title: 'created before rejected branch restore' },
-        overrideAccess: true,
         req,
       })
 
@@ -630,7 +641,6 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
             id: historicalVersion!.id,
             branch: branch.name,
             collection: pagesSlug,
-            overrideAccess: true,
             req,
           }),
         ).rejects.toMatchObject({
@@ -668,7 +678,7 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
         const persistedDocument = await payload.findByID({
           id: earlierDocument.id,
           collection: postsSlug,
-          overrideAccess: true,
+          user,
         })
         const shadowRowsAfterCommit = await payload.find({
           branch: false,
@@ -707,7 +717,7 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
       db: (databaseAdapter) => databaseAdapter === 'mongodb' || databaseAdapter === 'mongodb-atlas',
     },
     async ({ payload }) => {
-      const req = await createPayloadRequest({ payload })
+      const req = await createPayloadRequest({ payload, user })
       const didStartTransaction = await initTransaction(req)
       const callerTransactionID = await req.transactionID
 
@@ -716,7 +726,6 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
       const earlierDocument = await payload.create({
         collection: postsSlug,
         data: { title: 'created before failed collection restore' },
-        overrideAccess: true,
         req,
       })
 
@@ -725,7 +734,6 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
           payload.restoreVersion({
             id: '',
             collection: pagesSlug,
-            overrideAccess: true,
             req,
           }),
         ).rejects.toThrow('Missing ID of version to restore.')
@@ -737,7 +745,7 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
         const persistedDocument = await payload.findByID({
           id: earlierDocument.id,
           collection: postsSlug,
-          overrideAccess: true,
+          user,
         })
 
         expect(persistedDocument.title).toBe('created before failed collection restore')
@@ -755,7 +763,7 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
       db: (databaseAdapter) => databaseAdapter === 'mongodb' || databaseAdapter === 'mongodb-atlas',
     },
     async ({ payload }) => {
-      const req = await createPayloadRequest({ payload })
+      const req = await createPayloadRequest({ payload, user })
       const didStartTransaction = await initTransaction(req)
       const callerTransactionID = await req.transactionID
 
@@ -764,7 +772,6 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
       const earlierDocument = await payload.create({
         collection: postsSlug,
         data: { title: 'created before failed global restore' },
-        overrideAccess: true,
         req,
       })
 
@@ -773,7 +780,6 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
           payload.restoreGlobalVersion({
             id: '',
             slug: homepageGlobalSlug,
-            overrideAccess: true,
             req,
           }),
         ).rejects.toThrow()
@@ -785,7 +791,7 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
         const persistedDocument = await payload.findByID({
           id: earlierDocument.id,
           collection: postsSlug,
-          overrideAccess: true,
+          user,
         })
 
         expect(persistedDocument.title).toBe('created before failed global restore')

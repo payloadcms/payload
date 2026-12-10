@@ -4,6 +4,27 @@ import type { RelationshipField, UploadField, Validate } from './config/types.js
 import { getDeferredFilterOptionTargets } from '../branching/deferredFilterOptionTargets.js'
 import { getObjectIdHex } from '../utilities/objectIdHex.js'
 
+type RelationshipValidator = NonNullable<(RelationshipField | UploadField)['validate']>
+const defaultRelationshipValidators = new WeakSet<RelationshipValidator>()
+
+export function registerDefaultRelationshipValidator({
+  validator,
+}: {
+  validator: RelationshipValidator
+}) {
+  defaultRelationshipValidators.add(validator)
+}
+
+export function getStoredRelationshipValidator({
+  field,
+}: {
+  field: RelationshipField | UploadField
+}) {
+  return field.validate && defaultRelationshipValidators.has(field.validate)
+    ? validateFilterOptions
+    : field.validate
+}
+
 export const validateFilterOptions: Validate<
   unknown,
   unknown,

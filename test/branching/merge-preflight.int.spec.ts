@@ -1,13 +1,11 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -19,33 +17,22 @@ import {
   restrictedSlug,
   whereAccessSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite(
   'Branching: merge-preflight',
   { config: './config.ts', resetBetweenTests: false },
   () => {
-    test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-      payload = createTrustedPayload(payloadInstance)
-      restClient = restClientInstance
+    test.beforeAll(async ({ payloadInstance }) => {
+      payload = payloadInstance
 
-      const login = await restClient
-        .POST('/users/login', {
-          body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-        })
-        .then((res) => res.json())
-
-      token = login.token
+      user = await loginBranchUser({ payload })
     })
 
     test.describe('Merge access preflight', () => {
-      let editorID: number | string
+      let editor: User
       let restrictedID: number | string
       let allowedID: number | string
       let deniedID: number | string
@@ -57,35 +44,41 @@ test.suite(
         await payload.create({
           collection: branchesSlug,
           data: { name: 'accesswork' },
+          user,
         })
 
-        const editor = await payload.create({
+        const editorDoc = await payload.create({
           collection: 'users',
           data: { email: 'editor@example.com', password: 'test' },
+          user,
         })
-        editorID = editor.id
+        editor = { ...editorDoc, collection: 'users' }
 
         const restricted = await payload.create({
           collection: restrictedSlug,
           data: { title: 'restricted on main' },
+          user,
         })
         restrictedID = restricted.id
 
         const allowed = await payload.create({
           collection: whereAccessSlug,
           data: { mergeable: true, title: 'allowed on main' },
+          user,
         })
         allowedID = allowed.id
 
         const denied = await payload.create({
           collection: whereAccessSlug,
           data: { mergeable: false, title: 'denied on main' },
+          user,
         })
         deniedID = denied.id
 
         const nested = await payload.create({
           collection: nestedSlug,
           data: { items: [{ label: 'protected on main' }], title: 'nested on main' },
+          user,
         })
         nestedID = nested.id
 
@@ -93,6 +86,7 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'localized on main' },
           locale: 'en',
+          user,
         })
         localizedID = localized.id
 
@@ -101,33 +95,45 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'localized Spanish on main' },
           locale: 'es',
+          user,
         })
 
         const publicDoc = await payload.create({
           collection: publicSlug,
           data: { _status: 'draft', title: 'draft on main' },
           draft: true,
+          user,
         })
         publicID = publicDoc.id
 
         for (const [collection, id] of [
           [restrictedSlug, restrictedID],
           [whereAccessSlug, allowedID],
-          [whereAccessSlug, deniedID],
         ] as const) {
           await payload.update({
             id,
             branch: 'accesswork',
             collection,
             data: { title: 'edited on branch' },
+            user,
           })
         }
+
+        // The main document denies updates, so only fixture setup can create this branch change.
+        await payload.update({
+          id: deniedID,
+          branch: 'accesswork',
+          collection: whereAccessSlug,
+          data: { title: 'edited on branch' },
+          overrideAccess: true,
+        })
 
         await payload.update({
           id: nestedID,
           branch: 'accesswork',
           collection: nestedSlug,
           data: { items: [{ label: 'protected on branch' }] },
+          user,
         })
 
         await payload.update({
@@ -136,6 +142,7 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'blocked localized proposed data' },
           locale: 'es',
+          user,
         })
 
         await payload.update({
@@ -143,18 +150,21 @@ test.suite(
           branch: 'accesswork',
           collection: publicSlug,
           data: { _status: 'published', title: 'published on branch' },
+          user,
         })
 
         await payload.updateGlobal({
           slug: headerGlobalSlug,
           branch: false,
           data: { navLabel: 'global main allowed' },
+          user,
         })
 
         await payload.updateGlobal({
           slug: headerGlobalSlug,
           branch: 'accesswork',
           data: { navLabel: 'blocked by proposed data' },
+          user,
         })
       })
 
@@ -176,14 +186,24 @@ test.suite(
           restrictedSlug,
           whereAccessSlug,
         ]) {
-          const rows = await payload.find({ branch: false, collection: slug, pagination: false })
+          const rows = await payload.find({
+            branch: false,
+            collection: slug,
+            overrideAccess: true,
+            pagination: false,
+          })
 
           for (const row of rows.docs) {
-            await payload.delete({ id: row.id, branch: false, collection: slug })
+            await payload.delete({
+              id: row.id,
+              branch: false,
+              collection: slug,
+              overrideAccess: true,
+            })
           }
         }
 
-        await payload.delete({ id: editorID, collection: 'users' })
+        await payload.delete({ id: editor.id, collection: 'users', user })
 
         if (payload.db.deleteBranchGlobal) {
           await payload.db.deleteBranchGlobal({
@@ -196,31 +216,23 @@ test.suite(
         for (const collection of [branchChangesSlug, branchesSlug]) {
           const rows = await payload.find({
             collection,
+            overrideAccess: true,
             pagination: false,
             where: { [collection === branchesSlug ? 'name' : 'branch']: { equals: 'accesswork' } },
           })
 
           for (const row of rows.docs) {
-            await payload.delete({ id: row.id, collection })
+            await payload.delete({ id: row.id, collection, overrideAccess: true })
           }
         }
       })
-
-      const asEditor = async () =>
-        (
-          await payload.find({
-            collection: 'users',
-            pagination: false,
-            where: { id: { equals: editorID } },
-          })
-        ).docs[0]
 
       test('should evaluate collection access against the exact proposed data', async () => {
         const result = await payload.branches.merge({
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         const blocked = result.blocked.find((each) => String(each.docID) === String(restrictedID))
@@ -237,7 +249,7 @@ test.suite(
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         expect(result.blocked).toContainEqual(
@@ -255,6 +267,7 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'allowed localized create' },
           locale: 'en',
+          user,
         })
 
         await payload.update({
@@ -263,13 +276,14 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'blocked localized create' },
           locale: 'es',
+          user,
         })
 
         const result = await payload.branches.merge({
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         expect(result.blocked).toContainEqual(
@@ -285,6 +299,7 @@ test.suite(
         const page = await payload.create({
           collection: pagesSlug,
           data: { _status: 'published', title: 'original sequential state' },
+          user,
         })
 
         await payload.update({
@@ -292,6 +307,7 @@ test.suite(
           branch: 'accesswork',
           collection: pagesSlug,
           data: { _status: 'published', title: 'published before draft' },
+          user,
         })
 
         await payload.update({
@@ -300,13 +316,14 @@ test.suite(
           collection: pagesSlug,
           data: { title: 'draft after allowed publish' },
           draft: true,
+          user,
         })
 
         const result = await payload.branches.merge({
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         expect(result.blocked).toContainEqual(
@@ -322,6 +339,7 @@ test.suite(
         const page = await payload.create({
           collection: pagesSlug,
           data: { _status: 'published', title: 'original branch bookkeeping state' },
+          user,
         })
 
         await payload.update({
@@ -329,6 +347,7 @@ test.suite(
           branch: 'accesswork',
           collection: pagesSlug,
           data: { _status: 'published', title: 'published before restricted draft' },
+          user,
         })
 
         await payload.update({
@@ -337,13 +356,14 @@ test.suite(
           collection: pagesSlug,
           data: { title: 'draft allowed only off main' },
           draft: true,
+          user,
         })
 
         const result = await payload.branches.merge({
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         expect(result.blocked).toContainEqual(
@@ -360,7 +380,7 @@ test.suite(
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         const blocked = result.blocked.find(
@@ -379,13 +399,14 @@ test.suite(
           branch: 'accesswork',
           collection: nestedSlug,
           data: { items: [{ label: 'protected branch create' }], title: 'created on branch' },
+          user,
         })
 
         const result = await payload.branches.merge({
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         expect(result.blocked).toContainEqual(
@@ -407,6 +428,7 @@ test.suite(
             ],
             title: 'nested row identity',
           },
+          user,
         })
 
         await payload.update({
@@ -419,13 +441,14 @@ test.suite(
               { label: 'protected second', note: 'first note' },
             ],
           },
+          user,
         })
 
         const result = await payload.branches.merge({
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         expect(result.blocked).toContainEqual(
@@ -442,7 +465,7 @@ test.suite(
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         const blocked = result.blocked.find(
@@ -463,13 +486,14 @@ test.suite(
           collection: publicSlug,
           data: { title: 'drafted after denied publication' },
           draft: true,
+          user,
         })
 
         const result = await payload.branches.merge({
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         expect(
@@ -484,7 +508,7 @@ test.suite(
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         expect(result.blocked).toContainEqual(
@@ -497,19 +521,21 @@ test.suite(
           slug: headerGlobalSlug,
           branch: false,
           data: { navLabel: 'global main denied' },
+          user,
         })
 
         await payload.updateGlobal({
           slug: headerGlobalSlug,
           branch: 'accesswork',
           data: { navLabel: 'allowed proposed data' },
+          user,
         })
 
         const result = await payload.branches.merge({
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         expect(result.blocked).toContainEqual(
@@ -522,7 +548,7 @@ test.suite(
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         const blockedIDs = result.blocked.map((each) => String(each.docID))
@@ -537,13 +563,7 @@ test.suite(
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (
-            await payload.find({
-              collection: 'users',
-              pagination: false,
-              where: { email: { equals: devUser.email } },
-            })
-          ).docs[0] as never,
+          user,
         })
 
         expect(result.blocked.map((each) => String(each.docID))).not.toContain(String(restrictedID))
@@ -554,7 +574,7 @@ test.suite(
           branch: 'accesswork',
           dryRun: true,
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         const blockedIDs = result.blocked.map((each) => String(each.docID))
@@ -566,19 +586,25 @@ test.suite(
       test('should leave all selected changes pending when one is blocked', async () => {
         const before = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: 'accesswork' } },
         })
         const result = await payload.branches.merge({
           branch: 'accesswork',
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
-        const allowed = await payload.findByID({ id: allowedID, collection: whereAccessSlug })
-        const restricted = await payload.findByID({ id: restrictedID, collection: restrictedSlug })
+        const allowed = await payload.findByID({ id: allowedID, collection: whereAccessSlug, user })
+        const restricted = await payload.findByID({
+          id: restrictedID,
+          collection: restrictedSlug,
+          user,
+        })
         const remaining = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: 'accesswork' } },
         })
@@ -594,6 +620,7 @@ test.suite(
         const allowedChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -610,14 +637,19 @@ test.suite(
           branch: 'accesswork',
           changes: [allowedChange!.id],
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
-        const allowed = await payload.findByID({ id: allowedID, collection: whereAccessSlug })
-        const restricted = await payload.findByID({ id: restrictedID, collection: restrictedSlug })
+        const allowed = await payload.findByID({ id: allowedID, collection: whereAccessSlug, user })
+        const restricted = await payload.findByID({
+          id: restrictedID,
+          collection: restrictedSlug,
+          user,
+        })
         const pendingAllowedChange = await payload.findByID({
           id: allowedChange!.id,
           collection: branchChangesSlug,
           disableErrors: true,
+          overrideAccess: true,
         })
 
         expect(result.merged).toContainEqual(
@@ -632,6 +664,7 @@ test.suite(
         const allowedChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -659,12 +692,13 @@ test.suite(
           branch: 'accesswork',
           changes: [allowedChange!.id],
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
-        const onMain = await payload.findByID({ id: allowedID, collection: whereAccessSlug })
+        const onMain = await payload.findByID({ id: allowedID, collection: whereAccessSlug, user })
         const pending = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: {
             and: [
@@ -693,6 +727,7 @@ test.suite(
         const nestedChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -709,14 +744,15 @@ test.suite(
           branch: 'accesswork',
           changes: [nestedChange!.id],
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
-        const onMain = await payload.findByID({ id: nestedID, collection: nestedSlug })
+        const onMain = await payload.findByID({ id: nestedID, collection: nestedSlug, user })
         const pending = await payload.findByID({
           id: nestedChange!.id,
           collection: branchChangesSlug,
           disableErrors: true,
+          overrideAccess: true,
         })
 
         expect(onMain.items?.[0]?.label).toBe('protected on main')
@@ -734,10 +770,12 @@ test.suite(
           branch: 'accesswork',
           collection: pagesSlug,
           data: { _status: 'published', title: 'created on branch' },
+          user,
         })
         const createdChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -760,18 +798,20 @@ test.suite(
           branch: 'accesswork',
           changes: [createdChange!.id],
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         const onMain = await payload.find({
           collection: pagesSlug,
           pagination: false,
+          user,
           where: { id: { equals: created.id } },
         })
         const pending = await payload.findByID({
           id: createdChange!.id,
           collection: branchChangesSlug,
           disableErrors: true,
+          overrideAccess: true,
         })
 
         expect(onMain.docs).toHaveLength(0)
@@ -792,6 +832,7 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'allowed localized create' },
           locale: 'en',
+          user,
         })
 
         await payload.update({
@@ -800,11 +841,13 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'blocked localized create' },
           locale: 'es',
+          user,
         })
 
         const createdChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -827,13 +870,14 @@ test.suite(
           branch: 'accesswork',
           changes: [createdChange!.id],
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         const pending = await payload.findByID({
           id: createdChange!.id,
           collection: branchChangesSlug,
           disableErrors: true,
+          overrideAccess: true,
         })
 
         expect(result.canMerge).toBe(false)
@@ -857,6 +901,7 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'allowed localized create' },
           locale: 'en',
+          user,
         })
 
         await payload.update({
@@ -865,11 +910,13 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'blocked localized create' },
           locale: 'es',
+          user,
         })
 
         const createdChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -890,19 +937,21 @@ test.suite(
               hookSpy.allowRestrictedLocalizedCreate = false
             },
             overrideAccess: false,
-            user: (await asEditor()) as never,
+            user: editor,
           }),
         ).rejects.toThrow()
 
         const onMain = await payload.find({
           collection: localizedSlug,
           pagination: false,
+          user,
           where: { id: { equals: created.id } },
         })
         const pending = await payload.findByID({
           id: createdChange!.id,
           collection: branchChangesSlug,
           disableErrors: true,
+          overrideAccess: true,
         })
 
         expect(onMain.docs).toHaveLength(0)
@@ -921,10 +970,12 @@ test.suite(
             title: 'allowed localized create',
           },
           locale: 'en',
+          user,
         })
         const createdChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -941,18 +992,20 @@ test.suite(
           branch: 'accesswork',
           changes: [createdChange!.id],
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         const onMain = await payload.find({
           collection: localizedSlug,
           pagination: false,
+          user,
           where: { id: { equals: created.id } },
         })
         const pending = await payload.findByID({
           id: createdChange!.id,
           collection: branchChangesSlug,
           disableErrors: true,
+          overrideAccess: true,
         })
 
         expect(result.blocked).toContainEqual(
@@ -979,10 +1032,12 @@ test.suite(
             title: 'allowed localized create',
           },
           locale: 'en',
+          user,
         })
         const createdChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -999,7 +1054,7 @@ test.suite(
           branch: 'accesswork',
           changes: [createdChange!.id],
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         expect(result.blocked).toContainEqual(
@@ -1023,6 +1078,7 @@ test.suite(
             title: 'allowed localized create',
           },
           locale: 'en',
+          user,
         })
 
         await payload.update({
@@ -1038,11 +1094,13 @@ test.suite(
             title: 'allowed Spanish localized create',
           },
           locale: 'es',
+          user,
         })
 
         const createdChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -1059,18 +1117,20 @@ test.suite(
           branch: 'accesswork',
           changes: [createdChange!.id],
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         const mainEN = await payload.findByID({
           id: created.id,
           collection: localizedSlug,
           locale: 'en',
+          user,
         })
         const mainES = await payload.findByID({
           id: created.id,
           collection: localizedSlug,
           locale: 'es',
+          user,
         })
 
         expect(mainEN.items?.map((item) => item.label)).toEqual(['first English', 'second English'])
@@ -1086,6 +1146,7 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'allowed localized create' },
           locale: 'en',
+          user,
         })
 
         await payload.update({
@@ -1094,11 +1155,13 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'allowed Spanish localized create' },
           locale: 'es',
+          user,
         })
 
         const createdChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -1117,7 +1180,7 @@ test.suite(
           branch: 'accesswork',
           changes: [createdChange!.id],
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         expect(
@@ -1133,6 +1196,7 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'allowed localized create' },
           locale: 'en',
+          user,
         })
 
         await payload.update({
@@ -1141,11 +1205,13 @@ test.suite(
           collection: localizedSlug,
           data: { _status: 'published', title: 'allowed Spanish localized create' },
           locale: 'es',
+          user,
         })
 
         const createdChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -1162,18 +1228,20 @@ test.suite(
           branch: 'accesswork',
           changes: [createdChange!.id],
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
         const mainEN = await payload.findByID({
           id: created.id,
           collection: localizedSlug,
           locale: 'en',
+          user,
         })
         const mainES = await payload.findByID({
           id: created.id,
           collection: localizedSlug,
           locale: 'es',
+          user,
         })
 
         expect(mainEN.title).toBe('allowed localized create')
@@ -1187,10 +1255,12 @@ test.suite(
           branch: 'accesswork',
           collection: pagesSlug,
           data: { _status: 'published', title: 'permitted branch create' },
+          user,
         })
         const createdChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -1207,10 +1277,10 @@ test.suite(
           branch: 'accesswork',
           changes: [createdChange!.id],
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
-        const onMain = await payload.findByID({ id: created.id, collection: pagesSlug })
+        const onMain = await payload.findByID({ id: created.id, collection: pagesSlug, user })
 
         expect(onMain.title).toBe('permitted branch create')
       })
@@ -1220,10 +1290,12 @@ test.suite(
           branch: 'accesswork',
           collection: pagesSlug,
           data: { _status: 'published', title: 'create access where result' },
+          user,
         })
         const createdChange = (
           await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: {
               and: [
@@ -1240,18 +1312,42 @@ test.suite(
           branch: 'accesswork',
           changes: [createdChange!.id],
           overrideAccess: false,
-          user: (await asEditor()) as never,
+          user: editor,
         })
 
-        const onMain = await payload.findByID({ id: created.id, collection: pagesSlug })
+        const onMain = await payload.findByID({ id: created.id, collection: pagesSlug, user })
 
         expect(onMain.title).toBe('create access where result')
       })
 
-      test('should not mutate anything on a dryRun even when everything is permitted', async () => {
-        await payload.branches.merge({ branch: 'accesswork', dryRun: true })
+      test('should preserve main during a permitted dry run', async () => {
+        const change = await payload.find({
+          collection: branchChangesSlug,
+          limit: 1,
+          overrideAccess: true,
+          where: {
+            and: [
+              { branch: { equals: 'accesswork' } },
+              { collectionSlug: { equals: restrictedSlug } },
+            ],
+          },
+        })
 
-        const restricted = await payload.findByID({ id: restrictedID, collection: restrictedSlug })
+        const preview = await payload.branches.merge({
+          branch: 'accesswork',
+          changes: [change.docs[0]!.id],
+          dryRun: true,
+          user,
+        })
+
+        expect(preview.canMerge).toBe(true)
+        expect(preview.mergeable).toHaveLength(1)
+
+        const restricted = await payload.findByID({
+          id: restrictedID,
+          collection: restrictedSlug,
+          user,
+        })
 
         expect(restricted.title).toBe('restricted on main')
       })

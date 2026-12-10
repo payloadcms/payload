@@ -1,39 +1,28 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
-import { createPayloadRequest } from 'payload'
-import { expect } from 'vitest'
+import { assert, expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
-import { hookSpy } from './hookSpy.js'
-import {
-  branchChangesSlug,
-  branchesSlug,
-  branchMergesSlug,
-  postsSlug,
-  restrictedSlug,
-} from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
+import { branchChangesSlug, branchesSlug, branchMergesSlug, postsSlug } from './shared.js'
 
 let payload: Payload
+let user: User
 
-let restClient: NextRESTClient
+let restClient: RESTClient
 
 let token: string
 
 test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: false }, () => {
   test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
+    payload = payloadInstance
     restClient = restClientInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
+    const login = await payload.login({ collection: 'users', data: devUser })
+    assert(login.user && login.token)
+    user = login.user
     token = login.token
   })
 
@@ -42,61 +31,55 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
    * row, because that row *is* the change.
    */
   test.describe('Discarding changes', () => {
-    let mainDocID: number | string
-    let createdOnBranchID: number | string
-
     const pendingChanges = async () =>
       payload.find({
         collection: branchChangesSlug,
         pagination: false,
         where: { branch: { equals: 'discardwork' } },
+        overrideAccess: true,
       })
-
-    const asDevUser = async () =>
-      (
-        await payload.find({
-          collection: 'users',
-          pagination: false,
-          where: { email: { equals: devUser.email } },
-        })
-      ).docs[0]!
 
     test.beforeEach(async () => {
       await payload.create({
         collection: branchesSlug,
         data: { name: 'discardwork' },
+        user,
       })
 
       const doc = await payload.create({
         collection: postsSlug,
         data: { order: 1, title: 'original on main' },
+        user,
       })
 
-      mainDocID = doc.id
-
       await payload.update({
-        id: mainDocID,
+        id: doc.id,
         branch: 'discardwork',
         collection: postsSlug,
         data: { order: 99, title: 'edited on branch' },
+        user,
       })
 
-      const created = await payload.create({
+      await payload.create({
         branch: 'discardwork',
         collection: postsSlug,
         data: { title: 'created on branch' },
+        user,
       })
-
-      createdOnBranchID = created.id
     })
 
     test.afterEach(async () => {
-      hookSpy.discardBranchAccess = undefined
+      delete payload.config.branching.access!.discardBranch
 
-      const rows = await payload.find({ branch: false, collection: postsSlug, pagination: false })
+      const rows = await payload.find({
+        branch: false,
+        collection: postsSlug,
+        pagination: false,
+        user,
+      })
 
       for (const row of rows.docs) {
-        await payload.delete({ id: row.id, branch: false, collection: postsSlug })
+        await payload.delete({ id: row.id, branch: false, collection: postsSlug, user })
       }
 
       for (const collection of [branchChangesSlug, branchMergesSlug, branchesSlug]) {
@@ -104,10 +87,11 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
           collection,
           pagination: false,
           where: { [collection === branchesSlug ? 'name' : 'branch']: { equals: 'discardwork' } },
+          overrideAccess: true,
         })
 
         for (const row of found.docs) {
-          await payload.delete({ id: row.id, collection })
+          await payload.delete({ id: row.id, collection, overrideAccess: true })
         }
       }
     })
@@ -118,6 +102,7 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
           collection: branchesSlug,
           pagination: false,
           where: { name: { equals: 'discardwork' } },
+          user,
         })
       ).docs[0]!
 
@@ -138,6 +123,7 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
           collection: branchesSlug,
           pagination: false,
           where: { name: { equals: 'discardwork' } },
+          user,
         })
       ).docs[0]!
 
@@ -151,13 +137,14 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
     })
 
     test('should deny a REST discard when discardBranch returns false', async () => {
-      hookSpy.discardBranchAccess = () => false
+      payload.config.branching.access!.discardBranch = () => false
 
       const branchDoc = (
         await payload.find({
           collection: branchesSlug,
           pagination: false,
           where: { name: { equals: 'discardwork' } },
+          user,
         })
       ).docs[0]!
       const res = await restClient.POST(`/${branchesSlug}/${branchDoc.id}/discard`, {

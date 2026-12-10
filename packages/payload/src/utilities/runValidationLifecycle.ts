@@ -31,6 +31,8 @@ export type ValidationSourceData = {
 type RunValidationLifecycleArgs = {
   beforeValidation?: (args: { data: JsonObject }) => Promise<void> | void
   docWithLocales: JsonObject
+  /** Supplies omitted values in a delegated draft without changing the previous document passed to hooks. */
+  fallbackDoc?: JsonObject
   incomingData: JsonObject | undefined
   onValidationData?: (data: JsonObject) => void
   originalDoc: JsonObject
@@ -60,6 +62,7 @@ export async function runValidationLifecycle(
     beforeValidation,
     collection,
     docWithLocales,
+    fallbackDoc,
     global,
     incomingData,
     onValidationData,
@@ -86,6 +89,7 @@ export async function runValidationLifecycle(
         data,
         doc: originalDoc,
         draft: undefined,
+        fallbackDoc,
         global,
         operation: validationOperation,
         overrideAccess,
@@ -183,7 +187,7 @@ export async function runValidationLifecycle(
     })
 
     const validationData = deepMergeWithSourceArraysIgnoringUndefined<JsonObject>(
-      originalDoc,
+      fallbackDoc ?? originalDoc,
       processedData,
     )
     onValidationData?.(validationData)

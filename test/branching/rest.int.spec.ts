@@ -1,33 +1,30 @@
-import type { Payload, PayloadRequest } from 'payload'
+import type { Payload, PayloadRequest, User } from 'payload'
 
 import { Forbidden } from 'payload'
-import { expect } from 'vitest'
+import { assert, expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
 import { branchChangesSlug, branchesSlug, postsSlug, restrictedSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
+let user: User
 
-let restClient: NextRESTClient
+let restClient: RESTClient
 
 let token: string
 
 test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false }, () => {
   test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
+    payload = payloadInstance
     restClient = restClientInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
+    const login = await payload.login({ collection: 'users', data: devUser })
+    assert(login.user && login.token)
+    user = login.user
     token = login.token
   })
 
@@ -39,12 +36,14 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
       const branchDoc = await payload.create({
         collection: branchesSlug,
         data: { name: 'restmerge' },
+        user,
       })
       branchID = branchDoc.id
 
       const doc = await payload.create({
         collection: postsSlug,
         data: { title: 'original on main' },
+        user,
       })
       docID = doc.id
 
@@ -53,17 +52,23 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
         branch: 'restmerge',
         collection: postsSlug,
         data: { title: 'edited on branch' },
+        user,
       })
     })
 
     test.afterEach(async () => {
       hookSpy.beforeMerge = undefined
-      hookSpy.mergeBranchAccess = undefined
+      delete payload.config.branching.access!.mergeBranch
 
-      const rows = await payload.find({ branch: false, collection: postsSlug, pagination: false })
+      const rows = await payload.find({
+        branch: false,
+        collection: postsSlug,
+        pagination: false,
+        user,
+      })
 
       for (const row of rows.docs) {
-        await payload.delete({ id: row.id, branch: false, collection: postsSlug })
+        await payload.delete({ id: row.id, branch: false, collection: postsSlug, user })
       }
 
       for (const collection of [branchChangesSlug, branchesSlug]) {
@@ -71,10 +76,11 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
           collection,
           pagination: false,
           where: { [collection === branchesSlug ? 'name' : 'branch']: { equals: 'restmerge' } },
+          overrideAccess: true,
         })
 
         for (const row of found.docs) {
-          await payload.delete({ id: row.id, collection })
+          await payload.delete({ id: row.id, collection, overrideAccess: true })
         }
       }
     })
@@ -89,6 +95,7 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
         branch: 'restmerge',
         collection: postsSlug,
         data: { title: 'created on branch' },
+        user,
       })
 
       const res = await restClient.POST(`/${branchesSlug}/${branchID}/merge?branch=restmerge`, {
@@ -100,8 +107,8 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
 
       // Both operations the merge performs: the promotion of a branch-created document,
       // and the update of a document that already existed on main.
-      const promoted = await payload.findByID({ id: created.id, collection: postsSlug })
-      const updated = await payload.findByID({ id: docID, collection: postsSlug })
+      const promoted = await payload.findByID({ id: created.id, collection: postsSlug, user })
+      const updated = await payload.findByID({ id: docID, collection: postsSlug, user })
 
       expect(promoted.title).toBe('created on branch')
       expect(updated.title).toBe('edited on branch')
@@ -109,20 +116,20 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
 
     test('should reject an unauthenticated merge', async () => {
       const res = await restClient.POST(`/${branchesSlug}/${branchID}/merge`, {
-        // NextRESTClient attaches its stored token unless auth is disabled.
+        // RESTClient attaches its stored token unless auth is disabled.
         auth: false,
         body: JSON.stringify({}),
       })
 
       expect([401, 403]).toContain(res.status)
 
-      const onMain = await payload.findByID({ id: docID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: docID, collection: postsSlug, user })
 
       expect(onMain.title).toBe('original on main')
     })
 
     test('should deny a REST merge when mergeBranch returns false', async () => {
-      hookSpy.mergeBranchAccess = () => false
+      payload.config.branching.access!.mergeBranch = () => false
 
       const res = await restClient.POST(`/${branchesSlug}/${branchID}/merge`, {
         body: JSON.stringify({ dryRun: true }),
@@ -132,8 +139,9 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
         collection: branchChangesSlug,
         pagination: false,
         where: { branch: { equals: 'restmerge' } },
+        overrideAccess: true,
       })
-      const onMain = await payload.findByID({ id: docID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: docID, collection: postsSlug, user })
       const body = await res.json()
 
       expect(res.status).toBe(403)
@@ -154,7 +162,7 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
       expect(data.mergeable).toHaveLength(1)
       expect(String(data.mergeable[0].docID)).toBe(String(docID))
 
-      const onMain = await payload.findByID({ id: docID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: docID, collection: postsSlug, user })
 
       expect(onMain.title).toBe('original on main')
     })
@@ -169,7 +177,7 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
       expect(res.status).toBe(200)
       expect(data.merged).toHaveLength(1)
 
-      const onMain = await payload.findByID({ id: docID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: docID, collection: postsSlug, user })
 
       expect(onMain.title).toBe('edited on branch')
     })
@@ -178,11 +186,13 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
       const editor = await payload.create({
         collection: 'users',
         data: { email: 'resteditor@example.com', password: 'test' },
+        user,
       })
 
       const restricted = await payload.create({
         collection: restrictedSlug,
         data: { title: 'restricted on main' },
+        user,
       })
 
       await payload.update({
@@ -190,6 +200,7 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
         branch: 'restmerge',
         collection: restrictedSlug,
         data: { title: 'edited on branch' },
+        user,
       })
 
       const login = await restClient
@@ -210,13 +221,14 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
         branch: false,
         collection: restrictedSlug,
         pagination: false,
+        user,
       })
 
       for (const row of rows.docs) {
-        await payload.delete({ id: row.id, branch: false, collection: restrictedSlug })
+        await payload.delete({ id: row.id, branch: false, collection: restrictedSlug, user })
       }
 
-      await payload.delete({ id: editor.id, collection: 'users' })
+      await payload.delete({ id: editor.id, collection: 'users', user })
     })
 
     test('should return 404 for an unknown branch', async () => {
@@ -246,6 +258,7 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
           branch: 'restmerge',
           collection: postsSlug,
           data: { title: 'created on branch' },
+          user,
         })
 
         const res = await restClient.POST(`/${branchesSlug}/${branchID}/merge`, {
@@ -268,15 +281,15 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
         expect(complete!.result.merged).toHaveLength(2)
 
         // The stream is the whole response: the writes really happened.
-        const onMain = await payload.findByID({ id: docID, collection: postsSlug })
-        const created = await payload.findByID({ id: second.id, collection: postsSlug })
+        const onMain = await payload.findByID({ id: docID, collection: postsSlug, user })
+        const created = await payload.findByID({ id: second.id, collection: postsSlug, user })
 
         expect(onMain.title).toBe('edited on branch')
         expect(created.title).toBe('created on branch')
       })
 
       test('should report an error when mergeBranch denies a streamed merge', async () => {
-        hookSpy.mergeBranchAccess = () => false
+        payload.config.branching.access!.mergeBranch = () => false
 
         const res = await restClient.POST(`/${branchesSlug}/${branchID}/merge`, {
           body: JSON.stringify({ stream: true }),
@@ -287,8 +300,9 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
           collection: branchChangesSlug,
           pagination: false,
           where: { branch: { equals: 'restmerge' } },
+          overrideAccess: true,
         })
-        const onMain = await payload.findByID({ id: docID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: docID, collection: postsSlug, user })
         const failure = events.find((event) => event.type === 'error')
 
         expect(failure).toMatchObject({ type: 'error', message: new Forbidden().message })
@@ -328,12 +342,14 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
           branch: 'restmerge',
           collection: postsSlug,
           data: { title: 'created on branch' },
+          user,
         })
 
         const changes = await payload.find({
           collection: branchChangesSlug,
           pagination: false,
           where: { branch: { equals: 'restmerge' } },
+          overrideAccess: true,
         })
 
         const updateChange = changes.docs.find((change) => change.operation === 'update')
@@ -354,6 +370,7 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
           collection: branchChangesSlug,
           pagination: false,
           where: { branch: { equals: 'restmerge' } },
+          overrideAccess: true,
         })
 
         expect(remaining.docs).toHaveLength(1)
@@ -368,7 +385,7 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
 
         expect([401, 403]).toContain(res.status)
 
-        const onMain = await payload.findByID({ id: docID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: docID, collection: postsSlug, user })
 
         expect(onMain.title).toBe('original on main')
       })
@@ -385,7 +402,7 @@ test.suite('Branching: rest', { config: './config.ts', resetBetweenTests: false 
 
         expect(data.mergeable).toHaveLength(1)
 
-        const onMain = await payload.findByID({ id: docID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: docID, collection: postsSlug, user })
 
         expect(onMain.title).toBe('original on main')
       })

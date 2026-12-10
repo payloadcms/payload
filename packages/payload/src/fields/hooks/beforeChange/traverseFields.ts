@@ -49,6 +49,8 @@ type Args = {
   parentIsLocalized?: boolean
   parentPath: string
   parentSchemaPath: string
+  /** Validate a complete stored locale without preparing data for a write. */
+  readOnly?: boolean
   req: PayloadRequest
   siblingData: JsonObject
   /**
@@ -96,6 +98,7 @@ export const traverseFields = async ({
   parentIsLocalized,
   parentPath,
   parentSchemaPath,
+  readOnly,
   req,
   siblingData,
   siblingDoc,
@@ -133,12 +136,13 @@ export const traverseFields = async ({
         parentIsLocalized: parentIsLocalized!,
         parentPath,
         parentSchemaPath,
+        readOnly,
         req,
         siblingData,
         siblingDoc,
         siblingDocWithLocales,
         siblingFields: fields,
-        skipHooks: skipHooks!,
+        skipHooks: readOnly || skipHooks!,
         skipValidation: skipValidation!,
         submittedTopLevelFieldNames,
       }),

@@ -4,7 +4,7 @@ import type { Payload } from 'payload'
 
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
 import {
@@ -45,7 +45,7 @@ const executeGraphQL = async ({
 }: {
   isAuthenticated?: boolean
   query: string
-  restClient: NextRESTClient
+  restClient: RESTClient
 }): Promise<GraphQLResult> => {
   const response = await restClient.GRAPHQL_POST({
     auth: isAuthenticated,

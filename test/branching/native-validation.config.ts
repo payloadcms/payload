@@ -1,156 +1,22 @@
-import type { Field } from 'payload'
+import { getNativeValidationConfig } from './getNativeValidationConfig.js'
 
-import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
+export {
+  nativeDraftValidationSlug,
+  nativeLifecycleEvents,
+  nativeValidationGlobalSlug,
+  nativeValidationSlug,
+} from './getNativeValidationConfig.js'
 
-export const nativeLifecycleEvents: {
-  locale: unknown
-  operation: string
-  originalTitle: unknown
-  requestOperation: string | undefined
-}[] = []
-
-export const nativeValidationSlug = 'native-validation'
-export const nativeDraftValidationSlug = 'native-draft-validation'
-export const nativeValidationGlobalSlug = 'native-validation-global'
-
-const fields: Field[] = [
-  {
-    name: 'title',
-    type: 'text',
-    required: true,
-    hooks: {
-      afterRead: [
-        ({ req, value }) =>
-          req.context.decorateOriginalTitle && typeof value === 'string' ? `Read: ${value}` : value,
-      ],
+export default getNativeValidationConfig({
+  access: {
+    create: async ({ req }) => {
+      if (req.context.tryAccessWrite) {
+        await req.payload.jobs.queue({ task: 'nativeValidationProbe', input: {}, req })
+      }
+      return req.operation === 'create'
     },
+    update: ({ req }) => req.operation === 'update' && !req.context.denyUpdate,
+    validate: () => false,
   },
-  {
-    name: 'related',
-    type: 'relationship',
-    filterOptions: { title: { equals: 'Eligible target' } },
-    localized: true,
-    relationTo: nativeValidationSlug,
-  },
-  { name: 'uniqueKey', type: 'text', unique: true },
-  {
-    name: 'link',
-    type: 'group',
-    fields: [
-      { name: 'type', type: 'select', options: ['custom', 'internal'], defaultValue: 'custom' },
-      {
-        name: 'url',
-        type: 'text',
-        required: true,
-        admin: { condition: (_, siblingData) => siblingData.type === 'custom' },
-      },
-      {
-        name: 'reference',
-        type: 'relationship',
-        relationTo: [nativeValidationSlug],
-        required: true,
-        admin: { condition: (_, siblingData) => siblingData.type === 'internal' },
-      },
-    ],
-  },
-  {
-    name: 'items',
-    type: 'array',
-    localized: true,
-    required: true,
-    fields: [
-      { name: 'label', type: 'text', required: true },
-      {
-        name: 'related',
-        type: 'relationship',
-        filterOptions: { title: { equals: 'Eligible target' } },
-        relationTo: nativeValidationSlug,
-      },
-    ],
-  },
-  {
-    name: 'layout',
-    type: 'blocks',
-    localized: true,
-    required: true,
-    blocks: [{ slug: 'text', fields: [{ name: 'label', type: 'text', required: true }] }],
-  },
-  {
-    name: 'protectedValue',
-    type: 'text',
-    access: {
-      create: ({ siblingData }) => !siblingData.protectedValue,
-      update: () => false,
-      validate: () => false,
-    },
-  },
-  {
-    name: 'custom',
-    type: 'text',
-    validate: (value, { operation }) =>
-      operation === 'validate' && value === 'invalid' ? 'Rejected by native validator' : true,
-  },
-]
-
-export default buildConfigWithDefaults({
-  config: {
-    branching: true,
-    typescript: { autoGenerate: false },
-    collections: [
-      {
-        slug: nativeValidationSlug,
-        access: {
-          create: async ({ req }) => {
-            if (req.context.tryAccessWrite) {
-              await req.payload.jobs.queue({ task: 'nativeValidationProbe', req })
-            }
-
-            return req.operation === 'create'
-          },
-          update: ({ req }) => req.operation === 'update' && !req.context.denyUpdate,
-          validate: () => false,
-        },
-        hooks: {
-          beforeValidate: [
-            ({ data, operation, req }) => {
-              if (operation === 'validate' && req.context.tryValidationWrite) {
-                return req.payload.create({
-                  collection: nativeValidationSlug,
-                  data: { title: 'Forbidden nested write' },
-                  req,
-                })
-              }
-
-              return data
-            },
-          ],
-          beforeChange: [
-            ({ data, operation, originalDoc, req }) => {
-              if (req.context.recordNativeLifecycle) {
-                nativeLifecycleEvents.push({
-                  operation,
-                  requestOperation: req.operation,
-                  originalTitle: originalDoc?.title,
-                  locale: req.locale,
-                })
-              }
-
-              if (operation === 'validate' && req.context.transformValidationCopy) {
-                data.title = 'Prepared only for validation'
-                req.context.changedByValidation = true
-              }
-
-              return data
-            },
-          ],
-        },
-        fields: [...fields],
-      },
-      { slug: nativeDraftValidationSlug, fields: [...fields], versions: { drafts: true } },
-    ],
-    globals: [{ slug: nativeValidationGlobalSlug, fields: [...fields] }],
-    jobs: { tasks: [{ slug: 'nativeValidationProbe', handler: () => ({ output: {} }) }] },
-    localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
-  },
-  suite: 'branching',
+  jobs: { tasks: [{ slug: 'nativeValidationProbe', handler: () => ({ output: {} }) }] },
 })

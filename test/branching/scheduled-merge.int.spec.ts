@@ -1,39 +1,25 @@
 /* eslint-disable payload/no-relative-monorepo-imports -- Integration tests exercise internal branch helpers. */
-import type { Payload, PayloadRequest } from 'payload'
+import type { Payload, PayloadRequest, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { scheduleMergeHandler } from '../../packages/ui/src/utilities/scheduleMergeHandler.js'
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import { branchChangesSlug, branchesSlug, branchMergesSlug, postsSlug } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite(
   'Branching: scheduled-merge',
   { config: './config.ts', resetBetweenTests: false },
   () => {
-    test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-      payload = createTrustedPayload(payloadInstance)
-      restClient = restClientInstance
-
-      const login = await restClient
-        .POST('/users/login', {
-          body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-        })
-        .then((res) => res.json())
-
-      token = login.token
+    test.beforeAll(async ({ payloadInstance }) => {
+      payload = payloadInstance
+      user = await loginBranchUser({ payload })
     })
 
     /**
@@ -67,7 +53,8 @@ test.suite(
           overrideAccess: true,
         })
 
-      const readBranch = async () => payload.findByID({ id: branchID, collection: branchesSlug })
+      const readBranch = async () =>
+        payload.findByID({ id: branchID, collection: branchesSlug, user })
 
       /**
        * What the merge actually did, as one object.
@@ -80,16 +67,18 @@ test.suite(
        */
       const mergeOutcome = async () => {
         const [branch, changes, jobs] = await Promise.all([
-          payload.findByID({ id: branchID, collection: branchesSlug, disableErrors: true }),
+          payload.findByID({ id: branchID, collection: branchesSlug, disableErrors: true, user }),
           payload.find({
             collection: branchChangesSlug,
             pagination: false,
             where: { branch: { equals: branchName } },
+            overrideAccess: true,
           }),
           payload.find({
             collection: 'payload-jobs',
             pagination: false,
             where: { taskSlug: { equals: 'scheduleMerge' } },
+            overrideAccess: true,
           }),
         ])
 
@@ -107,25 +96,18 @@ test.suite(
         }
       }
 
-      const asDevUser = async () =>
-        (
-          await payload.find({
-            collection: 'users',
-            pagination: false,
-            where: { email: { equals: devUser.email } },
-          })
-        ).docs[0]!
-
       const createLifecycleRestrictedUser = async () =>
         payload.create({
           collection: 'users',
           data: { email: 'lifecycle-reader@example.com', password: 'test' },
+          user,
         })
 
       test.beforeEach(async () => {
         const branchDoc = await payload.create({
           collection: branchesSlug,
           data: { name: 'scheduled' },
+          user,
         })
 
         branchID = branchDoc.id
@@ -134,6 +116,7 @@ test.suite(
         const doc = await payload.create({
           collection: postsSlug,
           data: { title: 'original on main' },
+          user,
         })
 
         mainDocID = doc.id
@@ -143,16 +126,22 @@ test.suite(
           branch: branchName,
           collection: postsSlug,
           data: { title: 'edited on branch' },
+          user,
         })
       })
 
       test.afterEach(async () => {
-        hookSpy.mergeBranchAccess = undefined
+        delete payload.config.branching.access!.mergeBranch
 
-        const rows = await payload.find({ branch: false, collection: postsSlug, pagination: false })
+        const rows = await payload.find({
+          branch: false,
+          collection: postsSlug,
+          pagination: false,
+          user,
+        })
 
         for (const row of rows.docs) {
-          await payload.delete({ id: row.id, branch: false, collection: postsSlug })
+          await payload.delete({ id: row.id, branch: false, collection: postsSlug, user })
         }
 
         for (const collection of [branchChangesSlug, branchMergesSlug]) {
@@ -160,29 +149,35 @@ test.suite(
             collection,
             pagination: false,
             where: { branch: { equals: branchName } },
+            overrideAccess: true,
           })
 
           for (const row of found.docs) {
-            await payload.delete({ id: row.id, collection })
+            await payload.delete({ id: row.id, collection, overrideAccess: true })
           }
         }
 
-        await payload.delete({ id: branchID, collection: branchesSlug })
+        await payload.delete({ id: branchID, collection: branchesSlug, user })
 
-        const jobs = await payload.find({ collection: 'payload-jobs', pagination: false })
+        const jobs = await payload.find({
+          collection: 'payload-jobs',
+          pagination: false,
+          overrideAccess: true,
+        })
 
         for (const job of jobs.docs) {
-          await payload.delete({ id: job.id, collection: 'payload-jobs' })
+          await payload.delete({ id: job.id, collection: 'payload-jobs', overrideAccess: true })
         }
 
         const privateBranches = await payload.find({
           collection: branchesSlug,
           pagination: false,
           where: { name: { equals: 'private-visibility' } },
+          user,
         })
 
         for (const privateBranch of privateBranches.docs) {
-          await payload.delete({ id: privateBranch.id, collection: branchesSlug })
+          await payload.delete({ id: privateBranch.id, collection: branchesSlug, user })
         }
 
         const restrictedUsers = await payload.find({
@@ -191,10 +186,11 @@ test.suite(
           where: {
             email: { in: ['lifecycle-reader@example.com', 'restricted-canceller@example.com'] },
           },
+          user,
         })
 
         for (const restrictedUser of restrictedUsers.docs) {
-          await payload.delete({ id: restrictedUser.id, collection: 'users' })
+          await payload.delete({ id: restrictedUser.id, collection: 'users', user })
         }
       })
 
@@ -206,8 +202,6 @@ test.suite(
         'should complete a scheduled merge while recording progress in MongoDB',
         { db: 'mongo' },
         async () => {
-          const user = await asDevUser()
-
           await runScheduledMerge({ user: { relationTo: 'users', value: user.id } })
 
           expect(await mergeOutcome()).toMatchObject({
@@ -223,7 +217,6 @@ test.suite(
         'should clear scheduled merge progress without replacing the merge error',
         { db: 'mongo' },
         async () => {
-          const user = await asDevUser()
           const expectedError = 'Scheduled merge failed after progress was recorded'
           let didObserveProgressBeforeFailure = false
 
@@ -253,6 +246,7 @@ test.suite(
               const branchDuringMerge = await req.payload.findByID({
                 id: branchID,
                 collection: branchesSlug,
+                req,
               })
 
               expect(branchDuringMerge.mergeProgress).toBe('running')
@@ -266,13 +260,14 @@ test.suite(
 
             const [branch, onMain, pendingChanges, ran] = await Promise.all([
               readBranch(),
-              payload.findByID({ id: mainDocID, collection: postsSlug }),
+              payload.findByID({ id: mainDocID, collection: postsSlug, user }),
               payload.find({
                 collection: branchChangesSlug,
                 pagination: false,
                 where: { branch: { equals: branchName } },
+                overrideAccess: true,
               }),
-              payload.findByID({ id: job.id, collection: 'payload-jobs' }),
+              payload.findByID({ id: job.id, collection: 'payload-jobs', overrideAccess: true }),
             ])
 
             expect(branch.mergeProgress).toBeFalsy()
@@ -289,18 +284,14 @@ test.suite(
       )
 
       test('should apply the branch when the job runs', async () => {
-        const user = await asDevUser()
-
         await runScheduledMerge({ user: { relationTo: 'users', value: user.id } })
 
-        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
         expect(onMain.title).toBe('edited on branch')
       })
 
       test('should close the branch when the schedule asked for it', async () => {
-        const user = await asDevUser()
-
         await runScheduledMerge({
           closeBranch: true,
           user: { relationTo: 'users', value: user.id },
@@ -312,18 +303,18 @@ test.suite(
       })
 
       test('should deny closeBranch when updateBranch access fails', async () => {
-        const user = await createLifecycleRestrictedUser()
+        const restrictedUser = await createLifecycleRestrictedUser()
 
         await expect(
           payload.branches.merge({
             branch: branchName,
             closeBranch: true,
             overrideAccess: false,
-            user: { ...user, collection: 'users' },
+            user: { ...restrictedUser, collection: 'users' },
           }),
         ).rejects.toThrow()
 
-        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
         expect(onMain.title).toBe('original on main')
         expect(await mergeOutcome()).toMatchObject({
@@ -333,10 +324,10 @@ test.suite(
       })
 
       test('should deny scheduling when updateBranch access fails', async () => {
-        const user = await createLifecycleRestrictedUser()
+        const restrictedUser = await createLifecycleRestrictedUser()
         const req = await createPayloadRequest({
           payload,
-          user: { ...user, collection: 'users' },
+          user: { ...restrictedUser, collection: 'users' },
         })
 
         const result = await scheduleMergeHandler({
@@ -348,6 +339,7 @@ test.suite(
           collection: 'payload-jobs',
           pagination: false,
           where: { 'input.branch': { equals: branchName } },
+          overrideAccess: true,
         })
 
         expect(result).toHaveProperty('error')
@@ -355,7 +347,7 @@ test.suite(
       })
 
       test('should deny cancellation when updateBranch access fails', async () => {
-        const user = await createLifecycleRestrictedUser()
+        const restrictedUser = await createLifecycleRestrictedUser()
         const job = await payload.jobs.queue({
           input: { branch: branchName },
           overrideAccess: true,
@@ -364,7 +356,7 @@ test.suite(
         })
         const req = await createPayloadRequest({
           payload,
-          user: { ...user, collection: 'users' },
+          user: { ...restrictedUser, collection: 'users' },
         })
 
         const result = await scheduleMergeHandler({ deleteID: job.id, req })
@@ -372,6 +364,7 @@ test.suite(
           id: job.id,
           collection: 'payload-jobs',
           disableErrors: true,
+          overrideAccess: true,
         })
 
         expect(result).toHaveProperty('error')
@@ -379,10 +372,9 @@ test.suite(
       })
 
       test('should deny scheduling when mergeBranch access fails', async () => {
-        const user = await asDevUser()
         const req = await createPayloadRequest({ payload, user })
 
-        hookSpy.mergeBranchAccess = () => false
+        payload.config.branching.access!.mergeBranch = () => false
 
         const result = await scheduleMergeHandler({
           branchID,
@@ -393,6 +385,7 @@ test.suite(
           collection: 'payload-jobs',
           pagination: false,
           where: { 'input.branch': { equals: branchName } },
+          overrideAccess: true,
         })
 
         expect(result).toHaveProperty('error')
@@ -400,7 +393,6 @@ test.suite(
       })
 
       test('should deny cancellation when mergeBranch access fails', async () => {
-        const user = await asDevUser()
         const job = await payload.jobs.queue({
           input: { branch: branchName },
           overrideAccess: true,
@@ -409,13 +401,14 @@ test.suite(
         })
         const req = await createPayloadRequest({ payload, user })
 
-        hookSpy.mergeBranchAccess = () => false
+        payload.config.branching.access!.mergeBranch = () => false
 
         const result = await scheduleMergeHandler({ deleteID: job.id, req })
         const retainedJob = await payload.findByID({
           id: job.id,
           collection: 'payload-jobs',
           disableErrors: true,
+          overrideAccess: true,
         })
 
         expect(result).toHaveProperty('error')
@@ -423,7 +416,6 @@ test.suite(
       })
 
       test('should recheck mergeBranch access when the scheduled job runs', async () => {
-        const user = await asDevUser()
         const req = await createPayloadRequest({ payload, user })
 
         const result = await scheduleMergeHandler({
@@ -435,16 +427,17 @@ test.suite(
           collection: 'payload-jobs',
           pagination: false,
           where: { 'input.branch': { equals: branchName } },
+          overrideAccess: true,
         })
 
         expect(result).not.toHaveProperty('error')
         expect(jobs.docs).toHaveLength(1)
 
-        hookSpy.mergeBranchAccess = () => false
+        payload.config.branching.access!.mergeBranch = () => false
 
         await payload.jobs.runByID({ id: jobs.docs[0]!.id, overrideAccess: true })
 
-        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
         expect(onMain.title).toBe('original on main')
         expect(await mergeOutcome()).toMatchObject({
@@ -467,13 +460,17 @@ test.suite(
 
         await payload.jobs.runByID({ id: job.id, overrideAccess: true })
 
-        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
         expect(onMain.title).toBe('original on main')
 
         // Asserted explicitly: "nothing was merged" is also what a job that never ran
         // looks like, so without this the test passes whether or not it fired.
-        const ran = await payload.findByID({ id: job.id, collection: 'payload-jobs' })
+        const ran = await payload.findByID({
+          id: job.id,
+          collection: 'payload-jobs',
+          overrideAccess: true,
+        })
 
         expect(ran.hasError).toBe(true)
         expect(ran.totalTried).toBeGreaterThan(0)
@@ -483,10 +480,12 @@ test.suite(
         const privateBranch = await payload.create({
           collection: branchesSlug,
           data: { name: 'private-visibility' },
+          user,
         })
         const restrictedUser = await payload.create({
           collection: 'users',
           data: { email: 'restricted-canceller@example.com', password: 'test' },
+          user,
         })
         const job = await payload.jobs.queue({
           input: {
@@ -508,13 +507,13 @@ test.suite(
           id: job.id,
           collection: 'payload-jobs',
           disableErrors: true,
+          overrideAccess: true,
         })
 
         expect(retainedJob).not.toBeNull()
       })
 
       test('should not cancel a job that is not a scheduled merge', async () => {
-        const user = await asDevUser()
         const unrelatedJob = await payload.db.create({
           collection: 'payload-jobs',
           data: { input: {}, taskSlug: 'inline' },
@@ -527,18 +526,18 @@ test.suite(
           id: unrelatedJob.id,
           collection: 'payload-jobs',
           disableErrors: true,
+          overrideAccess: true,
         })
 
         expect(retainedJob).not.toBeNull()
       })
 
       test('should skip queued changes that no longer exist', async () => {
-        const user = await asDevUser()
-
         const changes = await payload.find({
           collection: branchChangesSlug,
           pagination: false,
           where: { branch: { equals: branchName } },
+          overrideAccess: true,
         })
 
         const realChangeID = String(changes.docs[0]!.id)
@@ -549,14 +548,12 @@ test.suite(
           user: { relationTo: 'users', value: user.id },
         })
 
-        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+        const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
 
         expect(onMain.title).toBe('edited on branch')
       })
 
       test('should clear the branch progress marker when the job finishes', async () => {
-        const user = await asDevUser()
-
         await runScheduledMerge({ user: { relationTo: 'users', value: user.id } })
 
         // A stale "running" outlives the run and reads as a merge still in flight.
