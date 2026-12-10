@@ -2477,19 +2477,32 @@ describe('List View', () => {
     })
 
     test('should use the media icon for upload cards without a thumbnail', async () => {
-      const createUpload = async ({ mimetype, name }: { mimetype: string; name: string }) => {
-        const data = await readFile(path.resolve(dirname, '../uploads', name))
-
-        return payload.create({
+      const createUpload = ({
+        data,
+        mimetype,
+        name,
+      }: {
+        data: Buffer
+        mimetype: string
+        name: string
+      }) =>
+        payload.create({
           collection: uploadTwoCollectionSlug,
           data: {},
           file: { data, mimetype, name, size: data.length },
           overrideAccess: true,
         })
-      }
 
-      const image = await createUpload({ mimetype: 'image/png', name: 'small.png' })
-      const pdf = await createUpload({ mimetype: 'application/pdf', name: 'fake-pdf.pdf' })
+      const image = await createUpload({
+        data: await readFile(path.resolve(dirname, 'placeholder.png')),
+        mimetype: 'image/png',
+        name: 'grid-cover.png',
+      })
+      const textFile = await createUpload({
+        data: Buffer.from('Editorial notes'),
+        mimetype: 'text/plain',
+        name: 'editorial-notes.txt',
+      })
 
       try {
         await page.goto(new AdminUrlUtil(serverURL, uploadTwoCollectionSlug).list)
@@ -2498,19 +2511,19 @@ describe('List View', () => {
         const imageCard = page.locator('.document-card', {
           has: page.getByRole('link', { name: image.filename ?? '', exact: true }),
         })
-        const pdfCard = page.locator('.document-card', {
-          has: page.getByRole('link', { name: pdf.filename ?? '', exact: true }),
+        const textFileCard = page.locator('.document-card', {
+          has: page.getByRole('link', { name: textFile.filename ?? '', exact: true }),
         })
 
         await expect(imageCard.locator('img')).toBeVisible()
         await expect(imageCard.locator('.icon--media')).toHaveCount(0)
-        await expect(pdfCard.locator('.document-card__thumbnail--empty')).toHaveAttribute(
+        await expect(textFileCard.locator('.document-card__thumbnail--empty')).toHaveAttribute(
           'aria-hidden',
           'true',
         )
-        await expect(pdfCard.locator('.icon--media')).toBeVisible()
+        await expect(textFileCard.locator('.icon--media')).toBeVisible()
       } finally {
-        await payload.delete({ collection: uploadTwoCollectionSlug, id: pdf.id })
+        await payload.delete({ collection: uploadTwoCollectionSlug, id: textFile.id })
         await payload.delete({ collection: uploadTwoCollectionSlug, id: image.id })
       }
     })
