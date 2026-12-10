@@ -110,6 +110,8 @@ export type ListViewClientProps = {
    * Resolved full-size icon component for hierarchy collections (used in drawer subheader)
    */
   HierarchyIcon?: React.ReactNode
+  /** Resolved collection icon for hierarchy table cells. */
+  hierarchyTableIcon?: React.ReactNode
   /**
    * @deprecated
    */

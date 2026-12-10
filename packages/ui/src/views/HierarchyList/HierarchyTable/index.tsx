@@ -61,6 +61,7 @@ export type HierarchyTableProps = {
   /** Collections available for creation (for empty state) */
   collections?: CollectionOption[]
   collectionSlug: string
+  gridIcon?: React.ReactNode
   hasCreatePermission?: boolean
   /** Resolved hierarchy icon component */
   HierarchyIcon?: React.ReactNode
@@ -80,6 +81,7 @@ export function HierarchyTable({
   childrenData,
   collections,
   collectionSlug,
+  gridIcon,
   hasCreatePermission,
   HierarchyIcon,
   hierarchyLabel,
@@ -606,7 +608,9 @@ export function HierarchyTable({
                       onSelect={isRowLocked ? undefined : () => group.onCheckboxChange(row)}
                       placeholder={
                         group.isChildren ? (
-                          (row._hierarchyIcon ?? (isFolder ? <FolderIcon /> : <TagIcon />))
+                          (gridIcon ??
+                          row._hierarchyIcon ??
+                          (isFolder ? <FolderIcon /> : <TagIcon />))
                         ) : (
                           <DocumentIcon />
                         )

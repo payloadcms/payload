@@ -15,6 +15,7 @@ export const HierarchyField: React.FC<RelationshipFieldServerProps> = (props) =>
     ? renderCollectionIcon({
         collectionConfig: hierarchyCollectionConfig,
         importMap: payload.importMap,
+        placement: 'hierarchy-field',
       })
     : undefined
 

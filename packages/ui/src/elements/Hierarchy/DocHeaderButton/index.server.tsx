@@ -27,6 +27,7 @@ export const HierarchyButton: React.FC<HierarchyButtonServerProps> = ({
     renderCollectionIcon({
       collectionConfig: hierarchyCollectionConfig,
       importMap: payload.importMap,
+      placement: 'document-header',
     })
   ) : (
     <DiagramIcon size={16} />

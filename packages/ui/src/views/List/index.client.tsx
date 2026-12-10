@@ -66,6 +66,7 @@ export function DefaultListView(props: ListViewClientProps) {
     hasDeletePermission,
     hasTrashPermission,
     hierarchyData,
+    hierarchyTableIcon,
     listMenuItems,
     newDocumentURL,
     NoResults,
@@ -396,6 +397,7 @@ export function DefaultListView(props: ListViewClientProps) {
                   <HierarchyTable
                     childrenData={hierarchyData.childrenData}
                     collectionSlug={collectionSlug}
+                    HierarchyIcon={hierarchyTableIcon}
                     hierarchyLabel={collectionLabel}
                     key={hierarchyData.parentId}
                     parentId={hierarchyData.parentId}

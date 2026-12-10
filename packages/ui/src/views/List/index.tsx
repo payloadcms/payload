@@ -369,8 +369,6 @@ export const renderListView = async (
   }
 
   // Resolve hierarchy data for the hierarchy list view.
-  let HierarchyIcon: React.ReactNode | undefined
-
   if (isHierarchyCollection && isHierarchyView) {
     // Extract typeFilter from searchParams (comma-separated list of collection slugs)
     const typeFilterParam = searchParams?.typeFilter
@@ -392,8 +390,6 @@ export const renderListView = async (
     })
 
     data = hierarchyData.childrenData
-
-    HierarchyIcon = renderCollectionIcon({ collectionConfig, importMap: payload.importMap })
   }
 
   const renderedFilters = renderFilters(collectionConfig.fields, req.payload.importMap)
@@ -413,8 +409,28 @@ export const renderListView = async (
 
   const isInDrawer = Boolean(drawerSlug)
   const collectionIcon =
-    !isInDrawer && !isHierarchyView
-      ? renderCollectionIcon({ collectionConfig, importMap: payload.importMap })
+    !isInDrawer || (isHierarchyCollection && isHierarchyView)
+      ? renderCollectionIcon({
+          collectionConfig,
+          importMap: payload.importMap,
+          placement: 'grid-card',
+        })
+      : undefined
+  const hierarchyTableIcon =
+    isHierarchyCollection && isHierarchyView
+      ? renderCollectionIcon({
+          collectionConfig,
+          importMap: payload.importMap,
+          placement: 'table-cell',
+        })
+      : undefined
+  const HierarchyIcon =
+    isHierarchyCollection && isHierarchyView
+      ? renderCollectionIcon({
+          collectionConfig,
+          importMap: payload.importMap,
+          placement: 'bulk-move-drawer',
+        })
       : undefined
   const documentURLs =
     !isInDrawer && !isHierarchyView && collectionConfig.admin.formatDocURL
@@ -450,6 +466,7 @@ export const renderListView = async (
       groupedData,
       hierarchyData,
       HierarchyIcon,
+      hierarchyTableIcon,
       queryPreset,
       queryPresetPermissions,
       renderedFilters,

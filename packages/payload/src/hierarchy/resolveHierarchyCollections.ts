@@ -1,4 +1,8 @@
-import type { CollectionConfig, SanitizedCollectionConfig } from '../collections/config/types.js'
+import type {
+  CollectionConfig,
+  CollectionIconProps,
+  SanitizedCollectionConfig,
+} from '../collections/config/types.js'
 import type { Config } from '../config/types.js'
 import type {
   JoinField,
@@ -465,7 +469,11 @@ function injectSidebarTab({
         Icon: iconComponent
           ? {
               ...iconComponent,
-              clientProps: { sizeVariant: 'default', ...iconComponent.clientProps },
+              clientProps: {
+                sizeVariant: 'default',
+                ...iconComponent.clientProps,
+                placement: 'sidebar-tab',
+              } satisfies CollectionIconProps,
             }
           : false,
       },

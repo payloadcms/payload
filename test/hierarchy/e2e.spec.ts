@@ -141,6 +141,14 @@ test.describe('Hierarchy Sidebar', () => {
     test('should keep the grid layout across All and By Organization views and navigate from a card link', async () => {
       await page.goto(organizationsURL.hierarchy)
 
+      const acmeRowLink = page
+        .getByRole('table')
+        .getByRole('link', { name: 'Acme Corp', exact: true })
+      await expect(acmeRowLink.locator('.colored-diagram-icon')).toHaveAttribute(
+        'data-placement',
+        'table-cell',
+      )
+
       const gridPreferenceSaved = page.waitForResponse(
         (response) =>
           response.url().includes('/api/payload-preferences/collection-organizations') &&
@@ -178,6 +186,10 @@ test.describe('Hierarchy Sidebar', () => {
         '.document-card__thumbnail--empty .colored-diagram-icon svg',
       )
 
+      await expect(acmeCard.locator('.colored-diagram-icon')).toHaveAttribute(
+        'data-placement',
+        'grid-card',
+      )
       await expect(acmeIcon).toHaveAttribute('width', '24')
       await expect(acmeIcon.locator('path')).toHaveCSS('fill', 'rgb(0, 191, 255)')
       await acmeCard.click()
@@ -364,8 +376,12 @@ test.describe('Hierarchy Sidebar', () => {
       await page.goto(organizationsURL.list)
       await openNav(page)
 
-      // Click on the Organizations tab
-      await page.getByRole('tab', { name: 'Organizations' }).click()
+      const tab = page.getByRole('tab', { name: 'Organizations' })
+      await expect(tab.locator('.colored-diagram-icon')).toHaveAttribute(
+        'data-placement',
+        'sidebar-tab',
+      )
+      await tab.click()
 
       // Should see the tree
       const tree = page.getByRole('tree')
@@ -373,10 +389,12 @@ test.describe('Hierarchy Sidebar', () => {
 
       // Should show Acme Corp from seed data
       await expect(tree.getByText('Acme Corp')).toBeVisible()
-      const icon = tree
+      const treeItemIcon = tree
         .getByRole('treeitem', { name: /Acme Corp/ })
-        .locator('.colored-diagram-icon svg')
+        .locator('.colored-diagram-icon')
         .first()
+      await expect(treeItemIcon).toHaveAttribute('data-placement', 'sidebar-tree')
+      const icon = treeItemIcon.locator('svg')
       await expect(icon).toHaveAttribute('width', '16')
       await expect(icon).toHaveAttribute('aria-hidden', 'true')
       await expect(icon.locator('path')).toHaveCSS('fill', 'rgb(0, 191, 255)')
@@ -1425,6 +1443,10 @@ test.describe('Hierarchy Sidebar', () => {
       // Wait for the button to be visible (it loads async after the document)
       const folderButton = page.getByRole('button', { name: childFolderName })
       await expect(folderButton).toBeVisible()
+      await expect(folderButton.locator('.colored-diagram-icon')).toHaveAttribute(
+        'data-placement',
+        'document-header',
+      )
       await expect(folderButton.locator('.colored-diagram-icon svg')).toHaveAttribute('width', '24')
       await folderButton.focus()
       await folderButton.press('Enter')

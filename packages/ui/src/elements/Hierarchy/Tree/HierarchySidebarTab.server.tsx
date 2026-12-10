@@ -45,7 +45,12 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
       : undefined
 
   const icon = collectionConfig?.hierarchy ? (
-    renderCollectionIcon({ collectionConfig, importMap: payload.importMap, sizeVariant: 'small' })
+    renderCollectionIcon({
+      collectionConfig,
+      importMap: payload.importMap,
+      placement: 'sidebar-tree',
+      sizeVariant: 'small',
+    })
   ) : (
     <DiagramIcon size={16} />
   )

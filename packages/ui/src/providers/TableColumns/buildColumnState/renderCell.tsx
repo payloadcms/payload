@@ -128,6 +128,7 @@ export function renderCell({
         hierarchyIcon = renderCollectionIcon({
           collectionConfig: relatedCollectionConfig,
           importMap: payload.importMap,
+          placement: 'table-cell',
         })
       }
     }
