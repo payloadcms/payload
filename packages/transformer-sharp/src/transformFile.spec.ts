@@ -12,10 +12,17 @@ import { describe, expect, it } from 'vitest'
 import type { SharpCollectionConfig, SharpDependency } from './types.js'
 
 import { createTransformFile } from './transformFile.js'
+import { getDecodedFrameCount } from './getDecodedFrameCount.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
+// 200x200, 44 frames.
+const animatedWebp = readFileSync(path.resolve(dirname, '../../../test/uploads/animated.webp'))
 // Two 100x100 pages: red first, blue second.
 const twoPageTiff = readFileSync(path.resolve(dirname, '../../../test/uploads/two-page.tiff'))
+// Two pages of different sizes: 100x100 first, 1000x1000 second.
+const mixedSizeTwoPageTiff = readFileSync(
+  path.resolve(dirname, '../../../test/uploads/mixed-size-two-page.tiff'),
+)
 
 const makeReq = (): PayloadRequest => ({}) as PayloadRequest
 
@@ -350,6 +357,79 @@ describe('createTransformFile', () => {
       expect(pixel.r).toBe(0)
       expect(pixel.g).toBe(0)
       expect(pixel.b).toBeGreaterThan(200)
+    })
+
+    it('should charge the selected page, not the first page, against the cap', async () => {
+      // The first page is 100x100 (10,000 pixels, under the cap) but the
+      // selected second page is 1000x1000, so a 15,000 cap must refuse it.
+      await expectRefusal(
+        runMain({
+          file: new File([mixedSizeTwoPageTiff], 'photo.tiff', { type: 'image/tiff' }),
+          sharpConfig: {
+            constructorOptions: { page: 1 },
+            maxInputPixels: 15_000,
+            resizeOptions: { height: 10, width: 10 },
+          },
+        }),
+        '(1000000 pixels), which exceeds the maximum input size of 15000 pixels',
+      )
+    })
+
+    it('should charge one frame when constructorOptions set pages to 0', async () => {
+      // A single-frame PNG ignores the page option and decodes in full, so
+      // `pages: 0` must not charge zero pixels and slip past the cap.
+      const buffer = await makeImageBuffer({ height: 200, width: 200 })
+
+      await expectRefusal(
+        runMain({
+          file: new File([buffer], 'photo.png', { type: 'image/png' }),
+          sharpConfig: {
+            constructorOptions: { pages: 0 },
+            maxInputPixels: 15_000,
+            resizeOptions: { height: 10, width: 10 },
+          },
+        }),
+        '(40000 pixels), which exceeds the maximum input size of 15000 pixels',
+      )
+    })
+
+    it('should count the frames from the selected page onward for an animated source', async () => {
+      // 44 frames at 200x200, starting at page 1, is 43 frames Sharp decodes:
+      // 1,720,000 pixels, over a 1,000,000 cap.
+      await expectRefusal(
+        runMain({
+          file: new File([animatedWebp], 'photo.webp', { type: 'image/webp' }),
+          sharpConfig: {
+            constructorOptions: { page: 1 },
+            maxInputPixels: 1_000_000,
+            resizeOptions: { height: 10, width: 10 },
+          },
+        }),
+        'across 43 frames (1720000 pixels)',
+      )
+    })
+
+    describe('getDecodedFrameCount', () => {
+      it.each([
+        { expected: 1, options: { pages: 0 }, totalPages: 1 },
+        { expected: 1, options: { page: 0, pages: 0 }, totalPages: 4 },
+        { expected: 0, options: { page: 5, pages: 0 }, totalPages: 2 },
+        { expected: 0, options: { page: 5, pages: 2 }, totalPages: 2 },
+        { expected: 3, options: { page: 1, pages: -1 }, totalPages: 4 },
+        { expected: 43, options: { animated: true, page: 1 }, totalPages: 44 },
+        { expected: 44, options: { animated: true, page: 0 }, totalPages: 44 },
+        { expected: 1, options: { animated: true, page: 1, pages: 1 }, totalPages: 44 },
+        { expected: 44, options: { animated: true }, totalPages: 44 },
+        { expected: 1, options: { page: 1 }, totalPages: 4 },
+        { expected: 2, options: { page: 1, pages: 2 }, totalPages: 4 },
+        { expected: 4, options: { pages: -1 }, totalPages: 4 },
+        { expected: 1, options: undefined, totalPages: 3 },
+      ])(
+        'should return $expected for $options over $totalPages pages',
+        ({ expected, options, totalPages }) => {
+          expect(getDecodedFrameCount({ options, totalPages })).toBe(expected)
+        },
+      )
     })
 
     it('should process a source within the cap', async () => {

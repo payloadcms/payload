@@ -9,7 +9,7 @@ import { ANIMATED_MIME_TYPES } from './animatedMimeTypes.js'
 import { createSharpFromFile } from './createSharpFromFile.js'
 import { getDecodedFrameCount } from './getDecodedFrameCount.js'
 import { optionallyAppendMetadata } from './optionallyAppendMetadata.js'
-import { probeImageFile } from './probeImage.js'
+import { probeImageFile, selectedPageOptions } from './probeImage.js'
 import { getSavedCrop } from './readSavedTransforms.js'
 import { DEFAULT_MAX_INPUT_PIXELS } from './types.js'
 
@@ -56,7 +56,15 @@ export function createTransformFile({
     if (originalDimensions) {
       // `metadata()` reads the header only, so the pixel count is known before any pixel is
       // decoded. The budget counts the frames Sharp decodes, not every page in the file:
-      // a multi-page TIFF reads one page unless the decode options say otherwise.
+      // a multi-page TIFF reads one page unless the decode options say otherwise. When the
+      // decode selects a page, the count uses that page's size: the first page can be far
+      // smaller than the page Sharp actually decodes. The crop below keeps the first
+      // page's size, which is the size its saved coordinates are cut from.
+      const selection = selectedPageOptions({ options: constructorOptions })
+      const checkDimensions = selection
+        ? ((await probeImageFile({ file, options: selection, sharpDependency })) ??
+          originalDimensions)
+        : originalDimensions
       const frameCount = getDecodedFrameCount({
         options: {
           ...constructorOptions,
@@ -64,7 +72,7 @@ export function createTransformFile({
         },
         totalPages: originalDimensions.pages,
       })
-      const sourcePixels = originalDimensions.width * originalDimensions.height * frameCount
+      const sourcePixels = checkDimensions.width * checkDimensions.height * frameCount
 
       if (sourcePixels > maxInputPixels) {
         const frameDescription = frameCount > 1 ? ` across ${frameCount} frames` : ''
@@ -72,7 +80,7 @@ export function createTransformFile({
         throw new ValidationError({
           errors: [
             {
-              message: `Uploaded image is ${originalDimensions.width}x${originalDimensions.height}${frameDescription} (${sourcePixels} pixels), which exceeds the maximum input size of ${maxInputPixels} pixels.`,
+              message: `Uploaded image is ${checkDimensions.width}x${checkDimensions.height}${frameDescription} (${sourcePixels} pixels), which exceeds the maximum input size of ${maxInputPixels} pixels.`,
               path: 'file',
             },
           ],

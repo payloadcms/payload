@@ -18,7 +18,7 @@ import { createSharpFromSource, probeSource } from './createSharpFromSource.js'
 import { getDecodedFrameCount } from './getDecodedFrameCount.js'
 import { getImageResizeAction } from './getImageResizeAction.js'
 import { optionallyAppendMetadata } from './optionallyAppendMetadata.js'
-import { probeImageFile } from './probeImage.js'
+import { probeImageFile, selectedPageOptions } from './probeImage.js'
 import { getSavedFocalPoint } from './readSavedTransforms.js'
 import { sanitizeResizeConfig } from './sanitizeResizeConfig.js'
 import { DEFAULT_MAX_INPUT_PIXELS } from './types.js'
@@ -79,7 +79,17 @@ export function createTransformVariant({
     // header only, so the pixel count is known before any pixel is decoded. The budget
     // counts the frames Sharp decodes for the size, not every page in the file.
     // Throwing fails the upload; a skip would save the upload with the size as null.
+    // When the decode selects a page, the count uses that page's size; the resize
+    // geometry below keeps the first page's size.
     const maxInputPixels = collectionUpload.maxInputPixels ?? globalMaxInputPixels
+    const selection = selectedPageOptions({ options: collectionUpload.constructorOptions })
+    const checkDimensions = selection
+      ? ((await probeSource({
+          options: selection,
+          sharpDependency,
+          source: originalSource,
+        })) ?? originalDimensions)
+      : originalDimensions
     const frameCount = getDecodedFrameCount({
       options: {
         ...collectionUpload.constructorOptions,
@@ -87,7 +97,7 @@ export function createTransformVariant({
       },
       totalPages: originalDimensions.pages,
     })
-    const sourcePixels = originalDimensions.width * originalDimensions.height * frameCount
+    const sourcePixels = checkDimensions.width * checkDimensions.height * frameCount
 
     if (sourcePixels > maxInputPixels) {
       const frameDescription = frameCount > 1 ? ` across ${frameCount} frames` : ''
@@ -95,7 +105,7 @@ export function createTransformVariant({
       throw new ValidationError({
         errors: [
           {
-            message: `Uploaded image is ${originalDimensions.width}x${originalDimensions.height}${frameDescription} (${sourcePixels} pixels), which exceeds the maximum input size of ${maxInputPixels} pixels.`,
+            message: `Uploaded image is ${checkDimensions.width}x${checkDimensions.height}${frameDescription} (${sourcePixels} pixels), which exceeds the maximum input size of ${maxInputPixels} pixels.`,
             path: 'file',
           },
         ],
@@ -224,9 +234,11 @@ async function resizeFromSource({
     signal.throwIfAborted()
     const { info } = await metadataAppended.toBuffer({ resolveWithObject: true })
 
-    const resizedHeight = originalImageMeta.pages
-      ? info.height / originalImageMeta.pages
-      : info.height
+    // `info.height` spans every decoded frame for an animated source, while the
+    // resize that ran before this call already cut each frame to `pageHeight`.
+    // Dividing by the source's page count instead would use a fraction of one
+    // frame whenever the decode selected fewer pages than the source has.
+    const resizedHeight = info.pageHeight ?? info.height
     const resizedWidth = info.width
 
     const halfResizeX = resizeWidth / 2

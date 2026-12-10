@@ -18,6 +18,14 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 const animatedWebp = readFileSync(path.resolve(dirname, '../../../test/uploads/animated.webp'))
 // Two 100x100 pages: red first, blue second.
 const twoPageTiff = readFileSync(path.resolve(dirname, '../../../test/uploads/two-page.tiff'))
+// Two pages of different sizes: 100x100 first, 1000x1000 second.
+const mixedSizeTwoPageTiff = readFileSync(
+  path.resolve(dirname, '../../../test/uploads/mixed-size-two-page.tiff'),
+)
+// Two 100x200 pages, each split red over blue along y.
+const focalTwoPageTiff = readFileSync(
+  path.resolve(dirname, '../../../test/uploads/focal-two-page.tiff'),
+)
 
 /**
  * A two-colour image split along `splitAxis` (red/blue halves). It shows that the focal-point
@@ -203,6 +211,35 @@ describe('createTransformVariant', () => {
       )
     },
   )
+
+  // `pages: 1` decodes one frame of a two-page source, so the resized height
+  // is the single frame's height, not the frame height divided by the
+  // source's page count. Each page is split red over blue, and a focal point
+  // at y 80% cuts blue only when the full frame height is used.
+  it('should cut the focal-point region from one decoded frame when constructorOptions set pages to 1', async () => {
+    const result = await makeVariant({
+      doc: { _transforms: { focalPoint: { x: 50, y: 80 } } },
+      image: focalTwoPageTiff,
+      mimeType: 'image/tiff',
+      sharpConfig: {
+        constructorOptions: { pages: 1 },
+        variants: [{ name: 'thumb', height: 50, width: 50 }],
+      },
+    })
+
+    const { data, info } = await readRaw({ result })
+    expect(info).toMatchObject({ height: 50, width: 50 })
+    for (const sample of [
+      { x: 25, y: 10 },
+      { x: 25, y: 40 },
+    ]) {
+      // Blue, allowing a point of decode/resize rounding: red would be r 255.
+      const pixel = sampleRawPixel({ data, info, ...sample })
+      expect(pixel.r).toBe(0)
+      expect(pixel.g).toBe(0)
+      expect(pixel.b).toBeGreaterThan(200)
+    }
+  })
 
   // With `force: false`, Sharp keeps the PNG as a PNG. Sharp writes AVIF with its HEIF encoder, so
   // it reports the format as `heif`.
@@ -412,6 +449,40 @@ describe('createTransformVariant', () => {
       })
 
       expect(result.status).toBe('complete')
+    })
+
+    it('should charge the selected page, not the first page, against the cap', async () => {
+      // The first page is 100x100 (10,000 pixels, under the cap) but the
+      // selected second page is 1000x1000, so a 15,000 cap must refuse it.
+      await expectRefusal(
+        makeVariant({
+          image: mixedSizeTwoPageTiff,
+          mimeType: 'image/tiff',
+          sharpConfig: {
+            constructorOptions: { page: 1 },
+            maxInputPixels: 15_000,
+            variants: [{ name: 'thumb', height: 50, width: 50 }],
+          },
+        }),
+        '(1000000 pixels), which exceeds the maximum input size of 15000 pixels',
+      )
+    })
+
+    it('should count the frames from the selected page onward for an animated source', async () => {
+      // 44 frames at 200x200, starting at page 1, is 43 frames Sharp decodes:
+      // 1,720,000 pixels, over a 1,000,000 cap.
+      await expectRefusal(
+        makeVariant({
+          image: animatedWebp,
+          mimeType: 'image/webp',
+          sharpConfig: {
+            constructorOptions: { page: 1 },
+            maxInputPixels: 1_000_000,
+            variants: [{ name: 'thumb', height: 50, width: 50 }],
+          },
+        }),
+        'across 43 frames (1720000 pixels)',
+      )
     })
 
     it('should make a variant within the cap', async () => {

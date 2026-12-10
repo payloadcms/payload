@@ -46,33 +46,44 @@ export async function createSharpFromSource({
  * `metadata()`, and omitting the option only leaves Sharp's own 268M default in force, so a
  * capped probe could not read the dimensions an over-cap source is refused for. `metadata()`
  * only reads the header, so the uncapped probe is cheap; the caller refuses from the
- * dimensions it returns, and every decode constructor still carries the cap.
+ * dimensions it returns, and every decode constructor still carries the cap. When `options`
+ * selects a page, the probe is not shared: the returned size is that page's, and the shared
+ * probe stays the first page's size the resize geometry is cut from.
  */
 export function probeSource({
+  options,
   sharpDependency,
   source,
 }: {
+  options?: Pick<SharpOptions, 'page' | 'pages'>
   sharpDependency: SharpDependency
   source: FileSource
 }): Promise<ProbedSourceDimensions | undefined> {
+  const runProbe = () =>
+    createSharpFromSource({
+      options: { ...options, limitInputPixels: false },
+      sharpDependency,
+      source,
+    })
+      .then((sharpFile) => sharpFile.metadata())
+      .then((metadata) =>
+        metadata.height && metadata.width
+          ? { height: metadata.height, pages: metadata.pages ?? 1, width: metadata.width }
+          : undefined,
+      )
+      .catch(() => undefined)
+
+  if (options) {
+    return runProbe()
+  }
+
   const cachedProbe = sourceProbes.get(source)
 
   if (cachedProbe) {
     return cachedProbe
   }
 
-  const probe = createSharpFromSource({
-    options: { limitInputPixels: false },
-    sharpDependency,
-    source,
-  })
-    .then((sharpFile) => sharpFile.metadata())
-    .then((metadata) =>
-      metadata.height && metadata.width
-        ? { height: metadata.height, pages: metadata.pages ?? 1, width: metadata.width }
-        : undefined,
-    )
-    .catch(() => undefined)
+  const probe = runProbe()
   sourceProbes.set(source, probe)
 
   return probe
