@@ -11,6 +11,9 @@ import type {
   UploadCollectionSlug,
   UploadInstructionsAccess,
   UploadInstructionsCapability,
+  StoredObjectHead,
+  StoredObjectRange,
+  StoredObjectRead,
 } from 'payload'
 
 export type { FileHandlerOperation } from 'payload'
@@ -91,6 +94,24 @@ export type FileOperationArgs = {
 export type CopyFile = (args: FileOperationArgs) => Promise<void>
 export type MoveFile = (args: FileOperationArgs) => Promise<void>
 
+/** Reads the size, version and MIME type of a stored object without reading its bytes. */
+export type HeadObject = (args: {
+  collection: CollectionConfig
+  req: PayloadRequest
+  /** Complete storage path, with prefixes and `_objectKey` already resolved. */
+  storageFilePath: string
+}) => Promise<null | StoredObjectHead>
+
+/** Reads one exact byte range of a stored object. */
+export type GetObject = (args: {
+  collection: CollectionConfig
+  objectVersion?: string
+  range: StoredObjectRange
+  req: PayloadRequest
+  signal?: AbortSignal
+  storageFilePath: string
+}) => Promise<StoredObjectRead>
+
 export type GenerateURL = (args: {
   collection: CollectionConfig
   data: any
@@ -127,8 +148,16 @@ export interface GeneratedAdapter {
    * Generates the public URL for a file
    */
   generateURL?: GenerateURL
+  /**
+   * Reads one exact byte range of a stored object, so Payload can read part of a file without
+   * the file handler. Set together with `headObject`. With `objectVersion`, fail when the object
+   * no longer has that version, where the provider supports a conditional read.
+   */
+  getObject?: GetObject
   handleDelete: HandleDelete
   handleUpload: HandleUpload
+  /** The size, version and MIME type of a stored object, or `null` when it does not exist. */
+  headObject?: HeadObject
   moveFile?: MoveFile
   name: string
   onInit?: () => Promise<void> | void
