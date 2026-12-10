@@ -43,3 +43,25 @@ describe('static handler document locations', () => {
     expect(find).not.toHaveBeenCalled()
   })
 })
+
+describe('static handler invalid filenames', () => {
+  it('should rethrow the 400 APIError instead of returning a 500', async () => {
+    const adapter = createGcsAdapter({
+      bucket: 'bucket',
+      getStorageClient: () => ({ bucket: () => ({ file: vi.fn() }) }) as never,
+    })
+    const generatedAdapter = adapter({
+      collection: { fields: [], slug: 'media', upload: {} },
+      prefix: 'media',
+    })
+    const error = vi.fn()
+
+    await expect(
+      generatedAdapter.staticHandler(
+        { headers: new Headers(), payload: { find: vi.fn(), logger: { error } } } as never,
+        { params: { collection: 'media', filename: 'og-site.jpg\\' } },
+      ),
+    ).rejects.toMatchObject({ message: 'Invalid filename', status: 400 })
+    expect(error).not.toHaveBeenCalled()
+  })
+})
