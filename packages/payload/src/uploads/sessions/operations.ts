@@ -67,6 +67,17 @@ const SWEEP_BATCH_SIZE = 10
 
 const slug = uploadSessionsCollectionSlug as CollectionSlug
 
+export const usesUploadVersionLock = ({
+  collection,
+}: {
+  collection: SanitizedCollectionConfig
+}): boolean =>
+  Boolean(
+    collection.upload?.localized &&
+    collection.upload.uploadInstructions?.segmented &&
+    hasDraftsEnabled(collection),
+  )
+
 /** Hold a database transaction on the parent until the restore writes or the new session is visible. */
 export async function withUploadVersionLock<T>({
   id,
@@ -81,12 +92,7 @@ export async function withUploadVersionLock<T>({
   requireLock?: boolean
   write: (req: PayloadRequest) => Promise<T>
 }): Promise<T> {
-  if (
-    id === undefined ||
-    !collection.upload?.localized ||
-    !collection.upload.uploadInstructions?.segmented ||
-    !hasDraftsEnabled(collection)
-  ) {
+  if (id === undefined || !usesUploadVersionLock({ collection })) {
     return write(req)
   }
   const callerHasTransaction = await hasActiveTransaction({ req })

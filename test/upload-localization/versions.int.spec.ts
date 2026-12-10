@@ -243,6 +243,36 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     expect(bytes).toEqual(file.data)
   })
 
+  test('restores a draft file without segmented uploads on adapters without a parent lock', async ({
+    payload,
+  }) => {
+    const collection = 'localized-drafts'
+    const original = await imageFile({ name: 'draft-source', red: 18 })
+    const doc = await payload.create({
+      collection,
+      data: { _status: 'published' },
+      file: original,
+      locale: 'en',
+    })
+    const {
+      docs: [source],
+    } = await payload.findVersions({ collection, where: { parent: { equals: doc.id } } })
+    await payload.update({
+      id: doc.id,
+      collection,
+      data: {},
+      draft: true,
+      file: await imageFile({ name: 'draft-replacement', red: 19 }),
+      locale: 'en',
+    })
+    const restored = await payload.restoreFileVersion({ collection, id: source!.id, locale: 'en' })
+    expect(restored._status).toBe('draft')
+    const bytes = await readFile(
+      path.join(payload.collections[collection].config.upload.staticDir!, restored.filename!),
+    )
+    expect(bytes).toEqual(original.data)
+  })
+
   test('renames only the requested locale through the SDK', async ({ payload, sdk }) => {
     const collection = 'localized-unversioned'
     const english = await payload.create({

@@ -2,8 +2,11 @@ import type { SanitizedCollectionConfig } from '../../collections/config/types.j
 import type { PayloadRequest } from '../../types/index.js'
 
 import { APIError } from '../../errors/index.js'
-import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
-import { assertNoCompetingUploadSession, withUploadVersionLock } from './operations.js'
+import {
+  assertNoCompetingUploadSession,
+  usesUploadVersionLock,
+  withUploadVersionLock,
+} from './operations.js'
 
 /** Compare the authorized revision while holding the same transaction lock as a session save. */
 export async function withRestoreVersionWrite<T>({
@@ -19,11 +22,7 @@ export async function withRestoreVersionWrite<T>({
   req: PayloadRequest
   write: (req: PayloadRequest) => Promise<T>
 }): Promise<T> {
-  if (
-    !collection.upload?.localized ||
-    !collection.upload.uploadInstructions?.segmented ||
-    !hasDraftsEnabled(collection)
-  ) {
+  if (!usesUploadVersionLock({ collection })) {
     return write(req)
   }
   const { db } = req.payload
