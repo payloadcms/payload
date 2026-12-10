@@ -590,7 +590,7 @@ export const ShowFilename: React.FC = () => {
 }
 ```
 
-To match the built-in actions, use an icon button with `buttonStyle="ghost"`, and give it an `aria-label` and a `tooltip`, so that screen readers can name it.
+To match the built-in actions, use an icon button with `buttonStyle="ghost"`, `margin={false}` and `round={false}`, as in the example. Give it an `aria-label` so screen readers can name it, and a `tooltip` for mouse users. When an action does not apply to a file, return `null`. If no action renders anything, the separator before them does not show.
 
 The toolbar, and so your actions, do not show:
 
@@ -598,7 +598,7 @@ The toolbar, and so your actions, do not show:
 - In bulk upload.
 - When `admin.components.edit.Upload` replaces the upload panel.
 
-Server components receive `UploadToolbarActionsServerProps`. They render once when the document loads, so use a client component for anything that must change after a save.
+Server components receive `UploadToolbarActionsServerProps`, which include the document `id`, `payload`, `user`, `i18n` and `locale`, but not the document data. They render once when the document loads, so use a client component for anything that must change after a save.
 
 ## Upload Progress
 
