@@ -373,6 +373,11 @@ const SECTION_END_PATTERN = /^(?:#{1,2}\s|-{3,}\s*$)/
 const CODE_FENCE_PATTERN = /^\s*(?:```|~~~)/
 /** changelogen runs `git log --name-status`, which appends `M\tpath` lines to each body */
 const NAME_STATUS_PATTERN = /^[ACDMRTUXB]\d*\t/
+/** Match whole attribution lines so migration instructions with a similar opening stay. */
+const AI_ATTRIBUTION_PATTERN =
+  /^(?:drafted|generated|redacted|written)\s+(?:by|with)\s+(?:AI(?:\s+\((?:Claude Code|Codex)\))?(?:\. The measurements were also run by AI)?|Claude(?: Code)?|\[Claude Code\]\(https?:\/\/[^\s)]+\))[.!]?$/iu
+/** Claude Code on the web appends its session link after the attribution line */
+const CLAUDE_SESSION_LINK_PATTERN = /^https:\/\/claude\.ai\/code\/session_\w+$/
 
 /**
  * Returns the text under the body's `## Breaking Changes` heading, up to the next
@@ -387,7 +392,7 @@ function getBreakingChangeNotes(commit: GitCommit): string {
     console.log(
       `WARNING: Breaking commit ${commit.shortHash} has no '## Breaking Changes' section, using first paragraph`,
     )
-    const firstParagraph = commit.body.split('\n\n')[0]?.trim() ?? ''
+    const firstParagraph = dropTrailingAiAttribution(commit.body.split('\n\n')[0] ?? '')
     // Remove random trailing quotes that sometimes appear
     return firstParagraph.endsWith('"') ? firstParagraph.slice(0, -1) : firstParagraph
   }
@@ -407,7 +412,23 @@ function getBreakingChangeNotes(commit: GitCommit): string {
     sectionLines.push(line)
   }
 
-  return sectionLines.join('\n').trim()
+  return dropTrailingAiAttribution(sectionLines.join('\n'))
+}
+
+/** Trims the text and removes AI attribution lines at its end */
+function dropTrailingAiAttribution(text: string): string {
+  const lines = text.split('\n')
+  let end = lines.length
+  while (end > 0 && isBlankOrAiAttribution(lines[end - 1] ?? '')) {
+    end--
+  }
+  return lines.slice(0, end).join('\n').trim()
+}
+
+function isBlankOrAiAttribution(line: string): boolean {
+  const trimmed = line.trim()
+  const text = trimmed.replace(/^[\s>*_]*(?:🤖\s*)?/u, '').replace(/[\s*_]+$/u, '')
+  return !trimmed || AI_ATTRIBUTION_PATTERN.test(text) || CLAUDE_SESSION_LINK_PATTERN.test(trimmed)
 }
 
 // module import workaround for ejs

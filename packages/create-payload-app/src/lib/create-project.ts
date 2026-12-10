@@ -286,6 +286,21 @@ export async function updatePackageJSON(args: {
   }
 }
 
+// R2 bucket names are 3 to 63 characters long. The templates' staging bucket adds `-staging`.
+const R2_BUCKET_NAME_MIN_LENGTH = 3
+const R2_BUCKET_NAME_MAX_LENGTH = 63 - '-staging'.length
+
+/**
+ * Returns a valid R2 bucket name for a project slug. The slug already has only lowercase letters,
+ * digits and single hyphens, and starts and ends with a letter or digit, so only its length can
+ * break R2's rules.
+ */
+function getR2BucketName({ name }: { name: string }): string {
+  const bucketName = name.length < R2_BUCKET_NAME_MIN_LENGTH ? `${name}-media` : name
+
+  return bucketName.slice(0, R2_BUCKET_NAME_MAX_LENGTH).replace(/-+$/, '')
+}
+
 /**
  * Names the Worker, D1 database and R2 bucket in a Cloudflare template's `wrangler.jsonc`, and the
  * README commands that create them, after the project, so apps created from the same template
@@ -298,12 +313,19 @@ async function updateWranglerConfig({ projectDir }: { projectDir: string }): Pro
     return
   }
 
+  const bucketName = getR2BucketName({ name })
+
   for (const fileName of ['wrangler.jsonc', 'README.md']) {
     const filePath = path.resolve(projectDir, fileName)
 
     if (await fse.pathExists(filePath)) {
       const content = await fse.readFile(filePath, 'utf-8')
-      await fse.writeFile(filePath, content.replaceAll(/\bmy-app\b/g, name))
+      await fse.writeFile(
+        filePath,
+        content
+          .replaceAll(/("bucket_name":\s*"|r2 bucket create\s+)my-app\b/g, `$1${bucketName}`)
+          .replaceAll(/\bmy-app\b/g, name),
+      )
     }
   }
 }

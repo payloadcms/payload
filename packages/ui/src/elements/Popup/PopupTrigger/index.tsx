@@ -68,7 +68,8 @@ export const PopupTrigger: React.FC<PopupTriggerProps> = (props) => {
       event.preventDefault()
       return
     }
-    setActive(!active, false)
+    // Assistive technology can activate a button with a click and no keyboard event.
+    setActive(!active, event.detail === 0)
   }
 
   const handleKeyDown: React.KeyboardEventHandler = (e) => {
@@ -116,6 +117,7 @@ export const PopupTrigger: React.FC<PopupTriggerProps> = (props) => {
         'aria-haspopup'?: AriaAttributes['aria-haspopup']
         'aria-label'?: string
         className?: string
+        disabled?: boolean
         onClick?: React.MouseEventHandler
         onKeyDown?: React.KeyboardEventHandler
         role?: React.AriaRole
@@ -133,6 +135,7 @@ export const PopupTrigger: React.FC<PopupTriggerProps> = (props) => {
         'aria-haspopup': popupType,
         'aria-label': buttonAriaLabel ?? button.props['aria-label'],
         className: [classes, button.props.className].filter(Boolean).join(' '),
+        disabled: disabled || button.props.disabled,
         onClick: (event) => {
           originalOnClick?.(event)
           handleClick(event)

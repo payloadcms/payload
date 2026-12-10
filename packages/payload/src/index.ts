@@ -1582,6 +1582,7 @@ export type {
   CollectionAccess,
   CollectionAdminOptions,
   CollectionConfig,
+  CollectionIconProps,
   DataFromCollectionSlug,
   HookOperationType,
   IDTypeForCollectionSlug,
