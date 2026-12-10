@@ -24,8 +24,12 @@ const transformWhereToNaturalLanguage = (where: Where): string => {
 
     if (typeof value === 'string') {
       return `${toWords(key)} ${operator} ${toWords(value)}`
+    } else if (typeof value === 'number' || typeof value === 'boolean') {
+      return `${toWords(key)} ${operator} ${toWords(String(value))}`
     } else if (Array.isArray(value)) {
-      return `${toWords(key)} ${operator} ${value.map((val) => toWords(val)).join(' or ')}`
+      return `${toWords(key)} ${operator} ${value
+        .map((val) => toWords(typeof val === 'string' ? val : String(val ?? '')))
+        .join(' or ')}`
     }
   }
 
