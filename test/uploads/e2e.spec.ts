@@ -1971,6 +1971,57 @@ describe('Uploads', () => {
       }
     })
 
+    test('should keep a bulk upload file locked while Enter in its filename field saves it', async () => {
+      // This collection has no fields of its own, so the filename is the form's only text input
+      // and Enter in it saves that one file outside of a batch.
+      await page.goto(new AdminUrlUtil(serverURL, 'no-image-sizes').list)
+
+      const bulkUploadButton = page.locator('.list-header__title-actions button', {
+        hasText: 'Bulk Upload',
+      })
+      const dropzoneInput = page.locator('.dropzone input[type="file"]')
+      await expect(async () => {
+        await bulkUploadButton.click()
+        await expect(dropzoneInput).toBeAttached({ timeout: 1500 })
+      }).toPass({ intervals: [500], timeout: 5000 })
+
+      await dropzoneInput.setInputFiles(path.resolve(dirname, './image.png'))
+
+      const dialog = page.locator('.bulk-upload--file-manager')
+      const filename = dialog.locator('#field-filemanager-filename')
+      await expect(filename).toBeEditable()
+      await closeAllToasts(page)
+
+      // About 6 seconds for the 88 KB image, so the save is still running when checked.
+      const stopThrottling = await throttleUploads({ bytesPerSecond: 15 * 1024, page })
+      const isSaveRequest = (request: { method: () => string; url: () => string }) =>
+        request.method() === 'POST' && request.url().includes('/api/no-image-sizes')
+
+      const saveResponse = page.waitForResponse((response) => isSaveRequest(response.request()), {
+        timeout: 60000,
+      })
+
+      try {
+        const saveRequest = page.waitForRequest(isSaveRequest)
+
+        await filename.press('Enter')
+        await saveRequest
+        // Let the bulk upload's effects run after the form starts processing.
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        )
+
+        // The save locks the file, and the bulk upload must not release that lock without a batch.
+        await expect(filename).not.toBeEditable()
+        await expect(dialog.locator('.file-manager__remove')).toBeDisabled()
+      } finally {
+        await stopThrottling()
+      }
+
+      await saveResponse
+    })
+
     test('should bulk upload multiple files', async () => {
       // Navigate to the upload creation page
       await gotoAndWaitForForm(page, uploadsOne.create)

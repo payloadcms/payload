@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import type { EditFormProps } from './types.js'
 
@@ -121,16 +121,34 @@ export function EditForm({
  * A form that mounts during the batch resets its processing state once it initializes, after
  * this component's effects, so the lock is applied once initialization ends and again whenever
  * the form drops it while the batch still runs.
+ *
+ * Only the lock this component set is released when the batch ends. A save of this one form,
+ * e.g. from Enter in its filename field, sets processing on its own and keeps it until it ends.
  */
 function LockWhileBatchSaves() {
   const { isUploading } = useFormsManager()
   const { setProcessing } = useForm()
   const isInitializing = useFormInitializing()
   const isProcessing = useFormProcessing()
+  const isLockedByBatchRef = useRef(false)
 
   useEffect(() => {
-    if (!isInitializing && isProcessing !== isUploading) {
-      setProcessing(isUploading)
+    if (isInitializing) {
+      return
+    }
+
+    if (isUploading) {
+      isLockedByBatchRef.current = true
+
+      if (!isProcessing) {
+        setProcessing(true)
+      }
+    } else if (isLockedByBatchRef.current) {
+      isLockedByBatchRef.current = false
+
+      if (isProcessing) {
+        setProcessing(false)
+      }
     }
   }, [isInitializing, isProcessing, isUploading, setProcessing])
 
