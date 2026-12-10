@@ -597,6 +597,7 @@ export const esTranslations: DefaultTranslationsObject = {
     invalidParent: 'Elija otro documento principal. Esta selección crearía un ciclo.',
     itemsMovedTo: '{{title}} se trasladó a {{destination}}',
     itemsMovedToRoot: '{{title}} se movió a la raíz',
+    moreDocumentsNotShown: 'Se muestran {{count}} documentos. Puede haber más afectados.',
     moveTo: 'Mover a...',
     moveToRoot: 'Mover a Raíz',
     noParent: 'Sin Padre',
@@ -604,6 +605,8 @@ export const esTranslations: DefaultTranslationsObject = {
     removeFrom: 'Eliminar de {{label}}',
     searchLabel: 'Buscar {{label}}',
     searchResults: 'Se encontraron {{count}}',
+    untrashableDocuments:
+      'Los documentos de las colecciones que no admiten la papelera se eliminan permanentemente.',
   },
   llmInstructions: {
     additionalInstructions: 'Instrucciones adicionales',

@@ -85,13 +85,14 @@ function DeleteSelectedDocuments({
       modalPrefix="hierarchy-list"
       renderConfirmationContent={
         includesHierarchyCollection
-          ? ({ deletePermanently, isOpen, onReadyChange }) => (
+          ? ({ deletePermanently, isOpen, modalSlug, onReadyChange }) => (
               <HierarchyDeletionWarning
                 bulk
                 collections={selectedCollections}
                 hasDeletePermission={canDelete}
                 hasTrashPermission={canDelete}
                 isOpen={isOpen}
+                modalSlug={modalSlug}
                 onReadyChange={onReadyChange}
                 permanentlyDelete={deletePermanently}
                 selections={selections}

@@ -16,6 +16,132 @@ import {
 } from './shared.js'
 
 test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () => {
+  test('limits each preview branch and marks folders with more affected documents', async ({
+    payload,
+  }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Projects' } })
+
+    for (let index = 0; index < 26; index++) {
+      await payload.create({
+        collection: foldersSlug,
+        data: { [folderFieldName]: folder.id, title: `Folder ${index}` },
+      })
+    }
+
+    const selection = { [foldersSlug]: { ids: [folder.id] } }
+    const find = vi.spyOn(payload, 'find')
+    const previews = await getHierarchyDeletionPreviews({
+      req,
+      requestsByMode: {
+        trash: { permanentlyDelete: false, selections: selection },
+        permanent: { permanentlyDelete: true, selections: selection },
+      },
+    })
+
+    for (const mode of [previews.trash, previews.permanent]) {
+      expect(mode.status).toBe('ready')
+      expect(mode.items[0]?.children).toHaveLength(25)
+      expect(mode.items[0]?.hasMoreChildren).toBe(true)
+    }
+    const childQueries = find.mock.calls
+      .map(([args]) => args)
+      .filter(
+        (args) =>
+          args.collection === foldersSlug && Boolean(args.where && folderFieldName in args.where),
+      )
+    expect(childQueries.length).toBeGreaterThan(0)
+    expect(childQueries.every(({ limit }) => limit === 26)).toBe(true)
+    find.mockRestore()
+  })
+
+  test('limits the total preview size for deeply nested folders', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const root = await payload.create({ collection: foldersSlug, data: { title: 'Root' } })
+    let parentID = root.id
+
+    for (let index = 0; index < 100; index++) {
+      const child = await payload.create({
+        collection: foldersSlug,
+        data: { [folderFieldName]: parentID, title: `Level ${index}` },
+      })
+      parentID = child.id
+    }
+    await payload.create({
+      collection: foldersSlug,
+      data: { [folderFieldName]: root.id, title: 'Sibling' },
+    })
+
+    const previews = await getHierarchyDeletionPreviews({
+      req,
+      requestsByMode: {
+        trash: { permanentlyDelete: false, selections: { [foldersSlug]: { ids: [root.id] } } },
+        permanent: { permanentlyDelete: true, selections: { [foldersSlug]: { ids: [root.id] } } },
+      },
+    })
+
+    let item = previews.trash.items[0]
+    let lastVisibleItem = item
+    let visibleCount = 0
+    while (item) {
+      visibleCount++
+      lastVisibleItem = item
+      item = item.children[0]
+    }
+    expect(visibleCount).toBe(100)
+    expect(lastVisibleItem?.hasMoreChildren).toBe(false)
+    expect(previews.trash.items[0]?.hasMoreChildren).toBe(false)
+    expect(previews.trash.hitTotalLimit).toBe(true)
+  })
+
+  test('limits assigned documents in the database query', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Projects' } })
+
+    for (let index = 0; index < 26; index++) {
+      await payload.create({
+        collection: contentSlug,
+        data: { [folderFieldName]: folder.id, title: `Document ${index}` },
+      })
+    }
+
+    const find = vi.spyOn(payload.db, 'find')
+    const previews = await getHierarchyDeletionPreviews({
+      req,
+      requestsByMode: {
+        trash: { permanentlyDelete: false, selections: { [foldersSlug]: { ids: [folder.id] } } },
+        permanent: { permanentlyDelete: true, selections: { [foldersSlug]: { ids: [folder.id] } } },
+      },
+    })
+
+    expect(previews.trash.items[0]?.children).toHaveLength(25)
+    expect(previews.trash.items[0]?.hasMoreChildren).toBe(true)
+    const assignedQueries = find.mock.calls
+      .map(([args]) => args)
+      .filter(
+        (args) =>
+          args.collection === contentSlug && Boolean(args.where && folderFieldName in args.where),
+      )
+    expect(assignedQueries.length).toBeGreaterThan(0)
+    expect(assignedQueries.every(({ limit }) => limit === 26)).toBe(true)
+    find.mockRestore()
+  })
+
   test('shares document reads across the trash and permanent previews', async ({ payload }) => {
     const user = await payload.create({
       collection: usersSlug,

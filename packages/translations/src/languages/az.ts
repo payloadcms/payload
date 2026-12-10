@@ -594,6 +594,7 @@ export const azTranslations: DefaultTranslationsObject = {
     invalidParent: 'Başqa üst sənəd seçin. Bu seçim dövrə yaradacaq.',
     itemsMovedTo: '{{title}} {{destination}}-ə köçürüldü',
     itemsMovedToRoot: '{{title}} kökə köçürüldü',
+    moreDocumentsNotShown: '{{count}} sənəd göstərilir. Daha çox sənəd təsirlənə bilər.',
     moveTo: 'Köçür...',
     moveToRoot: 'Kökə köçün',
     noParent: 'Heç bir Valideyn',
@@ -601,6 +602,8 @@ export const azTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}}-dan silin',
     searchLabel: 'Axtar {{label}}',
     searchResults: '{{count}} tapıldı',
+    untrashableDocuments:
+      'Zibil qutusunu dəstəkləməyən kolleksiyalardakı sənədlər həmişəlik silinir.',
   },
   llmInstructions: {
     additionalInstructions: 'Əlavə təlimatlar',

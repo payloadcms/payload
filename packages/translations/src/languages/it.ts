@@ -596,6 +596,8 @@ export const itTranslations: DefaultTranslationsObject = {
     invalidParent: 'Scegli un altro documento padre. Questa selezione creerebbe un ciclo.',
     itemsMovedTo: '{{title}} è stato spostato a {{destination}}',
     itemsMovedToRoot: '{{title}} spostato alla radice',
+    moreDocumentsNotShown:
+      'Sono mostrati {{count}} documenti. Altri potrebbero essere interessati.',
     moveTo: 'Sposta in...',
     moveToRoot: 'Sposta alla Root',
     noParent: 'Nessun Genitore',
@@ -603,6 +605,8 @@ export const itTranslations: DefaultTranslationsObject = {
     removeFrom: 'Rimuovi da {{label}}',
     searchLabel: 'Cerca {{label}}',
     searchResults: 'Trovati: {{count}}',
+    untrashableDocuments:
+      'I documenti delle raccolte che non supportano il cestino vengono eliminati definitivamente.',
   },
   llmInstructions: {
     additionalInstructions: 'Istruzioni aggiuntive',

@@ -589,6 +589,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     invalidParent: 'Изберете друг родителски документ. Този избор би създал цикъл.',
     itemsMovedTo: '{{title}} беше преместен в {{destination}}',
     itemsMovedToRoot: '{{title}} преместен към корена',
+    moreDocumentsNotShown: 'Показани са {{count}} документа. Възможно е да бъдат засегнати още.',
     moveTo: 'Преместване към...',
     moveToRoot: 'Преместване към Корена',
     noParent: 'Без родител',
@@ -596,6 +597,8 @@ export const bgTranslations: DefaultTranslationsObject = {
     removeFrom: 'Премахване от {{label}}',
     searchLabel: 'Търсене {{label}}',
     searchResults: 'Намерени: {{count}}',
+    untrashableDocuments:
+      'Документите в колекции, които не поддържат кошчето, се изтриват окончателно.',
   },
   llmInstructions: {
     additionalInstructions: 'Допълнителни инструкции',

@@ -185,6 +185,7 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
                 hasTrashPermission
                 id={warningID}
                 isOpen={isModalOpen(modalSlug)}
+                modalSlug={modalSlug}
                 onReadyChange={setPreviewReady}
                 permanentlyDelete
                 selections={{ [collectionSlug]: { ids: [id] } }}

@@ -587,6 +587,8 @@ export const rsTranslations: DefaultTranslationsObject = {
     invalidParent: 'Изаберите други надређени документ. Овај избор би створио петљу.',
     itemsMovedTo: '{{title}} je premešten u {{destination}}',
     itemsMovedToRoot: '{{title}} premestio se u koren',
+    moreDocumentsNotShown:
+      'Приказано је {{count}} докумената. Још докумената може бити обухваћено.',
     moveTo: 'Premestiti u...',
     moveToRoot: 'Pomeri na koren',
     noParent: 'Без родитеља',
@@ -594,6 +596,8 @@ export const rsTranslations: DefaultTranslationsObject = {
     removeFrom: 'Ukloniti iz {{label}}',
     searchLabel: 'Pretraga {{label}}',
     searchResults: 'Пронађено: {{count}}',
+    untrashableDocuments:
+      'Документи у колекцијама које не подржавају корпу за отпатке трајно се бришу.',
   },
   llmInstructions: {
     additionalInstructions: 'Додатна упутства',

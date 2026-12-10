@@ -588,6 +588,7 @@ export const enTranslations = {
     invalidParent: 'Choose a different parent. This selection would create a loop.',
     itemsMovedTo: '{{title}} moved to {{destination}}',
     itemsMovedToRoot: '{{title}} moved to root',
+    moreDocumentsNotShown: 'Showing {{count}} documents. More may be affected.',
     moveTo: 'Move to...',
     moveToRoot: 'Move to Root',
     noParent: 'No Parent',
@@ -595,6 +596,7 @@ export const enTranslations = {
     removeFrom: 'Remove from {{label}}',
     searchLabel: 'Search {{label}}',
     searchResults: 'Found {{count}}',
+    untrashableDocuments: 'Documents in collections without Trash support are permanently deleted.',
   },
   llmInstructions: {
     additionalInstructions: 'Additional instructions',

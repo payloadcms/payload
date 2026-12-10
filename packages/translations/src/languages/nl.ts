@@ -597,6 +597,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     invalidParent: 'Kies een ander bovenliggend document. Deze keuze zou een lus veroorzaken.',
     itemsMovedTo: '{{title}} verplaatst naar {{destination}}',
     itemsMovedToRoot: '{{title}} verplaatst naar root',
+    moreDocumentsNotShown:
+      '{{count}} documenten worden getoond. Meer documenten kunnen worden beïnvloed.',
     moveTo: 'Verplaatsen naar...',
     moveToRoot: 'Verplaats naar Root',
     noParent: 'Geen Ouder',
@@ -604,6 +606,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     removeFrom: 'Verwijderen uit {{label}}',
     searchLabel: 'Zoek {{label}}',
     searchResults: '{{count}} gevonden',
+    untrashableDocuments:
+      'Documenten in collecties die de prullenbak niet ondersteunen, worden permanent verwijderd.',
   },
   llmInstructions: {
     additionalInstructions: 'Aanvullende instructies',

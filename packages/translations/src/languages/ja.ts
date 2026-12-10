@@ -588,6 +588,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     invalidParent: '別の親ドキュメントを選択してください。この選択では循環が発生します。',
     itemsMovedTo: '{{title}}は{{destination}}に移動しました',
     itemsMovedToRoot: '{{title}}がルートに移動されました',
+    moreDocumentsNotShown:
+      '{{count}} 件のドキュメントを表示しています。ほかにも影響を受ける可能性があります。',
     moveTo: '移動先...',
     moveToRoot: 'ルートに移動',
     noParent: '親なし',
@@ -595,6 +597,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}} から削除',
     searchLabel: '{{label}}を検索する',
     searchResults: '{{count}}件見つかりました',
+    untrashableDocuments: 'ゴミ箱に対応していないコレクションのドキュメントは完全に削除されます。',
   },
   llmInstructions: {
     additionalInstructions: '追加の指示',

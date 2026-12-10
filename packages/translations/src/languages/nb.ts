@@ -591,6 +591,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     invalidParent: 'Velg et annet overordnet dokument. Dette valget vil lage en løkke.',
     itemsMovedTo: '{{title}} flyttet til {{destination}}',
     itemsMovedToRoot: '{{title}} flyttet til roten',
+    moreDocumentsNotShown: 'Viser {{count}} dokumenter. Flere kan bli berørt.',
     moveTo: 'Flytt til...',
     moveToRoot: 'Flytt til Rot',
     noParent: 'Ingen forelder',
@@ -598,6 +599,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     removeFrom: 'Fjern fra {{label}}',
     searchLabel: 'Søk {{label}}',
     searchResults: 'Fant {{count}}',
+    untrashableDocuments: 'Dokumenter i samlinger som ikke støtter papirkurven, slettes permanent.',
   },
   llmInstructions: {
     additionalInstructions: 'Tilleggsinstruksjoner',

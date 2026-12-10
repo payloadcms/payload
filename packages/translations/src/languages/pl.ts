@@ -588,6 +588,7 @@ export const plTranslations: DefaultTranslationsObject = {
     invalidParent: 'Wybierz inny dokument nadrzędny. Ten wybór utworzyłby cykl.',
     itemsMovedTo: '{{title}} został przeniesiony do {{destination}}',
     itemsMovedToRoot: '{{title}} przeniesiony do głównego katalogu',
+    moreDocumentsNotShown: 'Wyświetlono {{count}} dokumentów. Może to dotyczyć także kolejnych.',
     moveTo: 'Przenieś do...',
     moveToRoot: 'Przenieś do korzenia',
     noParent: 'Brak rodzica',
@@ -595,6 +596,7 @@ export const plTranslations: DefaultTranslationsObject = {
     removeFrom: 'Usuń z {{label}}',
     searchLabel: 'Szukaj {{label}}',
     searchResults: 'Znaleziono: {{count}}',
+    untrashableDocuments: 'Dokumenty w kolekcjach, które nie obsługują kosza, są trwale usuwane.',
   },
   llmInstructions: {
     additionalInstructions: 'Dodatkowe instrukcje',

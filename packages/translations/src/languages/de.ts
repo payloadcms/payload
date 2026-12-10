@@ -605,6 +605,7 @@ export const deTranslations: DefaultTranslationsObject = {
       'Wählen Sie ein anderes übergeordnetes Dokument. Diese Auswahl würde einen Kreis erzeugen.',
     itemsMovedTo: '{{title}} wurde nach {{destination}} verschoben.',
     itemsMovedToRoot: '{{title}} wurde zur Wurzel verschoben',
+    moreDocumentsNotShown: '{{count}} Dokumente werden angezeigt. Weitere können betroffen sein.',
     moveTo: 'Verschieben nach...',
     moveToRoot: 'Zur Root verschieben',
     noParent: 'Kein Elternteil',
@@ -612,6 +613,7 @@ export const deTranslations: DefaultTranslationsObject = {
     removeFrom: 'Aus {{label}} entfernen',
     searchLabel: 'Suche {{label}}',
     searchResults: '{{count}} gefunden',
+    untrashableDocuments: 'Dokumente in Sammlungen ohne Papierkorb werden dauerhaft gelöscht.',
   },
   llmInstructions: {
     additionalInstructions: 'Zusätzliche Anweisungen',

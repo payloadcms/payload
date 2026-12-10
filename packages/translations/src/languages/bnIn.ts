@@ -589,6 +589,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     invalidParent: 'অন্য একটি মূল নথি বেছে নিন। এই নির্বাচন একটি চক্র তৈরি করবে।',
     itemsMovedTo: '{{title}} টি {{destination}} এ সরিয়ে নেওয়া হলো।',
     itemsMovedToRoot: '{{title}} মূলে সরিয়ে নেওয়া হয়েছে',
+    moreDocumentsNotShown: '{{count}}টি ডকুমেন্ট দেখানো হচ্ছে। আরও ডকুমেন্ট প্রভাবিত হতে পারে।',
     moveTo: 'সরানো হোক...',
     moveToRoot: 'রুটে সরান',
     noParent: 'কোন মাতা-পিতা নেই',
@@ -596,6 +597,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}} থেকে সরান',
     searchLabel: '{{label}} অনুসন্ধান করুন',
     searchResults: '{{count}}টি পাওয়া গেছে',
+    untrashableDocuments: 'যেসব সংগ্রহ ট্র্যাশ সমর্থন করে না, সেগুলির নথি স্থায়ীভাবে মুছে ফেলা হয়।',
   },
   llmInstructions: {
     additionalInstructions: 'অতিরিক্ত নির্দেশনা',

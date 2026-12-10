@@ -603,6 +603,7 @@ export const frTranslations: DefaultTranslationsObject = {
     invalidParent: 'Choisissez un autre document parent. Ce choix créerait une boucle.',
     itemsMovedTo: '{{title}} déplacé vers {{destination}}',
     itemsMovedToRoot: '{{title}} déplacé à la racine',
+    moreDocumentsNotShown: '{{count}} documents affichés. D’autres peuvent être concernés.',
     moveTo: 'Déplacer vers...',
     moveToRoot: 'Déplacer vers la Racine',
     noParent: 'Aucun parent',
@@ -610,6 +611,8 @@ export const frTranslations: DefaultTranslationsObject = {
     removeFrom: 'Retirer de {{label}}',
     searchLabel: 'Recherche {{label}}',
     searchResults: '{{count}} trouvés',
+    untrashableDocuments:
+      'Les documents des collections qui ne prennent pas en charge la corbeille sont supprimés définitivement.',
   },
   llmInstructions: {
     additionalInstructions: 'Instructions supplémentaires',

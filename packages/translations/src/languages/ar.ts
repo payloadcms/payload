@@ -576,6 +576,7 @@ export const arTranslations: DefaultTranslationsObject = {
     invalidParent: 'اختر عنصرًا أبًا آخر. سيؤدي هذا الاختيار إلى إنشاء حلقة.',
     itemsMovedTo: '{{title}} تم نقله إلى {{destination}}',
     itemsMovedToRoot: '{{title}} تم نقله إلى الجذر',
+    moreDocumentsNotShown: 'عرض {{count}} مستندًا. قد تتأثر مستندات أخرى.',
     moveTo: 'الانتقال إلى...',
     moveToRoot: 'الانتقال إلى الجذر',
     noParent: 'لا والدين',
@@ -583,6 +584,7 @@ export const arTranslations: DefaultTranslationsObject = {
     removeFrom: 'إزالة من {{label}}',
     searchLabel: 'البحث {{label}}',
     searchResults: 'تم العثور على {{count}}',
+    untrashableDocuments: 'تُحذف المستندات في المجموعات التي لا تدعم سلة المهملات نهائيًا.',
   },
   llmInstructions: {
     additionalInstructions: 'تعليمات إضافية',

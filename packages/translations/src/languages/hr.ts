@@ -588,6 +588,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     invalidParent: 'Odaberite drugi nadređeni dokument. Ovaj bi odabir stvorio petlju.',
     itemsMovedTo: '{{title}} premješten na {{destination}}',
     itemsMovedToRoot: '{{title}} premješten u korijen',
+    moreDocumentsNotShown: 'Prikazano je {{count}} dokumenata. Mogu biti zahvaćeni i drugi.',
     moveTo: 'Premjesti u...',
     moveToRoot: 'Premjesti na korijen',
     noParent: 'Bez nadređenog',
@@ -595,6 +596,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     removeFrom: 'Ukloni iz {{label}}',
     searchLabel: 'Pretraži {{label}}',
     searchResults: 'Pronađeno: {{count}}',
+    untrashableDocuments: 'Dokumenti u zbirkama koje ne podržavaju koš trajno se brišu.',
   },
   llmInstructions: {
     additionalInstructions: 'Dodatne upute',

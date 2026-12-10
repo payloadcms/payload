@@ -585,6 +585,7 @@ export const koTranslations: DefaultTranslationsObject = {
     invalidParent: '다른 상위 문서를 선택하세요. 이 항목을 선택하면 순환이 발생합니다.',
     itemsMovedTo: '{{title}}은 {{destination}}으로 이동되었습니다.',
     itemsMovedToRoot: '{{title}}가 루트로 이동되었습니다.',
+    moreDocumentsNotShown: '문서 {{count}}개를 표시합니다. 더 많은 문서가 영향을 받을 수 있습니다.',
     moveTo: '이동하기...',
     moveToRoot: '루트로 이동',
     noParent: '부모 없음',
@@ -592,6 +593,7 @@ export const koTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}}에서 제거',
     searchLabel: '{{label}} 검색',
     searchResults: '{{count}}개 찾음',
+    untrashableDocuments: '휴지통을 지원하지 않는 컬렉션의 문서는 영구적으로 삭제됩니다.',
   },
   llmInstructions: {
     additionalInstructions: '추가 지침',
