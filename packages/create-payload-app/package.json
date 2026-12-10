@@ -1,6 +1,6 @@
 {
   "name": "create-payload-app",
-  "version": "3.95.0",
+  "version": "3.96.0",
   "homepage": "https://payloadcms.com",
   "repository": {
     "type": "git",
@@ -55,9 +55,9 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "pack-template-files": "node --no-deprecation --import @swc-node/register/esm-register src/scripts/pack-template-files.ts",
+    "prepare:upgrade": "node ../../tools/upgrade/prepare.mjs create-payload-app",
     "test": "jest",
-    "typecheck": "pnpm prepare:upgrade && tsc",
-    "prepare:upgrade": "node ../../tools/upgrade/prepare.mjs create-payload-app"
+    "typecheck": "pnpm prepare:upgrade && tsc"
   },
   "dependencies": {
     "@clack/prompts": "^0.7.0",
