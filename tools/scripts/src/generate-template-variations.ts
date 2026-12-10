@@ -184,6 +184,18 @@ async function main() {
       base: 'none',
     },
     {
+      name: 'with-cloudflare-d1-tanstack',
+      db: 'd1-sqlite',
+      dirname: 'with-cloudflare-d1-tanstack',
+      sharp: false,
+      skipReadme: true,
+      storage: 'r2Storage',
+      configureConfig: false,
+      workspace: true,
+      base: 'none',
+      targetDeployment: 'cloudflare',
+    },
+    {
       name: 'website',
       db: 'mongodb',
       dirname: 'website',

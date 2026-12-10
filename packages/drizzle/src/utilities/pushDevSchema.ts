@@ -1,4 +1,5 @@
 import { dequal } from 'dequal'
+import { isWorkerdRuntime } from 'payload'
 import prompts from 'prompts'
 
 import type { BasePostgresAdapter } from '../postgres/types.js'
@@ -21,6 +22,13 @@ const previousSchema: {
  * @returns {Promise<void>} - A promise that resolves once the schema push is complete.
  */
 export const pushDevSchema = async (adapter: DrizzleAdapter) => {
+  // Drizzle Kit needs Node, so workerd can't push. Framework adapters push from Node instead,
+  // e.g. `@payloadcms/tanstack-start` during `vite dev` with the Cloudflare Vite plugin.
+  if (isWorkerdRuntime()) {
+    adapter.payload.logger.debug('Running in workerd, skipping schema push.')
+    return
+  }
+
   if (process.env.PAYLOAD_FORCE_DRIZZLE_PUSH !== 'true') {
     const localeCodes =
       adapter.payload.config.localization && adapter.payload.config.localization.localeCodes

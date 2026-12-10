@@ -56,6 +56,7 @@
     },
     "./rsc": {
       "types": "./src/exports/rsc.ts",
+      "workerd": "./src/exports/rsc.ts",
       "browser": "./src/exports/rsc.browser.ts",
       "import": "./src/exports/rsc.ts",
       "default": "./src/exports/rsc.ts"
@@ -97,6 +98,7 @@
       },
       "./rsc": {
         "types": "./dist/exports/rsc.d.ts",
+        "workerd": "./dist/exports/rsc.js",
         "browser": "./dist/exports/rsc.browser.js",
         "import": "./dist/exports/rsc.js",
         "default": "./dist/exports/rsc.js"
