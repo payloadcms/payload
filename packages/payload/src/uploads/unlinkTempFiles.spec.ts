@@ -114,6 +114,48 @@ describe('unlinkTempFiles', () => {
     expect(await fileExists(tempFilePath)).toBe(false)
   })
 
+  it('removes an explicitly passed temp file after a hook cleared req.file', async () => {
+    const tempFilePath = await createTempFile()
+    tempFilesToRemove.push(tempFilePath)
+
+    // plugin-cloud-storage's afterChange hook clears req.file before core cleanup runs, so the
+    // operation passes the path it captured before the hooks.
+    await unlinkTempFiles({
+      collectionConfig,
+      config: { upload: { useTempFiles: true } } as unknown as SanitizedConfig,
+      req: {} as PayloadRequest,
+      tempFilePath,
+    })
+
+    expect(await fileExists(tempFilePath)).toBe(false)
+  })
+
+  it('does not attempt a second unlink when req.file still points at the captured path', async () => {
+    const tempFilePath = await createTempFile()
+    tempFilesToRemove.push(tempFilePath)
+
+    const req = {
+      file: {
+        data: Buffer.alloc(0),
+        mimetype: 'video/mp4',
+        name: 'clip.mp4',
+        size: 10,
+        tempFilePath,
+      },
+    } as unknown as PayloadRequest
+
+    await expect(
+      unlinkTempFiles({
+        collectionConfig,
+        config: { upload: { useTempFiles: true } } as unknown as SanitizedConfig,
+        req,
+        tempFilePath,
+      }),
+    ).resolves.toBeUndefined()
+
+    expect(await fileExists(tempFilePath)).toBe(false)
+  })
+
   it('removes a client-upload temp file tracked on req.context after req.file was cleared', async () => {
     const tempFilePath = await createTempFile()
     tempFilesToRemove.push(tempFilePath)
