@@ -60,6 +60,21 @@
       &.group-field--within-group {
         margin-top: var(--spacing-field);
       }
+
+      /* A group without a heading is not a new section, so it gets a field's spacing. */
+      &.group-field--no-heading {
+        margin-top: 0;
+        margin-bottom: var(--spacing-field);
+
+        &:last-of-type {
+          margin-bottom: 0;
+        }
+      }
+
+      /* A row whose fields are all hidden by their conditions shows nothing, so it takes no space. */
+      &.row:not(:has(> .row__fields > *)) {
+        margin-bottom: 0;
+      }
     }
   }
 
