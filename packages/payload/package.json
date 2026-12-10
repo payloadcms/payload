@@ -52,6 +52,7 @@
   "imports": {
     "#validateJSONSchema": {
       "types": "./src/fields/validateJSONSchema.ts",
+      "workerd": "./src/fields/validateJSONSchema.ts",
       "browser": "./src/fields/validateJSONSchema.browser.ts",
       "default": "./src/fields/validateJSONSchema.ts"
     }
@@ -64,6 +65,7 @@
     },
     ".": {
       "types": "./src/index.ts",
+      "workerd": "./src/index.ts",
       "browser": "./src/exports/shared.ts",
       "import": "./src/index.ts",
       "default": "./src/index.ts"
@@ -119,6 +121,7 @@
     "imports": {
       "#validateJSONSchema": {
         "types": "./dist/fields/validateJSONSchema.d.ts",
+        "workerd": "./dist/fields/validateJSONSchema.js",
         "browser": "./dist/fields/validateJSONSchema.browser.js",
         "default": "./dist/fields/validateJSONSchema.js"
       }
@@ -131,6 +134,7 @@
       },
       ".": {
         "types": "./dist/index.d.ts",
+        "workerd": "./dist/index.js",
         "browser": "./dist/exports/shared.js",
         "import": "./dist/index.js",
         "default": "./dist/index.js"
