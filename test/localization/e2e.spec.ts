@@ -1332,6 +1332,32 @@ describe('Localization', () => {
         const firstRow = page.locator('tbody tr').first()
         await expect(firstRow.locator('.pill__label span')).toHaveText('Current Draft')
       })
+
+      test('should label versions by the viewed locale when comparing versions', async () => {
+        await changeLocale(page, defaultLocale)
+        await page.goto(urlAllFieldsLocalized.create)
+
+        // publish en
+        await page.locator('#field-text').fill('EN Published')
+        await saveDocAndAssert(page, '#publish-locale')
+
+        const docID = (await page.locator('.render-title').getAttribute('data-doc-id')) as string
+
+        // draft en
+        await page.locator('#field-text').fill('EN Draft')
+        await saveDocAndAssert(page, '#action-save-draft')
+
+        await page.goto(urlAllFieldsLocalized.versions(docID))
+        await page.locator('tbody tr.row-1 td.cell-updatedAt a').click()
+
+        // Versions are read with all locales here, so their status is an object per locale
+        await expect(page.locator('.view-version__version-to-version')).toContainText(
+          'Current Draft',
+        )
+        await expect(page.locator('.view-version__version-from')).toContainText(
+          'Currently Published',
+        )
+      })
     })
   })
 
