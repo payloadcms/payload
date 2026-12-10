@@ -103,16 +103,16 @@ export const sanitizeCollection = (
   // Convert folders/tags to hierarchy
   // /////////////////////////////////
 
-  const presetCount = [sanitized.folders, sanitized.tags, sanitized.hierarchy].filter(
+  const hierarchyOptionCount = [sanitized.folders, sanitized.tags, sanitized.hierarchy].filter(
     Boolean,
   ).length
-  if (presetCount > 1) {
+  if (hierarchyOptionCount > 1) {
     throw new Error(
       `Collection "${sanitized.slug}": Only one of 'folders', 'tags', or 'hierarchy' can be specified`,
     )
   }
 
-  if (presetCount && !sanitized.admin?.components?.Icon) {
+  if (hierarchyOptionCount > 0 && !sanitized.admin?.components?.Icon) {
     let defaultIcon = '@payloadcms/ui#DiagramIcon'
     if (sanitized.folders) {
       defaultIcon = '@payloadcms/ui#FolderIcon'
