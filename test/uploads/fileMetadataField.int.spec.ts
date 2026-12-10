@@ -1,6 +1,7 @@
 /* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test"] }] -- Tests use the shared fixture wrapper. */
 import type { Payload } from 'payload'
 
+import { readFile } from 'fs/promises'
 import path from 'path'
 import { createPayloadRequest } from 'payload'
 import { fileURLToPath } from 'url'
@@ -209,5 +210,85 @@ test.suite('Uploads - _metadata field', { config: './config.ts' }, () => {
     })
 
     expect(copy._metadata).toEqual(expected)
+  })
+
+  const forged = { cameraMake: 'Forged' }
+
+  test('should keep _metadata when a client sends the whole document back', async ({
+    payload,
+    restClient,
+  }) => {
+    const doc = await createWithMetadata({ payload })
+    const read = await (await restClient.GET(`/${mediaSlug}/${doc.id}`)).json()
+
+    const response = await restClient.PATCH(`/${mediaSlug}/${doc.id}`, {
+      body: JSON.stringify({ ...read, alt: 'second' }),
+    })
+
+    expect(response.status).toBe(200)
+    const saved = await payload.findByID({
+      id: doc.id,
+      collection: mediaSlug,
+      overrideAccess: true,
+    })
+    expect(saved.alt).toBe('second')
+    expect(saved._metadata).toEqual(expected)
+  })
+
+  test('should ignore _metadata from REST, GraphQL and the Local API', async ({
+    payload,
+    restClient,
+  }) => {
+    const doc = await createWithMetadata({ payload })
+
+    await restClient.PATCH(`/${mediaSlug}/${doc.id}`, {
+      body: JSON.stringify({ _metadata: forged, alt: 'rest' }),
+    })
+    await restClient.GRAPHQL_POST({
+      body: JSON.stringify({
+        query: `mutation { updateMedia(id: ${JSON.stringify(doc.id)}, data: { alt: "graphql", _metadata: { cameraMake: "Forged" } }) { id } }`,
+      }),
+    })
+    await payload.update({
+      id: doc.id,
+      collection: mediaSlug,
+      data: { _metadata: forged, alt: 'local' },
+      overrideAccess: true,
+    })
+    await payload.update({
+      collection: mediaSlug,
+      data: { _metadata: forged },
+      overrideAccess: true,
+      where: { id: { equals: doc.id } },
+    })
+
+    const saved = await payload.findByID({
+      id: doc.id,
+      collection: mediaSlug,
+      overrideAccess: true,
+    })
+    expect(saved.alt).toBe('local')
+    expect(saved._metadata).toEqual(expected)
+  })
+
+  test('should ignore _metadata on create, also in form data', async ({ payload, restClient }) => {
+    const fromLocal = await payload.create({
+      collection: mediaSlug,
+      data: { _metadata: forged },
+      filePath: imagePath,
+      overrideAccess: true,
+    })
+
+    const formData = new FormData()
+    formData.append(
+      'file',
+      new Blob([await readFile(imagePath)], { type: 'image/png' }),
+      'image.png',
+    )
+    formData.append('_payload', JSON.stringify({ _metadata: forged }))
+    const fromForm = await (await restClient.POST(`/${mediaSlug}`, { body: formData })).json()
+
+    expect(fromLocal._metadata).toBeNull()
+    expect(fromForm.doc._metadata).toBeNull()
   })
 })

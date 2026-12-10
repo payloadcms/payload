@@ -108,6 +108,21 @@ const validateFilename = (filename: unknown): void => {
   }
 }
 
+/**
+ * Removes `_metadata` from incoming data. Core writes it only through `writeFileMetadata`, so it
+ * is dropped on every path, also with `overrideAccess`, which skips field access. A client that
+ * sends a whole document back keeps the stored value, because a missing field is not changed.
+ */
+export const removeFileMetadataInput = <T>(data: T): T => {
+  if (!isRecord(data) || !hasOwnProperty(data, '_metadata')) {
+    return data
+  }
+
+  const { _metadata: _ignored, ...rest } = data
+
+  return rest as T
+}
+
 export const sanitizeUploadData = <T>(data: T, operation: Operation): T => {
   if (!isRecord(data)) {
     return data
