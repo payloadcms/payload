@@ -1,6 +1,6 @@
 import type { Payload } from 'payload'
 
-import { expect } from 'vitest'
+import { assert, expect, onTestFinished } from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 
@@ -12,6 +12,7 @@ import {
   categoriesSlug,
   excludedSlug,
   headerGlobalSlug,
+  localizedSlug,
   pagesSlug,
   postsSlug,
   publicSlug,
@@ -36,6 +37,61 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
       .then((res) => res.json())
 
     token = login.token
+  })
+
+  test('should respect locale fallback for an inherited English-only document', async ({
+    payload,
+    restClient,
+  }) => {
+    const { user } = await restClient.login({ slug: 'users' })
+    assert(user?.id, 'Expected the editor to be signed in.')
+    const englishTitle = 'Published in English only'
+    const { id } = await payload.create({
+      branch: 'main',
+      collection: localizedSlug,
+      data: { _branch: 'main', _status: 'published', title: englishTitle },
+      locale: 'en',
+      user,
+    })
+    onTestFinished(async () => {
+      await payload.delete({ id, branch: 'main', collection: localizedSlug, user })
+    })
+
+    const newBranch = await payload.create({
+      collection: branchesSlug,
+      data: { name: 'untranslated document' },
+      user,
+    })
+    onTestFinished(async () => {
+      await payload.delete({ id: newBranch.id, collection: branchesSlug, user })
+    })
+
+    for (const branch of ['main', newBranch.name]) {
+      for (const draft of [false, true]) {
+        const read = { id, branch, collection: localizedSlug, draft, user } as const
+        const translations = await payload.findByID({
+          ...read,
+          fallbackLocale: false,
+          locale: 'all',
+        })
+        expect(translations.title).toMatchObject({ en: englishTitle })
+        expect(translations.title).not.toHaveProperty('es', expect.any(String))
+
+        const spanish = await payload.findByID({ ...read, fallbackLocale: false, locale: 'es' })
+        expect.soft(spanish.title ?? null, `Spanish title on ${branch}, draft=${draft}`).toBeNull()
+
+        const fallback = await payload.findByID({ ...read, fallbackLocale: 'en', locale: 'es' })
+        expect(fallback.title).toBe(englishTitle)
+
+        const response = await restClient.GET(`/${localizedSlug}/${id}`, {
+          query: { branch, draft, 'fallback-locale': 'none', locale: 'es' },
+        })
+        expect(response.status).toBe(200)
+        const document = await response.json()
+        expect(document.id).toBe(id)
+        expect.soft(document.title ?? null, `REST title on ${branch}, draft=${draft}`).toBeNull()
+      }
+    }
   })
 
   test.describe('Read path — documents created on a branch', () => {
