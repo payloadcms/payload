@@ -412,6 +412,40 @@ test.suite('Collections - Uploads', suiteOptions, () => {
       expect(sizeFilenameResponse.status).toBe(400)
     })
 
+    test('should keep the stored dimensions, size and type of a file when a request sends others', async ({
+      payload,
+      restClient,
+    }) => {
+      const file = await getFileByPath(path.resolve(dirname, './image.png'))
+      file!.name = `described-${randomUUID()}.png`
+
+      const doc = await payload.create({
+        collection: fileAccessMediaSlug as CollectionSlug,
+        data: { prefix: 'public', visibility: 'public' },
+        file,
+        overrideAccess: true,
+      })
+      createdIDs.push(doc.id)
+
+      const updateResponse = await restClient.PATCH(`/${fileAccessMediaSlug}/${doc.id}`, {
+        body: JSON.stringify({ filesize: 1, height: 1, mimeType: 'image/gif', width: 1 }),
+      })
+      expect(updateResponse.status).toBe(200)
+
+      const updatedDoc = await payload.findByID({
+        id: doc.id,
+        collection: fileAccessMediaSlug,
+        overrideAccess: true,
+      })
+
+      expect(updatedDoc).toMatchObject({
+        filesize: doc.filesize,
+        height: doc.height,
+        mimeType: 'image/png',
+        width: doc.width,
+      })
+    })
+
     test('should use stored file data when editing an image', async ({ payload, restClient }) => {
       const file = await getFileByPath(path.resolve(dirname, './image.png'))
       file!.name = `editable-${randomUUID()}.png`

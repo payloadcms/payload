@@ -32,6 +32,9 @@ describe('sanitizeUploadData', () => {
           _stored: false,
           alt: 'Updated alternative text',
           filename: 'submitted.png',
+          filesize: 1,
+          height: 1,
+          mimeType: 'image/gif',
           prefix: 'articles',
           variants: {
             thumbnail: {
@@ -41,6 +44,7 @@ describe('sanitizeUploadData', () => {
             },
           },
           url: '/api/media/file/submitted.png',
+          width: 1,
         },
         'update',
       ),
