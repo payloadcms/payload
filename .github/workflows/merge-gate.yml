@@ -1,7 +1,8 @@
 name: merge-gate
 
-# Approves PRs from staff that don't change Payload's public API, so they can merge without a
-# human review. Community PRs and PRs that change the public API still need a maintainer approval.
+# Approves PRs from staff that aren't features and don't change Payload's public API, so they can
+# merge without a human review. Community PRs, features and PRs that change the public API still
+# need a maintainer approval.
 #
 # pull_request_target runs this file from the base branch, so a PR can't change its own check. The
 # App key and the OpenAI key live in the `merge-gate` environment, which only main and 3.x can use,
@@ -23,7 +24,7 @@ permissions: {}
 
 concurrency:
   # Runs that skip the check get their own group, so they can't cancel a run that is checking
-  group: merge-gate-${{ github.event.pull_request.number }}-${{ ((github.event.action == 'edited' && !github.event.changes.base) || github.event.pull_request.draft) && github.run_id || 'check' }}
+  group: merge-gate-${{ github.event.pull_request.number }}-${{ ((github.event.action == 'edited' && !github.event.changes.base && !github.event.changes.title) || github.event.pull_request.draft) && github.run_id || 'check' }}
   cancel-in-progress: true
 
 jobs:
@@ -31,7 +32,7 @@ jobs:
     name: merge-gate-author
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    if: (github.event.action != 'edited' || github.event.changes.base) && !github.event.pull_request.draft
+    if: (github.event.action != 'edited' || github.event.changes.base || github.event.changes.title) && !github.event.pull_request.draft
     permissions:
       pull-requests: read
     outputs:
@@ -280,6 +281,10 @@ jobs:
               )
               if (wasFlaggedOnHead) {
                 return { needsApproval: true, reason: 'An earlier run flagged this commit.' }
+              }
+
+              if (/^feat[(!:]/.test(pullRequest.title)) {
+                return { needsApproval: true, reason: 'It is a feature.' }
               }
 
               // Changes to this workflow only take effect after merging, so they would weaken the
