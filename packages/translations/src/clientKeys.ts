@@ -66,6 +66,7 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'authentication:verifyUser',
   'authentication:youAreInactive',
 
+  'commandPalette:actions',
   'commandPalette:createNew',
   'commandPalette:hintClose',
   'commandPalette:hintCreate',

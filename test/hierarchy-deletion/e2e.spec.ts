@@ -156,8 +156,18 @@ test('switches between prefetched deletion previews without another request', as
     const childRow = confirmation.locator('.hierarchy-deletion-warning__row', {
       hasText: child.title,
     })
+    const headings = confirmation.locator('.hierarchy-deletion-warning__headings')
+    await expect(headings.getByText('Document', { exact: true })).toBeVisible()
+    await expect(headings.getByText('Collection', { exact: true })).toBeVisible()
+    await expect(headings.getByText('Actions', { exact: true })).toBeVisible()
     await expect(childRow.locator('.deletion-page-icon .icon--document')).toBeVisible()
     await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Trash')
+
+    await page.setViewportSize({ height: 800, width: 390 })
+    await expect(headings).toBeHidden()
+    await expect(childRow.locator('.hierarchy-deletion-warning__field-label').first()).toBeVisible()
+    await expect(childRow.locator('.hierarchy-deletion-warning__field-label').last()).toBeVisible()
+    await page.setViewportSize({ height: 800, width: 1280 })
 
     const anotherPreviewRequest = page
       .waitForRequest((request) => request.method() === 'POST', { timeout: 1000 })
