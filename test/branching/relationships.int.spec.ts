@@ -482,6 +482,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
           branch: 'joinwork',
           collection: postsSlug,
           data: { title: 'branch version' },
+          user,
         })
 
         for (const [value, totalDocs] of [
@@ -491,6 +492,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
           const joined = await payload.count({
             branch: 'joinwork',
             collection: categoriesSlug,
+            user,
             where: { 'posts.title': { all: [value] } },
           })
 
@@ -502,6 +504,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
           branch: 'joinwork',
           collection: categoriesSlug,
           data: { name: 'branch category' },
+          user,
         })
 
         for (const [value, totalDocs] of [
@@ -511,6 +514,7 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
           const related = await payload.count({
             branch: 'joinwork',
             collection: postsSlug,
+            user,
             where: { 'category.name': { all: [value] } },
           })
 
