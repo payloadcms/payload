@@ -1,10 +1,23 @@
-import type { JoinQuery, SanitizedJoins, Where } from 'payload'
+import type { JoinQuery, PayloadRequest, SanitizedJoins, Where } from 'payload'
 
-import { appendVersionToQueryKey, buildVersionCollectionFields, combineQueries } from 'payload'
+import {
+  appendVersionToQueryKey,
+  applyBranchIDProjection,
+  branchDocIDField,
+  buildVersionCollectionFields,
+  combineQueries,
+  getBranchPredicateSync,
+  projectBranchVersionParent,
+  resolveBranchReadState,
+  resolveBranchVersionQuery,
+  rewriteBranchIDs,
+  rewriteBranchVersionParents,
+} from 'payload'
 import { fieldShouldBeLocalized } from 'payload/shared'
 
 import type { MongooseAdapter } from '../index.js'
 
+import { buildBranchVisibilityStages } from '../queries/buildBranchVisibility.js'
 import { buildQuery } from '../queries/buildQuery.js'
 import { buildSortParam } from '../queries/buildSortParam.js'
 import { resolveWhereForCollection } from './resolveWhereForCollection.js'
@@ -13,6 +26,8 @@ import { transform } from './transform.js'
 export type ResolveJoinsArgs = {
   /** The MongoDB adapter instance */
   adapter: MongooseAdapter
+  /** Explicit branch override for related document reads */
+  branch?: false | string
   /** The slug of the collection being queried */
   collectionSlug: string
   /** Array of documents to resolve joins for */
@@ -24,6 +39,8 @@ export type ResolveJoinsArgs = {
   locale?: string
   /** Optional projection for the join query */
   projection?: Record<string, true>
+  /** Request, for resolving the active branch */
+  req?: Partial<PayloadRequest>
   /** Whether to resolve versions instead of published documents */
   versions?: boolean
 }
@@ -35,12 +52,14 @@ export type ResolveJoinsArgs = {
  */
 export async function resolveJoins({
   adapter,
+  branch,
   collectionSlug,
   docs,
   draftsEnabled: readDraftChildren,
   joins,
   locale,
   projection,
+  req,
   versions: parentIsVersion = false,
 }: ResolveJoinsArgs): Promise<void> {
   // Early return if no joins are specified or no documents to process
@@ -130,8 +149,10 @@ export async function resolveJoins({
       }
 
       // Extract all parent document IDs to use in the join query
-      const parentIDs = docs.map((d) =>
-        parentIsVersion ? (d.parent ?? d._id ?? d.id) : (d._id ?? d.id),
+      const parentIDs = docs.map((doc) =>
+        parentIsVersion
+          ? projectBranchVersionParent(doc)
+          : (doc[branchDocIDField] ?? doc._id ?? doc.id),
       )
 
       let whereQuery: Record<string, unknown> = joinQuery.where || {}
@@ -156,24 +177,57 @@ export async function resolveJoins({
           whereQuery = {}
         }
       }
+      // A join subquery must carry the same branch predicate as the top-level
+      // read, or a branch would see main's related documents.
+      const joinBranchPredicate = getBranchPredicateSync({
+        branch,
+        collectionSlug: joinCollectionSlug,
+        req,
+      })
+      const joinBranchReadState = resolveBranchReadState({
+        branch,
+        collectionSlug: joinCollectionSlug,
+        req,
+      })
 
-      whereQuery = readLatestChildVersion
-        ? await JoinModel.buildQuery({
-            locale,
-            payload: adapter.payload,
-            where: combineQueries(appendVersionToQueryKey(whereQuery as Where), {
-              latest: {
-                equals: true,
-              },
-            }),
-          })
-        : await buildQuery({
-            adapter,
-            collectionSlug: joinCollectionSlug,
-            fields: targetConfig.flattenedFields,
-            locale,
-            where: whereQuery as Where,
-          })
+      if (readLatestChildVersion) {
+        const branchVersionWhere = joinBranchReadState.useBranching
+          ? rewriteBranchVersionParents(appendVersionToQueryKey(whereQuery as Where))
+          : await resolveBranchVersionQuery({
+              branch,
+              collectionSlug: joinCollectionSlug,
+              req,
+              where: appendVersionToQueryKey(whereQuery as Where),
+            })
+
+        whereQuery = await JoinModel.buildQuery({
+          branch,
+          locale,
+          payload: adapter.payload,
+          req,
+          where: combineQueries(branchVersionWhere ?? {}, {
+            latest: {
+              equals: true,
+            },
+          }),
+        })
+      } else {
+        if (joinBranchReadState.useBranching) {
+          whereQuery = rewriteBranchIDs(whereQuery as Where) ?? {}
+        } else if (joinBranchPredicate) {
+          whereQuery = { and: [whereQuery as Where, joinBranchPredicate] }
+        }
+
+        whereQuery = await buildQuery({
+          adapter,
+          branch,
+          collectionSlug: joinCollectionSlug,
+          fields: targetConfig.flattenedFields,
+          locale,
+          req,
+          where: whereQuery as Where,
+        })
+      }
 
       // Handle localized paths and version prefixes
       let dbFieldName = joinDef.field.on
@@ -252,15 +306,51 @@ export async function resolveJoins({
         }
       }
 
-      const projection = buildJoinProjection(dbFieldName, readLatestChildVersion, sort)
+      const projection = buildJoinProjection(
+        dbFieldName,
+        readLatestChildVersion,
+        sort,
+        Boolean(joinBranchPredicate) || joinBranchReadState.useBranching,
+      )
+      const branchVisibility = joinBranchReadState.useBranching
+        ? buildBranchVisibilityStages({
+            adapter,
+            branch: joinBranchReadState.branch,
+            collectionSlug: joinCollectionSlug,
+            mode: readLatestChildVersion ? 'drafts' : 'documents',
+          })
+        : []
 
-      const [results, dbCount] = await Promise.all([
-        JoinModel.find(whereQuery, projection, {
-          sort,
-          ...(isPolymorphicJoin ? {} : { limit, skip }),
-        }).lean(),
-        isPolymorphicJoin ? Promise.resolve(0) : JoinModel.countDocuments(whereQuery),
-      ])
+      const [results, dbCount] = branchVisibility.length
+        ? await Promise.all([
+            JoinModel.aggregate([
+              { $match: whereQuery },
+              ...branchVisibility,
+              {
+                $sort: Object.fromEntries(
+                  Object.entries(sort).map(([key, value]) => [key, value === 'asc' ? 1 : -1]),
+                ),
+              },
+              ...(isPolymorphicJoin
+                ? []
+                : [{ $skip: skip }, ...(limit > 0 ? [{ $limit: limit }] : [])]),
+              { $project: projection },
+            ]),
+            isPolymorphicJoin
+              ? Promise.resolve(0)
+              : JoinModel.aggregate([
+                  { $match: whereQuery },
+                  ...branchVisibility,
+                  { $count: 'count' },
+                ]).then((rows) => rows[0]?.count ?? 0),
+          ])
+        : await Promise.all([
+            JoinModel.find(whereQuery, projection, {
+              sort,
+              ...(isPolymorphicJoin ? {} : { limit, skip }),
+            }).lean(),
+            isPolymorphicJoin ? Promise.resolve(0) : JoinModel.countDocuments(whereQuery),
+          ])
 
       transform({
         adapter,
@@ -270,6 +360,19 @@ export async function resolveJoins({
           : targetConfig.fields,
         operation: 'read',
       })
+
+      if (readLatestChildVersion) {
+        for (const result of results) {
+          result.id = projectBranchVersionParent(result)
+        }
+      } else {
+        applyBranchIDProjection({
+          branch,
+          collectionSlug: joinCollectionSlug,
+          docs: results,
+          req,
+        })
+      }
 
       // Return results with collection info for grouping
       return {
@@ -316,7 +419,6 @@ export async function resolveJoins({
         let document: Record<string, unknown> = result
 
         if (readLatestChildVersion) {
-          result.id = result.parent
           document = result.version as Record<string, unknown>
         }
 
@@ -433,7 +535,9 @@ export async function resolveJoins({
     // Attach the joined data to each parent document
     for (const doc of docs) {
       const id = (
-        parentIsVersion ? (doc.parent ?? doc._id ?? doc.id) : (doc._id ?? doc.id)
+        parentIsVersion
+          ? projectBranchVersionParent(doc)
+          : (doc[branchDocIDField] ?? doc._id ?? doc.id)
       ) as string
       const children = grouped[id]?.docs || []
       const totalDocs = isPolymorphicJoin ? children.length : countFromDatabase
@@ -493,6 +597,7 @@ function buildJoinProjection(
   baseFieldName: string,
   readLatestChildVersion: boolean,
   sort: Record<string, string>,
+  shouldProjectBranchID: boolean,
 ): Record<string, 1> {
   const projection: Record<string, 1> = {
     _id: 1,
@@ -501,6 +606,10 @@ function buildJoinProjection(
 
   if (readLatestChildVersion) {
     projection.parent = 1
+  }
+
+  if (shouldProjectBranchID) {
+    projection[readLatestChildVersion ? '_branchParent' : '_branchDocID'] = 1
   }
 
   for (const fieldName of Object.keys(sort)) {

@@ -25,6 +25,7 @@ import { fieldReducer } from '../../../forms/Form/fieldReducer.js'
 import { trackSaveUploadProgress } from '../../../forms/Form/trackSaveUploadProgress.js'
 import { useEffectEvent } from '../../../hooks/useEffectEvent.js'
 import { useAuth } from '../../../providers/Auth/index.js'
+import { useBranchParam } from '../../../providers/Branch/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useLocale } from '../../../providers/Locale/index.js'
 import { useServerFunctions } from '../../../providers/ServerFunctions/index.js'
@@ -123,6 +124,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
   } = config
   const locale = useLocale()
   const code = locale?.code
+  const branch = useBranchParam()
   const { i18n, t } = useTranslation()
 
   const { getDocumentSlots, getFormState } = useServerFunctions()
@@ -242,7 +244,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
     }
 
     let isCurrentRequest = true
-    const docAccessPath: `/${string}/access?${string}` = `/${collectionSlug}/access?${qs.stringify({ locale: code || undefined })}`
+    const docAccessPath: `/${string}/access?${string}` = `/${collectionSlug}/access?${qs.stringify({ branch, locale: code || undefined })}`
 
     fetch(formatAdminURL({ apiRoute: api, path: docAccessPath }), {
       body: JSON.stringify({
@@ -270,7 +272,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
     return () => {
       isCurrentRequest = false
     }
-  }, [api, code, collectionSlug, i18n.language])
+  }, [api, branch, code, collectionSlug, i18n.language])
 
   const initializeSharedFormState = React.useCallback(
     async (abortController?: AbortController) => {
@@ -317,7 +319,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
         return null
       }
     },
-    [getDocumentSlots, collectionSlug, getFormState, docPermissions, code, folderFieldName],
+    [getDocumentSlots, collectionSlug, getFormState, docPermissions, code, folderFieldName, branch],
   )
 
   const setActiveIndex: FormsManagerContext['setActiveIndex'] = React.useCallback(
@@ -516,6 +518,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
 
           const actionURLWithParams = `${actionURL}${qs.stringify(
             {
+              branch,
               locale: code,
               uploadEdits: form?.uploadEdits || undefined,
             },
@@ -719,6 +722,7 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
       }
     },
     [
+      branch,
       forms,
       activeIndex,
       t,
@@ -879,12 +883,15 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
     }
     return
   }, [
+    branch,
     initialFiles,
     initializeSharedFormState,
     collectionSlug,
     hasInitializedState,
     initialForms,
     applyFolderToState,
+    folderFieldName,
+    parentID,
   ])
 
   return (

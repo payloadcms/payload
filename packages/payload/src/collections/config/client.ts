@@ -21,6 +21,7 @@ export type ServerOnlyCollectionProperties = keyof Pick<
   | 'custom'
   | 'endpoints'
   | 'flattenedFields'
+  | 'hasLocalizedFields'
   | 'hooks'
   | 'indexes'
   | 'joins'
@@ -39,6 +40,7 @@ export type ServerOnlyUploadProperties = keyof Pick<
   SanitizedCollectionConfig['upload'],
   | 'admin'
   | 'adminThumbnail'
+  | 'deleteFiles'
   | 'externalFileHeaderFilter'
   | 'fileOperations'
   | 'handlers'
@@ -94,6 +96,7 @@ const serverOnlyCollectionProperties: Partial<ServerOnlyCollectionProperties>[] 
   'llmInstructions',
   'polymorphicJoins',
   'flattenedFields',
+  'hasLocalizedFields',
   'indexes',
   'sanitizedIndexes',
   'select',
@@ -105,6 +108,7 @@ const serverOnlyCollectionProperties: Partial<ServerOnlyCollectionProperties>[] 
 const serverOnlyUploadProperties: Partial<ServerOnlyUploadProperties>[] = [
   'admin',
   'adminThumbnail',
+  'deleteFiles',
   'externalFileHeaderFilter',
   'fileOperations',
   'handlers',

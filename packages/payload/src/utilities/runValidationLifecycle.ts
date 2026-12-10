@@ -1,4 +1,5 @@
 import type { SanitizedCollectionConfig } from '../collections/config/types.js'
+import type { GetFieldValidator } from '../fields/hooks/beforeChange/index.js'
 import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 import type { ValidationResult } from '../types/validation.js'
@@ -30,11 +31,20 @@ export type ValidationSourceData = {
 type RunValidationLifecycleArgs = {
   beforeValidation?: (args: { data: JsonObject }) => Promise<void> | void
   docWithLocales: JsonObject
+  /** Supplies omitted values in a delegated draft without changing the previous document passed to hooks. */
+  fallbackDoc?: JsonObject
   incomingData: JsonObject | undefined
   onValidationData?: (data: JsonObject) => void
   originalDoc: JsonObject
   overrideAccess: boolean
   req: PayloadRequest
+  /** Applies save-time field scope, draft validation, and untranslated-locale allowances. */
+  saveValidation?: {
+    fieldsToValidate?: ReadonlySet<string>
+    getFieldValidator?: GetFieldValidator
+    skipValidation: boolean
+  }
+  skipFieldAccess?: boolean
   skipMutationHooks?: boolean
   validateData?: (args: { data: JsonObject; dataWithLocales: JsonObject }) => Promise<void> | void
   validationOperation?: 'create' | 'update' | 'validate'
@@ -52,12 +62,15 @@ export async function runValidationLifecycle(
     beforeValidation,
     collection,
     docWithLocales,
+    fallbackDoc,
     global,
     incomingData,
     onValidationData,
     originalDoc,
     overrideAccess,
     req,
+    saveValidation,
+    skipFieldAccess = false,
     skipMutationHooks = false,
     validateData,
     validationOperation = 'validate',
@@ -76,10 +89,12 @@ export async function runValidationLifecycle(
         data,
         doc: originalDoc,
         draft: undefined,
+        fallbackDoc,
         global,
         operation: validationOperation,
         overrideAccess,
         req,
+        skipAccessControl: skipFieldAccess,
       })
       onValidationData?.(data)
 
@@ -150,12 +165,15 @@ export async function runValidationLifecycle(
 
     const dataForStorage = await beforeChange({
       id,
+      allowLocalizedFallback: Boolean(saveValidation),
       collection,
       context: req.context,
       data: id === undefined ? data : { ...data, id },
       doc: originalDoc,
       docWithLocales,
       draft: undefined,
+      fieldsToValidate: saveValidation?.fieldsToValidate,
+      getFieldValidator: saveValidation?.getFieldValidator,
       global,
       isValidationOperation: true,
       onDataProcessed: (result) => {
@@ -165,10 +183,11 @@ export async function runValidationLifecycle(
       overrideAccess,
       req,
       skipHooks: skipMutationHooks,
+      skipValidation: saveValidation?.skipValidation,
     })
 
     const validationData = deepMergeWithSourceArraysIgnoringUndefined<JsonObject>(
-      originalDoc,
+      fallbackDoc ?? originalDoc,
       processedData,
     )
     onValidationData?.(validationData)

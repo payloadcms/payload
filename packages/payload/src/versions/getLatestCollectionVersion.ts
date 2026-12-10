@@ -3,6 +3,7 @@ import type { FindOneArgs } from '../database/types.js'
 import type { Payload, PayloadRequest, Where } from '../types/index.js'
 import type { TypeWithVersion } from './types.js'
 
+import { resolveBranchRowID } from '../branching/resolveBranchRowID.js'
 import { combineQueries } from '../database/combineQueries.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { appendVersionToQueryKey } from './drafts/appendVersionToQueryKey.js'
@@ -11,6 +12,7 @@ type Args = {
   config: SanitizedCollectionConfig
   id: number | string
   payload: Payload
+  published?: boolean
   query: FindOneArgs
   req?: PayloadRequest
 }
@@ -19,13 +21,18 @@ export const getLatestCollectionVersion = async <T extends TypeWithID = any>({
   id,
   config,
   payload,
+  published = false,
   query,
   req,
 }: Args): Promise<T | undefined> => {
   let latestVersion!: TypeWithVersion<T>
 
+  const parentID = await resolveBranchRowID({ id, collectionSlug: config.slug, req })
   const whereQuery: Where = {
-    and: [{ parent: { equals: id } }, { latest: { equals: true } }],
+    and: [
+      { parent: { equals: parentID } },
+      published ? { 'version._status': { equals: 'published' } } : { latest: { equals: true } },
+    ],
   }
 
   if (hasDraftsEnabled(config)) {

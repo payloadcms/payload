@@ -2,9 +2,11 @@ import sanitize from 'sanitize-filename'
 
 import type { PayloadRequest } from '../types/index.js'
 
+import { UploadFilenameError } from '../errors/UploadFilenameError.js'
 import { docWithFilenameExists } from './docWithFilenameExists.js'
 import { fileExists } from './fileExists.js'
 import { isFilenameReservedByUploadSession } from './sessions/isFilenameReserved.js'
+import { truncateFilename } from './truncateFilename.js'
 
 /**
  * Increments a filename by appending or incrementing a numeric suffix.
@@ -14,9 +16,10 @@ import { isFilenameReservedByUploadSession } from './sessions/isFilenameReserved
  * incrementName('file-99.jpg') // 'file-100.jpg'
  */
 export const incrementName = (name: string): string => {
-  const extensionIndex = name.lastIndexOf('.')
-  const extension = extensionIndex === -1 ? '' : name.slice(extensionIndex)
-  const baseFilename = sanitize(name.substring(0, extensionIndex) || name)
+  const extensionSeparatorIndex = name.lastIndexOf('.')
+  const hasExtension = extensionSeparatorIndex > 0 && extensionSeparatorIndex < name.length - 1
+  const extension = hasExtension ? name.slice(extensionSeparatorIndex + 1) : undefined
+  const baseFilename = sanitize(hasExtension ? name.slice(0, extensionSeparatorIndex) : name)
   let incrementedName = baseFilename
   const regex = /(.*)-(\d+)$/
   const found = baseFilename.match(regex)
@@ -30,7 +33,9 @@ export const incrementName = (name: string): string => {
     const incremented = BigInt(matchedNumber!) + 1n
     incrementedName = `${matchedName}-${incremented}`
   }
-  return `${incrementedName}${extension}`
+  return truncateFilename({
+    filename: extension ? `${incrementedName}.${extension}` : incrementedName,
+  })
 }
 
 type Args = {
@@ -78,7 +83,8 @@ export async function getSafeFileName({
   req,
   staticPath,
 }: Args): Promise<string> {
-  let modifiedFilename = desiredFilename
+  let modifiedFilename = truncateFilename({ filename: desiredFilename })
+  let attempts = 0
 
   while (
     (await docWithFilenameExists({
@@ -92,7 +98,16 @@ export async function getSafeFileName({
     (staticPath ? await fileExists(`${staticPath}/${modifiedFilename}`) : false) ||
     (await isFilenameReservedByUploadSession({ collectionSlug, filename: modifiedFilename, req }))
   ) {
-    modifiedFilename = incrementName(modifiedFilename)
+    const nextFilename = incrementName(modifiedFilename)
+
+    if (++attempts >= 1000 || nextFilename === modifiedFilename) {
+      throw new UploadFilenameError({
+        message: 'Unable to find an available upload filename',
+        status: 409,
+      })
+    }
+
+    modifiedFilename = nextFilename
   }
 
   return modifiedFilename
@@ -126,13 +141,23 @@ export async function getUnplannedSafeFileName({
 }: {
   canUseName: (filename: string) => boolean
 } & Parameters<typeof getSafeFileName>[0]): Promise<string> {
-  let filename = desiredFilename
+  let filename = truncateFilename({ filename: desiredFilename })
+  let attempts = 0
 
   while (true) {
     filename = await getSafeFileName({ ...args, desiredFilename: filename })
     if (canUseName(filename)) {
       return filename
     }
-    filename = incrementName(filename)
+    const nextFilename = incrementName(filename)
+
+    if (++attempts >= 1000 || nextFilename === filename) {
+      throw new UploadFilenameError({
+        message: 'Unable to find an available upload filename',
+        status: 409,
+      })
+    }
+
+    filename = nextFilename
   }
 }

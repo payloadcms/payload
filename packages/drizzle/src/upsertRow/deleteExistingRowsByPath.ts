@@ -61,8 +61,6 @@ export const deleteExistingRowsByPath = async ({
   tableName,
 }: Args): Promise<void> => {
   const table = adapter.tables[tableName]
-
-  // `_texts` / `_numbers` tables only exist when the schema has a hasMany text/number field
   if (!table) {
     return
   }
@@ -75,7 +73,7 @@ export const deleteExistingRowsByPath = async ({
       pathColumn: table[pathColumnName],
     }),
   )
-  const localizedPathsToDelete = new Set<string>()
+  const localizedPathsToDelete = new Map<string, Set<string>>()
   const pathsToDelete = new Set<string>()
 
   const appendedArrays = Object.values(appends ?? {})
@@ -95,7 +93,10 @@ export const deleteExistingRowsByPath = async ({
         return
       }
       if (typeof localeData === 'string') {
-        localizedPathsToDelete.add(path)
+        const localePaths = localizedPathsToDelete.get(localeData) ?? new Set<string>()
+
+        localePaths.add(path)
+        localizedPathsToDelete.set(localeData, localePaths)
       } else {
         pathsToDelete.add(path)
       }
@@ -116,19 +117,21 @@ export const deleteExistingRowsByPath = async ({
   }
 
   if (localizedPathsToDelete.size > 0) {
-    const whereConstraints = [parent]
+    for (const [locale, localePaths] of localizedPathsToDelete) {
+      const whereConstraints = [parent]
 
-    if (pathColumnName) {
-      whereConstraints.push(
-        adapter.operators.in(table[pathColumnName], Array.from(localizedPathsToDelete)),
-      )
+      if (pathColumnName) {
+        whereConstraints.push(adapter.operators.in(table[pathColumnName], Array.from(localePaths)))
+      }
+
+      whereConstraints.push(eq(table[localeColumnName], locale))
+
+      await adapter.deleteWhere({
+        db,
+        tableName,
+        where: and(...whereConstraints)!,
+      })
     }
-
-    await adapter.deleteWhere({
-      db,
-      tableName,
-      where: and(...whereConstraints)!,
-    })
   }
 
   if (pathsToDelete.size > 0) {

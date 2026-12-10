@@ -1,10 +1,16 @@
 import type { SQL } from 'drizzle-orm'
 import type { LibSQLDatabase } from 'drizzle-orm/libsql'
 import type { SQLiteSelect } from 'drizzle-orm/sqlite-core'
-import type { FlattenedJoinField, Where } from 'payload'
+import type { FlattenedJoinField, PayloadRequest, Where } from 'payload'
 
 import { and, asc, count, desc, eq, getTableName, sql } from 'drizzle-orm'
-import { buildVersionCollectionFields, getFieldByPath } from 'payload'
+import {
+  buildVersionCollectionFields,
+  combineQueries,
+  getBranchPredicateSync,
+  getFieldByPath,
+  resolveBranchReadState,
+} from 'payload'
 import { hasDraftsEnabled } from 'payload/shared'
 import toSnakeCase from 'to-snake-case'
 
@@ -12,6 +18,7 @@ import type { BuildQueryJoinAliases } from '../queries/buildQuery.js'
 import type { DrizzleAdapter, GenericTable } from '../types.js'
 import type { PolymorphicJoinWherePlan } from './createPolymorphicJoinWherePlan.js'
 
+import { buildBranchVisibility } from '../queries/buildBranchVisibility.js'
 import { getTableColumnFromPath } from '../queries/getTableColumnFromPath.js'
 import { resolveRelationshipPath } from '../queries/resolveRelationshipPath.js'
 import { jsonAggBuildObject } from '../utilities/json.js'
@@ -29,6 +36,7 @@ type BuildPolymorphicJoinQueryArgs = {
   pageSize?: number
   parentCollectionSlug?: string
   path: string
+  req?: Partial<PayloadRequest>
   shouldCount: boolean
   sort?: string | string[]
   versions?: boolean
@@ -67,6 +75,7 @@ export const buildPolymorphicJoinQuery = ({
   pageSize = limit,
   parentCollectionSlug,
   path,
+  req,
   shouldCount,
   sort,
   versions,
@@ -238,14 +247,6 @@ export const buildPolymorphicJoinQuery = ({
   const sortFieldPath = sortField.replace('-', '')
   const sortPath = sortFieldPath.split('.').join('_')
   const readsAllLocales = !locale || locale === 'all'
-  const wherePlan: PolymorphicJoinWherePlan = where
-    ? createPolymorphicJoinWherePlan({
-        adapter,
-        collections,
-        readDraftChildren: draftsEnabled || versions,
-        where,
-      })
-    : new Map()
   let unionQuery: null | SQLiteSelect = null
 
   for (const [index, collectionTable] of collectionTables.entries()) {
@@ -258,6 +259,19 @@ export const buildPolymorphicJoinQuery = ({
       shouldUseVersionTable,
       table,
     } = collectionTable
+    const branchReadState = resolveBranchReadState({ collectionSlug: collection, req })
+    const branchPredicate = branchReadState.useBranching
+      ? null
+      : getBranchPredicateSync({ collectionSlug: collection, req })
+    const collectionWhere = branchPredicate ? combineQueries(where ?? {}, branchPredicate) : where
+    const wherePlan: PolymorphicJoinWherePlan = collectionWhere
+      ? createPolymorphicJoinWherePlan({
+          adapter,
+          collections,
+          readDraftChildren: draftsEnabled || versions,
+          where: collectionWhere,
+        })
+      : new Map()
 
     const sortFieldAtPath = getFieldByPath({
       fields: adapter.payload.collections[collection].config.flattenedFields,
@@ -271,7 +285,12 @@ export const buildPolymorphicJoinQuery = ({
     })
     const needsLocaleRows = hasLocalizedSort || hasLocalizedWhere
     const localesTable = adapter.tables[`${getTableName(table)}${adapter.localesSuffix}`]
-    const idColumn = shouldUseVersionTable ? table['parent'] : table['id']
+    const storedIDColumn = shouldUseVersionTable ? table['parent'] : table['id']
+    const branchIDColumn = table[shouldUseVersionTable ? '_branchParent' : '_branchDocID']
+    const idColumn =
+      (branchReadState.useBranching || branchPredicate) && branchIDColumn
+        ? sql`COALESCE(${branchIDColumn}, ${storedIDColumn})`
+        : storedIDColumn
     const sortTable = hasLocalizedSort ? localesTable : table
     const versionSortColumnName = `version_${sortPath}`
     const sortColumnName = shouldUseVersionTable ? versionSortColumnName : sortPath
@@ -297,29 +316,29 @@ export const buildPolymorphicJoinQuery = ({
       relationTo: sql`${collection}`.as('relationTo'),
       sortValue: sql`${sortValue}`.as('sortValue'),
     }
-    const collectionWhere =
-      where && Object.keys(where).length > 0
+    const parsedCollectionWhere =
+      collectionWhere && Object.keys(collectionWhere).length > 0
         ? buildPolymorphicJoinWhere({
             adapter,
             collection,
             locale,
             shouldUseVersionTable,
             table,
-            where,
+            where: collectionWhere,
             wherePlan,
           })
         : undefined
     let whereConstraint: SQL | undefined
 
-    if (collectionWhere === false) {
+    if (parsedCollectionWhere === false) {
       // `relationTo` rules this collection out, but the union needs at least one branch.
       if (unionQuery !== null || index < collectionTables.length - 1) {
         continue
       }
 
       whereConstraint = sql.raw('false')
-    } else if (collectionWhere !== true) {
-      whereConstraint = collectionWhere
+    } else if (parsedCollectionWhere !== true) {
+      whereConstraint = parsedCollectionWhere
     }
 
     // Multiple relationship rows can match one target; count and page the document once.
@@ -350,11 +369,21 @@ export const buildPolymorphicJoinQuery = ({
     }
 
     // Older versions may contain the same relationship; exclude them before counting and paging.
-    if (whereConstraint || shouldUseVersionTable) {
-      collectionQuery = collectionQuery.where(
-        and(whereConstraint, shouldUseVersionTable ? eq(table['latest'], true) : undefined),
-      )
-    }
+    collectionQuery = collectionQuery.where(
+      and(
+        whereConstraint,
+        branchReadState.useBranching
+          ? buildBranchVisibility({
+              adapter,
+              branch: branchReadState.branch,
+              canonicalIDExpression: sql`${idColumn}`,
+              collectionSlug: collection,
+              table,
+            })
+          : undefined,
+        shouldUseVersionTable ? eq(table['latest'], true) : undefined,
+      ),
+    )
 
     if (unionQuery === null) {
       unionQuery = collectionQuery

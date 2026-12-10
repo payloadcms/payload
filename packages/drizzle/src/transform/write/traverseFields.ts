@@ -76,6 +76,8 @@ type Args = {
   selects: {
     [tableName: string]: Record<string, unknown>[]
   }
+  /** Array and block rows delete their selections when the parent row is replaced. */
+  selectsToDelete?: RowToInsert['selectsToDelete']
   texts: Record<string, unknown>[]
   textsToDelete: TextToDelete[]
   /**
@@ -112,6 +114,7 @@ export const traverseFields = ({
   relationshipsToDelete,
   row,
   selects,
+  selectsToDelete,
   texts,
   textsToDelete,
   withinArrayOrBlockLocale,
@@ -207,6 +210,9 @@ export const traverseFields = ({
     }
 
     if (field.type === 'blocks' && !adapter.blocksAsJSON) {
+      if (fieldData === undefined) {
+        return
+      }
       addBlockTablesToDelete({ adapter, baseTableName, blocksToDelete, field })
 
       // Block rows are replaced in full like array rows, so their path-keyed rows are cleared by
@@ -303,6 +309,7 @@ export const traverseFields = ({
               relationshipsToDelete,
               row,
               selects,
+              selectsToDelete,
               texts,
               textsToDelete,
               withinArrayOrBlockLocale: localeKey,
@@ -338,6 +345,7 @@ export const traverseFields = ({
             relationshipsToDelete,
             row,
             selects,
+            selectsToDelete,
             texts,
             textsToDelete,
             withinArrayOrBlockLocale,
@@ -414,7 +422,7 @@ export const traverseFields = ({
 
           itemsToAppend.forEach((item) => {
             const relationshipToAppend: RelationshipToAppend = {
-              locale: isLocalized ? withinArrayOrBlockLocale : undefined,
+              locale: withinArrayOrBlockLocale,
               path: relationshipPath,
               value: item,
             }
@@ -494,7 +502,7 @@ export const traverseFields = ({
           itemsToRemove.forEach((item) => {
             const relationshipToDelete: RelationshipToDelete = {
               itemToRemove: item,
-              locale: isLocalized ? withinArrayOrBlockLocale : undefined,
+              locale: withinArrayOrBlockLocale,
               path: relationshipPath,
             }
 
@@ -515,7 +523,7 @@ export const traverseFields = ({
       ) {
         if (typeof fieldData === 'object') {
           Object.entries(fieldData).forEach(([localeKey, localeData]) => {
-            if (localeData === null) {
+            if (localeData === null || (Array.isArray(localeData) && localeData.length === 0)) {
               relationshipsToDelete.push({
                 locale: localeKey,
                 path: relationshipPath,
@@ -537,7 +545,10 @@ export const traverseFields = ({
         return
       } else if (Array.isArray(field.relationTo) || ('hasMany' in field && field.hasMany)) {
         if (fieldData === null || (Array.isArray(fieldData) && fieldData.length === 0)) {
-          relationshipsToDelete.push({ path: relationshipPath })
+          relationshipsToDelete.push({
+            locale: withinArrayOrBlockLocale,
+            path: relationshipPath,
+          })
           return
         }
 
@@ -670,26 +681,29 @@ export const traverseFields = ({
         selects[selectTableName] = []
       }
 
+      let valuesByLocale: [string | undefined, unknown][]
       if (isLocalized) {
-        if (typeof data[field.name] === 'object' && data[field.name] !== null) {
-          Object.entries(data[field.name]).forEach(([localeKey, localeData]) => {
-            if (Array.isArray(localeData)) {
-              const newRows = transformSelects({
-                data: localeData,
-                locale: localeKey,
-              })
-
-              selects[selectTableName] = selects[selectTableName].concat(newRows)
-            }
-          })
+        if (fieldData === null || typeof fieldData !== 'object') {
+          return
         }
-      } else if (Array.isArray(data[field.name])) {
-        const newRows = transformSelects({
-          data: data[field.name],
-          locale: withinArrayOrBlockLocale,
-        })
+        valuesByLocale = Object.entries(fieldData)
+      } else {
+        valuesByLocale = [[withinArrayOrBlockLocale, fieldData]]
+      }
 
-        selects[selectTableName] = selects[selectTableName].concat(newRows)
+      for (const [locale, value] of valuesByLocale) {
+        if (value !== null && !Array.isArray(value)) {
+          continue
+        }
+        if (selectsToDelete) {
+          const deletes = (selectsToDelete[selectTableName] ??= [])
+          deletes.push({ locale })
+        }
+        if (Array.isArray(value)) {
+          selects[selectTableName] = selects[selectTableName].concat(
+            transformSelects({ data: value, locale }),
+          )
+        }
       }
 
       return
@@ -813,6 +827,7 @@ export const traverseFields = ({
           relationshipsToDelete,
           row,
           selects,
+          selectsToDelete,
           texts,
           textsToDelete,
           withinArrayOrBlockLocale,

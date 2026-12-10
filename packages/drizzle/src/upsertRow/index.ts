@@ -4,6 +4,7 @@ import type { SelectedFields } from 'drizzle-orm/sqlite-core'
 import type { TypeWithID } from 'payload'
 
 import { and, desc, eq, getTableColumns, isNull, or } from 'drizzle-orm'
+import { branchField, MAIN_BRANCH } from 'payload'
 
 import type { Args } from './types.js'
 
@@ -54,6 +55,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
   req,
   select,
   tableName,
+  upsertConflictData,
   upsertTarget,
   where,
 }: Args): Promise<null | T> => {
@@ -211,6 +213,19 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     tableName,
   })
 
+  const conflictWrite = upsertConflictData
+    ? transformForWrite({
+        adapter,
+        data: upsertConflictData,
+        enableAtomicWrites: false,
+        fields,
+        path,
+        tableName,
+      })
+    : rowToInsert
+  let nestedWrite = rowToInsert
+  let isUpdatingAfterInsertConflict = false
+
   if (customID) {
     rowToInsert.row.id = customID
   }
@@ -236,15 +251,63 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
           ;[insertedRow] = await adapter.insert({
             db,
             onConflictDoUpdate: where
-              ? { set: rowToInsert.row, target, where }
-              : { set: rowToInsert.row, target },
+              ? { set: conflictWrite.row, target, where }
+              : { set: conflictWrite.row, target },
             tableName,
             values: rowToInsert.row,
           })
+        } else if (upsertConflictData && upsertTarget) {
+          // The parent conflict is atomic. Child-table replacements are serialized only
+          // when the caller's transaction spans this complete upsert.
+          const targetKey = Object.entries(adapter.tables[tableName]).find(
+            ([, column]) => column === target,
+          )?.[0]
+          const targetValue = targetKey ? rowToInsert.row[targetKey] : undefined
+
+          if (!targetKey || typeof targetValue === 'undefined') {
+            throw new Error(`Could not resolve the upsert target value for table "${tableName}".`)
+          }
+
+          for (let attempt = 0; attempt < 10; attempt++) {
+            ;[insertedRow] = await adapter.insert({
+              db,
+              onConflictDoNothing: { target },
+              tableName,
+              values: rowToInsert.row,
+            })
+
+            if (insertedRow) {
+              break
+            }
+
+            const updateWhere = where
+              ? and(eq(target, targetValue), where)
+              : eq(target, targetValue)
+            const updatedRows = await (db as LibSQLDatabase)
+              .update(adapter.tables[tableName])
+              .set(conflictWrite.row)
+              .where(updateWhere)
+              .returning()
+
+            if (updatedRows[0]) {
+              insertedRow = updatedRows[0]
+              nestedWrite = conflictWrite
+              isUpdatingAfterInsertConflict = true
+              break
+            }
+
+            if (where) {
+              return null
+            }
+          }
+
+          if (!insertedRow) {
+            throw new Error(`Could not upsert a stable row in table "${tableName}".`)
+          }
         } else {
           ;[insertedRow] = await adapter.insert({
             db,
-            onConflictDoUpdate: { set: rowToInsert.row, target, where },
+            onConflictDoUpdate: { set: conflictWrite.row, target, where },
             tableName,
             values: rowToInsert.row,
           })
@@ -270,7 +333,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
 
     await appendArrayRows({
       adapter,
-      appends: rowToInsert.arraysToPush,
+      appends: nestedWrite.arraysToPush,
       db,
       parentID: insertedRow.id,
       parentTableName: tableName,
@@ -281,34 +344,42 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     const textsToInsert: Record<string, unknown>[] = []
     const numbersToInsert: Record<string, unknown>[] = []
 
+    const localeTableName = `${tableName}${adapter.localesSuffix}`
+    const shouldStampLocaleBranch = Boolean(
+      adapter.rawTables[localeTableName]?.columns[branchField],
+    )
+
     // If there are locale rows with data, add the parent and locale to each
-    if (Object.keys(rowToInsert.locales).length > 0) {
-      Object.entries(rowToInsert.locales).forEach(([locale, localeRow]) => {
+    if (Object.keys(nestedWrite.locales).length > 0) {
+      Object.entries(nestedWrite.locales).forEach(([locale, localeRow]) => {
         localeRow._parentID = insertedRow.id
         localeRow._locale = locale
+        if (shouldStampLocaleBranch) {
+          localeRow[branchField] = insertedRow[branchField] ?? data[branchField] ?? MAIN_BRANCH
+        }
         localesToInsert.push(localeRow)
       })
     }
 
     // If there are relationships, add parent to each
-    if (rowToInsert.relationships.length > 0) {
-      rowToInsert.relationships.forEach((relation) => {
+    if (nestedWrite.relationships.length > 0) {
+      nestedWrite.relationships.forEach((relation) => {
         relation.parent = insertedRow.id
         relationsToInsert.push(relation)
       })
     }
 
     // If there are texts, add parent to each
-    if (rowToInsert.texts.length > 0) {
-      rowToInsert.texts.forEach((textRow) => {
+    if (nestedWrite.texts.length > 0) {
+      nestedWrite.texts.forEach((textRow) => {
         textRow.parent = insertedRow.id
         textsToInsert.push(textRow)
       })
     }
 
     // If there are numbers, add parent to each
-    if (rowToInsert.numbers.length > 0) {
-      rowToInsert.numbers.forEach((numberRow) => {
+    if (nestedWrite.numbers.length > 0) {
+      nestedWrite.numbers.forEach((numberRow) => {
         numberRow.parent = insertedRow.id
         numbersToInsert.push(numberRow)
       })
@@ -319,22 +390,35 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     // //////////////////////////////////
 
     if (localesToInsert.length > 0) {
-      const localeTableName = `${tableName}${adapter.localesSuffix}`
       const localeTable = adapter.tables[`${tableName}${adapter.localesSuffix}`]
 
-      if (operation === 'update') {
-        await adapter.deleteWhere({
+      if (operation === 'update' && isUpdatingAfterInsertConflict) {
+        for (const localeRow of localesToInsert) {
+          await adapter.insert({
+            db,
+            onConflictDoUpdate: {
+              set: localeRow,
+              target: [localeTable._locale, localeTable._parentID],
+            },
+            tableName: localeTableName,
+            values: localeRow,
+          })
+        }
+      } else {
+        if (operation === 'update') {
+          await adapter.deleteWhere({
+            db,
+            tableName: localeTableName,
+            where: eq(localeTable._parentID, insertedRow.id),
+          })
+        }
+
+        await adapter.insert({
           db,
           tableName: localeTableName,
-          where: eq(localeTable._parentID, insertedRow.id),
+          values: localesToInsert,
         })
       }
-
-      await adapter.insert({
-        db,
-        tableName: localeTableName,
-        values: localesToInsert,
-      })
     }
 
     // //////////////////////////////////
@@ -345,19 +429,19 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
 
     if (operation === 'update' && hasCompanionRelation({ adapter, relation: '_rels', tableName })) {
       // Filter out specific item deletions (those with itemToRemove) from general path deletions
-      const generalRelationshipDeletes = rowToInsert.relationshipsToDelete.filter(
+      const generalRelationshipDeletes = nestedWrite.relationshipsToDelete.filter(
         (rel) => !('itemToRemove' in rel),
       )
 
       await deleteExistingRowsByPath({
         adapter,
-        appends: rowToInsert.arraysToPush,
+        appends: nestedWrite.arraysToPush,
         db,
         localeColumnName: 'locale',
         parentColumnName: 'parent',
         parentID: insertedRow.id,
         pathColumnName: 'path',
-        pathPrefixesToDelete: rowToInsert.pathPrefixesToDelete,
+        pathPrefixesToDelete: nestedWrite.pathPrefixesToDelete,
         rows: [...relationsToInsert, ...generalRelationshipDeletes],
         tableName: relationshipsTableName,
       })
@@ -375,9 +459,9 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     // HANDLE RELATIONSHIP $push OPERATIONS
     // //////////////////////////////////
 
-    if (rowToInsert.relationshipsToAppend.length > 0) {
+    if (nestedWrite.relationshipsToAppend.length > 0) {
       // Prepare all relationships for batch insert (order will be set after max query)
-      const relationshipsToInsert = rowToInsert.relationshipsToAppend.map((rel) => {
+      const relationshipsToInsert = nestedWrite.relationshipsToAppend.map((rel) => {
         const parentId = id || insertedRow.id
         const row: Record<string, unknown> = {
           parent: parentId, // Use 'parent' key for Drizzle table
@@ -502,11 +586,11 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     // HANDLE RELATIONSHIP $remove OPERATIONS
     // //////////////////////////////////
 
-    if (rowToInsert.relationshipsToDelete.some((rel) => 'itemToRemove' in rel)) {
+    if (nestedWrite.relationshipsToDelete.some((rel) => 'itemToRemove' in rel)) {
       const relationshipTable = adapter.tables[relationshipsTableName]
 
       if (relationshipTable) {
-        for (const relToDelete of rowToInsert.relationshipsToDelete) {
+        for (const relToDelete of nestedWrite.relationshipsToDelete) {
           if ('itemToRemove' in relToDelete && relToDelete.itemToRemove) {
             const item = relToDelete.itemToRemove
             const parentId = (id || insertedRow.id) as number | string
@@ -563,14 +647,14 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     ) {
       await deleteExistingRowsByPath({
         adapter,
-        appends: rowToInsert.arraysToPush,
+        appends: nestedWrite.arraysToPush,
         db,
         localeColumnName: 'locale',
         parentColumnName: 'parent',
         parentID: insertedRow.id,
         pathColumnName: 'path',
-        pathPrefixesToDelete: rowToInsert.pathPrefixesToDelete,
-        rows: [...textsToInsert, ...rowToInsert.textsToDelete],
+        pathPrefixesToDelete: nestedWrite.pathPrefixesToDelete,
+        rows: [...textsToInsert, ...nestedWrite.textsToDelete],
         tableName: textsTableName,
       })
     }
@@ -595,14 +679,14 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     ) {
       await deleteExistingRowsByPath({
         adapter,
-        appends: rowToInsert.arraysToPush,
+        appends: nestedWrite.arraysToPush,
         db,
         localeColumnName: 'locale',
         parentColumnName: 'parent',
         parentID: insertedRow.id,
         pathColumnName: 'path',
-        pathPrefixesToDelete: rowToInsert.pathPrefixesToDelete,
-        rows: [...numbersToInsert, ...rowToInsert.numbersToDelete],
+        pathPrefixesToDelete: nestedWrite.pathPrefixesToDelete,
+        rows: [...numbersToInsert, ...nestedWrite.numbersToDelete],
         tableName: numbersTableName,
       })
     }
@@ -620,16 +704,16 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     // //////////////////////////////////
 
     if (operation === 'update') {
-      for (const arrayTableName of Object.keys(rowToInsert.arrays)) {
+      for (const arrayTableName of Object.keys(nestedWrite.arrays)) {
         await deleteExistingArrayRows({
           adapter,
           db,
           parentID: insertedRow.id,
-          preserveLocales: rowToInsert.arraysToPush[arrayTableName]?.locales,
+          preserveLocales: nestedWrite.arraysToPush[arrayTableName]?.locales,
           tableName: arrayTableName,
         })
       }
-      for (const tableName of rowToInsert.blocksToDelete) {
+      for (const tableName of nestedWrite.blocksToDelete) {
         const blockTable = adapter.tables[tableName]
         await adapter.deleteWhere({
           db,
@@ -637,7 +721,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
           where: and(
             eq(blockTable._parentID, insertedRow.id),
             excludeAppendedArrayPaths({
-              appends: rowToInsert.arraysToPush,
+              appends: nestedWrite.arraysToPush,
               localeColumn: blockTable._locale,
               pathColumn: blockTable._path,
             }),
@@ -650,28 +734,42 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
       adapter,
       blockRows: true,
       db,
-      rowsByParent: [{ parentID: insertedRow.id, rows: rowToInsert.blocks }],
+      rowsByParent: [{ parentID: insertedRow.id, rows: nestedWrite.blocks }],
     })
     await insertArrayAndBlockRows({
       adapter,
       db,
-      rowsByParent: [{ parentID: insertedRow.id, rows: rowToInsert.arrays }],
+      rowsByParent: [{ parentID: insertedRow.id, rows: nestedWrite.arrays }],
     })
 
     // //////////////////////////////////
     // INSERT hasMany SELECTS
     // //////////////////////////////////
 
-    for (const [selectTableName, tableRows] of Object.entries(rowToInsert.selects)) {
+    const selectTableNames = new Set([
+      ...Object.keys(nestedWrite.selects),
+      ...Object.keys(nestedWrite.selectsToDelete),
+    ])
+    for (const selectTableName of selectTableNames) {
+      const tableRows = nestedWrite.selects[selectTableName] ?? []
       const selectTable = adapter.tables[selectTableName]
       const parentTableName = adapter.rawRelations[selectTableName]?.parent?.to
-      // Replacing array or block rows already deletes their selections through the foreign key.
+      // Deleting array or block rows clears their selections through the foreign key.
       if (operation === 'update' && parentTableName === tableName) {
-        await adapter.deleteWhere({
-          db,
-          tableName: selectTableName,
-          where: eq(selectTable.parent, insertedRow.id),
-        })
+        for (const { locale } of nestedWrite.selectsToDelete[selectTableName] ?? []) {
+          const constraints = [eq(selectTable.parent, insertedRow.id)]
+          if (typeof locale === 'string') {
+            if (!selectTable.locale) {
+              throw new Error(
+                `Could not limit the select replacement for table "${selectTableName}" to locale "${locale}".`,
+              )
+            }
+            constraints.push(eq(selectTable.locale, locale))
+          } else if (selectTable.locale) {
+            constraints.push(isNull(selectTable.locale))
+          }
+          await adapter.deleteWhere({ db, tableName: selectTableName, where: and(...constraints) })
+        }
       }
 
       if (tableRows.length) {

@@ -275,6 +275,7 @@ export const getLexicalHooks: (args: {
     beforeChange: [
       async (args) => {
         const {
+          id: documentID,
           collection,
           context: _context,
           data,
@@ -407,7 +408,7 @@ export const getLexicalHooks: (args: {
 
             if (subFields?.length) {
               await beforeChangeTraverseFields({
-                id,
+                id: documentID,
                 blockData: nodeSiblingData,
                 collection,
                 context,

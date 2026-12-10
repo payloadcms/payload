@@ -94,6 +94,10 @@ export type Execute<T> = (args: {
 
 export type Insert = (args: {
   db: PostgresDB | TransactionPg
+  onConflictDoNothing?: {
+    target?: GenericColumn | GenericColumn[]
+    where?: SQL
+  }
   onConflictDoUpdate?: PgInsertOnConflictDoUpdateConfig<any>
   /** Return storage rows in input order when the caller cannot distinguish their positions. */
   returningInOrder?: boolean

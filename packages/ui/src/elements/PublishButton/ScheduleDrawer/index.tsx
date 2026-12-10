@@ -126,9 +126,13 @@ export const ScheduleDrawer: React.FC<Props> = ({
   const deleteHandler = React.useCallback(
     async (id: number | string) => {
       try {
-        await schedulePublish({
+        const result = (await schedulePublish({
           deleteID: id,
-        })
+        })) as { error?: string }
+        if (result?.error) {
+          throw new Error(result.error)
+        }
+
         await fetchUpcoming()
         toast.success(t('general:deletedSuccessfully'))
       } catch (err) {

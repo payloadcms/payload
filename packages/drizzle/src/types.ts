@@ -117,6 +117,7 @@ export type Execute<T> = (args: {
 
 export type Insert = (args: {
   db: DrizzleTransaction | LibSQLDatabase | PostgresDB
+  onConflictDoNothing?: unknown
   onConflictDoUpdate?: unknown
   /** Return storage rows in input order when the caller cannot distinguish their positions. */
   returningInOrder?: boolean
