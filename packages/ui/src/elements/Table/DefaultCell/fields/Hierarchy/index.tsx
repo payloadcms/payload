@@ -94,7 +94,7 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
   )
 
   const IconComponent = hierarchyConfig?.allowHasMany === false ? FolderIcon : TagIcon
-  const HierarchyIcon = customCellProps?.hierarchyIcon as React.ReactNode | undefined
+  const HierarchyIcon = customCellProps?.HierarchyIcon as React.ReactNode | undefined
   const Icon = HierarchyIcon ?? <IconComponent />
   const MoveDrawerIcon = customCellProps?.MoveDrawerIcon as React.ReactNode | undefined
 

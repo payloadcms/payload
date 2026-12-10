@@ -371,9 +371,8 @@ export function HierarchyTable({
         _collectionLabel: childrenLabel,
         _collectionSlug: collectionSlug,
         _hasChildren: Boolean(doc._hasChildren),
-        _hierarchyIcon: TableIcon,
       })),
-    [TableIcon, allowedCollectionsFieldName, childDocs, childrenLabel, collectionSlug],
+    [allowedCollectionsFieldName, childDocs, childrenLabel, collectionSlug],
   )
 
   const hasChildren = (childPaginationData.totalDocs || 0) > 0
@@ -509,6 +508,7 @@ export function HierarchyTable({
         className: `${baseClass}__col-name`,
         heading: t('general:name'),
         isLinked: true,
+        TableIcon,
       },
       {
         accessor: 'collection',
@@ -523,7 +523,7 @@ export function HierarchyTable({
         heading: t('general:updatedAt'),
       },
     ],
-    [t],
+    [TableIcon, t],
   )
 
   if (!hasChildren && !hasRelated) {

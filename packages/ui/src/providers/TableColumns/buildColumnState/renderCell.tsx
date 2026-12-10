@@ -145,8 +145,8 @@ export function renderCell({
     cellData,
     customCellProps: {
       ...baseCellClientProps.customCellProps,
-      ...(HierarchyIcon ? { hierarchyIcon: HierarchyIcon } : {}),
-      ...(MoveDrawerIcon ? { MoveDrawerIcon } : {}),
+      HierarchyIcon,
+      MoveDrawerIcon,
     },
     field: enrichedClientField,
     link: shouldLink,
