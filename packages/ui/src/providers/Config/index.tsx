@@ -8,7 +8,7 @@ import type {
   GlobalSlug,
 } from 'payload'
 
-import React, { createContext, use, useCallback, useEffect, useMemo } from 'react'
+import React, { createContext, use, useEffect, useMemo } from 'react'
 
 import { useControllableState } from '../../hooks/useControllableState.js'
 
@@ -41,6 +41,42 @@ export type ClientConfigContext = {
 
 const RootConfigContext = createContext<ClientConfigContext | undefined>(undefined)
 
+/**
+ * Build lookup maps for collections and globals so `getEntityConfig` can do O(1) lookups by slug.
+ */
+function createConfigContextValue({
+  config,
+  setConfig,
+}: {
+  config: ClientConfig
+  setConfig: (config: ClientConfig) => void
+}): ClientConfigContext {
+  const collectionsBySlug: Record<string, ClientCollectionConfig> = {}
+  const globalsBySlug: Record<string, ClientGlobalConfig> = {}
+
+  for (const collection of config.collections) {
+    collectionsBySlug[collection.slug] = collection
+  }
+
+  for (const global of config.globals) {
+    globalsBySlug[global.slug] = global
+  }
+
+  const getEntityConfig: GetEntityConfigFn = (args) => {
+    if ('collectionSlug' in args && args.collectionSlug) {
+      return collectionsBySlug[args.collectionSlug] ?? null
+    }
+
+    if ('globalSlug' in args && args.globalSlug) {
+      return globalsBySlug[args.globalSlug] ?? null
+    }
+
+    return null as any
+  }
+
+  return { config, getEntityConfig, setConfig }
+}
+
 export const ConfigProvider: React.FC<{
   readonly children: React.ReactNode
   readonly config: ClientConfig
@@ -50,40 +86,9 @@ export const ConfigProvider: React.FC<{
   // useControllableState handles this for us.
   const [config, setConfig] = useControllableState<ClientConfig>(configFromProps)
 
-  // Build lookup maps for collections and globals so we can do O(1) lookups by slug
-  const { collectionsBySlug, globalsBySlug } = useMemo(() => {
-    const collectionsBySlug: Record<string, ClientCollectionConfig> = {}
-    const globalsBySlug: Record<string, ClientGlobalConfig> = {}
-
-    for (const collection of config.collections) {
-      collectionsBySlug[collection.slug] = collection
-    }
-
-    for (const global of config.globals) {
-      globalsBySlug[global.slug] = global
-    }
-
-    return { collectionsBySlug, globalsBySlug }
-  }, [config])
-
-  const getEntityConfig = useCallback<GetEntityConfigFn>(
-    (args) => {
-      if ('collectionSlug' in args && args.collectionSlug) {
-        return collectionsBySlug[args.collectionSlug] ?? null
-      }
-
-      if ('globalSlug' in args && args.globalSlug) {
-        return globalsBySlug[args.globalSlug] ?? null
-      }
-
-      return null as any
-    },
-    [collectionsBySlug, globalsBySlug],
-  )
-
   const value = useMemo(
-    () => ({ config, getEntityConfig, setConfig }),
-    [config, getEntityConfig, setConfig],
+    () => createConfigContextValue({ config, setConfig }),
+    [config, setConfig],
   )
 
   return <RootConfigContext value={value}>{children}</RootConfigContext>
@@ -106,7 +111,8 @@ export const PageConfigProvider: React.FC<{
   readonly children: React.ReactNode
   readonly config: ClientConfig
 }> = ({ children, config: configFromProps }) => {
-  const { config: rootConfig, setConfig: setRootConfig } = useConfig()
+  const rootContext = useConfig()
+  const { config: rootConfig, setConfig: setRootConfig } = rootContext
 
   /**
    * This `useEffect` is required in order for the _page_ to be able to refresh the client config,
@@ -119,15 +125,21 @@ export const PageConfigProvider: React.FC<{
   }, [configFromProps, setRootConfig])
 
   // If this component receives a different config than what is in context from the layout, it is stale.
-  // While stale, we instantiate a new context provider that provides the new config until the root context is updated.
+  // While stale, we provide a new context value with the page config until the root context is updated.
+  // Always rendering RootConfigContext keeps the element type stable so React does not unmount/remount children.
   // Unfortunately, referential equality alone does not work bc the reference is lost during server/client serialization,
   // so we need to also compare the `unauthenticated` property.
-  if (
+  const isStale =
     rootConfig !== configFromProps &&
     rootConfig.unauthenticated !== configFromProps.unauthenticated
-  ) {
-    return <ConfigProvider config={configFromProps}>{children}</ConfigProvider>
-  }
 
-  return children
+  const pageContext = useMemo(
+    () =>
+      isStale
+        ? createConfigContextValue({ config: configFromProps, setConfig: setRootConfig })
+        : null,
+    [isStale, configFromProps, setRootConfig],
+  )
+
+  return <RootConfigContext value={pageContext ?? rootContext}>{children}</RootConfigContext>
 }

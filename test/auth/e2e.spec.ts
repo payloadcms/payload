@@ -234,6 +234,49 @@ describe('Auth', () => {
         expect(dashboardPageSource).toContain('shouldNotShowInClientConfigUnlessAuthenticated')
       })
 
+      test('should not remount the admin page after client-side login', async () => {
+        await logout(page, serverURL)
+
+        const adminURL = formatAdminURL({ adminRoute, path: '', serverURL })
+        const loginURL = formatAdminURL({
+          adminRoute,
+          path: '/login',
+          serverURL,
+        })
+
+        await page.goto(loginURL)
+        await expect(page.locator('#field-email')).toBeVisible()
+
+        await page.evaluate(() => {
+          document.body.dataset.templateRemounted = 'false'
+          const observer = new MutationObserver((mutations) => {
+            for (const mutation of mutations) {
+              for (const node of mutation.removedNodes) {
+                if (
+                  node instanceof Element &&
+                  (node.matches('.template-default') ||
+                    node.matches('.dashboard') ||
+                    node.querySelector('.dashboard'))
+                ) {
+                  document.body.dataset.templateRemounted = 'true'
+                }
+              }
+            }
+          })
+          observer.observe(document.body, { childList: true, subtree: true })
+        })
+
+        await page.fill('#field-email', devUser.email)
+        await page.fill('#field-password', devUser.password)
+        await page.click('[type=submit]')
+        await page.waitForURL(adminURL)
+
+        await expect(page.locator('.dashboard')).toBeVisible()
+        await expect(page.locator('#authenticated-client-config')).toBeAttached()
+
+        await expect(page.locator('body')).toHaveAttribute('data-template-remounted', 'false')
+      })
+
       test('should allow change password', async () => {
         await page.goto(url.account)
         const emailBeforeSave = await page.locator('#field-email').inputValue()
