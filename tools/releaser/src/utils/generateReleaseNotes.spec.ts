@@ -34,6 +34,17 @@ const releaseBumpCommit: GitCommit = {
   type: 'chore',
 }
 
+/** Answers every per-commit author lookup with one GitHub user */
+function stubGitHub() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ author: { email: 'dev@example.com', login: 'dev' } }),
+    })),
+  )
+}
+
 describe('generateReleaseNotes', () => {
   afterEach(() => {
     vi.clearAllMocks()
@@ -143,6 +154,126 @@ describe('generateReleaseNotes', () => {
     expect(changelog).toContain('compare/v3.91.0...v3.92.0')
     expect(releaseUrl).toContain('tag=v3.92.0')
     expect(releaseUrl).not.toContain('prerelease=1')
+  })
+
+  it.each([
+    'Written with AI',
+    'Written with AI.',
+    '🤖 Written with AI',
+    '_Written with AI_',
+    '> Drafted with AI',
+    'Written by AI',
+    'Redacted with AI',
+    'Written with AI (Claude Code).',
+    'Generated with Claude Code',
+    '> Written by AI (Claude Code). The measurements were also run by AI.',
+    '🤖 Generated with [Claude Code](https://claude.com/claude-code)',
+  ])('should drop a trailing "%s" line from breaking change notes', async (attribution) => {
+    vi.mocked(getLatestCommits).mockResolvedValueOnce([
+      {
+        ...featureCommit,
+        body: [
+          'Some context.',
+          '',
+          '## Breaking Changes',
+          '',
+          'Rename the `foo` option to `bar`.',
+          '',
+          attribution,
+          '',
+          '---------',
+          '',
+          'Co-authored-by: Dev <dev@example.com>',
+        ].join('\n'),
+        isBreaking: true,
+      },
+    ])
+    stubGitHub()
+
+    const { releaseNotes } = await generateReleaseNotes({
+      fromVersion: 'v4.0.0-beta.1',
+      toVersion: 'v4.0.0-beta.2',
+    })
+
+    expect(releaseNotes).toContain('Rename the `foo` option to `bar`.')
+    expect(releaseNotes).not.toContain(attribution)
+  })
+
+  it.each([
+    'Generated with AI SDK v4, existing clients must be regenerated before upgrading.',
+    'Generated with AI, existing clients must be regenerated before upgrading.',
+    'Generated with Claude SDK v4? Regenerate your clients before upgrading.',
+    'Written with AI (Claude Code). Regenerate your clients before upgrading.',
+    'Generated with AI. Existing clients must be regenerated.',
+  ])('should keep migration instructions: %s', async (instruction) => {
+    vi.mocked(getLatestCommits).mockResolvedValueOnce([
+      {
+        ...featureCommit,
+        body: [
+          '## Breaking Changes',
+          '',
+          'Rename the `foo` option to `bar`.',
+          '',
+          instruction,
+        ].join('\n'),
+        isBreaking: true,
+      },
+    ])
+    stubGitHub()
+
+    const { releaseNotes } = await generateReleaseNotes({
+      fromVersion: 'v4.0.0-beta.1',
+      toVersion: 'v4.0.0-beta.2',
+    })
+
+    expect(releaseNotes).toContain(instruction)
+  })
+
+  it('should drop a trailing Claude Code session link and the attribution above it', async () => {
+    vi.mocked(getLatestCommits).mockResolvedValueOnce([
+      {
+        ...featureCommit,
+        body: [
+          '## Breaking Changes',
+          '',
+          'Rename the `foo` option to `bar`.',
+          '',
+          'Written with AI.',
+          '',
+          'https://claude.ai/code/session_01FrjEafVqvNLJv9S5yQXMpu',
+        ].join('\n'),
+        isBreaking: true,
+      },
+    ])
+    stubGitHub()
+
+    const { releaseNotes } = await generateReleaseNotes({
+      fromVersion: 'v4.0.0-beta.1',
+      toVersion: 'v4.0.0-beta.2',
+    })
+
+    expect(releaseNotes).toContain('Rename the `foo` option to `bar`.')
+    expect(releaseNotes).not.toContain('Written with AI')
+    expect(releaseNotes).not.toContain('claude.ai/code')
+  })
+
+  it('should drop an AI attribution line from first-paragraph breaking change notes', async () => {
+    vi.mocked(getLatestCommits).mockResolvedValueOnce([
+      {
+        ...featureCommit,
+        body: 'Rename the `foo` option to `bar`.\nWritten with AI',
+        isBreaking: true,
+      },
+    ])
+    stubGitHub()
+
+    const { releaseNotes } = await generateReleaseNotes({
+      fromVersion: 'v4.0.0-beta.1',
+      toVersion: 'v4.0.0-beta.2',
+    })
+
+    expect(releaseNotes).toContain('Rename the `foo` option to `bar`.')
+    expect(releaseNotes).not.toContain('Written with AI')
   })
 
   it('should drop release bump commits from a HEAD range', async () => {
