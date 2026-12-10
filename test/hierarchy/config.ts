@@ -31,7 +31,7 @@ export const Categories: CollectionConfig = {
       components: {
         Icon: {
           clientProps: { color: '#39FF14' }, // Neon Green
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
+          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
         },
       },
       injectSidebarTab: false,
@@ -63,7 +63,7 @@ export const Pages: CollectionConfig = {
       components: {
         Icon: {
           clientProps: { color: '#FF1493' }, // Neon Pink
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
+          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
         },
       },
     },
@@ -92,7 +92,7 @@ export const Regions: CollectionConfig = {
       components: {
         Icon: {
           clientProps: { color: '#ff0077' }, // Neon Cyan
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
+          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
         },
       },
     },
@@ -119,7 +119,7 @@ export const Departments: CollectionConfig = {
       components: {
         Icon: {
           clientProps: { color: '#FF6600' }, // Neon Orange
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
+          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
         },
       },
     },
@@ -185,7 +185,7 @@ export const Organizations: CollectionConfig = {
       components: {
         Icon: {
           clientProps: { color: '#00BFFF' }, // Neon Blue
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
+          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
         },
       },
     },
@@ -227,7 +227,7 @@ export const Folders: CollectionConfig = {
       components: {
         Icon: {
           clientProps: { color: '#BF00FF' }, // Neon Purple
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
+          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
         },
       },
     },
@@ -280,7 +280,7 @@ export const Products: CollectionConfig = {
       components: {
         Icon: {
           clientProps: { color: '#FFFF00' }, // Neon Yellow
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
+          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
         },
       },
     },
