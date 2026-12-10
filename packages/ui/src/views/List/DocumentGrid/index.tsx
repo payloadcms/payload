@@ -14,6 +14,7 @@ import { getDocumentListItemURL } from '../getDocumentListItemURL.js'
 
 type DocumentGridProps = {
   readonly adminRoute: string
+  readonly collectionIcon?: React.ReactNode
   readonly collectionLabel: string
   readonly collectionSlug: string
   readonly docs: Record<string, unknown>[]
@@ -47,6 +48,7 @@ const getDocumentTitle = ({
 export const DocumentGrid: React.FC<DocumentGridProps> = ({
   id,
   adminRoute,
+  collectionIcon,
   collectionLabel,
   collectionSlug,
   docs,
@@ -100,7 +102,7 @@ export const DocumentGrid: React.FC<DocumentGridProps> = ({
                 ? () => setSelection(id)
                 : undefined
             }
-            placeholder={<DocumentIcon />}
+            placeholder={collectionIcon ?? <DocumentIcon />}
             thumbnail={thumbnailSrc ? { alt: title, src: thumbnailSrc } : undefined}
             title={title}
           />
