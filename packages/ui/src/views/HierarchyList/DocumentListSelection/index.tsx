@@ -73,27 +73,26 @@ function DeleteSelectedDocuments({
     return null
   }
 
-  const selectedHierarchyCollections = config.collections.filter(
-    (collection) => collection.hierarchy && selections[collection.slug],
-  )
+  const selectedCollections = config.collections.filter((collection) => selections[collection.slug])
+  const includesHierarchyCollection = selectedCollections.some((collection) => collection.hierarchy)
 
   return (
     <DeleteMany
       afterDelete={afterDelete}
-      confirmationClassName={
-        selectedHierarchyCollections.length > 0 ? 'hierarchy-deletion-dialog' : undefined
-      }
+      confirmationClassName={includesHierarchyCollection ? 'hierarchy-deletion-dialog' : undefined}
       hasDeletePermission={canDelete}
       hasTrashPermission={canDelete}
       modalPrefix="hierarchy-list"
       renderConfirmationContent={
-        selectedHierarchyCollections.length > 0
-          ? ({ deletePermanently, isOpen }) => (
+        includesHierarchyCollection
+          ? ({ deletePermanently, isOpen, onReadyChange }) => (
               <HierarchyDeletionWarning
-                collections={selectedHierarchyCollections}
+                bulk
+                collections={selectedCollections}
                 hasDeletePermission={canDelete}
                 hasTrashPermission={canDelete}
                 isOpen={isOpen}
+                onReadyChange={onReadyChange}
                 permanentlyDelete={deletePermanently}
                 selections={selections}
                 viewType={viewType === 'trash' ? 'trash' : undefined}

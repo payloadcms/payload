@@ -16,7 +16,12 @@ export type { SchemaBuildContext } from '../database/createSchemaBuildContext.js
 export { getNestedRelationshipReadConstraint } from '../database/nestedRelationshipReadConstraint.js'
 export {
   getHierarchyDeletionPreview,
+  getHierarchyDeletionPreviews,
   type HierarchyDeletionPreviewItem,
+  type HierarchyDeletionPreviewMode,
+  type HierarchyDeletionPreviewModes,
+  type HierarchyDeletionPreviewRequest,
+  type HierarchyDeletionPreviewRequestsByMode,
   type HierarchyDeletionPreviewSelection,
 } from '../hierarchy/getHierarchyDeletionPreview.js'
 export { getLLMInstructions } from '../llm-instructions/getInstructions.js'

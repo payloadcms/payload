@@ -10,7 +10,7 @@ import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { mergeListSearchAndWhere } from '../utilities/mergeListSearchAndWhere.js'
 import { appendVersionToQueryKey } from '../versions/drafts/appendVersionToQueryKey.js'
 
-type Document = { deletedAt?: string } & JsonObject & TypeWithID
+type PreviewDocument = { deletedAt?: string } & JsonObject & TypeWithID
 
 export type HierarchyDeletionPreviewItem = {
   action: 'alreadyTrashed' | 'delete' | 'trash'
@@ -25,6 +25,7 @@ export type HierarchyDeletionPreviewSelection = Record<
 >
 
 type Args = {
+  bulk?: boolean
   permanentlyDelete: boolean
   req: PayloadRequest
   search?: string
@@ -33,11 +34,54 @@ type Args = {
   where?: Where
 }
 
+export type HierarchyDeletionPreviewRequest = Omit<Args, 'req'>
+
+export type HierarchyDeletionPreviewMode = {
+  items: HierarchyDeletionPreviewItem[]
+  status: 'error' | 'ready'
+}
+
+export type HierarchyDeletionPreviewRequestsByMode = {
+  permanent: HierarchyDeletionPreviewRequest
+  trash: HierarchyDeletionPreviewRequest
+}
+
+export type HierarchyDeletionPreviewModes = {
+  permanent: HierarchyDeletionPreviewMode
+  trash: HierarchyDeletionPreviewMode
+}
+
+type DeletionCandidate = { id: number | string; needsTrash: boolean }
+type DeletionCandidates = Map<string, DeletionCandidate>
+
+type PreviewReadCache = {
+  assignedDocuments: Map<string, Promise<DeletionCandidates>>
+  documents: Map<string, Promise<DeletionCandidates>>
+  titles: Map<string, Promise<null | string>>
+}
+
+function createPreviewReadCache(): PreviewReadCache {
+  return { assignedDocuments: new Map(), documents: new Map(), titles: new Map() }
+}
+
+function cacheQuery<T>(
+  cache: Map<string, Promise<T>>,
+  key: string,
+  query: () => Promise<T>,
+): Promise<T> {
+  let result = cache.get(key)
+  if (!result) {
+    result = query()
+    cache.set(key, result)
+  }
+  return result
+}
+
 function getLocalizedTitle({
   doc,
   fieldName,
 }: {
-  doc: Document
+  doc: PreviewDocument
   fieldName: string
 }): null | string {
   const value: unknown = doc[fieldName]
@@ -60,7 +104,7 @@ function getLocalizedTitle({
   return null
 }
 
-async function getVisibleTitle({
+async function getReadableTitle({
   id,
   collection,
   req,
@@ -79,7 +123,7 @@ async function getVisibleTitle({
       req,
       trash: true,
     })
-    const visibleDoc = doc as Document
+    const visibleDoc = doc as PreviewDocument
     const titleField = collection.admin.useAsTitle
     return (
       (titleField !== 'id' && titleField
@@ -94,7 +138,7 @@ async function getVisibleTitle({
   }
 }
 
-async function findStoredAndLatest({
+async function findStoredAndDraftMatches({
   collection,
   overrideAccess = true,
   req,
@@ -104,7 +148,7 @@ async function findStoredAndLatest({
   overrideAccess?: boolean
   req: PayloadRequest
   where: Where
-}): Promise<Map<string, { id: number | string; needsTrash: boolean }>> {
+}): Promise<DeletionCandidates> {
   const findArgs = {
     collection: collection.slug,
     depth: 0,
@@ -112,7 +156,6 @@ async function findStoredAndLatest({
     pagination: false,
     req,
     select: { id: true, deletedAt: true } as const,
-    showHiddenFields: true,
     sort: 'id',
     trash: true,
     where,
@@ -121,7 +164,7 @@ async function findStoredAndLatest({
   const latest = hasDraftsEnabled(collection)
     ? await req.payload.find({ ...findArgs, draft: true })
     : stored
-  const documents = new Map<string, { id: number | string; needsTrash: boolean }>()
+  const documents: DeletionCandidates = new Map()
 
   for (const doc of [...stored.docs, ...latest.docs]) {
     const key = String(doc.id)
@@ -144,12 +187,12 @@ async function findAssignedDocuments({
   fieldName: string
   id: number | string
   req: PayloadRequest
-}): Promise<Map<string, { id: number | string; needsTrash: boolean }>> {
+}): Promise<DeletionCandidates> {
   const allLocalesReq = isolateObjectProperty(req, 'locale')
   allLocalesReq.locale = 'all'
   const query = { collection: collection.slug, locale: 'all' as const, req: allLocalesReq }
   const where = { [fieldName]: { equals: id } }
-  const stored = await req.payload.db.find<Document>({
+  const stored = await req.payload.db.find<PreviewDocument>({
     ...query,
     joins: false,
     limit: 0,
@@ -157,7 +200,7 @@ async function findAssignedDocuments({
     where,
   })
   const latest = hasDraftsEnabled(collection)
-    ? await req.payload.db.findVersions<Document>({
+    ? await req.payload.db.findVersions<PreviewDocument>({
         ...query,
         limit: 0,
         pagination: false,
@@ -166,7 +209,7 @@ async function findAssignedDocuments({
         },
       })
     : null
-  const documents = new Map<string, { id: number | string; needsTrash: boolean }>()
+  const documents: DeletionCandidates = new Map()
 
   for (const doc of stored.docs) {
     const key = String(doc.id)
@@ -186,19 +229,21 @@ async function findAssignedDocuments({
   return documents
 }
 
-export async function getHierarchyDeletionPreview({
+async function buildHierarchyDeletionPreview({
+  bulk = false,
   permanentlyDelete,
+  readCache,
   req,
   search,
   selections,
   viewType,
   where,
-}: Args): Promise<HierarchyDeletionPreviewItem[]> {
+}: { readCache: PreviewReadCache } & Args): Promise<HierarchyDeletionPreviewItem[]> {
   const topLevelItems = new Map<string, HierarchyDeletionPreviewItem>()
   const visitedHierarchy = new Set<string>()
-  const assignedItems = new Map<string, HierarchyDeletionPreviewItem>()
+  const previewedAssignedItems = new Map<string, HierarchyDeletionPreviewItem>()
 
-  async function visitHierarchy({
+  async function buildPreviewTree({
     id,
     collection,
     deletionMode,
@@ -233,17 +278,20 @@ export async function getHierarchyDeletionPreview({
       action: deletionMode === 'delete' ? 'delete' : needsTrash ? 'trash' : 'alreadyTrashed',
       children: [],
       collectionSlug: collection.slug,
-      title: await getVisibleTitle({ id, collection, req }),
+      title: await cacheQuery(readCache.titles, `${collection.slug}:${id}`, () =>
+        getReadableTitle({ id, collection, req }),
+      ),
     }
     const nextPath = new Set(path).add(key)
-    const children = await findStoredAndLatest({
-      collection,
-      req,
-      where: { [collection.hierarchy.parentFieldName]: { equals: id } },
-    })
+    const childWhere = { [collection.hierarchy.parentFieldName]: { equals: id } }
+    const children = await cacheQuery(
+      readCache.documents,
+      JSON.stringify([collection.slug, true, childWhere]),
+      () => findStoredAndDraftMatches({ collection, req, where: childWhere }),
+    )
 
     for (const child of children.values()) {
-      const nested = await visitHierarchy({
+      const nested = await buildPreviewTree({
         id: child.id,
         collection,
         deletionMode,
@@ -265,12 +313,11 @@ export async function getHierarchyDeletionPreview({
       if (hasMany) {
         continue
       }
-      const assigned = await findAssignedDocuments({
-        id,
-        collection: relatedCollection,
-        fieldName,
-        req,
-      })
+      const assigned = await cacheQuery(
+        readCache.assignedDocuments,
+        JSON.stringify([relatedCollection.slug, fieldName, id]),
+        () => findAssignedDocuments({ id, collection: relatedCollection, fieldName, req }),
+      )
 
       for (const doc of assigned.values()) {
         const assignedKey = `${collectionSlug}:${doc.id}`
@@ -283,12 +330,12 @@ export async function getHierarchyDeletionPreview({
         if (action === 'alreadyTrashed') {
           continue
         }
-        const existing = assignedItems.get(assignedKey)
+        const existing = previewedAssignedItems.get(assignedKey)
         if (existing) {
           continue
         }
         const assignedItem: HierarchyDeletionPreviewItem | undefined = relatedCollection.hierarchy
-          ? await visitHierarchy({
+          ? await buildPreviewTree({
               id: doc.id,
               collection: relatedCollection,
               deletionMode: action,
@@ -299,12 +346,14 @@ export async function getHierarchyDeletionPreview({
               action,
               children: [],
               collectionSlug,
-              title: await getVisibleTitle({ id: doc.id, collection: relatedCollection, req }),
+              title: await cacheQuery(readCache.titles, `${collectionSlug}:${doc.id}`, () =>
+                getReadableTitle({ id: doc.id, collection: relatedCollection, req }),
+              ),
             }
         if (!assignedItem) {
           continue
         }
-        assignedItems.set(assignedKey, assignedItem)
+        previewedAssignedItems.set(assignedKey, assignedItem)
         item.children.push(assignedItem)
       }
     }
@@ -314,9 +363,12 @@ export async function getHierarchyDeletionPreview({
 
   for (const [collectionSlug, selection] of Object.entries(selections)) {
     const collection = req.payload.collections[collectionSlug]?.config
-    if (!collection?.hierarchy) {
+    if (!collection) {
       continue
     }
+
+    const deletionMode = permanentlyDelete || !collection.trash ? 'delete' : 'trash'
+    const trashData = deletionMode === 'trash' ? { deletedAt: new Date().toISOString() } : undefined
 
     const selectionWhere: Where = selection.all
       ? viewType === 'trash'
@@ -325,39 +377,57 @@ export async function getHierarchyDeletionPreview({
       : viewType === 'trash'
         ? { and: [{ id: { in: selection.ids ?? [] } }, { deletedAt: { exists: true } }] }
         : { id: { in: selection.ids ?? [] } }
-    const roots = await findStoredAndLatest({
-      collection,
-      overrideAccess: false,
-      req,
-      where: mergeListSearchAndWhere({
-        collectionConfig: collection,
-        search: search ?? '',
-        where: selection.all && where ? { and: [selectionWhere, where] } : selectionWhere,
-      }),
+    const rootWhere = mergeListSearchAndWhere({
+      collectionConfig: collection,
+      search: search ?? '',
+      where: selection.all && where ? { and: [selectionWhere, where] } : selectionWhere,
     })
+    const roots = await cacheQuery(
+      readCache.documents,
+      JSON.stringify([collection.slug, false, rootWhere]),
+      () => findStoredAndDraftMatches({ collection, overrideAccess: false, req, where: rootWhere }),
+    )
 
     for (const root of roots.values()) {
       const deleteAccess = await executeAccess(
-        { id: root.id, slug: collectionSlug, req },
+        { id: bulk ? undefined : root.id, slug: collectionSlug, data: trashData, req },
         collection.access.delete,
       )
+      const updateAccess = trashData
+        ? await executeAccess(
+            { id: bulk ? undefined : root.id, slug: collectionSlug, data: trashData, req },
+            collection.access.update,
+          )
+        : true
       const allowedRoot = await req.payload.db.findOne({
         collection: collectionSlug,
         locale: req.locale!,
         req,
-        where: combineQueries({ id: { equals: root.id } }, deleteAccess),
+        where: combineQueries(
+          combineQueries({ id: { equals: root.id } }, deleteAccess),
+          updateAccess,
+        ),
       })
       if (!allowedRoot) {
         throw new Forbidden(req.t)
       }
 
-      const item = await visitHierarchy({
-        id: root.id,
-        collection,
-        deletionMode: permanentlyDelete ? 'delete' : 'trash',
-        needsTrash: root.needsTrash,
-        path: new Set(),
-      })
+      const item: HierarchyDeletionPreviewItem | undefined = collection.hierarchy
+        ? await buildPreviewTree({
+            id: root.id,
+            collection,
+            deletionMode,
+            needsTrash: root.needsTrash,
+            path: new Set(),
+          })
+        : {
+            action: deletionMode,
+            children: [],
+            collectionSlug,
+            title: await cacheQuery(readCache.titles, `${collectionSlug}:${root.id}`, () =>
+              getReadableTitle({ id: root.id, collection, req }),
+            ),
+          }
       if (item) {
         topLevelItems.set(`${collectionSlug}:${root.id}`, item)
       }
@@ -365,4 +435,32 @@ export async function getHierarchyDeletionPreview({
   }
 
   return [...topLevelItems.values()]
+}
+
+export async function getHierarchyDeletionPreview(
+  args: Args,
+): Promise<HierarchyDeletionPreviewItem[]> {
+  return buildHierarchyDeletionPreview({ ...args, readCache: createPreviewReadCache() })
+}
+
+export async function getHierarchyDeletionPreviews({
+  req,
+  requestsByMode,
+}: {
+  req: PayloadRequest
+  requestsByMode: HierarchyDeletionPreviewRequestsByMode
+}): Promise<HierarchyDeletionPreviewModes> {
+  const readCache = createPreviewReadCache()
+  const [trashResult, permanentResult] = await Promise.allSettled([
+    buildHierarchyDeletionPreview({ ...requestsByMode.trash, readCache, req }),
+    buildHierarchyDeletionPreview({ ...requestsByMode.permanent, readCache, req }),
+  ])
+  const toMode = (
+    result: PromiseSettledResult<HierarchyDeletionPreviewItem[]>,
+  ): HierarchyDeletionPreviewMode =>
+    result.status === 'fulfilled'
+      ? { items: result.value, status: 'ready' }
+      : { items: [], status: 'error' }
+
+  return { permanent: toMode(permanentResult), trash: toMode(trashResult) }
 }

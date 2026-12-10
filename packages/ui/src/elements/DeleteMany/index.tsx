@@ -49,6 +49,7 @@ export type DeleteManyProps = {
   renderConfirmationContent?: (args: {
     deletePermanently: boolean
     isOpen: boolean
+    onReadyChange: (ready: boolean) => void
   }) => React.ReactNode
   /**
    * Optionally pass a search string to filter the documents to be deleted.
@@ -115,6 +116,7 @@ export function DeleteMany({
   const { isModalOpen, openModal } = useModal()
 
   const [deletePermanently, setDeletePermanently] = React.useState(false)
+  const [previewReady, setPreviewReady] = React.useState(false)
   const confirmManyDeleteDrawerSlug = `${modalPrefix ? `${modalPrefix}-` : ''}confirm-delete-many-docs`
   const descriptionID = `${confirmManyDeleteDrawerSlug}-description`
 
@@ -328,6 +330,7 @@ export function DeleteMany({
         aria-label={t('general:delete')}
         className="delete-documents__toggle"
         onClick={() => {
+          setPreviewReady(false)
           openModal(confirmManyDeleteDrawerSlug)
         }}
       >
@@ -362,6 +365,7 @@ export function DeleteMany({
             {renderConfirmationContent?.({
               deletePermanently,
               isOpen: isModalOpen(confirmManyDeleteDrawerSlug),
+              onReadyChange: setPreviewReady,
             })}
             {trash && hasTrashPermission && hasDeletePermission && viewType !== 'trash' && (
               <CheckboxInput
@@ -369,12 +373,16 @@ export function DeleteMany({
                 id="delete-forever"
                 label={t('general:deletePermanently')}
                 name="delete-forever"
-                onToggle={(e) => setDeletePermanently(e.target.checked)}
+                onToggle={(e) => {
+                  setPreviewReady(false)
+                  setDeletePermanently(e.target.checked)
+                }}
               />
             )}
           </React.Fragment>
         }
         className={confirmationClassName}
+        confirmDisabled={Boolean(renderConfirmationContent) && !previewReady}
         confirmingLabel={t('general:deleting')}
         heading={t('general:confirmDeletion')}
         modalSlug={confirmManyDeleteDrawerSlug}

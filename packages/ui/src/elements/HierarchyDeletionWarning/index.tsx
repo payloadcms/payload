@@ -1,9 +1,16 @@
 'use client'
 
 import type { ClientCollectionConfig, Where } from 'payload'
+import type {
+  HierarchyDeletionPreviewMode,
+  HierarchyDeletionPreviewModes,
+  HierarchyDeletionPreviewRequest,
+  HierarchyDeletionPreviewRequestsByMode,
+  HierarchyDeletionPreviewSelection,
+} from 'payload/internal'
 
 import { getTranslation } from '@payloadcms/translations'
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useState } from 'react'
 
 import { DocumentIcon } from '../../icons/Document/index.js'
 import { FolderIcon } from '../../icons/Folder/index.js'
@@ -16,59 +23,65 @@ import './index.css'
 
 const baseClass = 'hierarchy-deletion-warning'
 
-type PreviewItem = {
-  action: 'alreadyTrashed' | 'delete' | 'trash'
-  children: PreviewItem[]
-  collectionSlug: string
-  title: null | string
-}
-
-function getCollectionSlugs(items: PreviewItem[]): string[] {
-  const slugs = new Set<string>()
-
-  const visit = (item: PreviewItem) => {
-    slugs.add(item.collectionSlug)
-    item.children.forEach(visit)
-  }
-
-  items.forEach(visit)
-  return [...slugs]
-}
-
-type Selection = Record<string, { all?: boolean; ids?: (number | string)[] }>
-
-type PreviewRequest = {
-  permanentlyDelete: boolean
-  search?: string
-  selections: Selection
-  viewType?: 'trash'
-  where?: Where
-}
-
-type PreviewMode = {
-  items: PreviewItem[]
-  status: 'error' | 'ready'
-}
-
 type Props = {
+  bulk?: boolean
   collections: ClientCollectionConfig[]
   hasDeletePermission: boolean
   hasTrashPermission: boolean
   id?: string
   isOpen: boolean
+  onReadyChange?: (ready: boolean) => void
   permanentlyDelete: boolean
   search?: string
-  selections: Selection
+  selections: HierarchyDeletionPreviewSelection
   viewType?: 'trash'
   where?: Where
 }
 
+function buildPreviewRequest({
+  bulk,
+  collections,
+  deletePermanently,
+  hasDeletePermission,
+  hasTrashPermission,
+  search,
+  selections,
+  viewType,
+  where,
+}: { deletePermanently: boolean } & Pick<
+  Props,
+  | 'bulk'
+  | 'collections'
+  | 'hasDeletePermission'
+  | 'hasTrashPermission'
+  | 'search'
+  | 'selections'
+  | 'viewType'
+  | 'where'
+>): HierarchyDeletionPreviewRequest {
+  return {
+    bulk,
+    permanentlyDelete: shouldPermanentlyDelete({
+      deletePermanently,
+      hasDeletePermission,
+      hasTrashPermission: collections.every(({ trash }) => Boolean(trash)) && hasTrashPermission,
+      isTrashView: viewType === 'trash',
+    }),
+    search,
+    selections: Object.fromEntries(collections.map(({ slug }) => [slug, selections[slug]])),
+    viewType,
+    where,
+  }
+}
+
 export function HierarchyDeletionWarning({
   id,
+  bulk,
   collections,
   hasDeletePermission,
   hasTrashPermission,
   isOpen,
+  onReadyChange,
   permanentlyDelete,
   search,
   selections,
@@ -82,126 +95,84 @@ export function HierarchyDeletionWarning({
   const { serverFunction } = useServerFunctions()
   const [preview, setPreview] = useState<{
     icons: Record<string, React.ReactNode>
-    modes: [PreviewMode, PreviewMode]
-    request: string
+    modes: HierarchyDeletionPreviewModes
+    requestKey: string
   }>({
     icons: {},
-    modes: [
-      { items: [], status: 'ready' },
-      { items: [], status: 'ready' },
-    ],
-    request: '',
+    modes: {
+      permanent: { items: [], status: 'ready' },
+      trash: { items: [], status: 'ready' },
+    },
+    requestKey: '',
   })
 
-  const previewParams = useMemo(
-    () => ({
-      search,
-      selections: Object.fromEntries(
-        collections
-          .filter(({ hierarchy }) => hierarchy)
-          .map(({ slug }) => [slug, selections[slug]]),
-      ),
-      viewType,
-      where,
-    }),
-    [collections, search, selections, viewType, where],
-  )
-  const previewRequest = JSON.stringify(
-    [false, true].map((checkboxChecked) =>
-      [false, true]
-        .map((actionPermanentlyDeletes): PreviewRequest => ({
-          ...previewParams,
-          permanentlyDelete: actionPermanentlyDeletes,
-          selections: Object.fromEntries(
-            collections
-              .filter(
-                ({ hierarchy, trash }) =>
-                  hierarchy &&
-                  shouldPermanentlyDelete({
-                    deletePermanently: checkboxChecked,
-                    hasDeletePermission,
-                    hasTrashPermission: Boolean(trash) && hasTrashPermission,
-                    isTrashView: viewType === 'trash',
-                  }) === actionPermanentlyDeletes,
-              )
-              .map(({ slug }) => [slug, selections[slug]]),
-          ),
-        }))
-        .filter(({ selections }) => Object.keys(selections).length > 0),
-    ),
-  )
+  const requestParams = {
+    bulk,
+    collections,
+    hasDeletePermission,
+    hasTrashPermission,
+    search,
+    selections,
+    viewType,
+    where,
+  }
+  const previewRequestKey = JSON.stringify({
+    permanent: buildPreviewRequest({ ...requestParams, deletePermanently: true }),
+    trash: buildPreviewRequest({ ...requestParams, deletePermanently: false }),
+  } satisfies HierarchyDeletionPreviewRequestsByMode)
   const selectedPreview =
-    preview.request === previewRequest ? preview.modes[permanentlyDelete ? 1 : 0] : undefined
+    preview.requestKey === previewRequestKey
+      ? preview.modes[permanentlyDelete ? 'permanent' : 'trash']
+      : undefined
+
+  useLayoutEffect(() => {
+    onReadyChange?.(Boolean(isOpen && selectedPreview?.status === 'ready'))
+  }, [isOpen, onReadyChange, permanentlyDelete, selectedPreview?.status])
 
   useEffect(() => {
-    if (!isOpen || collections.length === 0) {
+    if (!isOpen) {
+      setPreview({
+        icons: {},
+        modes: {
+          permanent: { items: [], status: 'ready' },
+          trash: { items: [], status: 'ready' },
+        },
+        requestKey: '',
+      })
+      return
+    }
+    if (collections.length === 0) {
       return
     }
 
     let cancelled = false
     void (async () => {
       try {
-        const [trashRequests, permanentRequests] = JSON.parse(previewRequest) as [
-          PreviewRequest[],
-          PreviewRequest[],
-        ]
-        const loadItems = async (modeRequests: PreviewRequest[]): Promise<PreviewItem[]> => {
-          const results = await Promise.all(
-            modeRequests.map(async (request) => {
-              return (await serverFunction({
-                name: 'get-hierarchy-deletion-preview',
-                args: request,
-              })) as { items: PreviewItem[] }
-            }),
-          )
-          return results.flatMap(({ items }) => items)
-        }
-        const trashItems = loadItems(trashRequests)
-        const permanentItems =
-          JSON.stringify(trashRequests) === JSON.stringify(permanentRequests)
-            ? trashItems
-            : loadItems(permanentRequests)
-        const [trashResult, permanentResult] = await Promise.allSettled([
-          trashItems,
-          permanentItems,
-        ])
-        if (cancelled) {
-          return
-        }
-        const toMode = (result: PromiseSettledResult<PreviewItem[]>): PreviewMode =>
-          result.status === 'fulfilled'
-            ? { items: result.value, status: 'ready' }
-            : { items: [], status: 'error' }
-        const modes: [PreviewMode, PreviewMode] = [toMode(trashResult), toMode(permanentResult)]
-        const items = modes.flatMap(({ items }) => items)
-        let icons: Record<string, React.ReactNode> | undefined
-        if (items.length > 0) {
-          try {
-            const iconResult = (await serverFunction({
-              name: 'render-hierarchy-deletion-icons',
-              args: { collectionSlugs: getCollectionSlugs(items) },
-            })) as { icons: Record<string, React.ReactNode> }
-            icons = iconResult.icons
-          } catch {
-            // Keep the impact list available if a configured icon cannot render.
-          }
+        const { icons, modes } = (await serverFunction({
+          name: 'get-hierarchy-deletion-preview',
+          args: {
+            requestsByMode: JSON.parse(previewRequestKey) as HierarchyDeletionPreviewRequestsByMode,
+          },
+        })) as {
+          icons: Record<string, React.ReactNode>
+          modes: HierarchyDeletionPreviewModes
         }
         if (!cancelled) {
           setPreview({
-            icons: icons ?? {},
+            icons,
             modes,
-            request: previewRequest,
+            requestKey: previewRequestKey,
           })
         }
       } catch {
         if (!cancelled) {
           setPreview({
             icons: {},
-            modes: [
-              { items: [], status: 'error' },
-              { items: [], status: 'error' },
-            ],
-            request: previewRequest,
+            modes: {
+              permanent: { items: [], status: 'error' },
+              trash: { items: [], status: 'error' },
+            },
+            requestKey: previewRequestKey,
           })
         }
       }
@@ -210,14 +181,14 @@ export function HierarchyDeletionWarning({
     return () => {
       cancelled = true
     }
-  }, [collections.length, isOpen, previewRequest, serverFunction])
+  }, [collections.length, isOpen, previewRequestKey, serverFunction])
 
   if (collections.length === 0) {
     return null
   }
 
   const renderItem = (
-    item: PreviewItem,
+    item: HierarchyDeletionPreviewMode['items'][number],
     index: number,
     isSelectedItem = false,
   ): React.ReactNode => {
