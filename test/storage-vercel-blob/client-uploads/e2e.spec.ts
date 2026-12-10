@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test'
 
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import dotenv from 'dotenv'
 import * as path from 'path'
 import { fileURLToPath } from 'url'
 
 import { exactText, gotoAndWaitForForm, saveDocAndAssert } from '../../__helpers/e2e/helpers.js'
+import { test } from '../../__helpers/e2e/testWithCleanup.js'
 import {
   expectUploadProgressSequence,
   recordToastHistory,
@@ -70,9 +71,11 @@ test.describe('storage-vercel-blob client uploads E2E', () => {
 
   test.afterEach(deleteAllMedia)
 
-  test('stores independent localized files in Vercel Blob', async () => {
+  test('stores independent localized files in Vercel Blob', async ({ onTestFinished }) => {
     test.setTimeout(TEST_TIMEOUT_LONG)
-    expect(await checkLocalizedUpload({ page, serverURL, versionsEnabled: false })).toMatchObject({
+    expect(
+      await checkLocalizedUpload({ onTestFinished, page, serverURL, versionsEnabled: false }),
+    ).toMatchObject({
       filename: 'english.png',
     })
   })

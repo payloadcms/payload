@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import type { UntypedPayloadTypes } from 'payload'
 
 import { BlobServiceClient } from '@azure/storage-blob'
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import dotenv from 'dotenv'
 import * as path from 'path'
 import { fileURLToPath } from 'url'
@@ -11,6 +11,7 @@ import { fileURLToPath } from 'url'
 import type { PayloadTestSDK } from '../../__helpers/shared/sdk/index.js'
 
 import { gotoAndWaitForForm, saveDocAndAssert } from '../../__helpers/e2e/helpers.js'
+import { test } from '../../__helpers/e2e/testWithCleanup.js'
 import {
   expectUploadProgressSequence,
   recordToastHistory,
@@ -71,10 +72,14 @@ test.describe('storage-azure client uploads E2E', () => {
     await ensureCompilationIsDone({ page, serverURL })
   })
 
-  test('stores independent localized files in Azure', async () => {
+  test('stores independent localized files in Azure', async ({ onTestFinished }) => {
     test.setTimeout(TEST_TIMEOUT_LONG)
     expect(
-      await checkLocalizedUpload({ page, serverURL: mediaWithDocPrefixURL.serverURL }),
+      await checkLocalizedUpload({
+        onTestFinished,
+        page,
+        serverURL: mediaWithDocPrefixURL.serverURL,
+      }),
     ).toMatchObject({ filename: 'english.png' })
   })
 

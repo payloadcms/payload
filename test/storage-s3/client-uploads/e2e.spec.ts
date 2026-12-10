@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test'
 
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import dotenv from 'dotenv'
 import * as path from 'path'
 import { fileURLToPath } from 'url'
 
 import { exactText, gotoAndWaitForForm, saveDocAndAssert } from '../../__helpers/e2e/helpers.js'
+import { test } from '../../__helpers/e2e/testWithCleanup.js'
 import {
   expectUploadProgressSequence,
   recordToastHistory,
@@ -56,9 +57,11 @@ test.describe('storage-s3 client uploads E2E', () => {
     await ensureCompilationIsDone({ page, serverURL })
   })
 
-  test('stores independent localized files in S3', async () => {
+  test('stores independent localized files in S3', async ({ onTestFinished }) => {
     test.setTimeout(TEST_TIMEOUT_LONG)
-    expect(await checkLocalizedUpload({ page, serverURL: mediaURL.serverURL })).toMatchObject({
+    expect(
+      await checkLocalizedUpload({ onTestFinished, page, serverURL: mediaURL.serverURL }),
+    ).toMatchObject({
       filename: 'english.png',
     })
   })

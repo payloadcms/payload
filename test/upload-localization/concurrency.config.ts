@@ -28,5 +28,5 @@ export default buildConfigWithDefaults({
   seed: async (payload) => {
     await payload.create({ collection: 'users', data: devUser, overrideAccess: true })
   },
-  suite: 'upload-localization-restore-concurrency',
+  suite: 'upload-localization-concurrency',
 })

@@ -33,40 +33,36 @@ test.suite('Uploads without project localization', { config: './shared.config.ts
       filePath: image,
       overrideAccess: true,
     })
-    try {
-      expect(typeof created.filename).toBe('string')
-      const version = (
-        await payload.findVersions({
-          collection,
-          limit: 1,
-          overrideAccess: true,
-          where: { parent: { equals: created.id } },
-        })
-      ).docs[0]!
-      await payload.update({
-        id: created.id,
+    expect(typeof created.filename).toBe('string')
+    const version = (
+      await payload.findVersions({
         collection,
-        data: {},
-        filePath: pdf,
+        limit: 1,
         overrideAccess: true,
+        where: { parent: { equals: created.id } },
       })
-      const restored = await payload.restoreVersion({
-        collection,
-        id: version.id,
-        overrideAccess: true,
-      })
-      expect(restored.mimeType).toBe('image/png')
-      expect(
-        await readFile(
-          path.join(payload.collections[collection].config.upload.staticDir!, restored.filename!),
-        ),
-      ).toEqual(await readFile(image))
-      expect(
-        payload.config.collections.find(({ slug }) => String(slug) === 'plain')?.upload.localized,
-      ).toBeFalsy()
-    } finally {
-      await payload.delete({ collection, id: created.id, overrideAccess: true })
-    }
+    ).docs[0]!
+    await payload.update({
+      id: created.id,
+      collection,
+      data: {},
+      filePath: pdf,
+      overrideAccess: true,
+    })
+    const restored = await payload.restoreVersion({
+      collection,
+      id: version.id,
+      overrideAccess: true,
+    })
+    expect(restored.mimeType).toBe('image/png')
+    expect(
+      await readFile(
+        path.join(payload.collections[collection].config.upload.staticDir!, restored.filename!),
+      ),
+    ).toEqual(await readFile(image))
+    expect(
+      payload.config.collections.find(({ slug }) => String(slug) === 'plain')?.upload.localized,
+    ).toBeFalsy()
   })
 
   test('reports an invalid localized upload when the project has no locales', async () => {
