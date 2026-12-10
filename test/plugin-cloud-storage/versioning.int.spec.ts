@@ -10,6 +10,8 @@ import { uploadSessionsCollectionSlug } from 'payload/internal'
 import sharp from 'sharp'
 import { expect, vi } from 'vitest'
 
+import type { RESTClient } from '../__helpers/shared/RESTClient.js'
+
 /* eslint-disable payload/no-relative-monorepo-imports -- Exercise the internal cleanup lifecycle against saved documents and versions. */
 import { scheduleUnreferencedFileCleanup } from '../../packages/payload/src/uploads/fileVersioning/cleanup.js'
 /* eslint-enable payload/no-relative-monorepo-imports */
@@ -76,6 +78,39 @@ async function storeSessionFile({
   const key = record!.storage.object.storageFilePath
   versionedCloudFiles.set(key, bytes)
   return key
+}
+
+async function prepareLocalizedFormUpload({
+  payload,
+  restClient,
+}: {
+  payload: Payload
+  restClient: RESTClient
+}) {
+  const collection = 'localized-cloud'
+  const document = await payload.create({ collection, data: {}, filePath: firstFile })
+  const bytes = await readFile(secondFile)
+  const sessions = `/${uploadSessionsCollectionSlug}` as const
+  const created = await restClient.POST(`${sessions}?locale=fr`, {
+    body: JSON.stringify({
+      collectionSlug: collection,
+      file: { filename: 'retry.png', mimeType: 'image/png', size: bytes.length },
+      operation: 'update',
+      targetID: String(document.id),
+    }),
+  })
+  expect(created.status).toBe(201)
+  const session: ClientUploadSession = await created.json()
+  const path = `${sessions}/${session.id}` as const
+  const key = await storeSessionFile({ bytes, payload, session })
+  const storage = await restClient.POST(`${path}/storage`)
+  expect(storage.status).toBe(200)
+  const { file } = await storage.json()
+  const form = new FormData()
+  form.set('_payload', '{}')
+  form.set('file', JSON.stringify(file))
+  const submit = () => restClient.PATCH(`/${collection}/${document.id}?locale=fr`, { body: form })
+  return { bytes, collection, key, path, session, submit } as const
 }
 
 test.suite('versioned cloud storage', { config: './config.ts' }, () => {
@@ -889,36 +924,52 @@ test.suite('versioned cloud storage', { config: './config.ts' }, () => {
     })
   }
 
+  test('a finished form cannot release a lease renewed by another request', async ({
+    onTestFinished,
+    payload,
+    restClient,
+  }) => {
+    const { collection, path, session, submit } = await prepareLocalizedFormUpload({
+      payload,
+      restClient,
+    })
+    const hooks = payload.collections[collection].config.hooks
+    const previous = hooks.afterChange
+    onTestFinished(() => {
+      hooks.afterChange = previous
+    })
+    const renewedUntil = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    hooks.afterChange = [
+      ...previous,
+      async () => {
+        await payload.update({
+          id: session.id,
+          collection: uploadSessionsCollectionSlug,
+          data: { finalizingUntil: renewedUntil },
+          overrideAccess: true,
+        })
+      },
+    ]
+    expect((await submit()).status).toBe(409)
+    expect(await (await restClient.GET(path)).json()).toMatchObject({ status: 'active' })
+    const stored = await payload.findByID({
+      id: session.id,
+      collection: uploadSessionsCollectionSlug,
+      overrideAccess: true,
+      showHiddenFields: true,
+    })
+    expect(stored.finalizingUntil).toBe(renewedUntil)
+  })
+
   for (const retry of ['form', 'session'] as const) {
     test.options(
       `retains the uploaded file for a ${retry} retry after transaction rollback`,
       { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
       async ({ onTestFinished, payload, restClient }) => {
-        const collection = 'localized-cloud'
-        const document = await payload.create({ collection, data: {}, filePath: firstFile })
-        const bytes = await readFile(secondFile)
-        const sessions = `/${uploadSessionsCollectionSlug}` as const
-        const created = await restClient.POST(`${sessions}?locale=fr`, {
-          body: JSON.stringify({
-            collectionSlug: collection,
-            file: { filename: 'retry.png', mimeType: 'image/png', size: bytes.length },
-            operation: 'update',
-            targetID: String(document.id),
-          }),
+        const { bytes, collection, key, path, submit } = await prepareLocalizedFormUpload({
+          payload,
+          restClient,
         })
-        expect(created.status).toBe(201)
-        const session: ClientUploadSession = await created.json()
-        const path = `${sessions}/${session.id}` as const
-        const key = await storeSessionFile({ bytes, payload, session })
-        const storage = await restClient.POST(`${path}/storage`)
-        expect(storage.status).toBe(200)
-        const { file } = await storage.json()
-        const form = new FormData()
-        form.set('_payload', '{}')
-        form.set('file', JSON.stringify(file))
-        const submit = () =>
-          restClient.PATCH(`/${collection}/${document.id}?locale=fr`, { body: form })
-
         // No collection hook runs between writing the document and inserting its version.
         const versionWrite = vi
           .spyOn(payload.db, 'createVersion')

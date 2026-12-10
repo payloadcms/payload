@@ -483,9 +483,8 @@ export async function withUploadSessionFormSave<T extends { id: number | string 
   // Renew outside the document transaction so other requests can see a long-running save.
   const timer = setInterval(() => {
     if (!renewal) {
-      renewal = updateSession({
+      renewal = updateFormSaveLease({
         data: { finalizingUntil: new Date(Date.now() + LEASE_MS).toISOString() },
-        matchLease: true,
         req,
         session,
       })
@@ -510,11 +509,14 @@ export async function withUploadSessionFormSave<T extends { id: number | string 
     clearInterval(timer)
     await renewal
     if (doc) {
-      await markCompleted({ documentID: String(doc.id), matchLease: true, req, session })
+      await updateFormSaveLease({
+        data: completedSessionData({ documentID: String(doc.id) }),
+        req,
+        session,
+      })
     } else {
-      await updateSession({
+      await updateFormSaveLease({
         data: { finalizingUntil: null, status: 'pending' },
-        matchLease: true,
         req,
         session,
       }).catch((err) => {
@@ -1487,42 +1489,33 @@ export async function assertNoCompetingUploadSession({
   }
 }
 
+const endedSessionData = () => ({
+  finalizingUntil: null,
+  intent: null,
+  reservationKey: getReservationKey(),
+})
+
+const completedSessionData = ({ documentID }: { documentID: string }) => ({
+  ...endedSessionData(),
+  completedAt: new Date().toISOString(),
+  documentID,
+  error: null,
+  status: 'completed',
+})
+
 const markCompleted = ({
   documentID,
-  matchLease,
   req,
   session,
 }: {
   documentID: string
-  matchLease?: boolean
   req: PayloadRequest
   session: UploadSessionDoc
-}) =>
-  endSession({
-    data: { completedAt: new Date().toISOString(), documentID, error: null, status: 'completed' },
-    matchLease,
-    req,
-    session,
-  })
+}) => updateSession({ data: completedSessionData({ documentID }), req, session })
 
 /** Releases the lease, drops the stored intent and frees the reserved filename. */
-const endSession = ({
-  data,
-  matchLease,
-  req,
-  session,
-}: {
-  data: Record<string, unknown>
-  matchLease?: boolean
-  req: PayloadRequest
-  session: UploadSessionDoc
-}) =>
-  updateSession({
-    data: { ...data, finalizingUntil: null, intent: null, reservationKey: getReservationKey() },
-    matchLease,
-    req,
-    session,
-  })
+const endSession = ({ data, req, session }: SessionUpdate) =>
+  updateSession({ data: { ...data, ...endedSessionData() }, req, session })
 
 const sweepSession = async ({
   req,
@@ -1816,29 +1809,37 @@ const getMissingSegments = ({
   )
 }
 
-const updateSession = async ({
-  data,
-  matchLease,
-  req,
-  session,
-}: {
+type SessionUpdate = {
   data: Record<string, unknown>
-  matchLease?: boolean
   req: PayloadRequest
   session: UploadSessionDoc
-}): Promise<UploadSessionDoc> => {
+}
+
+/** Other requests must see the form lease independently of the document transaction. */
+const updateFormSaveLease = ({ data, req, session }: SessionUpdate) => {
+  const leaseReq = isolateObjectProperty(req, 'transactionID')
+  delete leaseReq.transactionID
+  return updateSession({
+    data,
+    req: leaseReq,
+    session,
+    where: {
+      and: [
+        { id: { equals: session.id } },
+        { finalizingUntil: { equals: session.finalizingUntil } },
+      ],
+    },
+  })
+}
+
+const updateSession = async ({
+  data,
+  req,
+  session,
+  where,
+}: { where?: Where } & SessionUpdate): Promise<UploadSessionDoc> => {
   const updatedSession = await req.payload.db.updateOne({
-    ...(matchLease
-      ? {
-          options: { atomic: true },
-          where: {
-            and: [
-              { id: { equals: session.id } },
-              { finalizingUntil: { equals: session.finalizingUntil } },
-            ],
-          },
-        }
-      : { id: session.id }),
+    ...(where ? { options: { atomic: true }, where } : { id: session.id }),
     collection: slug,
     data: {
       ...data,
@@ -1849,7 +1850,7 @@ const updateSession = async ({
         : {}),
       updatedAt: new Date().toISOString(),
     },
-    req: matchLease ? undefined : req,
+    req,
   })
 
   if (!updatedSession) {
