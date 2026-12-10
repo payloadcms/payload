@@ -132,7 +132,8 @@ export async function VersionView(props: DocumentViewServerProps) {
           collectionSlug,
           depth: 0,
           globalSlug,
-          locale: req.locale,
+          // Labels are per viewed locale (localized status)
+          locale: userLocale,
           overrideAccess: false,
           parentID: id,
           req,
@@ -146,7 +147,8 @@ export async function VersionView(props: DocumentViewServerProps) {
           collectionSlug,
           depth: 0,
           globalSlug,
-          locale: 'all',
+          // A draft in the viewed locale, not a draft in any locale (localized status)
+          locale: userLocale,
           overrideAccess: false,
           parentID: id,
           req,
