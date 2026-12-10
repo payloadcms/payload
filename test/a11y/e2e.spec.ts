@@ -1259,6 +1259,15 @@ test.describe('Admin accessibility', () => {
 
           expect(snapshot).toContain('Uploading image.png')
           expect(snapshot).not.toMatch(/\d+%/)
+
+          // The bar is named after the file and holds the percent as its value, for screen reader
+          // users who look for it, without announcing each change.
+          const bar = uploading.getByRole('progressbar', { name: 'Uploading image.png' })
+
+          await expect(bar).toHaveAttribute('aria-valuenow', /^\d+$/)
+          await expect(bar).toHaveAttribute('aria-valuemin', '0')
+          await expect(bar).toHaveAttribute('aria-valuemax', '100')
+          await scanA11y({ name: 'upload progress toast', page })
           await expect(
             page.locator('[data-sonner-toast]').filter({ hasText: /successfully/i }),
           ).toBeVisible({ timeout: 30000 })

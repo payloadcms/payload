@@ -46,10 +46,11 @@ describe('trackSaveUploadProgress', () => {
 
     expect(onChange.mock.calls.map(([progress]) => progress.loadedBytes)).toEqual([100, 200])
     expect(progressToast.show).toHaveBeenCalledTimes(2)
-    // Screen readers get the file name, not each percent.
+    // Screen readers get the file name, not each percent; the bar gets the percent.
     expect(progressToast.show).toHaveBeenLastCalledWith({
       announcement: 'upload:uploadingFile {"filename":"video.mp4"}',
       message: 'upload:uploadingFileProgress {"filename":"video.mp4","percent":20}',
+      percent: 20,
     })
   })
 
