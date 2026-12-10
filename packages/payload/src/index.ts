@@ -1147,6 +1147,9 @@ export class BasePayload {
 
     try {
       if (!options.disableOnInit) {
+        for (const hook of this.config.hooks.beforeInit ?? []) {
+          await hook({ payload: this })
+        }
         if (typeof options.onInit === 'function') {
           await options.onInit(this)
         }

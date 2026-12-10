@@ -54,6 +54,34 @@ describe('getPayload initialization', () => {
     return { connect, dbInit, onInit, options }
   }
 
+  it('should await beforeInit hooks in order before either onInit callback', async () => {
+    const { connect, onInit, options } = await createOptions()
+    const config = await options.config
+    const calls: string[] = []
+
+    config.hooks.beforeInit = [
+      async ({ payload }) => {
+        expect(connect).toHaveBeenCalledOnce()
+        expect(payload.config).toBe(config)
+        await Promise.resolve()
+        calls.push('first hook')
+      },
+      () => {
+        calls.push('second hook')
+      },
+    ]
+    options.onInit = () => {
+      calls.push('options.onInit')
+    }
+    onInit.mockImplementation(() => {
+      calls.push('config.onInit')
+    })
+
+    await getPayload(options)
+
+    expect(calls).toEqual(['first hook', 'second hook', 'options.onInit', 'config.onInit'])
+  })
+
   it('should run onInit after retrying a failed database connection', async () => {
     const { connect, onInit, options } = await createOptions()
     const initError = new Error('Database unavailable')
@@ -96,6 +124,9 @@ describe('getPayload initialization', () => {
     const { connect, onInit, options } = await createOptions()
     const optionsOnInit = vi.fn<NonNullable<InitOptions['onInit']>>()
 
+    const beforeInit = vi.fn()
+    const config = await options.config
+    config.hooks.beforeInit = [beforeInit]
     options.disableOnInit = true
     options.onInit = optionsOnInit
     connect.mockRejectedValueOnce(new Error('Database unavailable'))
@@ -106,6 +137,7 @@ describe('getPayload initialization', () => {
     expect(connect).toHaveBeenCalledTimes(2)
     expect(onInit).not.toHaveBeenCalled()
     expect(optionsOnInit).not.toHaveBeenCalled()
+    expect(beforeInit).not.toHaveBeenCalled()
     expect(options.disableOnInit).toBe(true)
   })
 })
