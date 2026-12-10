@@ -114,7 +114,12 @@ test.describe('Hierarchy Sidebar', () => {
 
     const table = page.getByRole('table')
 
-    await expect(table.getByRole('link', { name: 'Alpha Division', exact: true })).toBeVisible()
+    const rootLink = table.getByRole('link', { name: 'Alpha Division', exact: true })
+    await expect(rootLink).toBeVisible()
+    await expect(rootLink.locator('.hierarchy-tables__name-icon svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
     await expect(table.getByRole('link', { name: 'Alpha Child 1', exact: true })).toHaveCount(0)
   })
 

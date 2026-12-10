@@ -28,8 +28,6 @@ import { NoListResults } from '../../../elements/NoListResults/index.js'
 import { SimplePagination } from '../../../elements/Pagination/SimplePagination/index.js'
 import { TableSection } from '../../../elements/TableSection/index.js'
 import { DocumentIcon } from '../../../icons/Document/index.js'
-import { FolderIcon } from '../../../icons/Folder/index.js'
-import { TagIcon } from '../../../icons/Tag/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentSelection } from '../../../providers/DocumentSelection/index.js'
 import { useRouteCache } from '../../../providers/RouteCache/index.js'
@@ -492,8 +490,6 @@ export function HierarchyTable({
   ])
 
   const hierarchyConfig = getEntityConfig({ collectionSlug })?.hierarchy
-  const isFolder =
-    hierarchyConfig && typeof hierarchyConfig === 'object' && hierarchyConfig.allowHasMany === false
   const hierarchyParentFieldName =
     hierarchyConfig && typeof hierarchyConfig === 'object'
       ? hierarchyConfig.parentFieldName || 'parent'
@@ -606,13 +602,7 @@ export function HierarchyTable({
                       href={group.isChildren ? hierarchyURL : editURL}
                       isSelected={isSelected({ id: row.id, collectionSlug: group.slug })}
                       onSelect={isRowLocked ? undefined : () => group.onCheckboxChange(row)}
-                      placeholder={
-                        group.isChildren ? (
-                          (GridIcon ?? (isFolder ? <FolderIcon /> : <TagIcon />))
-                        ) : (
-                          <DocumentIcon />
-                        )
-                      }
+                      placeholder={group.isChildren ? GridIcon : <DocumentIcon />}
                       thumbnail={thumbnailSrc ? { alt: '', src: thumbnailSrc } : undefined}
                       title={title}
                     >

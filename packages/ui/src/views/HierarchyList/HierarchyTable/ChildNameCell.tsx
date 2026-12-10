@@ -7,8 +7,6 @@ import type { TableRow } from './types.js'
 
 import { Link } from '../../../elements/Link/index.js'
 import { ChevronIcon } from '../../../icons/Chevron/index.js'
-import { FolderIcon } from '../../../icons/Folder/index.js'
-import { TagIcon } from '../../../icons/Tag/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { getHierarchyListURL } from '../getHierarchyListURL.js'
 import { baseClass } from './types.js'
@@ -32,7 +30,6 @@ export const ChildNameCell: SlotColumn<TableRow>['Cell'] = ({ column: { NameCell
     collectionConfig?.hierarchy && typeof collectionConfig.hierarchy === 'object'
       ? collectionConfig.hierarchy
       : undefined
-  const isFolder = Boolean(hierarchyConfig && hierarchyConfig.allowHasMany === false)
   const parentFieldName = hierarchyConfig?.parentFieldName || 'parent'
 
   const hierarchyURL = getHierarchyListURL({
@@ -42,12 +39,10 @@ export const ChildNameCell: SlotColumn<TableRow>['Cell'] = ({ column: { NameCell
     parentID: row.id,
   })
 
-  const DefaultIcon = isFolder ? <FolderIcon /> : <TagIcon />
-
   return (
     <div className={`${baseClass}__name-cell`}>
       <Link className={`${baseClass}__name-link cell-link`} href={hierarchyURL}>
-        <span className={`${baseClass}__name-icon`}>{NameCellIcon || DefaultIcon}</span>
+        <span className={`${baseClass}__name-icon`}>{NameCellIcon}</span>
         <span className={`${baseClass}__name-text`}>{title}</span>
         {row._hasChildren && (
           <span className={`${baseClass}__chevron`}>
