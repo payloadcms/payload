@@ -396,7 +396,7 @@ export function parseParams({
                   constraints.push(
                     dateOnlyComparison.isNegated ? or(isNull(resolvedColumn), not(range)) : range,
                   )
-                  break
+                  continue
                 }
 
                 const sanitizedQueryValue = sanitizeQueryValue({

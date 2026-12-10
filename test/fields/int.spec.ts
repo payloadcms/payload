@@ -1,6 +1,6 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb'
 import type { IndexDirection, IndexOptions } from 'mongoose'
-import type { FlattenedField, Payload, ValidationError } from 'payload'
+import type { FlattenedField, Payload, ValidationError, Where } from 'payload'
 
 import path from 'path'
 import { reload } from 'payload'
@@ -5496,6 +5496,42 @@ describe('Fields', () => {
         )
         expect(
           await findTestIDs({ operator: 'equals', value: '2026-03-29T00:00:00.000Z' }),
+        ).toEqual([documents[1]!.id])
+      } finally {
+        await Promise.all(
+          documents.map(({ id }) => payload.delete({ collection: dateFieldsSlug, id })),
+        )
+      }
+    })
+
+    it('should apply every date-only operator on the same path', async () => {
+      const documents = await Promise.all(
+        ['2027-04-30T12:00:00.000Z', '2027-05-15T12:00:00.000Z', '2027-06-15T12:00:00.000Z'].map(
+          (value) =>
+            payload.create({
+              collection: dateFieldsSlug,
+              data: { ...dateDoc, default: value },
+            }),
+        ),
+      )
+
+      try {
+        const documentIDs = new Set(documents.map(({ id }) => id))
+        const findTestIDs = async (where: Where) => {
+          const result = await payload.find({ collection: dateFieldsSlug, limit: 0, where })
+
+          return result.docs.map(({ id }) => id).filter((id) => documentIDs.has(id))
+        }
+
+        expect(
+          await findTestIDs({
+            default: { greater_than_equal: '2027-05-01', less_than_equal: '2027-05-31' },
+          }),
+        ).toEqual([documents[1]!.id])
+        expect(
+          await findTestIDs({
+            default: { less_than_equal: '2027-05-31', greater_than_equal: '2027-05-01' },
+          }),
         ).toEqual([documents[1]!.id])
       } finally {
         await Promise.all(
