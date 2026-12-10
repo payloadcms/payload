@@ -1331,6 +1331,48 @@ describe('ecommerce', () => {
     })
   })
 
+  it('should initiate payment for a cart containing paid and free products', async ({
+    onTestFinished,
+  }) => {
+    const products = await Promise.all(
+      [125, 0].map((priceInUSD) =>
+        payload.create({
+          collection: 'products',
+          data: { inventory: 10, priceInUSD, priceInUSDEnabled: true },
+        }),
+      ),
+    )
+    const cart = await payload.create({
+      collection: 'carts',
+      data: {
+        currency: 'USD',
+        items: products.map(({ id }) => ({ product: id, quantity: 1 })),
+      },
+    })
+    onTestFinished(async () => {
+      await payload.delete({ collection: 'transactions', where: { cart: { equals: cart.id } } })
+      await payload.delete({ id: cart.id, collection: 'carts' })
+      await payload.delete({
+        collection: 'products',
+        where: { id: { in: products.map(({ id }) => id) } },
+      })
+    })
+
+    expect(cart.subtotal).toBe(125)
+    const response = await restClient.POST('/payments/stripe/initiate', {
+      auth: false,
+      body: JSON.stringify({
+        cartID: cart.id,
+        customerEmail: 'mixed-cart@example.com',
+        secret: cart.secret,
+      }),
+    })
+
+    expect(response.status).toBe(200)
+    const { paymentIntentID } = await response.json()
+    expect(stripeMock.findPaymentIntent(paymentIntentID)?.amount).toBe(125)
+  })
+
   describe('Stripe payment settlement', () => {
     it.each([
       { concurrent: true, requestOrder: 'simultaneous' },
