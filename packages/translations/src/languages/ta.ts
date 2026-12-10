@@ -581,6 +581,7 @@ export const taTranslations: DefaultTranslationsObject = {
     invalidParent: 'வேறொரு பெற்றோர் ஆவணத்தைத் தேர்ந்தெடுக்கவும். இந்தத் தேர்வு ஒரு சுழற்சியை உருவாக்கும்.',
     itemsMovedTo: '{{title}} ஐ {{destination}} க்கு நகர்த்தினோம்',
     itemsMovedToRoot: '{{title}} மூலத்திற்கு நகர்த்தப்பட்டது',
+    moreDocumentsNotShown: '{{count}} ஆவணங்கள் காட்டப்படுகின்றன. மேலும் ஆவணங்கள் பாதிக்கப்படலாம்.',
     moveTo: 'அடைப்பதற்கு...',
     moveToRoot: 'ரூட்டிற்கு நகருங்கள்',
     noParent: 'பெற்றோர் இல்லை',
@@ -588,6 +589,7 @@ export const taTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}} இந்த தொகுப்பிலிருந்து நீக்கவும்',
     searchLabel: '{{label}} ஐ தேடு',
     searchResults: '{{count}} கிடைத்தன',
+    untrashableDocuments: 'குப்பைத்தொட்டியை ஆதரிக்காத தொகுப்புகளில் உள்ள ஆவணங்கள் நிரந்தரமாக நீக்கப்படும்.',
   },
   llmInstructions: {
     additionalInstructions: 'கூடுதல் வழிமுறைகள்',

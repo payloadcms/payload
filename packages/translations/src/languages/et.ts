@@ -584,6 +584,7 @@ export const etTranslations: DefaultTranslationsObject = {
     invalidParent: 'Valige teine ülemdokument. See valik tekitaks tsükli.',
     itemsMovedTo: '{{title}} viidi üle {{destination}}',
     itemsMovedToRoot: '{{title}} liigutatud juurikasse',
+    moreDocumentsNotShown: 'Kuvatakse {{count}} dokumenti. Mõjutatud võib olla rohkem.',
     moveTo: 'Liiguta...',
     moveToRoot: 'Liikuge juurikasse',
     noParent: 'Ei Vanem',
@@ -591,6 +592,7 @@ export const etTranslations: DefaultTranslationsObject = {
     removeFrom: 'Eemalda {{label}}-st',
     searchLabel: 'Otsi {{label}}',
     searchResults: 'Leitud: {{count}}',
+    untrashableDocuments: 'Prügikasti mittetoetavate kogude dokumendid kustutatakse jäädavalt.',
   },
   llmInstructions: {
     additionalInstructions: 'Lisajuhised',

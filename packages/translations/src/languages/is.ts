@@ -586,6 +586,7 @@ export const isTranslations: DefaultTranslationsObject = {
     invalidParent: 'Veldu annað yfirskjal. Þetta val myndi mynda lykkju.',
     itemsMovedTo: '{{title}} flutt til {{destination}}',
     itemsMovedToRoot: '{{title}} flutt til rót',
+    moreDocumentsNotShown: 'Sýni {{count}} skjöl. Fleiri kunna að verða fyrir áhrifum.',
     moveTo: 'Flytja í...',
     moveToRoot: 'Færa í rót',
     noParent: 'Engin foreldri',
@@ -593,6 +594,7 @@ export const isTranslations: DefaultTranslationsObject = {
     removeFrom: 'Fjarlægja úr {{label}}',
     searchLabel: 'Leita {{label}}',
     searchResults: 'Fann {{count}}',
+    untrashableDocuments: 'Skjölum í söfnum sem styðja ekki ruslið er eytt varanlega.',
   },
   llmInstructions: {
     additionalInstructions: 'Viðbótarleiðbeiningar',

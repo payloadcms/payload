@@ -585,6 +585,7 @@ export const skTranslations: DefaultTranslationsObject = {
     invalidParent: 'Vyberte iný nadradený dokument. Tento výber by vytvoril cyklus.',
     itemsMovedTo: '{{title}} presunuté do {{destination}}',
     itemsMovedToRoot: '{{title}} presunutý do koreňa',
+    moreDocumentsNotShown: 'Zobrazuje sa {{count}} dokumentov. Môžu byť ovplyvnené aj ďalšie.',
     moveTo: 'Presunúť do...',
     moveToRoot: 'Presunúť do koreňa',
     noParent: 'Žiadny rodič',
@@ -592,6 +593,7 @@ export const skTranslations: DefaultTranslationsObject = {
     removeFrom: 'Odstrániť z {{label}}',
     searchLabel: 'Vyhľadávanie {{label}}',
     searchResults: 'Nájdené: {{count}}',
+    untrashableDocuments: 'Dokumenty v kolekciách, ktoré nepodporujú kôš, sa natrvalo odstránia.',
   },
   llmInstructions: {
     additionalInstructions: 'Ďalšie pokyny',

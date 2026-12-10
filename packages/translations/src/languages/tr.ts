@@ -595,6 +595,7 @@ export const trTranslations: DefaultTranslationsObject = {
     invalidParent: 'Başka bir üst belge seçin. Bu seçim bir döngü oluşturur.',
     itemsMovedTo: "{{title}} {{destination}}'ye taşındı",
     itemsMovedToRoot: '{{title}} kök bölüme taşındı.',
+    moreDocumentsNotShown: '{{count}} belge gösteriliyor. Daha fazlası etkilenebilir.',
     moveTo: 'Taşı...',
     moveToRoot: 'Kök Dizinine Taşı',
     noParent: 'Üst Yok',
@@ -602,6 +603,8 @@ export const trTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}} öğesinden kaldır',
     searchLabel: '{{label}} Ara',
     searchResults: '{{count}} bulundu',
+    untrashableDocuments:
+      'Çöp kutusunu desteklemeyen koleksiyonlardaki belgeler kalıcı olarak silinir.',
   },
   llmInstructions: {
     additionalInstructions: 'Ek talimatlar',

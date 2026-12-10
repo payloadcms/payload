@@ -144,7 +144,7 @@ test.describe('Hierarchy Sidebar', () => {
       const preview = dialog.locator('.hierarchy-deletion-warning')
       await expect(preview.getByText('Branch to delete')).toBeVisible()
       await expect(preview.getByText('Nested page')).toBeVisible()
-      await expect(preview.getByText('Delete', { exact: true })).toHaveCount(2)
+      await expect(preview.getByText('Permanently Delete', { exact: true })).toHaveCount(2)
       await expect(
         preview
           .locator('.hierarchy-deletion-warning__row')

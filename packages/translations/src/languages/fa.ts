@@ -581,6 +581,8 @@ export const faTranslations: DefaultTranslationsObject = {
     invalidParent: 'سند والد دیگری را انتخاب کنید. این انتخاب یک حلقه ایجاد می\u200cکند.',
     itemsMovedTo: '{{title}} به {{destination}} منتقل شد.',
     itemsMovedToRoot: '{{title}} به ریشه منتقل شد',
+    moreDocumentsNotShown:
+      '{{count}} سند نمایش داده می‌شود. ممکن است اسناد بیشتری تحت تأثیر قرار بگیرند.',
     moveTo: 'انتقال به...',
     moveToRoot: 'انتقال به ریشه',
     noParent: 'بدون والد',
@@ -588,6 +590,8 @@ export const faTranslations: DefaultTranslationsObject = {
     removeFrom: 'حذف از {{label}}',
     searchLabel: 'جستجو {{label}}',
     searchResults: '{{count}} مورد یافت شد',
+    untrashableDocuments:
+      'اسناد مجموعه‌هایی که از سطل زباله پشتیبانی نمی‌کنند، برای همیشه حذف می‌شوند.',
   },
   llmInstructions: {
     additionalInstructions: 'دستورالعمل‌های تکمیلی',

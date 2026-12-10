@@ -577,6 +577,7 @@ export const myTranslations: DefaultTranslationsObject = {
     invalidParent: 'အခြား မိခင်စာရွက်စာတမ်းကို ရွေးချယ်ပါ။ ဤရွေးချယ်မှုသည် စက်ဝန်းတစ်ခု ဖြစ်ပေါ်စေပါမည်။',
     itemsMovedTo: '{{title}} ကို {{destination}} သို့ ရွှေ့လိုက်ပါပြီ',
     itemsMovedToRoot: '"{{title}}" ကို အမြစ်သို့ ရွှေ့လိုက်ပါပြီ။',
+    moreDocumentsNotShown: 'စာရွက်စာတမ်း {{count}} ခုကို ပြသထားသည်။ နောက်ထပ်စာရွက်စာတမ်းများ ထိခိုက်နိုင်သည်။',
     moveTo: 'ရွှေ့ပါ...',
     moveToRoot: 'အမြစ်သို့ ရွှေ့ပါ',
     noParent: 'မိဘ မရှိပါ',
@@ -584,6 +585,7 @@ export const myTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}} ကို ဖယ်ရှားပါ',
     searchLabel: '{{label}} ရှာဖွေပါ',
     searchResults: '{{count}} ခု တွေ့ရှိသည်',
+    untrashableDocuments: 'အမှိုက်ပုံးကို မပံ့ပိုးသော စုစည်းမှုများရှိ စာရွက်စာတမ်းများကို အပြီးအပိုင် ဖျက်ပစ်ပါမည်။',
   },
   llmInstructions: {
     additionalInstructions: 'ထပ်ဆောင်းညွှန်ကြားချက်များ',

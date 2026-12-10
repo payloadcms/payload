@@ -563,6 +563,7 @@ export const zhTranslations: DefaultTranslationsObject = {
     invalidParent: '请选择其他父文档。此选择会形成循环。',
     itemsMovedTo: '{{title}} 已移至 {{destination}}',
     itemsMovedToRoot: '{{title}}移至根目录',
+    moreDocumentsNotShown: '正在显示 {{count}} 个文档。可能还有其他文档受到影响。',
     moveTo: '移动到……',
     moveToRoot: '移至根目录',
     noParent: '无父项',
@@ -570,6 +571,7 @@ export const zhTranslations: DefaultTranslationsObject = {
     removeFrom: '从 {{label}} 中移除',
     searchLabel: '搜索 {{label}}',
     searchResults: '找到 {{count}} 项',
+    untrashableDocuments: '不支持垃圾箱的集合中的文档会被永久删除。',
   },
   llmInstructions: {
     additionalInstructions: '附加指令',

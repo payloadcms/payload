@@ -568,6 +568,7 @@ export const thTranslations: DefaultTranslationsObject = {
     invalidParent: 'เลือกเอกสารแม่รายการอื่น การเลือกนี้จะทำให้เกิดวงวน',
     itemsMovedTo: '{{title}} ย้ายไปที่ {{destination}}',
     itemsMovedToRoot: '{{title}} ถูกย้ายไปยังราก',
+    moreDocumentsNotShown: 'แสดงเอกสาร {{count}} รายการ อาจมีรายการอื่นได้รับผลกระทบ',
     moveTo: 'ย้ายไปยัง...',
     moveToRoot: 'ย้ายไปที่ราก',
     noParent: 'ไม่มีผู้ปกครอง',
@@ -575,6 +576,7 @@ export const thTranslations: DefaultTranslationsObject = {
     removeFrom: 'ลบออกจาก {{label}}',
     searchLabel: 'ค้นหา {{label}}',
     searchResults: 'พบ {{count}} รายการ',
+    untrashableDocuments: 'เอกสารในคอลเลกชันที่ไม่รองรับถังขยะจะถูกลบอย่างถาวร',
   },
   llmInstructions: {
     additionalInstructions: 'คำแนะนำเพิ่มเติม',

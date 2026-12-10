@@ -561,6 +561,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     invalidParent: '請選擇其他父文件。此選擇會形成循環。',
     itemsMovedTo: '{{title}} 移至 {{destination}}',
     itemsMovedToRoot: '{{title}} 已移至根目錄',
+    moreDocumentsNotShown: '正在顯示 {{count}} 份文件。可能還有其他文件受到影響。',
     moveTo: '移動到...',
     moveToRoot: '移至根目錄',
     noParent: '無父項',
@@ -568,6 +569,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     removeFrom: '從 {{label}} 移除',
     searchLabel: '搜尋 {{label}}',
     searchResults: '找到 {{count}} 項',
+    untrashableDocuments: '不支援垃圾桶的集合中的文件會被永久刪除。',
   },
   llmInstructions: {
     additionalInstructions: '附加指令',

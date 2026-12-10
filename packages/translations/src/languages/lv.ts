@@ -587,6 +587,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     invalidParent: 'Izvēlieties citu vecākdokumentu. Šī izvēle izveidotu ciklu.',
     itemsMovedTo: '{{title}} tika pārvietots uz {{destination}}',
     itemsMovedToRoot: '{{title}} pārvietots uz sakni',
+    moreDocumentsNotShown: 'Tiek rādīti {{count}} dokumenti. Var tikt ietekmēti arī citi.',
     moveTo: 'Pārvietot uz...',
     moveToRoot: 'Pāriet uz Sakni',
     noParent: 'Nav vecāku',
@@ -594,6 +595,8 @@ export const lvTranslations: DefaultTranslationsObject = {
     removeFrom: 'Noņemt no {{label}}',
     searchLabel: 'Meklēt {{label}}',
     searchResults: 'Atrasts: {{count}}',
+    untrashableDocuments:
+      'Dokumenti kolekcijās, kas neatbalsta atkritni, tiek neatgriezeniski dzēsti.',
   },
   llmInstructions: {
     additionalInstructions: 'Papildu norādījumi',

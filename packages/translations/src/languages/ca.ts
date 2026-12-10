@@ -593,6 +593,7 @@ export const caTranslations: DefaultTranslationsObject = {
     invalidParent: 'Trieu un altre document pare. Aquesta selecció crearia un cicle.',
     itemsMovedTo: "{{title}} s'ha traslladat a {{destination}}",
     itemsMovedToRoot: "{{title}} s'ha traslladat a l'arrel",
+    moreDocumentsNotShown: 'Es mostren {{count}} documents. Se’n poden veure afectats més.',
     moveTo: 'Mou a...',
     moveToRoot: "Mou a l'arrel",
     noParent: 'Sense Pare',
@@ -600,6 +601,8 @@ export const caTranslations: DefaultTranslationsObject = {
     removeFrom: 'Elimina de {{label}}',
     searchLabel: 'Cerca {{label}}',
     searchResults: 'S’han trobat {{count}}',
+    untrashableDocuments:
+      'Els documents de les col·leccions que no admeten la paperera se suprimeixen permanentment.',
   },
   llmInstructions: {
     additionalInstructions: 'Instruccions addicionals',

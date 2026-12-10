@@ -594,6 +594,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     invalidParent: 'Выберите другой родительский документ. Этот выбор создаст цикл.',
     itemsMovedTo: '{{title}} перемещен в {{destination}}',
     itemsMovedToRoot: '{{title}} перемещен в корень',
+    moreDocumentsNotShown: 'Показано {{count}} документов. Могут быть затронуты и другие.',
     moveTo: 'Переместить в...',
     moveToRoot: 'Перейти в Корень',
     noParent: 'Нет родителя',
@@ -601,6 +602,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     removeFrom: 'Удалить из {{label}}',
     searchLabel: 'Поиск {{label}}',
     searchResults: 'Найдено: {{count}}',
+    untrashableDocuments: 'Документы в коллекциях, не поддерживающих корзину, удаляются навсегда.',
   },
   llmInstructions: {
     additionalInstructions: 'Дополнительные инструкции',

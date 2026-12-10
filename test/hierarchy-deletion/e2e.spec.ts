@@ -88,6 +88,47 @@ test('bulk deleting a hierarchy item trashes it and its descendants', async ({ p
   }
 })
 
+test('shows when additional affected documents are omitted from the preview', async ({ page }) => {
+  const parent = await payload.create({
+    collection: foldersSlug,
+    data: { title: 'Preview limit parent' },
+    overrideAccess: true,
+  })
+  for (let index = 0; index < 26; index++) {
+    await payload.create({
+      collection: foldersSlug,
+      data: { title: `Preview child ${index}`, [folderFieldName]: parent.id },
+      overrideAccess: true,
+    })
+  }
+
+  try {
+    await initPage({ page, serverURL })
+    await page.goto(new AdminUrlUtil(serverURL, foldersSlug).hierarchy)
+    await expect(async () => {
+      const checkbox = page.locator('tr', { hasText: parent.title }).getByRole('checkbox')
+      await checkbox.uncheck()
+      await checkbox.check()
+      await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
+    }).toPass()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+
+    const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
+    const preview = confirmation.locator('.hierarchy-deletion-warning')
+    await expect(preview.locator('.hierarchy-deletion-warning__row')).toHaveCount(26)
+    await expect(preview.getByText('Showing 25 documents. More may be affected.')).toBeVisible()
+    await expect(
+      confirmation.getByText(
+        'Documents in collections without Trash support are permanently deleted.',
+      ),
+    ).toBeVisible()
+  } finally {
+    await payload
+      .delete({ collection: foldersSlug, id: parent.id, overrideAccess: true, trash: true })
+      .catch(() => {})
+  }
+})
+
 test('bulk deleting a hierarchy page previews and trashes its descendants', async ({ page }) => {
   const parent = await payload.create({
     collection: pagesSlug,
@@ -174,15 +215,27 @@ test('switches between prefetched deletion previews without another request', as
       .toBeLessThan(1)
     await expect(childRow.locator('.deletion-page-icon .icon--document')).toBeVisible()
     await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Trash')
+    await expect(
+      confirmation.getByText(
+        'Documents in collections without Trash support are permanently deleted.',
+      ),
+    ).toHaveCount(0)
 
     await page.setViewportSize({ height: 800, width: 390 })
-    await expect(headings).toBeHidden()
-    await expect(childRow.locator('.hierarchy-deletion-warning__field-label').first()).toBeVisible()
-    await expect(childRow.locator('.hierarchy-deletion-warning__field-label').last()).toBeVisible()
+    const preview = confirmation.locator('.hierarchy-deletion-warning')
+    await expect(headings).toBeVisible()
+    await expect(preview).toHaveAttribute('tabindex', '0')
+    await expect
+      .poll(() => preview.evaluate((element) => element.scrollWidth - element.clientWidth))
+      .toBeGreaterThan(0)
+    await preview.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => preview.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
     await page.setViewportSize({ height: 800, width: 1280 })
 
     const skipTrashCheckbox = confirmation.locator('#delete-forever')
     const skipTrashRow = confirmation.locator('.checkbox-input')
+    await expect(skipTrashRow.locator('label')).toHaveText('Skip trash and delete permanently')
     await expect(skipTrashRow).toHaveCSS('cursor', 'default')
     await expect(skipTrashCheckbox).toHaveCSS('cursor', 'pointer')
     await expect(skipTrashRow.locator('label')).toHaveCSS('cursor', 'pointer')
@@ -195,11 +248,15 @@ test('switches between prefetched deletion previews without another request', as
       )
 
     await confirmation.locator('#delete-forever').check()
-    await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Delete')
+    await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText(
+      'Permanently Delete',
+    )
     await confirmation.locator('#delete-forever').uncheck()
     await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Trash')
     await confirmation.locator('#delete-forever').check()
-    await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Delete')
+    await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText(
+      'Permanently Delete',
+    )
     await expect.poll(() => anotherPreviewRequest).toBe(false)
 
     await confirmation.locator('[data-dialog-action="confirm"]').click()
@@ -221,6 +278,58 @@ test('switches between prefetched deletion previews without another request', as
       .catch(() => {})
     await payload
       .delete({ collection: foldersSlug, id: parent.id, overrideAccess: true, trash: true })
+      .catch(() => {})
+  }
+})
+
+test('explains why assigned content is deleted permanently when Trash is unavailable', async ({
+  page,
+}) => {
+  const folder = await payload.create({
+    collection: foldersSlug,
+    data: { title: 'Folder with content' },
+    overrideAccess: true,
+  })
+  const content = await payload.create({
+    collection: contentSlug,
+    data: { [folderFieldName]: folder.id, title: 'Content without Trash' },
+    overrideAccess: true,
+  })
+
+  try {
+    await initPage({ page, serverURL })
+    await page.goto(new AdminUrlUtil(serverURL, foldersSlug).edit(folder.id))
+    await page.locator('.doc-controls__popup').click()
+    await page.locator('.popup__content #action-delete').click()
+
+    const confirmation = page.getByRole('alertdialog', { name: 'Confirm deletion' })
+    const row = confirmation.locator('.hierarchy-deletion-warning__row', {
+      hasText: content.title,
+    })
+    await expect(row.locator('.hierarchy-deletion-warning__action')).toHaveText(
+      'Permanently Delete',
+    )
+    await expect(
+      confirmation.getByText(
+        'Some document types don’t support Trash and will be permanently deleted.',
+      ),
+    ).toBeVisible()
+    await expect(confirmation.locator('.checkbox-input label')).toHaveText(
+      'Skip trash and delete permanently',
+    )
+
+    await confirmation.locator('#delete-forever').check()
+    await expect(
+      confirmation.getByText(
+        'Some document types don’t support Trash and will be permanently deleted.',
+      ),
+    ).toHaveCount(0)
+  } finally {
+    await payload
+      .delete({ collection: foldersSlug, id: folder.id, overrideAccess: true, trash: true })
+      .catch(() => {})
+    await payload
+      .delete({ collection: contentSlug, id: content.id, overrideAccess: true })
       .catch(() => {})
   }
 })

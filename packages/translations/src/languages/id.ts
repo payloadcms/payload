@@ -593,6 +593,7 @@ export const idTranslations: DefaultTranslationsObject = {
     invalidParent: 'Pilih dokumen induk lain. Pilihan ini akan membuat siklus.',
     itemsMovedTo: '{{title}} dipindahkan ke {{destination}}',
     itemsMovedToRoot: '{{title}} dipindahkan ke akar',
+    moreDocumentsNotShown: 'Menampilkan {{count}} dokumen. Dokumen lain mungkin terdampak.',
     moveTo: 'Pindahkan ke...',
     moveToRoot: 'Pindah ke Root',
     noParent: 'Tanpa Orang Tua',
@@ -600,6 +601,8 @@ export const idTranslations: DefaultTranslationsObject = {
     removeFrom: 'Hapus dari {{label}}',
     searchLabel: 'Cari {{label}}',
     searchResults: 'Ditemukan {{count}}',
+    untrashableDocuments:
+      'Dokumen dalam koleksi yang tidak mendukung Tempat Sampah dihapus secara permanen.',
   },
   llmInstructions: {
     additionalInstructions: 'Instruksi tambahan',

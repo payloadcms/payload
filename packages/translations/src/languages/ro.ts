@@ -595,6 +595,7 @@ export const roTranslations: DefaultTranslationsObject = {
     invalidParent: 'Alegeți un alt document părinte. Această selecție ar crea o buclă.',
     itemsMovedTo: '{{title}} s-a mutat la {{destination}}',
     itemsMovedToRoot: '{{title}} a fost mutat la rădăcină',
+    moreDocumentsNotShown: 'Se afișează {{count}} documente. Pot fi afectate și altele.',
     moveTo: 'Mută în...',
     moveToRoot: 'Mutați la Rădăcină',
     noParent: 'Fără părinte',
@@ -602,6 +603,8 @@ export const roTranslations: DefaultTranslationsObject = {
     removeFrom: 'Elimină din {{label}}',
     searchLabel: 'Caută {{label}}',
     searchResults: 'Rezultate găsite: {{count}}',
+    untrashableDocuments:
+      'Documentele din colecțiile care nu acceptă coșul de gunoi sunt șterse definitiv.',
   },
   llmInstructions: {
     additionalInstructions: 'Instrucțiuni suplimentare',

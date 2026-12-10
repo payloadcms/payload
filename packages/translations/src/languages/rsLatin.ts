@@ -588,6 +588,8 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     invalidParent: 'Izaberite drugi nadređeni dokument. Ovaj izbor bi stvorio petlju.',
     itemsMovedTo: '{{title}} premešten u {{destination}}',
     itemsMovedToRoot: '{{title}} premešteno u koren',
+    moreDocumentsNotShown:
+      'Prikazano je {{count}} dokumenata. Još dokumenata može biti obuhvaćeno.',
     moveTo: 'Premesti u...',
     moveToRoot: 'Premesti se na koren',
     noParent: 'Bez roditelja',
@@ -595,6 +597,8 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     removeFrom: 'Ukloni iz {{label}}',
     searchLabel: 'Pretraga {{label}}',
     searchResults: 'Pronađeno: {{count}}',
+    untrashableDocuments:
+      'Dokumenti u kolekcijama koje ne podržavaju korpu za otpatke trajno se brišu.',
   },
   llmInstructions: {
     additionalInstructions: 'Dodatna uputstva',

@@ -589,6 +589,8 @@ export const viTranslations: DefaultTranslationsObject = {
     invalidParent: 'Chọn tài liệu cha khác. Lựa chọn này sẽ tạo ra vòng lặp.',
     itemsMovedTo: '{{title}} đã di chuyển đến {{destination}}',
     itemsMovedToRoot: '{{title}} đã được chuyển đến gốc',
+    moreDocumentsNotShown:
+      'Đang hiển thị {{count}} tài liệu. Có thể còn tài liệu khác bị ảnh hưởng.',
     moveTo: 'Chuyển đến...',
     moveToRoot: 'Di chuyển đến Gốc',
     noParent: 'Không có bố mẹ',
@@ -596,6 +598,8 @@ export const viTranslations: DefaultTranslationsObject = {
     removeFrom: 'Xóa khỏi {{label}}',
     searchLabel: 'Tìm kiếm {{label}}',
     searchResults: 'Tìm thấy {{count}}',
+    untrashableDocuments:
+      'Tài liệu trong các bộ sưu tập không hỗ trợ thùng rác sẽ bị xóa vĩnh viễn.',
   },
   llmInstructions: {
     additionalInstructions: 'Hướng dẫn bổ sung',

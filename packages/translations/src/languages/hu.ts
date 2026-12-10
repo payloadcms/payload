@@ -597,6 +597,8 @@ export const huTranslations: DefaultTranslationsObject = {
     invalidParent: 'Válasszon másik szülődokumentumot. Ez a választás hurkot hozna létre.',
     itemsMovedTo: '{{title}} átkerült ide: {{destination}}',
     itemsMovedToRoot: '{{title}} áthelyezve a gyökérbe',
+    moreDocumentsNotShown:
+      '{{count}} dokumentum látható. További dokumentumok is érintettek lehetnek.',
     moveTo: 'Áthelyezés ide...',
     moveToRoot: 'Áthelyezés a gyökérhez',
     noParent: 'Nincs Szülő',
@@ -604,6 +606,7 @@ export const huTranslations: DefaultTranslationsObject = {
     removeFrom: 'Eltávolítás innen: {{label}}',
     searchLabel: 'Keresés {{label}}',
     searchResults: 'Találatok száma: {{count}}',
+    untrashableDocuments: 'A lomtárat nem támogató gyűjtemények dokumentumai véglegesen törlődnek.',
   },
   llmInstructions: {
     additionalInstructions: 'További utasítások',

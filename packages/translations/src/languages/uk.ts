@@ -584,6 +584,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     invalidParent: 'Виберіть інший батьківський документ. Цей вибір створить цикл.',
     itemsMovedTo: '{{title}} перейшов до {{destination}}',
     itemsMovedToRoot: '{{title}} переміщено в корінь',
+    moreDocumentsNotShown: 'Показано {{count}} документів. Можуть бути порушені й інші.',
     moveTo: 'Перемістити до...',
     moveToRoot: 'Перейти до кореня',
     noParent: 'Без батьківського елемента',
@@ -591,6 +592,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     removeFrom: 'Видалити з {{label}}',
     searchLabel: 'Пошук {{label}}',
     searchResults: 'Знайдено: {{count}}',
+    untrashableDocuments: 'Документи в колекціях, які не підтримують кошик, видаляються назавжди.',
   },
   llmInstructions: {
     additionalInstructions: 'Додаткові інструкції',

@@ -227,6 +227,7 @@ export const DeleteDocument: React.FC<Props> = (props) => {
                 hasTrashPermission={hasTrashPermission}
                 id={warningID}
                 isOpen={isModalOpen(modalSlug)}
+                modalSlug={modalSlug}
                 onReadyChange={setPreviewReady}
                 permanentlyDelete={deletePermanently}
                 selections={{ [collectionSlug]: { ids: [id] } }}

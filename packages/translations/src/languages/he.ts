@@ -572,6 +572,7 @@ export const heTranslations: DefaultTranslationsObject = {
     invalidParent: 'יש לבחור מסמך אב אחר. בחירה זו תיצור לולאה.',
     itemsMovedTo: '{{title}} הועבר ל-{{destination}}',
     itemsMovedToRoot: '{{title}} הועבר לשורש',
+    moreDocumentsNotShown: 'מוצגים {{count}} מסמכים. ייתכן שמסמכים נוספים יושפעו.',
     moveTo: 'העבר אל...',
     moveToRoot: 'העבר לשורש',
     noParent: 'אין הורה',
@@ -579,6 +580,7 @@ export const heTranslations: DefaultTranslationsObject = {
     removeFrom: 'הסר מ-{{label}}',
     searchLabel: 'חפש {{label}}',
     searchResults: 'נמצאו {{count}}',
+    untrashableDocuments: 'מסמכים באוספים שאינם תומכים בפח האשפה נמחקים לצמיתות.',
   },
   llmInstructions: {
     additionalInstructions: 'הנחיות נוספות',

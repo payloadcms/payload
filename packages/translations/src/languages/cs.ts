@@ -585,6 +585,7 @@ export const csTranslations: DefaultTranslationsObject = {
     invalidParent: 'Vyberte jiný nadřazený dokument. Tento výběr by vytvořil cyklus.',
     itemsMovedTo: '{{title}} byl přesunut do {{destination}}',
     itemsMovedToRoot: '{{title}} přesunuto do kořenové složky',
+    moreDocumentsNotShown: 'Zobrazeno {{count}} dokumentů. Může být ovlivněno více dokumentů.',
     moveTo: 'Přesunout do...',
     moveToRoot: 'Přesunout do kořene',
     noParent: 'Bez nadřazeného',
@@ -592,6 +593,7 @@ export const csTranslations: DefaultTranslationsObject = {
     removeFrom: 'Odebrat z {{label}}',
     searchLabel: 'Hledat {{label}}',
     searchResults: 'Nalezeno: {{count}}',
+    untrashableDocuments: 'Dokumenty v kolekcích, které nepodporují koš, se trvale smažou.',
   },
   llmInstructions: {
     additionalInstructions: 'Další pokyny',

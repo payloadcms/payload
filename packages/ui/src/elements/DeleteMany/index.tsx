@@ -49,6 +49,7 @@ export type DeleteManyProps = {
   renderConfirmationContent?: (args: {
     deletePermanently: boolean
     isOpen: boolean
+    modalSlug: string
     onReadyChange: (ready: boolean) => void
   }) => React.ReactNode
   /**
@@ -365,6 +366,7 @@ export function DeleteMany({
             {renderConfirmationContent?.({
               deletePermanently,
               isOpen: isModalOpen(confirmManyDeleteDrawerSlug),
+              modalSlug: confirmManyDeleteDrawerSlug,
               onReadyChange: setPreviewReady,
             })}
             {trash && hasTrashPermission && hasDeletePermission && viewType !== 'trash' && (

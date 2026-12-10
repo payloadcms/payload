@@ -587,6 +587,7 @@ export const slTranslations: DefaultTranslationsObject = {
     invalidParent: 'Izberite drug nadrejeni dokument. Ta izbira bi ustvarila zanko.',
     itemsMovedTo: '{{title}} preseljeno v {{destination}}',
     itemsMovedToRoot: '{{title}} premaknjeno v koren',
+    moreDocumentsNotShown: 'Prikazanih je {{count}} dokumentov. Prizadeti so lahko tudi drugi.',
     moveTo: 'Premakni v...',
     moveToRoot: 'Premakni v Root',
     noParent: 'Brez nadrejenega',
@@ -594,6 +595,7 @@ export const slTranslations: DefaultTranslationsObject = {
     removeFrom: 'Odstrani iz {{label}}',
     searchLabel: 'Iskanje {{label}}',
     searchResults: 'Najdeno: {{count}}',
+    untrashableDocuments: 'Dokumenti v zbirkah, ki ne podpirajo koša, se trajno izbrišejo.',
   },
   llmInstructions: {
     additionalInstructions: 'Dodatna navodila',

@@ -593,6 +593,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     invalidParent: 'Pasirinkite kitą pirminį dokumentą. Šis pasirinkimas sukurtų ciklą.',
     itemsMovedTo: '{{title}} perkeltas į {{destination}}',
     itemsMovedToRoot: '{{title}} perkeltas į šaknį',
+    moreDocumentsNotShown: 'Rodoma {{count}} dokumentų. Gali būti paveikta ir daugiau.',
     moveTo: 'Perkelti į...',
     moveToRoot: 'Perkelti į šaknį',
     noParent: 'Be tėvų',
@@ -600,6 +601,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     removeFrom: 'Pašalinti iš {{label}}',
     searchLabel: 'Ieškoti {{label}}',
     searchResults: 'Rasta: {{count}}',
+    untrashableDocuments:
+      'Kolekcijų, kuriose nepalaikoma šiukšliadėžė, dokumentai ištrinami visam laikui.',
   },
   llmInstructions: {
     additionalInstructions: 'Papildomi nurodymai',

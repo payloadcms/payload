@@ -593,6 +593,8 @@ export const hyTranslations: DefaultTranslationsObject = {
     invalidParent: 'Ընտրեք մեկ այլ ծնող փաստաթուղթ։ Այս ընտրությունը կստեղծի փակ շղթա։',
     itemsMovedTo: '{{title}} տեղափոխվեց {{destination}}։',
     itemsMovedToRoot: '"{{title}}" տեղափոխվել է արմատը',
+    moreDocumentsNotShown:
+      'Ցուցադրվում է {{count}} փաստաթուղթ։ Կարող են ազդվել նաև այլ փաստաթղթեր։',
     moveTo: 'Տեղափոխել դեպի...',
     moveToRoot: 'Տեղափոխվեք արմատ՝',
     noParent: 'Ոչ ծնող',
@@ -600,6 +602,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     removeFrom: 'Հեռացնել {{label}}-ից',
     searchLabel: 'Որոնել {{label}}',
     searchResults: 'Գտնվել է {{count}}',
+    untrashableDocuments: 'Աղբարկղ չաջակցող հավաքածուների փաստաթղթերն ընդմիշտ ջնջվում են։',
   },
   llmInstructions: {
     additionalInstructions: 'Լրացուցիչ հրահանգներ',

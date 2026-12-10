@@ -205,6 +205,7 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'hierarchy:goTo',
   'hierarchy:itemsMovedTo',
   'hierarchy:itemsMovedToRoot',
+  'hierarchy:moreDocumentsNotShown',
   'hierarchy:moveTo',
   'hierarchy:moveToRoot',
   'hierarchy:noParent',
@@ -212,6 +213,7 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'hierarchy:removeFrom',
   'hierarchy:searchLabel',
   'hierarchy:searchResults',
+  'hierarchy:untrashableDocuments',
 
   'general:accessibilitySettings',
   'general:all',

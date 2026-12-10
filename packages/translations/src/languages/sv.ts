@@ -590,6 +590,7 @@ export const svTranslations: DefaultTranslationsObject = {
     invalidParent: 'Välj ett annat överordnat dokument. Det här valet skulle skapa en loop.',
     itemsMovedTo: '{{title}} flyttades till {{destination}}',
     itemsMovedToRoot: '{{title}} flyttad till rot',
+    moreDocumentsNotShown: 'Visar {{count}} dokument. Fler kan påverkas.',
     moveTo: 'Flytta till...',
     moveToRoot: 'Flytta till Roten',
     noParent: 'Ingen förälder',
@@ -597,6 +598,7 @@ export const svTranslations: DefaultTranslationsObject = {
     removeFrom: 'Ta bort från {{label}}',
     searchLabel: 'Sök {{label}}',
     searchResults: 'Hittade {{count}}',
+    untrashableDocuments: 'Dokument i samlingar som inte stöder papperskorgen raderas permanent.',
   },
   llmInstructions: {
     additionalInstructions: 'Ytterligare instruktioner',
