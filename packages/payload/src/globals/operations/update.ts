@@ -47,7 +47,10 @@ import {
   reconcileAllLocalesPublicationStatus,
   validateAllLocalesPublicationFlags,
 } from '../../versions/allLocalesPublicationStatus.js'
-import { buildLocalizedPublishData } from '../../versions/buildSingleLocalePublishData.js'
+import {
+  buildLocalizedPublishData,
+  getLocalizedPublishLocales,
+} from '../../versions/buildSingleLocalePublishData.js'
 import { getLatestGlobalVersion } from '../../versions/getLatestGlobalVersion.js'
 import { resolveLocalizedStatus } from '../../versions/resolveLocalizedStatus.js'
 import { saveVersion } from '../../versions/saveVersion.js'
@@ -404,8 +407,10 @@ export const updateOperation = async <
         ? config.localization
         : undefined
 
+    let filteredLocaleCodes: string[] | undefined
+
     if (localization && config) {
-      result._status = await resolveLocalizedStatus({
+      const resolvedLocalizedStatus = await resolveLocalizedStatus({
         configBlockReferences: config.blocks,
         existingDoc: globalJSON,
         fields: globalConfig.fields,
@@ -418,6 +423,9 @@ export const updateOperation = async <
         statusFieldAccess,
         unpublishAllLocales,
       })
+
+      result._status = resolvedLocalizedStatus.status
+      filteredLocaleCodes = resolvedLocalizedStatus.filteredLocaleCodes
     }
 
     // /////////////////////////////////////
@@ -426,25 +434,31 @@ export const updateOperation = async <
 
     let localizedPublishData: JsonObject | null = null
 
-    if (config && config.localization && globalConfig.versions) {
-      if (hasLocalizeStatusEnabled(globalConfig)) {
-        if (!shouldApplyAllLocalesStatusChange && !isSavingDraft && locale !== 'all') {
-          // Fetch every locale so publishing one does not overwrite the others.
-          const currentGlobal = await payload.db.findGlobal({
-            slug: globalConfig.slug,
-            locale: 'all',
-            req,
-            where: query,
-          })
+    if (config && localization && globalConfig.versions && !isSavingDraft) {
+      const localesToPublish = getLocalizedPublishLocales({
+        filteredLocaleCodes,
+        locale: locale!,
+        localeCodes: localization.localeCodes,
+        shouldApplyAllLocalesStatusChange,
+      })
 
-          localizedPublishData = buildLocalizedPublishData({
-            config,
-            currentDoc: currentGlobal as JsonObject,
-            fields: globalConfig.fields,
-            locale: locale!,
-            result,
-          })
-        }
+      if (localesToPublish) {
+        // Access was already enforced against the latest draft/live global above.
+        // Fetch the unfiltered live snapshot so excluded locales retain their live content
+        // and `_status` even when a `where` access query only matches the latest draft.
+        const currentGlobal = await payload.db.findGlobal({
+          slug: globalConfig.slug,
+          locale: 'all',
+          req,
+        })
+
+        localizedPublishData = buildLocalizedPublishData({
+          config,
+          currentDoc: currentGlobal as JsonObject,
+          fields: globalConfig.fields,
+          locales: localesToPublish,
+          result,
+        })
       }
     }
 
@@ -531,7 +545,7 @@ export const updateOperation = async <
       resultWithLocales.updatedAt = now
 
       if (localizedPublishData) {
-        // Keep full locale payload for version writes during single-locale publish.
+        // Keep full locale payload for version writes during partial-locale publish.
         resultWithLocales = {
           ...result,
           createdAt: resultWithLocales.createdAt ?? result.createdAt ?? now,

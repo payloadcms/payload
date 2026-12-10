@@ -50,7 +50,10 @@ import {
   getAllLocalesPublicationStatus,
   validateAllLocalesPublicationFlags,
 } from '../../../versions/allLocalesPublicationStatus.js'
-import { buildLocalizedPublishData } from '../../../versions/buildSingleLocalePublishData.js'
+import {
+  buildLocalizedPublishData,
+  getLocalizedPublishLocales,
+} from '../../../versions/buildSingleLocalePublishData.js'
 import { resolveLocalizedStatus } from '../../../versions/resolveLocalizedStatus.js'
 import { validateLocalWithLocaleKeyedData } from '../local/validate.js'
 
@@ -354,8 +357,10 @@ export const updateDocument = async <
       ? config.localization
       : undefined
 
+  let filteredLocaleCodes: string[] | undefined
+
   if (localization) {
-    result._status = await resolveLocalizedStatus({
+    const resolvedLocalizedStatus = await resolveLocalizedStatus({
       configBlockReferences: config.blocks,
       existingDoc: docWithLocales,
       fields: collectionConfig.fields,
@@ -368,29 +373,37 @@ export const updateDocument = async <
       statusFieldAccess,
       unpublishAllLocales,
     })
+
+    result._status = resolvedLocalizedStatus.status
+    filteredLocaleCodes = resolvedLocalizedStatus.filteredLocaleCodes
   }
 
   let localizedPublishData: JsonObject | null = null
 
-  if (config.localization && collectionConfig.versions) {
-    if (hasLocalizeStatusEnabled(collectionConfig)) {
-      if (!shouldApplyAllLocalesStatusChange && !isSavingDraft && locale !== 'all') {
-        // Fetch every locale so publishing one does not overwrite the others.
-        const currentDoc = await payload.db.findOne<DataFromCollectionSlug<TSlug>>({
-          collection: collectionConfig.slug,
-          locale: 'all',
-          req,
-          where: { id: { equals: id } },
-        })
+  if (localization && collectionConfig.versions && !isSavingDraft) {
+    const localesToPublish = getLocalizedPublishLocales({
+      filteredLocaleCodes,
+      locale,
+      localeCodes: localization.localeCodes,
+      shouldApplyAllLocalesStatusChange,
+    })
 
-        localizedPublishData = buildLocalizedPublishData({
-          config,
-          currentDoc,
-          fields: collectionConfig.fields,
-          locale,
-          result,
-        })
-      }
+    if (localesToPublish) {
+      // Fetch every locale so updating allowed locales does not overwrite other or excluded locales.
+      const currentDoc = await payload.db.findOne<DataFromCollectionSlug<TSlug>>({
+        collection: collectionConfig.slug,
+        locale: 'all',
+        req,
+        where: { id: { equals: id } },
+      })
+
+      localizedPublishData = buildLocalizedPublishData({
+        config,
+        currentDoc,
+        fields: collectionConfig.fields,
+        locales: localesToPublish,
+        result,
+      })
     }
   }
 
@@ -494,7 +507,7 @@ export const updateDocument = async <
       // Ensure updatedAt date is always updated
       dataToUpdate.updatedAt = new Date().toISOString()
       if (localizedPublishData) {
-        // Single-locale publish: save filtered data to main doc but keep full locale data for
+        // Partial-locale publish: save filtered data to main doc but keep full locale data for
         // the version so draft fetches (replaceWithDraftIfAvailable) return complete data.
         await req.payload.db.updateOne({
           id,
