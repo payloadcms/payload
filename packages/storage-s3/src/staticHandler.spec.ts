@@ -107,3 +107,32 @@ describe('static handler response types', () => {
     },
   )
 })
+
+describe('stored object reads', () => {
+  it('should ask S3 for the exact range, pinned to the version', async () => {
+    const getObject = vi.fn(async () => ({
+      Body: { transformToWebStream: () => new Blob(['ile']).stream() },
+      ETag: '"v1"',
+    }))
+    const adapter = createS3Adapter({
+      bucket: 'bucket',
+      config: {},
+      getStorageClient: () => ({ getObject }) as never,
+      signedDownloads: false,
+    })({ collection: { fields: [], slug: 'media', upload: {} } })
+
+    const read = await adapter.getObject!({
+      collection: { fields: [], slug: 'media', upload: {} },
+      objectVersion: '"v1"',
+      range: { endByte: 4, startByte: 1 },
+      req: {} as never,
+      storageFilePath: 'media/file.txt',
+    })
+
+    expect(getObject).toHaveBeenCalledWith(
+      { Bucket: 'bucket', IfMatch: '"v1"', Key: 'media/file.txt', Range: 'bytes=1-3' },
+      expect.any(Object),
+    )
+    expect(await new Response(read.stream).text()).toBe('ile')
+  })
+})
