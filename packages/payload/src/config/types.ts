@@ -434,7 +434,7 @@ export type InitOptions = {
   disableDBConnect?: boolean
 
   /**
-   * Skip `beforeInit` hooks, `onInit` callbacks, and `afterInit` hooks.
+   * Disable running of the `onInit` function
    */
   disableOnInit?: boolean
 
@@ -940,8 +940,6 @@ export type ImportMapGenerators = Array<
 export type AfterErrorHook = (
   args: AfterErrorHookArgs,
 ) => AfterErrorResult | Promise<AfterErrorResult>
-
-export type BeforeInitHook = (args: { payload: Payload }) => Promise<void> | void
 
 export type AfterInitHook = (args: { payload: Payload }) => Promise<void> | void
 
@@ -1579,8 +1577,6 @@ export type Config = {
     afterInit?: AfterInitHook[]
     /** Runs during `payload build`, after the import map and types are generated and before the framework build. */
     beforeBuild?: BeforeBuildHook[]
-    /** Runs after Payload initializes, before either `onInit` callback. */
-    beforeInit?: BeforeInitHook[]
   }
   /** i18n config settings */
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -1609,6 +1605,8 @@ export type Config = {
         editor?: Config['editor']
       }
     | false
+  /** Attach methods to the Payload instance before database initialization and again on config reload. */
+  localAPI?: Array<(args: { payload: Payload }) => Promise<void> | void>
   /**
    * Translate your content to different languages/locales.
    *

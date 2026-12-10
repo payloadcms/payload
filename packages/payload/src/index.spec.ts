@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildConfig } from './config/build.js'
-import { getPayload } from './index.js'
+import { getPayload, reload } from './index.js'
 
 describe('getPayload initialization', () => {
   const cacheKeys = new Set<string>()
@@ -25,7 +25,7 @@ describe('getPayload initialization', () => {
     vi.unstubAllEnvs()
   })
 
-  const createOptions = async () => {
+  const createOptions = async (localAPI?: Config['localAPI']) => {
     const key = randomUUID()
     const connect = vi
       .fn<NonNullable<BaseDatabaseAdapter['connect']>>()
@@ -42,6 +42,7 @@ describe('getPayload initialization', () => {
         admin: { disable: true, importMap: { autoGenerate: false } },
         collections: [],
         db: { defaultIDType: 'text', init: dbInit },
+        localAPI,
         logger: { options: { level: 'silent' } },
         onInit,
         secret: 'test-secret',
@@ -54,32 +55,46 @@ describe('getPayload initialization', () => {
     return { connect, dbInit, onInit, options }
   }
 
-  it('should await beforeInit hooks in order before either onInit callback', async () => {
-    const { connect, onInit, options } = await createOptions()
-    const config = await options.config
-    const calls: string[] = []
-
-    config.hooks.beforeInit = [
+  it('should register Local API methods before the database and onInit', async () => {
+    const latestPost = vi.fn()
+    const { dbInit, onInit, options } = await createOptions([
       async ({ payload }) => {
-        expect(connect).toHaveBeenCalledOnce()
-        expect(payload.config).toBe(config)
+        expect(dbInit).not.toHaveBeenCalled()
         await Promise.resolve()
-        calls.push('first hook')
+        Object.assign(payload, { latestPost })
       },
-      () => {
-        calls.push('second hook')
+      ({ payload }) => {
+        expect(payload).toHaveProperty('latestPost', latestPost)
       },
-    ]
-    options.onInit = () => {
-      calls.push('options.onInit')
-    }
-    onInit.mockImplementation(() => {
-      calls.push('config.onInit')
+    ])
+    onInit.mockImplementation((payload) => {
+      expect(payload).toHaveProperty('latestPost', latestPost)
     })
 
-    await getPayload(options)
+    const payload = await getPayload(options)
 
-    expect(calls).toEqual(['first hook', 'second hook', 'options.onInit', 'config.onInit'])
+    expect(onInit).toHaveBeenCalledExactlyOnceWith(payload)
+  })
+
+  it('should apply the current Local API on startup and reload with onInit disabled', async () => {
+    const { onInit, options } = await createOptions([
+      ({ payload }) => {
+        Object.assign(payload, { greeting: () => 'Hello' })
+      },
+    ])
+    const payload = await getPayload({ ...options, disableOnInit: true })
+    expect(payload).toHaveProperty('greeting', expect.any(Function))
+    const greeting = () => 'Bonjour'
+    const { options: updated } = await createOptions([
+      ({ payload }) => {
+        Object.assign(payload, { greeting })
+      },
+    ])
+
+    await reload(await updated.config, payload, true)
+
+    expect(payload).toHaveProperty('greeting', greeting)
+    expect(onInit).not.toHaveBeenCalled()
   })
 
   it('should run onInit after retrying a failed database connection', async () => {
@@ -124,9 +139,6 @@ describe('getPayload initialization', () => {
     const { connect, onInit, options } = await createOptions()
     const optionsOnInit = vi.fn<NonNullable<InitOptions['onInit']>>()
 
-    const beforeInit = vi.fn()
-    const config = await options.config
-    config.hooks.beforeInit = [beforeInit]
     options.disableOnInit = true
     options.onInit = optionsOnInit
     connect.mockRejectedValueOnce(new Error('Database unavailable'))
@@ -137,7 +149,6 @@ describe('getPayload initialization', () => {
     expect(connect).toHaveBeenCalledTimes(2)
     expect(onInit).not.toHaveBeenCalled()
     expect(optionsOnInit).not.toHaveBeenCalled()
-    expect(beforeInit).not.toHaveBeenCalled()
     expect(options.disableOnInit).toBe(true)
   })
 })

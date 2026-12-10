@@ -1055,6 +1055,10 @@ export class BasePayload {
       {} as Record<string, FlattenedBlock>,
     )
 
+    for (const register of this.config.localAPI ?? []) {
+      await register({ payload: this })
+    }
+
     // Generate types on startup
     if (process.env.NODE_ENV !== 'production' && this.config.typescript.autoGenerate !== false) {
       // We cannot run it directly here, as generate-types imports json-schema-to-typescript, which breaks on turbopack.
@@ -1147,9 +1151,6 @@ export class BasePayload {
 
     try {
       if (!options.disableOnInit) {
-        for (const hook of this.config.hooks.beforeInit ?? []) {
-          await hook({ payload: this })
-        }
         if (typeof options.onInit === 'function') {
           await options.onInit(this)
         }
@@ -1230,6 +1231,10 @@ export const reload = async (
 
   payload.globals = {
     config: config.globals,
+  }
+
+  for (const register of config.localAPI ?? []) {
+    await register({ payload })
   }
 
   // TODO: support HMR for other props in the future (see payload/src/index init()) that may change on Payload singleton
