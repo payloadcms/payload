@@ -266,7 +266,7 @@ export const renameFileOperation = async (
 
     const staticDir = collection.config.upload.staticDir
     const result = await runFileOperationPlan({
-      cleanupStagedAfterWriteFailure: (objects) =>
+      cleanupStagedAfterWriteFailure: ({ objects, req }) =>
         removeUnreferencedStagedObjects({ collection: collection.config, objects, req }),
       req,
       stage: async ({ trackStagedObject }) => {

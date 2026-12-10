@@ -12,6 +12,7 @@ import { expect, vi } from 'vitest'
 // eslint-disable-next-line payload/no-relative-monorepo-imports -- Exercise the cleanup that runs after pruning.
 import { scheduleUnreferencedFileCleanup } from '../../packages/payload/src/uploads/fileVersioning/cleanup.js'
 import { test } from '../__helpers/int/vitest.js'
+import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import { isolateTestStorage } from './isolateTestStorage.js'
 import { restoreCases } from './restoreCases.js'
 
@@ -55,6 +56,149 @@ async function temporaryStorage({ payload, slug }: { payload: Payload; slug: Col
 
 test.suite('Localized upload versions', { config: './config.ts' }, () => {
   isolateTestStorage()
+
+  test.options(
+    'removes only the failed restore copies when the caller commits',
+    { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+    async ({ onTestFinished, payload }) => {
+      const source = await payload.create({
+        collection,
+        data: {},
+        file: await imageFile({ name: 'restore-source', red: 55 }),
+        locale: 'fr',
+      })
+      const {
+        docs: [version],
+      } = await payload.findVersions({ collection, where: { parent: { equals: source.id } } })
+      const transactionID = await payload.db.beginTransaction()
+      if (!transactionID) {
+        throw new Error('Expected a transaction')
+      }
+      onTestFinished(() => payload.db.rollbackTransaction(transactionID))
+      const req = { transactionID }
+      const earlier = await payload.create({
+        collection,
+        data: {},
+        file: await imageFile({ name: 'earlier', red: 90 }),
+        req,
+      })
+      const { hooks, upload } = payload.collections[collection].config
+      const before = (await readdir(upload.staticDir!)).sort()
+      const previous = hooks.beforeChange
+      onTestFinished(() => {
+        hooks.beforeChange = previous
+      })
+      hooks.beforeChange = [
+        ...previous,
+        () => {
+          throw new Error('Rejected restored file')
+        },
+      ]
+      await expect(
+        payload.restoreFileVersion({ id: version!.id, collection, locale: 'fr', req }),
+      ).rejects.toThrow('Rejected restored file')
+      await payload.db.commitTransaction(transactionID)
+      expect((await readdir(upload.staticDir!)).sort()).toEqual(before)
+      expect((await payload.findByID({ collection, id: earlier.id })).filename).toBe(
+        earlier.filename,
+      )
+    },
+  )
+
+  for (const outcome of ['commit', 'rollback'] as const) {
+    test.options(
+      `keeps only referenced restore files after a caller ${outcome} following a rejected hook`,
+      { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+      async ({ onTestFinished, payload }) => {
+        const historical = await imageFile({ name: 'historical', red: 11 })
+        const current = await imageFile({ name: 'current', red: 77 })
+        const doc = await payload.create({ collection, data: {}, file: historical, locale: 'en' })
+        const {
+          docs: [version],
+        } = await payload.findVersions({ collection, where: { parent: { equals: doc.id } } })
+        await payload.update({ id: doc.id, collection, data: {}, file: current, locale: 'en' })
+        const { hooks, upload } = payload.collections[collection].config
+        const before = (await readdir(upload.staticDir!)).sort()
+        const previous = hooks.afterOperation
+        onTestFinished(() => {
+          hooks.afterOperation = previous
+        })
+        hooks.afterOperation = [
+          ...previous,
+          ({ operation }) => {
+            if (operation === 'restoreVersion') {
+              throw new Error('Reject after restoring')
+            }
+          },
+        ]
+        const transactionID = await payload.db.beginTransaction()
+        if (!transactionID) {
+          throw new Error('Expected a transaction')
+        }
+        onTestFinished(() => payload.db.rollbackTransaction(transactionID))
+        await expect(
+          payload.restoreFileVersion({
+            id: version!.id,
+            collection,
+            locale: 'en',
+            req: { transactionID },
+          }),
+        ).rejects.toThrow('Reject after restoring')
+        if (outcome === 'commit') {
+          await payload.db.commitTransaction(transactionID)
+        } else {
+          await payload.db.rollbackTransaction(transactionID)
+          expect((await readdir(upload.staticDir!)).sort()).toEqual(before)
+        }
+        const stored = await payload.findByID({ id: doc.id, collection, locale: 'en' })
+        const bytes = await readFile(path.join(upload.staticDir!, stored.filename!))
+        expect(bytes).toEqual(outcome === 'commit' ? historical.data : current.data)
+      },
+    )
+  }
+
+  test.options(
+    'keeps earlier writes when a file restore fails in a caller-owned transaction',
+    { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+    async ({ onTestFinished, payload }) => {
+      const media = await payload.create({
+        collection,
+        data: {},
+        file: await imageFile({ name: 'english-only', red: 10 }),
+        locale: 'en',
+      })
+      const { docs } = await payload.findVersions({
+        collection,
+        where: { parent: { equals: media.id } },
+      })
+      const transactionID = await payload.db.beginTransaction()
+      if (!transactionID) {
+        throw new Error('Expected a transaction')
+      }
+      onTestFinished(() => payload.db.rollbackTransaction(transactionID))
+      const req = { transactionID }
+      const link = await payload.create({
+        collection: 'localized-links',
+        data: { media: media.id },
+        overrideAccess: true,
+        req,
+      })
+
+      await expect(
+        payload.restoreFileVersion({ id: docs[0]!.id, collection, locale: 'fr', req }),
+      ).rejects.toMatchObject({ status: 400 })
+      await payload.db.commitTransaction(transactionID)
+
+      const saved = await payload.findByID({
+        id: link.id,
+        collection: 'localized-links',
+        depth: 0,
+        disableErrors: true,
+        overrideAccess: true,
+      })
+      expect(saved?.media).toBe(media.id)
+    },
+  )
 
   test('renames only the requested locale through the SDK', async ({ payload, sdk }) => {
     const collection = 'localized-unversioned'

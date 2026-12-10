@@ -6,16 +6,23 @@ import type { PayloadRequest } from '../../types/index.js'
 import type { FileToSave } from '../types.js'
 
 import { APIError } from '../../errors/APIError.js'
-import { hasActiveTransaction } from '../../utilities/initTransaction.js'
+import { hasActiveTransaction, initTransaction } from '../../utilities/initTransaction.js'
+import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
 
 export type StagedObject = {
   key: string
   remove: () => Promise<void>
 }
 
+type ReconcileStagedFiles = (args: {
+  objects: StagedObject[]
+  req: PayloadRequest
+}) => Promise<void>
+
 type Attempt = {
   cleanup?: () => Promise<void>
-  cleanupStagedAfterWriteFailure?: (objects: StagedObject[]) => Promise<void>
+  cleanupStagedAfterWriteFailure?: ReconcileStagedFiles
+  req?: PayloadRequest
   shouldCleanupAfterFailure?: boolean
   staged: Map<string, StagedObject>
 }
@@ -29,7 +36,7 @@ type RequestState = {
 }
 
 type RunFileOperationPlanArgs<T> = {
-  cleanupStagedAfterWriteFailure?: (objects: StagedObject[]) => Promise<void>
+  cleanupStagedAfterWriteFailure?: ReconcileStagedFiles
   req: PayloadRequest
   stage: (args: { trackStagedObject: (object: StagedObject) => void }) => Promise<void>
   write: (args: { trackStagedObject: (object: StagedObject) => void }) => Promise<T>
@@ -55,10 +62,32 @@ export function hasFileOperationScope(req?: Partial<PayloadRequest>): req is Pay
 }
 
 const activeFilenames = new WeakMap<BaseDatabaseAdapter, Set<string>>()
-const transactionFilenames = new WeakMap<
-  BaseDatabaseAdapter,
-  Map<number | string, { ending: number; filenames: Set<string> }>
->()
+type TransactionFiles = {
+  ending: number
+  failedWrites: Array<() => Promise<void>>
+  filenames: Set<string>
+}
+const transactionFiles = new WeakMap<BaseDatabaseAdapter, Map<number | string, TransactionFiles>>()
+
+function getTransactionFiles({
+  id,
+  db,
+}: {
+  db: BaseDatabaseAdapter
+  id: number | string
+}): TransactionFiles {
+  let transactions = transactionFiles.get(db)
+  if (!transactions) {
+    transactions = new Map()
+    transactionFiles.set(db, transactions)
+  }
+  let files = transactions.get(id)
+  if (!files) {
+    files = { ending: 0, failedWrites: [], filenames: new Set() }
+    transactions.set(id, files)
+  }
+  return files
+}
 
 /** Keep simultaneous allocations on this instance from choosing the same public file URL. */
 export function tryReserveUploadFilename({
@@ -111,7 +140,7 @@ function releaseFilenames({ req, state }: { req: PayloadRequest; state: RequestS
   }
 }
 
-/** A caller-owned transaction can outlive several requests. Keep only their filename keys. */
+/** A caller-owned transaction can hold filenames across several requests. */
 async function keepFilenamesUntilTransactionEnds({
   req,
   state,
@@ -124,31 +153,21 @@ async function keepFilenamesUntilTransactionEnds({
     return false
   }
   if (state.filenames?.size) {
-    const { db } = req.payload
-    let transactions = transactionFilenames.get(db)
-    if (!transactions) {
-      transactions = new Map()
-      transactionFilenames.set(db, transactions)
-    }
-    const existing = transactions.get(transactionID)
-    if (existing) {
-      for (const key of state.filenames) {
-        existing.filenames.add(key)
-      }
-    } else {
-      transactions.set(transactionID, { ending: 0, filenames: state.filenames })
+    const files = getTransactionFiles({ id: transactionID, db: req.payload.db })
+    for (const key of state.filenames) {
+      files.filenames.add(key)
     }
     delete state.filenames
   }
   return true
 }
 
-/** Release names after the adapter settles, including when callers end a transaction directly. */
-export function releaseFilenamesOnTransactionEnd({ db }: { db: BaseDatabaseAdapter }): void {
+/** Recheck failed file writes and release filenames when the adapter finishes the transaction. */
+export function settleUploadFilesOnTransactionEnd({ db }: { db: BaseDatabaseAdapter }): void {
   for (const method of ['commitTransaction', 'rollbackTransaction'] as const) {
     const endTransaction = db[method].bind(db)
     db[method] = async (incomingID) => {
-      const transactions = transactionFilenames.get(db)
+      const transactions = transactionFiles.get(db)
       if (!transactions?.size) {
         return endTransaction(incomingID)
       }
@@ -168,9 +187,15 @@ export function releaseFilenamesOnTransactionEnd({ db }: { db: BaseDatabaseAdapt
         transaction.ending--
         if (!transaction.ending && (finished || (db.sessions && !db.sessions[id]))) {
           transactions.delete(id)
-          const active = activeFilenames.get(db)
-          for (const key of transaction.filenames) {
-            active?.delete(key)
+          try {
+            for (const reconcile of transaction.failedWrites) {
+              await reconcile()
+            }
+          } finally {
+            const active = activeFilenames.get(db)
+            for (const key of transaction.filenames) {
+              active?.delete(key)
+            }
           }
         }
       }
@@ -208,6 +233,18 @@ export const abortFileOperationScope = async ({ req }: { req: PayloadRequest }):
   }
 
   state.depth -= 1
+  const transactionID = await req.transactionID
+  if (transactionID != null) {
+    // The caller can still commit. Recheck only this operation's staged files after it decides.
+    state.pending = state.pending.filter((attempt) => {
+      if (attempt.req !== req || !attempt.cleanupStagedAfterWriteFailure || !attempt.staged.size) {
+        return true
+      }
+      const files = getTransactionFiles({ id: transactionID, db: req.payload.db })
+      files.failedWrites.push(() => reconcileAfterTransaction({ attempt, req }))
+      return false
+    })
+  }
   if (state.depth === 0 && !(await keepFilenamesUntilTransactionEnds({ req, state }))) {
     await reconcileFailedAttempts({ req, state })
   }
@@ -239,7 +276,7 @@ export const runFileOperationPlan = async <T>({
   write,
 }: RunFileOperationPlanArgs<T>): Promise<T> => {
   const requestState = getRequestState({ req })
-  const attempt: Attempt = { cleanupStagedAfterWriteFailure, staged: new Map() }
+  const attempt: Attempt = { cleanupStagedAfterWriteFailure, req, staged: new Map() }
   let hasStartedWrite = false
   let hasSucceeded = false
   const trackStagedObject = createStagedObjectTracker({ attempt })
@@ -260,7 +297,7 @@ export const runFileOperationPlan = async <T>({
     if (!hasStartedWrite) {
       await compensate({ attempt, req })
     } else if (await hasActiveTransaction({ req })) {
-      requestState.pending.push({ staged: attempt.staged })
+      requestState.pending.push(attempt)
     } else {
       await cleanupStagedObjectsAfterWriteFailure({ attempt, req })
     }
@@ -278,7 +315,7 @@ export const runFileCreationPlan = async <T>({
   stage,
   write,
 }: {
-  cleanupStagedAfterWriteFailure?: (objects: StagedObject[]) => Promise<void>
+  cleanupStagedAfterWriteFailure?: ReconcileStagedFiles
   req: PayloadRequest
   stage: (args: { trackStagedObject: (object: StagedObject) => void }) => Promise<void>
   write: () => Promise<T>
@@ -496,6 +533,34 @@ const runDeferredCleanup = async ({
   }
 }
 
+async function reconcileAfterTransaction({
+  attempt,
+  req,
+}: {
+  attempt: Attempt
+  req: PayloadRequest
+}) {
+  const cleanupReq = isolateObjectProperty(req, 'transactionID')
+  delete cleanupReq.transactionID
+  const { db } = req.payload
+  // Read the committed document and versions on the primary, including with read replicas enabled.
+  try {
+    const ownsTransaction = await initTransaction(cleanupReq)
+    await cleanupStagedObjectsAfterWriteFailure({ attempt, req: cleanupReq })
+    if (ownsTransaction) {
+      await db.commitTransaction(cleanupReq.transactionID!)
+    }
+  } catch (err) {
+    req.payload.logger.error({
+      err,
+      msg: 'Failed to reconcile staged upload files after a transaction',
+    })
+    if (cleanupReq.transactionID) {
+      await db.rollbackTransaction(cleanupReq.transactionID).catch(() => {})
+    }
+  }
+}
+
 const cleanupStagedObjectsAfterWriteFailure = async ({
   attempt,
   req,
@@ -508,7 +573,10 @@ const cleanupStagedObjectsAfterWriteFailure = async ({
   }
 
   try {
-    await attempt.cleanupStagedAfterWriteFailure([...attempt.staged.values()].reverse())
+    await attempt.cleanupStagedAfterWriteFailure({
+      objects: [...attempt.staged.values()].reverse(),
+      req,
+    })
   } catch (err) {
     req.payload.logger.error({
       err,

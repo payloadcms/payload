@@ -215,7 +215,7 @@ export const runStoredFileRestore = async <T>({
   let restored: JsonObject = selectedForCurrent
 
   return runFileOperationPlan({
-    cleanupStagedAfterWriteFailure: (objects) =>
+    cleanupStagedAfterWriteFailure: ({ objects, req }) =>
       removeUnreferencedStagedObjects({ collection, objects, req }),
     req,
     stage: async ({ trackStagedObject }) => {

@@ -124,7 +124,7 @@ export const runCloudFileCreation = async <T>({
   let metadata: Record<string, unknown> = {}
 
   return runFileCreationPlan({
-    cleanupStagedAfterWriteFailure: (objects) =>
+    cleanupStagedAfterWriteFailure: ({ objects, req }) =>
       removeUnreferencedStagedObjects({ collection, objects, req }),
     req,
     stage: async ({ trackStagedObject }) => {
@@ -193,7 +193,7 @@ export const runCloudFileUpdate = async <T>({
   let metadata: Record<string, unknown> = {}
 
   return runFileOperationPlan({
-    cleanupStagedAfterWriteFailure: (objects) =>
+    cleanupStagedAfterWriteFailure: ({ objects, req }) =>
       removeUnreferencedStagedObjects({ collection, objects, req }),
     req,
     stage: async ({ trackStagedObject }) => {

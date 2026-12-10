@@ -83,8 +83,9 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
   req.operation = 'update'
   beginFileOperationScope({ req })
   const restoreCloudState = hideCloudStorageState({ req })
+  let ownsTransaction = false
   try {
-    const shouldCommit = await initTransaction(req)
+    ownsTransaction = await initTransaction(req)
     const args = await buildBeforeOperation({
       args: { ...incomingArgs, draft: hasDraftsEnabled(collection), req },
       collection,
@@ -271,13 +272,15 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
       overrideAccess,
       result,
     })
-    if (shouldCommit) {
+    if (ownsTransaction) {
       await commitTransaction(req)
     }
     await completeFileOperationScope({ req })
     return finalResult
   } catch (err) {
-    await killTransaction(req)
+    if (ownsTransaction) {
+      await killTransaction(req)
+    }
     await abortFileOperationScope({ req })
     throw err
   } finally {

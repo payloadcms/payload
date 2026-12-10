@@ -618,7 +618,7 @@ export const createOperation = async <
       })
     } else if (hasManagedLocalUpload) {
       doc = await runFileCreationPlan({
-        cleanupStagedAfterWriteFailure: (objects) =>
+        cleanupStagedAfterWriteFailure: ({ objects, req }) =>
           removeUnreferencedStagedObjects({ collection: collectionConfig, objects, req }),
         req,
         stage: ({ trackStagedObject }) =>

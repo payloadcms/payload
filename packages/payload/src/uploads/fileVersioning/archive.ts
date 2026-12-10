@@ -70,7 +70,7 @@ export const runLocalFileUpdate = async <T>({
   }
 
   return runFileOperationPlan({
-    cleanupStagedAfterWriteFailure: (objects) =>
+    cleanupStagedAfterWriteFailure: ({ objects, req }) =>
       removeUnreferencedStagedObjects({ collection, objects, req }),
     req,
     stage: ({ trackStagedObject }) =>
