@@ -341,6 +341,40 @@ describe('Localization', () => {
       expect(draft._status!.en).toBe('draft')
       expect(draft._status!.es).toBe('draft')
     })
+
+    it('should preserve other collection locale statuses when a different user saves a localized draft', async () => {
+      const doc = await publishSharedCollectionLocales({ payload })
+
+      createdDocuments.push({ id: doc.id, collection: allFieldsLocalizedSlug })
+
+      const user = await payload.create({
+        collection: 'users',
+        data: { email: 'localized-draft-editor@example.com', password: 'test' },
+        overrideAccess: true,
+      })
+
+      await payload.update({
+        id: doc.id,
+        collection: allFieldsLocalizedSlug,
+        data: { _status: 'draft', text: 'spanish draft' },
+        draft: true,
+        locale: spanishLocale,
+        overrideAccess: true,
+        user: { ...user, collection: 'users' },
+      })
+
+      const draft = await payload.findByID({
+        id: doc.id,
+        collection: allFieldsLocalizedSlug,
+        draft: true,
+        locale: 'all',
+        overrideAccess: true,
+      })
+
+      expect(draft.updatedBy).toMatchObject({ relationTo: 'users' })
+      expect(draft._status!.en).toBe('published')
+      expect(draft._status!.es).toBe('draft')
+    })
   })
 
   describe('count with localized field query', () => {
