@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 import type {
+  ArraySelect,
   Config,
   DeepPost,
   GlobalPost,
@@ -42,6 +43,66 @@ describe('Select', () => {
 
   afterAll(async () => {
     await payload.destroy()
+  })
+
+  describe('Array selected as a whole returns tabled fields', () => {
+    let doc: ArraySelect
+    let docId: number | string
+
+    beforeAll(async () => {
+      const rel1 = await payload.create({ collection: 'rels', data: { text: 'rel-1' } })
+      const rel2 = await payload.create({ collection: 'rels', data: { text: 'rel-2' } })
+
+      doc = await payload.create({
+        collection: 'array-select',
+        depth: 0,
+        data: {
+          title: 'Doc',
+          items: [
+            {
+              label: 'Home',
+              one: rel1.id,
+              poly: { relationTo: 'rels', value: rel1.id },
+              many: [rel1.id, rel2.id],
+              polyMany: [{ relationTo: 'rels', value: rel2.id }],
+              tags: ['a', 'b'],
+              weights: [1, 2],
+            },
+          ],
+        },
+      })
+      docId = doc.id
+    })
+
+    // Selecting the array as a whole must still return values stored in side tables
+    // (`_rels`, `_texts`, `_numbers`): polymorphic and has-many relationships, and
+    // has-many text/number. These previously came back empty/missing.
+    it('include select `{ items: true }` returns relationship and has-many values', async () => {
+      const res = await payload.findByID({
+        collection: 'array-select',
+        id: docId,
+        depth: 0,
+        select: { items: true },
+      })
+
+      expect(res).toStrictEqual({ id: docId, items: doc.items })
+    })
+
+    it('exclude select `{ title: false }` returns relationship and has-many values', async () => {
+      const res = await payload.findByID({
+        collection: 'array-select',
+        id: docId,
+        depth: 0,
+        select: { title: false },
+      })
+
+      expect(res).toStrictEqual({
+        id: docId,
+        items: doc.items,
+        createdAt: doc.createdAt,
+        updatedAt: doc.updatedAt,
+      })
+    })
   })
 
   describe('Local API - Base', () => {
