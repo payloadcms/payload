@@ -4,7 +4,16 @@ import globby from 'globby'
 import * as os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vitest } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vitest,
+} from 'vitest'
 import type { CliArgs, DbType, ProjectExample, ProjectTemplate } from '../types.js'
 
 import { createProject, updatePackageJSONDependencies } from './create-project.js'
@@ -220,6 +229,57 @@ describe('createProject', () => {
 
           expect(wranglerConfig).not.toContain('my-app')
           expect(wranglerConfig).toContain(`"name": "${path.basename(projectDir)}"`)
+        },
+        90_000,
+      )
+
+      it.each(
+        ['with-cloudflare-d1', 'with-cloudflare-d1-tanstack'].flatMap((templateName) => [
+          [templateName, 'short', 'db'],
+          [templateName, 'long', `${'a'.repeat(54)}-bc`],
+        ]),
+      )(
+        'gives %s a valid R2 bucket name when the project name is too %s for one',
+        async (templateName, _, projectName) => {
+          const parentDir = projectDir
+          fse.mkdirSync(parentDir)
+          onTestFinished(() => fse.rmSync(parentDir, { force: true, recursive: true }))
+          projectDir = path.join(parentDir, projectName)
+
+          const template = templates.find((t) => t.name === templateName)
+
+          await createProject({
+            cliArgs: { ...args, '--db': undefined, '--local-template': templateName } as CliArgs,
+            dbDetails: { type: 'd1-sqlite' },
+            packageManager,
+            projectDir,
+            projectName,
+            template: template as ProjectTemplate,
+          })
+
+          const wranglerConfig = fse.readFileSync(
+            path.resolve(projectDir, 'wrangler.jsonc'),
+            'utf-8',
+          )
+          const readmePath = path.resolve(projectDir, 'README.md')
+          const readme = fse.existsSync(readmePath) ? fse.readFileSync(readmePath, 'utf-8') : ''
+
+          // Includes the commented-out staging bucket, but not `<BUCKET_NAME>` placeholders for the user
+          const bucketNames = [
+            ...`${wranglerConfig}\n${readme}`.matchAll(
+              /(?:"bucket_name":\s*"|r2 bucket create\s+)([^\s"`<]+)/g,
+            ),
+          ].map(([, bucketName]) => bucketName)
+
+          expect(bucketNames.length).toBeGreaterThan(0)
+
+          for (const bucketName of bucketNames) {
+            // https://developers.cloudflare.com/r2/api/error-codes/#bucket-errors
+            expect(bucketName).toMatch(/^[a-z\d][a-z\d-]{1,61}[a-z\d]$/)
+          }
+
+          // The Worker keeps the project's name
+          expect(wranglerConfig).toContain(`"name": "${projectName}"`)
         },
         90_000,
       )
