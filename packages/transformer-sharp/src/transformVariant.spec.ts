@@ -22,6 +22,10 @@ const twoPageTiff = readFileSync(path.resolve(dirname, '../../../test/uploads/tw
 const mixedSizeTwoPageTiff = readFileSync(
   path.resolve(dirname, '../../../test/uploads/mixed-size-two-page.tiff'),
 )
+// Three pages of different sizes: 100x100 first, 1000x500 second and third.
+const mixedSizeThreePageTiff = readFileSync(
+  path.resolve(dirname, '../../../test/uploads/mixed-size-three-page.tiff'),
+)
 // Two 100x200 pages, each split red over blue along y.
 const focalTwoPageTiff = readFileSync(
   path.resolve(dirname, '../../../test/uploads/focal-two-page.tiff'),
@@ -465,6 +469,26 @@ describe('createTransformVariant', () => {
           },
         }),
         '(1000000 pixels), which exceeds the maximum input size of 15000 pixels',
+      )
+    })
+
+    it('should charge the selected pages, not the first page, against the cap when the selection spans frames', async () => {
+      // Pages two and three are 1000x500 each (1,000,000 pixels over two
+      // frames), so a 500,000 cap must refuse the selection even though the
+      // 100x100 first page is far under it. `limitInputPixels: false` leaves
+      // the probe check as the only guard: without it Sharp's own
+      // constructor limit would refuse first.
+      await expectRefusal(
+        makeVariant({
+          image: mixedSizeThreePageTiff,
+          mimeType: 'image/tiff',
+          sharpConfig: {
+            constructorOptions: { limitInputPixels: false, page: 1, pages: 2 },
+            maxInputPixels: 500_000,
+            variants: [{ name: 'thumb', height: 50, width: 50 }],
+          },
+        }),
+        'across 2 frames (1000000 pixels), which exceeds the maximum input size of 500000 pixels',
       )
     })
 

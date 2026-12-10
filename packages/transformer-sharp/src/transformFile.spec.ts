@@ -23,6 +23,10 @@ const twoPageTiff = readFileSync(path.resolve(dirname, '../../../test/uploads/tw
 const mixedSizeTwoPageTiff = readFileSync(
   path.resolve(dirname, '../../../test/uploads/mixed-size-two-page.tiff'),
 )
+// Three pages of different sizes: 100x100 first, 1000x500 second and third.
+const mixedSizeThreePageTiff = readFileSync(
+  path.resolve(dirname, '../../../test/uploads/mixed-size-three-page.tiff'),
+)
 
 const makeReq = (): PayloadRequest => ({}) as PayloadRequest
 
@@ -393,6 +397,45 @@ describe('createTransformFile', () => {
       )
     })
 
+    it('should charge one frame when the selected page is past the last page', async () => {
+      // A PNG ignores the page selection and still decodes, so a start past
+      // the last page must not charge zero pixels and slip past the cap.
+      // `limitInputPixels: false` leaves the probe check as the only guard:
+      // without it Sharp's own constructor limit would refuse first and the
+      // test would not prove the check itself works.
+      const buffer = await makeImageBuffer({ height: 200, width: 200 })
+
+      await expectRefusal(
+        runMain({
+          file: new File([buffer], 'photo.png', { type: 'image/png' }),
+          sharpConfig: {
+            constructorOptions: { limitInputPixels: false, page: 5, pages: 1 },
+            maxInputPixels: 15_000,
+            resizeOptions: { height: 10, width: 10 },
+          },
+        }),
+        '(40000 pixels), which exceeds the maximum input size of 15000 pixels',
+      )
+    })
+
+    it('should charge the selected pages, not the first page, against the cap when the selection spans frames', async () => {
+      // Pages two and three are 1000x500 each (1,000,000 pixels over two
+      // frames), so a 500,000 cap must refuse the selection even though the
+      // 100x100 first page is far under it. `limitInputPixels: false` leaves
+      // the probe check as the only guard, as in the test above.
+      await expectRefusal(
+        runMain({
+          file: new File([mixedSizeThreePageTiff], 'photo.tiff', { type: 'image/tiff' }),
+          sharpConfig: {
+            constructorOptions: { limitInputPixels: false, page: 1, pages: 2 },
+            maxInputPixels: 500_000,
+            resizeOptions: { height: 10, width: 10 },
+          },
+        }),
+        'across 2 frames (1000000 pixels), which exceeds the maximum input size of 500000 pixels',
+      )
+    })
+
     it('should count the frames from the selected page onward for an animated source', async () => {
       // 44 frames at 200x200, starting at page 1, is 43 frames Sharp decodes:
       // 1,720,000 pixels, over a 1,000,000 cap.
@@ -413,8 +456,9 @@ describe('createTransformFile', () => {
       it.each([
         { expected: 1, options: { pages: 0 }, totalPages: 1 },
         { expected: 1, options: { page: 0, pages: 0 }, totalPages: 4 },
-        { expected: 0, options: { page: 5, pages: 0 }, totalPages: 2 },
-        { expected: 0, options: { page: 5, pages: 2 }, totalPages: 2 },
+        { expected: 1, options: { page: 5, pages: 0 }, totalPages: 2 },
+        { expected: 1, options: { page: 5, pages: 2 }, totalPages: 2 },
+        { expected: 1, options: { animated: true, page: 5 }, totalPages: 2 },
         { expected: 3, options: { page: 1, pages: -1 }, totalPages: 4 },
         { expected: 43, options: { animated: true, page: 1 }, totalPages: 44 },
         { expected: 44, options: { animated: true, page: 0 }, totalPages: 44 },

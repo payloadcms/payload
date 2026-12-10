@@ -10,10 +10,10 @@ import { createSharpFromFile } from './createSharpFromFile.js'
  * `pages` are carried: `animated` would make `metadata()` return the
  * stacked height of an animated source, and a heterogeneous multi-page
  * TIFF throws when read as animated, so the probe stays un-animated and
- * its height is already one frame's height. Only a selection that decodes
- * one frame is carried: for a multi-frame selection `metadata()` returns
- * the stacked height of the selected frames, which the frame count would
- * then count again. Those keep the first page's size and frame count.
+ * its height is already one frame's height. A multi-frame selection is
+ * probed as one frame at its start: `metadata()` on the whole selection
+ * returns the stacked height of the selected frames, which the frame
+ * count would then count again. The count stays separate.
  */
 export function selectedPageOptions({
   options,
@@ -28,7 +28,10 @@ export function selectedPageOptions({
   }
 
   if (typeof pages === 'number' && pages !== 0 && pages !== 1) {
-    return undefined
+    return {
+      ...(typeof page === 'number' ? { page } : {}),
+      pages: 1,
+    }
   }
 
   return {

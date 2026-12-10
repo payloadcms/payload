@@ -9,6 +9,10 @@ import type { SharpOptions } from 'sharp'
  * where decoding starts: with `animated` and no `pages`, Sharp decodes
  * every frame from `page` onward. `pages: 0` still decodes the page for a
  * source that ignores the option, so a non-empty range charges one frame.
+ * A start past the last page charges one frame too: a source that ignores
+ * the selection still decodes (a PNG with `page: 5` decodes in full), and
+ * one that honors it throws on decode, so the charge never admits a
+ * decode that would not happen.
  */
 export function getDecodedFrameCount({
   options,
@@ -24,7 +28,7 @@ export function getDecodedFrameCount({
     const remaining = totalPages - start
 
     if (remaining <= 0) {
-      return 0
+      return 1
     }
 
     if (pages === -1) {
@@ -35,7 +39,7 @@ export function getDecodedFrameCount({
   }
 
   if (typeof options?.page === 'number') {
-    return options?.animated ? Math.max(totalPages - options.page, 0) : 1
+    return options?.animated ? Math.max(totalPages - options.page, 1) : 1
   }
 
   return options?.animated ? totalPages : 1
