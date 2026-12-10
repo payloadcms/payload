@@ -115,7 +115,7 @@ export const FileToolbar: React.FC<Props> = ({
             <DownloadIcon size={24} />
           </a>
         )}
-        {actions ? <div className={`${baseClass}__actions`}>{actions}</div> : null}
+        {actions}
       </div>
     </div>
   )

@@ -32,33 +32,6 @@
     flex-shrink: 0;
   }
 
-  .file-toolbar__actions {
-    display: flex;
-    gap: var(--spacer-1);
-    align-items: center;
-    margin-inline-start: var(--spacer-1);
-
-    &::before {
-      content: '';
-      inline-size: var(--stroke-width-small);
-      block-size: var(--spacer-4);
-      margin-inline-end: var(--spacer-1);
-      background-color: var(--color-border);
-    }
-
-    &:first-child {
-      margin-inline-start: 0;
-
-      &::before {
-        content: none;
-      }
-    }
-
-    &:empty {
-      display: none;
-    }
-  }
-
   .file-toolbar__filename-btn {
     display: flex;
     align-items: center;

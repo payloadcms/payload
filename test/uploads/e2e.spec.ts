@@ -1098,7 +1098,7 @@ describe('Uploads', () => {
     await gotoAndWaitForForm(page, adminUploadControlURL.edit(doc.id))
 
     const action = page
-      .locator('.file-toolbar__right .file-toolbar__actions')
+      .locator('.file-toolbar__right')
       .getByRole('button', { name: 'Custom toolbar action' })
     await expect(action).toBeVisible()
     await expect(action).toHaveAttribute('data-file-url', /\/api\/admin-upload-control\/file\//)
