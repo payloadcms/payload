@@ -45,13 +45,7 @@ test.suite('Uploads - _metadata field', { config: './config.ts' }, () => {
     expect(found._metadata).toBeNull()
   })
 
-  const createWithMetadata = async ({
-    payload,
-    value = { cameraMake: 'Canon', iso: 200 },
-  }: {
-    payload: Payload
-    value?: Record<string, unknown>
-  }) => {
+  const createWithMetadata = async ({ payload }: { payload: Payload }) => {
     const doc = await payload.create({
       collection: mediaSlug,
       data: { alt: 'first' },
@@ -64,13 +58,13 @@ test.suite('Uploads - _metadata field', { config: './config.ts' }, () => {
       id: doc.id,
       collection: payload.collections[mediaSlug].config,
       req,
-      value,
+      value: { cameraMake: 'Canon', iso: 200 },
     })
 
     return doc
   }
 
-  test('should write _metadata without hooks or a new updatedAt', async ({ payload }) => {
+  test('should write _metadata and keep updatedAt', async ({ payload }) => {
     const doc = await createWithMetadata({ payload })
     const saved = await payload.findByID({
       id: doc.id,
@@ -241,9 +235,12 @@ test.suite('Uploads - _metadata field', { config: './config.ts' }, () => {
   }) => {
     const doc = await createWithMetadata({ payload })
 
-    await restClient.PATCH(`/${mediaSlug}/${doc.id}`, {
+    const restResponse = await restClient.PATCH(`/${mediaSlug}/${doc.id}`, {
       body: JSON.stringify({ _metadata: forged, alt: 'rest' }),
     })
+    const restBody = await restResponse.json()
+    expect(restResponse.status).toBe(200)
+    expect(restBody.doc.alt).toBe('rest')
     const graphql = await (
       await restClient.GRAPHQL_POST({
         body: JSON.stringify({

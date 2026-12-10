@@ -335,7 +335,7 @@ await payload.update({
 
 ### File metadata
 
-Every upload document has a `_metadata` field. It holds facts that Payload reads from the stored file, such as camera details from EXIF. Metadata extractors are coming in a later release; until then the field is always `null`.
+Every upload document has a `_metadata` field. It holds facts that Payload reads from the stored file, such as camera details from EXIF. Metadata extractors are coming in a later release; until then the value is `null` or missing. Documents saved before the upgrade have no `_metadata` key on MongoDB, and neither do documents created without a file. The field is hidden in the Admin Panel.
 
 - `_metadata` is read-only. Payload ignores a `_metadata` value in REST, GraphQL and Local API writes, also with `overrideAccess: true`, so sending a whole document back keeps the stored value.
 - A new file sets `_metadata` to `null`. Edits that keep the file, such as a crop, a focal point, a rename or other fields, keep it. Duplicating a document copies it.
