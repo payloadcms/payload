@@ -127,9 +127,15 @@ export function ListEmptyTrashButton({
       }
 
       if (json?.errors?.length > 0) {
-        toast.error(json.message, {
-          description: json.errors.map((err) => err.message).join('\n'),
-        })
+        if (json.message) {
+          toast.error(json.message, {
+            description: json.errors.map((err) => err.message).join('\n'),
+          })
+        } else {
+          json.errors.forEach((err) => toast.error(err.message))
+        }
+      } else if (res.status >= 400) {
+        toast.error(t('error:unknown'))
       }
 
       void router.replace(

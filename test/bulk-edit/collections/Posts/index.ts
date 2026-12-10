@@ -1,11 +1,23 @@
 import type { CollectionConfig } from 'payload'
 
+import { APIError } from 'payload'
+
 import { postsSlug } from '../../shared.js'
 
 export const PostsCollection: CollectionConfig = {
   slug: postsSlug,
   versions: {
     drafts: true,
+  },
+  hooks: {
+    beforeOperation: [
+      ({ operation, req }) => {
+        const bulkError = req.headers?.get('x-test-bulk-error')
+        if (bulkError && (operation === 'update' || operation === 'delete')) {
+          throw new APIError(bulkError, 403, undefined, true)
+        }
+      },
+    ],
   },
   admin: {
     useAsTitle: 'title',

@@ -1031,6 +1031,70 @@ test.describe('Bulk Edit', () => {
     await expect(modal.locator('#field-description')).toBeVisible()
     await expect(modal.locator('#field-title')).toHaveValue('Bulk edited title')
   })
+
+  test('should display server error message in toast when bulk actions fail', async () => {
+    await deleteAllPosts()
+
+    const publishedTitle = 'Post blocked from bulk actions (published)'
+    const draftTitle = 'Post blocked from bulk actions (draft)'
+
+    await Promise.all([
+      createPost({ title: publishedTitle }),
+      createPost({ title: draftTitle }, { draft: true }),
+    ])
+
+    await page.goto(postsUrl.list)
+    await expect.poll(() => page.url(), { timeout: POLL_TOPASS_TIMEOUT }).toContain('limit=')
+
+    await expect(page.locator(`tbody tr:has-text("${publishedTitle}")`)).toBeVisible()
+    await expect(page.locator(`tbody tr:has-text("${draftTitle}")`)).toBeVisible()
+
+    const errorToasts = page.locator('.payload-toast-container .toast-error')
+    const closeToastButton = page.locator(
+      '.payload-toast-container button.payload-toast-close-button',
+    )
+
+    try {
+      await selectTableRow(page, publishedTitle)
+      await selectTableRow(page, draftTitle)
+
+      // Unpublish Many
+      await page.setExtraHTTPHeaders({
+        'x-test-bulk-error': 'Custom unpublish error message.',
+      })
+      await page.locator('.list-selection__button[aria-label="Unpublish"]').click()
+      await page.locator('#unpublish-posts [data-dialog-action="confirm"]').click()
+
+      await expect(errorToasts.last()).toContainText('Custom unpublish error message.')
+      await expect(errorToasts.last()).not.toContainText('An unknown error has occurred.')
+      await closeToastButton.first().click()
+      await expect(errorToasts).toHaveCount(0)
+
+      // Publish Many
+      await page.setExtraHTTPHeaders({
+        'x-test-bulk-error': 'Custom publish error message.',
+      })
+      await page.locator('.list-selection__button[aria-label="Publish"]').click()
+      await page.locator('#publish-posts [data-dialog-action="confirm"]').click()
+
+      await expect(errorToasts.last()).toContainText('Custom publish error message.')
+      await expect(errorToasts.last()).not.toContainText('An unknown error has occurred.')
+      await closeToastButton.first().click()
+      await expect(errorToasts).toHaveCount(0)
+
+      // Delete Many
+      await page.setExtraHTTPHeaders({
+        'x-test-bulk-error': 'Custom delete error message.',
+      })
+      await page.locator('.delete-documents__toggle').click()
+      await page.locator('#confirm-delete-many-docs [data-dialog-action="confirm"]').click()
+
+      await expect(errorToasts.last()).toContainText('Custom delete error message.')
+      await expect(errorToasts.last()).not.toContainText('An unknown error has occurred.')
+    } finally {
+      await page.setExtraHTTPHeaders({})
+    }
+  })
 })
 
 async function selectFieldToEdit(
