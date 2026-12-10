@@ -24,6 +24,7 @@ import {
   expectFocusInside,
   expectNoPageOverflow,
   expectPersistedWorkflowPost,
+  expectToastLiveRegion,
   getFocusIndicatorStyle,
   gotoCreatePost,
   hasRenderedFocusIndicator,
@@ -788,7 +789,7 @@ test.describe('Admin accessibility', () => {
           const error = workflowPage
             .locator('.field-type')
             .filter({ has: input })
-            .getByRole('alert')
+            .getByRole('tooltip')
 
           await expect(error).toBeVisible()
           await expect(error).toContainText(/required/i)
@@ -823,7 +824,7 @@ test.describe('Admin accessibility', () => {
             .last()
           await expect(notification).toBeVisible()
           const liveRegion = workflowPage.getByRole('region', { name: 'Notifications alt+T' })
-          await expect(liveRegion).toHaveAttribute('aria-live', 'polite')
+          await expectToastLiveRegion({ page: workflowPage, region: liveRegion })
           await expect(liveRegion).toContainText(/successfully|saved|published/i)
           await workflowPage.reload()
           await expect(subtitle).toHaveValue(retainedValue)
@@ -1292,7 +1293,10 @@ test.describe('Admin accessibility', () => {
 
         await tabToWorkflowControl({ control: save, direction: 'Shift+Tab', page: workflowPage })
         await workflowPage.keyboard.press('Enter')
-        const error = workflowPage.locator('.field-type').filter({ has: input }).getByRole('alert')
+        const error = workflowPage
+          .locator('.field-type')
+          .filter({ has: input })
+          .getByRole('tooltip')
 
         await expect(error).toBeVisible()
         await expect(error).toContainText(/required/i)
