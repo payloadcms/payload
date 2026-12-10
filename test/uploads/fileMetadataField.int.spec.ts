@@ -288,6 +288,15 @@ test.suite('Uploads - _metadata field', { config: './config.ts' }, () => {
     formData.append('_payload', JSON.stringify({ _metadata: forged }))
     const fromForm = await (await restClient.POST(`/${mediaSlug}`, { body: formData })).json()
 
+    // A create without a file skips generateFileData's `_metadata: null`, so only the operation
+    // drops the input here.
+    const withoutFile = await payload.create({
+      collection: 'optional-file',
+      data: { _metadata: forged },
+      overrideAccess: true,
+    })
+
+    expect(withoutFile._metadata ?? null).toBeNull()
     expect(fromLocal._metadata).toBeNull()
     expect(fromForm.doc._metadata).toBeNull()
   })
