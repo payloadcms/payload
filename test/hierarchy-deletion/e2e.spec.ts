@@ -160,6 +160,18 @@ test('switches between prefetched deletion previews without another request', as
     await expect(headings.getByText('Document', { exact: true })).toBeVisible()
     await expect(headings.getByText('Collection', { exact: true })).toBeVisible()
     await expect(headings.getByText('Actions', { exact: true })).toBeVisible()
+    await expect
+      .poll(async () => {
+        const documentHeadingLeft = await headings
+          .getByText('Document', { exact: true })
+          .evaluate((element) => element.getBoundingClientRect().left)
+        const iconLeft = await confirmation
+          .locator('.hierarchy-deletion-warning__icon')
+          .first()
+          .evaluate((element) => element.getBoundingClientRect().left)
+        return Math.abs(documentHeadingLeft - iconLeft)
+      })
+      .toBeLessThan(1)
     await expect(childRow.locator('.deletion-page-icon .icon--document')).toBeVisible()
     await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Trash')
 
