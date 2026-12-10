@@ -97,6 +97,8 @@ export type ListViewClientProps = {
   /** Server-resolved grid destinations. A null value disables document navigation. */
   documentURLs?: Record<string, null | string>
   enableRowSelections?: boolean
+  /** Resolved icon for document cards without thumbnails. */
+  GridIcon?: React.ReactNode
   groupedData?: ListViewGroup[]
   hasCreatePermission: boolean
   hasDeletePermission?: boolean
@@ -107,13 +109,13 @@ export type ListViewClientProps = {
    */
   hierarchyData?: HierarchyViewData
   /**
-   * Resolved full-size icon component for hierarchy collections (used in drawer subheader)
-   */
-  HierarchyIcon?: React.ReactNode
-  /**
    * @deprecated
    */
   listPreferences?: CollectionPreferences
+  /** Resolved collection icon for the move drawer footer. */
+  MoveDrawerIcon?: React.ReactNode
+  /** Resolved icon displayed in hierarchy Name cells. */
+  NameCellIcon?: React.ReactNode
   nestedDocExpanded?: string[]
   nestedDocRows?: Record<string, NestedDocRow>
   newDocumentURL: string
@@ -123,6 +125,10 @@ export type ListViewClientProps = {
   preferenceKey?: string
   queryPreset?: QueryPreset
   queryPresetPermissions?: SanitizedCollectionPermission
+  relatedCollectionIcons?: Record<
+    string,
+    { GridIcon: React.ReactNode; NameCellIcon: React.ReactNode }
+  >
   renderedFilters?: Map<string, React.ReactNode>
   resolvedFilterOptions?: Map<string, ResolvedFilterOptions>
   viewType: ViewTypes
