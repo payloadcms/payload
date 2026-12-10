@@ -1,5 +1,7 @@
 @layer payload-default {
   .document-card {
+    --document-card-icon-color: var(--color-text-tertiary);
+
     position: relative;
     overflow: hidden;
     border: var(--stroke-width-small) solid var(--color-border);
@@ -21,14 +23,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    color: var(--document-card-icon-color);
 
     svg {
       width: var(--spacer-6);
       height: var(--spacer-6);
-    }
-
-    :is(.icon--document, .icon--media) {
-      color: var(--color-text-tertiary);
     }
   }
   .document-card__content {

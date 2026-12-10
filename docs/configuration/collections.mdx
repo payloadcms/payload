@@ -296,6 +296,8 @@ Set `admin.components.Icon` to a [custom component path](../custom-components/ov
 
 The component receives a `sizeVariant` prop of `'default'` or `'small'`. Grid cards request `'default'`. Import `CollectionIconProps` from `payload` to type the component.
 
+Icons that use `currentColor` inherit the card's muted icon color. To reuse that color in custom styles, reference `--document-card-icon-color` and provide a fallback for anywhere outside a card.
+
 #### Edit View Options
 
 Custom components within the Edit View are configured under `admin.components.edit`:
