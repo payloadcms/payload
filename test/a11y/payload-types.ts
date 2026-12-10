@@ -167,21 +167,21 @@ export type LexicalNodes_8813AD90 =
   | SerializedHeadingNode<LexicalNodes_8813AD90>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_85013457".
+ * via the `definition` "LexicalNodes_FFC6954E".
  */
-export type LexicalNodes_85013457 =
+export type LexicalNodes_FFC6954E =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_85013457>
+  | SerializedParagraphNode<LexicalNodes_FFC6954E>
   | SerializedBlockNode<Callout | NestedRichText | NoHandle | KeyboardFields>
-  | SerializedTableNode<LexicalNodes_85013457>
-  | SerializedTableCellNode<LexicalNodes_85013457>
-  | SerializedTableRowNode<LexicalNodes_85013457>
+  | SerializedTableNode<LexicalNodes_FFC6954E>
+  | SerializedTableCellNode<LexicalNodes_FFC6954E>
+  | SerializedTableRowNode<LexicalNodes_FFC6954E>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'media-alt'>
-  | SerializedQuoteNode<LexicalNodes_85013457>
+  | SerializedQuoteNode<LexicalNodes_FFC6954E>
   | SerializedRelationshipNode<
       | 'users'
       | 'payload-folders'
@@ -191,11 +191,11 @@ export type LexicalNodes_85013457 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_85013457, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_85013457, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_85013457>
-  | SerializedListItemNode<LexicalNodes_85013457>
-  | SerializedHeadingNode<LexicalNodes_85013457>;
+  | SerializedAutoLinkNode<LexicalNodes_FFC6954E, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_FFC6954E, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_FFC6954E>
+  | SerializedListItemNode<LexicalNodes_FFC6954E>
+  | SerializedHeadingNode<LexicalNodes_FFC6954E>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_A61051A9".
@@ -434,7 +434,7 @@ export interface Post {
   };
   status?: ('draft' | 'published') | null;
   publishedOn?: string | null;
-  content?: LexicalRichText<LexicalNodes_85013457> | null;
+  content?: LexicalRichText<LexicalNodes_FFC6954E> | null;
   items?:
     | {
         label?: string | null;
@@ -1231,8 +1231,8 @@ export interface NoHandle {
 export interface KeyboardFields {
   id: string;
   blockType: 'keyboardFields';
-  selection?: ('one' | 'two') | null;
   tags?: string[] | null;
+  selection?: ('one' | 'two') | null;
   blockName?: string | null;
 }
 /**
@@ -1422,6 +1422,6 @@ export interface SerializedTableCellNode<TChildren> extends SerializedLexicalEle
 
 
 declare module 'payload' {
-  // @ts-ignore
+  // @ts-ignore 
   export interface GeneratedTypes extends Config {}
 }

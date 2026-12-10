@@ -20,7 +20,7 @@ export function StatusMessages() {
           <thead>
             <tr>
               <th>
-                <SortColumn Label={<span>Invoice total</span>} name="x1" />
+                <SortColumn Label={<span>Invoice total</span>} label="Price" name="x1" />
               </th>
               <th>
                 <SortColumn Label="Plain label" name="plain" />

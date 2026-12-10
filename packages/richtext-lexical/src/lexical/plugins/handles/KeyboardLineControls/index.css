@@ -12,6 +12,7 @@
 
     &:has(> .keyboard-line-controls[data-action-count='1']) {
       --keyboard-line-controls-width: var(--spacer-4);
+      --content-editable-padding-inline-start: var(--spacer-5);
     }
 
     > .ContentEditable__root {
