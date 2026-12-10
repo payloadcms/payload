@@ -8,6 +8,13 @@
 
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FileMetadata".
+ */
+export type FileMetadata = {
+  [k: string]: unknown;
+} | null;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "UploadTransforms".
  */
 export type UploadTransforms = {
@@ -496,6 +503,7 @@ export interface Media {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -756,6 +764,7 @@ export interface Version {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -796,6 +805,7 @@ export interface HideFileInputOnCreate {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -840,6 +850,7 @@ export interface Uploads1 {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -881,6 +892,7 @@ export interface Uploads2 {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -920,6 +932,7 @@ export interface AdminThumbnailSize {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1012,6 +1025,7 @@ export interface GifResize {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1079,6 +1093,7 @@ export interface FilenameCompoundIndex {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1142,6 +1157,7 @@ export interface NoImageSize {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1181,6 +1197,7 @@ export interface ObjectFit {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1266,6 +1283,7 @@ export interface WithMetaDatum {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1318,6 +1336,7 @@ export interface WithoutMetaDatum {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1370,6 +1389,7 @@ export interface WithOnlyJpegMetaDatum {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1422,6 +1442,7 @@ export interface CropOnly {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1496,6 +1517,7 @@ export interface FocalOnly {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1570,6 +1592,7 @@ export interface ImageSizesOnly {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1633,6 +1656,7 @@ export interface FocalNoSize {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1672,6 +1696,7 @@ export interface AllowListMedia {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1711,6 +1736,7 @@ export interface SkipSafeFetchMedia {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1750,6 +1776,7 @@ export interface SkipSafeFetchHeaderFilter {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1789,6 +1816,7 @@ export interface SkipAllowListSafeFetchMedia {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1828,6 +1856,7 @@ export interface RestrictFileType {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1867,6 +1896,7 @@ export interface NoRestrictFileType {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1906,6 +1936,7 @@ export interface NoRestrictFileMimeType {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1945,6 +1976,7 @@ export interface PdfOnly {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1984,6 +2016,7 @@ export interface RestrictedMimeType {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2023,6 +2056,7 @@ export interface AnimatedTypeMedia {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2119,6 +2153,7 @@ export interface Enlarge {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2226,6 +2261,7 @@ export interface WithoutEnlarge {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2265,6 +2301,7 @@ export interface Reduce {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2350,6 +2387,7 @@ export interface MediaTrim {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2424,6 +2462,7 @@ export interface CustomFileNameMedia {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2476,6 +2515,7 @@ export interface UnstoredMedia {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2515,6 +2555,7 @@ export interface ExternallyServedMedia {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2554,6 +2595,7 @@ export interface AnyImage {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2593,6 +2635,7 @@ export interface AdminThumbnailFunction {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2632,6 +2675,7 @@ export interface AdminThumbnailWithSearchQuery {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2671,6 +2715,7 @@ export interface AdminUploadControl {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2710,6 +2755,7 @@ export interface AdminUploadFilePreviewSingle {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2749,6 +2795,7 @@ export interface AdminUploadFilePreviewMap {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2788,6 +2835,7 @@ export interface FilePreview {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2828,6 +2876,7 @@ export interface NoFilesRequired {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2886,6 +2935,7 @@ export interface OptionalFile {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2925,6 +2975,7 @@ export interface RequiredFile {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2965,6 +3016,7 @@ export interface CustomUploadField {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3005,6 +3057,7 @@ export interface MediaWithRelationPreview {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3045,6 +3098,7 @@ export interface MediaWithoutCacheTag {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3085,6 +3139,7 @@ export interface MediaWithoutRelationPreview {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3188,6 +3243,7 @@ export interface ThreeDimensional {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3225,6 +3281,7 @@ export interface ConstructorOption {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3269,6 +3326,7 @@ export interface BulkUpload {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3328,6 +3386,7 @@ export interface BulkUploadsHookError {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3369,6 +3428,7 @@ export interface ClientUploadTempFile {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3422,6 +3482,7 @@ export interface FileMimeType {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3461,6 +3522,7 @@ export interface SvgOnly {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3500,6 +3562,7 @@ export interface MediaWithoutDeleteAccess {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3539,6 +3602,7 @@ export interface MediaWithoutWriteAccess {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3578,6 +3642,7 @@ export interface MediaWithImageSizeAdminProp {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3664,6 +3729,7 @@ export interface PrefixMedia {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3706,6 +3772,7 @@ export interface FileAccessMedia {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -3791,6 +3858,7 @@ export interface MediaWithField {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -4481,6 +4549,7 @@ export interface GifResizeSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -4546,6 +4615,7 @@ export interface FilenameCompoundIndexSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -4610,6 +4680,7 @@ export interface NoImageSizesSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -4644,6 +4715,7 @@ export interface ObjectFitSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -4734,6 +4806,7 @@ export interface WithMetaDataSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -4785,6 +4858,7 @@ export interface WithoutMetaDataSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -4836,6 +4910,7 @@ export interface WithOnlyJpegMetaDataSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -4887,6 +4962,7 @@ export interface CropOnlySelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -4964,6 +5040,7 @@ export interface FocalOnlySelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5041,6 +5118,7 @@ export interface ImageSizesOnlySelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5105,6 +5183,7 @@ export interface FocalNoSizesSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5141,6 +5220,7 @@ export interface MediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5387,6 +5467,7 @@ export interface AllowListMediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5421,6 +5502,7 @@ export interface SkipSafeFetchMediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5455,6 +5537,7 @@ export interface SkipSafeFetchHeaderFilterSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5489,6 +5572,7 @@ export interface SkipAllowListSafeFetchMediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5523,6 +5607,7 @@ export interface RestrictFileTypesSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5557,6 +5642,7 @@ export interface NoRestrictFileTypesSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5591,6 +5677,7 @@ export interface NoRestrictFileMimeTypesSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5625,6 +5712,7 @@ export interface PdfOnlySelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5659,6 +5747,7 @@ export interface RestrictedMimeTypesSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5693,6 +5782,7 @@ export interface AnimatedTypeMediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5796,6 +5886,7 @@ export interface EnlargeSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5912,6 +6003,7 @@ export interface WithoutEnlargeSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -5946,6 +6038,7 @@ export interface ReduceSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6036,6 +6129,7 @@ export interface MediaTrimSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6113,6 +6207,7 @@ export interface CustomFileNameMediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6164,6 +6259,7 @@ export interface UnstoredMediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6198,6 +6294,7 @@ export interface ExternallyServedMediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6237,6 +6334,7 @@ export interface Uploads1Select<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6273,6 +6371,7 @@ export interface Uploads2Select<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6307,6 +6406,7 @@ export interface AnyImagesSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6341,6 +6441,7 @@ export interface AdminThumbnailFunctionSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6375,6 +6476,7 @@ export interface AdminThumbnailWithSearchQueriesSelect<T extends boolean = true>
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6409,6 +6511,7 @@ export interface AdminThumbnailSizeSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6473,6 +6576,7 @@ export interface AdminUploadControlSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6507,6 +6611,7 @@ export interface AdminUploadFilePreviewSingleSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6541,6 +6646,7 @@ export interface AdminUploadFilePreviewMapSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6575,6 +6681,7 @@ export interface FilePreviewSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6610,6 +6717,7 @@ export interface NoFilesRequiredSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6656,6 +6764,7 @@ export interface OptionalFileSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6690,6 +6799,7 @@ export interface RequiredFileSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6726,6 +6836,7 @@ export interface VersionsSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6761,6 +6872,7 @@ export interface CustomUploadFieldSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6796,6 +6908,7 @@ export interface MediaWithRelationPreviewSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6831,6 +6944,7 @@ export interface MediaWithoutCacheTagsSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6866,6 +6980,7 @@ export interface MediaWithoutRelationPreviewSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6917,6 +7032,7 @@ export interface HideFileInputOnCreateSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -6978,6 +7094,7 @@ export interface ThreeDimensionalSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -7010,6 +7127,7 @@ export interface ConstructorOptionsSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -7046,6 +7164,7 @@ export interface BulkUploadsSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -7082,6 +7201,7 @@ export interface BulkUploadsHookErrorSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -7118,6 +7238,7 @@ export interface ClientUploadTempFileSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -7181,6 +7302,7 @@ export interface FileMimeTypeSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -7215,6 +7337,7 @@ export interface SvgOnlySelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -7249,6 +7372,7 @@ export interface MediaWithoutDeleteAccessSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -7283,6 +7407,7 @@ export interface MediaWithoutWriteAccessSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -7317,6 +7442,7 @@ export interface MediaWithImageSizeAdminPropsSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -7408,6 +7534,7 @@ export interface PrefixMediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -7445,6 +7572,7 @@ export interface FileAccessMediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -7535,6 +7663,7 @@ export interface MediaWithFieldsSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
