@@ -84,7 +84,7 @@ test.suite('Localized uploads', { config: './config.ts' }, () => {
     })
   })
 
-  test('resolves relationships in the locale of each GraphQL file mutation', async ({
+  test('isolates aliased file mutations and ordinary GraphQL relationship reads', async ({
     payload,
     restClient,
   }) => {
@@ -133,6 +133,15 @@ test.suite('Localized uploads', { config: './config.ts' }, () => {
         restored: { relatedMedia: { caption: 'French' } },
         english: { relatedMedia: { caption: 'English' } },
       },
+    })
+
+    const read = await restClient.GRAPHQL_POST({
+      body: JSON.stringify({
+        query: `query { LocalizedMedia(id: ${id}, locale: fr) { relatedMedia { caption } } }`,
+      }),
+    })
+    expect(await read.json()).toEqual({
+      data: { LocalizedMedia: { relatedMedia: { caption: 'French' } } },
     })
   })
 
