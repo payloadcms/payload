@@ -1,7 +1,22 @@
 import type { EnvironmentOptions, Plugin } from 'vite'
 
+import { createRequire } from 'node:module'
+import path from 'node:path'
+
+import { workerdRscOptimizeDepsInclude } from './config/optimizeDeps.js'
+
 /** The Vite environments that run Payload's server code. */
 export const serverEnvironmentNames = ['rsc', 'ssr']
+
+/**
+ * Whether `payload` is installed, rather than linked sources like in Payload's
+ * monorepo. `require.resolve` returns the real path, which for linked sources is
+ * outside `node_modules`.
+ */
+const isPayloadInstalled = createRequire(import.meta.url)
+  .resolve('payload')
+  .split(path.sep)
+  .includes('node_modules')
 
 /**
  * Whether an environment's code runs in workerd, Cloudflare's runtime. The
@@ -15,7 +30,7 @@ export function isWorkerdEnvironment(config: EnvironmentOptions | undefined): bo
 
 /**
  * Applies Payload's externals to the `rsc` and `ssr` environments, except where
- * they run in workerd.
+ * they run in workerd, which instead get the dependencies to pre-bundle.
  *
  * Externals let Node load server packages from `node_modules` at runtime. workerd
  * can't load anything from disk, so a Worker environment has to bundle the whole
@@ -42,8 +57,16 @@ export function payloadServerEnvironments({
   return {
     name: 'payload:server-environments',
     configEnvironment(name, config) {
-      if (!serverEnvironmentNames.includes(name) || isWorkerdEnvironment(config)) {
+      if (!serverEnvironmentNames.includes(name)) {
         return
+      }
+
+      if (isWorkerdEnvironment(config)) {
+        // Linked `payload` sources aren't pre-bundled, so including its entry points
+        // would bundle a second copy of Payload next to them
+        return name === 'rsc' && isPayloadInstalled
+          ? { optimizeDeps: { include: workerdRscOptimizeDepsInclude } }
+          : undefined
       }
 
       return {
