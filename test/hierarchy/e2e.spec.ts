@@ -141,14 +141,17 @@ test.describe('Hierarchy Sidebar', () => {
       await expect(preview.getByText('Nested page')).toBeVisible()
       await expect(preview.getByText('Delete', { exact: true })).toHaveCount(2)
       await expect(
-        preview.locator('.hierarchy-deletion-warning__row').first().locator('circle'),
-      ).toHaveAttribute('fill', '#FF1493')
+        preview
+          .locator('.hierarchy-deletion-warning__row')
+          .first()
+          .locator('.colored-diagram-icon'),
+      ).toHaveCSS('color', 'rgb(255, 20, 147)')
       await expect(preview.locator('.hierarchy-deletion-warning__icon svg').first()).toHaveCSS(
         'width',
-        '24px',
+        '16px',
       )
       await page.keyboard.press('Escape')
-      await expect(dialog).not.toBeVisible()
+      await expect(dialog).toBeHidden()
 
       await expect
         .poll(async () => (await payload.findByID({ id: child.id, collection: 'pages' })).id)
@@ -180,7 +183,7 @@ test.describe('Hierarchy Sidebar', () => {
       await expect(preview.getByText('Folder to delete')).toBeVisible()
       await expect(preview.getByText('Assigned product')).toBeVisible()
       await page.keyboard.press('Escape')
-      await expect(dialog).not.toBeVisible()
+      await expect(dialog).toBeHidden()
     } finally {
       await payload.delete({ id: folder.id, collection: 'folders', overrideAccess: true })
       await payload
