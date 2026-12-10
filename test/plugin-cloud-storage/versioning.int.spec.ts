@@ -14,6 +14,7 @@ import { expect, vi } from 'vitest'
 import { scheduleUnreferencedFileCleanup } from '../../packages/payload/src/uploads/fileVersioning/cleanup.js'
 /* eslint-enable payload/no-relative-monorepo-imports */
 import { test } from '../__helpers/int/vitest.js'
+import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { Users } from './collections/Users.js'
 import {
@@ -886,6 +887,60 @@ test.suite('versioned cloud storage', { config: './config.ts' }, () => {
       expect(versions.totalDocs).toBe(1)
       expect((await start('en')).status).toBe(201)
     })
+  }
+
+  for (const retry of ['form', 'session'] as const) {
+    test.options(
+      `retains the uploaded file for a ${retry} retry after transaction rollback`,
+      { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+      async ({ onTestFinished, payload, restClient }) => {
+        const collection = 'localized-cloud'
+        const document = await payload.create({ collection, data: {}, filePath: firstFile })
+        const bytes = await readFile(secondFile)
+        const sessions = `/${uploadSessionsCollectionSlug}` as const
+        const created = await restClient.POST(`${sessions}?locale=fr`, {
+          body: JSON.stringify({
+            collectionSlug: collection,
+            file: { filename: 'retry.png', mimeType: 'image/png', size: bytes.length },
+            operation: 'update',
+            targetID: String(document.id),
+          }),
+        })
+        expect(created.status).toBe(201)
+        const session: ClientUploadSession = await created.json()
+        const path = `${sessions}/${session.id}` as const
+        const key = await storeSessionFile({ bytes, payload, session })
+        const storage = await restClient.POST(`${path}/storage`)
+        expect(storage.status).toBe(200)
+        const { file } = await storage.json()
+        const form = new FormData()
+        form.set('_payload', '{}')
+        form.set('file', JSON.stringify(file))
+        const submit = () =>
+          restClient.PATCH(`/${collection}/${document.id}?locale=fr`, { body: form })
+
+        // No collection hook runs between writing the document and inserting its version.
+        const versionWrite = vi
+          .spyOn(payload.db, 'createVersion')
+          .mockRejectedValueOnce(new Error('Version insert failed'))
+        onTestFinished(() => {
+          versionWrite.mockRestore()
+        })
+        expect((await submit()).status).toBe(500)
+        expect(await (await restClient.GET(path)).json()).toMatchObject({ status: 'pending' })
+        expect(versionedCloudFiles.get(key)).toEqual(bytes)
+
+        const saved =
+          retry === 'form'
+            ? await submit()
+            : await restClient.POST(`${path}/complete`, { body: JSON.stringify({ data: {} }) })
+        expect(saved.status).toBe(200)
+        expect(await (await restClient.GET(path)).json()).toMatchObject({ status: 'completed' })
+        const download = await restClient.GET(`/${collection}/file/retry.png?locale=fr`)
+        expect(download.status).toBe(200)
+        expect(Buffer.from(await download.arrayBuffer())).toEqual(bytes)
+      },
+    )
   }
 
   for (const nameSetting of ['with', 'without']) {

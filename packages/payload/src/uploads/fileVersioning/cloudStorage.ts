@@ -1,5 +1,6 @@
 import type { SanitizedCollectionConfig } from '../../collections/config/types.js'
 import type { JsonObject, PayloadRequest } from '../../types/index.js'
+import type { ProviderOriginal } from '../generateFileData/utils/getUploadStorage.js'
 import type { FileToSave } from '../types.js'
 import type { StagedObject } from './fileOperationManager.js'
 
@@ -237,10 +238,11 @@ const trackClientUploadOriginal = ({
   trackStagedObject: (object: StagedObject) => void
 }): void => {
   const verifiedOriginal = req.context?._payloadVerifiedProviderOriginal as
-    | { key: string }
+    | ProviderOriginal
     | undefined
 
-  if (!verifiedOriginal) {
+  // The session owns its source until it completes or expires, including across failed saves.
+  if (!verifiedOriginal || verifiedOriginal.uploadSessionID !== undefined) {
     return
   }
 
