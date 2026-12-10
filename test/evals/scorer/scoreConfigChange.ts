@@ -34,7 +34,7 @@ ${starterConfig}
 ${modifiedConfig}
 
 Score the modification on correctness and completeness. Name the precise change that was made.`,
-    system: `You are an impartial evaluator of Payload CMS TypeScript config modifications.
+    instructions: `You are an impartial evaluator of Payload CMS TypeScript config modifications.
 
 Score two dimensions independently, each from 0.0 to 1.0:
 

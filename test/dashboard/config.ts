@@ -236,19 +236,30 @@ export default buildConfigWithDefaults({
                 required: true,
               },
               {
-                name: 'description',
-                type: 'textarea',
-                validate: (value) => {
-                  if (value && value.length < 10) {
-                    return 'Description must be at least 10 characters'
-                  }
-                  return true
-                },
-              },
-              {
-                name: 'relatedTicket',
-                type: 'relationship',
-                relationTo: 'tickets',
+                type: 'tabs',
+                tabs: [
+                  {
+                    label: 'Ticket',
+                    fields: [
+                      { name: 'relatedTicket', type: 'relationship', relationTo: 'tickets' },
+                    ],
+                  },
+                  {
+                    label: 'Details',
+                    fields: [
+                      {
+                        name: 'description',
+                        type: 'textarea',
+                        validate: (value) => {
+                          if (value && value.length < 10) {
+                            return 'Description must be at least 10 characters'
+                          }
+                          return true
+                        },
+                      },
+                    ],
+                  },
+                ],
               },
               {
                 name: 'nestedGroup',
