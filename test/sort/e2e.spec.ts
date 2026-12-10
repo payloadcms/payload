@@ -14,6 +14,7 @@ import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../playwright.config.js'
+import { defaultSortSlug } from './collections/DefaultSort/index.js'
 import { orderableSlug } from './collections/Orderable/index.js'
 import { orderableJoinSlug } from './collections/OrderableJoin/index.js'
 
@@ -53,6 +54,70 @@ describe('Sort functionality', () => {
         { timeout: TEST_TIMEOUT_LONG },
       )
       .toBe(200)
+  })
+
+  test('should fall back to the default sort when the saved sort cannot be queried', async () => {
+    // Inserted in the reverse of the collection's default sort (`number`, then `-text`)
+    const docs = [
+      { number: 2, text: 'Stale sort A' },
+      { number: 1, text: 'Stale sort B' },
+      { number: 1, text: 'Stale sort C' },
+    ]
+    const createdIDs: string[] = []
+
+    for (const data of docs) {
+      const created = await page.request.post(`${serverURL}/api/${defaultSortSlug}`, { data })
+      await expect(created).toBeOK()
+      createdIDs.push((await created.json()).doc.id)
+    }
+
+    // A sort saved while `virtualText` was still a stored field
+    const preferenceURL = `${serverURL}/api/payload-preferences/collection-${defaultSortSlug}`
+    const saved = await page.request.post(preferenceURL, {
+      data: { value: { sort: '-virtualText' } },
+    })
+    await expect(saved).toBeOK()
+
+    try {
+      await page.goto(new AdminUrlUtil(serverURL, defaultSortSlug).list)
+
+      await expect(page.locator('tbody tr').filter({ hasText: 'Stale sort' })).toHaveText([
+        /Stale sort C/,
+        /Stale sort B/,
+        /Stale sort A/,
+      ])
+    } finally {
+      await page.request.delete(preferenceURL)
+
+      for (const id of createdIDs) {
+        await page.request.delete(`${serverURL}/api/${defaultSortSlug}/${id}`)
+      }
+    }
+  })
+
+  test('should not fall back to the default sort when the filter cannot be queried', async () => {
+    const created = await page.request.post(`${serverURL}/api/${defaultSortSlug}`, {
+      data: { number: 1, text: 'Stale sort D' },
+    })
+    await expect(created).toBeOK()
+    const createdID = (await created.json()).doc.id
+
+    // For this sort the base filter is invalid on the same path as the sort
+    const preferenceURL = `${serverURL}/api/payload-preferences/collection-${defaultSortSlug}`
+    const saved = await page.request.post(preferenceURL, {
+      data: { value: { sort: 'virtualText' } },
+    })
+    await expect(saved).toBeOK()
+
+    try {
+      await page.goto(new AdminUrlUtil(serverURL, defaultSortSlug).list)
+
+      await expect(page.locator('.no-results')).toBeVisible()
+      await expect(page.locator('tbody tr').filter({ hasText: 'Stale sort' })).toHaveCount(0)
+    } finally {
+      await page.request.delete(preferenceURL)
+      await page.request.delete(`${serverURL}/api/${defaultSortSlug}/${createdID}`)
+    }
   })
 
   // eslint-disable-next-line playwright/expect-expect
