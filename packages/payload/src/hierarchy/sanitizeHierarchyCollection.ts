@@ -150,7 +150,7 @@ export const sanitizeHierarchyCollection = (
   ;(collectionConfig as unknown as { hierarchy: SanitizedHierarchyConfig }).hierarchy = {
     admin: {
       components: {
-        Icon: iconComponent || '@payloadcms/ui#TagIcon',
+        Icon: iconComponent || '@payloadcms/ui#DiagramIcon',
       },
       injectSidebarTab,
       treeLimit,

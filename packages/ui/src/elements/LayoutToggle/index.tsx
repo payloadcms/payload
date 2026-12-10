@@ -2,8 +2,8 @@
 
 import React from 'react'
 
+import { DiagramIcon } from '../../icons/Diagram/index.js'
 import { GridViewIcon } from '../../icons/GridView/index.js'
-import { SitemapIcon } from '../../icons/Sitemap/index.js'
 import { TableIcon } from '../../icons/Table/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { SegmentedControl } from '../SegmentedControl/index.js'
@@ -37,7 +37,7 @@ export const LayoutToggle: React.FC<LayoutToggleProps> = ({ hasTreeLayout, layou
       {hasTreeLayout && (
         <SegmentedControl.Option
           aria-label={t('general:treeLayout')}
-          icon={<SitemapIcon size={16} />}
+          icon={<DiagramIcon size={16} />}
           value="tree"
         />
       )}
