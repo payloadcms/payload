@@ -227,6 +227,8 @@ export type AfterChangeHook<T extends TypeWithID = any> = (args: {
   context: RequestContext
   data: Partial<T>
   doc: T
+  /** @internal The merge is promoting a branch-created document with its existing ID and locales. */
+  isBranchMergeCreate?: boolean
   /**
    * Hook operation being performed
    */

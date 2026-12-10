@@ -102,7 +102,7 @@ export const discardBranchChangesBeforeBranchDeletion = async (
     shouldCheckBranchWritable: false,
   })
 
-export const discardBranchChangesInternal = async (
+const discardBranchChangesInternal = async (
   payload: Payload,
   {
     branch,

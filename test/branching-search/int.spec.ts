@@ -1,9 +1,16 @@
 import type { Payload } from 'payload'
 
-import { Forbidden } from 'payload'
-import { expect } from 'vitest'
+import {
+  commitTransaction,
+  createPayloadRequest,
+  Forbidden,
+  initTransaction,
+  killTransaction,
+} from 'payload'
+import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import { createBranchEditor } from '../branching/createBranchEditor.js'
 import { loginBranchUser } from '../branching/loginBranchUser.js'
 import { branchChangesSlug, branchesSlug, categoriesSlug, postsSlug } from '../branching/shared.js'
@@ -92,14 +99,44 @@ test.suite('Branch merges with the Search plugin', { config: './config.ts' }, ()
     await expect(
       payload.create({
         collection: 'search',
-        data: { _branch: 'main', doc: { relationTo: postsSlug, value: post.id } },
+        data: { doc: { relationTo: postsSlug, value: post.id } },
         user,
       }),
     ).rejects.toBeInstanceOf(Forbidden)
   })
 
-  test('should index a post when only the source documents are selected', async ({ payload }) => {
-    const { post, user } = await createIndexedPostOnBranch({ payload })
+  test.options(
+    'should index a merged post only after its caller commits',
+    { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+    async ({ payload }) => {
+      const { post, user } = await createIndexedPostOnBranch({ payload })
+      const req = await createPayloadRequest({ payload, user })
+      try {
+        expect(await initTransaction(req)).toBe(true)
+        await payload.branches.merge({ branch, req })
+        expect((await payload.find({ collection: 'search', pagination: false, req })).docs).toEqual(
+          [],
+        )
+        await killTransaction(req)
+        expect((await payload.count({ collection: 'search', user })).totalDocs).toBe(0)
+
+        expect(await initTransaction(req)).toBe(true)
+        await payload.branches.merge({ branch, req })
+        await commitTransaction(req)
+        const index = await payload.find({ collection: 'search', depth: 0, user })
+        expect(index.docs).toMatchObject([
+          { doc: { relationTo: postsSlug, value: post.id }, title: 'Index: News' },
+        ])
+      } finally {
+        if (req.transactionID) {
+          await killTransaction(req)
+        }
+      }
+    },
+  )
+
+  test('should index only the selected post in a partial merge', async ({ payload }) => {
+    const { category, post, user } = await createIndexedPostOnBranch({ payload })
     const changes = await payload.find({
       collection: branchChangesSlug,
       overrideAccess: true,
@@ -111,6 +148,12 @@ test.suite('Branch merges with the Search plugin', { config: './config.ts' }, ()
       },
     })
     expect(changes.docs).toHaveLength(2)
+    await payload.create({
+      branch,
+      collection: postsSlug,
+      data: { _branch: branch, _status: 'published', category: category.id, title: 'Later' },
+      user,
+    })
     const result = await payload.branches.merge({
       branch,
       changes: changes.docs.map(({ id }) => id),
@@ -123,48 +166,33 @@ test.suite('Branch merges with the Search plugin', { config: './config.ts' }, ()
     ])
   })
 
-  test('should replace a pending index record from an older branch with the committed post', async ({
-    payload,
-  }) => {
-    const { branchDoc, post, user } = await createIndexedPostOnBranch({ payload })
-    await payload.create({
-      branch,
+  test('should share a search priority edit across branches', async ({ payload }) => {
+    const { user } = await createIndexedPostOnBranch({ payload })
+    await payload.branches.merge({ branch, user })
+    const {
+      docs: [index],
+    } = await payload.find({ collection: 'search', user })
+    assert.isDefined(index)
+
+    const edit = 'priority-edit'
+    await payload.create({ collection: branchesSlug, data: { name: edit }, user })
+    await payload.update({
+      id: index.id,
+      branch: edit,
       collection: 'search',
-      data: {
-        _branch: branch,
-        doc: { relationTo: postsSlug, value: post.id },
-        title: 'Old branch index',
-      },
-      overrideAccess: true,
-    })
-    expect((await payload.find({ branch, collection: 'search', user })).docs).toEqual([])
-    const { docs: indexChanges } = await payload.find({
-      collection: branchChangesSlug,
-      overrideAccess: true,
-      where: { and: [{ branch: { equals: branch } }, { collectionSlug: { equals: 'search' } }] },
-    })
-    expect(indexChanges).toHaveLength(1)
-    const indexOnly = await payload.branches.merge({
-      branch,
-      changes: indexChanges.map(({ id }) => id),
-      dryRun: true,
+      data: { priority: 10 },
       user,
     })
-    expect(indexOnly).toMatchObject({
-      blocked: [{ collectionSlug: 'search', reason: 'access' }],
-      canMerge: false,
+
+    expect(await payload.findByID({ id: index.id, collection: 'search', user })).toMatchObject({
+      priority: 10,
     })
-    const preview = await payload.branches.merge({ branch, dryRun: true, user })
-    expect(preview).toMatchObject({ blocked: [], canMerge: true })
-    const result = await payload.branches.merge({ branch, closeBranch: true, user })
-    expect(result).toMatchObject({ blocked: [], canMerge: true })
-    const index = await payload.find({ collection: 'search', depth: 0, user })
-    expect(index.docs).toMatchObject([
-      { doc: { relationTo: postsSlug, value: post.id }, title: 'Index: News' },
-    ])
-    expect(
-      await payload.findByID({ id: branchDoc.id, collection: branchesSlug, user }),
-    ).toMatchObject({ status: 'closed' })
+    const changes = await payload.count({
+      collection: branchChangesSlug,
+      overrideAccess: true,
+      where: { branch: { equals: edit } },
+    })
+    expect(changes.totalDocs).toBe(0)
   })
 
   test('should keep branch creates, edits and deletes out of search until merge', async ({

@@ -706,6 +706,7 @@ export const updateDocument = async <
             context: req.context,
             data,
             doc: result,
+            ...(operation === 'create' && { isBranchMergeCreate: true }),
             operation,
             overrideAccess,
             previousDoc: originalDoc,

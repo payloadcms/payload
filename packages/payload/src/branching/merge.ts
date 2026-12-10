@@ -198,7 +198,6 @@ export const mergeBranch = async (
       branch,
       branchDoc,
       closeBranch,
-      derivedChanges: prepared.derivedChanges,
       incomingReq,
       mergeable,
       onProgress,

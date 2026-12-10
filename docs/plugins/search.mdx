@@ -38,7 +38,7 @@ This plugin is a great way to implement a fast, immersive search experience such
 
 ### Content branches
 
-Search queries and reindex requests use the content on `main`. After you merge a branch, the plugin indexes the merged documents. Editors need permission to merge the source content. The plugin maintains the search records with its own access.
+Search uses one index for `main`. Editing a post on a branch leaves search results unchanged until you merge it. Reindexing from a branch also reads from `main`. If you change a search result’s priority, that change applies across branches.
 
 Written with AI
 

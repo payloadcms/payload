@@ -236,8 +236,6 @@ export interface Search {
     relationTo: 'posts';
     value: string | Post;
   };
-  _branch: string;
-  _branchDocID?: (string | null) | Search;
   updatedAt: string;
   createdAt: string;
 }
@@ -299,10 +297,6 @@ export interface PayloadBranchChange {
     | ({
         relationTo: 'posts';
         value: string | Post;
-      } | null)
-    | ({
-        relationTo: 'search';
-        value: string | Search;
       } | null);
   operation: 'create' | 'update' | 'delete';
   baseUpdatedAt?: string | null;
@@ -521,8 +515,6 @@ export interface SearchSelect<T extends boolean = true> {
   title?: T;
   priority?: T;
   doc?: T;
-  _branch?: T;
-  _branchDocID?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -839,6 +831,6 @@ export interface LexicalRichText<TNode> {
 
 
 declare module 'payload' {
-  // @ts-ignore 
+  // @ts-ignore
   export interface GeneratedTypes extends Config {}
 }

@@ -3,7 +3,6 @@ import type { CollectionConfig, Field } from 'payload'
 import type { SanitizedSearchPluginConfig } from '../types.js'
 import type { ReindexButtonServerProps } from './ui/ReindexButton/types.js'
 
-import { getMainIndexRequest } from '../utilities/branchIndex.js'
 import { generateReindexHandler } from '../utilities/generateReindexHandler.js'
 
 // all settings can be overridden by the config
@@ -92,6 +91,7 @@ export const generateSearchCollection = (
       useAsTitle: 'title',
       ...(pluginConfig?.searchOverrides?.admin || {}),
     },
+    branching: false,
     endpoints: [
       ...(pluginConfig?.searchOverrides?.endpoints || []),
       {
@@ -105,22 +105,6 @@ export const generateSearchCollection = (
       typeof pluginConfig?.searchOverrides?.fields === 'function'
         ? pluginConfig?.searchOverrides.fields({ defaultFields })
         : defaultFields,
-    hooks: {
-      ...pluginConfig.searchOverrides?.hooks,
-      beforeOperation: [
-        ...(pluginConfig.searchOverrides?.hooks?.beforeOperation ?? []),
-        ({ args, operation, req }) => {
-          if (
-            operation === 'read' ||
-            operation === 'count' ||
-            operation === 'readDistinct' ||
-            operation === 'countVersions'
-          ) {
-            args.req = getMainIndexRequest({ req: args.req ?? req })
-          }
-        },
-      ],
-    },
     labels: {
       ...(pluginConfig?.searchOverrides?.labels || {
         plural: 'Search Results',

@@ -8,10 +8,10 @@ import {
   initTransaction,
   killTransaction,
 } from 'payload'
+import { createMainBranchRequest } from 'payload/internal'
 
 import type { SanitizedSearchPluginConfig } from '../types.js'
 
-import { getMainIndexRequest } from './branchIndex.js'
 import { syncDocAsSearchIndex } from './syncDocAsSearchIndex.js'
 
 type ValidationResult = {
@@ -22,7 +22,7 @@ type ValidationResult = {
 export const generateReindexHandler =
   (pluginConfig: SanitizedSearchPluginConfig): PayloadHandler =>
   async (incomingReq) => {
-    const req = getMainIndexRequest({ req: incomingReq })
+    const req = createMainBranchRequest({ req: incomingReq })
     addLocalesToRequestFromData(req)
     if (!req.json) {
       return new Response('Req.json is undefined', { status: 400 })

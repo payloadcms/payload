@@ -2,7 +2,6 @@ import type { Payload, PayloadRequest } from '../../types/index.js'
 import type { MergeResult } from '../merge.js'
 import type { MergeEventChange } from '../types.js'
 import type { MergeLedger } from './mergeLedger.js'
-import type { PreparedBranchChange } from './prepareMerge.js'
 import type { SourceCleanupOutcome, SourceRecoveryOutcome } from './utilities.js'
 
 import { deleteUploadFilesExclusiveToDocument } from '../../uploads/deleteUploadFilesExclusiveToDocument.js'
@@ -10,12 +9,9 @@ import {
   collectStoredFiles,
   scheduleUnreferencedFileCleanup,
 } from '../../uploads/fileVersioning/cleanup.js'
-import { discardBranchChangesInternal } from '../discard.js'
-import { resolveEffectiveOperations } from '../effectiveOperations.js'
 import { refreshBranchState } from '../resolveBranch.js'
 import { branchChangesCollectionSlug, branchesCollectionSlug } from '../types.js'
 import { restoreBranchAfterMerge } from './branchMergeStatus.js'
-import { getDerivedChanges } from './getDerivedChanges.js'
 import { getMergeErrorMessage } from './utilities.js'
 
 export type SourceCleanupPlan = {
@@ -35,7 +31,6 @@ export const finalizeMergeAfterCommit = async ({
   branch,
   branchDoc,
   closeBranch,
-  derivedChanges,
   incomingReq,
   ledger,
   mergedAt,
@@ -48,7 +43,6 @@ export const finalizeMergeAfterCommit = async ({
   branch: string
   branchDoc: { id: number | string }
   closeBranch: boolean
-  derivedChanges: PreparedBranchChange[]
   incomingReq?: PayloadRequest
   ledger: MergeLedger
   mergedAt?: string
@@ -213,29 +207,6 @@ export const finalizeMergeAfterCommit = async ({
   }
 
   try {
-    if (derivedChanges.length) {
-      // Recheck the source relationship under the merge lock before removing any branch rows.
-      const resolved = await resolveEffectiveOperations({
-        branch,
-        changes: derivedChanges,
-        payload,
-        req,
-      })
-      const current = getDerivedChanges({
-        derivedCollections: payload.config.branching.derivedCollections,
-        resolved,
-        sources: result.merged,
-      })
-      if (current.length) {
-        await discardBranchChangesInternal(payload, {
-          branch,
-          changes: current.map(({ change }) => change.id),
-          overrideAccess: true,
-          req,
-          shouldCheckBranchWritable: false,
-        })
-      }
-    }
     const remaining = await payload.count({
       collection: branchChangesCollectionSlug,
       overrideAccess: true,
