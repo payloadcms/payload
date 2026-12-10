@@ -2840,6 +2840,237 @@ describe('database', () => {
           expect(secondResult.id).toStrictEqual(second.id)
         })
 
+        /** Runs `fn` in a new transaction and commits it, or rolls it back if `fn` throws */
+        const withTransaction = async (fn: (req: PayloadRequest) => Promise<void>) => {
+          const req = {
+            payload,
+            user,
+          } as unknown as PayloadRequest
+
+          await initTransaction(req)
+
+          try {
+            await fn(req)
+            await commitTransaction(req)
+          } catch (error) {
+            await killTransaction(req)
+            throw error
+          }
+        }
+
+        it('should run concurrent operations at the start of a transaction', async () => {
+          const uniqueTitle = `concurrent transaction start ${randomUUID()}`
+          const where = { title: { equals: uniqueTitle } }
+
+          // Whether this fails without the fix depends on timing, so start a few transactions
+          for (let i = 0; i < 10; i++) {
+            await withTransaction(async (req) => {
+              // Nothing has used the transaction yet, so each of these would be its first command
+              await Promise.all([
+                payload.create({
+                  collection,
+                  data: { title: uniqueTitle },
+                  overrideAccess: true,
+                  req,
+                }),
+                payload.count({ collection, overrideAccess: true, req, where }),
+                ...Array.from({ length: 5 }, () =>
+                  payload.find({ collection, overrideAccess: true, pagination: false, req }),
+                ),
+              ])
+            })
+          }
+
+          const { totalDocs } = await payload.count({ collection, overrideAccess: true, where })
+
+          expect(totalDocs).toBe(10)
+
+          await payload.delete({ collection, overrideAccess: true, where })
+        })
+
+        it(
+          'should run the other operations when the one starting a transaction fails',
+          { db: 'mongo' },
+          async () => {
+            // `payload.db` is typed as the base adapter, and this test only runs on mongo
+            const db = payload.db as unknown as MongooseAdapter
+            const SimpleModel = db.collections.simple
+            assert(SimpleModel)
+
+            let failFirst!: () => void
+            const firstFails = new Promise<void>((resolve) => {
+              failFirst = resolve
+            })
+
+            // Fails the first operation's query once the others are waiting behind it
+            const paginate = vi.spyOn(SimpleModel, 'paginate').mockImplementationOnce(async () => {
+              await firstFails
+              throw new Error('first operation failed')
+            })
+
+            try {
+              await withTransaction(async (req) => {
+                const operations = Array.from({ length: 6 }, () =>
+                  payload.db.find({ collection: 'simple', req }),
+                )
+
+                failFirst()
+
+                const [failed, ...others] = await Promise.allSettled(operations)
+
+                expect(failed?.status).toBe('rejected')
+                expect(others.map(({ status }) => status)).toEqual(Array(5).fill('fulfilled'))
+              })
+            } finally {
+              failFirst()
+              paginate.mockRestore()
+            }
+          },
+        )
+
+        it('should run an upsert at the start of a transaction', async () => {
+          const where = { title: { equals: `nested transaction start ${randomUUID()}` } }
+
+          await withTransaction(async (req) => {
+            // upsert isn't wrapped itself, it goes through the wrapped updateOne
+            await payload.db.upsert({ collection, data: { title: where.title.equals }, req, where })
+          })
+
+          const { totalDocs } = await payload.count({ collection, overrideAccess: true, where })
+
+          expect(totalDocs).toBe(1)
+
+          await payload.delete({ collection, overrideAccess: true, where })
+        })
+
+        it(
+          'should not run an operation outside a transaction that ended while it waited',
+          { db: 'mongo' },
+          async () => {
+            const req = {
+              payload,
+              user,
+            } as unknown as PayloadRequest
+            const where = { title: { equals: `ended transaction ${randomUUID()}` } }
+
+            await initTransaction(req)
+
+            const [, waited] = await Promise.allSettled([
+              // Fails before starting the transaction, and then its caller rolls it back
+              payload.db
+                .find({ collection: 'missing' as CollectionSlug, req })
+                .catch(() => killTransaction(req)),
+              payload.db.create({ collection, data: { title: where.title.equals }, req }),
+            ])
+
+            expect(waited.status).toBe('rejected')
+
+            const { totalDocs } = await payload.count({ collection, overrideAccess: true, where })
+
+            expect(totalDocs).toBe(0)
+          },
+        )
+
+        it(
+          "should not run an operation outside a transaction rolled back right after it's called",
+          { db: 'mongo' },
+          async () => {
+            const req = {
+              payload,
+              user,
+            } as unknown as PayloadRequest
+            const where = { title: { equals: `rolled back transaction ${randomUUID()}` } }
+
+            await initTransaction(req)
+
+            // Start the transaction, so the create below doesn't wait at the gate
+            await payload.db.find({ collection, pagination: false, req })
+
+            const created = payload.db
+              .create({ collection, data: { title: where.title.equals }, req })
+              .catch(() => undefined)
+
+            await killTransaction(req)
+            await created
+
+            const { totalDocs } = await payload.count({ collection, overrideAccess: true, where })
+
+            expect(totalDocs).toBe(0)
+          },
+        )
+
+        it(
+          'should not run a waiting operation outside a transaction rolled back before it runs',
+          { db: 'mongo' },
+          async () => {
+            // `payload.db` is typed as the base adapter, and this test only runs on mongo
+            const db = payload.db as unknown as MongooseAdapter
+            const SimpleModel = db.collections.simple
+            assert(SimpleModel)
+            const req = {
+              payload,
+              user,
+            } as unknown as PayloadRequest
+            const where = { text: { equals: `rolled back while waiting ${randomUUID()}` } }
+
+            let releaseFirst!: () => void
+            const firstHeld = new Promise<void>((resolve) => {
+              releaseFirst = resolve
+            })
+            let firstQueryEntered!: () => void
+            const firstQueryHeld = new Promise<void>((resolve) => {
+              firstQueryEntered = resolve
+            })
+
+            // Holds the first operation's query until the transaction has been rolled back
+            const paginate = vi.spyOn(SimpleModel, 'paginate').mockImplementationOnce(async () => {
+              firstQueryEntered()
+              await firstHeld
+              throw new Error('first operation failed')
+            })
+
+            try {
+              await initTransaction(req)
+
+              const first = payload.db.find({ collection: 'simple', req }).catch(() => undefined)
+              const waiting = payload.db
+                .create({ collection: 'simple', data: { text: where.text.equals }, req })
+                .then(
+                  () => null,
+                  (error: unknown) => error,
+                )
+
+              // The first operation must be holding its query, not have failed before reaching it
+              expect(
+                await Promise.race([
+                  firstQueryHeld.then(() => 'held'),
+                  first.then(() => 'settled'),
+                ]),
+              ).toBe('held')
+
+              // The rollback finishes, and removes the transaction from req, while the create waits
+              await killTransaction(req)
+              releaseFirst()
+              await first
+
+              expect(await waiting).toMatchObject({
+                message: 'The transaction ended before this operation could run.',
+              })
+            } finally {
+              releaseFirst()
+              paginate.mockRestore()
+            }
+
+            const { totalDocs } = await payload.count({
+              collection: 'simple',
+              overrideAccess: true,
+              where,
+            })
+
+            expect(totalDocs).toBe(0)
+          },
+        )
+
         it('should rollback operations on failure', async () => {
           const req = {
             payload,
