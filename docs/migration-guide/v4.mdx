@@ -26,10 +26,6 @@ Changes that need more than that, like renamed columns, say so in their own sect
 
 ## Breaking Changes
 
-### Hierarchy icons move to the collection's Admin config
-
-Move custom icons from `hierarchy.admin.components.Icon`, `folders.admin.components.Icon`, or `tags.admin.components.Icon` to `admin.components.Icon` on the same collection. The collection icon is used throughout the hierarchy UI and on Grid cards without thumbnails. Folder, tag, and diagram icons remain the defaults.
-
 ### Theme context distinguishes local overrides from root preferences
 
 `useTheme` now reads and updates the nearest provider. Use `useRootTheme` for root preference controls and all `setTheme('auto')` calls:
