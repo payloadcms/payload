@@ -191,7 +191,7 @@ async function main() {
       skipReadme: true,
       storage: 'r2Storage',
       configureConfig: false,
-      workspace: true,
+      workspace: false,
       base: 'none',
       targetDeployment: 'cloudflare',
     },
