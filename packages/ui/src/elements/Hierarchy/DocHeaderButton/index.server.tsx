@@ -4,7 +4,7 @@ import React from 'react'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary
 import { HierarchyButtonClient } from '../../../exports/client/index.js'
-import { FolderIcon } from '../../../icons/Folder/index.js'
+import { DiagramIcon } from '../../../icons/Diagram/index.js'
 import { renderCollectionIcon } from '../../CollectionIcon/index.server.js'
 
 export type HierarchyButtonServerProps = {
@@ -29,7 +29,7 @@ export const HierarchyButton: React.FC<HierarchyButtonServerProps> = ({
       importMap: payload.importMap,
     })
   ) : (
-    <FolderIcon size={16} />
+    <DiagramIcon size={16} />
   )
 
   return (

@@ -7,7 +7,7 @@ import React from 'react'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary
 import { HierarchySidebarTab } from '../../../exports/client/index.js'
-import { TagIcon } from '../../../icons/Tag/index.js'
+import { DiagramIcon } from '../../../icons/Diagram/index.js'
 import { renderCollectionIcon } from '../../CollectionIcon/index.server.js'
 
 export type HierarchySidebarTabServerProps = {
@@ -47,7 +47,7 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
   const icon = collectionConfig?.hierarchy ? (
     renderCollectionIcon({ collectionConfig, importMap: payload.importMap, sizeVariant: 'small' })
   ) : (
-    <TagIcon size={16} />
+    <DiagramIcon size={16} />
   )
 
   try {
