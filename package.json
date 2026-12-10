@@ -222,7 +222,7 @@
     "husky": "9.0.11",
     "lint-staged": "15.2.7",
     "minimist": "1.2.8",
-    "mongoose": "8.22.1",
+    "mongoose": "8.24.13",
     "next": "16.4.6",
     "node-gyp": "12.2.0",
     "open": "^10.1.0",
