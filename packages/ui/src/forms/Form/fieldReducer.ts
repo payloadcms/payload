@@ -218,13 +218,18 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
     }
 
     case 'MERGE_SERVER_STATE': {
-      const { acceptValues, prevStateRef, serverState } = action
+      const { acceptValues, errors, prevStateRef, serverState } = action
 
-      const newState = mergeServerFormState({
+      let newState = mergeServerFormState({
         acceptValues,
         currentState: state || {},
         incomingState: serverState,
       })
+
+      // Apply the errors before the snapshot below is taken, so they don't trigger another `onChange`
+      if (errors?.length) {
+        newState = fieldReducer(newState, { type: 'ADD_SERVER_ERRORS', errors })
+      }
 
       prevStateRef.current = newState
 

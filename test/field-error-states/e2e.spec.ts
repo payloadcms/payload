@@ -15,6 +15,7 @@ import {
   saveDocAndAssert,
   waitForFormReady,
 } from '../__helpers/e2e/helpers.js'
+import { isFormStateRequest } from '../__helpers/e2e/isFormStateRequest.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
@@ -148,6 +149,60 @@ describe('Field Error States', () => {
       await expect(saveDraftButton).toBeEnabled()
 
       await saveDocAndAssert(page, '#action-save-draft', 'error')
+    })
+
+    test('should keep the server errors of a refused draft until the form changes', async ({
+      page,
+    }) => {
+      await page.goto(validateDraftsOn.create)
+      await waitForFormReady(page)
+
+      const pageURL = page.url()
+      const waitForFormState = () =>
+        page.waitForResponse((response) =>
+          isFormStateRequest({ pageURL, request: response.request() }),
+        )
+
+      const titleFormState = waitForFormState()
+
+      await page.locator('#field-title').fill('Duplicate title')
+      await titleFormState
+
+      // Refuse the draft for a reason a form state request doesn't check, such as a unique field
+      await page.route(`**/api/${collectionSlugs.validateDraftsOn}**`, async (route) => {
+        if (route.request().method() !== 'POST') {
+          return route.continue()
+        }
+
+        await route.fulfill({
+          status: 400,
+          json: {
+            errors: [
+              {
+                data: { errors: [{ message: 'Title must be unique', path: 'title' }] },
+                message: 'The following field is invalid: title',
+              },
+            ],
+          },
+        })
+      })
+
+      const titleError = page
+        .locator('.field-type.text', { has: page.locator('#field-title') })
+        .locator('.field-error')
+
+      // A refused draft stays modified and submitted, so a validating form state request follows
+      const formStateAfterSave = waitForFormState()
+
+      await page.locator('#action-save-draft').click()
+      await expect(titleError).toHaveText('Title must be unique')
+      await formStateAfterSave
+      // The response is merged after it arrives, and that merge must not clear the error
+      await wait(500)
+      await expect(titleError).toHaveText('Title must be unique')
+
+      await page.locator('#field-title').fill('Another title')
+      await expect(titleError).toBeHidden()
     })
 
     test('should keep save draft button enabled after successful save when form is modified again', async ({

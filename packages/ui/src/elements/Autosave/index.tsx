@@ -79,6 +79,7 @@ export const Autosave: React.FC<Props> = ({ id, collection, global: globalDoc })
   const { queueTask } = useQueue()
 
   const autosaveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const wasSkippedWhileInvalidRef = useRef(false)
 
   const handleAutosave = useEffectEvent(() => {
     autosaveTimeoutRef.current = undefined
@@ -102,6 +103,8 @@ export const Autosave: React.FC<Props> = ({ id, collection, global: globalDoc })
 
     queueTask(
       async () => {
+        wasSkippedWhileInvalidRef.current = false
+
         if (modified) {
           startTimestamp = new Date().getTime()
 
@@ -144,6 +147,10 @@ export const Autosave: React.FC<Props> = ({ id, collection, global: globalDoc })
           const { valid } = reduceFieldsToValuesWithValidation(formState, true)
 
           const skipSubmission = submitted && !valid && validateOnDraft
+
+          if (skipSubmission) {
+            wasSkippedWhileInvalidRef.current = true
+          }
 
           if (!skipSubmission && modified && url) {
             const result = await submit<any, OnSaveContext>({
@@ -210,6 +217,12 @@ export const Autosave: React.FC<Props> = ({ id, collection, global: globalDoc })
     const { updatedAt: __, ...prevFormData } = previousDebouncedData.current
 
     if (dequal(formData, prevFormData)) {
+      // Validity arrives with the form state response after the values settle,
+      // so retry an autosave that was skipped while the form was invalid
+      if (wasSkippedWhileInvalidRef.current) {
+        handleAutosave()
+      }
+
       return
     }
 
