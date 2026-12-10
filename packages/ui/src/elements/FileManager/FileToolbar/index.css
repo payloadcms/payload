@@ -32,7 +32,6 @@
     flex-shrink: 0;
   }
 
-  /* Custom actions from `upload.admin.components.toolbarActions`, after a separator line. */
   .file-toolbar__actions {
     display: flex;
     gap: var(--spacer-1);
@@ -47,7 +46,6 @@
       background-color: var(--color-border);
     }
 
-    /* No built-in actions before it, so no separator. */
     &:first-child {
       margin-inline-start: 0;
 
@@ -56,7 +54,6 @@
       }
     }
 
-    /* Every custom action rendered nothing. */
     &:empty {
       display: none;
     }

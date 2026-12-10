@@ -18,7 +18,6 @@ import './index.css'
 const baseClass = 'file-toolbar'
 
 type Props = {
-  /** Custom actions rendered after the built-in actions. */
   readonly actions?: React.ReactNode
   readonly filename: string
   readonly fileSrc?: null | string

@@ -246,7 +246,6 @@ export const renderDocumentSlots: (args: {
     })
   }
 
-  // The file toolbar only shows for a saved file, so skip the render on create and in bulk upload.
   const toolbarActions = collectionConfig?.upload?.admin?.components?.toolbarActions
   if (id && toolbarActions?.length) {
     components.UploadToolbarActions = RenderServerComponent({

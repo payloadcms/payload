@@ -60,7 +60,6 @@ export type FileManagerProps = {
   readonly UploadControls?: React.ReactNode
   readonly uploadEdits?: UploadEdits
   readonly UploadFilePreview?: React.ReactNode
-  /** Custom actions rendered in the file toolbar after the built-in actions. */
   readonly UploadToolbarActions?: React.ReactNode
 }
 
