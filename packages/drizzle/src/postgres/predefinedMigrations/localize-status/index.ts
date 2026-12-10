@@ -250,17 +250,29 @@ export async function migratePostgresLocalizeStatus(args: LocalizeStatusArgs): P
     // Get all version records grouped by parent document, ordered chronologically
     const versionsResult = await db.execute({
       drizzle: db.drizzle,
-      sql: hasSnapshotColumn
-        ? sql`
-          SELECT id, parent_id as parent, version__status as _status, published_locale, snapshot, created_at
-          FROM ${sql.identifier(versionsTable)}
-          ORDER BY parent_id, created_at ASC
-        `
-        : sql`
-          SELECT id, parent_id as parent, version__status as _status, published_locale, created_at
-          FROM ${sql.identifier(versionsTable)}
-          ORDER BY parent_id, created_at ASC
-        `,
+      sql: collectionSlug
+        ? hasSnapshotColumn
+          ? sql`
+            SELECT id, parent_id as parent, version__status as _status, published_locale, snapshot, created_at
+            FROM ${sql.identifier(versionsTable)}
+            ORDER BY parent_id, created_at ASC
+          `
+          : sql`
+            SELECT id, parent_id as parent, version__status as _status, published_locale, created_at
+            FROM ${sql.identifier(versionsTable)}
+            ORDER BY parent_id, created_at ASC
+          `
+        : hasSnapshotColumn
+          ? sql`
+            SELECT id, 'global' as parent, version__status as _status, published_locale, snapshot, created_at
+            FROM ${sql.identifier(versionsTable)}
+            ORDER BY created_at ASC
+          `
+          : sql`
+            SELECT id, 'global' as parent, version__status as _status, published_locale, created_at
+            FROM ${sql.identifier(versionsTable)}
+            ORDER BY created_at ASC
+          `,
     })
 
     // Use shared function to calculate version locale statuses

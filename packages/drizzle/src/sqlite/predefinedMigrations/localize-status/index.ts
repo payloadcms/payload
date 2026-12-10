@@ -134,11 +134,16 @@ export async function migrateSqliteLocalizeStatus(args: LocalizeStatusArgs): Pro
       tableName: versionsTable,
     })
 
+    const parentSelect = collectionSlug ? 'parent_id as parent' : `'global' as parent`
+    const orderBy = collectionSlug
+      ? 'ORDER BY parent_id, created_at ASC'
+      : 'ORDER BY created_at ASC'
+
     const versionRows: any[] = await db.all(
       sql.raw(
         hasSnapshotColumn
-          ? `SELECT id, parent_id as parent, version__status as _status, published_locale, snapshot, created_at FROM "${versionsTable}" ORDER BY parent_id, created_at ASC`
-          : `SELECT id, parent_id as parent, version__status as _status, published_locale, created_at FROM "${versionsTable}" ORDER BY parent_id, created_at ASC`,
+          ? `SELECT id, ${parentSelect}, version__status as _status, published_locale, snapshot, created_at FROM "${versionsTable}" ${orderBy}`
+          : `SELECT id, ${parentSelect}, version__status as _status, published_locale, created_at FROM "${versionsTable}" ${orderBy}`,
       ),
     )
 

@@ -55,6 +55,21 @@ export default buildConfigWithDefaults({
         versions: false,
       },
     ],
+    globals: [
+      {
+        slug: 'testMigrationGlobal',
+        fields: [
+          {
+            name: 'title',
+            type: 'text',
+            localized: true,
+          },
+        ],
+        versions: {
+          drafts: true,
+        },
+      },
+    ],
     localization: {
       defaultLocale: 'en',
       locales: ['en', 'es', 'de'],
