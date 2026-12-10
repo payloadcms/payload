@@ -9,25 +9,29 @@ import { SYSTEM_PROMPTS } from './systemPrompts.js'
 export const llmRunner: CodegenRunner = {
   async run(instruction, starterConfig, options) {
     const { model = DEFAULT_RUNNER_MODEL, systemPromptKey = 'codegenWithSkill' } = options
-    const system =
+    const instructions =
       systemPromptKey === 'codegenNoSkill'
         ? SYSTEM_PROMPTS.codegenNoSkill
         : SYSTEM_PROMPTS.codegenWithSkill
 
-    // Cast generateText to any to prevent ai SDK overload resolution from recursing
-    // too deeply over the Zod schema tree when resolving Output.object({ schema }).
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { output, usage } = await (generateText as any)({
+    const { output, usage } = await generateText({
+      instructions,
       model,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      output: Output.object({ schema: ModifiedConfigSchema as any }),
-      system,
+      output: Output.object({ schema: ModifiedConfigSchema }),
       prompt: `Task: ${instruction}
 
 Starter payload.config.ts:
 ${starterConfig}`,
     })
 
-    return { ...output, usage }
+    return {
+      ...output,
+      usage: {
+        cachedInputTokens: usage.inputTokenDetails.cacheReadTokens ?? 0,
+        inputTokens: usage.inputTokens ?? 0,
+        outputTokens: usage.outputTokens ?? 0,
+        totalTokens: usage.totalTokens ?? 0,
+      },
+    }
   },
 }

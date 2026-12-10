@@ -16,7 +16,35 @@ type GitHubRelease = {
 const REPO = 'payloadcms/payload'
 const PER_PAGE = 100
 
-export const createDraftGitHubRelease = async ({
+const getGitHubHeaders = () => ({
+  Accept: 'application/vnd.github.v3+json',
+  Authorization: `token ${process.env.GITHUB_TOKEN}`,
+})
+
+/** Looks up a published release directly by tag. Drafts return 404. */
+export const isGitHubReleasePublished = async ({
+  fetchImpl = fetch,
+  tag,
+}: {
+  fetchImpl?: typeof fetch
+  tag: string
+}): Promise<boolean> => {
+  const res = await fetchImpl(
+    `https://api.github.com/repos/${REPO}/releases/tags/${encodeURIComponent(tag)}`,
+    { headers: getGitHubHeaders(), method: 'GET' },
+  )
+  if (res.ok || res.status === 404) {
+    await res.body?.cancel()
+    return res.ok
+  }
+  throw new Error(`Failed to check whether ${tag} is published: ${await res.text()}`)
+}
+
+/**
+ * Creates the GitHub release for `tag` as published, or publishes an existing draft
+ * for it with these notes. An already-published release is left unchanged.
+ */
+export const publishGitHubRelease = async ({
   branch,
   fetchImpl = fetch,
   releaseNotes,
@@ -24,16 +52,17 @@ export const createDraftGitHubRelease = async ({
 }: Args): Promise<{ releaseUrl: string }> => {
   const existing = await findReleaseByTag({ fetchImpl, tag })
 
-  // Only a still-draft release is safe to overwrite. A matching PUBLISHED release
-  // means this tag already shipped — refuse rather than clobber its live notes.
+  // Only a still-draft release is safe to overwrite. A published one means this is a
+  // re-run after success: keep its live notes, and return so the SBOM jobs still run.
   if (existing && !existing.draft) {
-    throw new Error(
-      `Refusing to overwrite the already-published GitHub release for ${tag}. Edit it manually if the update is intended.`,
+    console.log(
+      `::warning title=GitHub release already published::${tag} is already published and was left unchanged. Edit it manually if an update is intended.`,
     )
+    return { releaseUrl: `https://github.com/${REPO}/releases/tag/${tag}` }
   }
 
   if (existing) {
-    console.log(`📝 Found existing draft release for ${tag}; updating it.`)
+    console.log(`📝 Found existing draft release for ${tag}; updating and publishing it.`)
   }
 
   // https://docs.github.com/en/rest/releases/releases?apiVersion=2022-11-28
@@ -41,25 +70,25 @@ export const createDraftGitHubRelease = async ({
     ? `https://api.github.com/repos/${REPO}/releases/${existing.id}`
     : `https://api.github.com/repos/${REPO}/releases`
 
+  // A prerelease is never marked "Latest", so it cannot displace the stable line. A
+  // hand-made draft can carry the wrong flag, so the PATCH sets it too.
+  const isPrerelease = semver.prerelease(tag) !== null
+
   const res = await fetchImpl(url, {
     body: JSON.stringify(
       existing
-        ? { body: releaseNotes, name: tag }
+        ? { body: releaseNotes, draft: false, name: tag, prerelease: isPrerelease }
         : {
             name: tag,
             body: releaseNotes,
-            draft: true,
+            draft: false,
             generate_release_notes: false,
-            // A prerelease is never marked "Latest", so it cannot displace the stable line.
-            prerelease: semver.prerelease(tag) !== null,
+            prerelease: isPrerelease,
             tag_name: tag,
             target_commitish: branch,
           },
     ),
-    headers: {
-      Accept: 'application/vnd.github.v3+json',
-      Authorization: `token ${process.env.GITHUB_TOKEN}`,
-    },
+    headers: getGitHubHeaders(),
     method: existing ? 'PATCH' : 'POST',
   })
 
@@ -91,10 +120,7 @@ const findReleaseByTag = async ({
   const res = await fetchImpl(
     `https://api.github.com/repos/${REPO}/releases?per_page=${PER_PAGE}&page=1`,
     {
-      headers: {
-        Accept: 'application/vnd.github.v3+json',
-        Authorization: `token ${process.env.GITHUB_TOKEN}`,
-      },
+      headers: getGitHubHeaders(),
       method: 'GET',
     },
   )

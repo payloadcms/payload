@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { SECURITY_RELEASE_NOTICE } from './lib/securityRelease.js'
 import { runReleaseBump } from './release-bump.js'
 
 const baseDeps = () => ({
@@ -139,6 +140,37 @@ describe('runReleaseBump', () => {
     ).rejects.toThrow(/changelog base tag/)
 
     expect(deps.run).not.toHaveBeenCalled()
+  })
+
+  it('should add the security release trailer to the bump commit', async () => {
+    const deps = makeDeps()
+
+    await runReleaseBump({
+      bump: 'auto',
+      deps,
+      dryRun: false,
+      isSecurityRelease: true,
+      preid: 'beta',
+    })
+
+    const cmds = deps.run.mock.calls.map((call) => call[0] as string)
+    expect(cmds).toContain(
+      'git commit -m "chore(release): v4.0.0-beta.10" -m "Security-Release: true"',
+    )
+  })
+
+  it('should preview the security notice above the release notes in dry-run', async () => {
+    const deps = makeDeps()
+
+    await runReleaseBump({
+      bump: 'auto',
+      deps,
+      dryRun: true,
+      isSecurityRelease: true,
+      preid: 'beta',
+    })
+
+    expect(deps.writeSummary).toHaveBeenCalledWith(`${SECURITY_RELEASE_NOTICE}\n\n## notes`)
   })
 
   it('should not generate notes on a real run', async () => {

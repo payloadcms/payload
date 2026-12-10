@@ -59,6 +59,14 @@ export async function openAccessibilityTestPage({
   return { page, postsURL, serverURL }
 }
 
+export async function expectToastLiveRegion({ page, region }: { page: Page; region: Locator }) {
+  const hasNativeAnnouncements = await page.evaluate(
+    () => 'ariaNotify' in document && typeof document.ariaNotify === 'function',
+  )
+
+  await expect(region).toHaveAttribute('aria-live', hasNativeAnnouncements ? 'off' : 'polite')
+}
+
 export async function waitForFocusRestoration({ page }: { page: Page }) {
   // Modal traps restore focus in a deferred task after the drawer becomes hidden.
   await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
@@ -874,7 +882,9 @@ export async function openRelationshipCreationDrawer({
 
   await expect(drawer).toBeVisible()
   await expect(drawer.locator('[data-form-ready="true"]').first()).toBeVisible()
-  await expect(drawer.getByRole('textbox', { name: /^Title/ })).toBeVisible()
+  await expect(
+    drawer.getByRole('textbox', { name: /^Title/ }).and(drawer.locator('input[name="title"]')),
+  ).toBeVisible()
   await waitForLexicalReady(drawer.locator('[data-field-path="content"]'))
   return drawer
 }
