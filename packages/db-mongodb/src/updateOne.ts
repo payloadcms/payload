@@ -142,15 +142,16 @@ export const updateOne: UpdateOne = async function updateOne(
       update: updateData,
     })
     if (returning === false) {
-      if (!indexed.handled) {
-        await Model.updateOne(query, updateData, baseOptions)
+      if ('update' in indexed) {
+        await Model.updateOne(query, indexed.update, baseOptions)
       }
       transform({ adapter: this, data, fields, operation: 'read' })
       return null
     } else {
-      result = indexed.handled
-        ? indexed.result
-        : await Model.findOneAndUpdate(query, updateData, findOptions)
+      result =
+        'update' in indexed
+          ? await Model.findOneAndUpdate(query, indexed.update, findOptions)
+          : indexed.result
     }
   } catch (error) {
     handleError({ collection: collectionSlug, error, req, schema: Model.schema })

@@ -130,8 +130,8 @@ export const updateMany: UpdateMany = async function updateMany(
       query,
       update: data,
     })
-    if (!indexed.handled) {
-      await Model.updateMany(query, data, baseOptions)
+    if ('update' in indexed) {
+      await Model.updateMany(query, indexed.update, baseOptions)
     }
   } catch (error) {
     handleError({ collection: collectionSlug, error, req, schema: Model.schema })

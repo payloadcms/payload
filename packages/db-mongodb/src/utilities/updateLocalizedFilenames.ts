@@ -57,9 +57,9 @@ export async function updateLocalizedFilenames({
   options: QueryOptions
   query: Filter
   update: Update
-}): Promise<{ handled: boolean; result?: unknown }> {
+}): Promise<{ result: unknown } | { update: Update }> {
   if (!indexedFilenameSchemas.has(Model.schema)) {
-    return { handled: false }
+    return { update }
   }
 
   const changes: { locale: string; operator: string; value: unknown }[] = []
@@ -97,7 +97,7 @@ export async function updateLocalizedFilenames({
   }
   const insertFilenames = options.upsert ? getInsertFilenames({ filter: query }) : {}
   if (!changes.length && !Object.keys(insertFilenames).length) {
-    return { handled: false }
+    return { update }
   }
 
   const completeMap = changes.find((change) => !change.locale)
@@ -107,8 +107,9 @@ export async function updateLocalizedFilenames({
     const filename =
       isObject(value) && typeof value.toObject === 'function' ? value.toObject() : value
     const indexedNames = operator === '$unset' ? 1 : getLocalizedFilenames({ filename })
-    update[operator] = { ...update[operator], [filenameIndexPath]: indexedNames }
-    return { handled: false }
+    return {
+      update: { ...update, [operator]: { ...update[operator], [filenameIndexPath]: indexedNames } },
+    }
   }
 
   const projection = { _id: 1, filename: 1 }
@@ -176,7 +177,6 @@ export async function updateLocalizedFilenames({
 
   if (!many) {
     return {
-      handled: true,
       result: await writeOne({ allowInsert: Boolean(options.upsert), filter: query }),
     }
   }
@@ -191,5 +191,5 @@ export async function updateLocalizedFilenames({
   if (!matched && options.upsert) {
     await writeOne({ allowInsert: true, filter: query })
   }
-  return { handled: true }
+  return { result: undefined }
 }

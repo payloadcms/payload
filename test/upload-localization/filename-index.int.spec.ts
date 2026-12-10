@@ -1,13 +1,50 @@
 /* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test.options"] }] -- Tests use the shared fixture wrapper. */
 import { migrateLocalizedFilenameIndex } from '@payloadcms/db-mongodb/migration-utils'
+import path from 'node:path'
 import { BasePayload } from 'payload'
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { isolateTestStorage } from './isolateTestStorage.js'
 
 const mixedIndexDatabases = { db: (database: string) => database !== 'd1' }
 
 test.suite('Localized filename database indexes', { config: './config.ts' }, () => {
+  isolateTestStorage()
+
+  for (const method of ['updateOne', 'updateOne without returning', 'updateMany'] as const) {
+    test.options(
+      `keeps the public filename index in sync when ${method} replaces every locale`,
+      { db: 'mongo' },
+      async ({ payload }) => {
+        const collection = 'localized-unversioned'
+        const doc = await payload.create({
+          collection,
+          data: {},
+          filePath: path.resolve(import.meta.dirname, '../uploads/small.png'),
+          locale: 'en',
+        })
+        const data = { filename: { en: 'new-en.png', fr: 'new-fr.png' } }
+        const where = { id: { equals: doc.id } }
+        if (method === 'updateMany') {
+          await payload.db.updateMany({ collection, data, where })
+        } else {
+          await payload.db.updateOne({ collection, data, returning: method === 'updateOne', where })
+        }
+        const stored = await payload.findByID({ collection, id: doc.id, locale: 'all' })
+        expect(stored.filename).toEqual({ en: 'new-en.png', fr: 'new-fr.png' })
+        await expect(
+          payload.db.create({ collection, data: { filename: { de: 'new-fr.png' } } }),
+        ).rejects.toThrow()
+        const reused = await payload.db.create({
+          collection,
+          data: { filename: { en: doc.filename } },
+        })
+        expect(reused.id).not.toBe(doc.id)
+      },
+    )
+  }
+
   test.options(
     'rejects a mixed D1 index when building the schema',
     { db: (database) => database === 'd1' },
