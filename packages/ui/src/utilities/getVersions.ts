@@ -101,35 +101,31 @@ export const getVersions = async ({
       if (doc?._status === 'published') {
         publishedDoc = doc
       } else {
-        publishedDoc = (
-          await payload.find({
-            branch,
-            collection: collectionConfig.slug,
-            depth: 0,
-            limit: 1,
-            locale: locale || undefined,
-            overrideAccess: true,
-            pagination: false,
-            select: {
-              updatedAt: true,
-            },
-            user,
-            where: {
-              and: [
-                {
-                  _status: {
-                    equals: 'published',
-                  },
+        publishedDoc = await payload.findOne({
+          branch,
+          collection: collectionConfig.slug,
+          depth: 0,
+          locale: locale || undefined,
+          overrideAccess: true,
+          select: {
+            updatedAt: true,
+          },
+          user,
+          where: {
+            and: [
+              {
+                _status: {
+                  equals: 'published',
                 },
-                {
-                  id: {
-                    equals: id,
-                  },
+              },
+              {
+                id: {
+                  equals: id,
                 },
-              ],
-            },
-          })
-        )?.docs?.[0]
+              },
+            ],
+          },
+        })
       }
 
       if (publishedDoc) {

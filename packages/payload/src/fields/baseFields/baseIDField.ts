@@ -1,8 +1,6 @@
-import ObjectIdImport from 'bson-objectid'
-
 import type { TextField } from '../config/types.js'
 
-const ObjectId = 'default' in ObjectIdImport ? ObjectIdImport.default : ObjectIdImport
+import { generateObjectIdHex } from '../../utilities/objectIdHex.js'
 
 export const baseIDField: TextField = {
   name: 'id',
@@ -10,11 +8,11 @@ export const baseIDField: TextField = {
   admin: {
     hidden: true,
   },
-  defaultValue: () => new ObjectId().toHexString(),
+  defaultValue: () => generateObjectIdHex(),
   hooks: {
-    beforeChange: [({ value }) => value || new ObjectId().toHexString()],
+    beforeChange: [({ value }) => value || generateObjectIdHex()],
     // Duplicated rows receive new public identities independently of their database storage keys.
-    beforeDuplicate: [() => new ObjectId().toHexString()],
+    beforeDuplicate: [() => generateObjectIdHex()],
   },
   label: 'ID',
 }

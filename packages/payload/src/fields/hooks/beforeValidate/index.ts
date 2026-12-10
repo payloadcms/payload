@@ -11,6 +11,7 @@ type Args<T extends JsonObject> = {
   data: T
   doc?: T
   docForHooks?: T
+  draft: boolean | undefined
   duplicate?: boolean
   global: null | SanitizedGlobalConfig
   id?: number | string
@@ -37,6 +38,7 @@ export const beforeValidate = async <T extends JsonObject>({
   data: incomingData,
   doc,
   docForHooks,
+  draft,
   global,
   onFieldAccess,
   operation,
@@ -51,6 +53,7 @@ export const beforeValidate = async <T extends JsonObject>({
     data: incomingData,
     doc,
     docForHooks,
+    draft,
     fields: (collection?.fields || global?.fields)!,
     global,
     onFieldAccess,

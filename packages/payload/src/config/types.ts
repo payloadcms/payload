@@ -942,6 +942,14 @@ export type AfterErrorHook = (
   args: AfterErrorHookArgs,
 ) => AfterErrorResult | Promise<AfterErrorResult>
 
+export type AfterInitHook = (args: { payload: Payload }) => Promise<void> | void
+
+export type AfterHotReloadHook = (args: { payload: Payload }) => Promise<void> | void
+
+export type BeforeBuildHook = (args: { config: SanitizedConfig }) => Promise<void> | void
+
+export type AfterBuildHook = (args: { config: SanitizedConfig }) => Promise<void> | void
+
 export type WidgetWidth = 'full' | 'large' | 'medium' | 'small' | 'x-large' | 'x-small'
 
 export type Widget = {
@@ -1579,7 +1587,15 @@ export type Config = {
    * @see https://payloadcms.com/docs/hooks/overview
    */
   hooks?: {
+    /** Runs after `payload build` finishes the framework build successfully. */
+    afterBuild?: AfterBuildHook[]
     afterError?: AfterErrorHook[]
+    /** Runs in development after the config changed and Payload reloaded it. */
+    afterHotReload?: AfterHotReloadHook[]
+    /** Runs after Payload initializes, right after `onInit`. */
+    afterInit?: AfterInitHook[]
+    /** Runs during `payload build`, after the import map and types are generated and before the framework build. */
+    beforeBuild?: BeforeBuildHook[]
   }
   /** i18n config settings */
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type

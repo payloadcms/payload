@@ -376,7 +376,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     and: 'И',
     anotherUser: 'Други корисник',
     anotherUserTakenOver: 'Други корисник је преузео уређивање овог документа.',
-    apiResponse: 'API одговор',
+    apiResponse: 'API одговор, само за читање',
     applyChanges: 'Примени промене',
     ascending: 'Узлазно',
     auto: 'Automatski',
@@ -664,6 +664,7 @@ export const rsTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Локација фасцикле',
     goTo: 'Idite na "{{name}}"',
+    invalidParent: 'Изаберите други надређени документ. Овај избор би створио петљу.',
     itemsMovedTo: '{{title}} je premešten u {{destination}}',
     itemsMovedToRoot: '{{title}} premestio se u koren',
     moveTo: 'Premestiti u...',
@@ -723,6 +724,11 @@ export const rsTranslations: DefaultTranslationsObject = {
     addFile: 'Додај датотеку',
     addFiles: 'Dodaj datoteke',
     bulkUpload: 'Masovno otpremanje',
+    bulkUploadFailed: 'Отпремање {{count}} {{label}} није успело.',
+    bulkUploadPartiallySucceeded:
+      'Отпремљено {{count}} од {{total}} {{label}}. Исправите остале и поново сачувајте.',
+    bulkUploadPosition: '{{current}} од {{total}}',
+    bulkUploadSucceeded: 'Отпремљено {{count}} {{label}}.',
     cancelUpload: 'Откажи отпремање',
     copyLinkToFile: 'Kopiraj vezu ka fajlu',
     copyURL: 'Копирај URL',
@@ -730,6 +736,8 @@ export const rsTranslations: DefaultTranslationsObject = {
     cropBottom: 'Доња ручица за исецање',
     cropBottomLeft: 'Доња лева ручица за исецање',
     cropBottomRight: 'Доња десна ручица за исецање',
+    cropLargerThanImage:
+      'Подручје исецања веће је од слике. Подручје исецања има {{cropWidth}} × {{cropHeight}} пиксела, а слика има {{imageWidth}} × {{imageHeight}} пиксела.',
     cropLeft: 'Лева ручица за исецање',
     cropRight: 'Десна ручица за исецање',
     cropToolDescription:
@@ -741,6 +749,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Превуците и испустите датотеку',
     dragAndDropHere: 'или превуците и испустите датотеку овде',
     editImage: 'Уреди слику',
+    file: 'Датотека',
     fileName: 'Име датотеке',
     fileSize: 'Величина датотеке',
     filesToUpload: 'Fajlovi za otpremanje',
@@ -758,6 +767,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Налепи из клипборда',
     pasteURL: 'Налепи URL',
     previewSizes: 'Величине прегледа',
+    processingAndSavingFile: 'Обрада и чување датотеке {{filename}}…',
     renameFile: 'Преименујте фајл',
     replaceFile: 'Замените датотеку',
     resumingFile: 'Наставља се {{filename}}',
@@ -768,6 +778,16 @@ export const rsTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Поставите централну тачку',
     sizes: 'Величине',
     sizesFor: 'Величине за {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} прави {{mimeType}} варијанте колекције "{{collection}}" на захтев, а оригинална датотека се не чува.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} праве {{mimeType}} варијанте колекције "{{collection}}" на захтев, а оригинална датотека се не чува.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} прави {{mimeType}} варијанте колекције "{{collection}}" на захтев, али не примењује овај кључ у тренутку захтева.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ниједан конфигурисани трансформатор не примењује овај кључ при отпремању. {{owners}} праве {{mimeType}} варијанте колекције "{{collection}}" на захтев, али не примењују овај кључ у тренутку захтева.',
+    transformKeySkippedByCompleteStage:
+      'Трансформатор "{{completedTransformer}}" вратио је complete, па трансформатор "{{skippedTransformer}}", који примењује овај кључ, није покренут.',
     uploadFileMismatch: 'Изабрана датотека не одговара прекинутом отпремању.',
     uploadingFile: 'Отпремање датотеке {{filename}}',
     uploadingFileProgress: 'Отпремање датотеке {{filename}}: {{percent}}%',
@@ -842,9 +862,13 @@ export const rsTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Trenutno objavljeno',
     currentlyViewing: 'Trenutno gledate',
     currentPublishedVersion: 'Trenutno Objavljena Verzija',
+    deletedText: 'Обрисани текст',
     draft: 'Нацрт',
     draftHasPublishedVersion: 'Nacrt (ima objavljenu verziju)',
     draftSavedSuccessfully: 'Нацрт успешно сачуван.',
+    duplicateScheduledEvent:
+      'Овај догађај је већ заказан за ово време. Изаберите друго време или избришите постојећи догађај.',
+    endDeletedText: 'Крај обрисаног текста',
     lastSavedAgo: 'Сачувано пре {{distance}}',
     modifiedOnly: 'Samo izmenjen',
     moreVersions: 'Više verzija...',
@@ -871,6 +895,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Врати на објављено',
     revertUnsuccessful: 'Povratak nije uspeo. Nije pronađena prethodno objavljena verzija.',
     saveDraft: 'Сачувај нацрт',
+    scheduleAs: 'Закажи као',
     scheduledSuccessfully: 'Успешно заказано.',
     schedulePublish: 'Planiranje publikovanja',
     selectLocales: 'Одаберите језике',
@@ -892,6 +917,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} пронађених верзија',
     versionID: 'Идентификатор верзије',
     versions: 'Верзије',
+    versionsCount: '{{label}}, укупно {{count}}',
     viewingVersion: 'Преглед верзије за {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Преглед верзије за глобални {{entityLabel}}',
     viewingVersions: 'Преглед верзија за {{entityLabel}} {{documentTitle}}',

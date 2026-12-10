@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_8FF504BA".
+ * via the `definition` "LexicalNodes_9CC91930".
  */
-export type LexicalNodes_8FF504BA =
+export type LexicalNodes_9CC91930 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_8FF504BA>
+  | SerializedParagraphNode<LexicalNodes_9CC91930>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_8FF504BA>
+  | SerializedHeadingNode<LexicalNodes_9CC91930>
   | {
       type: 'upload';
       /**
@@ -80,11 +80,11 @@ export type LexicalNodes_8FF504BA =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_8FF504BA>
-  | SerializedListNode<LexicalNodes_8FF504BA>
-  | SerializedListItemNode<LexicalNodes_8FF504BA>
-  | SerializedAutoLinkNode<LexicalNodes_8FF504BA, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_8FF504BA, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_9CC91930>
+  | SerializedListNode<LexicalNodes_9CC91930>
+  | SerializedListItemNode<LexicalNodes_9CC91930>
+  | SerializedAutoLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'row-id-storage'
       | 'versioned-row-id-storage'
@@ -779,7 +779,7 @@ export interface DefaultValue {
 export interface RelationA {
   id: string;
   title?: string | null;
-  richText?: LexicalRichText<LexicalNodes_8FF504BA> | null;
+  richText?: LexicalRichText<LexicalNodes_9CC91930> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -799,7 +799,7 @@ export interface RelationB {
   id: string;
   title?: string | null;
   relationship?: (string | null) | RelationA;
-  richText?: LexicalRichText<LexicalNodes_8FF504BA> | null;
+  richText?: LexicalRichText<LexicalNodes_9CC91930> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;

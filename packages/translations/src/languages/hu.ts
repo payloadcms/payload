@@ -381,7 +381,7 @@ export const huTranslations: DefaultTranslationsObject = {
     and: 'És',
     anotherUser: 'Egy másik felhasználó',
     anotherUserTakenOver: 'Egy másik felhasználó átvette ennek a dokumentumnak a szerkesztését.',
-    apiResponse: 'API-válasz',
+    apiResponse: 'API-válasz, csak olvasható',
     applyChanges: 'Változtatások alkalmazása',
     ascending: 'Növekvő',
     auto: 'Automatikus',
@@ -674,6 +674,7 @@ export const huTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Mappa helye',
     goTo: 'Ugrás ide: "{{name}}"',
+    invalidParent: 'Válasszon másik szülődokumentumot. Ez a választás hurkot hozna létre.',
     itemsMovedTo: '{{title}} átkerült ide: {{destination}}',
     itemsMovedToRoot: '{{title}} áthelyezve a gyökérbe',
     moveTo: 'Áthelyezés ide...',
@@ -733,6 +734,11 @@ export const huTranslations: DefaultTranslationsObject = {
     addFile: 'Fájl hozzáadása',
     addFiles: 'Fájlok hozzáadása',
     bulkUpload: 'Tömeges feltöltés',
+    bulkUploadFailed: 'Nem sikerült feltölteni {{count}} {{label}} elemet.',
+    bulkUploadPartiallySucceeded:
+      '{{total}} {{label}} közül {{count}} feltöltve. Javítsa a többit, és mentse újra.',
+    bulkUploadPosition: '{{current}}/{{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} feltöltve.',
     cancelUpload: 'Feltöltés megszakítása',
     copyLinkToFile: 'Hivatkozás másolása a fájlhoz',
     copyURL: 'URL másolása',
@@ -740,6 +746,8 @@ export const huTranslations: DefaultTranslationsObject = {
     cropBottom: 'Alsó vágófogantyú',
     cropBottomLeft: 'Bal alsó vágófogantyú',
     cropBottomRight: 'Jobb alsó vágófogantyú',
+    cropLargerThanImage:
+      'A vágási terület nagyobb a képnél. A vágási terület {{cropWidth}} × {{cropHeight}} képpont, a kép pedig {{imageWidth}} × {{imageHeight}} képpont.',
     cropLeft: 'Bal oldali vágófogantyú',
     cropRight: 'Jobb oldali vágófogantyú',
     cropToolDescription:
@@ -751,6 +759,7 @@ export const huTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Húzzon ide egy fájlt',
     dragAndDropHere: 'vagy húzzon ide egy fájlt',
     editImage: 'Kép szerkesztése',
+    file: 'Fájl',
     fileName: 'Fájlnév',
     fileSize: 'Fájl mérete',
     filesToUpload: 'Feltöltendő fájlok',
@@ -768,6 +777,7 @@ export const huTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Beillesztés a vágólapról',
     pasteURL: 'URL beillesztése',
     previewSizes: 'Előnézeti méretek',
+    processingAndSavingFile: '{{filename}} feldolgozása és mentése…',
     renameFile: 'Fájl átnevezése',
     replaceFile: 'Fájl cseréje',
     resumingFile: '{{filename}} folytatása',
@@ -779,6 +789,16 @@ export const huTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Állítsa be a fókuszpontot',
     sizes: 'Méretek',
     sizesFor: 'Méretek a {{címke}} számára',
+    transformKeyNeedsStoredOriginal_one:
+      'Egyetlen beállított átalakító sem alkalmazza ezt a kulcsot feltöltéskor. {{owners}} kérésre állítja elő a(z) "{{collection}}" {{mimeType}} változatait, és az eredeti fájl nem kerül tárolásra.',
+    transformKeyNeedsStoredOriginal_other:
+      'Egyetlen beállított átalakító sem alkalmazza ezt a kulcsot feltöltéskor. {{owners}} kérésre állítják elő a(z) "{{collection}}" {{mimeType}} változatait, és az eredeti fájl nem kerül tárolásra.',
+    transformKeyNotAppliedAtRequest_one:
+      'Egyetlen beállított átalakító sem alkalmazza ezt a kulcsot feltöltéskor. {{owners}} kérésre állítja elő a(z) "{{collection}}" {{mimeType}} változatait, de a kérés időpontjában nem alkalmazza ezt a kulcsot.',
+    transformKeyNotAppliedAtRequest_other:
+      'Egyetlen beállított átalakító sem alkalmazza ezt a kulcsot feltöltéskor. {{owners}} kérésre állítják elő a(z) "{{collection}}" {{mimeType}} változatait, de a kérés időpontjában nem alkalmazzák ezt a kulcsot.',
+    transformKeySkippedByCompleteStage:
+      'A(z) "{{completedTransformer}}" átalakító complete értéket adott vissza, ezért az ezt a kulcsot alkalmazó "{{skippedTransformer}}" átalakító nem futott le.',
     uploadFileMismatch: 'A kiválasztott fájl nem egyezik a megszakított feltöltéssel.',
     uploadingFile: '{{filename}} feltöltése',
     uploadingFileProgress: '{{filename}} feltöltése: {{percent}}%',
@@ -860,9 +880,13 @@ export const huTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Jelenleg közzétéve',
     currentlyViewing: 'Jelenlegi megtekintés',
     currentPublishedVersion: 'Jelenleg Közzétett Verzió',
+    deletedText: 'Törölt szöveg',
     draft: 'Piszkozat',
     draftHasPublishedVersion: 'Piszkozat (van közzétett verziója)',
     draftSavedSuccessfully: 'A piszkozat sikeresen mentve.',
+    duplicateScheduledEvent:
+      'Ez az esemény már ütemezve van erre az időpontra. Válasszon másik időpontot, vagy törölje a meglévő eseményt.',
+    endDeletedText: 'Törölt szöveg vége',
     lastSavedAgo: 'Mentve {{distance}}',
     modifiedOnly: 'Módosítva csak',
     moreVersions: 'További verziók...',
@@ -889,6 +913,7 @@ export const huTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Visszatérés a közzétetthez',
     revertUnsuccessful: 'Visszaállítás sikertelen. Nem található korábban közzétett verzió.',
     saveDraft: 'Piszkozat mentése',
+    scheduleAs: 'Ütemezés mint',
     scheduledSuccessfully: 'Sikeresen ütemezve.',
     schedulePublish: 'Közzététel ütemezése',
     selectLocales: 'Megjelenítendő nyelvek kiválasztása',
@@ -910,6 +935,7 @@ export const huTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} verzió található',
     versionID: 'Verzióazonosító',
     versions: 'Verziók',
+    versionsCount: '{{label}}, összesen {{count}}',
     viewingVersion: 'A(z) {{entityLabel}} {{documentTitle}} verziójának megtekintése',
     viewingVersionGlobal: 'A globális {{entityLabel}} verziójának megtekintése',
     viewingVersions: 'A {{entityLabel}} {{documentTitle}} verzióinak megtekintése',

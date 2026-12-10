@@ -377,7 +377,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     and: 'かつ',
     anotherUser: '別のユーザー',
     anotherUserTakenOver: '別のユーザーがこのドキュメントの編集を引き継ぎました。',
-    apiResponse: 'API レスポンス',
+    apiResponse: 'API レスポンス, 読み取り専用',
     applyChanges: '変更を適用する',
     ascending: '昇順',
     auto: '自動',
@@ -664,6 +664,7 @@ export const jaTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'フォルダーの場所',
     goTo: '「{{name}}」へ移動してください。',
+    invalidParent: '別の親ドキュメントを選択してください。この選択では循環が発生します。',
     itemsMovedTo: '{{title}}は{{destination}}に移動しました',
     itemsMovedToRoot: '{{title}}がルートに移動されました',
     moveTo: '移動先...',
@@ -723,6 +724,11 @@ export const jaTranslations: DefaultTranslationsObject = {
     addFile: 'ファイルを追加',
     addFiles: 'ファイルを追加する',
     bulkUpload: '一括アップロード',
+    bulkUploadFailed: '{{count}} 件の{{label}}をアップロードできませんでした。',
+    bulkUploadPartiallySucceeded:
+      '{{total}} 件中 {{count}} 件の{{label}}をアップロードしました。残りを修正して再度保存してください。',
+    bulkUploadPosition: '{{total}} 件中 {{current}} 件目',
+    bulkUploadSucceeded: '{{count}} 件の{{label}}をアップロードしました。',
     cancelUpload: 'アップロードをキャンセル',
     copyLinkToFile: 'ファイルへのリンクをコピー',
     copyURL: 'URLをコピー',
@@ -730,6 +736,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     cropBottom: '下の切り抜きハンドル',
     cropBottomLeft: '左下の切り抜きハンドル',
     cropBottomRight: '右下の切り抜きハンドル',
+    cropLargerThanImage:
+      '切り抜き範囲が画像より大きくなっています。切り抜き範囲は {{cropWidth}} × {{cropHeight}} ピクセル、画像は {{imageWidth}} × {{imageHeight}} ピクセルです。',
     cropLeft: '左の切り抜きハンドル',
     cropRight: '右の切り抜きハンドル',
     cropToolDescription:
@@ -741,6 +749,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'ファイルをドラッグ & ドロップする',
     dragAndDropHere: 'または、このエリアにファイルをドラッグ & ドロップ',
     editImage: '画像を編集する',
+    file: 'ファイル',
     fileName: 'ファイル名',
     fileSize: 'ファイル容量',
     filesToUpload: 'アップロードするファイル',
@@ -757,6 +766,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'クリップボードから貼り付け',
     pasteURL: 'URLを貼り付け',
     previewSizes: 'プレビューサイズ',
+    processingAndSavingFile: '{{filename}} を処理して保存中…',
     renameFile: 'ファイル名を変更',
     replaceFile: 'ファイルを差し替える',
     resumingFile: '{{filename}} を再開しています',
@@ -768,6 +778,16 @@ export const jaTranslations: DefaultTranslationsObject = {
     setFocalPoint: '焦点を設定する',
     sizes: '容量',
     sizesFor: '{{label}}のサイズ',
+    transformKeyNeedsStoredOriginal_one:
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成し、元のファイルは保存されません。',
+    transformKeyNeedsStoredOriginal_other:
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成し、元のファイルは保存されません。',
+    transformKeyNotAppliedAtRequest_one:
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成しますが、リクエスト時にこのキーを適用しません。',
+    transformKeyNotAppliedAtRequest_other:
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成しますが、リクエスト時にこのキーを適用しません。',
+    transformKeySkippedByCompleteStage:
+      'トランスフォーマー "{{completedTransformer}}" が complete を返したため、このキーを適用するトランスフォーマー "{{skippedTransformer}}" は実行されませんでした。',
     uploadFileMismatch: '選択したファイルは中断されたアップロードと一致しません。',
     uploadingFile: '{{filename}} をアップロード中',
     uploadingFileProgress: '{{filename}} をアップロード中: {{percent}}%',
@@ -845,9 +865,13 @@ export const jaTranslations: DefaultTranslationsObject = {
     currentlyPublished: '現在公開中',
     currentlyViewing: '現在表示中',
     currentPublishedVersion: '現在公開されているバージョン',
+    deletedText: '削除されたテキスト',
     draft: 'ドラフト',
     draftHasPublishedVersion: 'ドラフト（公開版が存在する）',
     draftSavedSuccessfully: '下書きは正常に保存されました。',
+    duplicateScheduledEvent:
+      'このイベントはすでにこの日時に予定されています。別の日時を選択するか、既存のイベントを削除してください。',
+    endDeletedText: '削除されたテキストの終わり',
     lastSavedAgo: '{{distance}}前に保存されました',
     modifiedOnly: '変更済みのみ',
     moreVersions: 'さらに多くのバージョン...',
@@ -875,6 +899,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       '元に戻すことができませんでした。以前に公開されたバージョンが見つかりませんでした。',
     saveDraft: 'ドラフトを保存',
+    scheduleAs: '予約実行後のステータス',
     scheduledSuccessfully: '正常にスケジュールされました。',
     schedulePublish: 'スケジュール公開',
     selectLocales: '表示するロケールを選択',
@@ -896,6 +921,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}}バージョンが見つかりました',
     versionID: 'バージョンID',
     versions: 'バージョン',
+    versionsCount: '{{label}}、合計{{count}}件',
     viewingVersion: '表示バージョン: {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: '表示バージョン: グローバルな {{entityLabel}}',
     viewingVersions: '表示バージョン: {{entityLabel}} {{documentTitle}}',

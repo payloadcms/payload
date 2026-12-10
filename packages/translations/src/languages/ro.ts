@@ -381,7 +381,7 @@ export const roTranslations: DefaultTranslationsObject = {
     and: 'Şi',
     anotherUser: 'Un alt utilizator',
     anotherUserTakenOver: 'Un alt utilizator a preluat editarea acestui document.',
-    apiResponse: 'Răspuns API',
+    apiResponse: 'Răspuns API, doar citire',
     applyChanges: 'Aplicați modificările',
     ascending: 'Ascendant',
     auto: 'Automat',
@@ -672,6 +672,7 @@ export const roTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Locația folderului',
     goTo: 'Mergi la "{{name}}"',
+    invalidParent: 'Alegeți un alt document părinte. Această selecție ar crea o buclă.',
     itemsMovedTo: '{{title}} s-a mutat la {{destination}}',
     itemsMovedToRoot: '{{title}} a fost mutat la rădăcină',
     moveTo: 'Mută în...',
@@ -731,6 +732,11 @@ export const roTranslations: DefaultTranslationsObject = {
     addFile: 'Adaugă fișier',
     addFiles: 'Adăugați fișiere',
     bulkUpload: 'Încărcare în masă',
+    bulkUploadFailed: 'Nu s-au putut încărca {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'S-au încărcat {{count}} din {{total}} {{label}}. Corectați-le pe celelalte și salvați din nou.',
+    bulkUploadPosition: '{{current}} din {{total}}',
+    bulkUploadSucceeded: 'S-au încărcat {{count}} {{label}}.',
     cancelUpload: 'Anulează încărcarea',
     copyLinkToFile: 'Copiați linkul către fișier',
     copyURL: 'Copiați URL-ul',
@@ -738,6 +744,8 @@ export const roTranslations: DefaultTranslationsObject = {
     cropBottom: 'Mâner de decupare inferior',
     cropBottomLeft: 'Mâner de decupare din stânga jos',
     cropBottomRight: 'Mâner de decupare din dreapta jos',
+    cropLargerThanImage:
+      'Zona de decupare este mai mare decât imaginea. Zona de decupare are {{cropWidth}} × {{cropHeight}} pixeli, iar imaginea are {{imageWidth}} × {{imageHeight}} pixeli.',
     cropLeft: 'Mâner de decupare din stânga',
     cropRight: 'Mâner de decupare din dreapta',
     cropToolDescription:
@@ -749,6 +757,7 @@ export const roTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Trageți și plasați un fișier',
     dragAndDropHere: 'sau trageți și plasați un fișier aici',
     editImage: 'Editează imaginea',
+    file: 'Fișier',
     fileName: 'Numele fișierului',
     fileSize: 'Dimensiunea fișierului',
     filesToUpload: 'Fișiere de încărcat',
@@ -766,6 +775,7 @@ export const roTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Lipește din clipboard',
     pasteURL: 'Lipește URL',
     previewSizes: 'Dimensiuni Previzualizare',
+    processingAndSavingFile: 'Se procesează și se salvează {{filename}}…',
     renameFile: 'Redenumiți fișierul',
     replaceFile: 'Înlocuiți fișierul',
     resumingFile: 'Se reia {{filename}}',
@@ -776,6 +786,16 @@ export const roTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Setează punctul focal',
     sizes: 'Dimensiuni',
     sizesFor: 'Mărimi pentru {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Niciun transformator configurat nu aplică această cheie la încărcare. {{owners}} creează variantele {{mimeType}} ale colecției "{{collection}}" la cerere, iar fișierul original nu este stocat.',
+    transformKeyNeedsStoredOriginal_other:
+      'Niciun transformator configurat nu aplică această cheie la încărcare. {{owners}} creează variantele {{mimeType}} ale colecției "{{collection}}" la cerere, iar fișierul original nu este stocat.',
+    transformKeyNotAppliedAtRequest_one:
+      'Niciun transformator configurat nu aplică această cheie la încărcare. {{owners}} creează variantele {{mimeType}} ale colecției "{{collection}}" la cerere, dar nu aplică această cheie în momentul cererii.',
+    transformKeyNotAppliedAtRequest_other:
+      'Niciun transformator configurat nu aplică această cheie la încărcare. {{owners}} creează variantele {{mimeType}} ale colecției "{{collection}}" la cerere, dar nu aplică această cheie în momentul cererii.',
+    transformKeySkippedByCompleteStage:
+      'Transformatorul "{{completedTransformer}}" a returnat complete, astfel încât transformatorul "{{skippedTransformer}}", care aplică această cheie, nu a fost rulat.',
     uploadFileMismatch: 'Fișierul selectat nu corespunde încărcării întrerupte.',
     uploadingFile: 'Se încarcă {{filename}}',
     uploadingFileProgress: 'Se încarcă {{filename}}: {{percent}}%',
@@ -859,9 +879,13 @@ export const roTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Publicat în prezent',
     currentlyViewing: 'Vizualizare curentă',
     currentPublishedVersion: 'Versiunea Publicată Curentă',
+    deletedText: 'Text șters',
     draft: 'Proiect',
     draftHasPublishedVersion: 'Proiect (are versiune publicată)',
     draftSavedSuccessfully: 'Proiect salvat cu succes.',
+    duplicateScheduledEvent:
+      'Acest eveniment este deja programat pentru această oră. Alegeți altă oră sau ștergeți evenimentul existent.',
+    endDeletedText: 'Sfârșitul textului șters',
     lastSavedAgo: 'Salvat acum {{distance}}',
     modifiedOnly: 'Modificat doar',
     moreVersions: 'Mai multe versiuni...',
@@ -888,6 +912,7 @@ export const roTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Reveniți la publicat',
     revertUnsuccessful: 'Revenire eșuată. Nu s-a găsit nicio versiune publicată anterior.',
     saveDraft: 'Salvați proiectul',
+    scheduleAs: 'Programează ca',
     scheduledSuccessfully: 'Programat cu succes.',
     schedulePublish: 'Programare Publicare',
     selectLocales: 'Selectați localitățile de afișat',
@@ -909,6 +934,7 @@ export const roTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} versiuni găsite',
     versionID: 'ID-ul versiunii',
     versions: 'Versiuni',
+    versionsCount: '{{label}}, {{count}} în total',
     viewingVersion: 'Vizualizarea versiunii pentru {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Vizualizarea versiunii pentru globala {{entityLabel}}',
     viewingVersions: 'Vizualizarea versiunilor pentru {{entityLabel}} {{documentTitle}}',

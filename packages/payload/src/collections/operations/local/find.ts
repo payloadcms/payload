@@ -26,7 +26,7 @@ import { APIError } from '../../../errors/index.js'
 import { createPayloadRequest } from '../../../utilities/createPayloadRequest.js'
 import { findOperation } from '../find.js'
 
-type BaseFindOptions<TSlug extends CollectionSlug, TSelect extends SelectType> = {
+export type BaseFindOptions<TSlug extends CollectionSlug, TSelect extends SelectType> = {
   /**
    * [Context](https://payloadcms.com/docs/hooks/context), which will then be passed to `context` and `req.context`,
    * which can be read by hooks. Useful if you want to pass additional information to the hooks which

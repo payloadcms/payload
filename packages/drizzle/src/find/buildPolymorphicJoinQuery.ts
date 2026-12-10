@@ -249,7 +249,7 @@ export const buildPolymorphicJoinQuery = ({
   const readsAllLocales = !locale || locale === 'all'
   let unionQuery: null | SQLiteSelect = null
 
-  for (const collectionTable of collectionTables) {
+  for (const [index, collectionTable] of collectionTables.entries()) {
     const {
       arrayJoins,
       collection,
@@ -328,18 +328,19 @@ export const buildPolymorphicJoinQuery = ({
             wherePlan,
           })
         : undefined
-    const collectionWhereSQL = branchReadState.useBranching
-      ? and(
-          parsedCollectionWhere,
-          buildBranchVisibility({
-            adapter,
-            branch: branchReadState.branch,
-            canonicalIDExpression: sql`${idColumn}`,
-            collectionSlug: collection,
-            table,
-          }),
-        )
-      : parsedCollectionWhere
+    let whereConstraint: SQL | undefined
+
+    if (parsedCollectionWhere === false) {
+      // `relationTo` rules this collection out, but the union needs at least one branch.
+      if (unionQuery !== null || index < collectionTables.length - 1) {
+        continue
+      }
+
+      whereConstraint = sql.raw('false')
+    } else if (parsedCollectionWhere !== true) {
+      whereConstraint = parsedCollectionWhere
+    }
+
     // Multiple relationship rows can match one target; count and page the document once.
     const shouldDeduplicate =
       Boolean(relationshipTable || arrayJoins?.length) || shouldCollapseLocaleRows
@@ -367,11 +368,22 @@ export const buildPolymorphicJoinQuery = ({
       )
     }
 
-    if (collectionWhereSQL || shouldUseVersionTable) {
-      collectionQuery = collectionQuery.where(
-        and(collectionWhereSQL, shouldUseVersionTable ? eq(table['latest'], true) : undefined),
-      )
-    }
+    // Older versions may contain the same relationship; exclude them before counting and paging.
+    collectionQuery = collectionQuery.where(
+      and(
+        whereConstraint,
+        branchReadState.useBranching
+          ? buildBranchVisibility({
+              adapter,
+              branch: branchReadState.branch,
+              canonicalIDExpression: sql`${idColumn}`,
+              collectionSlug: collection,
+              table,
+            })
+          : undefined,
+        shouldUseVersionTable ? eq(table['latest'], true) : undefined,
+      ),
+    )
 
     if (unionQuery === null) {
       unionQuery = collectionQuery

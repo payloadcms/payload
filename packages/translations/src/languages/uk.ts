@@ -373,7 +373,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     and: 'і',
     anotherUser: 'Інший користувач',
     anotherUserTakenOver: 'Інший користувач взяв на себе редагування цього документа.',
-    apiResponse: 'Відповідь API',
+    apiResponse: 'Відповідь API, лише для читання',
     applyChanges: 'Застосувати зміни',
     ascending: 'В порядку зростання',
     auto: 'Авто',
@@ -660,6 +660,7 @@ export const ukTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Розташування папки',
     goTo: 'Перейти до "{{name}}"',
+    invalidParent: 'Виберіть інший батьківський документ. Цей вибір створить цикл.',
     itemsMovedTo: '{{title}} перейшов до {{destination}}',
     itemsMovedToRoot: '{{title}} переміщено в корінь',
     moveTo: 'Перемістити до...',
@@ -719,6 +720,11 @@ export const ukTranslations: DefaultTranslationsObject = {
     addFile: 'Додати файл',
     addFiles: 'Додати файли',
     bulkUpload: 'Масове завантаження',
+    bulkUploadFailed: 'Не вдалося завантажити {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Завантажено {{count}} з {{total}} {{label}}. Виправте решту й збережіть знову.',
+    bulkUploadPosition: '{{current}} з {{total}}',
+    bulkUploadSucceeded: 'Завантажено {{count}} {{label}}.',
     cancelUpload: 'Скасувати завантаження',
     copyLinkToFile: 'Скопіювати посилання на файл',
     copyURL: 'Скопіювати URL',
@@ -726,6 +732,8 @@ export const ukTranslations: DefaultTranslationsObject = {
     cropBottom: 'Нижній маркер обрізання',
     cropBottomLeft: 'Нижній лівий маркер обрізання',
     cropBottomRight: 'Нижній правий маркер обрізання',
+    cropLargerThanImage:
+      'Область обрізки більша за зображення. Область обрізки становить {{cropWidth}} × {{cropHeight}} пікселів, а зображення — {{imageWidth}} × {{imageHeight}} пікселів.',
     cropLeft: 'Лівий маркер обрізання',
     cropRight: 'Правий маркер обрізання',
     cropToolDescription:
@@ -737,6 +745,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Перемістіть файл',
     dragAndDropHere: 'або перемістіть сюди файл',
     editImage: 'Редагувати зображення',
+    file: 'Файл',
     fileName: 'Назва файлу',
     fileSize: 'Розмір файлу',
     filesToUpload: 'Файли для завантаження',
@@ -754,6 +763,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Вставити з буфера обміну',
     pasteURL: 'Вставити URL',
     previewSizes: 'Попередній перегляд розмірів',
+    processingAndSavingFile: 'Обробка та збереження {{filename}}…',
     renameFile: 'Перейменувати файл',
     replaceFile: 'Замінити файл',
     resumingFile: 'Відновлення {{filename}}',
@@ -765,6 +775,16 @@ export const ukTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Встановити точку фокусу',
     sizes: 'Розміри',
     sizesFor: 'Розміри для {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Жоден налаштований перетворювач не застосовує цей ключ під час завантаження. {{owners}} створює варіанти {{mimeType}} колекції "{{collection}}" за запитом, а оригінальний файл не зберігається.',
+    transformKeyNeedsStoredOriginal_other:
+      'Жоден налаштований перетворювач не застосовує цей ключ під час завантаження. {{owners}} створюють варіанти {{mimeType}} колекції "{{collection}}" за запитом, а оригінальний файл не зберігається.',
+    transformKeyNotAppliedAtRequest_one:
+      'Жоден налаштований перетворювач не застосовує цей ключ під час завантаження. {{owners}} створює варіанти {{mimeType}} колекції "{{collection}}" за запитом, але не застосовує цей ключ під час запиту.',
+    transformKeyNotAppliedAtRequest_other:
+      'Жоден налаштований перетворювач не застосовує цей ключ під час завантаження. {{owners}} створюють варіанти {{mimeType}} колекції "{{collection}}" за запитом, але не застосовують цей ключ під час запиту.',
+    transformKeySkippedByCompleteStage:
+      'Перетворювач "{{completedTransformer}}" повернув complete, тому перетворювач "{{skippedTransformer}}", який застосовує цей ключ, не було запущено.',
     uploadFileMismatch: 'Вибраний файл не відповідає перерваному завантаженню.',
     uploadingFile: 'Завантаження {{filename}}',
     uploadingFileProgress: 'Завантаження {{filename}}: {{percent}}%',
@@ -841,9 +861,13 @@ export const ukTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Наразі опубліковано',
     currentlyViewing: 'Поточний перегляд',
     currentPublishedVersion: 'Поточна опублікована версія',
+    deletedText: 'Видалений текст',
     draft: 'Чернетка',
     draftHasPublishedVersion: 'Чернетка (має опубліковану версію)',
     draftSavedSuccessfully: 'Чернетку успішно збережено.',
+    duplicateScheduledEvent:
+      'Цю подію вже заплановано на цей час. Виберіть інший час або видаліть наявну подію.',
+    endDeletedText: 'Кінець видаленого тексту',
     lastSavedAgo: 'Збережено {{distance}} тому',
     modifiedOnly: 'Модифіковано тільки',
     moreVersions: 'Більше версій...',
@@ -870,6 +894,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Повернутися до опублікованого стану',
     revertUnsuccessful: 'Відкат невдалий. Раніше опублікована версія не знайдена.',
     saveDraft: 'Зберегти чернетку',
+    scheduleAs: 'Запланувати як',
     scheduledSuccessfully: 'Успішно заплановано.',
     schedulePublish: 'Розклад публікації',
     selectLocales: 'Оберіть локаль для відображення',
@@ -891,6 +916,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} версій знайдено',
     versionID: 'ID версії',
     versions: 'Версії',
+    versionsCount: '{{label}}, усього {{count}}',
     viewingVersion: 'Перегляд версії для {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Перегляд версій для глобальної колекції {{entityLabel}}',
     viewingVersions: 'Перегляд версій для {{entityLabel}} {{documentTitle}}',

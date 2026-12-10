@@ -381,7 +381,7 @@ export const itTranslations: DefaultTranslationsObject = {
     anotherUser: 'Un altro utente',
     anotherUserTakenOver:
       'Un altro utente ha preso il controllo della modifica di questo documento.',
-    apiResponse: 'Risposta API',
+    apiResponse: 'Risposta API, sola lettura',
     applyChanges: 'Applica modifiche',
     ascending: 'Ascendente',
     auto: 'Automatico',
@@ -673,6 +673,7 @@ export const itTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Posizione della cartella',
     goTo: 'Vai a "{{name}}"',
+    invalidParent: 'Scegli un altro documento padre. Questa selezione creerebbe un ciclo.',
     itemsMovedTo: '{{title}} è stato spostato a {{destination}}',
     itemsMovedToRoot: '{{title}} spostato alla radice',
     moveTo: 'Sposta in...',
@@ -732,6 +733,11 @@ export const itTranslations: DefaultTranslationsObject = {
     addFile: 'Aggiungi file',
     addFiles: 'Aggiungi File',
     bulkUpload: 'Caricamento in Blocco',
+    bulkUploadFailed: 'Impossibile caricare {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Caricati {{count}} di {{total}} {{label}}. Correggi gli altri e salva di nuovo.',
+    bulkUploadPosition: '{{current}} di {{total}}',
+    bulkUploadSucceeded: 'Caricati {{count}} {{label}}.',
     cancelUpload: 'Annulla caricamento',
     copyLinkToFile: 'Copia link al file',
     copyURL: 'Copia URL',
@@ -739,6 +745,8 @@ export const itTranslations: DefaultTranslationsObject = {
     cropBottom: 'Maniglia di ritaglio inferiore',
     cropBottomLeft: 'Maniglia di ritaglio inferiore sinistra',
     cropBottomRight: 'Maniglia di ritaglio inferiore destra',
+    cropLargerThanImage:
+      "L'area di ritaglio è più grande dell'immagine. L'area di ritaglio misura {{cropWidth}} × {{cropHeight}} pixel e l'immagine misura {{imageWidth}} × {{imageHeight}} pixel.",
     cropLeft: 'Maniglia di ritaglio sinistra',
     cropRight: 'Maniglia di ritaglio destra',
     cropToolDescription:
@@ -750,6 +758,7 @@ export const itTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Trascina e rilascia un file',
     dragAndDropHere: 'oppure trascina e rilascia un file qui',
     editImage: 'Modifica immagine',
+    file: 'File',
     fileName: 'Nome File',
     fileSize: 'Dimensione File',
     filesToUpload: 'File da caricare',
@@ -767,6 +776,7 @@ export const itTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Incolla dagli appunti',
     pasteURL: 'Incolla URL',
     previewSizes: 'Anteprime Dimensioni',
+    processingAndSavingFile: 'Elaborazione e salvataggio di {{filename}}…',
     renameFile: 'Rinomina file',
     replaceFile: 'Sostituisci file',
     resumingFile: 'Ripresa di {{filename}}',
@@ -778,6 +788,16 @@ export const itTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Imposta punto focale',
     sizes: 'Formati',
     sizesFor: 'Dimensioni per {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} genera le varianti {{mimeType}} di "{{collection}}" su richiesta, e il file originale non viene archiviato.',
+    transformKeyNeedsStoredOriginal_other:
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} generano le varianti {{mimeType}} di "{{collection}}" su richiesta, e il file originale non viene archiviato.',
+    transformKeyNotAppliedAtRequest_one:
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} genera le varianti {{mimeType}} di "{{collection}}" su richiesta, ma non applica questa chiave al momento della richiesta.',
+    transformKeyNotAppliedAtRequest_other:
+      'Nessun trasformatore configurato applica questa chiave durante il caricamento. {{owners}} generano le varianti {{mimeType}} di "{{collection}}" su richiesta, ma non applicano questa chiave al momento della richiesta.',
+    transformKeySkippedByCompleteStage:
+      'Il trasformatore "{{completedTransformer}}" ha restituito complete, quindi il trasformatore "{{skippedTransformer}}", che applica questa chiave, non è stato eseguito.',
     uploadFileMismatch: 'Il file selezionato non corrisponde al caricamento interrotto.',
     uploadingFile: 'Caricamento di {{filename}}',
     uploadingFileProgress: 'Caricamento di {{filename}}: {{percent}}%',
@@ -857,9 +877,13 @@ export const itTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Attualmente Pubblicato',
     currentlyViewing: 'Visualizzazione attuale',
     currentPublishedVersion: 'Versione Pubblicata Attuale',
+    deletedText: 'Testo eliminato',
     draft: 'Bozza',
     draftHasPublishedVersion: 'Bozza (ha una versione pubblicata)',
     draftSavedSuccessfully: 'Bozza salvata con successo.',
+    duplicateScheduledEvent:
+      'Questo evento è già programmato per questo orario. Scegli un altro orario o elimina l’evento esistente.',
+    endDeletedText: 'Fine del testo eliminato',
     lastSavedAgo: 'Salvato {{distance}} fa',
     modifiedOnly: 'Modificato solo',
     moreVersions: 'Altre versioni...',
@@ -887,6 +911,7 @@ export const itTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Annullamento non riuscito. Nessuna versione precedentemente pubblicata trovata.',
     saveDraft: 'Salva Bozza',
+    scheduleAs: 'Programma come',
     scheduledSuccessfully: 'Programmato con successo.',
     schedulePublish: 'Pubblicazione Programmata',
     selectLocales: 'Seleziona le lingue da visualizzare',
@@ -908,6 +933,7 @@ export const itTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} versioni trovate',
     versionID: 'ID Versione',
     versions: 'Versioni',
+    versionsCount: '{{label}}, {{count}} in totale',
     viewingVersion: 'Visualizzazione della versione per {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: '`Visualizzazione della versione per {{entityLabel}}',
     viewingVersions: 'Visualizzazione delle versioni per {{entityLabel}} {{documentTitle}}',

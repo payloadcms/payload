@@ -6,19 +6,26 @@ import type {
   TypeWithVersion,
 } from 'payload'
 
+import { getTranslation } from '@payloadcms/translations'
 import { hasDraftsEnabled } from 'payload/shared'
 import React from 'react'
 
 import type { CompareOption } from './Default/types.js'
 
-// eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports/client bundle for proper client boundary in prod builds
-import { DefaultVersionView, VersionPillLabel } from '../../exports/client/index.js'
+/* eslint-disable payload/no-imports-from-exports-dir -- Server component must reference exports/client bundle for proper client boundary in prod builds */
+import {
+  DefaultVersionView,
+  VersionFileComparison,
+  VersionPillLabel,
+} from '../../exports/client/index.js'
+/* eslint-enable payload/no-imports-from-exports-dir */
 import { formatDate } from '../../utilities/formatDocTitle/formatDateTitle.js'
 import { getClientConfig } from '../../utilities/getClientConfig.js'
 import { getClientSchemaMap } from '../../utilities/getClientSchemaMap.js'
 import { getSchemaMap } from '../../utilities/getSchemaMap.js'
 import { fetchLatestVersion, fetchVersion, fetchVersions } from '../Versions/fetchVersions.js'
 import { getVersionLabel } from '../Versions/VersionPillLabel/getVersionLabel.js'
+import { getFileComparison } from './FileComparison/getFileComparison.js'
 import { RenderDiff } from './RenderFieldsToDiff/index.js'
 
 export async function VersionView(props: DocumentViewServerProps) {
@@ -256,6 +263,25 @@ export async function VersionView(props: DocumentViewServerProps) {
     },
   })
 
+  let FileComparison: React.ReactNode = null
+
+  if (collectionConfig?.upload) {
+    const fileComparison = getFileComparison({
+      modifiedOnly,
+      versionFromData: versionFrom?.version,
+      versionToData: versionTo.version,
+    })
+
+    if (fileComparison) {
+      FileComparison = (
+        <VersionFileComparison
+          comparison={fileComparison}
+          showPreview={collectionConfig.upload.displayPreview ?? true}
+        />
+      )
+    }
+  }
+
   const versionToCreatedAtFormatted = versionTo.updatedAt
     ? formatDate({
         date:
@@ -389,31 +415,33 @@ export async function VersionView(props: DocumentViewServerProps) {
       (existingOption) => existingOption.value === option.value && existingOption !== option,
     )
 
-    // Merge options with same ID to the same option
-    const labelSuffix = otherOptionsWithSameID?.length ? (
-      <span key={`${option.value}-suffix`}>
-        {' ('}
-        {otherOptionsWithSameID.map((optionWithSameID, index) => {
-          const label =
-            optionWithSameID.labelOverride ||
-            getVersionLabel({
-              currentLocale: userLocale,
-              currentlyPublishedVersion,
-              latestDraftVersion,
-              t: i18n.t,
-              version: optionWithSameID.doc,
-            }).label
-
-          return (
-            <React.Fragment key={`${optionWithSameID.value}-${index}`}>
-              {index > 0 ? ', ' : ''}
-              {label}
-            </React.Fragment>
-          )
-        })}
-        {')'}
-      </span>
-    ) : undefined
+    const alternateLabels = otherOptionsWithSameID.map(
+      (optionWithSameID) =>
+        optionWithSameID.labelOverride ||
+        getVersionLabel({
+          currentLocale: userLocale,
+          currentlyPublishedVersion,
+          latestDraftVersion,
+          t: i18n.t,
+          version: optionWithSameID.doc,
+        }).label,
+    )
+    const labelSuffix = alternateLabels.length ? ` (${alternateLabels.join(', ')})` : ''
+    const versionLabel =
+      option.labelOverride ||
+      getVersionLabel({
+        currentLocale: userLocale,
+        currentlyPublishedVersion,
+        latestDraftVersion,
+        t: i18n.t,
+        version: option.doc,
+      }).label
+    const publishedLocaleCode = Array.isArray(option.doc.publishedLocale)
+      ? option.doc.publishedLocale[0]
+      : option.doc.publishedLocale
+    const publishedLocale =
+      localization && localization.locales.find(({ code }) => code === publishedLocaleCode)
+    const localeLabel = publishedLocale ? getTranslation(publishedLocale.label, i18n) : ''
 
     versionFromComparisonOptions.push({
       label: formatPill({
@@ -421,6 +449,9 @@ export async function VersionView(props: DocumentViewServerProps) {
         labelOverride: option.labelOverride,
         labelSuffix,
       }),
+      plainTextLabel: `${versionLabel}${labelSuffix}`,
+      publishedLocaleLabel: localeLabel,
+      updatedAt: option.doc.updatedAt,
       value: option.value,
     })
   }
@@ -436,6 +467,7 @@ export async function VersionView(props: DocumentViewServerProps) {
           : undefined
       }
       canUpdate={docPermissions?.update}
+      FileComparison={FileComparison}
       modifiedOnly={modifiedOnly}
       RenderedDiff={RenderedDiff}
       selectedLocales={selectedLocales}

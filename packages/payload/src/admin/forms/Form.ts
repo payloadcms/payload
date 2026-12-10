@@ -28,6 +28,10 @@ export type FilterOptionsResult = {
 
 export type FieldState = {
   /**
+   * The tab a `tabs` field shows, as a tab name or index. Client-only.
+   */
+  activeTab?: number | string
+  /**
    * This is used to determine if the field was added by the server.
    * This ensures the field is not ignored by the client when merging form state.
    * This can happen because the current local state is treated as the source of truth.

@@ -19,10 +19,10 @@ import {
   relationASlug,
   relationBSlug,
   relationshipsMigrationSlug,
-  rowIDStorageSlug,
-  versionedRowIDStorageSlug,
   rowIDStorageGlobalSlug,
+  rowIDStorageSlug,
   versionedRowIDStorageGlobalSlug,
+  versionedRowIDStorageSlug,
 } from './shared.js'
 
 const defaultValueField: TextField = {

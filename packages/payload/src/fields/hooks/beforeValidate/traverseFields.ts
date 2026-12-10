@@ -20,6 +20,7 @@ type Args<T> = {
    */
   doc: T
   docForHooks?: T
+  draft: boolean | undefined
   fields: (Field | TabAsField)[]
   global: null | SanitizedGlobalConfig
   id?: number | string
@@ -50,6 +51,7 @@ export const traverseFields = async <T>({
   data,
   doc,
   docForHooks,
+  draft,
   fields,
   global,
   onFieldAccess,
@@ -78,6 +80,7 @@ export const traverseFields = async <T>({
         data,
         doc,
         docForHooks,
+        draft,
         field,
         fieldIndex,
         global,

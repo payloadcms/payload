@@ -379,7 +379,7 @@ export const caTranslations: DefaultTranslationsObject = {
     and: 'i',
     anotherUser: 'Altre usuari',
     anotherUserTakenOver: "Un altre usuari ha pres la edició d'aquest document.",
-    apiResponse: 'Resposta de l’API',
+    apiResponse: 'Resposta de l’API, només lectura',
     applyChanges: 'Apica els canvis',
     ascending: 'Ascendent',
     auto: 'Automàtic',
@@ -670,6 +670,7 @@ export const caTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Ubicació de la carpeta',
     goTo: 'Vés a "{{name}}"',
+    invalidParent: 'Trieu un altre document pare. Aquesta selecció crearia un cicle.',
     itemsMovedTo: "{{title}} s'ha traslladat a {{destination}}",
     itemsMovedToRoot: "{{title}} s'ha traslladat a l'arrel",
     moveTo: 'Mou a...',
@@ -729,6 +730,11 @@ export const caTranslations: DefaultTranslationsObject = {
     addFile: 'Afegir fitxer',
     addFiles: 'Afegir fitxers',
     bulkUpload: 'Carregar arxius massius',
+    bulkUploadFailed: "No s'han pogut carregar {{count}} {{label}}.",
+    bulkUploadPartiallySucceeded:
+      "S'han carregat {{count}} de {{total}} {{label}}. Corregiu la resta i torneu a desar.",
+    bulkUploadPosition: '{{current}} de {{total}}',
+    bulkUploadSucceeded: "S'han carregat {{count}} {{label}}.",
     cancelUpload: 'Cancel·la la càrrega',
     copyLinkToFile: "Copia l'enllaç al fitxer",
     copyURL: 'Copia l’URL',
@@ -736,6 +742,8 @@ export const caTranslations: DefaultTranslationsObject = {
     cropBottom: 'Tirador inferior de retall',
     cropBottomLeft: 'Tirador inferior esquerre de retall',
     cropBottomRight: 'Tirador inferior dret de retall',
+    cropLargerThanImage:
+      "L'àrea de retall és més gran que la imatge. L'àrea de retall fa {{cropWidth}} × {{cropHeight}} píxels i la imatge fa {{imageWidth}} × {{imageHeight}} píxels.",
     cropLeft: 'Tirador esquerre de retall',
     cropRight: 'Tirador dret de retall',
     cropToolDescription:
@@ -747,6 +755,7 @@ export const caTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Arrossega i deixa anar un fitxer',
     dragAndDropHere: 'o arrossega i deixa anar un fitxer aquí',
     editImage: 'Editar imatge',
+    file: 'Fitxer',
     fileName: 'Nom del fitxer',
     fileSize: 'Mida del fitxer',
     filesToUpload: 'Fitxers a carregar',
@@ -764,6 +773,7 @@ export const caTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Enganxa des del porta-retalls',
     pasteURL: "Enganxa l'URL",
     previewSizes: 'Mides de la vista prèvia',
+    processingAndSavingFile: 'Processant i desant {{filename}}…',
     renameFile: 'Canviar el nom del fitxer',
     replaceFile: 'Reemplaça fitxer',
     resumingFile: 'Reprenent {{filename}}',
@@ -774,6 +784,16 @@ export const caTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Estableix el punt focal',
     sizes: 'Mides',
     sizesFor: 'Mides per a {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Cap transformador configurat no aplica aquesta clau durant la càrrega. {{owners}} genera les variants {{mimeType}} de "{{collection}}" a petició, i el fitxer original no s\'emmagatzema.',
+    transformKeyNeedsStoredOriginal_other:
+      'Cap transformador configurat no aplica aquesta clau durant la càrrega. {{owners}} generen les variants {{mimeType}} de "{{collection}}" a petició, i el fitxer original no s\'emmagatzema.',
+    transformKeyNotAppliedAtRequest_one:
+      'Cap transformador configurat no aplica aquesta clau durant la càrrega. {{owners}} genera les variants {{mimeType}} de "{{collection}}" a petició, però no aplica aquesta clau en el moment de la petició.',
+    transformKeyNotAppliedAtRequest_other:
+      'Cap transformador configurat no aplica aquesta clau durant la càrrega. {{owners}} generen les variants {{mimeType}} de "{{collection}}" a petició, però no apliquen aquesta clau en el moment de la petició.',
+    transformKeySkippedByCompleteStage:
+      'El transformador "{{completedTransformer}}" ha retornat complete, de manera que el transformador "{{skippedTransformer}}", que aplica aquesta clau, no s\'ha executat.',
     uploadFileMismatch: 'El fitxer seleccionat no coincideix amb la càrrega interrompuda.',
     uploadingFile: 'Carregant {{filename}}',
     uploadingFileProgress: 'Carregant {{filename}}: {{percent}}%',
@@ -853,9 +873,13 @@ export const caTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Actualment publicat',
     currentlyViewing: 'Actualment veient',
     currentPublishedVersion: 'Versió publicada actual',
+    deletedText: 'Text suprimit',
     draft: 'Borrador',
     draftHasPublishedVersion: 'Esborrany (té versió publicada)',
     draftSavedSuccessfully: 'Borrador desat amb èxit.',
+    duplicateScheduledEvent:
+      'Aquest esdeveniment ja està programat per a aquesta hora. Trieu una altra hora o suprimiu l’esdeveniment existent.',
+    endDeletedText: 'Fi del text suprimit',
     lastSavedAgo: 'Desat fa {{distance}}',
     modifiedOnly: 'Només modificat',
     moreVersions: 'Més versions...',
@@ -882,6 +906,7 @@ export const caTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Revertir a publicat',
     revertUnsuccessful: "No s'ha pogut revertir. No s'ha trobat cap versió publicada anteriorment.",
     saveDraft: 'Desar borrador',
+    scheduleAs: 'Programa com a',
     scheduledSuccessfully: 'Programat amb èxit.',
     schedulePublish: 'Programar publicació',
     selectLocales: 'Selecciona els idiomes per mostrar',
@@ -903,6 +928,7 @@ export const caTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} versions trobades',
     versionID: 'ID de versió',
     versions: 'Versions',
+    versionsCount: '{{label}}, {{count}} en total',
     viewingVersion: 'Veient versió per al {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Veient versió per al {{entityLabel}} global',
     viewingVersions: 'Veient versions per al {{entityLabel}} {{documentTitle}}',

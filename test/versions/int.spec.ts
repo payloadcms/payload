@@ -21,11 +21,13 @@ import { fileURLToPath } from 'url'
 import { expect, vi } from 'vitest'
 
 import type { RESTClient } from '../__helpers/shared/RESTClient.js'
+import type { DraftHookCall } from './draftHookCalls.js'
 import type { AutosaveMultiSelectPost, DraftPost } from './payload-types.js'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
 import { cloudStorageDeletedFilenames } from './collections/DraftsWithUploadCloudStorage.js'
+import { registerValidationDraftHookCalls } from './draftHookCalls.js'
 import { cleanupDocuments, cleanupGlobal, createDraftDocument } from './helpers.js'
 import {
   autosaveCollectionSlug,
@@ -60,6 +62,19 @@ const dirname = path.dirname(filename)
 
 const formatGraphQLID = ({ payload }: { payload: Payload }, id: number | string) =>
   payload.db.defaultIDType === 'number' ? id : `"${id}"`
+
+const expectDraftHookCalls = ({
+  calls,
+  draft,
+  stages,
+}: {
+  calls: DraftHookCall[]
+  draft: boolean | undefined
+  stages: string[]
+}) => {
+  expect([...new Set(calls.map(({ stage }) => stage))].sort()).toEqual([...stages].sort())
+  expect(calls.every((call) => call.draft === draft)).toBe(true)
+}
 
 const seedGlobalSiblingLocales = async ({
   slug,
@@ -141,6 +156,190 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
   })
 
   test.describe('Collections - Local', () => {
+    test('passes the effective draft save mode to collection and nested field hooks', async ({
+      payload,
+    }) => {
+      const stages = [
+        'collection.beforeValidate',
+        'collection.beforeChange',
+        'collection.afterChange',
+        'field.beforeValidate',
+        'field.beforeChange',
+        'field.afterChange',
+      ]
+      const title = `draft hook mode ${Date.now()}`
+      const createCalls: DraftHookCall[] = []
+      const doc = await payload.create({
+        collection: draftCollectionSlug,
+        context: { draftHookCalls: createCalls },
+        data: { description: 'description', title },
+        draft: true,
+        overrideAccess: true,
+      })
+
+      try {
+        expectDraftHookCalls({ calls: createCalls, draft: true, stages })
+        // Draft creation still inserts an initial main document.
+        expect(
+          (
+            await payload.findByID({
+              id: doc.id,
+              collection: draftCollectionSlug,
+              overrideAccess: true,
+            })
+          ).id,
+        ).toBe(doc.id)
+
+        const draftCalls: DraftHookCall[] = []
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          context: { draftHookCalls: draftCalls },
+          data: { title: `${title} version` },
+          draft: true,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: draftCalls, draft: true, stages })
+        expect(
+          (
+            await payload.findByID({
+              id: doc.id,
+              collection: draftCollectionSlug,
+              overrideAccess: true,
+            })
+          ).title,
+        ).toBe(title)
+
+        const mainCalls: DraftHookCall[] = []
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          context: { draftHookCalls: mainCalls },
+          data: { _status: 'draft', title: `${title} main` },
+          draft: false,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: mainCalls, draft: false, stages })
+        expect(
+          (
+            await payload.findByID({
+              id: doc.id,
+              collection: draftCollectionSlug,
+              overrideAccess: true,
+            })
+          ).title,
+        ).toBe(`${title} main`)
+
+        const publishCalls: DraftHookCall[] = []
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          context: { draftHookCalls: publishCalls },
+          data: { _status: 'published', title: `${title} published` },
+          draft: true,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: publishCalls, draft: false, stages })
+
+        const validationCalls: DraftHookCall[] = []
+        const token = `${title} validation`
+        const unregister = registerValidationDraftHookCalls({ calls: validationCalls, token })
+        try {
+          const validation = await payload.validate({
+            id: doc.id,
+            collection: draftCollectionSlug,
+            context: { draftHookToken: token },
+            data: { title: `${title} validated` },
+            draft: true,
+            overrideAccess: true,
+          })
+          expect(validation.valid).toBe(true)
+        } finally {
+          unregister()
+        }
+        expectDraftHookCalls({
+          calls: validationCalls,
+          draft: undefined,
+          stages: stages.filter((stage) => !stage.endsWith('afterChange')),
+        })
+      } finally {
+        await payload.delete({ id: doc.id, collection: draftCollectionSlug, overrideAccess: true })
+      }
+    })
+
+    test('passes the restore destination to collection and nested field hooks', async ({
+      payload,
+    }) => {
+      const stages = [
+        'collection.beforeValidate',
+        'collection.beforeChange',
+        'collection.afterChange',
+        'field.beforeValidate',
+        'field.beforeChange',
+        'field.afterChange',
+      ]
+      const title = `restore hook mode ${Date.now()}`
+      const doc = await payload.create({
+        collection: draftCollectionSlug,
+        data: { _status: 'published', description: 'description', title },
+        overrideAccess: true,
+      })
+
+      try {
+        const { docs } = await payload.findVersions({
+          collection: draftCollectionSlug,
+          overrideAccess: true,
+          where: { parent: { equals: doc.id } },
+        })
+        const versionID = docs[0]!.id
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          data: { _status: 'published', title: `${title} current` },
+          overrideAccess: true,
+        })
+
+        const draftCalls: DraftHookCall[] = []
+        await payload.restoreVersion({
+          id: versionID,
+          collection: draftCollectionSlug,
+          context: { draftHookCalls: draftCalls },
+          draft: true,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: draftCalls, draft: true, stages })
+        expect(
+          (
+            await payload.findByID({
+              id: doc.id,
+              collection: draftCollectionSlug,
+              overrideAccess: true,
+            })
+          ).title,
+        ).toBe(`${title} current`)
+
+        const mainCalls: DraftHookCall[] = []
+        await payload.restoreVersion({
+          id: versionID,
+          collection: draftCollectionSlug,
+          context: { draftHookCalls: mainCalls },
+          draft: false,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: mainCalls, draft: false, stages })
+        expect(
+          (
+            await payload.findByID({
+              id: doc.id,
+              collection: draftCollectionSlug,
+              overrideAccess: true,
+            })
+          ).title,
+        ).toBe(title)
+      } finally {
+        await payload.delete({ id: doc.id, collection: draftCollectionSlug, overrideAccess: true })
+      }
+    })
     test('should reject invalid IDs before finding a draft collection document', async ({
       payload,
     }) => {
@@ -3879,6 +4078,122 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
   })
 
   test.describe('Globals - Local', () => {
+    test('passes the effective draft mode to global field hooks and restores', async ({
+      payload,
+    }) => {
+      const stages = [
+        'global.beforeValidate',
+        'global.beforeChange',
+        'global.afterChange',
+        'global.field.beforeValidate',
+        'global.field.beforeChange',
+        'global.field.afterChange',
+      ]
+      await cleanupGlobal({ deleteRecord: true, globalSlug: simpleDraftGlobalSlug, payload })
+
+      try {
+        await payload.updateGlobal({
+          slug: simpleDraftGlobalSlug,
+          data: { _status: 'published', title: 'historical hook value' },
+          overrideAccess: true,
+        })
+        const { docs } = await payload.findGlobalVersions({
+          slug: simpleDraftGlobalSlug,
+          limit: 1,
+          overrideAccess: true,
+          sort: '-updatedAt',
+        })
+        const versionID = docs[0]!.id
+
+        const draftCalls: DraftHookCall[] = []
+        await payload.updateGlobal({
+          slug: simpleDraftGlobalSlug,
+          context: { draftHookCalls: draftCalls },
+          data: { title: 'draft hook value' },
+          draft: true,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: draftCalls, draft: true, stages })
+        expect(
+          (await payload.findGlobal({ slug: simpleDraftGlobalSlug, overrideAccess: true })).title,
+        ).toBe('historical hook value')
+
+        const mainCalls: DraftHookCall[] = []
+        await payload.updateGlobal({
+          slug: simpleDraftGlobalSlug,
+          context: { draftHookCalls: mainCalls },
+          data: { _status: 'draft', title: 'main hook value' },
+          draft: false,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: mainCalls, draft: false, stages })
+        expect(
+          (await payload.findGlobal({ slug: simpleDraftGlobalSlug, overrideAccess: true })).title,
+        ).toBe('main hook value')
+
+        const draftRestoreCalls: DraftHookCall[] = []
+        await restoreVersionOperationGlobal({
+          id: versionID,
+          draft: true,
+          globalConfig: payload.globals.config.find(({ slug }) => slug === simpleDraftGlobalSlug)!,
+          overrideAccess: true,
+          req: await createPayloadRequest({
+            context: { draftHookCalls: draftRestoreCalls },
+            payload,
+          }),
+        })
+        expectDraftHookCalls({
+          calls: draftRestoreCalls,
+          draft: true,
+          stages: ['global.afterChange', 'global.field.afterChange'],
+        })
+        expect(
+          (await payload.findGlobal({ slug: simpleDraftGlobalSlug, overrideAccess: true })).title,
+        ).toBe('main hook value')
+
+        const mainRestoreCalls: DraftHookCall[] = []
+        await payload.restoreGlobalVersion({
+          id: versionID,
+          slug: simpleDraftGlobalSlug,
+          context: { draftHookCalls: mainRestoreCalls },
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({
+          calls: mainRestoreCalls,
+          draft: false,
+          stages: ['global.afterChange', 'global.field.afterChange'],
+        })
+        expect(
+          (await payload.findGlobal({ slug: simpleDraftGlobalSlug, overrideAccess: true })).title,
+        ).toBe('historical hook value')
+
+        const validationCalls: DraftHookCall[] = []
+        const token = `global draft hook validation ${Date.now()}`
+        const unregister = registerValidationDraftHookCalls({ calls: validationCalls, token })
+        try {
+          const validation = await payload.validateGlobal({
+            slug: simpleDraftGlobalSlug,
+            context: { draftHookToken: token },
+            data: { title: 'validated hook value' },
+            draft: true,
+            overrideAccess: true,
+          })
+          expect(validation.valid).toBe(true)
+        } finally {
+          unregister()
+        }
+        expectDraftHookCalls({
+          calls: validationCalls,
+          draft: undefined,
+          stages: stages.filter((stage) => !stage.endsWith('afterChange')),
+        })
+      } finally {
+        await cleanupGlobal({ deleteRecord: true, globalSlug: simpleDraftGlobalSlug, payload })
+      }
+      const liveGlobalAfterCleanup = await payload.db.findGlobal({ slug: simpleDraftGlobalSlug })
+      expect(Object.keys(liveGlobalAfterCleanup ?? {})).toHaveLength(0)
+    })
+
     let globalVersionID: number | string
     test.beforeEach(async ({ payload }) => {
       const title2 = 'Here is an updated global title in EN'
@@ -6114,6 +6429,236 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
           collectionSlugs: ['payload-jobs', draftCollectionSlug],
           payload,
         })
+      })
+
+      test.for(['collection', 'global'] as const)(
+        'should only load pending scheduled events for the requested %s',
+        async (target, { payload }) => {
+          const req = await createPayloadRequest({ payload, user })
+          const date = new Date(Date.now() + 60_000)
+          const args = {
+            type: 'publish' as const,
+            date,
+            ...(target === 'collection'
+              ? { doc: { relationTo: draftCollectionSlug, value: draftDoc.id } }
+              : { global: draftGlobalSlug }),
+            req,
+          }
+
+          await schedulePublishHandler(args)
+          await payload.jobs.queue({
+            overrideAccess: true,
+            task: 'schedulePublish',
+            waitUntil: date,
+            input: {
+              type: 'publish',
+              doc: { relationTo: draftCollectionSlug, value: 'unrelated' },
+            },
+          })
+          await payload.jobs.queue({
+            overrideAccess: true,
+            task: 'schedulePublish',
+            waitUntil: date,
+            input:
+              target === 'collection'
+                ? { type: 'publish', global: draftGlobalSlug }
+                : {
+                    type: 'publish',
+                    doc: { relationTo: draftCollectionSlug, value: String(draftDoc.id) },
+                  },
+          })
+          const find = vi.spyOn(payload.db, 'find')
+
+          try {
+            await expect(schedulePublishHandler(args)).resolves.toHaveProperty(
+              'error',
+              req.i18n.t('version:duplicateScheduledEvent'),
+            )
+            const index = find.mock.calls.findIndex(([args]) => args.collection === 'payload-jobs')
+            const result = await find.mock.results[index].value
+
+            expect(result.docs).toHaveLength(1)
+            expect(result.docs[0]).not.toHaveProperty('waitUntil', date.toISOString())
+          } finally {
+            find.mockRestore()
+          }
+        },
+      )
+
+      test('should return a translated error when scheduling fails', async ({ payload }) => {
+        const req = await createPayloadRequest({ payload, user })
+        const queue = vi
+          .spyOn(payload.jobs, 'queue')
+          .mockRejectedValueOnce(new Error('queue unavailable'))
+
+        try {
+          await expect(
+            schedulePublishHandler({
+              type: 'publish',
+              date: new Date(Date.now() + 60_000),
+              doc: { relationTo: draftCollectionSlug, value: draftDoc.id },
+              req,
+            }),
+          ).resolves.toHaveProperty('error', req.i18n.t('error:unspecific'))
+        } finally {
+          queue.mockRestore()
+        }
+      })
+
+      test.for(['collection', 'global'] as const)(
+        'should reject duplicate scheduled events for a %s',
+        async (target, { payload }) => {
+          const req = await createPayloadRequest({ payload, user })
+          const date = new Date(Date.now() + 60_000)
+          const args = {
+            type: 'publish' as const,
+            date,
+            ...(target === 'collection'
+              ? { doc: { relationTo: draftCollectionSlug, value: draftDoc.id } }
+              : { global: draftGlobalSlug }),
+            req,
+          }
+
+          await expect(schedulePublishHandler(args)).resolves.not.toHaveProperty('error')
+          const result = await schedulePublishHandler({
+            ...args,
+            ...(target === 'collection'
+              ? { doc: { relationTo: draftCollectionSlug, value: String(draftDoc.id) } }
+              : {}),
+            timezone: 'Europe/London',
+          })
+
+          expect(result).toHaveProperty('error', req.i18n.t('version:duplicateScheduledEvent'))
+          const jobs = await payload.find({
+            collection: 'payload-jobs',
+            overrideAccess: true,
+            where: { taskSlug: { equals: 'schedulePublish' } },
+          })
+
+          expect(jobs.totalDocs).toBe(1)
+        },
+      )
+
+      test.for(['time', 'action', 'locale', 'document', 'global'] as const)(
+        'should allow scheduled events with a different %s',
+        async (difference, { payload }) => {
+          const req = await createPayloadRequest({ payload, user })
+          const date = new Date(Date.now() + 60_000)
+          const args = {
+            type: 'publish' as const,
+            date,
+            doc: { relationTo: draftCollectionSlug, value: draftDoc.id },
+            req,
+          }
+          const otherDoc =
+            difference === 'document'
+              ? await payload.create({
+                  collection: draftCollectionSlug,
+                  data: { title: 'another scheduled document', description: 'another document' },
+                  overrideAccess: true,
+                })
+              : undefined
+
+          await expect(schedulePublishHandler(args)).resolves.not.toHaveProperty('error')
+          await expect(
+            schedulePublishHandler({
+              ...args,
+              ...(difference === 'time' ? { date: new Date(date.getTime() + 60_000) } : {}),
+              ...(difference === 'action' ? { type: 'unpublish' as const } : {}),
+              ...(difference === 'locale' ? { localeToPublish: 'en' } : {}),
+              ...(difference === 'document'
+                ? { doc: { relationTo: draftCollectionSlug, value: otherDoc!.id } }
+                : {}),
+              ...(difference === 'global' ? { doc: undefined, global: draftGlobalSlug } : {}),
+            }),
+          ).resolves.not.toHaveProperty('error')
+          const jobs = await payload.find({
+            collection: 'payload-jobs',
+            overrideAccess: true,
+            where: { taskSlug: { equals: 'schedulePublish' } },
+          })
+
+          expect(jobs.totalDocs).toBe(2)
+        },
+      )
+
+      test.for(['completed', 'failed'] as const)(
+        'should allow rescheduling after a previous event has %s',
+        async (state, { payload }) => {
+          const req = await createPayloadRequest({ payload, user })
+          const date = new Date(Date.now() + 60_000)
+          const args = {
+            type: 'publish' as const,
+            date,
+            doc: { relationTo: draftCollectionSlug, value: draftDoc.id },
+            req,
+          }
+
+          await schedulePublishHandler(args)
+          await payload.update({
+            collection: 'payload-jobs',
+            overrideAccess: true,
+            data:
+              state === 'completed'
+                ? { completedAt: new Date().toISOString() }
+                : { hasError: true },
+            where: { taskSlug: { equals: 'schedulePublish' } },
+          })
+          await expect(schedulePublishHandler(args)).resolves.not.toHaveProperty('error')
+          const jobs = await payload.find({
+            collection: 'payload-jobs',
+            overrideAccess: true,
+            where: { taskSlug: { equals: 'schedulePublish' } },
+          })
+
+          expect(jobs.totalDocs).toBe(2)
+        },
+      )
+
+      test('should recognize default publish and all-locales events as duplicates', async ({
+        payload,
+      }) => {
+        const req = await createPayloadRequest({ payload, user })
+        const date = new Date(Date.now() + 60_000)
+
+        await payload.db.create({
+          collection: 'payload-jobs',
+          data: {
+            taskSlug: 'schedulePublish',
+            waitUntil: date.toISOString(),
+            input: {
+              doc: { relationTo: draftCollectionSlug, value: String(draftDoc.id) },
+              locale: 'all',
+            },
+          },
+        })
+        const result = await schedulePublishHandler({
+          type: 'publish',
+          date,
+          doc: { relationTo: draftCollectionSlug, value: draftDoc.id },
+          req,
+        })
+
+        expect(result).toHaveProperty('error', req.i18n.t('version:duplicateScheduledEvent'))
+      })
+
+      test('should compare scheduled input values without SQL JSON query restrictions', async ({
+        payload,
+      }) => {
+        const req = await createPayloadRequest({ payload, user })
+        const args = {
+          type: 'publish' as const,
+          date: new Date(Date.now() + 60_000),
+          doc: { relationTo: draftCollectionSlug, value: draftDoc.id },
+          localeToPublish: 'café',
+          req,
+        }
+
+        await expect(schedulePublishHandler(args)).resolves.not.toHaveProperty('error')
+        await expect(schedulePublishHandler(args)).resolves.toHaveProperty(
+          'error',
+          req.i18n.t('version:duplicateScheduledEvent'),
+        )
       })
 
       test('should create using schedule-publish', async ({ payload }) => {

@@ -1,4 +1,4 @@
-import type { SQL, Table } from 'drizzle-orm'
+import type { SQL, SQLWrapper, Table } from 'drizzle-orm'
 import type {
   Collection,
   FlattenedField,
@@ -15,6 +15,7 @@ import {
   eq,
   exists,
   getTableName,
+  inArray,
   isNotNull,
   isNull,
   like,
@@ -23,7 +24,13 @@ import {
   sql,
 } from 'drizzle-orm'
 import { PgUUID } from 'drizzle-orm/pg-core'
-import { APIError, getFieldByPath, QueryError } from 'payload'
+import {
+  APIError,
+  createArrayFromCommaDelineated,
+  getFieldByPath,
+  getLocalizedPaths,
+  QueryError,
+} from 'payload'
 import { getNestedRelationshipReadConstraint } from 'payload/internal'
 import {
   hasManyRelationshipOperatorSet,
@@ -31,6 +38,7 @@ import {
   validOperatorSet,
 } from 'payload/shared'
 import toSnakeCase from 'to-snake-case'
+import { validate as uuidValidate } from 'uuid'
 
 import type { DrizzleAdapter, GenericColumn } from '../types.js'
 import type { BuildQueryJoinAliases } from './buildQuery.js'
@@ -62,6 +70,16 @@ type Args = {
   selectLocale?: boolean
   tableName: string
   where: Where
+}
+
+/**
+ * Negated operators that match a document when none of its rows, such as array rows or hasMany
+ * values, matches the positive operator.
+ */
+const positiveOperatorByNegated: Partial<Record<Operator, Operator>> = {
+  not_equals: 'equals',
+  not_in: 'in',
+  not_like: 'like',
 }
 
 export function parseParams({
@@ -186,6 +204,55 @@ export function parseParams({
                       continue
                     }
                   }
+                }
+
+                if (
+                  positiveOperatorByNegated[operator as Operator] &&
+                  comparesDocumentRows({
+                    adapter,
+                    aliasTable,
+                    fields,
+                    locale,
+                    operator,
+                    parentIsLocalized,
+                    relationOrPath,
+                    tableName,
+                    val,
+                  })
+                ) {
+                  constraints.push(
+                    buildNoRowMatchesCondition({
+                      adapter,
+                      aliasTable,
+                      context,
+                      fields,
+                      locale,
+                      operator,
+                      parentIsLocalized,
+                      relationOrPath,
+                      tableName,
+                      val,
+                    }),
+                  )
+                  continue
+                }
+
+                if (operator === 'all' && !isRawConstraint(val)) {
+                  constraints.push(
+                    buildAllCondition({
+                      adapter,
+                      aliasTable,
+                      context,
+                      fields,
+                      joins,
+                      locale,
+                      parentIsLocalized,
+                      relationOrPath,
+                      tableName,
+                      value: val,
+                    }),
+                  )
+                  continue
                 }
 
                 const {
@@ -641,6 +708,235 @@ export function parseParams({
   return result
 }
 
+type NegatedComparisonArgs = {
+  adapter: DrizzleAdapter
+  aliasTable?: Table
+  fields: FlattenedField[]
+  locale?: string
+  operator: string
+  parentIsLocalized: boolean
+  relationOrPath: string
+  tableName: string
+  val: unknown
+}
+
+/**
+ * Whether a negated operator compares rows stored on the document itself, such as array rows or
+ * hasMany values. Then the document matches when no row matches, like MongoDB arrays.
+ *
+ * A path into another collection, such as `categories.title` on a hasMany relationship, still
+ * matches when any one related document matches, also like MongoDB. The path is resolved against
+ * throwaway joins, so the outer query is left untouched.
+ */
+function comparesDocumentRows({
+  adapter,
+  aliasTable,
+  fields,
+  locale,
+  operator,
+  parentIsLocalized,
+  relationOrPath,
+  tableName,
+  val,
+}: NegatedComparisonArgs): boolean {
+  const path = relationOrPath.replace(/__/g, '.')
+
+  const pathsByCollection = getLocalizedPaths({
+    fields,
+    incomingPath: path,
+    locale,
+    overrideAccess: true,
+    parentIsLocalized,
+    payload: adapter.payload,
+  })
+
+  if (pathsByCollection.length > 1) {
+    return false
+  }
+
+  const pathJoins: BuildQueryJoinAliases = []
+
+  const { columnName, columns, field, getNotNullColumnByValue, table } = getTableColumnFromPath({
+    adapter,
+    aliasTable,
+    collectionPath: relationOrPath,
+    fields,
+    joins: pathJoins,
+    locale,
+    parentIsLocalized,
+    pathSegments: path.split('.'),
+    selectFields: {},
+    tableName,
+    value: val,
+  })
+
+  // `relationTo` and `blockType` paths check that a row exists, whatever the operator.
+  if (getNotNullColumnByValue || !pathJoins.some(({ fansOut }) => fansOut)) {
+    return false
+  }
+
+  const sanitizedQueryValue = sanitizeQueryValue({
+    adapter,
+    columns,
+    field,
+    isUUID: table?.[columnName] instanceof PgUUID,
+    operator,
+    relationOrPath,
+    val,
+  })
+
+  // A null `not_equals` checks that some row has a value, so it keeps comparing each row.
+  return sanitizedQueryValue !== null && sanitizedQueryValue.value !== null
+}
+
+/**
+ * Builds a negated operator on rows stored on the document as "no row matches", the way MongoDB
+ * matches arrays.
+ *
+ * Applying the operator to each joined row would match a document when any one of its rows does
+ * not match, which is almost every document with two or more rows, and would drop documents
+ * with no rows at all. Instead, the positive operator, such as `equals` for `not_equals`, is built
+ * against each row inside a correlated subquery, and the document matches when no row matches it.
+ * So `not_like` checks each word like `like` does, and `not_in` treats `null` like `in` does.
+ *
+ * @example
+ * ```ts
+ * // Find posts without the tag "x"
+ * const where = { 'tags.tag': { not_equals: 'x' } }
+ * // NOT EXISTS (SELECT 1 FROM posts_tags WHERE posts_tags._parent_id = posts.id
+ * //   AND posts_tags.tag = 'x')
+ * ```
+ */
+function buildNoRowMatchesCondition({
+  adapter,
+  aliasTable,
+  context,
+  fields,
+  locale,
+  operator,
+  parentIsLocalized,
+  relationOrPath,
+  tableName,
+  val,
+}: { context: QueryContext } & NegatedComparisonArgs): SQL {
+  const { rows } = buildMatchingRows({
+    adapter,
+    aliasTable,
+    context,
+    fields,
+    locale,
+    parentIsLocalized,
+    tableName,
+    where: { [relationOrPath]: { [positiveOperatorByNegated[operator as Operator]!]: val } },
+  })
+
+  // `comparesDocumentRows` only lets through paths that reach rows, so there is always a subquery.
+  return notExists(rows!)
+}
+
+/**
+ * Resolves `where` against the rows its path reaches from the document the outer query is
+ * considering, such as array rows or hasMany values.
+ *
+ * Returns the condition and, when the path reaches rows, a correlated subquery that selects the
+ * matching rows. A path stored on the document itself reaches no rows, so only the condition is
+ * returned.
+ */
+function buildMatchingRows({
+  adapter,
+  aliasTable,
+  context,
+  fields,
+  locale,
+  parentIsLocalized,
+  tableName,
+  where,
+}: {
+  adapter: DrizzleAdapter
+  aliasTable?: Table
+  context: QueryContext
+  fields: FlattenedField[]
+  locale?: string
+  parentIsLocalized: boolean
+  tableName: string
+  where: Where
+}): { condition: SQL | undefined; rows?: SQLWrapper } {
+  const rowJoins: BuildQueryJoinAliases = []
+
+  const condition = parseParams({
+    adapter,
+    aliasTable: getCorrelatedTable({ adapter, aliasTable, tableName }),
+    context,
+    fields,
+    joins: rowJoins,
+    locale,
+    parentIsLocalized,
+    selectFields: {},
+    tableName,
+    where,
+  })
+
+  if (rowJoins.length === 0) {
+    return { condition }
+  }
+
+  return {
+    condition,
+    rows: buildRowsSubquery({ adapter, joins: rowJoins, where: condition }),
+  }
+}
+
+/**
+ * Returns the outer table for a correlated subquery to refer to. Relational queries alias the
+ * outer table with its name, so a schema-qualified reference would not resolve inside the
+ * subquery. Referring to it by its name works in both relational and plain queries.
+ */
+function getCorrelatedTable({
+  adapter,
+  aliasTable,
+  tableName,
+}: {
+  adapter: DrizzleAdapter
+  aliasTable?: Table
+  tableName: string
+}): Table {
+  return aliasTable ?? aliasedTable(adapter.tables[tableName], tableName)
+}
+
+/**
+ * Builds a subquery that selects the rows reached through `joins`, such as array rows or hasMany
+ * values, that match `where`. The first join reaches the rows from the outer query, so its
+ * condition correlates the subquery.
+ */
+function buildRowsSubquery({
+  adapter,
+  joins,
+  where,
+}: {
+  adapter: DrizzleAdapter
+  joins: BuildQueryJoinAliases
+  where: SQL | undefined
+}): SQLWrapper {
+  const [rowsJoin, ...nestedJoins] = joins
+
+  // `adapter.drizzle` is a union of the Postgres and SQLite clients, whose `select` signatures
+  // are not compatible with each other.
+  let rowsSubquery = (adapter.drizzle as any)
+    .select({ value: sql`1` })
+    .from(rowsJoin.table)
+    .$dynamic()
+
+  for (const join of nestedJoins) {
+    // A left join would give an outer row without nested rows, such as an empty nested array, a
+    // row of nulls, which `in: [null]` would match.
+    const type = join.type ?? (join.fansOut ? 'innerJoin' : 'leftJoin')
+
+    rowsSubquery = rowsSubquery[type](join.table, join.condition)
+  }
+
+  return rowsSubquery.where(and(rowsJoin.condition, where))
+}
+
 /**
  * Prefixes every field path in a join's nested `contains` query with the join field's path, so the
  * query can be resolved through the join's shared table alias.
@@ -905,4 +1201,535 @@ function buildReadableRelatedDocumentSubquery({
       ...(readableWhere ? [readableWhere] : []),
     ),
   )
+}
+
+/**
+ * Builds the `all` operator: the document must hold every value given.
+ *
+ * A path stored as rows, such as a hasMany field or an array, gets a correlated `EXISTS` for each
+ * value, since one row can only ever equal one of the values. A path stored once on the document
+ * comes down to an `AND` of `equals`, which only matches when one distinct value is given, like
+ * MongoDB's `$all` on a non-array field.
+ *
+ * A path into related or joined documents, such as `categories.tags`, is resolved inside that
+ * collection, so one related document must hold every value, like MongoDB.
+ *
+ * @example
+ * ```ts
+ * // Find posts tagged both "news" and "sports"
+ * const where = { tags: { all: ['news', 'sports'] } }
+ * // EXISTS (SELECT 1 FROM posts_texts WHERE posts_texts.parent_id = posts.id
+ * //   AND posts_texts.path LIKE 'tags' AND posts_texts.text = 'news')
+ * // AND EXISTS (... AND posts_texts.text = 'sports')
+ * ```
+ */
+function buildAllCondition({
+  adapter,
+  aliasTable,
+  context,
+  fields,
+  joins,
+  locale,
+  parentIsLocalized,
+  relationOrPath,
+  tableName,
+  value,
+}: {
+  adapter: DrizzleAdapter
+  aliasTable?: Table
+  context: QueryContext
+  fields: FlattenedField[]
+  joins: BuildQueryJoinAliases
+  locale?: string
+  parentIsLocalized: boolean
+  relationOrPath: string
+  tableName: string
+  value: unknown
+}): SQL {
+  const path = relationOrPath.replace(/__/g, '.')
+
+  const values =
+    typeof value === 'string'
+      ? createArrayFromCommaDelineated(value)
+      : typeof value === 'number'
+        ? [value]
+        : value
+
+  if (!Array.isArray(values)) {
+    throw new QueryError([{ path: `${path}.all` }])
+  }
+
+  // MongoDB's `$all` matches no documents when given an empty list.
+  if (values.length === 0) {
+    return sql`false`
+  }
+
+  // `null` is not a value a document can hold. A path without a value is queried with
+  // `equals: null` or `exists: false` instead.
+  if (values.some((item) => item === null)) {
+    throw new QueryError([{ path: `${path}.all` }])
+  }
+
+  const relatedDocumentsPath = splitPathAtRelationship({
+    adapter,
+    fields,
+    locale,
+    parentIsLocalized,
+    path,
+  })
+
+  if (relatedDocumentsPath?.isJoin) {
+    return buildJoinedDocumentsAllCondition({
+      ...relatedDocumentsPath,
+      adapter,
+      aliasTable,
+      context,
+      fields,
+      joins,
+      locale,
+      parentIsLocalized,
+      tableName,
+      values,
+    })
+  }
+
+  if (relatedDocumentsPath) {
+    return buildRelatedDocumentsAllCondition({
+      ...relatedDocumentsPath,
+      adapter,
+      aliasTable,
+      context,
+      fields,
+      locale,
+      parentIsLocalized,
+      tableName,
+      values,
+    })
+  }
+
+  const valueConditions = values.map((item) => {
+    // A value the path cannot hold, such as an invalid number or ID, is held by no document.
+    // Otherwise it would be compared as `NULL`, or rejected by Postgres for a UUID column.
+    if (
+      !canHoldValue({
+        adapter,
+        aliasTable,
+        fields,
+        locale,
+        parentIsLocalized,
+        relationOrPath,
+        tableName,
+        value: item,
+      })
+    ) {
+      return sql`false`
+    }
+
+    const { condition, rows } = buildMatchingRows({
+      adapter,
+      aliasTable,
+      context,
+      fields,
+      locale,
+      parentIsLocalized,
+      tableName,
+      where: { [relationOrPath]: { equals: item } },
+    })
+
+    // A value that cannot be queried, such as an invalid ID, is held by no document.
+    if (!condition) {
+      return sql`false`
+    }
+
+    return rows ? exists(rows) : condition
+  })
+
+  return and(...valueConditions)
+}
+
+/**
+ * Returns whether the path can hold `value`. `equals` turns a value its column cannot hold, such as
+ * `'abc'` for a number, into `NULL`, and Postgres rejects a string that is not a UUID for a UUID
+ * column.
+ */
+function canHoldValue({
+  adapter,
+  aliasTable,
+  fields,
+  locale,
+  parentIsLocalized,
+  relationOrPath,
+  tableName,
+  value,
+}: {
+  adapter: DrizzleAdapter
+  aliasTable?: Table
+  fields: FlattenedField[]
+  locale?: string
+  parentIsLocalized: boolean
+  relationOrPath: string
+  tableName: string
+  value: unknown
+}): boolean {
+  const { columnName, columns, field, getNotNullColumnByValue, table } = getTableColumnFromPath({
+    adapter,
+    aliasTable: getCorrelatedTable({ adapter, aliasTable, tableName }),
+    collectionPath: relationOrPath,
+    fields,
+    // Throwaway joins: this only reads how the path's column compares the value.
+    joins: [],
+    locale,
+    parentIsLocalized,
+    pathSegments: relationOrPath.replace(/__/g, '.').split('.'),
+    selectFields: {},
+    tableName,
+    value,
+  })
+
+  // `relationTo` and `blockType` paths check that a row exists rather than compare a value.
+  if (getNotNullColumnByValue) {
+    return true
+  }
+
+  // A polymorphic relationship stores each related collection's IDs in its own column, with its
+  // own ID type.
+  if (columns) {
+    return columns.some(({ idType }) => {
+      if (idType === 'number') {
+        return !Number.isNaN(Number(value))
+      }
+
+      if (idType === 'uuid') {
+        return typeof value === 'string' && uuidValidate(value)
+      }
+
+      return true
+    })
+  }
+
+  const isUUID = table?.[columnName] instanceof PgUUID
+
+  const sanitizedQueryValue = sanitizeQueryValue({
+    adapter,
+    columns,
+    field,
+    isUUID,
+    operator: 'equals',
+    relationOrPath,
+    val: value,
+  })
+
+  return !(
+    sanitizedQueryValue === null ||
+    sanitizedQueryValue.value === null ||
+    sanitizedQueryValue.value === undefined ||
+    Number.isNaN(sanitizedQueryValue.value) ||
+    // The sanitizer only checks strings, so a number would still reach a UUID column.
+    (isUUID &&
+      !(typeof sanitizedQueryValue.value === 'string' && uuidValidate(sanitizedQueryValue.value)))
+  )
+}
+
+/**
+ * Splits a path that continues past a relationship or join field, such as `categories.title`,
+ * into that field's path and the path inside the related collection. Polymorphic relationships
+ * and joins can only be queried by their own `value` and `relationTo`, so their paths are not
+ * split.
+ *
+ * @example `categories.title` becomes `{ relationshipPath: 'categories', relatedPath: 'title' }`.
+ */
+function splitPathAtRelationship({
+  adapter,
+  fields,
+  locale,
+  parentIsLocalized,
+  path,
+}: {
+  adapter: DrizzleAdapter
+  fields: FlattenedField[]
+  locale?: string
+  parentIsLocalized: boolean
+  path: string
+}):
+  | {
+      isJoin: boolean
+      joinLocale?: string
+      relatedLocale?: string
+      relatedPath: string
+      relationshipPath: string
+      relationTo: string
+    }
+  | undefined {
+  const localeCodes = adapter.payload.config.localization
+    ? adapter.payload.config.localization.localeCodes
+    : []
+  const segments = path.split('.')
+
+  for (let i = 1; i < segments.length; i++) {
+    const joinField = getFieldByPath({ fields, path: segments.slice(0, i).join('.') })?.field
+
+    if (joinField?.type === 'join') {
+      if (Array.isArray(joinField.collection)) {
+        return undefined
+      }
+
+      // An explicit locale segment, such as `posts.es.title` through a localized `on` field,
+      // belongs to the join, and the joined documents are read in that locale.
+      const hasExplicitLocale =
+        localeCodes.includes(segments[i]) &&
+        !getFieldByPath({
+          fields: adapter.payload.collections[joinField.collection].config.flattenedFields,
+          path: segments[i],
+        })
+      const relatedPathStart = hasExplicitLocale ? i + 1 : i
+
+      if (relatedPathStart >= segments.length) {
+        return undefined
+      }
+
+      return {
+        isJoin: true,
+        joinLocale: hasExplicitLocale ? segments[i] : undefined,
+        relatedPath: segments.slice(relatedPathStart).join('.'),
+        relationshipPath: segments.slice(0, i).join('.'),
+        relationTo: joinField.collection,
+      }
+    }
+
+    const relationship = resolveRelationshipPath({
+      adapter,
+      fields,
+      locale,
+      parentIsLocalized,
+      path: segments.slice(0, i).join('.'),
+    })
+
+    if (!relationship) {
+      continue
+    }
+
+    if (typeof relationship.field.relationTo !== 'string') {
+      return undefined
+    }
+
+    // An explicit locale segment, such as `categories.es.title`, belongs to the relationship. The
+    // related document is read in that locale, or in one chosen earlier in the path, such as in
+    // `items.es.category.title`, as any other path through it is.
+    const hasExplicitLocale = relationship.isLocalized && localeCodes.includes(segments[i])
+    const relatedPathStart = hasExplicitLocale ? i + 1 : i
+
+    if (relatedPathStart >= segments.length) {
+      return undefined
+    }
+
+    return {
+      isJoin: false,
+      relatedLocale: hasExplicitLocale ? segments[i] : relationship.locale,
+      relatedPath: segments.slice(relatedPathStart).join('.'),
+      relationshipPath: segments.slice(0, relatedPathStart).join('.'),
+      relationTo: relationship.field.relationTo,
+    }
+  }
+
+  return undefined
+}
+
+/**
+ * Builds the `all` operator on a path into related documents, such as `categories.title`, the
+ * way MongoDB resolves it: first find the related documents that hold every value, then match
+ * documents whose relationship points to one of them.
+ *
+ * @example
+ * ```ts
+ * // Find posts with a category tagged both "news" and "sports"
+ * const where = { 'categories.tags': { all: ['news', 'sports'] } }
+ * // EXISTS (SELECT 1 FROM posts_rels WHERE posts_rels.parent_id = posts.id
+ * //   AND posts_rels.categories_id IN (SELECT id FROM categories WHERE <tags all values>))
+ * ```
+ */
+function buildRelatedDocumentsAllCondition({
+  adapter,
+  aliasTable,
+  context,
+  fields,
+  locale,
+  parentIsLocalized,
+  relatedLocale,
+  relatedPath,
+  relationshipPath,
+  relationTo,
+  tableName,
+  values,
+}: {
+  adapter: DrizzleAdapter
+  aliasTable?: Table
+  context: QueryContext
+  fields: FlattenedField[]
+  locale?: string
+  parentIsLocalized: boolean
+  relatedLocale?: string
+  relatedPath: string
+  relationshipPath: string
+  relationTo: string
+  tableName: string
+  values: unknown[]
+}): SQL {
+  const outerTable = getCorrelatedTable({ adapter, aliasTable, tableName })
+  const relationshipJoins: BuildQueryJoinAliases = []
+
+  const { columnName, table } = getTableColumnFromPath({
+    adapter,
+    aliasTable: outerTable,
+    collectionPath: relationshipPath,
+    fields,
+    joins: relationshipJoins,
+    locale,
+    parentIsLocalized,
+    pathSegments: relationshipPath.split('.'),
+    selectFields: {},
+    tableName,
+    value: undefined,
+  })
+
+  const relationshipColumn =
+    tableName === getNameFromDrizzleTable(table) ? outerTable[columnName] : table[columnName]
+
+  const relatedCollection = adapter.payload.collections[relationTo]
+  const relatedTableName = adapter.tableNameMap.get(toSnakeCase(relatedCollection.config.slug))
+  const { newAliasTable: relatedTable } = getTableAlias({
+    adapter,
+    tableName: relatedTableName,
+  })
+
+  // Joins the related collection needs, such as through one of its own join fields, belong to
+  // this subquery.
+  const relatedJoins: BuildQueryJoinAliases = []
+  const relatedCondition = buildAllCondition({
+    adapter,
+    aliasTable: relatedTable,
+    context,
+    fields: relatedCollection.config.flattenedFields,
+    joins: relatedJoins,
+    locale: relatedLocale ?? locale,
+    // A relationship jumps to a different collection, so localization does not carry over
+    parentIsLocalized: false,
+    relationOrPath: relatedPath,
+    tableName: relatedTableName,
+    value: values,
+  })
+
+  // `adapter.drizzle` is a union of the Postgres and SQLite clients, whose `select` signatures
+  // are not compatible with each other.
+  let relatedDocuments = (adapter.drizzle as any)
+    .select({ id: relatedTable.id })
+    .from(relatedTable)
+    .$dynamic()
+
+  for (const join of relatedJoins) {
+    relatedDocuments = relatedDocuments[join.type ?? 'leftJoin'](join.table, join.condition)
+  }
+
+  const condition = inArray(relationshipColumn, relatedDocuments.where(relatedCondition))
+
+  if (relationshipJoins.length === 0) {
+    return condition
+  }
+
+  return exists(buildRowsSubquery({ adapter, joins: relationshipJoins, where: condition }))
+}
+
+/**
+ * Builds the `all` operator on a path into joined documents, such as `comments.tags`, so that one
+ * joined document must hold every value, like MongoDB.
+ *
+ * The joined documents are reached through the outer query's joins, the same way any other
+ * condition on the join is, so a nested `all` in a join's `contains` query tests the same joined
+ * document as the conditions beside it.
+ *
+ * @example
+ * ```ts
+ * // Find posts with a comment tagged both "news" and "sports"
+ * const where = { 'comments.tags': { all: ['news', 'sports'] } }
+ * // ... LEFT JOIN comments ON comments.post_id = posts.id
+ * // WHERE <tags all values on that comment>
+ * ```
+ */
+function buildJoinedDocumentsAllCondition({
+  adapter,
+  aliasTable,
+  context,
+  fields,
+  joinLocale,
+  joins,
+  locale,
+  parentIsLocalized,
+  relatedPath,
+  relationshipPath,
+  relationTo,
+  tableName,
+  values,
+}: {
+  adapter: DrizzleAdapter
+  aliasTable?: Table
+  context: QueryContext
+  fields: FlattenedField[]
+  joinLocale?: string
+  joins: BuildQueryJoinAliases
+  locale?: string
+  parentIsLocalized: boolean
+  relatedPath: string
+  relationshipPath: string
+  relationTo: string
+  tableName: string
+  values: unknown[]
+}): SQL {
+  const joinPath = joinLocale ? `${relationshipPath}.${joinLocale}` : relationshipPath
+
+  // Resolve the whole path against a copy of the outer joins, which reuses a join that a sibling
+  // condition already added, then keep only the joins that reach the joined documents.
+  const pathJoins = [...joins]
+
+  getTableColumnFromPath({
+    adapter,
+    aliasTable,
+    collectionPath: `${joinPath}.${relatedPath}`,
+    fields,
+    joins: pathJoins,
+    locale,
+    parentIsLocalized,
+    pathSegments: `${joinPath}.${relatedPath}`.split('.'),
+    selectFields: {},
+    tableName,
+    value: undefined,
+  })
+
+  const joinedDocumentsIndex = pathJoins.findIndex(
+    ({ queryPath }) => queryPath === relationshipPath,
+  )
+
+  // The `id` of a join through a hasMany `on` field is read off the relationship rows, without
+  // reaching the joined documents. `equals` or `in` query it instead.
+  if (joinedDocumentsIndex === -1) {
+    throw new QueryError([{ path: `${relationshipPath}.${relatedPath}.all` }])
+  }
+
+  for (const join of pathJoins.slice(joins.length, joinedDocumentsIndex + 1)) {
+    joins.push(join)
+  }
+
+  const joinedCollection = adapter.payload.collections[relationTo]
+
+  return buildAllCondition({
+    adapter,
+    aliasTable: pathJoins[joinedDocumentsIndex].table,
+    context,
+    fields: joinedCollection.config.flattenedFields,
+    joins,
+    locale: joinLocale ?? locale,
+    // A join reads from a different collection, so localization does not carry over
+    parentIsLocalized: false,
+    relationOrPath: relatedPath,
+    tableName: adapter.tableNameMap.get(toSnakeCase(joinedCollection.config.slug)),
+    value: values,
+  })
 }

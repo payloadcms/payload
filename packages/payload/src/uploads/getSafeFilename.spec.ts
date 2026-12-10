@@ -18,16 +18,16 @@ const mockFileExists = vi.mocked(fileExists)
 
 describe('incrementName', () => {
   it.each(['', '.jpg'])(
-    'should append a suffix when the existing number cannot safely increment with extension %s',
+    'should increment a suffix above the largest safe integer with extension %s',
     (extension) => {
       expect(incrementName(`file-9007199254740992${extension}`)).toBe(
-        `file-9007199254740992-1${extension}`,
+        `file-9007199254740993${extension}`,
       )
     },
   )
 
-  it('should append a suffix at the safe integer boundary', () => {
-    expect(incrementName('file-9007199254740991.jpg')).toBe('file-9007199254740991-1.jpg')
+  it('should increment a suffix at the safe integer boundary', () => {
+    expect(incrementName('file-9007199254740991.jpg')).toBe('file-9007199254740992.jpg')
   })
 
   it.each([
@@ -53,6 +53,10 @@ describe('incrementName', () => {
 
   it('should handle multi-digit suffixes', () => {
     expect(incrementName('photo-99.jpg')).toBe('photo-100.jpg')
+  })
+
+  it('should increment suffixes above the largest safe integer', () => {
+    expect(incrementName('poster-9007199254740992.png')).toBe('poster-9007199254740993.png')
   })
 
   it('should handle filenames with multiple dots', () => {
@@ -265,7 +269,7 @@ describe('getSafeFileName', () => {
       req: mockReq,
     })
 
-    expect(result).toBe('file-9007199254740992-1')
+    expect(result).toBe('file-9007199254740993')
   })
 
   it('should return original filename when no conflicts exist', async () => {

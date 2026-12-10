@@ -8,6 +8,7 @@ import { formatAdminURL, instructionsCollectionSlug } from 'payload/shared'
 import type { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 
 import { openListColumns } from '../__helpers/e2e/columns/openListColumns.js'
+import { addBlock } from '../__helpers/e2e/fields/blocks/index.js'
 import { addListFilter } from '../__helpers/e2e/filters/index.js'
 import { addGroupBy, clearGroupBy, openGroupBy } from '../__helpers/e2e/groupBy/index.js'
 import { waitForFormReady, waitForLexicalReady } from '../__helpers/e2e/helpers.js'
@@ -32,6 +33,7 @@ import {
   expectPaintedFocus,
   expectPersistedWorkflowPost,
   expectTextContrast,
+  expectToastLiveRegion,
   getFocusIndicatorStyle,
   getTextContrastRatios,
   getTopWithinEditor,
@@ -155,10 +157,23 @@ test.describe('WCAG 2.2 Level AA', () => {
       const removed = page.locator('.text-diff [data-match-type="delete"]').first()
 
       await expect(removed).toBeVisible()
-      await expect(removed).toHaveRole('deletion')
-      await expect(removed.locator('.sr-only')).toHaveText('Deleted: ')
-      expect(await removed.ariaSnapshot()).toContain('Deleted:')
-      expect((await removed.innerText()).trim()).not.toBe('')
+      await expect(removed).toHaveCSS('text-decoration-line', 'line-through')
+      await expect(removed.locator('.sr-only')).toHaveText([
+        ' Deleted text: ',
+        '. End deleted text. ',
+      ])
+      const snapshot = await removed.ariaSnapshot()
+
+      expect(snapshot).toContain('Deleted text:')
+      expect(snapshot).toContain('End deleted text.')
+      const deletedText = await removed.evaluate((element) =>
+        Array.from(element.childNodes)
+          .filter((node) => node.nodeType === Node.TEXT_NODE)
+          .map((node) => node.textContent)
+          .join(''),
+      )
+
+      expect(deletedText.trim()).not.toBe('')
     })
 
     test('should keep sort commands out of version data-cell names', async () => {
@@ -174,6 +189,43 @@ test.describe('WCAG 2.2 Level AA', () => {
       }
     })
 
+    test('should preserve comparison file-card wrappers at mobile and desktop widths', async () => {
+      const viewport = page.viewportSize()!
+      try {
+        await page.goto(`${postsURL.admin}/status-messages`)
+        const comparison = page.locator('.version-file-comparison')
+        const sides = comparison.locator('.field-diff-content > [role="group"]')
+        await expect(sides).toHaveCount(2)
+        for (const width of [390, 1024]) {
+          await page.setViewportSize({ width, height: 844 })
+          for (const side of await sides.all()) {
+            await expect(side).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+            await expect(side).toHaveCSS('min-height', 'auto')
+            await expect(side).toHaveCSS('overflow', 'visible')
+            await expect(side).toHaveCSS('padding-top', '0px')
+          }
+          await expect(sides.first()).toHaveCSS('padding-inline-end', width < 768 ? '0px' : '12px')
+          await expect(sides.last()).toHaveCSS('padding-inline-start', width < 768 ? '0px' : '12px')
+          await expect(sides.first()).toHaveAccessibleName('Comparing against')
+          await expect(sides.last()).toHaveAccessibleName('Currently viewing')
+        }
+      } finally {
+        await page.setViewportSize(viewport)
+      }
+    })
+
+    test('should preserve custom sort-header names without abbreviating them to field keys', async () => {
+      await page.goto(`${postsURL.admin}/status-messages`)
+      const table = page.getByRole('table', { name: 'Sort header regressions' })
+      const custom = table.getByRole('columnheader', { name: 'Invoice total', exact: true })
+      await expect(custom).toBeVisible()
+      await expect(custom).not.toHaveAttribute('abbr')
+      await expect(custom).toHaveAttribute('aria-labelledby', /.+/)
+      await expect(
+        table.getByRole('columnheader', { name: 'Plain label', exact: true }),
+      ).toHaveAttribute('abbr', 'Plain label')
+    })
+
     test('should associate duplicate locale checkboxes with their visible labels', async () => {
       // PYLD-3671: native association and operation; one VoiceOver browse stop needs manual verification.
       await gotoFirstPost({ page, postsURL, serverURL })
@@ -182,8 +234,8 @@ test.describe('WCAG 2.2 Level AA', () => {
       const drawer = page.locator('.select-locales-drawer')
 
       await expect(drawer).toBeVisible()
-      await expect(drawer.getByRole('checkbox')).toHaveCount(3)
-      for (const name of ['English', 'Spanish']) {
+      await expect(drawer.getByRole('checkbox')).toHaveCount(4)
+      for (const name of ['English', 'Spanish', 'French']) {
         const checkbox = drawer.getByRole('checkbox', { name, exact: true })
         const id = await checkbox.getAttribute('id')
 
@@ -837,7 +889,8 @@ test.describe('WCAG 2.2 Level AA', () => {
           const count = page.locator('.page-controls__page-info')
 
           await expect(count).toBeVisible()
-          expect(await count.ariaSnapshot()).toMatch(/posts|documents|items|results/i)
+          await expect(count).toContainText(/items/i)
+          expect(await count.ariaSnapshot()).toMatch(/^- text:.*items"?$/i)
         })
 
         await test.step('should give version table counts version context', async () => {
@@ -847,7 +900,7 @@ test.describe('WCAG 2.2 Level AA', () => {
             const count = view.locator('.page-controls__page-info')
 
             await expect(count).toBeVisible()
-            expect.soft(await count.ariaSnapshot(), kind).toMatch(/versions/i)
+            expect.soft(await count.ariaSnapshot(), kind).toMatch(/- text:.*versions/i)
           }
         })
       },
@@ -872,6 +925,9 @@ test.describe('WCAG 2.2 Level AA', () => {
 
           await expect(input).toHaveAttribute('aria-controls', tableID!)
           await expect(input).toHaveAccessibleDescription('Enter a page number from 1 to 3.')
+          expect(await paginator.ariaSnapshot()).not.toMatch(
+            /- text: (?:Enter a page number|of 3)/i,
+          )
         } finally {
           await page.goto(`${postsURL.list}?limit=10`)
         }
@@ -898,6 +954,7 @@ test.describe('WCAG 2.2 Level AA', () => {
             const label = (await header.locator('.sort-column__label').innerText()).trim()
 
             await expect.soft(header).toHaveAccessibleName(label)
+            await expect.soft(header).toHaveAttribute('abbr', label)
           }
         }
       },
@@ -1313,6 +1370,206 @@ test.describe('WCAG 2.2 Level AA', () => {
       await expect(
         drawer.getByRole('checkbox', { name: 'Overwrite existing field data', exact: true }),
       ).toBeVisible()
+    })
+
+    test('should expose real count text once while visually clipping only the item noun', async () => {
+      await gotoPostsList({ page, postsURL })
+      const count = page.locator('.page-controls__page-info')
+
+      await expect(count).toContainText(/items$/i)
+      expect(await count.ariaSnapshot()).toMatch(/^- text:.*items"?$/i)
+      await expectCountNounClipped({ count })
+      const href = await page.locator('tbody tr .cell-title a').first().getAttribute('href')
+      const id = href!.split('/').at(-1)!
+      const url = new URL(postsURL.list)
+
+      url.searchParams.set('where[id][equals]', id)
+      await page.goto(url.toString())
+      await expect(count).toHaveText(/^1-1 of 1 item$/i)
+      expect(await count.ariaSnapshot()).toMatch(/^- text:.*1-1 of 1 item"?$/i)
+      await expectCountNounClipped({ count })
+      await count.screenshot({ path: test.info().outputPath('count-clipped.png') })
+      const originalDirection = await page.evaluate(() => document.documentElement.dir)
+
+      try {
+        await page.evaluate(() => {
+          document.documentElement.dir = 'rtl'
+        })
+        await expectCountNounClipped({ count })
+      } finally {
+        await page.evaluate((direction) => {
+          document.documentElement.dir = direction
+        }, originalDirection)
+      }
+    })
+
+    test('should expose the selected relationship edit action without duplicate value text', async () => {
+      await page.goto(`${postsURL.create}?locale=en`)
+      await waitForFormReady(page)
+      const field = page.locator('#field-relatedPost')
+      const combobox = field.getByRole('combobox')
+
+      await combobox.click()
+      const option = page.getByRole('option').first()
+      const selectedLabel = (await option.innerText()).trim()
+
+      await option.click()
+      const edit = field.locator('.relationship--single-value button')
+      const editName = (await edit.getAttribute('aria-label'))!
+
+      await expect(field.getByRole('button', { name: editName, exact: true })).toBeVisible()
+      await expect(combobox).toHaveAccessibleDescription(selectedLabel)
+      expect(
+        await edit.evaluate((element) => Boolean(element.closest('[aria-hidden="true"]'))),
+      ).toBe(false)
+      await edit.focus()
+      await expect(edit).toBeFocused()
+      await edit.press('Enter')
+      await expect(page.locator('dialog.doc-drawer')).toBeVisible()
+    })
+
+    test('should expose a selected locale through its combobox without duplicate text or decorative images', async () => {
+      // PYLD-3680: selected text and the clear icon must not be separate browse stops.
+      const drawer = await openCopyToLocaleDrawer({ page, postsURL, serverURL })
+      const field = drawer.locator('#field-toLocale')
+      const combobox = field.getByRole('combobox')
+
+      await combobox.focus()
+      await combobox.press('ArrowDown')
+      await combobox.press('Enter')
+      await expect(combobox).toHaveAccessibleName('Copy to')
+      await expect(combobox).toHaveAccessibleDescription(/Spanish/)
+      expect(await field.ariaSnapshot()).not.toMatch(/- (?:text|generic): Spanish/)
+      const clear = field.getByRole('button', { name: 'Clear', exact: true })
+
+      await expect(clear).toBeVisible()
+      await expect(clear.getByRole('img')).toHaveCount(0)
+      await clear.focus()
+      await clear.press('Enter')
+      await expect(field.locator('.rs__single-value')).toHaveCount(0)
+    })
+
+    test('should expose the Copy to locale placeholder only as the combobox description', async () => {
+      // PYLD-3680: the visible placeholder must not create another browse stop.
+      const drawer = await openCopyToLocaleDrawer({ page, postsURL, serverURL })
+      const field = drawer.locator('#field-toLocale')
+      const combobox = field.getByRole('combobox')
+
+      await expect(combobox).toHaveAccessibleName('Copy to')
+      await expect(combobox).toHaveAccessibleDescription('Select a value')
+      expect(await field.ariaSnapshot()).not.toMatch(/- (?:text|generic): Select a value/)
+    })
+
+    test('should expose deleted comparison text beyond strikethrough styling', async () => {
+      // PYLD-3722: speech still requires VoiceOver/NVDA verification.
+      await openVersionComparison({ page, postsURL, serverURL, versionIndex: 0 })
+      const removed = page.locator('.text-diff [data-match-type="delete"]').first()
+
+      await expect(removed).toBeVisible()
+      const boundaries = removed.locator(':scope > .sr-only')
+
+      await expect(boundaries).toHaveCount(2)
+      await expect(boundaries.first()).toHaveText('Deleted text:')
+      await expect(boundaries.last()).toHaveText('. End deleted text.')
+      expect(await removed.ariaSnapshot()).toMatch(/Deleted text:.*End deleted text/s)
+      await expect(page.locator('.html-diff__diff-new .sr-only')).toHaveCount(0)
+      await expect(
+        page.getByText('This previous value contains deleted content.', { exact: true }),
+      ).toHaveCount(0)
+      await expect(removed).toHaveCSS('text-decoration-line', 'line-through')
+      await expect(boundaries.first()).toHaveClass('sr-only')
+      await expect(boundaries.last()).toHaveClass('sr-only')
+      await page
+        .locator('.view-version')
+        .screenshot({ path: test.info().outputPath('deletion-boundaries.png') })
+    })
+
+    test('should associate each comparison field with its previous and current values', async () => {
+      // PYLD-3717
+      await openVersionComparison({ page, postsURL, serverURL, versionIndex: 0 })
+      const field = page.locator('.field-diff-container.text-diff').first()
+      const label = (await field.locator('.field-diff-label').innerText()).trim()
+
+      await expect(field).toHaveRole('group')
+      await expect(field).toHaveAccessibleName(label)
+      await expect(
+        field.getByRole('group', { name: 'Comparing against', exact: true }),
+      ).toBeVisible()
+      await expect(
+        field.getByRole('group', { name: 'Currently viewing', exact: true }),
+      ).toBeVisible()
+    })
+
+    test('should preserve nested comparison field groups when expanding and collapsing them', async () => {
+      // PYLD-3717
+      await openVersionComparison({ page, postsURL, serverURL, versionIndex: 0 })
+      await page.getByRole('checkbox', { name: 'Modified only', exact: true }).uncheck()
+      const group = page.locator('.diff-collapser').first()
+      const label = (await group.locator('.diff-collapser__label').first().innerText()).trim()
+      const toggle = group.locator('.diff-collapser__toggle-button').first()
+
+      await expect(group).toHaveRole('group')
+      await expect(group).toHaveAccessibleName(label)
+      await expect(toggle).toHaveAccessibleName(label)
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    test('should name comparison collapse controls when the config omits a visible label', async () => {
+      // PYLD-3717: custom-label/label-less containers still need an operable toggle name.
+      await openVersionComparison({ page, postsURL, serverURL, versionIndex: 0 })
+      await page.getByRole('checkbox', { name: 'Modified only', exact: true }).uncheck()
+      const group = page
+        .locator('.diff-collapser:has(> .field-diff-label .diff-collapser__label:empty)')
+        .first()
+      const toggle = group.locator('.diff-collapser__toggle-button').first()
+
+      await expect(toggle).toHaveAccessibleName('Collapse')
+      await toggle.click()
+      await expect(toggle).toHaveAccessibleName('Expand')
+    })
+
+    test('should expose the permanent deletion checkbox label only once while keeping it clickable', async () => {
+      // PYLD-3678
+      await gotoFirstPost({ page, postsURL, serverURL })
+      await page.locator('.doc-controls__popup .popup__trigger-wrap button').click()
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: /confirm deletion/i })
+      const checkbox = dialog.getByRole('checkbox', {
+        name: 'Skip trash and delete permanently',
+        exact: true,
+      })
+      const field = dialog.locator('.checkbox-input').filter({
+        has: page.getByRole('checkbox', {
+          name: 'Skip trash and delete permanently',
+          exact: true,
+        }),
+      })
+
+      expect((await field.ariaSnapshot()).match(/Skip trash and delete permanently/g)).toHaveLength(
+        1,
+      )
+      await field.locator('label').click()
+      await expect(checkbox).toBeChecked()
+    })
+
+    test('should expose duplicate locale checkbox labels only once while keeping them clickable', async () => {
+      // PYLD-3671
+      await gotoFirstPost({ page, postsURL, serverURL })
+      await page.locator('.doc-controls__popup .popup__trigger-wrap button').click()
+      await page.getByRole('menuitem', { name: /duplicate selected locales/i }).click()
+      const drawer = page.locator('.select-locales-drawer')
+      const checkbox = drawer.getByRole('checkbox', { name: 'English', exact: true })
+      const field = drawer
+        .locator('.checkbox-input')
+        .filter({ has: page.getByRole('checkbox', { name: 'English', exact: true }) })
+
+      expect((await field.ariaSnapshot()).match(/English/g)).toHaveLength(1)
+      await field.locator('label').click()
+      await expect(checkbox).toBeChecked()
     })
   })
 
@@ -4070,7 +4327,7 @@ test.describe('WCAG 2.2 Level AA', () => {
           const error = workflowPage
             .locator('.field-type')
             .filter({ has: input })
-            .getByRole('alert')
+            .getByRole('tooltip')
 
           await expect(error).toBeVisible()
           await expect(error).toContainText(/required/i)
@@ -4888,66 +5145,6 @@ test.describe('WCAG 2.2 Level AA', () => {
     )
 
     test(
-      'should keep incompatible upload destinations visible and skip them with the keyboard',
-      { tag: ['@media'] },
-      async () => {
-        await page.goto(`${serverURL}/admin`)
-        await page
-          .locator('.upload-dropzone-widget')
-          .getByRole('button', { name: 'Upload files' })
-          .click()
-
-        const modal = page.locator('#bulk-upload-modal-slug-1')
-
-        await selectInput({
-          multiSelect: false,
-          option: 'Media Alt',
-          page,
-          selectLocator: modal.locator('.bulk-upload--add-files__collectionSelect'),
-        })
-        await modal.locator('.dropzone input[type="file"]').setInputFiles({
-          name: 'keyboard.pdf',
-          buffer: Buffer.from('pdf'),
-          mimeType: 'application/pdf',
-        })
-
-        const destination = modal.locator('.file-selections__collectionSelect')
-        const input = destination.getByRole('combobox', { name: 'Collection', exact: true })
-
-        await expect(input).toBeVisible()
-        await input.focus()
-        await input.press('ArrowDown')
-        await expect(
-          getSelectMenu({ page }).getByRole('option', {
-            name: 'Media (Accepts: image/*)',
-            exact: true,
-          }),
-        ).toHaveAttribute('aria-disabled', 'true')
-        await input.press('Home')
-        await input.press('Enter')
-        await expect(destination.locator('.react-select--single-value')).toHaveText('Media Alt')
-        await expect(input).toBeFocused()
-
-        await modal.locator('.file-selections__remove--overlay').click()
-
-        const addFilesDestination = modal.locator('.bulk-upload--add-files__collectionSelect')
-        const addFilesInput = addFilesDestination.getByRole('combobox', {
-          name: 'Collection',
-          exact: true,
-        })
-
-        await addFilesInput.focus()
-        await addFilesInput.press('ArrowDown')
-        await expect(
-          getSelectMenu({ page }).getByRole('option', { name: 'Media', exact: true }),
-        ).not.toHaveAttribute('aria-disabled', 'true')
-        await addFilesInput.press('Home')
-        await addFilesInput.press('Enter')
-        await expect(addFilesDestination.locator('.react-select--single-value')).toHaveText('Media')
-      },
-    )
-
-    test(
       'should navigate and select collection grid rows without trapping keyboard focus',
       { tag: ['@collection-navigation', '@admin-navigation'] },
       async () => {
@@ -5483,7 +5680,6 @@ test.describe('WCAG 2.2 Level AA', () => {
       { tag: ['@document-editing'] },
       async () => {
         // PYLD-3688
-        // PYLD-3680: keyboard operation complements the manual single-stop check.
         const drawer = await openCopyToLocaleDrawer({ page, postsURL, serverURL })
         const combobox = drawer.locator('#field-toLocale input[role="combobox"]')
 
@@ -5491,8 +5687,19 @@ test.describe('WCAG 2.2 Level AA', () => {
         await combobox.press('ArrowDown')
         const activeOption = page.locator('.rs__option').first()
         await expect(activeOption).toHaveClass(/rs__option--is-focused/)
+        await expect(combobox).toHaveAttribute(
+          'aria-activedescendant',
+          (await activeOption.getAttribute('id'))!,
+        )
+        await combobox.press('ArrowDown')
+        const secondOption = page.getByRole('option', { name: 'French', exact: true })
+        await expect(secondOption).toHaveClass(/rs__option--is-focused/)
+        await expect(combobox).toHaveAttribute(
+          'aria-activedescendant',
+          (await secondOption.getAttribute('id'))!,
+        )
         await combobox.press('Enter')
-        await expect(drawer.locator('#field-toLocale .rs__single-value')).not.toBeEmpty()
+        await expect(drawer.locator('#field-toLocale .rs__single-value')).toHaveText('French')
       },
     )
 
@@ -5700,6 +5907,332 @@ test.describe('WCAG 2.2 Level AA', () => {
       await expect(select.locator('.rs__single-value')).toHaveCount(0)
       await expect(page.locator('.rs__menu')).toBeHidden()
     })
+
+    test('should keep focused line controls inside the editor and clear of text in narrow RTL layouts', async () => {
+      test.setTimeout(90000)
+      const viewport = page.viewportSize()!
+      try {
+        for (const isDrawer of [false, true]) {
+          const container = await openRichTextContext({ isDrawer, page, postsURL })
+          const field = container.locator('[data-field-path="content"]').first()
+          const editor = field.locator('[contenteditable="true"]').first()
+          for (const width of [375, 1024]) {
+            await page.setViewportSize({ width, height: 844 })
+            for (const direction of ['ltr', 'rtl']) {
+              await field.evaluate((element, dir) => element.setAttribute('dir', dir), direction)
+              const text = direction === 'rtl' ? 'سطر قابل للقراءة' : 'Readable keyboard line'
+              await editor.fill(text)
+              await editor.press('Tab')
+              const move = field.getByRole('button', { name: `Drag to move: ${text}`, exact: true })
+              await expect(move).toBeFocused()
+              await expect(move).not.toHaveCSS('outline-style', 'none')
+              await expect(move).not.toHaveCSS('outline-width', '0px')
+              await expect
+                .poll(() =>
+                  move.evaluate((button) => {
+                    const controls = button
+                      .closest('.keyboard-line-controls')!
+                      .getBoundingClientRect()
+                    const anchor = button.closest('.editor')!
+                    const bounds = anchor.getBoundingClientRect()
+                    const text = anchor.querySelector('p')!.getBoundingClientRect()
+                    const isRTL = getComputedStyle(anchor).direction === 'rtl'
+                    return (
+                      controls.left >= Math.max(0, bounds.left) - 1 &&
+                      controls.right <= Math.min(innerWidth, bounds.right) + 1 &&
+                      (isRTL ? controls.left >= text.right : controls.right <= text.left)
+                    )
+                  }),
+                )
+                .toBe(true)
+            }
+          }
+        }
+      } finally {
+        await page.setViewportSize(viewport)
+      }
+    })
+
+    test('should enter and leave plain-line controls in keyboard order from the editor toolbar', async () => {
+      await gotoCreatePost({ page, postsURL })
+      const field = page.locator('[data-field-path="content"]')
+      const editor = field.locator('[contenteditable="true"]').first()
+
+      await editor.fill('Standalone first line')
+      await editor.press('End')
+      await editor.press('Enter')
+      await page.keyboard.type('Standalone second line')
+      await page.mouse.move(0, 0)
+      const toolbarButton = field.locator('[role="toolbar"] button:visible:enabled').last()
+
+      await toolbarButton.focus()
+      await expect(toolbarButton).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(editor).toBeFocused()
+      for (const name of [
+        'Drag to move: Standalone first line',
+        'Add new: Standalone first line',
+        'Drag to move: Standalone second line',
+        'Add new: Standalone second line',
+      ]) {
+        await page.keyboard.press('Tab')
+        await expect(field.getByRole('button', { name, exact: true })).toBeFocused()
+        await expectPaintedFocus({ page })
+        await expect(page.locator(':focus')).not.toHaveCSS('outline-style', 'none')
+        await expect(page.locator(':focus')).not.toHaveCSS('outline-width', '0px')
+      }
+      await page.keyboard.press('Tab')
+      await expect(
+        field.getByRole('button', { name: 'Insert Paragraph', exact: true }),
+      ).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect
+        .poll(() => field.evaluate((element) => element.contains(document.activeElement)))
+        .toBe(false)
+      await page.keyboard.press('Shift+Tab')
+      await expect(
+        field.getByRole('button', { name: 'Insert Paragraph', exact: true }),
+      ).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(
+        field.getByRole('button', { name: 'Add new: Standalone second line', exact: true }),
+      ).toBeFocused()
+    })
+
+    test('should let embedded select controls commit on Tab before navigating editor controls', async () => {
+      await gotoCreatePost({ page, postsURL })
+      const editor = page.locator('[contenteditable="true"]').first()
+
+      await editor.fill('Before keyboard block')
+      await editor.press('End')
+      await editor.press('Enter')
+      await page.keyboard.type('/keyboard')
+      await page
+        .locator('#slash-menu')
+        .getByRole('option', { name: /keyboard fields/i })
+        .click()
+      const block = page.locator('.LexicalEditorTheme__block').last()
+      const selectField = block.locator('#field-selection')
+      const input = selectField.getByRole('combobox')
+
+      await expect(selectField.locator('.rs__single-value')).toHaveText('Value One')
+      await input.click()
+      await input.press('ArrowDown')
+      await expect(page.locator('.rs__option--is-focused')).toHaveText('Value Two')
+      await input.press('Tab')
+      await expect(selectField.locator('.rs__single-value')).toHaveText('Value Two')
+
+      const tags = block.locator('.field-tags')
+      const tagInput = tags.getByRole('combobox')
+
+      await tagInput.fill('new keyboard tag')
+      await tagInput.press('Tab')
+      await expect(tags.locator('.rs__multi-value')).toContainText(['initial', 'new keyboard tag'])
+      await editor.locator('p').last().click()
+      await page.keyboard.insertText('After keyboard block')
+      await selectField.getByRole('button', { name: 'Clear', exact: true }).click()
+      await expect(selectField.locator('.rs__single-value')).toHaveCount(0)
+      await input.click()
+      await input.press('ArrowDown')
+      await expect(input).toHaveAttribute('aria-expanded', 'true')
+      await input.press('Escape')
+      await expect(input).toHaveAttribute('aria-expanded', 'false')
+      await expect(input).toBeFocused()
+      await input.press('Tab')
+      await expect(
+        page.getByRole('button', { name: 'Drag to move: After keyboard block', exact: true }),
+      ).toBeFocused()
+    })
+
+    test('should tab to every plain-line move and add control without hovering in both editor contexts', async () => {
+      // PYLD-3666: discover controls through sequential keyboard navigation.
+      test.setTimeout(90000)
+      for (const isDrawer of [false, true]) {
+        const container = await openRichTextContext({ isDrawer, page, postsURL })
+        const editor = container.locator('[contenteditable="true"]').first()
+
+        await editor.locator('p').last().click()
+        await page.keyboard.insertText('First keyboard line')
+        await page.keyboard.press('Enter')
+        await page.keyboard.insertText('Second keyboard line')
+        await page.mouse.move(0, 0)
+        await getCallouts({ container }).last().locator('input[value="Second callout"]').focus()
+        const firstMove = container.getByRole('button', {
+          name: 'Drag to move: First keyboard line',
+          exact: true,
+        })
+
+        for (
+          let index = 0;
+          index < 12 &&
+          !(
+            (await firstMove.count()) &&
+            (await firstMove.evaluate((element) => element === document.activeElement))
+          );
+          index++
+        ) {
+          await page.keyboard.press('Tab')
+        }
+        await expect(firstMove).toBeFocused()
+        await expectPaintedFocus({ page })
+        await expect(page.locator(':focus')).not.toHaveCSS('outline-style', 'none')
+        await expect(page.locator(':focus')).not.toHaveCSS('outline-width', '0px')
+        await page.keyboard.press('Space')
+        await expect(page.getByRole('menuitem', { name: 'Move Up', exact: true })).toBeFocused()
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('Enter')
+        await expect(editor.locator('p').filter({ hasText: /keyboard line/ })).toHaveText([
+          'Second keyboard line',
+          'First keyboard line',
+        ])
+        await expect(firstMove).toBeFocused()
+        await page.keyboard.press('Tab')
+        await expect(
+          container.getByRole('button', { name: 'Add new: First keyboard line', exact: true }),
+        ).toBeFocused()
+        await page.keyboard.press('Shift+Tab')
+        await expect(firstMove).toBeFocused()
+        await page.keyboard.press('Shift+Tab')
+        await expect(
+          container.getByRole('button', { name: 'Add new: Second keyboard line', exact: true }),
+        ).toBeFocused()
+        await page.keyboard.press('Enter')
+        await expect(page.getByRole('option', { name: 'Callout', exact: true })).toBeVisible()
+        for (
+          let index = 0;
+          index < 60 &&
+          (await page
+            .getByRole('option', { name: 'Callout', exact: true })
+            .getAttribute('aria-selected')) !== 'true';
+          index++
+        ) {
+          await page.keyboard.press('ArrowDown')
+        }
+        await expect(page.getByRole('option', { name: 'Callout', exact: true })).toHaveAttribute(
+          'aria-selected',
+          'true',
+        )
+        await page.keyboard.press('Enter')
+        await expect(editor.locator('.LexicalEditorTheme__block')).toHaveCount(3)
+      }
+    })
+
+    test('should keep incompatible upload destinations visible and prevent keyboard selection', async () => {
+      await page.goto(`${serverURL}/admin`)
+      await page
+        .locator('.upload-dropzone-widget')
+        .getByRole('button', { name: 'Upload files' })
+        .click()
+
+      const modal = page.locator('#bulk-upload-modal-slug-1')
+
+      await selectInput({
+        multiSelect: false,
+        option: 'Media Alt',
+        page,
+        selectLocator: modal.locator('.bulk-upload--add-files__collectionSelect'),
+      })
+      await modal.locator('.dropzone input[type="file"]').setInputFiles({
+        name: 'keyboard.txt',
+        buffer: Buffer.from('Accessible document'),
+        mimeType: 'text/plain',
+      })
+
+      const destination = modal.locator('.file-selections__collectionSelect')
+      const input = destination.getByRole('combobox', { name: 'Collection', exact: true })
+
+      await expect(input).toBeVisible()
+      await input.focus()
+      await input.press('ArrowDown')
+      const incompatibleOption = getSelectMenu({ page }).getByRole('option', {
+        name: 'Media (Accepts: image/*)',
+        exact: true,
+      })
+
+      await expect(incompatibleOption).toHaveAttribute('aria-disabled', 'true')
+      await input.press('Home')
+      await expect(incompatibleOption).toHaveClass(/rs__option--is-focused/)
+      await input.press('Enter')
+      await expect(input).toHaveAttribute('aria-expanded', 'true')
+      await expect(destination.locator('.react-select--single-value')).toHaveText('Media Alt')
+      await expect(input).toBeFocused()
+      await input.press('Escape')
+      await expect(input).toHaveAttribute('aria-expanded', 'false')
+      await expect(input).toBeFocused()
+
+      await modal.locator('.file-selections__remove--overlay').click()
+
+      const addFilesDestination = modal.locator('.bulk-upload--add-files__collectionSelect')
+      const addFilesInput = addFilesDestination.getByRole('combobox', {
+        name: 'Collection',
+        exact: true,
+      })
+
+      await addFilesInput.focus()
+      await addFilesInput.press('ArrowDown')
+      await expect(
+        getSelectMenu({ page }).getByRole('option', { name: 'Media', exact: true }),
+      ).not.toHaveAttribute('aria-disabled', 'true')
+      await addFilesInput.press('Home')
+      await addFilesInput.press('Enter')
+      await expect(addFilesDestination.locator('.react-select--single-value')).toHaveText('Media')
+      await expect(addFilesInput).toHaveAttribute('aria-expanded', 'false')
+      await addFilesInput.press('Escape')
+      await expect(modal).toBeHidden()
+    })
+
+    test('should finish loading a block added while an earlier form response is pending', async () => {
+      await gotoCreatePost({ page, postsURL })
+      let releaseResponse: () => void
+      let responseReady: () => void
+      let responseFulfilled: () => void
+      const release = new Promise<void>((resolve) => {
+        releaseResponse = resolve
+      })
+      const ready = new Promise<void>((resolve) => {
+        responseReady = resolve
+      })
+      const fulfilled = new Promise<void>((resolve) => {
+        responseFulfilled = resolve
+      })
+      let hasHeldResponse = false
+      const routePattern = '**/admin/collections/posts/create*'
+      const handler = async (route: Route) => {
+        const request = route.request()
+        const [call] = request.method() === 'POST' ? JSON.parse(request.postData() || '[]') : []
+        if (
+          !hasHeldResponse &&
+          call?.name === 'form-state' &&
+          call.args.formState?.layout?.rows?.length === 2
+        ) {
+          hasHeldResponse = true
+          const response = await route.fetch()
+          responseReady()
+          await release
+          await route.fulfill({ response })
+          responseFulfilled()
+        } else {
+          await route.continue()
+        }
+      }
+      await page.route(routePattern, handler)
+      const blocks = page.locator('#field-layout .blocks-field__row')
+      try {
+        await addBlock({ page, fieldName: 'layout', blockToSelect: 'Text block' })
+        await expect(blocks.locator('input[name$=".text"]')).toHaveCount(1)
+        await addBlock({ page, fieldName: 'layout', blockToSelect: 'Text block' })
+        await ready
+        await addBlock({ page, fieldName: 'layout', blockToSelect: 'Text block' })
+        await expect(blocks).toHaveCount(3)
+        releaseResponse()
+        await fulfilled
+        await expect(blocks.locator('.shimmer-effect')).toHaveCount(0, { timeout: 10000 })
+        await expect(blocks.locator('input[name$=".text"]')).toHaveCount(3)
+      } finally {
+        releaseResponse()
+        await page.unroute(routePattern, handler)
+      }
+    })
   })
 
   test.describe('2.1.2 No Keyboard Trap (A)', () => {
@@ -5884,6 +6417,26 @@ test.describe('WCAG 2.2 Level AA', () => {
         }
       },
     )
+
+    test('should close a creatable select menu before dismissing its drawer', async () => {
+      const drawer = await openRichTextRelationshipDrawer({ page, postsURL })
+      const controls = await openDrawerFilters({ collectionLabel: 'Post', drawer })
+
+      await controls.nth(0).click()
+      await page.getByRole('option', { name: 'Title', exact: true }).click()
+      await controls.nth(1).click()
+      await page.getByRole('option', { name: 'is in', exact: true }).click()
+      const input = drawer.locator('.condition__value').getByRole('combobox')
+
+      await input.fill('Escape regression')
+      await expect(input).toHaveAttribute('aria-expanded', 'true')
+      await input.press('Escape')
+      await expect(drawer).toBeVisible()
+      await expect(input).toHaveAttribute('aria-expanded', 'false')
+      await expect(input).toBeFocused()
+      await input.press('Escape')
+      await expect(drawer).toBeHidden()
+    })
   })
 
   test.describe('2.1.4 Character Key Shortcuts (A)', () => {
@@ -7007,7 +7560,7 @@ test.describe('WCAG 2.2 Level AA', () => {
               const passwordError = formPage
                 .locator('.field-type')
                 .filter({ has: password })
-                .getByRole('alert')
+                .getByRole('tooltip')
 
               await expect(passwordError).toBeVisible()
               await password.fill('temporary')
@@ -7024,7 +7577,10 @@ test.describe('WCAG 2.2 Level AA', () => {
             const input = formPage.locator(
               form === 'login' ? 'input[name="password"]' : '#field-title',
             )
-            const error = formPage.locator('.field-type').filter({ has: input }).getByRole('alert')
+            const error = formPage
+              .locator('.field-type')
+              .filter({ has: input })
+              .getByRole('tooltip')
 
             await expect(error).toHaveCount(1)
             await expect(error).toBeVisible()
@@ -7812,6 +8368,25 @@ test.describe('WCAG 2.2 Level AA', () => {
         ).toBe(false)
       },
     )
+
+    test('should move focus into row menus opened by assistive-technology click activation', async () => {
+      // PYLD-3747: screen readers can dispatch click without a preceding Enter/Space keydown.
+      await addTextBlock({ page, postsURL })
+      await page.locator('#field-items .array-field__add-row').click()
+
+      for (const trigger of [
+        page.locator('#field-layout .array-actions__button').first(),
+        page.locator('#field-items .array-actions__button').first(),
+      ]) {
+        await trigger.focus()
+        await trigger.dispatchEvent('click', { detail: 0 })
+        const menu = page.locator('.popup__content').last()
+
+        await expect(menu.locator(':focus')).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(trigger).toBeFocused()
+      }
+    })
   })
 
   test.describe('2.4.6 Headings and Labels (AA)', () => {
@@ -7880,7 +8455,7 @@ test.describe('WCAG 2.2 Level AA', () => {
       await expect(editor).toBeAttached()
       await editor.focus()
       await expect(editor).toBeFocused()
-      await expect(editor).toHaveAccessibleName('API response')
+      await expect(editor).toHaveAccessibleName('API response, read only')
       await expect(editor).toHaveJSProperty('readOnly', true)
       await expect(editor).not.toBeEditable()
     })
@@ -7928,6 +8503,7 @@ test.describe('WCAG 2.2 Level AA', () => {
 
         expect(count).toBeTruthy()
         await expect.soft(tab).toHaveAccessibleName(new RegExp(`Versions.*${count}`, 'i'))
+        await expect(tab).toHaveAttribute('aria-label', `Versions, ${count} total`)
       }
     })
 
@@ -8001,6 +8577,17 @@ test.describe('WCAG 2.2 Level AA', () => {
     test('should expose Welcome and the signed-in account as a heading', async () => {
       await page.goto(`${serverURL}/admin`)
       await expect(page.getByRole('heading', { name: /^Welcome, /, level: 1 })).toBeVisible()
+    })
+
+    test('should keep the active Versions item readable with its count', async () => {
+      // PYLD-3707: retain the count in the active tab's accessible name.
+      await openVersionsList({ page, postsURL, serverURL })
+      const current = page.locator('.doc-tab--active').filter({ hasText: 'Versions' })
+      const count = (await current.innerText()).match(/\d+/)?.[0]
+
+      await expect(current).toHaveRole('link')
+      await expect(current).toHaveAttribute('aria-current', 'page')
+      await expect(current).toHaveAccessibleName(`Versions, ${count} total`)
     })
   })
 
@@ -8814,7 +9401,7 @@ test.describe('WCAG 2.2 Level AA', () => {
         const error = workflowPage
           .locator('.field-type')
           .filter({ has: confirmation })
-          .getByRole('alert')
+          .getByRole('tooltip')
         await expect(error).toContainText(/match/i)
         await expect(confirmation).toHaveAttribute('aria-invalid', 'true')
         await expect(confirmation).toHaveAccessibleDescription(/match/i)
@@ -8857,7 +9444,7 @@ test.describe('WCAG 2.2 Level AA', () => {
         await workflowPage.keyboard.press('Enter')
         const notifications = workflowPage.getByRole('region', { name: /notifications/i })
         await expect(notifications).toContainText(/token.*invalid|token.*expired/i)
-        await expect(notifications).toHaveAttribute('aria-live', 'polite')
+        await expectToastLiveRegion({ page: workflowPage, region: notifications })
         await expect(password).toHaveValue(value)
         const back = workflowPage.getByRole('link', { name: /back to login/i })
         await tabToWorkflowControl({ control: back, page: workflowPage })
@@ -8898,7 +9485,7 @@ test.describe('WCAG 2.2 Level AA', () => {
           await workflowPage.keyboard.press('Enter')
           const notifications = workflowPage.getByRole('region', { name: /notifications/i })
           await expect(notifications).toContainText('Image upload failed. Try again.')
-          await expect(notifications).toHaveAttribute('aria-live', 'polite')
+          await expectToastLiveRegion({ page: workflowPage, region: notifications })
           await expect(alt).toHaveValue(value)
           await expect(workflowPage.locator('.file-manager__selected-preview')).toBeVisible()
           const beforeRetry = await workflowPage.request.get(`${serverURL}/api/media`, {
@@ -8958,7 +9545,10 @@ test.describe('WCAG 2.2 Level AA', () => {
         const email = signInPage.getByRole('textbox', { name: 'Email', exact: true })
         const password = signInPage.getByLabel('Password', { exact: true })
         const submit = signInPage.getByRole('button', { name: 'Login', exact: true })
-        const error = signInPage.locator('.field-type').filter({ has: password }).getByRole('alert')
+        const error = signInPage
+          .locator('.field-type')
+          .filter({ has: password })
+          .getByRole('tooltip')
 
         await tabToSignInControl({ control: email, page: signInPage })
         await signInPage.keyboard.type(devUser.email)
@@ -9009,7 +9599,7 @@ test.describe('WCAG 2.2 Level AA', () => {
         await expect(
           notifications.getByText('The email or password provided is incorrect.', { exact: true }),
         ).toBeVisible()
-        await expect(notifications).toHaveAttribute('aria-live', 'polite')
+        await expectToastLiveRegion({ page: signInPage, region: notifications })
         await expect(email).toHaveValue(devUser.email)
         await expect(signInPage).toHaveURL(
           formatAdminURL({ adminRoute: '/admin', path: '/login', serverURL }),
@@ -9037,7 +9627,9 @@ test.describe('WCAG 2.2 Level AA', () => {
         await prepareWorkflowPage({ page: workflowPage, serverURL })
         await withWorkflowPost({
           action: async ({ id, title }) => {
-            const input = workflowPage.getByLabel(/^Title\b/)
+            const input = workflowPage
+              .getByLabel(/^Title\b/)
+              .and(workflowPage.locator('input[name="title"]'))
             const subtitle = workflowPage.getByLabel('Subtitle', { exact: true })
             const retainedValue = `${title} retained input`
             const publish = workflowPage.getByRole('button', { name: /^Publish(?: in English)?$/ })
@@ -9056,7 +9648,7 @@ test.describe('WCAG 2.2 Level AA', () => {
             const error = workflowPage
               .locator('.field-type')
               .filter({ has: input })
-              .getByRole('alert')
+              .getByRole('tooltip')
 
             await expect(error).toBeVisible()
             await expect(error).toContainText(/required/i)
@@ -9131,7 +9723,7 @@ test.describe('WCAG 2.2 Level AA', () => {
               await expect(
                 notifications.getByText('Unable to save. Try again.', { exact: true }),
               ).toBeVisible()
-              await expect(notifications).toHaveAttribute('aria-live', 'polite')
+              await expectToastLiveRegion({ page: workflowPage, region: notifications })
               await expect(subtitle).toHaveValue(value)
               await expect
                 .poll(async () => {
@@ -9178,7 +9770,10 @@ test.describe('WCAG 2.2 Level AA', () => {
         const submit = workflowPage.getByRole('button', { name: 'Submit', exact: true })
         await tabToWorkflowControl({ control: submit, page: workflowPage })
         await workflowPage.keyboard.press('Enter')
-        const error = workflowPage.locator('.field-type').filter({ has: email }).getByRole('alert')
+        const error = workflowPage
+          .locator('.field-type')
+          .filter({ has: email })
+          .getByRole('tooltip')
         await expect(error).toBeVisible()
         await expect(email).toHaveAttribute('aria-invalid', 'true')
         await expect(email).toHaveAccessibleDescription(/required/i)
@@ -11149,7 +11744,7 @@ test.describe('WCAG 2.2 Level AA', () => {
 
         for (const { name, selector } of fields) {
           const input = page.locator(selector)
-          const error = page.locator('.field-type').filter({ has: input }).getByRole('alert')
+          const error = page.locator('.field-type').filter({ has: input }).getByRole('tooltip')
 
           await expect(error).toBeVisible()
           await expect(input).toHaveAccessibleName(name)
@@ -11668,6 +12263,29 @@ test.describe('WCAG 2.2 Level AA', () => {
         listbox.getByRole('option', { name: 'Example post two', exact: true }),
       ).toBeVisible()
     })
+
+    test('should name version table per-page controls and options with their value and purpose', async () => {
+      // PYLD-3712
+      test.setTimeout(60000)
+      for (const kind of ['collection', 'global'] as const) {
+        const view = await openTableVersionHistory({ kind, page, postsURL, serverURL })
+        const button = view.locator('.per-page').getByRole('button')
+        const value = (await button.innerText()).trim()
+
+        await expect(button).toHaveAccessibleName(`Show ${value} per page`)
+        await button.click()
+        const options = page.getByRole('menuitemradio')
+
+        await expect(options.first()).toBeVisible()
+        for (const option of await options.all()) {
+          const limit = (await option.innerText()).match(/\d+/)?.[0]
+
+          await expect(option).toHaveAccessibleName(`Show ${limit} per page`)
+        }
+        await page.keyboard.press('Escape')
+        await expect(button).toBeFocused()
+      }
+    })
   })
   test.describe('4.1.3 Status Messages (AA)', () => {
     test(
@@ -11694,7 +12312,7 @@ test.describe('WCAG 2.2 Level AA', () => {
 
             await expect(success).toBeVisible()
             await expect(success).toContainText(/updated|saved|published/i)
-            await expect(notifications).toHaveAttribute('aria-live', 'polite')
+            await expectToastLiveRegion({ page: workflowPage, region: notifications })
             await expectPersistedWorkflowPost({
               id,
               draft: true,
@@ -11950,13 +12568,52 @@ test.describe('WCAG 2.2 Level AA', () => {
       await expect(status.filter({ hasText: /dropped/i })).not.toContainText('Decorative')
     })
 
+    test('should announce confirmations during continuous upload progress without repeating the filename', async () => {
+      await captureToastNotifications({ page })
+      await page.goto(`${postsURL.admin}/status-messages`)
+      try {
+        await page.getByRole('button', { name: 'Show updating toast and confirmation' }).click()
+        await expect
+          .poll(
+            () =>
+              page.evaluate(
+                () => (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements,
+              ),
+            { timeout: 2500 },
+          )
+          .toContain('Background confirmation')
+        await expect(
+          page.locator('[data-sonner-toast]').filter({ hasText: 'Uploading review file' }),
+        ).toContainText(/(?:[5-9]|[1-9]\d)%/)
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () =>
+                (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements.filter(
+                  (message) => message === 'Uploading review file',
+                ).length,
+            ),
+          )
+          .toBe(1)
+      } finally {
+        await page.getByRole('button', { name: 'Stop toast updates' }).click()
+      }
+    })
+
     test('should keep the toast close button accessible with its live announcements off', async () => {
       await page.goto(`${postsURL.admin}/status-messages`)
       await page.getByRole('button', { name: 'Show action toast' }).click()
       const region = page.getByRole('region', { name: 'Notifications alt+T' })
       const close = region.getByRole('button', { name: 'Close toast', exact: true })
 
-      await expect(region).toHaveAttribute('aria-live', 'polite')
+      await expect(region).toHaveAttribute(
+        'aria-live',
+        await page.evaluate(() =>
+          typeof (document as { ariaNotify?: unknown } & Document).ariaNotify === 'function'
+            ? 'off'
+            : 'polite',
+        ),
+      )
       await expect(close).toHaveAttribute('aria-live', 'off')
       await expect(close).toBeVisible()
       await expect
@@ -11972,30 +12629,46 @@ test.describe('WCAG 2.2 Level AA', () => {
     })
 
     test('should expose toast actions and descriptions in the native live region', async () => {
+      await captureToastNotifications({ page })
       await page.goto(`${postsURL.admin}/status-messages`)
       await page.getByRole('button', { name: 'Show action toast' }).click()
       const announcement = page.getByRole('region', { name: 'Notifications alt+T' })
 
-      await expect(announcement).toHaveAttribute('aria-live', 'polite')
+      await expect(announcement).toHaveAttribute('aria-live', 'off')
       await expect(announcement).toContainText('Action notification')
       await expect(announcement).toContainText('Action description')
       await expect(announcement).toContainText('Undo change')
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements,
+          ),
+        )
+        .toEqual(['Action notification Action description Undo change'])
       await page.getByRole('button', { name: 'Undo change', exact: true }).click()
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
     })
 
     test('should preserve accessible names and controls in the native toast content', async () => {
       // Exact spontaneous speech remains a manual AT check; this guards the native content and controls.
+      await captureToastNotifications({ page })
       await page.goto(`${postsURL.admin}/status-messages`)
       await page.getByRole('button', { name: 'Show custom toast' }).click()
       const announcement = page.getByRole('region', { name: 'Notifications alt+T' })
 
-      await expect(announcement).toHaveAttribute('aria-live', 'polite')
+      await expect(announcement).toHaveAttribute('aria-live', 'off')
       await expect(announcement).toContainText('Custom notification')
       await expect(announcement.getByRole('img', { name: 'Upload complete' })).toBeVisible()
       await expect(announcement.getByRole('button', { name: 'Retry upload' })).toBeVisible()
       await expect(announcement).toContainText('View details')
       await expect(announcement.getByRole('button', { name: 'Download file' })).toBeVisible()
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements,
+          ),
+        )
+        .toEqual(['Custom notification Upload complete Retry upload View details Download file'])
       await page.getByRole('button', { name: 'Retry upload' }).focus()
       await expect(page.getByRole('button', { name: 'Retry upload' })).toBeFocused()
       await page.getByRole('link', { name: 'View details' }).focus()
@@ -12003,27 +12676,57 @@ test.describe('WCAG 2.2 Level AA', () => {
     })
 
     test('should retain both rapid toast messages in the native live region', async () => {
+      await captureToastNotifications({ page })
       await page.goto(`${postsURL.admin}/status-messages`)
       await page.getByRole('button', { name: 'Show rapid toasts' }).click()
       const region = page.getByRole('region', { name: 'Notifications alt+T' })
 
-      await expect(region).toHaveAttribute('aria-live', 'polite')
+      await expect(region).toHaveAttribute(
+        'aria-live',
+        await page.evaluate(() =>
+          typeof (document as { ariaNotify?: unknown } & Document).ariaNotify === 'function'
+            ? 'off'
+            : 'polite',
+        ),
+      )
       await expect(region.locator('[data-sonner-toast]')).toHaveCount(2)
       await expect(region).toContainText('First rapid notification')
       await expect(region).toContainText('Second rapid notification')
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements,
+          ),
+        )
+        .toEqual(['First rapid notification', 'Second rapid notification'])
     })
 
     test('should expose promise toast completion in the native live region', async () => {
+      await captureToastNotifications({ page })
       await page.goto(`${postsURL.admin}/status-messages`)
       await page.getByRole('button', { name: 'Start upload' }).click()
       await expect(page.getByRole('region', { name: 'Notifications alt+T' })).toHaveText(
         'Uploading file',
       )
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements,
+          ),
+        )
+        .toEqual(['Uploading file'])
       await page.getByRole('button', { name: 'Finish upload' }).click()
       await expect(page.getByRole('region', { name: 'Notifications alt+T' })).toHaveText(
         'File uploaded',
       )
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(1)
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements,
+          ),
+        )
+        .toEqual(['Uploading file', 'File uploaded'])
     })
 
     test(
@@ -12039,10 +12742,10 @@ test.describe('WCAG 2.2 Level AA', () => {
         const close = notification.getByRole('button', { name: 'Close toast', exact: true })
 
         await expect(notification).toBeVisible()
-        await expect(page.getByRole('region', { name: 'Notifications alt+T' })).toHaveAttribute(
-          'aria-live',
-          'polite',
-        )
+        await expectToastLiveRegion({
+          page,
+          region: page.getByRole('region', { name: 'Notifications alt+T' }),
+        })
         await expect(close).toHaveAttribute('aria-live', 'off')
         await close.focus()
         await expect(close).toBeFocused()
@@ -12094,73 +12797,100 @@ test.describe('WCAG 2.2 Level AA', () => {
       }
     })
 
-    test(
-      'should expose preview loading as a live status without moving focus',
-      { tag: ['@document-editing'] },
-      async () => {
-        // PYLD-3724
-        let releasePreview: () => void = () => {}
-        const pendingPreview = new Promise<void>((resolve) => {
-          releasePreview = resolve
-        })
-
-        const preferenceURL = formatAdminURL({
-          apiRoute: '/api',
-          path: '/payload-preferences/collection-posts',
-          serverURL,
-        })
-        const previousPreference = await (await page.request.get(preferenceURL)).json()
-
-        try {
-          const resetPreference = await page.request.post(preferenceURL, {
-            data: { value: { ...previousPreference.value, editViewType: 'default' } },
+    for (const hasNativeAnnouncements of [true, false]) {
+      test(
+        `should expose preview loading without moving focus (${hasNativeAnnouncements ? 'native' : 'fallback'})`,
+        { tag: ['@document-editing'] },
+        async ({ browser }) => {
+          const context = await browser.newContext({
+            storageState: await page.context().storageState(),
           })
-
-          expect(resetPreference.ok()).toBe(true)
-          await gotoFirstPost({ page, postsURL, serverURL })
-          const trigger = page.locator('#live-preview-toggler')
-
-          await expect(page.locator('.live-preview-window iframe')).toHaveCount(0)
-          await page.route('**/preview/**', async (route) => {
-            await pendingPreview
-            await route.fulfill({
-              body: '<html><body>Preview ready</body></html>',
-              contentType: 'text/html',
+          const previewPage = await context.newPage()
+          if (hasNativeAnnouncements) {
+            await captureToastNotifications({ page: previewPage })
+          } else {
+            await context.addInitScript(() => {
+              Object.defineProperty(document, 'ariaNotify', {
+                configurable: true,
+                value: undefined,
+              })
             })
-          })
-          await trigger.focus()
-          const savedPreference = page.waitForResponse(
-            (response) =>
-              response.url() === preferenceURL && response.request().method() === 'POST',
-          )
-
-          await trigger.press('Enter')
-          expect((await savedPreference).ok()).toBe(true)
-          const loading = page.locator('.live-preview-window .iframe-loader__loading')
-          await expect(loading).toBeVisible()
-          await expect(loading).toContainText(/loading/i)
-          await expect(trigger).toBeFocused()
-          await expect(
-            page
-              .locator('.live-preview-window')
-              .locator(
-                '[role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]',
-              )
-              .filter({ hasText: /loading/i })
-              .first(),
-          ).toBeVisible()
-          await expect(trigger).toBeFocused()
-        } finally {
-          releasePreview()
-          await page.unrouteAll({ behavior: 'wait' })
-          const restoredPreference = await page.request.post(preferenceURL, {
-            data: { value: previousPreference.value ?? {} },
+          }
+          // PYLD-3724
+          let releasePreview: () => void = () => {}
+          const pendingPreview = new Promise<void>((resolve) => {
+            releasePreview = resolve
           })
 
-          expect(restoredPreference.ok()).toBe(true)
-        }
-      },
-    )
+          const preferenceURL = formatAdminURL({
+            apiRoute: '/api',
+            path: '/payload-preferences/collection-posts',
+            serverURL,
+          })
+          const previousPreference = await (await previewPage.request.get(preferenceURL)).json()
+
+          try {
+            const resetPreference = await previewPage.request.post(preferenceURL, {
+              data: { value: { ...previousPreference.value, editViewType: 'default' } },
+            })
+
+            expect(resetPreference.ok()).toBe(true)
+            await gotoFirstPost({ page: previewPage, postsURL, serverURL })
+            const trigger = previewPage.locator('#live-preview-toggler')
+
+            await expect(previewPage.locator('.live-preview-window iframe')).toHaveCount(0)
+            await previewPage.route('**/preview/**', async (route) => {
+              await pendingPreview
+              await route.fulfill({
+                body: '<html><body>Preview ready</body></html>',
+                contentType: 'text/html',
+              })
+            })
+            await trigger.focus()
+            const savedPreference = previewPage.waitForResponse(
+              (response) =>
+                response.url() === preferenceURL && response.request().method() === 'POST',
+            )
+
+            await trigger.press('Enter')
+            expect((await savedPreference).ok()).toBe(true)
+            const loading = previewPage.locator('.live-preview-window .iframe-loader__loading')
+            await expect(loading).toBeVisible()
+            await expect(loading).toContainText(/loading/i)
+            await expect(trigger).toBeFocused()
+            const status = previewPage.locator('.live-preview-loading-status')
+            if (hasNativeAnnouncements) {
+              await expect
+                .poll(() =>
+                  previewPage.evaluate(
+                    () =>
+                      (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements,
+                  ),
+                )
+                .toContain('Live Preview: Loading')
+              await expect(status).toBeEmpty()
+            } else {
+              await expect(status).toHaveAttribute('role', 'status')
+              await expect(status).toHaveAttribute('aria-live', 'polite')
+              await expect(status).toHaveText('Live Preview: Loading')
+            }
+            releasePreview()
+            await expect(loading).toBeHidden()
+            await expect(status).toBeEmpty()
+            await expect(trigger).toBeFocused()
+          } finally {
+            releasePreview()
+            await previewPage.unrouteAll({ behavior: 'wait' })
+            const restoredPreference = await previewPage.request.post(preferenceURL, {
+              data: { value: previousPreference.value ?? {} },
+            })
+
+            expect(restoredPreference.ok()).toBe(true)
+            await context.close()
+          }
+        },
+      )
+    }
 
     test(
       'should expose successful Copy to locale as a live status',
@@ -12189,7 +12919,7 @@ test.describe('WCAG 2.2 Level AA', () => {
           await expect(drawer).toBeHidden()
           const notifications = page.getByRole('region', { name: 'Notifications alt+T' })
 
-          await expect(notifications).toHaveAttribute('aria-live', 'polite')
+          await expectToastLiveRegion({ page, region: notifications })
           await expect(
             notifications
               .locator('[data-sonner-toast]')
@@ -12213,10 +12943,15 @@ test.describe('WCAG 2.2 Level AA', () => {
         const loginPage = await browser.newPage({ extraHTTPHeaders: { DisableAutologin: 'true' } })
 
         try {
+          await captureToastNotifications({ page: loginPage })
           await loginPage.goto(formatAdminURL({ adminRoute: '/admin', path: '/login', serverURL }))
           await loginPage.locator('#field-email').fill('dev@payloadcms.com')
           const password = loginPage.locator('#field-password')
-          const error = loginPage.locator('.field-error[role="alert"]')
+          const error = loginPage.locator('.field-error')
+          const announcement = loginPage.locator('.password [role="alert"]')
+
+          await expect(announcement).toBeAttached()
+          await expect(announcement).toBeEmpty()
 
           // Validation appears only after a submission; the report omits this prerequisite.
           await loginPage.getByRole('button', { name: 'Login', exact: true }).click()
@@ -12226,14 +12961,16 @@ test.describe('WCAG 2.2 Level AA', () => {
           await password.fill('')
           await expect(error).toBeVisible()
           await expect(error).toContainText(/required/i)
-          await expect(
-            loginPage
-              .locator(
-                '[role="alert"], [role="status"], [aria-live="polite"], [aria-live="assertive"]',
-              )
-              .filter({ hasText: /required/i })
-              .first(),
-          ).toBeVisible()
+          const message = (await error.innerText()).trim()
+
+          await expect
+            .poll(() =>
+              loginPage.evaluate(
+                () => (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements,
+              ),
+            )
+            .toContain(message)
+          await expect(announcement).toBeEmpty()
         } finally {
           await loginPage.close()
         }
@@ -12476,6 +13213,310 @@ test.describe('WCAG 2.2 Level AA', () => {
         const cleanup = await page.request.delete(`${apiURL}/${doc.id}?trash=true`)
 
         expect(cleanup.ok()).toBe(true)
+      }
+    })
+
+    test('should announce collection bulk-trash messages without hovering', async () => {
+      const apiURL = formatAdminURL({ apiRoute: '/api', path: '/posts', serverURL })
+      const response = await page.request.post(apiURL, {
+        data: { title: 'Collection toast verification' },
+      })
+      expect(response.ok()).toBe(true)
+      const { doc } = await response.json()
+
+      try {
+        await captureToastNotifications({ page })
+        await gotoPostsList({ page, postsURL })
+        await page
+          .getByRole('row')
+          .filter({ hasText: 'Collection toast verification' })
+          .getByRole('checkbox')
+          .check()
+        await page.locator('.list-selection__button[aria-label="Delete"]').click()
+        await page.locator('#confirm-delete-many-docs [data-dialog-action="confirm"]').click()
+        await page.mouse.move(0, 0)
+        await expect
+          .poll(() =>
+            page.evaluate(() =>
+              (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements.filter(
+                (message) => /moved to trash/i.test(message),
+              ),
+            ),
+          )
+          .toHaveLength(1)
+        const notification = page
+          .locator('[data-sonner-toast]')
+          .filter({ hasText: /moved to trash/i })
+        await expect(notification).toBeVisible()
+        await expect(notification.getByRole('button', { name: /close toast/i })).toBeVisible()
+      } finally {
+        const cleanup = await page.request.delete(`${apiURL}/${doc.id}?trash=true`)
+        expect(cleanup.ok()).toBe(true)
+      }
+    })
+
+    test('should retain the toast live-region fallback when native announcements are unavailable', async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        storageState: await page.context().storageState(),
+      })
+      try {
+        await context.addInitScript(() => {
+          Object.defineProperty(Document.prototype, 'ariaNotify', {
+            configurable: true,
+            value: undefined,
+          })
+        })
+        const fallbackPage = await context.newPage()
+        await initPage({ page: fallbackPage, serverURL })
+        await fallbackPage.goto(`${postsURL.admin}/status-messages`)
+        await fallbackPage.getByRole('button', { name: 'Show action toast' }).click()
+        const region = fallbackPage.getByRole('region', { name: 'Notifications alt+T' })
+        await expect(region).toHaveAttribute('aria-live', 'polite')
+        await expect(region).toContainText('Action notification')
+        await expect(region.getByRole('button', { name: 'Undo change' })).toBeVisible()
+      } finally {
+        await context.close()
+      }
+    })
+
+    test('should announce the trash confirmation after returning to the collection list', async () => {
+      // PYLD-3580: exercise the reported action and its route transition.
+      const apiURL = formatAdminURL({ apiRoute: '/api', path: '/posts', serverURL })
+      const response = await page.request.post(apiURL, {
+        data: { title: 'Disposable trash announcement' },
+      })
+
+      expect(response.ok()).toBe(true)
+      const { doc } = await response.json()
+
+      try {
+        await captureToastNotifications({ page })
+        await page.goto(`${postsURL.list}/${doc.id}`)
+        await waitForFormReady(page)
+        await page.locator('.doc-controls__popup .popup__trigger-wrap button').click()
+        await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+        await page
+          .getByRole('alertdialog')
+          .filter({ has: page.getByRole('heading', { name: 'Confirm deletion', exact: true }) })
+          .locator('[data-dialog-action="confirm"]')
+          .click()
+        const notification = page
+          .locator('[data-sonner-toast]')
+          .filter({ hasText: /moved to trash/i })
+
+        await expect(page).toHaveURL((url) => url.pathname === new URL(postsURL.list).pathname)
+        await expect(notification).toBeVisible()
+        await expect
+          .poll(() =>
+            page.evaluate(() =>
+              (window as unknown as { toastAnnouncements: string[] }).toastAnnouncements.filter(
+                (message) => /moved to trash/i.test(message),
+              ),
+            ),
+          )
+          .toHaveLength(1)
+        await notification.getByRole('button', { name: /close toast/i }).click()
+        await expect(notification).toHaveCount(0)
+      } finally {
+        const cleanup = await page.request.delete(`${apiURL}/${doc.id}?trash=true`)
+        expect(cleanup.ok()).toBe(true)
+      }
+    })
+
+    test('should disable close-control live announcements for the unsaved toast', async () => {
+      // Additional coverage for PYLD-3669; spoken output is tested in screen-reader.spec.ts.
+      await gotoFirstPost({ page, postsURL, serverURL })
+      await page.locator('#field-title').fill('Unsaved toast announcement regression')
+      await page.locator('.doc-controls__popup .popup__trigger-wrap button').click()
+      await page.locator('#copy-locale-data__button').click()
+      const notification = page.locator('[data-sonner-toast]').filter({ hasText: /unsaved/i })
+      const announcement = page.getByRole('region', { name: 'Notifications alt+T' })
+
+      await expect(notification).toBeVisible()
+      await expect(announcement).toBeAttached()
+      await expect(announcement).toHaveAttribute(
+        'aria-live',
+        await page.evaluate(() =>
+          typeof (document as { ariaNotify?: unknown } & Document).ariaNotify === 'function'
+            ? 'off'
+            : 'polite',
+        ),
+      )
+      await expect(notification.getByRole('button', { name: /close toast/i })).toHaveAttribute(
+        'aria-live',
+        'off',
+      )
+      await expect(notification.getByRole('button', { name: /close toast/i })).toBeVisible()
+    })
+
+    test('should retain search result announcements while using native Mac Chrome option focus', async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        storageState: await page.context().storageState(),
+      })
+      const macPage = await context.newPage()
+
+      try {
+        await macPage.addInitScript(() => {
+          Object.defineProperty(navigator, 'platform', { configurable: true, value: 'MacIntel' })
+          Object.defineProperty(navigator, 'userAgentData', {
+            configurable: true,
+            value: undefined,
+          })
+          if (!('chrome' in window)) {
+            Object.defineProperty(window, 'chrome', { configurable: true, value: {} })
+          }
+        })
+        await macPage.goto(`${postsURL.create}?locale=en`)
+        await waitForFormReady(macPage)
+        const field = macPage.locator('#field-accessibilitySelect')
+        const combobox = field.getByRole('combobox')
+        const log = field.locator('[role="log"]')
+
+        await combobox.click()
+        await expect(combobox).toHaveAttribute('aria-activedescendant', /option/)
+        await combobox.fill('no-matching-option-92841')
+        await expect(macPage.locator('.rs__menu')).toHaveText('No options')
+        await expect(log).toHaveAttribute('aria-live', 'polite')
+        await expect(log).not.toHaveAttribute('aria-hidden', 'true')
+        expect(await log.ariaSnapshot()).toContain(
+          '0 results available for search term no-matching-option-92841',
+        )
+        await combobox.fill('Value')
+        await expect
+          .poll(async () => log.ariaSnapshot())
+          .toContain('2 results available for search term Value')
+        await expect(log.locator('[id="aria-focused"]')).toHaveAttribute('aria-hidden', 'true')
+        await combobox.press('ArrowDown')
+        await expect(combobox).toHaveAttribute('aria-activedescendant', /option/)
+        await combobox.press('Enter')
+        expect(await log.ariaSnapshot()).toMatch(/selected/i)
+        const multiField = macPage.locator('#field-accessibilitySortableSelect')
+        const multiInput = multiField.getByRole('combobox')
+        const multiLog = multiField.locator('[role="log"]')
+
+        await multiInput.click()
+        await expect(macPage.locator('.rs__menu')).toHaveText('No options')
+        await expect(multiInput).not.toHaveAttribute('aria-activedescendant', /option/)
+        await expect(multiLog.locator('[id="aria-results"]')).not.toHaveAttribute(
+          'aria-hidden',
+          'true',
+        )
+        await expect.poll(async () => multiLog.ariaSnapshot()).toContain('0 results available')
+        await multiInput.press('Escape')
+        await multiInput.press('ArrowLeft')
+        await expect.poll(async () => multiLog.ariaSnapshot()).toMatch(/value Value Two focused/i)
+        await multiInput.press('Backspace')
+        await expect.poll(async () => multiLog.ariaSnapshot()).toMatch(/Value Two, deselected/i)
+        await multiInput.click()
+        const unselected = macPage.getByRole('option', { name: 'Value Two', exact: true })
+
+        await unselected.hover()
+        await expect(unselected).toHaveClass(/rs__option--is-focused/)
+        await expect(unselected).toHaveAttribute('aria-selected', 'false')
+        await expect(multiField.locator('.rs__multi-value')).toHaveCount(1)
+        await unselected.click()
+        await expect(multiField.locator('.rs__multi-value')).toHaveCount(2)
+      } finally {
+        await context.close()
+      }
+    })
+
+    test('should expose the highlighted locale natively on Mac when opening an empty or selected field', async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        storageState: await page.context().storageState(),
+      })
+      const macPage = await context.newPage()
+
+      try {
+        await macPage.addInitScript(() => {
+          Object.defineProperty(navigator, 'platform', { configurable: true, value: 'MacIntel' })
+          Object.defineProperty(navigator, 'userAgentData', {
+            configurable: true,
+            value: undefined,
+          })
+        })
+        const drawer = await openCopyToLocaleDrawer({ page: macPage, postsURL, serverURL })
+        const combobox = drawer.locator('#field-toLocale input[role="combobox"]')
+        const spanish = macPage.getByRole('option', { name: 'Spanish', exact: true })
+        const french = macPage.getByRole('option', { name: 'French', exact: true })
+
+        await combobox.focus()
+        await combobox.press('Space')
+        await expect(spanish).toHaveClass(/rs__option--is-focused/)
+        await expect(combobox).toHaveAttribute(
+          'aria-activedescendant',
+          (await spanish.getAttribute('id'))!,
+        )
+        await expect(spanish).toHaveAttribute('aria-selected', 'true')
+        await combobox.press('Enter')
+        await expect(combobox).not.toHaveAttribute('aria-activedescendant', /.+/)
+        await drawer.getByRole('checkbox').focus()
+        await combobox.focus()
+        await combobox.press('Space')
+        await expect(combobox).toHaveAttribute(
+          'aria-activedescendant',
+          (await spanish.getAttribute('id'))!,
+        )
+        await expect(spanish).toHaveAttribute('aria-selected', 'true')
+        await combobox.press('ArrowDown')
+        await expect(combobox).toHaveAttribute(
+          'aria-activedescendant',
+          (await french.getAttribute('id'))!,
+        )
+        await expect(french).toHaveAttribute('aria-selected', 'true')
+        await expect(spanish).toHaveAttribute('aria-selected', 'false')
+        await expect(combobox).toBeFocused()
+        await combobox.press('Escape')
+        await expect(drawer.locator('#field-toLocale .rs__single-value')).toHaveText('Spanish')
+      } finally {
+        await context.close()
+      }
+    })
+
+    test('should use plain version names in the comparison select live region', async ({
+      browser,
+    }) => {
+      // PYLD-3721: react-select uses live focus text instead of active-descendant on Apple.
+      const context = await browser.newContext({
+        storageState: await page.context().storageState(),
+        timezoneId: 'America/New_York',
+      })
+      const macPage = await context.newPage()
+
+      try {
+        await macPage.addInitScript(() => {
+          Object.defineProperty(navigator, 'platform', { configurable: true, value: 'MacIntel' })
+          Object.defineProperty(navigator, 'userAgentData', {
+            configurable: true,
+            value: undefined,
+          })
+        })
+        await initPage({ page: macPage, serverURL })
+        macPage.removeAllListeners('console')
+        await openVersionComparison({ page: macPage, postsURL, serverURL, versionIndex: 0 })
+        const combobox = macPage.locator('.compare-version').getByRole('combobox')
+        const announcement = macPage.locator('.compare-version [aria-live]')
+
+        await combobox.focus()
+        await combobox.press('ArrowDown')
+        await expect(announcement).toContainText('Previous Version')
+        const previous = macPage.getByRole('option').filter({ hasText: 'Previous Version' }).first()
+        const visibleLabel = (await previous.innerText()).replace(/\s+/g, ' ').trim()
+
+        await expect(previous).toHaveAccessibleName(visibleLabel)
+        await expect(announcement).toContainText(visibleLabel)
+        await expect(announcement).not.toContainText('[object Object]')
+        await combobox.press('End')
+        await expect(announcement).toContainText('More versions...')
+        await expect(announcement).not.toContainText('[object Object]')
+      } finally {
+        await context.close()
       }
     })
   })
@@ -12732,4 +13773,68 @@ async function enterWorkflowGrid({ grid, page }: { grid: Locator; page: Page }) 
   await tabToWorkflowControl({ control: grid.locator('[tabindex="0"]').first(), page })
   await page.keyboard.press('Control+Home')
   await expect(grid.locator('thead').getByRole('checkbox')).toBeFocused()
+}
+
+async function expectCountNounClipped({ count }: { count: Locator }) {
+  await expect(count.locator('.page-controls__count-window')).toHaveCSS('overflow', 'hidden')
+  await expect
+    .poll(() =>
+      count.evaluate((element) => {
+        const text = element.querySelector('.page-controls__count-text')
+        const clip = element.querySelector('.page-controls__count-window')
+        const node = text?.firstChild
+
+        if (
+          !text ||
+          !clip ||
+          !node ||
+          text.childNodes.length !== 1 ||
+          node.nodeType !== Node.TEXT_NODE
+        ) {
+          return false
+        }
+        const content = node.textContent || ''
+        const prefix = content.replace(/\s+items?$/i, '')
+        const range = document.createRange()
+
+        range.setStart(node, 0)
+        range.setEnd(node, prefix.length)
+        const visible = range.getBoundingClientRect()
+        const windowBox = clip.getBoundingClientRect()
+
+        range.setStart(node, prefix.length + 1)
+        range.setEnd(node, content.length)
+        const noun = range.getBoundingClientRect()
+
+        return (
+          visible.left >= windowBox.left - 1 &&
+          visible.right <= windowBox.right + 1 &&
+          (noun.left >= windowBox.right - 1 || noun.right <= windowBox.left + 1)
+        )
+      }),
+    )
+    .toBe(true)
+}
+
+async function captureToastNotifications({ page }: { page: Page }) {
+  await page.addInitScript(() => {
+    const doc = document as Document & {
+      ariaNotify?: (message: string, options?: { priority: string }) => void
+    }
+    if (
+      Array.isArray((window as unknown as { toastAnnouncements?: string[] }).toastAnnouncements)
+    ) {
+      return
+    }
+    const notify = doc.ariaNotify
+    const messages: string[] = []
+    ;(window as unknown as { toastAnnouncements: string[] }).toastAnnouncements = messages
+    Object.defineProperty(doc, 'ariaNotify', {
+      configurable: true,
+      value: (message: string, options: { priority: string }) => {
+        messages.push(message)
+        notify?.call(doc, message, options)
+      },
+    })
+  })
 }

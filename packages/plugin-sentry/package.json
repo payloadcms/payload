@@ -1,6 +1,6 @@
 {
   "name": "@payloadcms/plugin-sentry",
-  "version": "4.0.0-beta.12",
+  "version": "4.0.0-beta.13",
   "description": "Sentry plugin for Payload",
   "keywords": [
     "cms",
@@ -72,7 +72,7 @@
     "@sentry/types": "^9.5.0"
   },
   "devDependencies": {
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "payload": "workspace:*"
   },

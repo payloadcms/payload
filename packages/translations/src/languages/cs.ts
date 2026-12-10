@@ -373,7 +373,7 @@ export const csTranslations: DefaultTranslationsObject = {
     and: 'a',
     anotherUser: 'Jiný uživatel',
     anotherUserTakenOver: 'Jiný uživatel převzal úpravy tohoto dokumentu.',
-    apiResponse: 'Odpověď API',
+    apiResponse: 'Odpověď API, pouze pro čtení',
     applyChanges: 'Použít změny',
     ascending: 'Vzestupně',
     auto: 'Automaticky',
@@ -662,6 +662,7 @@ export const csTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Umístění složky',
     goTo: 'Přejděte na "{{name}}"',
+    invalidParent: 'Vyberte jiný nadřazený dokument. Tento výběr by vytvořil cyklus.',
     itemsMovedTo: '{{title}} byl přesunut do {{destination}}',
     itemsMovedToRoot: '{{title}} přesunuto do kořenové složky',
     moveTo: 'Přesunout do...',
@@ -721,6 +722,11 @@ export const csTranslations: DefaultTranslationsObject = {
     addFile: 'Přidat soubor',
     addFiles: 'Přidat soubory',
     bulkUpload: 'Hromadné nahrání',
+    bulkUploadFailed: 'Nepodařilo se nahrát {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Nahráno {{count}} z {{total}} {{label}}. Opravte zbývající a uložte znovu.',
+    bulkUploadPosition: '{{current}} z {{total}}',
+    bulkUploadSucceeded: 'Nahráno {{count}} {{label}}.',
     cancelUpload: 'Zrušit nahrávání',
     copyLinkToFile: 'Zkopírovat odkaz na soubor',
     copyURL: 'Zkopírovat URL',
@@ -728,6 +734,8 @@ export const csTranslations: DefaultTranslationsObject = {
     cropBottom: 'Dolní úchyt ořezu',
     cropBottomLeft: 'Levý dolní úchyt ořezu',
     cropBottomRight: 'Pravý dolní úchyt ořezu',
+    cropLargerThanImage:
+      'Oblast ořezu je větší než obrázek. Oblast ořezu má {{cropWidth}} × {{cropHeight}} pixelů a obrázek má {{imageWidth}} × {{imageHeight}} pixelů.',
     cropLeft: 'Levý úchyt ořezu',
     cropRight: 'Pravý úchyt ořezu',
     cropToolDescription:
@@ -739,6 +747,7 @@ export const csTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Přetáhněte soubor',
     dragAndDropHere: 'nebo sem přetáhněte soubor',
     editImage: 'Upravit obrázek',
+    file: 'Soubor',
     fileName: 'Název souboru',
     fileSize: 'Velikost souboru',
     filesToUpload: 'Soubory k nahrání',
@@ -756,6 +765,7 @@ export const csTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Vložit ze schránky',
     pasteURL: 'Vložit URL',
     previewSizes: 'Náhled velikostí',
+    processingAndSavingFile: 'Zpracování a ukládání {{filename}}…',
     renameFile: 'Přejmenovat soubor',
     replaceFile: 'Nahradit soubor',
     resumingFile: 'Obnovování {{filename}}',
@@ -766,6 +776,16 @@ export const csTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Nastavit středobod',
     sizes: 'Velikosti',
     sizesFor: 'Velikosti pro {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužívá. {{owners}} vytváří varianty {{mimeType}} kolekce "{{collection}}" na vyžádání a původní soubor se neukládá.',
+    transformKeyNeedsStoredOriginal_other:
+      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužívá. {{owners}} vytvářejí varianty {{mimeType}} kolekce "{{collection}}" na vyžádání a původní soubor se neukládá.',
+    transformKeyNotAppliedAtRequest_one:
+      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužívá. {{owners}} vytváří varianty {{mimeType}} kolekce "{{collection}}" na vyžádání, ale tento klíč v době požadavku nepoužívá.',
+    transformKeyNotAppliedAtRequest_other:
+      'Žádný nakonfigurovaný transformátor tento klíč při nahrávání nepoužívá. {{owners}} vytvářejí varianty {{mimeType}} kolekce "{{collection}}" na vyžádání, ale tento klíč v době požadavku nepoužívají.',
+    transformKeySkippedByCompleteStage:
+      'Transformátor "{{completedTransformer}}" vrátil complete, takže transformátor "{{skippedTransformer}}", který tento klíč používá, nebyl spuštěn.',
     uploadFileMismatch: 'Vybraný soubor neodpovídá přerušenému nahrávání.',
     uploadingFile: 'Nahrávání {{filename}}',
     uploadingFileProgress: 'Nahrávání {{filename}}: {{percent}} %',
@@ -842,9 +862,13 @@ export const csTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Aktuálně publikováno',
     currentlyViewing: 'Aktuálně prohlížíte',
     currentPublishedVersion: 'Aktuálně publikovaná verze',
+    deletedText: 'Odstraněný text',
     draft: 'Koncept',
     draftHasPublishedVersion: 'Koncept (má publikovanou verzi)',
     draftSavedSuccessfully: 'Koncept úspěšně uložen.',
+    duplicateScheduledEvent:
+      'Tato událost je již naplánována na tento čas. Vyberte jiný čas nebo odstraňte stávající událost.',
+    endDeletedText: 'Konec odstraněného textu',
     lastSavedAgo: 'Uloženo před {{distance}}',
     modifiedOnly: 'Pouze upraveno',
     moreVersions: 'Více verzí...',
@@ -871,6 +895,7 @@ export const csTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Vrátit se k publikovanému',
     revertUnsuccessful: 'Vrácení neúspěšné. Nebyla nalezena žádná dříve publikovaná verze.',
     saveDraft: 'Uložit koncept',
+    scheduleAs: 'Naplánovat jako',
     scheduledSuccessfully: 'Úspěšně naplánováno.',
     schedulePublish: 'Naplánovat publikaci',
     selectLocales: 'Vyberte místní verze pro zobrazení',
@@ -892,6 +917,7 @@ export const csTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} verzí nalezeno',
     versionID: 'ID verze',
     versions: 'Verze',
+    versionsCount: '{{label}}, celkem {{count}}',
     viewingVersion: 'Zobrazuji verzi pro {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Zobrazuji verzi pro globální {{entityLabel}}',
     viewingVersions: 'Zobrazuji verze pro {{entityLabel}} {{documentTitle}}',

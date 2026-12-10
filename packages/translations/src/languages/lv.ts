@@ -374,7 +374,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     and: 'Un',
     anotherUser: 'Cits lietotājs',
     anotherUserTakenOver: 'Cits lietotājs ir pārņēmis šī dokumenta rediģēšanu.',
-    apiResponse: 'API atbilde',
+    apiResponse: 'API atbilde, tikai lasāma',
     applyChanges: 'Pielietot izmaiņas',
     ascending: 'Augošā secībā',
     auto: 'Automātiska',
@@ -664,6 +664,7 @@ export const lvTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Mapes atrašanās vieta',
     goTo: 'Dodieties uz "{{name}}"',
+    invalidParent: 'Izvēlieties citu vecākdokumentu. Šī izvēle izveidotu ciklu.',
     itemsMovedTo: '{{title}} tika pārvietots uz {{destination}}',
     itemsMovedToRoot: '{{title}} pārvietots uz sakni',
     moveTo: 'Pārvietot uz...',
@@ -723,6 +724,11 @@ export const lvTranslations: DefaultTranslationsObject = {
     addFile: 'Pievienot failu',
     addFiles: 'Pievienot failus',
     bulkUpload: 'Masveida augšupielāde',
+    bulkUploadFailed: 'Neizdevās augšupielādēt {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Augšupielādēti {{count}} no {{total}} {{label}}. Izlabojiet pārējos un saglabājiet vēlreiz.',
+    bulkUploadPosition: '{{current}} no {{total}}',
+    bulkUploadSucceeded: 'Augšupielādēti {{count}} {{label}}.',
     cancelUpload: 'Atcelt augšupielādi',
     copyLinkToFile: 'Kopēt saiti uz failu',
     copyURL: 'Kopēt URL',
@@ -730,6 +736,8 @@ export const lvTranslations: DefaultTranslationsObject = {
     cropBottom: 'Apakšējais apgriešanas rokturis',
     cropBottomLeft: 'Apakšējais kreisais apgriešanas rokturis',
     cropBottomRight: 'Apakšējais labais apgriešanas rokturis',
+    cropLargerThanImage:
+      'Apgriešanas apgabals ir lielāks par attēlu. Apgriešanas apgabals ir {{cropWidth}} × {{cropHeight}} pikseļi, bet attēls ir {{imageWidth}} × {{imageHeight}} pikseļi.',
     cropLeft: 'Kreisais apgriešanas rokturis',
     cropRight: 'Labais apgriešanas rokturis',
     cropToolDescription:
@@ -741,6 +749,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Ievelciet un nometiet failu',
     dragAndDropHere: 'vai ievelciet un nometiet failu šeit',
     editImage: 'Rediģēt attēlu',
+    file: 'Fails',
     fileName: 'Faila nosaukums',
     fileSize: 'Faila izmērs',
     filesToUpload: 'Faili augšupielādei',
@@ -758,6 +767,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Ielīmēt no starpliktuves',
     pasteURL: 'Ielīmēt URL',
     previewSizes: 'Priekšskatījuma izmēri',
+    processingAndSavingFile: 'Apstrādā un saglabā {{filename}}…',
     renameFile: 'Pārsaukt failu',
     replaceFile: 'Aizstāt failu',
     resumingFile: 'Atsāk {{filename}}',
@@ -768,6 +778,16 @@ export const lvTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Iestatīt fokusa punktu',
     sizes: 'Izmēri',
     sizesFor: 'Izmēri priekš {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Neviens konfigurēts transformators nepiemēro šo atslēgu augšupielādes laikā. {{owners}} veido kolekcijas "{{collection}}" {{mimeType}} variantus pēc pieprasījuma, un oriģinālais fails netiek saglabāts.',
+    transformKeyNeedsStoredOriginal_other:
+      'Neviens konfigurēts transformators nepiemēro šo atslēgu augšupielādes laikā. {{owners}} veido kolekcijas "{{collection}}" {{mimeType}} variantus pēc pieprasījuma, un oriģinālais fails netiek saglabāts.',
+    transformKeyNotAppliedAtRequest_one:
+      'Neviens konfigurēts transformators nepiemēro šo atslēgu augšupielādes laikā. {{owners}} veido kolekcijas "{{collection}}" {{mimeType}} variantus pēc pieprasījuma, taču nepiemēro šo atslēgu pieprasījuma laikā.',
+    transformKeyNotAppliedAtRequest_other:
+      'Neviens konfigurēts transformators nepiemēro šo atslēgu augšupielādes laikā. {{owners}} veido kolekcijas "{{collection}}" {{mimeType}} variantus pēc pieprasījuma, taču nepiemēro šo atslēgu pieprasījuma laikā.',
+    transformKeySkippedByCompleteStage:
+      'Transformators "{{completedTransformer}}" atgrieza complete, tāpēc transformators "{{skippedTransformer}}", kas piemēro šo atslēgu, netika palaists.',
     uploadFileMismatch: 'Atlasītais fails neatbilst pārtrauktajai augšupielādei.',
     uploadingFile: 'Augšupielādē {{filename}}',
     uploadingFileProgress: 'Augšupielādē {{filename}}: {{percent}}%',
@@ -847,9 +867,13 @@ export const lvTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Pašlaik publicēts',
     currentlyViewing: 'Pašlaik skatās',
     currentPublishedVersion: 'Pašreizējā publicētā versija',
+    deletedText: 'Izdzēstais teksts',
     draft: 'Melnraksts',
     draftHasPublishedVersion: 'Projekts (ir publicēta versija)',
     draftSavedSuccessfully: 'Melnraksts veiksmīgi saglabāts.',
+    duplicateScheduledEvent:
+      'Šis notikums jau ir ieplānots šajā laikā. Izvēlieties citu laiku vai dzēsiet esošo notikumu.',
+    endDeletedText: 'Izdzēstā teksta beigas',
     lastSavedAgo: 'Saglabāts pirms {{distance}}',
     modifiedOnly: 'Tikai modificētie',
     moreVersions: 'Vairāk versijas...',
@@ -876,6 +900,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Atgriezt uz publicēto',
     revertUnsuccessful: 'Atcelšana neveiksmīga. Neatradās iepriekš publicēta versija.',
     saveDraft: 'Saglabāt melnrakstu',
+    scheduleAs: 'Ieplānot kā',
     scheduledSuccessfully: 'Veiksmīgi ieplānots.',
     schedulePublish: 'Ieplānot publicēšanu',
     selectLocales: 'Izvēlēties lokalizācijas, ko rādīt',
@@ -897,6 +922,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     versionCount_other: 'Atrastas {{count}} versijas',
     versionID: 'Versijas ID',
     versions: 'Versijas',
+    versionsCount: '{{label}}, kopā {{count}}',
     viewingVersion: 'Skatās versiju priekš {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Skatās versiju globālajam {{entityLabel}}',
     viewingVersions: 'Skatās versijas priekš {{entityLabel}} {{documentTitle}}',

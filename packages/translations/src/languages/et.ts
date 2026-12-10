@@ -373,7 +373,7 @@ export const etTranslations: DefaultTranslationsObject = {
     and: 'Ja',
     anotherUser: 'Teine kasutaja',
     anotherUserTakenOver: 'Teine kasutaja on võtnud selle dokumendi muutmise üle.',
-    apiResponse: 'API vastus',
+    apiResponse: 'API vastus, kirjutuskaitstud',
     applyChanges: 'Rakenda muudatused',
     ascending: 'Kasvav',
     auto: 'Auto',
@@ -660,6 +660,7 @@ export const etTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Kausta asukoht',
     goTo: 'Mine "{{name}}" juurde',
+    invalidParent: 'Valige teine ülemdokument. See valik tekitaks tsükli.',
     itemsMovedTo: '{{title}} viidi üle {{destination}}',
     itemsMovedToRoot: '{{title}} liigutatud juurikasse',
     moveTo: 'Liiguta...',
@@ -719,6 +720,11 @@ export const etTranslations: DefaultTranslationsObject = {
     addFile: 'Lisa fail',
     addFiles: 'Lisa failid',
     bulkUpload: 'Massiüleslaadimine',
+    bulkUploadFailed: '{{count}} {{label}} üleslaadimine ebaõnnestus.',
+    bulkUploadPartiallySucceeded:
+      'Üles laaditud {{count}}/{{total}} {{label}}. Paranda ülejäänud ja salvesta uuesti.',
+    bulkUploadPosition: '{{current}}/{{total}}',
+    bulkUploadSucceeded: 'Üles laaditud {{count}} {{label}}.',
     cancelUpload: 'Tühista üleslaadimine',
     copyLinkToFile: 'Kopeeri faili link',
     copyURL: 'Kopeeri URL',
@@ -726,6 +732,8 @@ export const etTranslations: DefaultTranslationsObject = {
     cropBottom: 'Alumine kärpimispide',
     cropBottomLeft: 'Alumine vasak kärpimispide',
     cropBottomRight: 'Alumine parem kärpimispide',
+    cropLargerThanImage:
+      'Kärpeala on pildist suurem. Kärpeala on {{cropWidth}} × {{cropHeight}} pikslit ja pilt on {{imageWidth}} × {{imageHeight}} pikslit.',
     cropLeft: 'Vasak kärpimispide',
     cropRight: 'Parem kärpimispide',
     cropToolDescription:
@@ -737,6 +745,7 @@ export const etTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Lohista ja aseta fail',
     dragAndDropHere: 'või lohista ja aseta fail siia',
     editImage: 'Muuda pilti',
+    file: 'Fail',
     fileName: 'Failinimi',
     fileSize: 'Failisuurus',
     filesToUpload: 'Üleslaetavad failid',
@@ -753,6 +762,7 @@ export const etTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Kleebi lõikelaualt',
     pasteURL: 'Kleebi URL',
     previewSizes: 'Eelvaate suurused',
+    processingAndSavingFile: '{{filename}} töödeldakse ja salvestatakse…',
     renameFile: 'Faili ümbernimetamine',
     replaceFile: 'Asendage fail',
     resumingFile: 'Jätkatakse faili {{filename}}',
@@ -763,6 +773,16 @@ export const etTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Määra fookuspunkt',
     sizes: 'Suurused',
     sizesFor: 'Suurused {{label}} jaoks',
+    transformKeyNeedsStoredOriginal_one:
+      'Ükski seadistatud muundur ei rakenda seda võtit üleslaadimisel. {{owners}} loob kogu "{{collection}}" {{mimeType}}-variandid päringu korral ja algset faili ei salvestata.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ükski seadistatud muundur ei rakenda seda võtit üleslaadimisel. {{owners}} loovad kogu "{{collection}}" {{mimeType}}-variandid päringu korral ja algset faili ei salvestata.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ükski seadistatud muundur ei rakenda seda võtit üleslaadimisel. {{owners}} loob kogu "{{collection}}" {{mimeType}}-variandid päringu korral, kuid ei rakenda seda võtit päringu ajal.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ükski seadistatud muundur ei rakenda seda võtit üleslaadimisel. {{owners}} loovad kogu "{{collection}}" {{mimeType}}-variandid päringu korral, kuid ei rakenda seda võtit päringu ajal.',
+    transformKeySkippedByCompleteStage:
+      'Muundur "{{completedTransformer}}" tagastas complete, seega muundurit "{{skippedTransformer}}", mis seda võtit rakendab, ei käivitatud.',
     uploadFileMismatch: 'Valitud fail ei vasta katkestatud üleslaadimisele.',
     uploadingFile: 'Laaditakse üles {{filename}}',
     uploadingFileProgress: 'Laaditakse üles {{filename}}: {{percent}}%',
@@ -839,9 +859,13 @@ export const etTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Praegu avaldatud',
     currentlyViewing: 'Praegu vaatamine',
     currentPublishedVersion: 'Praegune avaldatud versioon',
+    deletedText: 'Kustutatud tekst',
     draft: 'Mustand',
     draftHasPublishedVersion: 'Mustand (on avaldatud versioon)',
     draftSavedSuccessfully: 'Mustand edukalt salvestatud.',
+    duplicateScheduledEvent:
+      'See sündmus on sellele ajale juba ajastatud. Valige teine aeg või kustutage olemasolev sündmus.',
+    endDeletedText: 'Kustutatud teksti lõpp',
     lastSavedAgo: 'Salvestatud {{distance}} tagasi',
     modifiedOnly: 'Muudetud ainult',
     moreVersions: 'Rohkem versioone...',
@@ -868,6 +892,7 @@ export const etTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Taasta avaldatud seisund',
     revertUnsuccessful: 'Tagasipöördumine ebaõnnestus. Eelnevalt avaldatud versiooni ei leitud.',
     saveDraft: 'Salvesta mustand',
+    scheduleAs: 'Planeeri kui',
     scheduledSuccessfully: 'Planeeritud edukalt.',
     schedulePublish: 'Planeeri avaldamine',
     selectLocales: 'Vali kuvatavad keeled',
@@ -889,6 +914,7 @@ export const etTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} versiooni leitud',
     versionID: 'Versiooni ID',
     versions: 'Versioonid',
+    versionsCount: '{{label}}, kokku {{count}}',
     viewingVersion: 'Vaatan versiooni {{entityLabel}} {{documentTitle}} jaoks',
     viewingVersionGlobal: 'Vaatan versiooni globaalse {{entityLabel}} jaoks',
     viewingVersions: 'Vaatan versioone {{entityLabel}} {{documentTitle}} jaoks',

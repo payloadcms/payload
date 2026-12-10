@@ -1154,24 +1154,31 @@ test.describe('Multi Tenant', () => {
 
   test.describe('Tenant Selector', () => {
     test('should let nav sections own their inline spacing', async () => {
+      // The suite shares one page, and later tests expect the nav not to overlay the content
+      const previousViewport = page.viewportSize()!
       await page.setViewportSize({ height: 900, width: 600 })
-      await loginClientSide({
-        data: credentials.admin,
-        page,
-        serverURL,
-      })
 
-      await page.goto(tenantsURL.list)
-      await openNav(page)
+      try {
+        await loginClientSide({
+          data: credentials.admin,
+          page,
+          serverURL,
+        })
 
-      const [navBox, navGroupBox] = await Promise.all([
-        page.locator('.nav').boundingBox(),
-        page.locator('.nav-group').first().boundingBox(),
-      ])
+        await page.goto(tenantsURL.list)
+        await openNav(page)
 
-      expect(navBox).not.toBeNull()
-      expect(navGroupBox).not.toBeNull()
-      expect(Math.abs(navGroupBox!.x - navBox!.x)).toBeLessThanOrEqual(1)
+        const [navBox, navGroupBox] = await Promise.all([
+          page.locator('.nav').boundingBox(),
+          page.locator('.nav-group').first().boundingBox(),
+        ])
+
+        expect(navBox).not.toBeNull()
+        expect(navGroupBox).not.toBeNull()
+        expect(Math.abs(navGroupBox!.x - navBox!.x)).toBeLessThanOrEqual(1)
+      } finally {
+        await page.setViewportSize(previousViewport)
+      }
     })
 
     test('should populate tenant selector on login', async () => {
@@ -1605,9 +1612,15 @@ test.describe('Multi Tenant', () => {
       await expect(moveModal).toBeVisible()
 
       // The miller columns should only show Blue Dog folders
-      await expect(moveModal.getByText('Blue Dog Documents')).toBeVisible()
-      await expect(moveModal.getByText('Steel Cat Documents')).toBeHidden()
-      await expect(moveModal.getByText('Anchor Bar Files')).toBeHidden()
+      await expect(
+        moveModal.getByRole('button', { name: 'Blue Dog Documents', exact: true }),
+      ).toBeVisible()
+      await expect(
+        moveModal.getByRole('button', { name: 'Steel Cat Documents', exact: true }),
+      ).toBeHidden()
+      await expect(
+        moveModal.getByRole('button', { name: 'Anchor Bar Files', exact: true }),
+      ).toBeHidden()
     })
 
     test('should show all tenant folders when tenant selector is cleared', async () => {
@@ -1831,9 +1844,6 @@ async function selectDocumentTenant({
   payload: PayloadTestSDK<Config>
   tenant: string
 }): Promise<void> {
-  if (!(await page.locator('#assign-tenant-field-modal').isVisible())) {
-    await closeNav(page)
-  }
   await openAssignTenantModal({ page, payload })
   await selectInput({
     multiSelect: false,

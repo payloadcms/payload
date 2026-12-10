@@ -352,6 +352,13 @@ describe('buildPolymorphicJoinQuery', () => {
   })
 
   it('applies the shared where clause independently to each target branch', () => {
+    const query = renderQuery(buildQuery({ where: { title: { equals: 'available' } } }))
+
+    expect(query.sql.match(/"title" = \?/g)).toHaveLength(2)
+    expect(query.params.filter((value) => value === 'available')).toHaveLength(2)
+  })
+
+  it('resolves relationTo in each target branch and drops branches it excludes', () => {
     const query = renderQuery(
       buildQuery({
         where: {
@@ -360,11 +367,11 @@ describe('buildPolymorphicJoinQuery', () => {
       }),
     )
 
-    expect(query.sql.match(/"title" = \?/g)).toHaveLength(2)
-    expect(query.sql).toContain('? = ?')
-    expect(query.params.filter((value) => value === 'available')).toHaveLength(2)
-    expect(query.params).toContain('articles')
-    expect(query.params).toContain('notes')
+    expect(query.sql).toContain('from "join_articles"')
+    expect(query.sql).not.toContain('from "join_notes"')
+    expect(query.sql).not.toContain('? = ?')
+    expect(query.sql.match(/"title" = \?/g)).toHaveLength(1)
+    expect(query.params.filter((value) => value === 'available')).toHaveLength(1)
   })
 
   it('scopes every target to the active branch and returns canonical IDs', () => {

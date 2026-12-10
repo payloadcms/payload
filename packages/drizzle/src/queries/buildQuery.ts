@@ -10,7 +10,13 @@ import { parseParams } from './parseParams.js'
 
 export type BuildQueryJoinAliases = {
   condition: SQL
-  // with parent
+  /**
+   * The join can match more than one row for each row it joins from, such as array rows, block
+   * rows, or hasMany values. Negated operators on a path through such a join are built as a
+   * `NOT EXISTS` subquery, so they match when no row matches.
+   */
+  fansOut?: boolean
+  /** Marks array joins, so sorting by one of their columns groups the results by ID. */
   isOneToMany?: boolean
   queryPath?: string
   table: GenericTable | PgTableWithColumns<any>
