@@ -148,4 +148,66 @@ test.suite('Uploads - _metadata field', { config: './config.ts' }, () => {
       ).toEqual({ cameraMake: 'Canon', iso: 200 })
     }
   })
+
+  const expected = { cameraMake: 'Canon', iso: 200 }
+
+  test('should clear _metadata when a new file replaces the old one', async ({ payload }) => {
+    const doc = await createWithMetadata({ payload })
+
+    const updated = await payload.update({
+      id: doc.id,
+      collection: mediaSlug,
+      data: {},
+      filePath: path.resolve(dirname, './small.png'),
+      overrideAccess: true,
+    })
+
+    expect(updated._metadata).toBeNull()
+  })
+
+  test('should keep _metadata when the file stays the same', async ({ payload }) => {
+    const doc = await createWithMetadata({ payload })
+
+    await payload.update({
+      id: doc.id,
+      collection: mediaSlug,
+      data: { alt: 'edited' },
+      overrideAccess: true,
+    })
+    await payload.update({
+      id: doc.id,
+      collection: mediaSlug,
+      data: { focalX: 10, focalY: 20 },
+      overrideAccess: true,
+    })
+    await payload.update({
+      id: doc.id,
+      collection: mediaSlug,
+      data: { _transforms: { crop: { height: 10, width: 10, x: 0, y: 0 } } },
+      overrideAccess: true,
+    })
+    await payload.renameFile({
+      id: doc.id,
+      collection: mediaSlug,
+      filename: 'renamed.png',
+      overrideAccess: true,
+    })
+
+    expect(
+      (await payload.findByID({ id: doc.id, collection: mediaSlug, overrideAccess: true }))
+        ._metadata,
+    ).toEqual(expected)
+  })
+
+  test('should copy _metadata on duplicate', async ({ payload }) => {
+    const doc = await createWithMetadata({ payload })
+
+    const copy = await payload.duplicate({
+      id: doc.id,
+      collection: mediaSlug,
+      overrideAccess: true,
+    })
+
+    expect(copy._metadata).toEqual(expected)
+  })
 })

@@ -125,7 +125,6 @@ export const getBaseUploadFields = ({ collection, config }: Options): Field[] =>
     name: '_metadata',
     type: 'json',
     admin: { disabled: true },
-    defaultValue: null,
     interfaceName: 'FileMetadata',
     jsonSchema: {
       fileMatch: ['payload://upload-file-metadata'],
