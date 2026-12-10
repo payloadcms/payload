@@ -581,6 +581,7 @@ export const csTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Umístění složky',
     goTo: 'Přejděte na "{{name}}"',
+    invalidParent: 'Vyberte jiný nadřazený dokument. Tento výběr by vytvořil cyklus.',
     itemsMovedTo: '{{title}} byl přesunut do {{destination}}',
     itemsMovedToRoot: '{{title}} přesunuto do kořenové složky',
     moveTo: 'Přesunout do...',

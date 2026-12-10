@@ -584,6 +584,7 @@ export const jaTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'フォルダーの場所',
     goTo: '「{{name}}」へ移動してください。',
+    invalidParent: '別の親ドキュメントを選択してください。この選択では循環が発生します。',
     itemsMovedTo: '{{title}}は{{destination}}に移動しました',
     itemsMovedToRoot: '{{title}}がルートに移動されました',
     moveTo: '移動先...',

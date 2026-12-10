@@ -572,6 +572,7 @@ export const arTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'موقع المجلد',
     goTo: 'اذهب إلى "{{name}}"',
+    invalidParent: 'اختر عنصرًا أبًا آخر. سيؤدي هذا الاختيار إلى إنشاء حلقة.',
     itemsMovedTo: '{{title}} تم نقله إلى {{destination}}',
     itemsMovedToRoot: '{{title}} تم نقله إلى الجذر',
     moveTo: 'الانتقال إلى...',

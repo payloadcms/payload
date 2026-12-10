@@ -589,6 +589,7 @@ export const idTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Lokasi folder',
     goTo: 'Buka "{{name}}"',
+    invalidParent: 'Pilih dokumen induk lain. Pilihan ini akan membuat siklus.',
     itemsMovedTo: '{{title}} dipindahkan ke {{destination}}',
     itemsMovedToRoot: '{{title}} dipindahkan ke akar',
     moveTo: 'Pindahkan ke...',

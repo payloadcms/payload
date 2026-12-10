@@ -584,6 +584,7 @@ export const hrTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Lokacija mape',
     goTo: 'Idite na "{{name}}"',
+    invalidParent: 'Odaberite drugi nadređeni dokument. Ovaj bi odabir stvorio petlju.',
     itemsMovedTo: '{{title}} premješten na {{destination}}',
     itemsMovedToRoot: '{{title}} premješten u korijen',
     moveTo: 'Premjesti u...',
