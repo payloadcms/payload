@@ -40,7 +40,18 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
     () => ({
       escapeDeactivates: false,
       initialFocus: () => {
-        const modal = getRootNode({ element: containerRef.current }).getElementById(modalID)
+        const root = getRootNode({ element: containerRef.current })
+        const modal = root.getElementById(modalID)
+        const activeElement = getDeepestActiveElement({ root })
+
+        if (
+          activeElement instanceof HTMLElement &&
+          activeElement !== modal &&
+          modal?.contains(activeElement)
+        ) {
+          return activeElement
+        }
+
         const heading = modal?.querySelector<HTMLElement>('h1, h2, h3, h4, h5, h6')
 
         if (heading) {
@@ -69,7 +80,7 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
       return
     }
 
-    let hasFocusedTitle = false
+    let hasResolvedInitialFocus = false
     const root = getRootNode({ element: containerRef.current })
 
     const updateTitle = () => {
@@ -82,8 +93,12 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
         }
         modal.setAttribute('aria-labelledby', heading.id)
         modal.removeAttribute('aria-label')
+        // A later mutation must not restart initial focus after the user has entered the dialog.
+        const shouldResolveInitialFocus = !hasResolvedInitialFocus
+        hasResolvedInitialFocus = true
+
         if (
-          !hasFocusedTitle &&
+          shouldResolveInitialFocus &&
           trapFocus &&
           focusTrapOptions?.initialFocus === undefined &&
           !isWithinInertTree({ element: modal }) &&
@@ -92,7 +107,6 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
         ) {
           heading.tabIndex = -1
           heading.focus({ preventScroll: true })
-          hasFocusedTitle = getDeepestActiveElement({ root }) === heading
         }
       }
     }

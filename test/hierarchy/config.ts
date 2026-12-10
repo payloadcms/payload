@@ -17,6 +17,12 @@ import { foldersSlug, folderTagDocumentsSlug } from './shared.js'
 export const Categories: CollectionConfig = {
   slug: 'categories',
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#39FF14' }, // Neon Green
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
     useAsTitle: 'name',
   },
   fields: [
@@ -28,12 +34,6 @@ export const Categories: CollectionConfig = {
   ],
   hierarchy: {
     admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#39FF14' }, // Neon Green
-          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
-        },
-      },
       injectSidebarTab: false,
     },
     parentFieldName: 'parent',
@@ -45,6 +45,12 @@ export const Categories: CollectionConfig = {
 export const Pages: CollectionConfig = {
   slug: 'pages',
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#FF1493' }, // Neon Pink
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
     useAsTitle: 'title',
   },
   fields: [
@@ -59,14 +65,6 @@ export const Pages: CollectionConfig = {
     },
   ],
   hierarchy: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#FF1493' }, // Neon Pink
-          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
-        },
-      },
-    },
     parentFieldName: 'parent',
     slugField: 'slug', // Use dedicated slug field for _h_slugPath
   },
@@ -77,6 +75,12 @@ export const Pages: CollectionConfig = {
 export const Regions: CollectionConfig = {
   slug: 'regions',
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#ff0077' }, // Neon Cyan
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
     group: 'Geography',
     useAsTitle: 'name',
   },
@@ -88,14 +92,6 @@ export const Regions: CollectionConfig = {
     },
   ],
   hierarchy: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#ff0077' }, // Neon Cyan
-          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
-        },
-      },
-    },
     parentFieldName: 'parent',
   },
   versions: false,
@@ -105,6 +101,12 @@ export const Regions: CollectionConfig = {
 export const Departments: CollectionConfig = {
   slug: 'departments',
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#FF6600' }, // Neon Orange
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
     useAsTitle: 'deptName',
   },
   fields: [
@@ -115,14 +117,6 @@ export const Departments: CollectionConfig = {
     },
   ],
   hierarchy: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#FF6600' }, // Neon Orange
-          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
-        },
-      },
-    },
     parentFieldName: 'parentDept',
     slugPathFieldName: '_breadcrumbSlug',
     titlePathFieldName: '_breadcrumbTitle',
@@ -156,6 +150,12 @@ export const Divisions: CollectionConfig = {
 export const Organizations: CollectionConfig = {
   slug: 'organizations',
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#00BFFF' }, // Neon Blue
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
     useAsTitle: 'title',
   },
   fields: [
@@ -181,14 +181,6 @@ export const Organizations: CollectionConfig = {
     },
   ],
   hierarchy: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#00BFFF' }, // Neon Blue
-          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
-        },
-      },
-    },
     parentFieldName: 'parent',
   },
   versions: {
@@ -208,6 +200,12 @@ export const Folders: CollectionConfig = {
     update: () => ({ isLocked: { not_equals: true } }),
   },
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#BF00FF' }, // Neon Purple
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
     defaultColumns: ['name', 'parentFolder'],
     useAsTitle: 'name',
   },
@@ -223,14 +221,6 @@ export const Folders: CollectionConfig = {
     },
   ],
   folders: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#BF00FF' }, // Neon Purple
-          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
-        },
-      },
-    },
     collectionSpecific: { fieldName: 'allowedTypes' },
     parentFieldName: 'parentFolder',
   },
@@ -258,6 +248,12 @@ export const FolderTagDocuments: CollectionConfig = {
 export const Products: CollectionConfig = {
   slug: 'products',
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#FFFF00' }, // Neon Yellow
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
     defaultColumns: ['name', 'parentFolder'],
     useAsTitle: 'name',
   },
@@ -276,14 +272,6 @@ export const Products: CollectionConfig = {
     createFolderField({ relationTo: 'folders' }),
   ],
   hierarchy: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#FFFF00' }, // Neon Yellow
-          path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
-        },
-      },
-    },
     parentFieldName: 'parent',
   },
   versions: {

@@ -502,7 +502,9 @@ describe('Auth', () => {
       await page.fill('#field-serverFunctionPassword', 'invalid-password')
       await page.getByText('Custom Login', { exact: true }).click()
 
-      await expect(page.getByRole('alert')).toBeVisible()
+      await expect(
+        page.getByRole('alert').filter({ has: page.locator('.banner--type-danger') }),
+      ).toBeVisible()
       await expect(page).toHaveURL(
         formatAdminURL({ adminRoute, path: serverFunctionsPath, serverURL }),
       )
