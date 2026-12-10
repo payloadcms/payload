@@ -429,7 +429,7 @@ export const renderListView = async (
       ? renderCollectionIcon({
           collectionConfig,
           importMap: payload.importMap,
-          placement: 'bulk-move-drawer',
+          placement: 'move-drawer',
         })
       : undefined
   const documentURLs =

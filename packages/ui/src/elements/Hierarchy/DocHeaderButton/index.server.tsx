@@ -33,12 +33,21 @@ export const HierarchyButton: React.FC<HierarchyButtonServerProps> = ({
     <DiagramIcon size={16} />
   )
 
+  const moveDrawerIcon = hierarchyCollectionConfig?.hierarchy
+    ? renderCollectionIcon({
+        collectionConfig: hierarchyCollectionConfig,
+        importMap: payload.importMap,
+        placement: 'move-drawer',
+      })
+    : undefined
+
   return (
     <HierarchyButtonClient
       fieldName={fieldName}
       hasMany={hasMany}
       hierarchyCollectionSlug={hierarchyCollectionSlug}
       Icon={icon}
+      moveDrawerIcon={moveDrawerIcon}
     />
   )
 }

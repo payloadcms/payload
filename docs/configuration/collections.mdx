@@ -296,7 +296,7 @@ Set `admin.components.Icon` to a [custom component path](../custom-components/ov
 
 The component receives a `sizeVariant` prop of `'default'` or `'small'`. Grid cards request `'default'`. Import `CollectionIconProps` from `payload` to type the component.
 
-Use the optional `placement` prop to adapt the icon to where it appears. Payload passes `'grid-card'`, `'table-cell'`, `'document-header'`, `'hierarchy-field'`, `'bulk-move-drawer'`, `'sidebar-tab'`, or `'sidebar-tree'`. Provide a default appearance for uses where the placement is absent.
+Use the optional `placement` prop to adapt the icon to where it appears. Payload passes `'grid-card'`, `'table-cell'`, `'document-header'`, `'hierarchy-field'`, `'move-drawer'`, `'sidebar-tab'`, or `'sidebar-tree'`. Single and bulk move pickers both use `'move-drawer'`. Provide a default appearance for uses where the placement is absent.
 
 Icons that use `currentColor` inherit the card's muted icon color. To reuse that color in custom styles, reference `--document-card-icon-color` and provide a fallback for anywhere outside a card.
 

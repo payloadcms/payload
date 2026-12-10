@@ -120,6 +120,7 @@ export function renderCell({
 
   // Check if this is a hierarchy relationship field and pre-render the icon
   let hierarchyIcon: React.ReactNode = undefined
+  let moveDrawerIcon: React.ReactNode
   if (clientField.type === 'relationship' && 'relationTo' in clientField) {
     const relationTo = clientField.relationTo
     if (typeof relationTo === 'string') {
@@ -129,6 +130,11 @@ export function renderCell({
           collectionConfig: relatedCollectionConfig,
           importMap: payload.importMap,
           placement: 'table-cell',
+        })
+        moveDrawerIcon = renderCollectionIcon({
+          collectionConfig: relatedCollectionConfig,
+          importMap: payload.importMap,
+          placement: 'move-drawer',
         })
       }
     }
@@ -140,6 +146,7 @@ export function renderCell({
     customCellProps: {
       ...baseCellClientProps.customCellProps,
       ...(hierarchyIcon ? { hierarchyIcon } : {}),
+      ...(moveDrawerIcon ? { moveDrawerIcon } : {}),
     },
     field: enrichedClientField,
     link: shouldLink,

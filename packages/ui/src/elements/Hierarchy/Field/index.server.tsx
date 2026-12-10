@@ -19,10 +19,19 @@ export const HierarchyField: React.FC<RelationshipFieldServerProps> = (props) =>
       })
     : undefined
 
+  const moveDrawerIcon = hierarchyCollectionConfig?.hierarchy
+    ? renderCollectionIcon({
+        collectionConfig: hierarchyCollectionConfig,
+        importMap: payload.importMap,
+        placement: 'move-drawer',
+      })
+    : undefined
+
   return (
     <HierarchyFieldClient
       field={clientField}
       Icon={renderedIcon}
+      moveDrawerIcon={moveDrawerIcon}
       path={props.path}
       permissions={props.permissions}
       readOnly={props.readOnly}

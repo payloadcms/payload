@@ -1466,6 +1466,10 @@ test.describe('Hierarchy Sidebar', () => {
       const footer = modal.locator('.dialog__footer')
 
       await expect(footer).toContainText(childFolderName)
+      await expect(footer.locator('.colored-diagram-icon').first()).toHaveAttribute(
+        'data-placement',
+        'move-drawer',
+      )
       await expect(footer.locator('.colored-diagram-icon svg').first()).toHaveAttribute(
         'width',
         '24',
@@ -1912,7 +1916,12 @@ test.describe('Hierarchy Sidebar', () => {
             .locator('.hierarchy-column-item__checkbox')
             .click()
 
-          await modal.locator('.dialog__footer').getByRole('button', { name: 'Confirm' }).dblclick()
+          const footer = modal.locator('.dialog__footer')
+          await expect(footer.locator('.colored-diagram-icon').first()).toHaveAttribute(
+            'data-placement',
+            'move-drawer',
+          )
+          await footer.getByRole('button', { name: 'Confirm' }).dblclick()
 
           await expect(modal).toBeHidden()
           await expect.poll(() => moveRequestCount).toBe(1)

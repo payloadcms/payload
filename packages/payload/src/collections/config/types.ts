@@ -411,10 +411,10 @@ export type BaseListFilter = BaseFilter
 
 export type CollectionIconProps = {
   placement?:
-    | 'bulk-move-drawer'
     | 'document-header'
     | 'grid-card'
     | 'hierarchy-field'
+    | 'move-drawer'
     | 'sidebar-tab'
     | 'sidebar-tree'
     | 'table-cell'

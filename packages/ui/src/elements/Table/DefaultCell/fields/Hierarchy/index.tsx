@@ -96,13 +96,14 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
   const IconComponent = hierarchyConfig?.allowHasMany === false ? FolderIcon : TagIcon
   const hierarchyIcon = customCellProps?.hierarchyIcon as React.ReactNode | undefined
   const icon = hierarchyIcon ?? <IconComponent />
+  const moveDrawerIcon = customCellProps?.moveDrawerIcon as React.ReactNode | undefined
 
   // Set up the hierarchy modal
   const [HierarchyModal, , { openModal }] = useHierarchyModal({
     disabledIds,
     filterByCollection,
     hierarchyCollectionSlug: hierarchyCollectionSlug || '',
-    Icon: icon,
+    Icon: moveDrawerIcon ?? icon,
   })
 
   // Lazy-mount the modal so its column browser doesn't eagerly fetch root items
