@@ -196,8 +196,14 @@ function HierarchyDeletionWarningContent({
             </React.Suspense>
           </span>
           <span className={`${baseClass}__title`}>{item.title || collectionLabel}</span>
-          <span className={`${baseClass}__collection`}>{collectionLabel}</span>
-          <span className={`${baseClass}__action`}>{actionLabel}</span>
+          <span className={`${baseClass}__collection-cell`}>
+            <span className={`${baseClass}__field-label`}>{t('general:collection')}: </span>
+            <span className={`${baseClass}__collection`}>{collectionLabel}</span>
+          </span>
+          <span className={`${baseClass}__action-cell`}>
+            <span className={`${baseClass}__field-label`}>{t('commandPalette:actions')}: </span>
+            <span className={`${baseClass}__action`}>{actionLabel}</span>
+          </span>
         </div>
         {(item.children.length > 0 ||
           (isSelectedItem &&
@@ -218,9 +224,17 @@ function HierarchyDeletionWarningContent({
   return (
     <div className={baseClass} id={id}>
       {selectedPreview?.status === 'ready' ? (
-        <ul className={`${baseClass}__items`}>
-          {selectedPreview.items.map((item, index) => renderItem(item, index, true))}
-        </ul>
+        <>
+          <div aria-hidden="true" className={`${baseClass}__headings`}>
+            <span />
+            <span>{t('general:document')}</span>
+            <span>{t('general:collection')}</span>
+            <span>{t('commandPalette:actions')}</span>
+          </div>
+          <ul className={`${baseClass}__items`}>
+            {selectedPreview.items.map((item, index) => renderItem(item, index, true))}
+          </ul>
+        </>
       ) : (
         <p className={`${baseClass}__status`} role="status">
           {selectedPreview?.status === 'error' ? t('error:unknown') : t('general:loading')}
