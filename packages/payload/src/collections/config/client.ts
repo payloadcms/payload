@@ -14,6 +14,7 @@ import type { SanitizedUploadConfig, UploadInstructionsCapability } from '../../
 import type { SanitizedCollectionConfig } from './types.js'
 
 import { createClientFields } from '../../fields/config/client.js'
+import { resolveClientLabel } from '../../utilities/resolveClientLabel.js'
 
 export type ServerOnlyCollectionProperties = keyof Pick<
   SanitizedCollectionConfig,
@@ -277,14 +278,8 @@ export const createClientCollectionConfig = ({
 
       case 'labels':
         clientCollection.labels = {
-          plural:
-            typeof collection.labels.plural === 'function'
-              ? collection.labels.plural({ i18n, t: i18n.t as TFunction })
-              : collection.labels.plural,
-          singular:
-            typeof collection.labels.singular === 'function'
-              ? collection.labels.singular({ i18n, t: i18n.t as TFunction })
-              : collection.labels.singular,
+          plural: resolveClientLabel(collection.labels.plural, i18n),
+          singular: resolveClientLabel(collection.labels.singular, i18n),
         }
 
         break
