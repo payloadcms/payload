@@ -24,13 +24,16 @@ export const prettySyncLoggerDestination: PinoPretty.PrettyStream = build({
 export const defaultLoggerOptions: PinoPretty.PrettyStream = build(prettyOptions)
 
 export const getLogger = (name = 'payload', logger?: Config['logger']): PayloadLogger => {
+  // Logging can be disabled globally via the DISABLE_LOGGING environment variable
+  const enabled = process.env.DISABLE_LOGGING !== 'true'
+
   if (!logger) {
-    return pino(defaultLoggerOptions)
+    return pino({ enabled }, defaultLoggerOptions)
   }
 
   // Synchronous logger used by bin scripts
   if (logger === 'sync') {
-    return pino(prettySyncLoggerDestination)
+    return pino({ enabled }, prettySyncLoggerDestination)
   }
 
   // Check if logger is an object
@@ -41,13 +44,9 @@ export const getLogger = (name = 'payload', logger?: Config['logger']): PayloadL
       options.name = name
     }
 
-    if (!options.enabled) {
-      options.enabled = process.env.DISABLE_LOGGING !== 'true'
-    }
+    options.enabled ??= enabled
 
     return pino(options, destination)
-  } else {
-    // Instantiated logger
-    return logger
   }
+  return logger
 }
