@@ -200,6 +200,49 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     },
   )
 
+  test('restores the stored file while preserving public version read hooks', async ({
+    onTestFinished,
+    payload,
+  }) => {
+    const file = await imageFile({ name: 'historical', red: 17 })
+    const doc = await payload.create({ collection, data: {}, file, locale: 'fr' })
+    const {
+      docs: [version],
+    } = await payload.findVersions({ collection, where: { parent: { equals: doc.id } } })
+    await payload.update({
+      id: doc.id,
+      collection,
+      data: {},
+      file: await imageFile({ name: 'replacement', red: 88 }),
+      locale: 'fr',
+    })
+    const hooks = payload.collections[collection].config.hooks
+    const previous = hooks.afterOperation
+    onTestFinished(() => {
+      hooks.afterOperation = previous
+    })
+    let reads = 0
+    hooks.afterOperation = [
+      ...previous,
+      ({ operation, result }) => {
+        if (operation === 'findVersionByID' && 'filename' in result.version) {
+          reads++
+          result.version.filename = 'display-only.png'
+        }
+        return result
+      },
+    ]
+    const args = { id: version!.id, collection, locale: 'fr', overrideAccess: false } as const
+    const shown = await payload.findVersionByID(args)
+    expect(shown.version.filename).toBe('display-only.png')
+    const restored = await payload.restoreFileVersion(args)
+    expect(reads).toBe(2)
+    const bytes = await readFile(
+      path.join(payload.collections[collection].config.upload.staticDir!, restored.filename!),
+    )
+    expect(bytes).toEqual(file.data)
+  })
+
   test('renames only the requested locale through the SDK', async ({ payload, sdk }) => {
     const collection = 'localized-unversioned'
     const english = await payload.create({

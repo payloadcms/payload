@@ -41,10 +41,40 @@ export type Arguments = {
   trash?: boolean
 } & Pick<FindOptions<string, SelectType>, 'select'>
 
-export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
-  args: Arguments,
-  internal?: { onRawVersion: (version: TypeWithVersion<TData>) => void },
-): Promise<TypeWithVersion<TData>> => {
+export const findVersionByIDOperation = <TData extends TypeWithID = any>(args: Arguments) =>
+  readVersionByID<TData>({ args, format: 'public' })
+
+/** Restores use stored file metadata. A public read hook may change the displayed filename. */
+export async function findStoredVersionForRestore({
+  id,
+  collection,
+  overrideAccess,
+  req,
+}: Pick<Arguments, 'collection' | 'id' | 'overrideAccess' | 'req'>) {
+  if (overrideAccess) {
+    const { docs } = await req.payload.db.findVersions({
+      collection: collection.config.slug,
+      limit: 1,
+      locale: 'all',
+      pagination: false,
+      req,
+      where: { id: { equals: id } },
+    })
+    return docs[0]
+  }
+  return readVersionByID({
+    args: { id, collection, depth: 0, overrideAccess, req },
+    format: 'stored',
+  })
+}
+
+async function readVersionByID<TData extends TypeWithID>({
+  args,
+  format,
+}: {
+  args: Arguments
+  format: 'public' | 'stored'
+}): Promise<TypeWithVersion<TData>> {
   const {
     id,
     collection: { config: collectionConfig },
@@ -95,9 +125,10 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
     }),
     versions: true,
   })
-  const dbSelect = internal
-    ? undefined
-    : getVersionFileSelect({ collection: collectionConfig, overrideAccess, select })
+  const dbSelect =
+    format === 'stored'
+      ? undefined
+      : getVersionFileSelect({ collection: collectionConfig, overrideAccess, select })
 
   const inheritsReadAccess = isInheritedReadVersionsAccess(collectionConfig.access.readVersions)
   const shouldPrefetchVersion = !overrideAccess && inheritsReadAccess
@@ -189,10 +220,10 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
       collection: args.collection,
       req,
       row: result,
-      select: internal ? undefined : select,
+      select: format === 'stored' ? undefined : select,
     })
   }
-  internal?.onRawVersion(deepCopyObject(result))
+  const storedVersion = format === 'stored' ? deepCopyObject(result) : undefined
 
   if (!result.version) {
     // Fallback if not selected
@@ -282,5 +313,5 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
   // Return results
   // /////////////////////////////////////
 
-  return result
+  return storedVersion ?? result
 }
