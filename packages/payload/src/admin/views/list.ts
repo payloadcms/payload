@@ -112,6 +112,8 @@ export type ListViewClientProps = {
   listPreferences?: CollectionPreferences
   /** Resolved collection icon for the move drawer footer. */
   MoveDrawerIcon?: React.ReactNode
+  /** Resolved icon displayed in hierarchy Name cells. */
+  NameCellIcon?: React.ReactNode
   newDocumentURL: string
   /**
    * @deprecated
@@ -121,8 +123,6 @@ export type ListViewClientProps = {
   queryPresetPermissions?: SanitizedCollectionPermission
   renderedFilters?: Map<string, React.ReactNode>
   resolvedFilterOptions?: Map<string, ResolvedFilterOptions>
-  /** Resolved collection icon for hierarchy table cells. */
-  TableIcon?: React.ReactNode
   viewType: ViewTypes
 } & ListViewSlots
 

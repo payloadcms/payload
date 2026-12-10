@@ -33,7 +33,7 @@ export type SlotColumn<TRow = Record<string, unknown>> = {
    */
   heading: React.ReactNode
   isLinked?: boolean
-  TableIcon?: React.ReactNode
+  NameCellIcon?: React.ReactNode
 }
 
 export type SlotTableProps<TRow = Record<string, unknown>> = {

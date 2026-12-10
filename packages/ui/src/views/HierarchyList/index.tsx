@@ -47,7 +47,7 @@ export function HierarchyListView(props: ListViewClientProps) {
     hasCreatePermission: hasCreatePermissionFromProps,
     hierarchyData,
     MoveDrawerIcon,
-    TableIcon,
+    NameCellIcon,
     viewType,
   } = props
 
@@ -413,11 +413,11 @@ export function HierarchyListView(props: ListViewClientProps) {
                 .map(([slug, r]) => `${slug}:${r.result.totalDocs}`)
                 .join(',')}`}
               layout={layout}
+              NameCellIcon={NameCellIcon}
               parentFieldName={parentFieldName}
               parentId={parentId}
               relatedGroups={filteredRelatedGroups}
               search={searchFromURL}
-              TableIcon={TableIcon}
               useAsTitle={collectionConfig?.admin?.useAsTitle || 'id'}
             />
           </div>

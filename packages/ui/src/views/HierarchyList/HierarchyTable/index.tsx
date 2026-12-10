@@ -65,14 +65,14 @@ export type HierarchyTableProps = {
   hasCreatePermission?: boolean
   hierarchyLabel: string
   layout?: DocumentLayout
+  /** Resolved hierarchy icon component */
+  NameCellIcon?: React.ReactNode
   parentFieldName?: string
   parentId: null | number | string
   /** Base filters for related collections (keyed by collection slug) */
   relatedBaseFilters?: Record<string, Where>
   relatedGroups: RelatedGroup[]
   search?: string
-  /** Resolved hierarchy icon component */
-  TableIcon?: React.ReactNode
   useAsTitle: string
 }
 
@@ -85,12 +85,12 @@ export function HierarchyTable({
   hasCreatePermission,
   hierarchyLabel,
   layout = 'table',
+  NameCellIcon,
   parentFieldName,
   parentId,
   relatedBaseFilters,
   relatedGroups,
   search,
-  TableIcon,
   useAsTitle,
 }: HierarchyTableProps) {
   const { i18n, t } = useTranslation()
@@ -508,7 +508,7 @@ export function HierarchyTable({
         className: `${baseClass}__col-name`,
         heading: t('general:name'),
         isLinked: true,
-        TableIcon,
+        NameCellIcon,
       },
       {
         accessor: 'collection',
@@ -523,7 +523,7 @@ export function HierarchyTable({
         heading: t('general:updatedAt'),
       },
     ],
-    [TableIcon, t],
+    [NameCellIcon, t],
   )
 
   if (!hasChildren && !hasRelated) {
