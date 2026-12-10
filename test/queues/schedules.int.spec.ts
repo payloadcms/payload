@@ -31,6 +31,8 @@ test.suite(
     test.afterEach(() => {
       _internal_jobSystemGlobals.shouldAutoRun = false
       _internal_jobSystemGlobals.shouldAutoSchedule = false
+      // Tests that freeze or move the job system's clock must not affect the next test
+      _internal_jobSystemGlobals.getCurrentDate = () => new Date()
     })
 
     test.beforeEach(async ({ payload, restClient }) => {
@@ -388,6 +390,108 @@ test.suite(
 
       expect(allSimples.totalDocs).toBe(6)
       expect(allSimples?.docs?.[0]?.title).toBe('This task runs every second - max 2 per second')
+    })
+
+    test('ensure a short job is not queued twice for the same cron slot when scheduling and running are separate', async ({
+      payload,
+    }) => {
+      // Regression test for #20327. A whole second in the near future, so cron slots are predictable.
+      const base = Math.floor(Date.now() / 1000) * 1000 + 10_000
+      const setNow = (offsetMs: number) => {
+        const date = new Date(base + offsetMs)
+        _internal_jobSystemGlobals.getCurrentDate = () => date
+      }
+
+      await withoutAutoRun(async () => {
+        // Queues a job for the next slot
+        setNow(400)
+        const first = await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
+        expect(first.queued).toHaveLength(1)
+
+        // The job is still waiting => skipped. This must not move the schedule.
+        setNow(900)
+        const second = await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
+        expect(second.skipped).toHaveLength(1)
+
+        // The slot passes; the job runs, completes and is deleted
+        setNow(1100)
+        await payload.jobs.run({ overrideAccess: true, queue: 'autorunSecond', silent: true })
+
+        // The next check must queue the following slot (base + 2s), not base + 1s again
+        const third = await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
+        expect(third.queued).toHaveLength(1)
+        expect(third.queued[0]?.waitUntil?.getTime()).toBe(base + 2000)
+
+        // Nothing is runnable yet, so the slot that already ran is not run a second time
+        await payload.jobs.run({ overrideAccess: true, queue: 'autorunSecond', silent: true })
+
+        const allSimples = await payload.find({
+          collection: 'simple',
+          limit: 100,
+          overrideAccess: true,
+        })
+
+        expect(allSimples.totalDocs).toBe(1)
+      })
+    })
+
+    test('ensure missed cron slots are not backfilled after the scheduler was down', async ({
+      payload,
+    }) => {
+      const base = Math.floor(Date.now() / 1000) * 1000 + 10_000
+      const setNow = (offsetMs: number) => {
+        const date = new Date(base + offsetMs)
+        _internal_jobSystemGlobals.getCurrentDate = () => date
+      }
+
+      await withoutAutoRun(async () => {
+        setNow(400)
+        await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
+        setNow(1100)
+        await payload.jobs.run({ overrideAccess: true, queue: 'autorunSecond', silent: true })
+
+        // The scheduler was down for a minute. The next check should queue only the most recent
+        // missed slot, not every slot that was missed in between.
+        setNow(61_100)
+        const result = await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
+        expect(result.queued).toHaveLength(1)
+        expect(result.queued[0]?.waitUntil?.getTime()).toBe(base + 61_000)
+
+        // After that, the schedule continues from the slot that was queued
+        await payload.jobs.run({ overrideAccess: true, queue: 'autorunSecond', silent: true })
+        setNow(62_100)
+        const next = await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
+        expect(next.queued[0]?.waitUntil?.getTime()).toBe(base + 62_000)
+      })
+    })
+
+    test('ensure a job runs on every cron slot when scheduling and running happen on the same tick', async ({
+      payload,
+    }) => {
+      const base = Math.floor(Date.now() / 1000) * 1000 + 10_000
+      const setNow = (offsetMs: number) => {
+        const date = new Date(base + offsetMs)
+        _internal_jobSystemGlobals.getCurrentDate = () => date
+      }
+
+      await withoutAutoRun(async () => {
+        // Like autoRun with scheduling enabled: every tick schedules first, then runs
+        for (const offset of [100, 1100, 2100, 3100]) {
+          setNow(offset)
+          await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
+          await payload.jobs.run({ overrideAccess: true, queue: 'autorunSecond', silent: true })
+        }
+
+        const allSimples = await payload.find({
+          collection: 'simple',
+          limit: 100,
+          overrideAccess: true,
+        })
+
+        // Slots base + 1s, 2s and 3s each ran once. A slot that comes due while the previous job is
+        // still pending must not be skipped.
+        expect(allSimples.totalDocs).toBe(3)
+      })
     })
 
     test('should not auto-schedule through automatic crons if scheduler set to manual', async ({

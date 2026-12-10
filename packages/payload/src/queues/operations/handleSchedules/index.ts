@@ -5,6 +5,7 @@ import type { PayloadRequest } from '../../../types/index.js'
 import type { BeforeScheduleFn, Queueable, ScheduleConfig } from '../../config/types/index.js'
 
 import { type JobStats, jobStatsGlobalSlug } from '../../config/global.js'
+import { getCurrentDate } from '../../utilities/getCurrentDate.js'
 import { defaultAfterSchedule } from './defaultAfterSchedule.js'
 import { defaultBeforeSchedule } from './defaultBeforeSchedule.js'
 import { getQueuesWithSchedules } from './getQueuesWithSchedules.js'
@@ -141,7 +142,26 @@ export function checkQueueableTimeConstraints({
     ? queueScheduleStats?.tasks?.[taskConfig.slug]?.lastScheduledRun
     : queueScheduleStats?.workflows?.[workflowConfig?.slug ?? '']?.lastScheduledRun
 
-  const nextRun = new Cron(scheduleConfig.cron).nextRun(lastScheduledRun ?? undefined)
+  // `lastScheduledRun` is the last cron slot a job was queued for, so the next slot is strictly
+  // after it and the same slot is never queued twice.
+  const cron = new Cron(scheduleConfig.cron)
+  const now = getCurrentDate()
+  const parsedLastRun = lastScheduledRun ? new Date(lastScheduledRun) : undefined
+  // Ignore a stored value that isn't a valid date instead of letting it stop the schedule
+  const lastSlot =
+    parsedLastRun && !Number.isNaN(parsedLastRun.getTime()) ? parsedLastRun : undefined
+  let nextRun = cron.nextRun(lastSlot ?? now)
+
+  // If slots came due since then (the previous job was still pending, or the scheduler was down),
+  // queue only the most recent one instead of backfilling every missed slot.
+  if (lastSlot && nextRun && nextRun <= now) {
+    // croner's previousRuns() excludes the current second, so look back from one second after now.
+    // Only use the result if it is a missed slot: around DST changes it can land after now.
+    const latest = cron.previousRuns(1, new Date(now.getTime() + 1000))[0]
+    if (latest && latest > lastSlot && latest <= now) {
+      nextRun = latest
+    }
+  }
 
   if (!nextRun) {
     return false
