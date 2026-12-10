@@ -42,6 +42,8 @@ export function HierarchyListView(props: ListViewClientProps) {
     collectionSlug,
     currentHierarchyItem,
     Description,
+    disableBulkDelete,
+    disableBulkEdit,
     documentLayout,
     GridIcon,
     hasCreatePermission: hasCreatePermissionFromProps,
@@ -366,6 +368,8 @@ export function HierarchyListView(props: ListViewClientProps) {
                   ) : null}
                 </React.Fragment>
               }
+              disableBulkDelete={disableBulkDelete}
+              disableBulkEdit={disableBulkEdit}
               hasUpdatePermission={currentHierarchyItem?.hasUpdatePermission}
               i18n={i18n}
               MoveDrawerIcon={MoveDrawerIcon}
