@@ -44,7 +44,7 @@ export function cloneValidationRequest({
   }
   let clonedRequest: Record<string, unknown>
 
-  if (canCloneFetchRequest) {
+  if (fetchRequest && canCloneFetchRequest) {
     clonedRequest = fetchRequest.clone() as unknown as Record<string, unknown>
   } else {
     clonedRequest = {}
