@@ -590,6 +590,7 @@ export const azTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Qovluğun yeri',
     goTo: '"{{name}}" -a keçin',
+    invalidParent: 'Başqa üst sənəd seçin. Bu seçim dövrə yaradacaq.',
     itemsMovedTo: '{{title}} {{destination}}-ə köçürüldü',
     itemsMovedToRoot: '{{title}} kökə köçürüldü',
     moveTo: 'Köçür...',

@@ -584,6 +584,7 @@ export const enTranslations = {
   hierarchy: {
     folderLocation: 'Folder location',
     goTo: 'Go to "{{name}}"',
+    invalidParent: 'Choose a different parent. This selection would create a loop.',
     itemsMovedTo: '{{title}} moved to {{destination}}',
     itemsMovedToRoot: '{{title}} moved to root',
     moveTo: 'Move to...',

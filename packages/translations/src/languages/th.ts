@@ -564,6 +564,7 @@ export const thTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'ตำแหน่งโฟลเดอร์',
     goTo: 'ไปที่ "{{name}}"',
+    invalidParent: 'เลือกเอกสารแม่รายการอื่น การเลือกนี้จะทำให้เกิดวงวน',
     itemsMovedTo: '{{title}} ย้ายไปที่ {{destination}}',
     itemsMovedToRoot: '{{title}} ถูกย้ายไปยังราก',
     moveTo: 'ย้ายไปยัง...',

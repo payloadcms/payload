@@ -586,6 +586,7 @@ export const svTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Mappens plats',
     goTo: 'Gå till "{{name}}"',
+    invalidParent: 'Välj ett annat överordnat dokument. Det här valet skulle skapa en loop.',
     itemsMovedTo: '{{title}} flyttades till {{destination}}',
     itemsMovedToRoot: '{{title}} flyttad till rot',
     moveTo: 'Flytta till...',

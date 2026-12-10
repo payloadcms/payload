@@ -580,6 +580,7 @@ export const ukTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Розташування папки',
     goTo: 'Перейти до "{{name}}"',
+    invalidParent: 'Виберіть інший батьківський документ. Цей вибір створить цикл.',
     itemsMovedTo: '{{title}} перейшов до {{destination}}',
     itemsMovedToRoot: '{{title}} переміщено в корінь',
     moveTo: 'Перемістити до...',

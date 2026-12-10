@@ -583,6 +583,7 @@ export const rsTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Локација фасцикле',
     goTo: 'Idite na "{{name}}"',
+    invalidParent: 'Изаберите други надређени документ. Овај избор би створио петљу.',
     itemsMovedTo: '{{title}} je premešten u {{destination}}',
     itemsMovedToRoot: '{{title}} premestio se u koren',
     moveTo: 'Premestiti u...',

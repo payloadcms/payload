@@ -581,6 +581,7 @@ export const skTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Umiestnenie priečinka',
     goTo: 'Prejdite na "{{name}}"',
+    invalidParent: 'Vyberte iný nadradený dokument. Tento výber by vytvoril cyklus.',
     itemsMovedTo: '{{title}} presunuté do {{destination}}',
     itemsMovedToRoot: '{{title}} presunutý do koreňa',
     moveTo: 'Presunúť do...',

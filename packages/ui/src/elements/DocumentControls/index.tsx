@@ -20,7 +20,6 @@ import type { DocumentDrawerContextType } from '../DocumentDrawer/Provider.js'
 
 import { useFormInitializing, useFormProcessing } from '../../forms/Form/context.js'
 import { useElementHeightVariable } from '../../hooks/useElementHeightVariable.js'
-import { MoreIcon } from '../../icons/More/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { useDocumentInfo } from '../../providers/DocumentInfo/index.js'
 import { useEditDepth } from '../../providers/EditDepth/index.js'
@@ -34,6 +33,7 @@ import { DeleteDocument } from '../DeleteDocument/index.js'
 import { DuplicateDocument } from '../DuplicateDocument/index.js'
 import { LivePreviewToggler } from '../LivePreview/Toggler/index.js'
 import { Locked } from '../Locked/index.js'
+import { MoreButton } from '../MoreButton/index.js'
 import { PermanentlyDeleteButton } from '../PermanentlyDeleteButton/index.js'
 import { Popup, PopupList } from '../Popup/index.js'
 import { PreviewButton } from '../PreviewButton/index.js'
@@ -374,23 +374,16 @@ export const DocumentControls: React.FC<DocumentControlsProps> = (props) => {
         </div>
         {showDotMenu && !readOnlyForIncomingUser && (
           <Popup
+            button={
+              <MoreButton aria-label={`${t('general:moreOptions')}: ${t('general:document')}`} />
+            }
             buttonClassName={`${baseClass}__popup-button`}
+            buttonType="custom"
             caret={false}
             className={`${baseClass}__popup`}
             disabled={initializing || processing}
             horizontalAlign="right"
             popupType="menu"
-            renderButton={({ active, ...buttonProps }) => (
-              <Button
-                {...buttonProps}
-                aria-label={`${t('general:moreOptions')}: ${t('general:document')}`}
-                buttonStyle="ghost"
-                className={`${baseClass}__popup-button`}
-                icon={<MoreIcon />}
-                selected={active}
-                size="medium"
-              />
-            )}
             verticalAlign="bottom"
           >
             <PopupList.ButtonGroup>

@@ -557,6 +557,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: '資料夾位置',
     goTo: '前往「{{name}}」',
+    invalidParent: '請選擇其他父文件。此選擇會形成循環。',
     itemsMovedTo: '{{title}} 移至 {{destination}}',
     itemsMovedToRoot: '{{title}} 已移至根目錄',
     moveTo: '移動到...',

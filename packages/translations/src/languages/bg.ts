@@ -585,6 +585,7 @@ export const bgTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Местоположение на папката',
     goTo: 'Отидете на "{{name}}"',
+    invalidParent: 'Изберете друг родителски документ. Този избор би създал цикъл.',
     itemsMovedTo: '{{title}} беше преместен в {{destination}}',
     itemsMovedToRoot: '{{title}} преместен към корена',
     moveTo: 'Преместване към...',

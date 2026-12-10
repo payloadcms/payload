@@ -599,6 +599,7 @@ export const frTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Emplacement du dossier',
     goTo: 'Aller à « {{name}} »',
+    invalidParent: 'Choisissez un autre document parent. Ce choix créerait une boucle.',
     itemsMovedTo: '{{title}} déplacé vers {{destination}}',
     itemsMovedToRoot: '{{title}} déplacé à la racine',
     moveTo: 'Déplacer vers...',

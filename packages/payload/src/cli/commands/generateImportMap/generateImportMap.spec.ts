@@ -249,7 +249,7 @@ describe('generateImportMap', () => {
 
       const importMapSource = await readFile(importMapFile, 'utf8')
 
-      expect(importMapSource).toContain('"@payloadcms/ui#TagIcon"')
+      expect(importMapSource).toContain('"@payloadcms/ui#DiagramIcon"')
     } finally {
       await rm(directory, { force: true, recursive: true })
     }

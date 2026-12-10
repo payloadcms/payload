@@ -583,6 +583,7 @@ export const lvTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Mapes atrašanās vieta',
     goTo: 'Dodieties uz "{{name}}"',
+    invalidParent: 'Izvēlieties citu vecākdokumentu. Šī izvēle izveidotu ciklu.',
     itemsMovedTo: '{{title}} tika pārvietots uz {{destination}}',
     itemsMovedToRoot: '{{title}} pārvietots uz sakni',
     moveTo: 'Pārvietot uz...',

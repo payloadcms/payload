@@ -581,6 +581,7 @@ export const koTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: '폴더 위치',
     goTo: '"{{name}}"로 이동하십시오.',
+    invalidParent: '다른 상위 문서를 선택하세요. 이 항목을 선택하면 순환이 발생합니다.',
     itemsMovedTo: '{{title}}은 {{destination}}으로 이동되었습니다.',
     itemsMovedToRoot: '{{title}}가 루트로 이동되었습니다.',
     moveTo: '이동하기...',
