@@ -11,6 +11,7 @@ import React from 'react'
 
 import type { RenderListViewArgs } from '../List/index.js'
 
+import { renderCollectionIcon } from '../../elements/CollectionIcon/index.server.js'
 import { RenderServerComponent } from '../../elements/RenderServerComponent/index.js'
 /* eslint-disable payload/no-imports-from-exports-dir -- Server component must reference exports/client bundle for proper client boundary in prod builds */
 import {
@@ -30,7 +31,7 @@ export async function renderHierarchyListView(args: RenderListViewArgs): Promise
   const { collectionConfig, permissions, req } = args.initPageResult
   const { baseFilter, collectionPreferences, query } = await getListViewQuery(args)
   const { currentHierarchyItem, hierarchyParentId } = await getHierarchyListParent(args)
-  const { hierarchyData, HierarchyIcon } = await getHierarchyListData({
+  const { hierarchyData, icons } = await getHierarchyListData({
     args,
     baseFilter,
     parentID: hierarchyParentId,
@@ -66,7 +67,7 @@ export async function renderHierarchyListView(args: RenderListViewArgs): Promise
             columnState: [],
             currentHierarchyItem,
             hierarchyData,
-            HierarchyIcon,
+            ...icons,
             Table: null,
           } satisfies ListViewClientProps,
           Component: HierarchyListView,
@@ -109,13 +110,38 @@ export async function getHierarchyListData({
     user: req.user,
   })
 
-  const HierarchyIcon = RenderServerComponent({
-    Component: typeof hierarchy === 'object' ? hierarchy.admin?.components?.Icon : undefined,
-    importMap: req.payload.importMap,
-    key: `hierarchy-icon-${collectionSlug}`,
-  })
+  const { importMap } = req.payload
+  const iconArgs = { collectionConfig, importMap }
+  const relatedCollectionSlugs =
+    hierarchyData.joinedDocuments && typeof hierarchy === 'object'
+      ? Object.keys(hierarchy.relatedCollections ?? {}).filter(
+          (slug) => permissions?.collections?.[slug]?.read,
+        )
+      : Object.keys(hierarchyData.relatedDocumentsByCollection)
 
-  return { hierarchyData, HierarchyIcon }
+  const relatedCollectionIcons: NonNullable<ListViewClientProps['relatedCollectionIcons']> = {}
+  for (const slug of relatedCollectionSlugs) {
+    const relatedConfig = req.payload.collections[slug]?.config
+    if (!relatedConfig || slug === collectionSlug) {
+      continue
+    }
+
+    const relatedIconArgs = { collectionConfig: relatedConfig, importMap }
+    relatedCollectionIcons[slug] = {
+      GridIcon: renderCollectionIcon({ ...relatedIconArgs, placement: 'grid-card' }),
+      NameCellIcon: renderCollectionIcon({ ...relatedIconArgs, placement: 'table-cell' }),
+    }
+  }
+
+  return {
+    hierarchyData,
+    icons: {
+      GridIcon: renderCollectionIcon({ ...iconArgs, placement: 'grid-card' }),
+      MoveDrawerIcon: renderCollectionIcon({ ...iconArgs, placement: 'move-drawer' }),
+      NameCellIcon: renderCollectionIcon({ ...iconArgs, placement: 'table-cell' }),
+      relatedCollectionIcons,
+    },
+  }
 }
 
 export function HydrateHierarchyList({

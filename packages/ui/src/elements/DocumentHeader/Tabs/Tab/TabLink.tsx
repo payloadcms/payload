@@ -4,11 +4,13 @@ import type { SanitizedConfig } from 'payload'
 import { formatAdminURL } from 'payload/shared'
 import React from 'react'
 
+import { useDocumentInfo } from '../../../../providers/DocumentInfo/index.js'
 import {
   useParams,
   usePathname,
   useSearchParams,
 } from '../../../../providers/RouterAdapter/index.js'
+import { useTranslation } from '../../../../providers/Translation/index.js'
 import { Button } from '../../../Button/index.js'
 
 export const DocumentTabLink: React.FC<{
@@ -28,6 +30,12 @@ export const DocumentTabLink: React.FC<{
   isActive: isActiveFromProps,
   newTab,
 }) => {
+  const { versionCount } = useDocumentInfo()
+  const { t } = useTranslation()
+  const accessibleLabel =
+    ariaLabel && hrefFromProps === '/versions' && versionCount
+      ? t('version:versionsCount', { count: versionCount, label: ariaLabel })
+      : ariaLabel
   const pathname = usePathname()
   const params = useParams()
 
@@ -62,7 +70,7 @@ export const DocumentTabLink: React.FC<{
 
   return (
     <Button
-      aria-label={ariaLabel}
+      aria-label={accessibleLabel}
       buttonStyle={isActive ? 'pill' : 'ghost'}
       className={[baseClass, isActive && `${baseClass}--active`].filter(Boolean).join(' ')}
       el="link"
@@ -73,7 +81,7 @@ export const DocumentTabLink: React.FC<{
       size="medium"
       to={hrefWithLocale}
     >
-      {children}
+      {accessibleLabel ? <span aria-hidden="true">{children}</span> : children}
     </Button>
   )
 }

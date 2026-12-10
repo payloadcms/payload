@@ -1,5 +1,4 @@
 import type { PaginatedDocs, User } from 'payload'
-import type React from 'react'
 
 export type RelatedGroup = {
   collectionSlug: string
@@ -15,7 +14,6 @@ export type TableRow = {
   _collectionSlug: string
   _documentURL?: null | string
   _hasChildren?: boolean
-  _hierarchyIcon?: React.ReactNode
   _isLocked?: boolean
   _userEditing?: User
   id: number | string

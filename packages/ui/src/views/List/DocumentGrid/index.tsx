@@ -20,6 +20,7 @@ type DocumentGridProps = {
   readonly docs: Record<string, unknown>[]
   readonly documentURLs?: Record<string, null | string>
   readonly enableRowSelections?: boolean
+  readonly GridIcon?: React.ReactNode
   readonly hierarchyParentFieldName?: string
   readonly id?: string
   readonly useAsThumbnail?: string
@@ -53,6 +54,7 @@ export const DocumentGrid: React.FC<DocumentGridProps> = ({
   docs,
   documentURLs,
   enableRowSelections = true,
+  GridIcon,
   hierarchyParentFieldName,
   useAsThumbnail,
   useAsTitle,
@@ -108,7 +110,7 @@ export const DocumentGrid: React.FC<DocumentGridProps> = ({
                   ? () => setSelection(id)
                   : undefined
             }
-            placeholder={<DocumentIcon />}
+            placeholder={GridIcon ?? <DocumentIcon />}
             thumbnail={thumbnailSrc ? { alt: title, src: thumbnailSrc } : undefined}
             title={title}
           />

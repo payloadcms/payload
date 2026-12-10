@@ -60,16 +60,19 @@ export function DefaultListView(props: ListViewClientProps) {
     documentLayout,
     documentURLs,
     enableRowSelections,
+    GridIcon,
     groupedData,
     hasCreatePermission: hasCreatePermissionFromProps,
     hasDeletePermission,
     hasTrashPermission,
     hierarchyData,
     listMenuItems,
+    NameCellIcon,
     newDocumentURL,
     NoResults,
     queryPreset,
     queryPresetPermissions,
+    relatedCollectionIcons,
     renderedFilters,
     resolvedFilterOptions,
     Table: InitialTable,
@@ -397,7 +400,9 @@ export function DefaultListView(props: ListViewClientProps) {
                     collectionSlug={collectionSlug}
                     hierarchyLabel={collectionLabel}
                     key={hierarchyData.parentId}
+                    NameCellIcon={NameCellIcon}
                     parentId={hierarchyData.parentId}
+                    relatedCollectionIcons={relatedCollectionIcons}
                     relatedGroups={Object.entries(hierarchyData.relatedDocumentsByCollection).map(
                       ([slug, related]) => ({
                         collectionSlug: slug,
@@ -419,6 +424,7 @@ export function DefaultListView(props: ListViewClientProps) {
                     collectionSlug={collectionSlug}
                     documentURLs={documentURLs}
                     enableRowSelections={enableRowSelections}
+                    GridIcon={GridIcon}
                     groups={groupedData}
                     hierarchyParentFieldName={hierarchyParentFieldName}
                     viewType={viewType}
@@ -431,6 +437,7 @@ export function DefaultListView(props: ListViewClientProps) {
                     docs={docs}
                     documentURLs={documentURLs}
                     enableRowSelections={enableRowSelections}
+                    GridIcon={GridIcon}
                     hierarchyParentFieldName={hierarchyParentFieldName}
                     useAsThumbnail={collectionConfig.admin.useAsThumbnail}
                     useAsTitle={collectionConfig.admin.useAsTitle}

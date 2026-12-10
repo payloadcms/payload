@@ -1,6 +1,6 @@
 'use client'
 
-import type { HierarchyViewData, PaginatedDocs, Where } from 'payload'
+import type { HierarchyViewData, ListViewClientProps, PaginatedDocs, Where } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import {
@@ -29,8 +29,6 @@ import { NoListResults } from '../../../elements/NoListResults/index.js'
 import { SimplePagination } from '../../../elements/Pagination/SimplePagination/index.js'
 import { TableSection } from '../../../elements/TableSection/index.js'
 import { DocumentIcon } from '../../../icons/Document/index.js'
-import { FolderIcon } from '../../../icons/Folder/index.js'
-import { TagIcon } from '../../../icons/Tag/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentSelection } from '../../../providers/DocumentSelection/index.js'
 import { useRouteCache } from '../../../providers/RouteCache/index.js'
@@ -60,17 +58,18 @@ export type HierarchyTableProps = {
   /** Collections available for creation (for empty state) */
   collections?: CollectionOption[]
   collectionSlug: string
+  GridIcon?: React.ReactNode
   hasCreatePermission?: boolean
-  /** Resolved hierarchy icon component */
-  HierarchyIcon?: React.ReactNode
   hierarchyLabel: string
   isLoadingDocuments?: boolean
   joinedDocuments?: HierarchyViewData['joinedDocuments']
   layout?: DocumentLayout
+  NameCellIcon?: React.ReactNode
   onLoadMoreDocuments?: (onLastPage: () => void) => void
   parentId: null | number | string
   /** Base filters for related collections (keyed by collection slug) */
   relatedBaseFilters?: Record<string, Where>
+  relatedCollectionIcons?: ListViewClientProps['relatedCollectionIcons']
   relatedGroups: RelatedGroup[]
   search?: string
 }
@@ -79,15 +78,17 @@ export function HierarchyTable({
   childrenData,
   collections,
   collectionSlug,
+  GridIcon,
   hasCreatePermission,
-  HierarchyIcon,
   hierarchyLabel,
   isLoadingDocuments,
   joinedDocuments,
   layout = 'table',
+  NameCellIcon,
   onLoadMoreDocuments,
   parentId,
   relatedBaseFilters,
+  relatedCollectionIcons,
   relatedGroups,
   search,
 }: HierarchyTableProps) {
@@ -284,9 +285,8 @@ export function HierarchyTable({
         _collectionLabel: childrenLabel,
         _collectionSlug: collectionSlug,
         _hasChildren: Boolean(doc._hasChildren),
-        _hierarchyIcon: HierarchyIcon,
-      })) ?? [],
-    [HierarchyIcon, allowedCollectionsFieldName, childDocs, childrenLabel, collectionSlug],
+      })),
+    [allowedCollectionsFieldName, childDocs, childrenLabel, collectionSlug],
   )
 
   const hasChildren = childTableData.length > 0
@@ -424,8 +424,6 @@ export function HierarchyTable({
   )
 
   const hierarchyConfig = getEntityConfig({ collectionSlug })?.hierarchy
-  const isFolder =
-    hierarchyConfig && typeof hierarchyConfig === 'object' && hierarchyConfig.allowHasMany === false
   const hierarchyParentFieldName =
     hierarchyConfig && typeof hierarchyConfig === 'object'
       ? hierarchyConfig.parentFieldName || 'parent'
@@ -440,6 +438,8 @@ export function HierarchyTable({
         className: `${baseClass}__col-name`,
         heading: t('general:name'),
         isLinked: true,
+        NameCellIcon,
+        relatedCollectionIcons,
       },
       {
         accessor: 'collection',
@@ -454,7 +454,7 @@ export function HierarchyTable({
         heading: t('general:updatedAt'),
       },
     ],
-    [t],
+    [NameCellIcon, relatedCollectionIcons, t],
   )
 
   const getGridItemClassName = (row: TableRow) =>
@@ -510,11 +510,9 @@ export function HierarchyTable({
         isSelected={isSelected({ id: row.id, collectionSlug: row._collectionSlug })}
         onSelect={isRowLocked ? undefined : () => handleCheckboxChange(row)}
         placeholder={
-          isHierarchyItem ? (
-            (row._hierarchyIcon ?? (isFolder ? <FolderIcon /> : <TagIcon />))
-          ) : (
-            <DocumentIcon />
-          )
+          isHierarchyItem
+            ? GridIcon
+            : (relatedCollectionIcons?.[row._collectionSlug]?.GridIcon ?? <DocumentIcon />)
         }
         thumbnail={thumbnailSrc ? { alt: '', src: thumbnailSrc } : undefined}
         title={title}

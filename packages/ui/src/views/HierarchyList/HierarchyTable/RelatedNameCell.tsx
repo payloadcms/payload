@@ -14,7 +14,10 @@ import { DocumentIcon } from '../../../icons/Document/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { baseClass } from './types.js'
 
-export const RelatedNameCell: SlotColumn<TableRow>['Cell'] = ({ row }) => {
+export const RelatedNameCell: SlotColumn<TableRow>['Cell'] = ({
+  column: { relatedCollectionIcons },
+  row,
+}) => {
   const {
     config: {
       routes: { admin: adminRoute },
@@ -23,6 +26,7 @@ export const RelatedNameCell: SlotColumn<TableRow>['Cell'] = ({ row }) => {
   } = useConfig()
 
   const collectionConfig = getEntityConfig({ collectionSlug: row._collectionSlug })
+  const Icon = relatedCollectionIcons?.[row._collectionSlug]?.NameCellIcon
   const titleField = collectionConfig?.admin?.useAsTitle || 'id'
   const rawTitle =
     typeof row[titleField] === 'string' || typeof row[titleField] === 'number'
@@ -54,12 +58,13 @@ export const RelatedNameCell: SlotColumn<TableRow>['Cell'] = ({ row }) => {
     <FileCell
       cellData={title}
       collectionSlug={fileCellProps.collectionConfig.slug}
+      Placeholder={Icon}
       {...fileCellProps}
     />
   ) : (
     <>
-      <span className={`${baseClass}__name-icon`}>
-        <DocumentIcon />
+      <span aria-hidden="true" className={`${baseClass}__name-icon`}>
+        {Icon ?? <DocumentIcon />}
       </span>
       <span className={`${baseClass}__name-text`}>{title}</span>
     </>
