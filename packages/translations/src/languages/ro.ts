@@ -420,6 +420,7 @@ export const roTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Ascunde bara laterală',
     import: 'Import',
     increment: 'Incrementare',
+    insert: 'Inserează',
     isEditing: 'editează',
     item: 'Articol',
     items: 'articole',

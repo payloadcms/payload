@@ -80,6 +80,21 @@ export default buildConfigWithDefaults({
               t('general:test'),
           },
           {
+            name: 'i18nBlocks',
+            type: 'blocks',
+            blocks: [
+              {
+                slug: 'i18nBlock',
+                fields: [
+                  {
+                    name: 'text',
+                    type: 'text',
+                  },
+                ],
+              },
+            ],
+          },
+          {
             name: 'fieldCustomI18nInvalid',
             type: 'text',
             label: ({ t }: { t: TFunction<CustomTranslationsKeys | DefaultTranslationKeys> }) =>

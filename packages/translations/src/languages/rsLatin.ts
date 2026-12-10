@@ -413,6 +413,7 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Sakrij bočnu traku',
     import: 'Uvoz',
     increment: 'Povećanje',
+    insert: 'Umetni',
     isEditing: 'uređuje',
     item: 'Stavka',
     items: 'stavke',

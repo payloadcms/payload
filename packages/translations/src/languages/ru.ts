@@ -418,6 +418,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Скрыть боковую панель',
     import: 'Импорт',
     increment: 'Увеличение',
+    insert: 'Вставить',
     isEditing: 'редактирует',
     item: 'Предмет',
     items: 'предметы',

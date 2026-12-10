@@ -414,6 +414,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Скрийте страничната лента',
     import: 'Внос',
     increment: 'Увеличение',
+    insert: 'Вмъкни',
     isEditing: 'редактира',
     item: 'Aртикул',
     items: 'артикули',
