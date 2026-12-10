@@ -3380,7 +3380,10 @@ describe('Versions', () => {
 
       const textInArray = page.locator('[data-field-path="array.0.textInArray"]')
 
-      await expect(textInArray.locator('.html-diff__diff-old')).toHaveText('textInArray')
+      await expectDiffContent({
+        locator: textInArray.locator('.html-diff__diff-old'),
+        text: 'textInArray',
+      })
       await expect(textInArray.locator('.html-diff__diff-new')).toHaveText('textInArray2')
     })
 
@@ -3391,7 +3394,10 @@ describe('Versions', () => {
         .locator('[data-field-path="arrayLocalized"][data-locale="en"]')
         .locator('[data-field-path="arrayLocalized.0.textInArrayLocalized"]')
 
-      await expect(textInArray.locator('.html-diff__diff-old')).toHaveText('textInArrayLocalized')
+      await expectDiffContent({
+        locator: textInArray.locator('.html-diff__diff-old'),
+        text: 'textInArrayLocalized',
+      })
       await expect(textInArray.locator('.html-diff__diff-new')).toHaveText('textInArrayLocalized2')
     })
 
@@ -3412,7 +3418,10 @@ describe('Versions', () => {
 
       const textInBlock = page.locator('[data-field-path="blocks.0.textInBlock"]')
 
-      await expect(textInBlock.locator('.html-diff__diff-old')).toHaveText('textInBlock')
+      await expectDiffContent({
+        locator: textInBlock.locator('.html-diff__diff-old'),
+        text: 'textInBlock',
+      })
       await expect(textInBlock.locator('.html-diff__diff-new')).toHaveText('textInBlock2')
     })
 
@@ -3423,9 +3432,10 @@ describe('Versions', () => {
         '[data-field-path="blocks.1.textInCollapsibleInCollapsibleBlock"]',
       )
 
-      await expect(textInBlock.locator('.html-diff__diff-old')).toHaveText(
-        'textInCollapsibleInCollapsibleBlock',
-      )
+      await expectDiffContent({
+        locator: textInBlock.locator('.html-diff__diff-old'),
+        text: 'textInCollapsibleInCollapsibleBlock',
+      })
       await expect(textInBlock.locator('.html-diff__diff-new')).toHaveText(
         'textInCollapsibleInCollapsibleBlock2',
       )
@@ -3436,9 +3446,10 @@ describe('Versions', () => {
 
       const textInBlock = page.locator('[data-field-path="blocks.1.textInRowInCollapsibleBlock"]')
 
-      await expect(textInBlock.locator('.html-diff__diff-old')).toHaveText(
-        'textInRowInCollapsibleBlock',
-      )
+      await expectDiffContent({
+        locator: textInBlock.locator('.html-diff__diff-old'),
+        text: 'textInRowInCollapsibleBlock',
+      })
       await expect(textInBlock.locator('.html-diff__diff-new')).toHaveText(
         'textInRowInCollapsibleBlock2',
       )
@@ -3515,7 +3526,10 @@ describe('Versions', () => {
         '[data-field-path="blocks.2.namedTab1InBlock.textInNamedTab1InBlock"]',
       )
 
-      await expect(textInBlock.locator('.html-diff__diff-old')).toHaveText('textInNamedTab1InBlock')
+      await expectDiffContent({
+        locator: textInBlock.locator('.html-diff__diff-old'),
+        text: 'textInNamedTab1InBlock',
+      })
       await expect(textInBlock.locator('.html-diff__diff-new')).toHaveText(
         'textInNamedTab1InBlock2',
       )
@@ -3526,9 +3540,10 @@ describe('Versions', () => {
 
       const textInBlock = page.locator('[data-field-path="blocks.2.textInUnnamedTab2InBlock"]')
 
-      await expect(textInBlock.locator('.html-diff__diff-old')).toHaveText(
-        'textInUnnamedTab2InBlock',
-      )
+      await expectDiffContent({
+        locator: textInBlock.locator('.html-diff__diff-old'),
+        text: 'textInUnnamedTab2InBlock',
+      })
       await expect(textInBlock.locator('.html-diff__diff-new')).toHaveText(
         'textInUnnamedTab2InBlock2',
       )
@@ -3539,9 +3554,10 @@ describe('Versions', () => {
 
       const textInBlock = page.locator('[data-field-path="blocks.2.textInRowInUnnamedTab2InBlock"]')
 
-      await expect(textInBlock.locator('.html-diff__diff-old')).toHaveText(
-        'textInRowInUnnamedTab2InBlock',
-      )
+      await expectDiffContent({
+        locator: textInBlock.locator('.html-diff__diff-old'),
+        text: 'textInRowInUnnamedTab2InBlock',
+      })
       await expect(textInBlock.locator('.html-diff__diff-new')).toHaveText(
         'textInRowInUnnamedTab2InBlock2',
       )
@@ -3561,7 +3577,7 @@ describe('Versions', () => {
 
       const code = page.locator('[data-field-path="code"]')
 
-      await expect(code.locator('.html-diff__diff-old')).toHaveText('code')
+      await expectDiffContent({ locator: code.locator('.html-diff__diff-old'), text: 'code' })
       await expect(code.locator('.html-diff__diff-new')).toHaveText('code2')
     })
 
@@ -3570,7 +3586,10 @@ describe('Versions', () => {
 
       const collapsible = page.locator('[data-field-path="textInCollapsible"]')
 
-      await expect(collapsible.locator('.html-diff__diff-old')).toHaveText('textInCollapsible')
+      await expectDiffContent({
+        locator: collapsible.locator('.html-diff__diff-old'),
+        text: 'textInCollapsible',
+      })
       await expect(collapsible.locator('.html-diff__diff-new')).toHaveText('textInCollapsible2')
     })
 
@@ -3579,7 +3598,11 @@ describe('Versions', () => {
 
       const date = page.locator('[data-field-path="date"]')
 
-      await expect(date.locator('.html-diff__diff-old')).toContainText(' 2021, ')
+      await expectDiffContent({
+        locator: date.locator('.html-diff__diff-old'),
+        shouldContain: true,
+        text: ' 2021, ',
+      })
       await expect(date.locator('.html-diff__diff-new')).toContainText(' 2023, ')
       // Do not check for exact date, as it may vary based on
       // timezone of the test runner which could cause flakiness
@@ -3590,7 +3613,10 @@ describe('Versions', () => {
 
       const email = page.locator('[data-field-path="email"]')
 
-      await expect(email.locator('.html-diff__diff-old')).toHaveText('email@email.com')
+      await expectDiffContent({
+        locator: email.locator('.html-diff__diff-old'),
+        text: 'email@email.com',
+      })
       await expect(email.locator('.html-diff__diff-new')).toHaveText('email2@email.com')
     })
 
@@ -3603,7 +3629,10 @@ describe('Versions', () => {
 
       const group = page.locator('[data-field-path="group.textInGroup"]')
 
-      await expect(group.locator('.html-diff__diff-old')).toHaveText('textInGroup')
+      await expectDiffContent({
+        locator: group.locator('.html-diff__diff-old'),
+        text: 'textInGroup',
+      })
       await expect(group.locator('.html-diff__diff-new')).toHaveText('textInGroup2')
     })
 
@@ -3616,7 +3645,10 @@ describe('Versions', () => {
 
       const group = page.locator('[data-field-path="textInUnnamedGroup"]')
 
-      await expect(group.locator('.html-diff__diff-old')).toHaveText('textInUnnamedGroup')
+      await expectDiffContent({
+        locator: group.locator('.html-diff__diff-old'),
+        text: 'textInUnnamedGroup',
+      })
       await expect(group.locator('.html-diff__diff-new')).toHaveText('textInUnnamedGroup2')
     })
 
@@ -3629,7 +3661,10 @@ describe('Versions', () => {
 
       const group = page.locator('[data-field-path="textInUnnamedLabeledGroup"]')
 
-      await expect(group.locator('.html-diff__diff-old')).toHaveText('textInUnnamedLabeledGroup')
+      await expectDiffContent({
+        locator: group.locator('.html-diff__diff-old'),
+        text: 'textInUnnamedLabeledGroup',
+      })
       await expect(group.locator('.html-diff__diff-new')).toHaveText('textInUnnamedLabeledGroup2')
     })
 
@@ -3728,7 +3763,7 @@ describe('Versions', () => {
       const newDiff = richtext.locator('.html-diff__diff-new')
 
       const oldHTML =
-        `Fugiat <del data-match-type="delete"><span class="sr-only">Deleted: </span>essein</del> dolor aleiqua <del data-match-type="delete"><span class="sr-only">Deleted: </span>cillum</del> proident ad cillum excepteur mollit reprehenderit mollit commodo. Pariatur incididunt non exercitation est mollit nisi <del data-match-type="delete"><span class="sr-only">Deleted: </span>laboredeleteofficia</del> cupidatat amet commodo commodo proident occaecat.
+        `Fugiat <span data-match-type="delete"><span class="sr-only"> Deleted text: </span>essein<span class="sr-only">. End deleted text. </span></span> dolor aleiqua <span data-match-type="delete"><span class="sr-only"> Deleted text: </span>cillum<span class="sr-only">. End deleted text. </span></span> proident ad cillum excepteur mollit reprehenderit mollit commodo. Pariatur incididunt non exercitation est mollit nisi <span data-match-type="delete"><span class="sr-only"> Deleted text: </span>laboredeleteofficia<span class="sr-only">. End deleted text. </span></span> cupidatat amet commodo commodo proident occaecat.
       `.trim()
       const newHTML =
         `Fugiat <span data-match-type="create">esse new in</span> dolor aleiqua <span data-match-type="create">gillum</span> proident ad cillum excepteur mollit reprehenderit mollit commodo. Pariatur incididunt non exercitation est mollit nisi <span data-match-type="create">labore officia</span> cupidatat amet commodo commodo proident occaecat.`.trim()
@@ -3786,7 +3821,10 @@ describe('Versions', () => {
 
       const textInRow = page.locator('[data-field-path="textInRow"]')
 
-      await expect(textInRow.locator('.html-diff__diff-old')).toHaveText('textInRow')
+      await expectDiffContent({
+        locator: textInRow.locator('.html-diff__diff-old'),
+        text: 'textInRow',
+      })
       await expect(textInRow.locator('.html-diff__diff-new')).toHaveText('textInRow2')
     })
 
@@ -3804,7 +3842,10 @@ describe('Versions', () => {
 
       const textInNamedTab1 = page.locator('[data-field-path="namedTab1.textInNamedTab1"]')
 
-      await expect(textInNamedTab1.locator('.html-diff__diff-old')).toHaveText('textInNamedTab1')
+      await expectDiffContent({
+        locator: textInNamedTab1.locator('.html-diff__diff-old'),
+        text: 'textInNamedTab1',
+      })
       await expect(textInNamedTab1.locator('.html-diff__diff-new')).toHaveText('textInNamedTab12')
     })
 
@@ -3813,7 +3854,10 @@ describe('Versions', () => {
 
       const textInUnamedTab2 = page.locator('[data-field-path="textInUnnamedTab2"]')
 
-      await expect(textInUnamedTab2.locator('.html-diff__diff-old')).toHaveText('textInUnnamedTab2')
+      await expectDiffContent({
+        locator: textInUnamedTab2.locator('.html-diff__diff-old'),
+        text: 'textInUnnamedTab2',
+      })
       await expect(textInUnamedTab2.locator('.html-diff__diff-new')).toHaveText(
         'textInUnnamedTab22',
       )
@@ -3824,7 +3868,7 @@ describe('Versions', () => {
 
       const text = page.locator('[data-field-path="text"]')
 
-      await expect(text.locator('.html-diff__diff-old')).toHaveText('text')
+      await expectDiffContent({ locator: text.locator('.html-diff__diff-old'), text: 'text' })
       await expect(text.locator('.html-diff__diff-new')).toHaveText('text2')
     })
 
@@ -3833,7 +3877,10 @@ describe('Versions', () => {
 
       const textArea = page.locator('[data-field-path="textArea"]')
 
-      await expect(textArea.locator('.html-diff__diff-old')).toHaveText('textArea')
+      await expectDiffContent({
+        locator: textArea.locator('.html-diff__diff-old'),
+        text: 'textArea',
+      })
       await expect(textArea.locator('.html-diff__diff-new')).toHaveText('textArea2')
     })
 
@@ -4036,11 +4083,14 @@ describe('Versions', () => {
 
       await expect(blocks.locator('.iterable-diff__label')).toHaveCount(1)
 
-      await expect(blocks.locator('.iterable-diff__label')).toHaveText('Item 02')
+      await expect(blocks.locator('.iterable-diff__label')).toHaveText('item 02')
 
       const blockDiff = page.locator('[data-field-path="array.1.textInArray"]')
 
-      await expect(blockDiff.locator('.html-diff__diff-old')).toHaveText('textInArray2')
+      await expectDiffContent({
+        locator: blockDiff.locator('.html-diff__diff-old'),
+        text: 'textInArray2',
+      })
       await expect(blockDiff.locator('.html-diff__diff-new')).toHaveText('textInArray2Modified')
     })
 
