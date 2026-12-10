@@ -4,6 +4,8 @@ import type { UploadTransferProgress } from 'payload'
 
 import { toast } from 'sonner'
 
+import { Progress } from '../../elements/Progress/index.js'
+
 /** Whole percent sent, below 100 until every byte is sent. */
 export const getUploadPercent = ({ progress }: { progress: UploadTransferProgress }): number =>
   progress.totalBytes > 0
@@ -15,18 +17,20 @@ export const getUploadPercent = ({ progress }: { progress: UploadTransferProgres
  * `announcement` keeps a screen reader from announcing every percent of every file.
  */
 export type UploadProgressMessage = {
-  /** Read by screen readers instead of `message`. Defaults to `message`. */
+  /** Read by screen readers instead of `message`, and names the progress bar. Defaults to `message`. */
   announcement?: string
   message: string
+  /** Whole percent sent. Leave it out while unknown, e.g. while processing, for an indeterminate bar. */
+  percent?: number
 }
 
 /**
- * The text of the upload progress toast. Draft presentation until the upload progress design is
- * final: replace this and `createProgressToast` to change how progress looks.
+ * The text and percent of the upload progress toast.
  *
  * Without progress, e.g. from a client upload handler that does not report it, only the file name
  * shows. Once every byte is sent the server is still processing and saving, so that is shown
- * instead of 100%. Screen readers get the file name without the percentage.
+ * instead of 100%. In both cases the percent is unknown. Screen readers get the file name without
+ * the percentage.
  */
 export const getUploadProgressMessage = ({
   fileName,
@@ -45,45 +49,57 @@ export const getUploadProgressMessage = ({
     return { message: t('upload:processingAndSavingFile', { filename: fileName }) }
   }
 
+  const percent = getUploadPercent({ progress })
+
   return {
     announcement: t('upload:uploadingFile', { filename: fileName }),
-    message: t('upload:uploadingFileProgress', {
-      filename: fileName,
-      percent: getUploadPercent({ progress }),
-    }),
+    message: t('upload:uploadingFileProgress', { filename: fileName, percent }),
+    percent,
   }
 }
 
 /**
- * An auto-updating progress toast. Sonner can't close a loading toast, so it shows no close button
- * until the upload's result replaces it under the same `id`.
+ * An auto-updating progress toast: its text above a progress bar, like the Figma Pattern Library's
+ * progress bar. Sonner can't close a loading toast, so it shows no close button until the upload's
+ * result replaces it under the same `id`.
  *
  * The visible text is hidden from screen readers, which read `announcement` instead. Both are
  * always rendered, so a screen reader announces only a change to `announcement`, not one to the
- * visible text alone.
+ * visible text alone. The bar is named by `announcement`; its value changes are not announced.
  *
  * Sonner merges an update into the toast with the same id, so the actions and description of a
  * recovery offer it replaces are cleared explicitly.
  */
 export const createProgressToast = <ID extends number | string>({ id }: { id: ID }) => {
-  // Progress can be reported many times a second; the toast only redraws when its text changes.
-  let shown: Required<UploadProgressMessage> | undefined
+  // Progress can be reported many times a second; the toast only redraws when it changes.
+  let shown: ({ percent?: number } & Required<Omit<UploadProgressMessage, 'percent'>>) | undefined
 
   return {
     id,
-    show: ({ announcement, message }: UploadProgressMessage) => {
-      const next = { announcement: announcement ?? message, message }
+    show: ({ announcement, message, percent }: UploadProgressMessage) => {
+      const next = { announcement: announcement ?? message, message, percent }
 
-      if (next.message === shown?.message && next.announcement === shown.announcement) {
+      if (
+        next.message === shown?.message &&
+        next.announcement === shown.announcement &&
+        next.percent === shown.percent
+      ) {
         return
       }
 
       shown = next
       toast.loading(
-        <>
-          <span aria-hidden="true">{next.message}</span>
+        <div className="upload-progress-toast">
+          <span aria-hidden="true" className="upload-progress-toast__message">
+            {next.message}
+          </span>
           <span className="sr-only">{next.announcement}</span>
-        </>,
+          <Progress
+            aria-label={next.announcement}
+            className="upload-progress-toast__bar"
+            value={next.percent}
+          />
+        </div>,
         {
           id,
           action: undefined,

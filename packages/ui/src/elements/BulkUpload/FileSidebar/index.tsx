@@ -10,6 +10,7 @@ import { XIcon } from '../../../icons/X/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { getUploadPercent } from '../../../providers/UploadSessions/browser.js'
 import { ErrorPill } from '../../ErrorPill/index.js'
+import { Progress } from '../../Progress/index.js'
 import { ShimmerEffect } from '../../ShimmerEffect/index.js'
 import { createThumbnail } from '../../Thumbnail/createThumbnail.js'
 import { Thumbnail } from '../../Thumbnail/index.js'
@@ -37,11 +38,17 @@ export function FileSidebar() {
   /**
    * The state of a file in the bulk save that is running, as text in its row, so it does not
    * rely on color and reads as part of the row's name. The batch toast announces each file.
+   * `percent` is left out while an uploading file's progress is unknown.
    */
   const getFileStatus = (
     formID: string,
   ):
-    | { kind: 'failed' | 'saved' | 'uploading' | 'waiting'; label: string; short?: string }
+    | {
+        kind: 'failed' | 'saved' | 'uploading' | 'waiting'
+        label: string
+        percent?: number
+        short?: string
+      }
     | undefined => {
     if (!isUploading) {
       return undefined
@@ -62,6 +69,7 @@ export function FileSidebar() {
         return {
           kind: 'uploading',
           label: t('upload:bulkFileUploading', { percent }),
+          percent,
           short: `${percent}%`,
         }
       }
@@ -242,6 +250,13 @@ export function FileSidebar() {
                 >
                   <XIcon />
                 </button>
+                {/* The uploading file's progress along the bottom of its row. Its status text, in
+                    the row's name, says the same to screen readers. */}
+                {fileStatus?.kind === 'uploading' ? (
+                  <div aria-hidden="true" className={`${baseClass}__progress`}>
+                    <Progress aria-label={fileStatus.label} value={fileStatus.percent} />
+                  </div>
+                ) : null}
               </div>
             )
           })}

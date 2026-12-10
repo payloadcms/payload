@@ -349,15 +349,16 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       const uploadedFile = session.then((createdSession) =>
         resumeUploadSession({
           file,
-          onProgress: (transfer) =>
+          onProgress: (transfer) => {
+            const percent = getUploadPercent({ progress: transfer })
+
             progress.show({
               // Screen readers get the file name once, not every percent.
               announcement: t('upload:uploadingFile', { filename: file.name }),
-              message: t('upload:uploadingFileProgress', {
-                filename: file.name,
-                percent: getUploadPercent({ progress: transfer }),
-              }),
-            }),
+              message: t('upload:uploadingFileProgress', { filename: file.name, percent }),
+              percent,
+            })
+          },
           retries: collectionConfig.upload.transfer?.retries,
           session: createdSession,
           signal: controller.signal,

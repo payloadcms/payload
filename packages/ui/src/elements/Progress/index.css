@@ -1,0 +1,56 @@
+@layer payload-default {
+  .progress {
+    overflow: hidden;
+    block-size: var(--spacer-1);
+    border-radius: var(--radius-full);
+    background-color: var(--color-bg-secondary);
+  }
+
+  /* An icon color, not a background one: the fill is a graphic on the surface around it, which
+     icon colors keep distinguishable from in every theme and contrast mode (WCAG 1.4.11). */
+  .progress__fill {
+    block-size: 100%;
+    inline-size: 0;
+    border-radius: inherit;
+    background-color: var(--color-icon-brand);
+    transition: inline-size 150ms linear;
+  }
+
+  /* The amount is unknown. The stripes move for five seconds at most, then hold still, so the bar
+     never keeps moving beside other content (WCAG 2.2.2). */
+  .progress--indeterminate .progress__fill {
+    inline-size: 100%;
+    background-image: linear-gradient(
+      45deg,
+      var(--color-bg-brand-tertiary) 25%,
+      transparent 25%,
+      transparent 50%,
+      var(--color-bg-brand-tertiary) 50%,
+      var(--color-bg-brand-tertiary) 75%,
+      transparent 75%,
+      transparent
+    );
+    background-size: var(--spacer-3) var(--spacer-3);
+    animation: progress-stripes 1s linear 5;
+  }
+
+  @keyframes progress-stripes {
+    from {
+      background-position-x: 0;
+    }
+
+    to {
+      background-position-x: var(--spacer-3);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .progress__fill {
+      transition: none;
+    }
+
+    .progress--indeterminate .progress__fill {
+      animation: none;
+    }
+  }
+}

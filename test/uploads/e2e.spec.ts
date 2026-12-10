@@ -29,6 +29,7 @@ import { openDocDrawer } from '../__helpers/e2e/toggleDocDrawer.js'
 import {
   expectUploadProgressSequence,
   recordToastHistory,
+  recordToastProgressBars,
   throttleUploads,
 } from '../__helpers/e2e/uploadProgress.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
@@ -1052,6 +1053,7 @@ describe('Uploads', () => {
     await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
 
     const getToastHistory = await recordToastHistory({ page })
+    const getProgressBars = await recordToastProgressBars({ page })
     // 1.1 MB at 200 KB/s takes about 5 seconds to send.
     const stopThrottling = await throttleUploads({ bytesPerSecond: 200 * 1024, page })
 
@@ -1068,6 +1070,17 @@ describe('Uploads', () => {
       fileName: 'ios-image.jpeg',
       history: await getToastHistory(),
     })
+
+    // The toast's bar, named after the file, follows the percent sent, then has no value while
+    // the server processes the file.
+    const progressBars = await getProgressBars()
+    const uploadingValues = progressBars.flatMap(({ name, value }) =>
+      name === 'Uploading ios-image.jpeg' && value !== undefined ? [value] : [],
+    )
+
+    expect(uploadingValues.length, JSON.stringify(progressBars)).toBeGreaterThanOrEqual(2)
+    expect(uploadingValues).toEqual([...uploadingValues].sort((a, b) => a - b))
+    expect(progressBars.at(-1)).toEqual({ name: 'Processing and saving ios-image.jpeg…' })
   })
 
   test('should finish saving a file after leaving the page while it uploads', async () => {
@@ -1887,6 +1900,16 @@ describe('Uploads', () => {
         await expect(fileRows.nth(0)).toContainText(/Uploading: \d+%/)
         await expect(fileRows.nth(1)).toContainText('Waiting')
 
+        // A bar along the uploading row shows the same progress. Screen readers get it from the
+        // row's status text, so the bar is not exposed as a second progress bar in the dialog.
+        await expect(
+          page.locator('.file-selections__fileRowContainer').nth(0).locator('.progress'),
+        ).toBeVisible()
+        await expect(
+          page.locator('.file-selections__fileRowContainer').nth(1).locator('.progress'),
+        ).toHaveCount(0)
+        await expect(dialog.getByRole('progressbar')).toHaveCount(0)
+
         // Only the dialog is locked: no overlay covers the Admin, and its own controls are off.
         await expect(page.locator('.loading-overlay--entering')).toHaveCount(0)
         await expect(saveButton).toBeDisabled()
@@ -1951,6 +1974,10 @@ describe('Uploads', () => {
           // The strip shows only thumbnails, so a badge shows the progress; the row's name keeps
           // the file name and the full status.
           await expect(firstRow.locator('.file-selections__statusBadge')).toHaveText(/\d+%|…/)
+          // The bar along the bottom of the thumbnail shows the progress too.
+          await expect(
+            page.locator('.file-selections__fileRowContainer').first().locator('.progress'),
+          ).toBeVisible()
           // A waiting file shows a badge too, not only a dimmed thumbnail.
           await expect(
             page

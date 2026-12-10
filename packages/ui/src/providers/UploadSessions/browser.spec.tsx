@@ -71,6 +71,7 @@ describe('getUploadProgressMessage', () => {
     ).toEqual({
       announcement: 'upload:uploadingFile {"filename":"a.mp4"}',
       message: 'upload:uploadingFileProgress {"filename":"a.mp4","percent":99}',
+      percent: 99,
     })
   })
 

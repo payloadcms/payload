@@ -74,6 +74,58 @@ export async function recordToastHistory({
     )
 }
 
+/** A state of a toast's progress bar: its name, and its value or `undefined` when indeterminate. */
+export type ToastProgressBarState = { name: string; value?: number }
+
+/**
+ * Records every distinct state of the progress bars in toasts from now on, in order, as screen
+ * readers get them: the bar's accessible name and its value.
+ *
+ * @returns A function that reads the recorded states.
+ */
+export async function recordToastProgressBars({
+  page,
+}: {
+  page: Page
+}): Promise<() => Promise<ToastProgressBarState[]>> {
+  await page.evaluate(() => {
+    const history: { name: string; value?: number }[] = []
+    const keys = new Set<string>()
+    const record = () => {
+      for (const bar of document.querySelectorAll<HTMLElement>(
+        '[data-sonner-toast] [role="progressbar"]',
+      )) {
+        const name = bar.getAttribute('aria-label') ?? ''
+        const valueNow = bar.getAttribute('aria-valuenow')
+        const key = `${name}|${valueNow}`
+
+        if (!keys.has(key)) {
+          keys.add(key)
+          history.push(valueNow === null ? { name } : { name, value: Number(valueNow) })
+        }
+      }
+    }
+
+    ;(
+      window as { __payloadToastProgressBars?: typeof history } & Window
+    ).__payloadToastProgressBars = history
+    record()
+    new MutationObserver(record).observe(document.body, {
+      attributeFilter: ['aria-label', 'aria-valuenow'],
+      attributes: true,
+      childList: true,
+      subtree: true,
+    })
+  })
+
+  return () =>
+    page.evaluate(
+      () =>
+        (window as { __payloadToastProgressBars?: ToastProgressBarState[] } & Window)
+          .__payloadToastProgressBars ?? [],
+    )
+}
+
 /**
  * The percentages in recorded toast texts that match `pattern`, whose first capture group is the
  * percentage, in the order they were shown.

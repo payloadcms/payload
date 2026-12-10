@@ -150,6 +150,20 @@
     color: var(--color-text-danger);
   }
 
+  /* The uploading file's progress along the bottom of its row, in both layouts. */
+  .file-selections__progress {
+    position: absolute;
+    inset-inline: var(--spacer-2);
+    inset-block-end: 0;
+    pointer-events: none;
+
+    /* The active row's background is the default track color, so the track steps up one shade. */
+    .progress {
+      block-size: var(--stroke-width-medium);
+      background-color: var(--color-bg-tertiary);
+    }
+  }
+
   /* Stands in for the status text in the compact layout below 1024px. */
   .file-selections__statusBadge {
     display: none;
