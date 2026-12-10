@@ -371,7 +371,8 @@ describe('Localization', () => {
         overrideAccess: true,
       })
 
-      expect(draft.updatedBy).toMatchObject({ relationTo: 'users' })
+      // 3.x has no authorship system, so there is no updatedBy field to assert.
+      // The main-branch twin of this test asserts it.
       expect(draft._status!.en).toBe('published')
       expect(draft._status!.es).toBe('draft')
     })
