@@ -74,13 +74,12 @@ function buildPreviewRequest({
   }
 }
 
-export function HierarchyDeletionWarning({
+function HierarchyDeletionWarningContent({
   id,
   bulk,
   collections,
   hasDeletePermission,
   hasTrashPermission,
-  isOpen,
   onReadyChange,
   permanentlyDelete,
   search,
@@ -126,25 +125,10 @@ export function HierarchyDeletionWarning({
       : undefined
 
   useLayoutEffect(() => {
-    onReadyChange?.(Boolean(isOpen && selectedPreview?.status === 'ready'))
-  }, [isOpen, onReadyChange, permanentlyDelete, selectedPreview?.status])
+    onReadyChange?.(selectedPreview?.status === 'ready')
+  }, [onReadyChange, permanentlyDelete, selectedPreview?.status])
 
   useEffect(() => {
-    if (!isOpen) {
-      setPreview({
-        icons: {},
-        modes: {
-          permanent: { items: [], status: 'ready' },
-          trash: { items: [], status: 'ready' },
-        },
-        requestKey: '',
-      })
-      return
-    }
-    if (collections.length === 0) {
-      return
-    }
-
     let cancelled = false
     void (async () => {
       try {
@@ -181,11 +165,7 @@ export function HierarchyDeletionWarning({
     return () => {
       cancelled = true
     }
-  }, [collections.length, isOpen, previewRequestKey, serverFunction])
-
-  if (collections.length === 0) {
-    return null
-  }
+  }, [previewRequestKey, serverFunction])
 
   const renderItem = (
     item: HierarchyDeletionPreviewMode['items'][number],
@@ -248,4 +228,10 @@ export function HierarchyDeletionWarning({
       )}
     </div>
   )
+}
+
+export function HierarchyDeletionWarning(props: Props) {
+  return props.isOpen && props.collections.length > 0 ? (
+    <HierarchyDeletionWarningContent {...props} />
+  ) : null
 }
