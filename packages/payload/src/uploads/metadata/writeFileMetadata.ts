@@ -21,18 +21,11 @@ export async function writeFileMetadata({
     throw new Error(`Collection "${collection.slug}" is not an upload collection.`)
   }
 
-  // Adapters set a new `updatedAt` on every update unless one is given, so pass the stored one back.
-  const current = await req.payload.db.findOne<{ updatedAt?: string }>({
-    collection: collection.slug,
-    req,
-    select: { updatedAt: true },
-    where: { id: { equals: id } },
-  })
-
+  // `updatedAt: null` tells the adapters to leave `updatedAt` as it is, instead of setting a new one.
   await req.payload.db.updateOne({
     id,
     collection: collection.slug,
-    data: { _metadata: value, ...(current?.updatedAt ? { updatedAt: current.updatedAt } : {}) },
+    data: { _metadata: value, updatedAt: null },
     req,
     returning: false,
   })
