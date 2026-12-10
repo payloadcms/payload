@@ -306,7 +306,7 @@ export const itTranslations: DefaultTranslationsObject = {
     anotherUser: 'Un altro utente',
     anotherUserTakenOver:
       'Un altro utente ha preso il controllo della modifica di questo documento.',
-    apiResponse: 'Risposta API',
+    apiResponse: 'Risposta API, sola lettura',
     applyChanges: 'Applica modifiche',
     ascending: 'Ascendente',
     auto: 'Automatico',
@@ -597,6 +597,7 @@ export const itTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Posizione della cartella',
     goTo: 'Vai a "{{name}}"',
+    invalidParent: 'Scegli un altro documento padre. Questa selezione creerebbe un ciclo.',
     itemsMovedTo: '{{title}} è stato spostato a {{destination}}',
     itemsMovedToRoot: '{{title}} spostato alla radice',
     moveTo: 'Sposta in...',
@@ -800,11 +801,13 @@ export const itTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Attualmente Pubblicato',
     currentlyViewing: 'Visualizzazione attuale',
     currentPublishedVersion: 'Versione Pubblicata Attuale',
+    deletedText: 'Testo eliminato',
     draft: 'Bozza',
     draftHasPublishedVersion: 'Bozza (ha una versione pubblicata)',
     draftSavedSuccessfully: 'Bozza salvata con successo.',
     duplicateScheduledEvent:
       'Questo evento è già programmato per questo orario. Scegli un altro orario o elimina l’evento esistente.',
+    endDeletedText: 'Fine del testo eliminato',
     lastSavedAgo: 'Salvato {{distance}} fa',
     modifiedOnly: 'Modificato solo',
     moreVersions: 'Altre versioni...',
@@ -856,6 +859,7 @@ export const itTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} versioni trovate',
     versionID: 'ID Versione',
     versions: 'Versioni',
+    versionsCount: '{{label}}, {{count}} in totale',
     viewingVersion: 'Visualizzazione della versione per {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: '`Visualizzazione della versione per {{entityLabel}}',
     viewingVersions: 'Visualizzazione delle versioni per {{entityLabel}} {{documentTitle}}',

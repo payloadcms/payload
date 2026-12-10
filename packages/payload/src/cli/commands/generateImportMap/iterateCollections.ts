@@ -36,6 +36,7 @@ export function iterateCollections({
     addToImportMap(collection.admin?.components?.beforeList)
     addToImportMap(collection.admin?.components?.beforeListTable)
     addToImportMap(collection.admin?.components?.Description)
+    addToImportMap(collection.admin?.components?.Icon)
 
     if (collection.hierarchy) {
       addToImportMap(collection.hierarchy.admin.components.Icon)

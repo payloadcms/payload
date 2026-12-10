@@ -6,6 +6,7 @@ import type {
   TypeWithVersion,
 } from 'payload'
 
+import { getTranslation } from '@payloadcms/translations'
 import { getExactFileDocument } from 'payload/internal'
 import { hasDraftsEnabled } from 'payload/shared'
 import React from 'react'
@@ -438,31 +439,33 @@ export async function VersionView(props: DocumentViewServerProps) {
       (existingOption) => existingOption.value === option.value && existingOption !== option,
     )
 
-    // Merge options with same ID to the same option
-    const labelSuffix = otherOptionsWithSameID?.length ? (
-      <span key={`${option.value}-suffix`}>
-        {' ('}
-        {otherOptionsWithSameID.map((optionWithSameID, index) => {
-          const label =
-            optionWithSameID.labelOverride ||
-            getVersionLabel({
-              currentLocale: userLocale,
-              currentlyPublishedVersion,
-              latestDraftVersion,
-              t: i18n.t,
-              version: optionWithSameID.doc,
-            }).label
-
-          return (
-            <React.Fragment key={`${optionWithSameID.value}-${index}`}>
-              {index > 0 ? ', ' : ''}
-              {label}
-            </React.Fragment>
-          )
-        })}
-        {')'}
-      </span>
-    ) : undefined
+    const alternateLabels = otherOptionsWithSameID.map(
+      (optionWithSameID) =>
+        optionWithSameID.labelOverride ||
+        getVersionLabel({
+          currentLocale: userLocale,
+          currentlyPublishedVersion,
+          latestDraftVersion,
+          t: i18n.t,
+          version: optionWithSameID.doc,
+        }).label,
+    )
+    const labelSuffix = alternateLabels.length ? ` (${alternateLabels.join(', ')})` : ''
+    const versionLabel =
+      option.labelOverride ||
+      getVersionLabel({
+        currentLocale: userLocale,
+        currentlyPublishedVersion,
+        latestDraftVersion,
+        t: i18n.t,
+        version: option.doc,
+      }).label
+    const publishedLocaleCode = Array.isArray(option.doc.publishedLocale)
+      ? option.doc.publishedLocale[0]
+      : option.doc.publishedLocale
+    const publishedLocale =
+      localization && localization.locales.find(({ code }) => code === publishedLocaleCode)
+    const localeLabel = publishedLocale ? getTranslation(publishedLocale.label, i18n) : ''
 
     versionFromComparisonOptions.push({
       label: formatPill({
@@ -470,6 +473,9 @@ export async function VersionView(props: DocumentViewServerProps) {
         labelOverride: option.labelOverride,
         labelSuffix,
       }),
+      plainTextLabel: `${versionLabel}${labelSuffix}`,
+      publishedLocaleLabel: localeLabel,
+      updatedAt: option.doc.updatedAt,
       value: option.value,
     })
   }

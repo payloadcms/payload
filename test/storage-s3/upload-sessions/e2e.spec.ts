@@ -389,8 +389,9 @@ test.describe('storage-s3 upload sessions E2E', () => {
     await page.locator('#action-save').click()
     await expect.poll(() => log.sessionCalls.some((call) => call.endsWith('/intent'))).toBe(true)
 
-    // Client-side navigation keeps the upload coordinator mounted.
+    // Keep the upload waiting until navigation has unmounted the form.
     await page.getByRole('link', { name: 'Users' }).first().click()
+    await expect(page.getByRole('heading', { exact: true, name: 'Users' })).toBeVisible()
     releaseParts()
 
     await expectVideo(title)
@@ -751,6 +752,7 @@ test.describe('storage-s3 upload sessions E2E', () => {
     await page.locator('#action-save').click()
     await expect.poll(() => log.sessionCalls.some((call) => call.endsWith('/intent'))).toBe(true)
     await page.getByRole('link', { name: 'Users' }).first().click()
+    await expect(page.getByRole('heading', { exact: true, name: 'Users' })).toBeVisible()
     releaseParts()
 
     await expect(page.getByText('Upload finished and the document was saved.')).toBeVisible({

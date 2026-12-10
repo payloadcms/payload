@@ -57,6 +57,36 @@ function runPopupTriggerTests({ isShadowRoot }: { isShadowRoot: boolean }) {
     await screen.getByRole('button', { name: 'Open options' }).click()
     expect(setActive).toHaveBeenCalledWith(true, false)
   })
+
+  test.each([
+    { buttonDisabled: false, disabled: true },
+    { buttonDisabled: true, disabled: false },
+  ])(
+    'should disable a custom native trigger with Popup disabled=$disabled and button disabled=$buttonDisabled',
+    async ({ buttonDisabled, disabled }) => {
+      const screen = await render(
+        <PopupTrigger
+          active={false}
+          button={
+            <button disabled={buttonDisabled} type="button">
+              Open options
+            </button>
+          }
+          buttonType="custom"
+          contentId="popup-content"
+          disabled={disabled}
+          popupType="menu"
+          setActive={() => {}}
+        />,
+        { wrapper: Root },
+      )
+
+      expect(screen.getByRole('button', { name: 'Open options' }).element()).toHaveProperty(
+        'disabled',
+        true,
+      )
+    },
+  )
 }
 
 function PreventingButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {

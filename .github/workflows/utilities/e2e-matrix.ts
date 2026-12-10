@@ -27,8 +27,8 @@ export interface TestConfig {
 }
 
 interface MatrixEntry {
+  artifactSuite: string
   suite: string
-  suiteFileName: string
   framework: 'next' | 'tanstack-start'
   shard: number
   'total-shards': number
@@ -60,8 +60,8 @@ function generateMatrix(testConfigs: TestConfig[]): Matrix {
   } of testConfigs) {
     for (let shard = 1; shard <= shards; shard++) {
       include.push({
+        artifactSuite: file.replaceAll('/', '__'),
         suite: file,
-        suiteFileName: file.replaceAll('/', '__') || 'all-suites',
         framework,
         shard,
         'total-shards': shards,
