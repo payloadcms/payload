@@ -66,7 +66,6 @@ export function DefaultListView(props: ListViewClientProps) {
     hasDeletePermission,
     hasTrashPermission,
     hierarchyData,
-    HierarchyTableIcon,
     listMenuItems,
     newDocumentURL,
     NoResults,
@@ -75,6 +74,7 @@ export function DefaultListView(props: ListViewClientProps) {
     renderedFilters,
     resolvedFilterOptions,
     Table: InitialTable,
+    TableIcon,
     viewType,
   } = props
 
@@ -398,7 +398,6 @@ export function DefaultListView(props: ListViewClientProps) {
                     childrenData={hierarchyData.childrenData}
                     collectionSlug={collectionSlug}
                     hierarchyLabel={collectionLabel}
-                    HierarchyTableIcon={HierarchyTableIcon}
                     key={hierarchyData.parentId}
                     parentId={hierarchyData.parentId}
                     relatedGroups={Object.entries(hierarchyData.relatedDocumentsByCollection).map(
@@ -410,6 +409,7 @@ export function DefaultListView(props: ListViewClientProps) {
                         label: related.label,
                       }),
                     )}
+                    TableIcon={TableIcon}
                     useAsTitle={collectionConfig?.admin?.useAsTitle || 'id'}
                   />
                   <DocumentListSelection

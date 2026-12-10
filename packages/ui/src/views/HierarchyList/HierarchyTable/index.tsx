@@ -64,8 +64,6 @@ export type HierarchyTableProps = {
   GridIcon?: React.ReactNode
   hasCreatePermission?: boolean
   hierarchyLabel: string
-  /** Resolved hierarchy icon component */
-  HierarchyTableIcon?: React.ReactNode
   layout?: DocumentLayout
   parentFieldName?: string
   parentId: null | number | string
@@ -73,6 +71,8 @@ export type HierarchyTableProps = {
   relatedBaseFilters?: Record<string, Where>
   relatedGroups: RelatedGroup[]
   search?: string
+  /** Resolved hierarchy icon component */
+  TableIcon?: React.ReactNode
   useAsTitle: string
 }
 
@@ -84,13 +84,13 @@ export function HierarchyTable({
   GridIcon,
   hasCreatePermission,
   hierarchyLabel,
-  HierarchyTableIcon,
   layout = 'table',
   parentFieldName,
   parentId,
   relatedBaseFilters,
   relatedGroups,
   search,
+  TableIcon,
   useAsTitle,
 }: HierarchyTableProps) {
   const { i18n, t } = useTranslation()
@@ -371,9 +371,9 @@ export function HierarchyTable({
         _collectionLabel: childrenLabel,
         _collectionSlug: collectionSlug,
         _hasChildren: Boolean(doc._hasChildren),
-        _hierarchyIcon: HierarchyTableIcon,
+        _hierarchyIcon: TableIcon,
       })),
-    [HierarchyTableIcon, allowedCollectionsFieldName, childDocs, childrenLabel, collectionSlug],
+    [TableIcon, allowedCollectionsFieldName, childDocs, childrenLabel, collectionSlug],
   )
 
   const hasChildren = (childPaginationData.totalDocs || 0) > 0

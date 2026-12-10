@@ -416,7 +416,7 @@ export const renderListView = async (
           placement: 'grid-card',
         })
       : undefined
-  const HierarchyTableIcon =
+  const TableIcon =
     isHierarchyCollection && isHierarchyView
       ? renderCollectionIcon({
           collectionConfig,
@@ -465,13 +465,13 @@ export const renderListView = async (
       GridIcon,
       groupedData,
       hierarchyData,
-      HierarchyTableIcon,
       MoveDrawerIcon,
       queryPreset,
       queryPresetPermissions,
       renderedFilters,
       resolvedFilterOptions,
       Table,
+      TableIcon,
     } satisfies ListViewClientProps,
     Component: ComponentOverride ?? collectionConfig?.admin?.components?.views?.list?.Component,
     Fallback: viewType === 'hierarchy' ? HierarchyListView : DefaultListView,
