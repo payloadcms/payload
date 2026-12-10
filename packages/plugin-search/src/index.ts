@@ -7,6 +7,11 @@ import type { SanitizedSearchPluginConfig, SearchPluginConfig } from './types.js
 import { deleteFromSearch } from './Search/hooks/deleteFromSearch.js'
 import { syncWithSearch } from './Search/hooks/syncWithSearch.js'
 import { generateSearchCollection } from './Search/index.js'
+import {
+  getMainIndexRequest,
+  getSearchMergeHooks,
+  isBranchContent,
+} from './utilities/branchIndex.js'
 
 type CollectionAfterChangeHookArgs = Parameters<CollectionAfterChangeHook>[0]
 
@@ -44,6 +49,12 @@ export const searchPlugin = definePlugin<SearchPluginConfig>({
         ...incomingPluginConfig,
       }
 
+      const mergeHooks = getSearchMergeHooks({
+        branching: config.branching,
+        collections: enabledSlugSet,
+        pluginConfig,
+      })
+
       // add afterChange and afterDelete hooks to every search-enabled collection
       const collectionsWithSearchHooks = config?.collections
         ?.map((collection) => {
@@ -58,10 +69,21 @@ export const searchPlugin = definePlugin<SearchPluginConfig>({
                 afterChange: [
                   ...(existingHooks?.afterChange || []),
                   async (args: CollectionAfterChangeHookArgs) => {
+                    if (
+                      isBranchContent({ collection: collection.slug, req: args.req }) ||
+                      mergeHooks.isMergingCreate({
+                        id: args.doc.id,
+                        collection: collection.slug,
+                        req: args.req,
+                      })
+                    ) {
+                      return
+                    }
                     await syncWithSearch({
                       ...args,
                       collection: collection.slug,
                       pluginConfig,
+                      req: getMainIndexRequest({ req: args.req }),
                     })
                   },
                 ],
@@ -79,6 +101,7 @@ export const searchPlugin = definePlugin<SearchPluginConfig>({
 
       return {
         ...config,
+        branching: mergeHooks.config,
         collections: [
           ...(collectionsWithSearchHooks || []),
           generateSearchCollection(pluginConfig),

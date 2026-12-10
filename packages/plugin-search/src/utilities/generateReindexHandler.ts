@@ -11,6 +11,7 @@ import {
 
 import type { SanitizedSearchPluginConfig } from '../types.js'
 
+import { getMainIndexRequest } from './branchIndex.js'
 import { syncDocAsSearchIndex } from './syncDocAsSearchIndex.js'
 
 type ValidationResult = {
@@ -20,7 +21,8 @@ type ValidationResult = {
 
 export const generateReindexHandler =
   (pluginConfig: SanitizedSearchPluginConfig): PayloadHandler =>
-  async (req) => {
+  async (incomingReq) => {
+    const req = getMainIndexRequest({ req: incomingReq })
     addLocalesToRequestFromData(req)
     if (!req.json) {
       return new Response('Req.json is undefined', { status: 400 })

@@ -141,6 +141,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
     access: branching.access,
     branchableCollections,
     branchableGlobals,
+    derivedCollections: branching.derivedCollections,
     enabled: true,
     hooks: branching.hooks,
     validate: branching.validate ?? defaultBranchMergeValidation,

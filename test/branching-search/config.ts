@@ -1,4 +1,5 @@
 import { searchPlugin } from '@payloadcms/plugin-search'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { Categories } from '../branching/collections/CategorizedPosts.js'
@@ -22,8 +23,19 @@ export default buildConfigWithDefaults({
       },
     ],
     localization: { defaultLocale: 'en', locales: ['en', 'fr', 'de'] },
-    plugins: [searchPlugin({ collections: [postsSlug], localize: true })],
-    typescript: { outputFile: fileURLToPath(new URL('./payload-types.ts', import.meta.url)) },
+    plugins: [
+      searchPlugin({
+        beforeSync: ({ originalDoc, searchDoc }) => ({
+          ...searchDoc,
+          title: `Index: ${originalDoc.title}`,
+        }),
+        collections: [postsSlug],
+        localize: true,
+      }),
+    ],
+    typescript: {
+      outputFile: path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'payload-types.ts'),
+    },
   },
   seed: async (payload) => {
     await payload.create({ collection: 'users', data: devUser, overrideAccess: true })

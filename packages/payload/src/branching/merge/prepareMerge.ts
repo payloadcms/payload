@@ -27,6 +27,7 @@ import {
   defaultBranchMergeValidation,
   validatePendingMerge,
 } from '../validation.js'
+import { getDerivedChanges } from './getDerivedChanges.js'
 import { inspectFailedCleanups } from './retryFailedCleanups.js'
 import { changeDocID } from './utilities.js'
 
@@ -39,6 +40,7 @@ export type PreparedMerge = {
   applicable: PreparedBranchChange[]
   applicableGlobals: PreparedBranchChange[]
   branchDoc: { id: number | string }
+  derivedChanges: PreparedBranchChange[]
   mergeable: MergeableChange[]
   req: PayloadRequest
   result: MergeResult
@@ -111,7 +113,14 @@ export const prepareMerge = async ({
   const pendingGlobals = selectedChanges.filter(
     (change) => change.entityType === 'global',
   ) as PreparedBranchChange[]
-  const resolved = await resolveEffectiveOperations({ branch, changes: pending, payload, req })
+  const allResolved = await resolveEffectiveOperations({ branch, changes: pending, payload, req })
+  const derived = getDerivedChanges({
+    derivedCollections: payload.config.branching.derivedCollections,
+    resolved: allResolved,
+    sources: allResolved,
+  })
+  const derivedIDs = new Set(derived.map(({ change }) => change.id))
+  const resolved = allResolved.filter(({ change }) => !derivedIDs.has(change.id))
   const { blocked, cycleError, validation } = await checkPendingMerge({
     branch,
     overrideAccess,
@@ -124,7 +133,7 @@ export const prepareMerge = async ({
     throw cycleError
   }
   const hasPreflightErrors = blocked.length > 0 || !validation.valid
-  const applicable = hasPreflightErrors ? [] : pending
+  const applicable = hasPreflightErrors ? [] : pending.filter(({ id }) => !derivedIDs.has(id))
   const applicableGlobals = hasPreflightErrors ? [] : pendingGlobals
   const mergeable: MergeableChange[] = [
     ...retryableCleanups,
@@ -182,6 +191,7 @@ export const prepareMerge = async ({
     applicable,
     applicableGlobals,
     branchDoc,
+    derivedChanges: derived.map(({ change }) => change),
     mergeable,
     req,
     result: {

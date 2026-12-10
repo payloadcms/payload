@@ -135,6 +135,8 @@ export type BranchingConfig = {
     readBranch?: Access
     updateBranch?: Access
   }
+  /** @internal Plugin-owned indexes and the polymorphic relationship field that identifies their source. */
+  derivedCollections?: Record<string, string>
   /**
    * Collection and global slugs to exclude from branching, in addition to the defaults.
    * Exclusions take precedence over an entity's `branching: true` setting.

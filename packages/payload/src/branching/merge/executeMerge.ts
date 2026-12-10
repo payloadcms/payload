@@ -163,6 +163,7 @@ export const executeMerge = async ({
   branch,
   branchDoc,
   closeBranch,
+  derivedChanges,
   incomingReq,
   mergeable,
   onProgress,
@@ -176,6 +177,7 @@ export const executeMerge = async ({
   branch: string
   branchDoc: { id: number | string }
   closeBranch: boolean
+  derivedChanges: PreparedBranchChange[]
   incomingReq?: PayloadRequest
   mergeable: MergeableChange[]
   onProgress?: (progress: MergeProgress, req: PayloadRequest) => Promise<void> | void
@@ -237,6 +239,7 @@ export const executeMerge = async ({
       branch,
       branchDoc,
       closeBranch,
+      derivedChanges,
       incomingReq,
       ledger,
       mergedAt,
