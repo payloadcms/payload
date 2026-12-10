@@ -4,6 +4,7 @@ import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
 import type { RequestContext } from '../../../index.js'
 import type { FieldOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
 import type { Field, TabAsField } from '../../config/types.js'
+import type { GetFieldValidator } from './index.js'
 
 import { promise } from './promise.js'
 
@@ -34,6 +35,7 @@ type Args = {
    */
   fieldLabelPath: string
   fields: (Field | TabAsField)[]
+  getFieldValidator?: GetFieldValidator
   global: null | SanitizedGlobalConfig
   id?: number | string
   isValidationOperation?: boolean
@@ -84,6 +86,7 @@ export const traverseFields = async ({
   errors,
   fieldLabelPath,
   fields,
+  getFieldValidator,
   global,
   isValidationOperation,
   mergeLocaleActions,
@@ -120,6 +123,7 @@ export const traverseFields = async ({
         field,
         fieldIndex,
         fieldLabelPath,
+        getFieldValidator,
         global,
         isValidationOperation: isValidationOperation!,
         mergeLocaleActions,

@@ -30,6 +30,7 @@ import { removeExpiredSessions } from '../../../auth/sessions.js'
 import { generatePasswordSaltHash } from '../../../auth/strategies/local/generatePasswordSaltHash.js'
 import { runBranchMergeWriteGuard } from '../../../branching/mergeWriteGuard.js'
 import { branchDocIDField, branchField, MAIN_BRANCH } from '../../../branching/types.js'
+import { validatePromotedLocales } from '../../../branching/validatePromotedLocales.js'
 import { ValidationError } from '../../../errors/index.js'
 import { afterChange } from '../../../fields/hooks/afterChange/index.js'
 import { afterRead } from '../../../fields/hooks/afterRead/index.js'
@@ -49,6 +50,7 @@ import {
 } from '../../../utilities/getVersionsConfig.js'
 import { resolvePublishAllLocales } from '../../../utilities/resolvePublishAllLocales.js'
 import { markTransactionWrite } from '../../../utilities/transactionMutationTracker.js'
+import { traverseForLocalizedFields } from '../../../utilities/traverseForLocalizedFields.js'
 import {
   buildAllLocalesPublicationHookDoc,
   canApplyAllLocalesStatusChange,
@@ -415,6 +417,24 @@ export const updateDocument = async <
         })
       }
     }
+  }
+
+  if (
+    operation === 'create' &&
+    config.localization &&
+    traverseForLocalizedFields(collectionConfig.fields)
+  ) {
+    await validatePromotedLocales({
+      id,
+      collection: collectionConfig,
+      data: localizedPublishData ?? result,
+      docWithLocales,
+      fieldsToValidate: submittedTopLevelFieldNames,
+      localeCodes: config.localization.localeCodes,
+      overrideAccess,
+      req,
+      versionData: result,
+    })
   }
 
   if (
