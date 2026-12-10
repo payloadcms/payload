@@ -7,18 +7,24 @@ import { useModal } from '../../Modal/index.js'
 import { useDialogContext } from '../context.js'
 
 export type DialogConfirmProps = {
+  readonly disabled?: boolean
   readonly label?: string
   readonly loadingLabel?: string
   readonly onClick: () => Promise<void> | void
 }
 
-export const DialogConfirm: React.FC<DialogConfirmProps> = ({ label, loadingLabel, onClick }) => {
+export const DialogConfirm: React.FC<DialogConfirmProps> = ({
+  disabled,
+  label,
+  loadingLabel,
+  onClick,
+}) => {
   const { slug, isConfirming, setConfirming } = useDialogContext()
   const { closeModal } = useModal()
   const { t } = useTranslation()
 
   const handleClick = async () => {
-    if (isConfirming) {
+    if (disabled || isConfirming) {
       return
     }
     setConfirming(true)
@@ -31,7 +37,7 @@ export const DialogConfirm: React.FC<DialogConfirmProps> = ({ label, loadingLabe
 
   return (
     <Button
-      disabled={isConfirming}
+      disabled={disabled || isConfirming}
       extraButtonProps={{ 'data-dialog-action': 'confirm' }}
       id={`${slug}-confirm`}
       margin={false}

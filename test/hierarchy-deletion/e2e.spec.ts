@@ -9,7 +9,13 @@ import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../playwright.config.js'
-import { folderFieldName, foldersSlug, localizedPagesSlug, pagesSlug } from './shared.js'
+import {
+  contentSlug,
+  folderFieldName,
+  foldersSlug,
+  localizedPagesSlug,
+  pagesSlug,
+} from './shared.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -187,6 +193,105 @@ test('switches between prefetched deletion previews without another request', as
       .catch(() => {})
     await payload
       .delete({ collection: foldersSlug, id: parent.id, overrideAccess: true, trash: true })
+      .catch(() => {})
+  }
+})
+
+test('keeps confirmation disabled while the deletion preview loads or fails', async ({ page }) => {
+  const folder = await payload.create({
+    collection: foldersSlug,
+    data: { title: 'Preview gate folder' },
+    overrideAccess: true,
+  })
+  let releasePreview: () => void = () => {}
+  const blockedPreview = new Promise<void>((resolve) => {
+    releasePreview = resolve
+  })
+  let interceptedPreviews = 0
+
+  await page.route('**/*', async (route) => {
+    const request = route.request()
+    if (
+      request.method() === 'POST' &&
+      request.postData()?.includes('get-hierarchy-deletion-preview')
+    ) {
+      interceptedPreviews += 1
+      await blockedPreview
+      await route.abort().catch(() => {})
+      return
+    }
+    await route.continue()
+  })
+
+  try {
+    await initPage({ page, serverURL })
+    await page.goto(new AdminUrlUtil(serverURL, foldersSlug).hierarchy)
+    const rowCheckbox = page.locator(`tr[data-id="${folder.id}"]`).getByRole('checkbox')
+    await expect(rowCheckbox).toBeEnabled()
+    await rowCheckbox.check()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+
+    const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
+    const confirmButton = confirmation.locator('[data-dialog-action="confirm"]')
+    await expect.poll(() => interceptedPreviews).toBeGreaterThan(0)
+    await expect(confirmButton).toBeDisabled()
+
+    releasePreview()
+    await expect(confirmation.getByRole('status')).toHaveText('An unknown error has occurred.')
+    await expect(confirmButton).toBeDisabled()
+  } finally {
+    releasePreview()
+    await page.unroute('**/*').catch(() => {})
+    await payload
+      .delete({ collection: foldersSlug, id: folder.id, overrideAccess: true, trash: true })
+      .catch(() => {})
+  }
+})
+
+test('shows an unrelated selected document alongside a selected folder', async ({ page }) => {
+  const root = await payload.create({
+    collection: foldersSlug,
+    data: { title: 'Selection root' },
+    overrideAccess: true,
+  })
+  const folder = await payload.create({
+    collection: foldersSlug,
+    data: { [folderFieldName]: root.id, title: 'Selected folder' },
+    overrideAccess: true,
+  })
+  const content = await payload.create({
+    collection: contentSlug,
+    data: { [folderFieldName]: root.id, title: 'Selected notes' },
+    overrideAccess: true,
+  })
+
+  try {
+    await initPage({ page, serverURL })
+    await page.goto(new AdminUrlUtil(serverURL, foldersSlug).hierarchy)
+    await page.getByRole('link', { name: root.title }).click()
+    await page.locator('tr', { hasText: folder.title }).getByRole('checkbox').check()
+    await page
+      .locator('tr', { has: page.getByRole('link', { name: String(content.id), exact: true }) })
+      .getByRole('checkbox')
+      .check()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+
+    const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
+    const preview = confirmation.locator('.hierarchy-deletion-warning')
+    await expect(preview.getByText(folder.title)).toBeVisible()
+    await expect(preview.getByText(content.title)).toBeVisible()
+    await expect(
+      preview.locator('.hierarchy-deletion-warning__row', { hasText: folder.title }),
+    ).toContainText('Delete')
+    await expect(
+      preview.locator('.hierarchy-deletion-warning__row', { hasText: content.title }),
+    ).toContainText('Delete')
+  } finally {
+    await payload
+      .delete({ collection: foldersSlug, id: root.id, overrideAccess: true, trash: true })
+      .catch(() => {})
+    await payload
+      .delete({ collection: contentSlug, id: content.id, overrideAccess: true })
       .catch(() => {})
   }
 })

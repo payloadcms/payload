@@ -76,6 +76,7 @@ export const DeleteDocument: React.FC<Props> = (props) => {
   )
 
   const [deletePermanently, setDeletePermanently] = useState(false)
+  const [previewReady, setPreviewReady] = useState(false)
 
   const addDefaultError = useCallback(() => {
     toast.error(t('error:deletingTitle', { title }))
@@ -184,7 +185,13 @@ export const DeleteDocument: React.FC<Props> = (props) => {
   if (id) {
     return (
       <Fragment>
-        <PopupList.Button id={buttonId} onClick={() => openModal(modalSlug)}>
+        <PopupList.Button
+          id={buttonId}
+          onClick={() => {
+            setPreviewReady(false)
+            openModal(modalSlug)
+          }}
+        >
           {t('general:delete')}
         </PopupList.Button>
         <ConfirmationModal
@@ -220,6 +227,7 @@ export const DeleteDocument: React.FC<Props> = (props) => {
                 hasTrashPermission={hasTrashPermission}
                 id={warningID}
                 isOpen={isModalOpen(modalSlug)}
+                onReadyChange={setPreviewReady}
                 permanentlyDelete={deletePermanently}
                 selections={{ [collectionSlug]: { ids: [id] } }}
               />
@@ -229,7 +237,10 @@ export const DeleteDocument: React.FC<Props> = (props) => {
                   id="delete-forever"
                   label={t('general:deletePermanently')}
                   name="delete-forever"
-                  onToggle={(e) => setDeletePermanently(e.target.checked)}
+                  onToggle={(e) => {
+                    setPreviewReady(false)
+                    setDeletePermanently(e.target.checked)
+                  }}
                   shouldHideLabelFromScreenReader
                 />
               )}
@@ -238,6 +249,7 @@ export const DeleteDocument: React.FC<Props> = (props) => {
           className={
             collectionConfig.hierarchy ? `${baseClass} hierarchy-deletion-dialog` : baseClass
           }
+          confirmDisabled={Boolean(collectionConfig.hierarchy) && !previewReady}
           confirmingLabel={t('general:deleting')}
           focusTrapOptions={focusTrapOptions}
           heading={t('general:confirmDeletion')}

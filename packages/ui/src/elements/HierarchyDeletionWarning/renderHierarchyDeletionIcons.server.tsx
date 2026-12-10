@@ -1,4 +1,4 @@
-import type { ServerFunction } from 'payload'
+import type { PayloadRequest } from 'payload'
 
 import React from 'react'
 
@@ -6,16 +6,14 @@ import { RenderServerComponent } from '../RenderServerComponent/index.js'
 
 type Args = {
   collectionSlugs: string[]
+  req: PayloadRequest
 }
 
 type Result = {
   icons: Record<string, React.ReactNode>
 }
 
-export const renderHierarchyDeletionIcons: ServerFunction<Args, Result> = ({
-  collectionSlugs,
-  req,
-}) => {
+export const renderHierarchyDeletionIcons = ({ collectionSlugs, req }: Args): Result => {
   if (!req.user) {
     throw new Error('Unauthorized')
   }

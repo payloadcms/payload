@@ -6,8 +6,10 @@ export const Articles: CollectionConfig = {
   slug: articlesSlug,
   access: {
     create: () => true,
-    delete: ({ id, req }) =>
-      req.context.denyDeleteID === undefined || id !== req.context.denyDeleteID,
+    delete: ({ data, id, req }) =>
+      req.context.allowTrashOnly === true
+        ? Boolean(data?.deletedAt)
+        : req.context.denyDeleteID === undefined || id !== req.context.denyDeleteID,
     read: () => true,
     update: () => true,
   },
