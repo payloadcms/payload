@@ -107,6 +107,22 @@ test.describe('Hierarchy Sidebar', () => {
     }
   })
 
+  test('should show root hierarchy items when the parent parameter is empty', async () => {
+    const divisionsURL = new AdminUrlUtil(serverURL, 'divisions')
+
+    await page.goto(`${divisionsURL.list}?parent=&view=hierarchy`)
+
+    const table = page.getByRole('table')
+
+    const rootLink = table.getByRole('link', { name: 'Alpha Division', exact: true })
+    await expect(rootLink).toBeVisible()
+    await expect(rootLink.locator('.hierarchy-tables__name-icon svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+    await expect(table.getByRole('link', { name: 'Alpha Child 1', exact: true })).toHaveCount(0)
+  })
+
   test.describe('Document layouts', () => {
     test.afterEach(async () => {
       await page.goto(organizationsURL.hierarchy)
@@ -129,6 +145,14 @@ test.describe('Hierarchy Sidebar', () => {
 
     test('should keep the grid layout across All and By Organization views and navigate from a card link', async () => {
       await page.goto(organizationsURL.hierarchy)
+
+      const acmeRowLink = page
+        .getByRole('table')
+        .getByRole('link', { name: 'Acme Corp', exact: true })
+      await expect(acmeRowLink.locator('.colored-diagram-icon')).toHaveAttribute(
+        'data-placement',
+        'table-cell',
+      )
 
       const gridPreferenceSaved = page.waitForResponse(
         (response) =>
@@ -163,7 +187,16 @@ test.describe('Hierarchy Sidebar', () => {
       await expect(page.getByRole('button', { name: 'By Organization' })).toBeDisabled()
 
       const acmeCard = page.locator('.document-card', { hasText: 'Acme Corp' })
+      const acmeIcon = acmeCard.locator(
+        '.document-card__thumbnail--empty .colored-diagram-icon svg',
+      )
 
+      await expect(acmeCard.locator('.colored-diagram-icon')).toHaveAttribute(
+        'data-placement',
+        'grid-card',
+      )
+      await expect(acmeIcon).toHaveAttribute('width', '24')
+      await expect(acmeIcon.locator('path')).toHaveCSS('fill', 'rgb(0, 191, 255)')
       await acmeCard.click()
       await expect(acmeCard).toHaveAttribute('aria-pressed', 'true')
 
@@ -348,8 +381,12 @@ test.describe('Hierarchy Sidebar', () => {
       await page.goto(organizationsURL.list)
       await openNav(page)
 
-      // Click on the Organizations tab
-      await page.getByRole('tab', { name: 'Organizations' }).click()
+      const tab = page.getByRole('tab', { name: 'Organizations' })
+      await expect(tab.locator('.colored-diagram-icon')).toHaveAttribute(
+        'data-placement',
+        'sidebar-tab',
+      )
+      await tab.click()
 
       // Should see the tree
       const tree = page.getByRole('tree')
@@ -357,12 +394,15 @@ test.describe('Hierarchy Sidebar', () => {
 
       // Should show Acme Corp from seed data
       await expect(tree.getByText('Acme Corp')).toBeVisible()
-      await expect(
-        tree
-          .getByRole('treeitem', { name: /Acme Corp/ })
-          .locator('.color-circle-icon')
-          .first(),
-      ).toHaveAttribute('width', '16')
+      const treeItemIcon = tree
+        .getByRole('treeitem', { name: /Acme Corp/ })
+        .locator('.colored-diagram-icon')
+        .first()
+      await expect(treeItemIcon).toHaveAttribute('data-placement', 'sidebar-tree')
+      const icon = treeItemIcon.locator('svg')
+      await expect(icon).toHaveAttribute('width', '16')
+      await expect(icon).toHaveAttribute('aria-hidden', 'true')
+      await expect(icon.locator('path')).toHaveCSS('fill', 'rgb(0, 191, 255)')
     })
 
     test('should expand nodes to show children', async () => {
@@ -568,6 +608,51 @@ test.describe('Hierarchy Sidebar', () => {
       await page.getByRole('tab', { name: 'Organizations' }).click()
       await expect(page.getByRole('tree').getByText('Engineering Division')).toBeVisible()
     })
+  })
+
+  test('should use related collection icons in the hierarchy table and grid', async () => {
+    const foldersURL = new AdminUrlUtil(serverURL, 'folders')
+    await page.goto(foldersURL.hierarchy)
+
+    const productLink = page.getByRole('table').getByRole('link', {
+      name: 'Electronics',
+      exact: true,
+    })
+    const tableIcon = productLink.locator('.colored-diagram-icon')
+    await expect(tableIcon).toHaveAttribute('data-placement', 'table-cell')
+    await expect(productLink.locator('.hierarchy-tables__name-icon')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+
+    const waitForLayoutPreference = () =>
+      page.waitForResponse(
+        (response) =>
+          response.url().includes('/api/payload-preferences/collection-folders') &&
+          response.request().method() === 'POST' &&
+          response.ok(),
+      )
+
+    const tableLayout = page.getByRole('radio', { name: 'Table' })
+    try {
+      const gridPreferenceSaved = waitForLayoutPreference()
+      await page.getByRole('radio', { name: 'Grid' }).click()
+      await gridPreferenceSaved
+      const card = page.locator('.document-card').filter({
+        has: page.getByRole('link', { name: 'Electronics', exact: true }),
+      })
+      const placeholder = card.locator('.document-card__thumbnail--empty')
+      await expect(placeholder).toHaveAttribute('aria-hidden', 'true')
+      await expect(placeholder.locator('.colored-diagram-icon')).toHaveAttribute(
+        'data-placement',
+        'grid-card',
+      )
+    } finally {
+      const tablePreferenceSaved = waitForLayoutPreference()
+      await tableLayout.click()
+      await tablePreferenceSaved
+      await expect(productLink).toBeVisible()
+    }
   })
 
   test.describe('Folder title edit action', () => {
@@ -1408,7 +1493,11 @@ test.describe('Hierarchy Sidebar', () => {
       // Wait for the button to be visible (it loads async after the document)
       const folderButton = page.getByRole('button', { name: childFolderName })
       await expect(folderButton).toBeVisible()
-      await expect(folderButton.locator('.color-circle-icon')).toHaveAttribute('width', '24')
+      await expect(folderButton.locator('.colored-diagram-icon')).toHaveAttribute(
+        'data-placement',
+        'document-header',
+      )
+      await expect(folderButton.locator('.colored-diagram-icon svg')).toHaveAttribute('width', '24')
       await folderButton.focus()
       await folderButton.press('Enter')
 
@@ -1427,7 +1516,14 @@ test.describe('Hierarchy Sidebar', () => {
       const footer = modal.locator('.dialog__footer')
 
       await expect(footer).toContainText(childFolderName)
-      await expect(footer.locator('.color-circle-icon').first()).toHaveAttribute('width', '24')
+      await expect(footer.locator('.colored-diagram-icon').first()).toHaveAttribute(
+        'data-placement',
+        'move-drawer',
+      )
+      await expect(footer.locator('.colored-diagram-icon svg').first()).toHaveAttribute(
+        'width',
+        '24',
+      )
       await expect(footer).toContainText('Select Folder')
       await expect(footer.getByRole('button', { name: 'Confirm' })).toBeDisabled()
 
@@ -1505,7 +1601,7 @@ test.describe('Hierarchy Sidebar', () => {
 
         const folderCell = productRow.locator('.hierarchy-cell__button')
 
-        await expect(folderCell.locator('.color-circle-icon')).toHaveAttribute('width', '24')
+        await expect(folderCell.locator('.colored-diagram-icon svg')).toHaveAttribute('width', '24')
         await folderCell.click()
 
         await expect(page.getByRole('menuitem', { name: 'Mover a...' })).toBeVisible()
@@ -1870,7 +1966,12 @@ test.describe('Hierarchy Sidebar', () => {
             .locator('.hierarchy-column-item__checkbox')
             .click()
 
-          await modal.locator('.dialog__footer').getByRole('button', { name: 'Confirm' }).dblclick()
+          const footer = modal.locator('.dialog__footer')
+          await expect(footer.locator('.colored-diagram-icon').first()).toHaveAttribute(
+            'data-placement',
+            'move-drawer',
+          )
+          await footer.getByRole('button', { name: 'Confirm' }).dblclick()
 
           await expect(modal).toBeHidden()
           await expect.poll(() => moveRequestCount).toBe(1)

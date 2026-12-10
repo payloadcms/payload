@@ -1,5 +1,3 @@
-import type { PayloadComponent } from '../config/types.js'
-
 /**
  * Configuration options for hierarchy feature
  *
@@ -11,16 +9,6 @@ export type HierarchyConfig = {
    * UI configuration for hierarchy
    */
   admin?: {
-    /**
-     * Custom components for hierarchy UI
-     */
-    components?: {
-      /**
-       * Custom icon component for hierarchy items.
-       * The sidebar tree passes `sizeVariant: 'small'` and `size: 16`.
-       */
-      Icon?: PayloadComponent
-    }
     /**
      * Whether to inject a sidebar tab for this hierarchy collection
      * @default true
@@ -100,9 +88,6 @@ export type HierarchyConfig = {
  */
 export type SanitizedHierarchyConfig = {
   admin: {
-    components: {
-      Icon: PayloadComponent
-    }
     injectSidebarTab: boolean
     treeLimit: number
     useHeaderButton: boolean

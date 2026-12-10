@@ -4,7 +4,7 @@ import { getHierarchyFieldName } from './constants.js'
 
 /**
  * Builds hierarchy config from folders preset.
- * Applies folder defaults: allowHasMany: false, FolderIcon, useHeaderButton: true
+ * Applies folder defaults: allowHasMany: false, useHeaderButton: true
  */
 export function buildFoldersHierarchy({
   slug,
@@ -19,13 +19,6 @@ export function buildFoldersHierarchy({
     ...config,
     admin: {
       ...config.admin,
-      components: {
-        Icon: {
-          clientProps: { color: 'muted' },
-          path: '@payloadcms/ui#FolderIcon',
-        },
-        ...config.admin?.components,
-      },
       useHeaderButton: config.admin?.useHeaderButton ?? true,
     },
     allowHasMany: false, // Enforced for folders
@@ -35,7 +28,7 @@ export function buildFoldersHierarchy({
 
 /**
  * Builds hierarchy config from tags preset.
- * Applies tag defaults: allowHasMany: true, TagIcon
+ * Applies tag defaults: allowHasMany: true
  */
 export function buildTagsHierarchy({
   slug,
@@ -48,16 +41,6 @@ export function buildTagsHierarchy({
 
   return {
     ...config,
-    admin: {
-      ...config.admin,
-      components: {
-        Icon: {
-          clientProps: { color: 'muted' },
-          path: '@payloadcms/ui#TagIcon',
-        },
-        ...config.admin?.components,
-      },
-    },
     allowHasMany: config.allowHasMany ?? true, // Default true, can override
     parentFieldName,
   }

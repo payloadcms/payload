@@ -24,6 +24,12 @@ export default buildConfigWithDefaults({
       {
         slug: folderSlug,
         admin: {
+          components: {
+            Icon: {
+              clientProps: { color: 'var(--theme-success-400)' },
+              path: './components/ColoredFolderIcon.tsx#ColoredFolderIcon',
+            },
+          },
           useAsTitle: 'name',
         },
         fields: [
@@ -32,14 +38,6 @@ export default buildConfigWithDefaults({
         ],
         hierarchy: {
           preset: 'folders',
-          admin: {
-            components: {
-              Icon: {
-                clientProps: { color: 'var(--theme-success-400)' },
-                path: './components/ColoredFolderIcon.tsx#ColoredFolderIcon',
-              },
-            },
-          },
           collectionSpecific: { fieldName: 'folderType' },
           parentFieldName: 'folder',
         },

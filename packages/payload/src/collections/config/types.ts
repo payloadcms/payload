@@ -379,6 +379,18 @@ export type BaseFilter = (args: {
  */
 export type BaseListFilter = BaseFilter
 
+export type CollectionIconProps = {
+  placement?:
+    | 'document-header'
+    | 'grid-card'
+    | 'hierarchy-field'
+    | 'move-drawer'
+    | 'sidebar-tab'
+    | 'sidebar-tree'
+    | 'table-cell'
+  sizeVariant: 'default' | 'small'
+}
+
 export type CollectionAdminOptions = {
   /**
    * Defines a default base filter which will be applied in the following parts of the admin panel:
@@ -418,6 +430,8 @@ export type CollectionAdminOptions = {
        */
       Upload?: CustomUpload
     } & SharedEditViewComponents
+    /** Custom icon for this collection. Used on Grid cards without thumbnails and in hierarchy views. */
+    Icon?: PayloadComponent
     listMenuItems?: CustomComponent[]
     views?: {
       /**

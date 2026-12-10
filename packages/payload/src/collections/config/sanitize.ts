@@ -103,6 +103,21 @@ export const sanitizeCollection = (
   // Apply hierarchy preset defaults
   // /////////////////////////////////
 
+  if (sanitized.hierarchy && !sanitized.admin?.components?.Icon) {
+    const preset = typeof sanitized.hierarchy === 'object' ? sanitized.hierarchy.preset : undefined
+    let defaultIcon = '@payloadcms/ui#DiagramIcon'
+    if (preset === 'folders') {
+      defaultIcon = '@payloadcms/ui#FolderIcon'
+    } else if (preset === 'tags') {
+      defaultIcon = '@payloadcms/ui#TagIcon'
+    }
+
+    sanitized.admin = {
+      ...sanitized.admin,
+      components: { ...sanitized.admin?.components, Icon: defaultIcon },
+    }
+  }
+
   if (sanitized.hierarchy && typeof sanitized.hierarchy === 'object') {
     if (sanitized.hierarchy.preset === 'folders') {
       sanitized.labels = {

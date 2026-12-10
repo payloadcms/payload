@@ -62,6 +62,36 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_59470CCA".
+ */
+export type LexicalNodes_59470CCA =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<LexicalNodes_59470CCA>
+  | SerializedBlockNode<Caption>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_4688DB06".
+ */
+export type LexicalNodes_4688DB06 =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<LexicalNodes_4688DB06>
+  | SerializedBlockNode<Column>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_C45F547F".
+ */
+export type LexicalNodes_C45F547F =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<LexicalNodes_C45F547F>
+  | SerializedBlockNode<Section>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_9CC91930".
  */
 export type LexicalNodes_9CC91930 =
@@ -86,6 +116,8 @@ export type LexicalNodes_9CC91930 =
   | SerializedAutoLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
   | SerializedLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
+      | 'row-id-storage'
+      | 'versioned-row-id-storage'
       | 'write-input'
       | 'noTimeStamps'
       | 'categories'
@@ -104,6 +136,7 @@ export type LexicalNodes_9CC91930 =
       | 'virtual-relations'
       | 'fields-persistance'
       | 'custom-ids'
+      | 'custom-id-with-uuid'
       | 'fake-custom-ids'
       | 'relationships-migration'
       | 'compound-indexes'
@@ -141,6 +174,8 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    'row-id-storage': RowIdStorage;
+    'versioned-row-id-storage': VersionedRowIdStorage;
     'write-input': WriteInput;
     noTimeStamps: NoTimeStamp;
     categories: Category;
@@ -159,6 +194,7 @@ export interface Config {
     'virtual-relations': VirtualRelation;
     'fields-persistance': FieldsPersistance;
     'custom-ids': CustomId;
+    'custom-id-with-uuid': CustomIdWithUuid;
     'fake-custom-ids': FakeCustomId;
     'relationships-migration': RelationshipsMigration;
     'compound-indexes': CompoundIndex;
@@ -184,6 +220,8 @@ export interface Config {
     };
   };
   collectionsSelect: {
+    'row-id-storage': RowIdStorageSelect<false> | RowIdStorageSelect<true>;
+    'versioned-row-id-storage': VersionedRowIdStorageSelect<false> | VersionedRowIdStorageSelect<true>;
     'write-input': WriteInputSelect<false> | WriteInputSelect<true>;
     noTimeStamps: NoTimeStampsSelect<false> | NoTimeStampsSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
@@ -202,6 +240,7 @@ export interface Config {
     'virtual-relations': VirtualRelationsSelect<false> | VirtualRelationsSelect<true>;
     'fields-persistance': FieldsPersistanceSelect<false> | FieldsPersistanceSelect<true>;
     'custom-ids': CustomIdsSelect<false> | CustomIdsSelect<true>;
+    'custom-id-with-uuid': CustomIdWithUuidSelect<false> | CustomIdWithUuidSelect<true>;
     'fake-custom-ids': FakeCustomIdsSelect<false> | FakeCustomIdsSelect<true>;
     'relationships-migration': RelationshipsMigrationSelect<false> | RelationshipsMigrationSelect<true>;
     'compound-indexes': CompoundIndexesSelect<false> | CompoundIndexesSelect<true>;
@@ -226,6 +265,8 @@ export interface Config {
   };
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'es' | 'uk') | ('en' | 'es' | 'uk')[];
   globals: {
+    'row-id-storage-global': RowIdStorageGlobal;
+    'versioned-row-id-global': VersionedRowIdGlobal;
     header: Header;
     global: Global;
     'global-2': Global2;
@@ -233,6 +274,8 @@ export interface Config {
     'virtual-relation-global': VirtualRelationGlobal;
   };
   globalsSelect: {
+    'row-id-storage-global': RowIdStorageGlobalSelect<false> | RowIdStorageGlobalSelect<true>;
+    'versioned-row-id-global': VersionedRowIdGlobalSelect<false> | VersionedRowIdGlobalSelect<true>;
     header: HeaderSelect<false> | HeaderSelect<true>;
     global: GlobalSelect<false> | GlobalSelect<true>;
     'global-2': Global2Select<false> | Global2Select<true>;
@@ -272,12 +315,38 @@ export interface UserAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "write-input".
+ * via the `definition` "row-id-storage".
  */
-export interface WriteInput {
+export interface RowIdStorage {
   id: string;
-  title?: string | null;
+  items?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   layout?: Content[] | null;
+  numericItems?:
+    | {
+        id?: number | null;
+        label?: string | null;
+      }[]
+    | null;
+  case_parent_uuid?: string | null;
+  caseItems?:
+    | {
+        label?: string | null;
+        _order?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  referenceBlocks?: RowReference[] | null;
+  indexedItems?:
+    | {
+        parent_uuid?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -294,20 +363,22 @@ export interface WriteInput {
  * via the `definition` "Content".
  */
 export interface Content {
-  items?:
-    | {
-        settings?: {
-          label?: string | null;
-        };
-        translations?: {
-          label?: string | null;
-        };
-        id?: string | null;
-      }[]
-    | null;
+  label?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'content';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "RowReference".
+ */
+export interface RowReference {
+  uuid?: string | null;
+  _order?: number | null;
+  colors?: ('red' | 'blue')[] | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'row-reference';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -349,6 +420,77 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "versioned-row-id-storage".
+ */
+export interface VersionedRowIdStorage {
+  id: string;
+  items?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  layout?: Content[] | null;
+  numericItems?:
+    | {
+        id?: number | null;
+        label?: string | null;
+      }[]
+    | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "write-input".
+ */
+export interface WriteInput {
+  id: string;
+  title?: string | null;
+  layout?: Content_BA5BDDA1[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Multiple blocks resolve to the `Content` interface with different fields, so a content hash is appended to keep the generated types stable and unambiguous. Set a unique `interfaceName` on the block to choose the name yourself. See https://payloadcms.com/docs/typescript/generating-types#block-interface-name-collisions
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "Content_BA5BDDA1".
+ */
+export interface Content_BA5BDDA1 {
+  items?:
+    | {
+        settings?: {
+          label?: string | null;
+        };
+        translations?: {
+          label?: string | null;
+        };
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'content';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -557,7 +699,9 @@ export interface VirtualBlock {
  * via the `definition` "BlockFourth".
  */
 export interface BlockFourth {
-  nested?: unknown[] | null;
+  label?: string | null;
+  colors?: ('red' | 'blue')[] | null;
+  nested?: BlockFirst[] | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'block-fourth';
@@ -568,6 +712,7 @@ export interface BlockFourth {
  */
 export interface BlockFirst {
   text?: string | null;
+  richText?: LexicalRichText<LexicalNodes_C45F547F> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'block-first';
@@ -944,6 +1089,24 @@ export interface BlockWithVirtual {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom-id-with-uuid".
+ */
+export interface CustomIdWithUuid {
+  id: string;
+  _uuid?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "fake-custom-ids".
  */
 export interface FakeCustomId {
@@ -1092,6 +1255,19 @@ export interface UniqueField {
  */
 export interface SelectHasMany {
   id: string;
+  rows?:
+    | {
+        colors?: ('red' | 'green' | 'blue')[] | null;
+        children?:
+          | {
+              id?: number | null;
+              label?: string | null;
+              colors?: ('red' | 'blue')[] | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
   roles?: ('user' | 'admin' | 'editor')[] | null;
   food?: ('apple' | 'bananabread' | 'banana')[] | null;
   createdBy?: {
@@ -1268,6 +1444,14 @@ export interface PayloadLockedDocument {
   id: string;
   document?:
     | ({
+        relationTo: 'row-id-storage';
+        value: string | RowIdStorage;
+      } | null)
+    | ({
+        relationTo: 'versioned-row-id-storage';
+        value: string | VersionedRowIdStorage;
+      } | null)
+    | ({
         relationTo: 'write-input';
         value: string | WriteInput;
       } | null)
@@ -1338,6 +1522,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'custom-ids';
         value: string | CustomId;
+      } | null)
+    | ({
+        relationTo: 'custom-id-with-uuid';
+        value: string | CustomIdWithUuid;
       } | null)
     | ({
         relationTo: 'fake-custom-ids';
@@ -1454,6 +1642,99 @@ export interface PayloadLlmInstruction {
   } | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "row-id-storage_select".
+ */
+export interface RowIdStorageSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  layout?:
+    | T
+    | {
+        content?:
+          | T
+          | {
+              label?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  numericItems?:
+    | T
+    | {
+        id?: T;
+        label?: T;
+      };
+  case_parent_uuid?: T;
+  caseItems?:
+    | T
+    | {
+        label?: T;
+        _order?: T;
+        id?: T;
+      };
+  referenceBlocks?:
+    | T
+    | {
+        'row-reference'?:
+          | T
+          | {
+              uuid?: T;
+              _order?: T;
+              colors?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  indexedItems?:
+    | T
+    | {
+        parent_uuid?: T;
+        id?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "versioned-row-id-storage_select".
+ */
+export interface VersionedRowIdStorageSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  layout?:
+    | T
+    | {
+        content?:
+          | T
+          | {
+              label?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  numericItems?:
+    | T
+    | {
+        id?: T;
+        label?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1638,7 +1919,20 @@ export interface PostsSelect<T extends boolean = true> {
                     'block-fourth'?:
                       | T
                       | {
-                          nested?: T | {};
+                          label?: T;
+                          colors?: T;
+                          nested?:
+                            | T
+                            | {
+                                'block-first'?:
+                                  | T
+                                  | {
+                                      text?: T;
+                                      richText?: T;
+                                      id?: T;
+                                      blockName?: T;
+                                    };
+                              };
                           id?: T;
                           blockName?: T;
                         };
@@ -1690,6 +1984,7 @@ export interface PostsSelect<T extends boolean = true> {
           | T
           | {
               text?: T;
+              richText?: T;
               id?: T;
               blockName?: T;
             };
@@ -1931,6 +2226,18 @@ export interface CustomIdsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom-id-with-uuid_select".
+ */
+export interface CustomIdWithUuidSelect<T extends boolean = true> {
+  id?: T;
+  _uuid?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "fake-custom-ids_select".
  */
 export interface FakeCustomIdsSelect<T extends boolean = true> {
@@ -2049,6 +2356,19 @@ export interface UniqueFieldsSelect<T extends boolean = true> {
  * via the `definition` "select-has-many_select".
  */
 export interface SelectHasManySelect<T extends boolean = true> {
+  rows?:
+    | T
+    | {
+        colors?: T;
+        children?:
+          | T
+          | {
+              id?: T;
+              label?: T;
+              colors?: T;
+            };
+        id?: T;
+      };
   roles?: T;
   food?: T;
   createdBy?: T;
@@ -2243,6 +2563,66 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "row-id-storage-global".
+ */
+export interface RowIdStorageGlobal {
+  id: string;
+  items?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  layout?: Content[] | null;
+  numericItems?:
+    | {
+        id?: number | null;
+        label?: string | null;
+      }[]
+    | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "versioned-row-id-global".
+ */
+export interface VersionedRowIdGlobal {
+  id: string;
+  items?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  layout?: Content[] | null;
+  numericItems?:
+    | {
+        id?: number | null;
+        label?: string | null;
+      }[]
+    | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "header".
  */
 export interface Header {
@@ -2357,6 +2737,74 @@ export interface VirtualRelationGlobal {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "row-id-storage-global_select".
+ */
+export interface RowIdStorageGlobalSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  layout?:
+    | T
+    | {
+        content?:
+          | T
+          | {
+              label?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  numericItems?:
+    | T
+    | {
+        id?: T;
+        label?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "versioned-row-id-global_select".
+ */
+export interface VersionedRowIdGlobalSelect<T extends boolean = true> {
+  items?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  layout?:
+    | T
+    | {
+        content?:
+          | T
+          | {
+              label?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  numericItems?:
+    | T
+    | {
+        id?: T;
+        label?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "header_select".
  */
 export interface HeaderSelect<T extends boolean = true> {
@@ -2467,6 +2915,8 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection:
+      | 'row-id-storage'
+      | 'versioned-row-id-storage'
       | 'write-input'
       | 'noTimeStamps'
       | 'categories'
@@ -2485,6 +2935,7 @@ export interface CollectionQueryWidget {
       | 'virtual-relations'
       | 'fields-persistance'
       | 'custom-ids'
+      | 'custom-id-with-uuid'
       | 'fake-custom-ids'
       | 'relationships-migration'
       | 'compound-indexes'
@@ -2521,6 +2972,8 @@ export interface ActivityWidget {
   data?: {
     excludedCollections?:
       | (
+          | 'row-id-storage'
+          | 'versioned-row-id-storage'
           | 'write-input'
           | 'noTimeStamps'
           | 'categories'
@@ -2539,6 +2992,7 @@ export interface ActivityWidget {
           | 'virtual-relations'
           | 'fields-persistance'
           | 'custom-ids'
+          | 'custom-id-with-uuid'
           | 'fake-custom-ids'
           | 'relationships-migration'
           | 'compound-indexes'
@@ -2556,6 +3010,36 @@ export interface ActivityWidget {
       | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "Caption".
+ */
+export interface Caption {
+  id: string;
+  blockType: 'caption';
+  text?: string | null;
+  blockName?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "Column".
+ */
+export interface Column {
+  id: string;
+  blockType: 'column';
+  content?: LexicalRichText<LexicalNodes_59470CCA> | null;
+  blockName?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "Section".
+ */
+export interface Section {
+  id: string;
+  blockType: 'section';
+  content?: LexicalRichText<LexicalNodes_4688DB06> | null;
+  blockName?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2662,6 +3146,19 @@ export type SerializedInlineBlockNode<TFields extends { blockType: string }> = T
   fields: { id: string } & Omit<TFields, 'id'>;
 } : never;
 
+/** Shape of a Lexical `richText` field. */
+export interface LexicalRichText<TNode> {
+  root: {
+    children: TNode[];
+    direction: LexicalElementDirection;
+    format: LexicalElementFormat;
+    indent: number;
+    type: 'root';
+    /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+    version: number;
+  };
+}
+
 export interface SerializedHeadingNode<
   TChildren,
   TTag extends 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6',
@@ -2733,19 +3230,6 @@ export type SerializedRelationshipNode<TSlugs extends keyof Config['collections'
     value: Config['collections'][TSlug]['id'] | Config['collections'][TSlug];
   };
 }[TSlugs];
-
-/** Shape of a Lexical `richText` field. */
-export interface LexicalRichText<TNode> {
-  root: {
-    children: TNode[];
-    direction: LexicalElementDirection;
-    format: LexicalElementFormat;
-    indent: number;
-    type: 'root';
-    /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
-    version: number;
-  };
-}
 
 
 declare module 'payload' {
