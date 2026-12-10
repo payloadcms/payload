@@ -27,7 +27,7 @@
       height: var(--spacer-6);
     }
 
-    .icon--document {
+    :is(.icon--document, .icon--media) {
       color: var(--color-text-tertiary);
     }
   }

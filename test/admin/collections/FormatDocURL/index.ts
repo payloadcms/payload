@@ -4,6 +4,7 @@ export const FormatDocURL: CollectionConfig = {
   slug: 'format-doc-url',
   admin: {
     components: {
+      Icon: '/components/CustomIcon.tsx#CustomIcon',
       beforeListTable: [
         {
           path: '/components/BeforeList/index.js#SelectFormatDocURLButton',

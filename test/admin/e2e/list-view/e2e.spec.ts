@@ -35,6 +35,7 @@ const description = 'Description'
 
 let payload: PayloadTestSDK<Config>
 
+import { readFile } from 'node:fs/promises'
 import path from 'path'
 import { formatAdminURL, wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
@@ -2359,6 +2360,13 @@ describe('List View', () => {
         })
 
         await expect(noLinkCard).toBeVisible()
+        const iconPlaceholder = noLinkCard.locator('.document-card__thumbnail--empty')
+
+        await expect(iconPlaceholder).toHaveAttribute('aria-hidden', 'true')
+        await expect(iconPlaceholder.getByTestId('custom-collection-icon')).toHaveAttribute(
+          'width',
+          '24',
+        )
         await expect(noLinkCard.locator('a')).toHaveCount(0)
         await expect(
           page.getByRole('link', { name: String(customLinkDoc.id), exact: true }),
@@ -2466,6 +2474,45 @@ describe('List View', () => {
       await page.goto(new AdminUrlUtil(serverURL, uploadTwoCollectionSlug).list)
 
       await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
+    })
+
+    test('should use the media icon for upload cards without a thumbnail', async () => {
+      const createUpload = async ({ mimetype, name }: { mimetype: string; name: string }) => {
+        const data = await readFile(path.resolve(dirname, '../uploads', name))
+
+        return payload.create({
+          collection: uploadTwoCollectionSlug,
+          data: {},
+          file: { data, mimetype, name, size: data.length },
+          overrideAccess: true,
+        })
+      }
+
+      const image = await createUpload({ mimetype: 'image/png', name: 'small.png' })
+      const pdf = await createUpload({ mimetype: 'application/pdf', name: 'fake-pdf.pdf' })
+
+      try {
+        await page.goto(new AdminUrlUtil(serverURL, uploadTwoCollectionSlug).list)
+        await page.getByRole('radio', { name: 'Grid' }).check()
+
+        const imageCard = page.locator('.document-card', {
+          has: page.getByRole('link', { name: image.filename ?? '', exact: true }),
+        })
+        const pdfCard = page.locator('.document-card', {
+          has: page.getByRole('link', { name: pdf.filename ?? '', exact: true }),
+        })
+
+        await expect(imageCard.locator('img')).toBeVisible()
+        await expect(imageCard.locator('.icon--media')).toHaveCount(0)
+        await expect(pdfCard.locator('.document-card__thumbnail--empty')).toHaveAttribute(
+          'aria-hidden',
+          'true',
+        )
+        await expect(pdfCard.locator('.icon--media')).toBeVisible()
+      } finally {
+        await payload.delete({ collection: uploadTwoCollectionSlug, id: pdf.id })
+        await payload.delete({ collection: uploadTwoCollectionSlug, id: image.id })
+      }
     })
 
     test('should default other collections to table layout', async () => {
