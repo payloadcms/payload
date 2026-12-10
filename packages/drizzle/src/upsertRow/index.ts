@@ -5,7 +5,6 @@ import type { TypeWithID } from 'payload'
 
 import { and, desc, eq, getTableColumns, isNull, or } from 'drizzle-orm'
 
-import type { BlockRowToInsert } from '../transform/write/types.js'
 import type { Args } from './types.js'
 
 type RelationshipRow = {
@@ -22,10 +21,11 @@ import { transform } from '../transform/read/index.js'
 import { transformForWrite } from '../transform/write/index.js'
 import { hasCompanionRelation } from '../utilities/hasCompanionRelation.js'
 import { markWrite } from '../utilities/readAfterWrite.js'
+import { appendArrayRows } from './appendArrayRows.js'
 import { deleteExistingArrayRows } from './deleteExistingArrayRows.js'
-import { deleteExistingRowsByPath } from './deleteExistingRowsByPath.js'
+import { deleteExistingRowsByPath, excludeAppendedArrayPaths } from './deleteExistingRowsByPath.js'
 import { handleUpsertError } from './handleUpsertError.js'
-import { insertArrays } from './insertArrays.js'
+import { insertArrayAndBlockRows } from './insertArrayAndBlockRows.js'
 import { shouldUseOptimizedUpsertRow } from './shouldUseOptimizedUpsertRow.js'
 
 /**
@@ -81,17 +81,13 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         ? and(eq(adapter.tables[tableName].id, id), where)
         : eq(adapter.tables[tableName].id, id)
 
-      // First, handle $push arrays
-
-      if (arraysToPush && Object.keys(arraysToPush)?.length) {
-        await insertArrays({
-          adapter,
-          arrays: [arraysToPush],
-          db,
-          parentRows: [insertedRow],
-          uuidMap: new Map(),
-        })
-      }
+      await appendArrayRows({
+        adapter,
+        appends: arraysToPush,
+        db,
+        parentID: id,
+        parentTableName: tableName,
+      })
 
       // If row.updatedAt is not set, delete it to avoid triggering hasDataToUpdate. `updatedAt` may be explicitly set to null to
       // disable triggering hasDataToUpdate.
@@ -105,7 +101,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
       if (ignoreResult) {
         if (hasDataToUpdate) {
           // Only update row if there is something to update.
-          // Example: if the data only consists of a single $push, calling insertArrays is enough - we don't need to update the row.
+          // A single $push can complete without updating the document row.
           await drizzle.update(adapter.tables[tableName]).set(row).where(updateWhere)
         }
         return ignoreResult === 'idOnly' ? ({ id } as T) : null
@@ -272,12 +268,18 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
       })
     }
 
+    await appendArrayRows({
+      adapter,
+      appends: rowToInsert.arraysToPush,
+      db,
+      parentID: insertedRow.id,
+      parentTableName: tableName,
+    })
+
     const localesToInsert: Record<string, unknown>[] = []
     const relationsToInsert: Record<string, unknown>[] = []
     const textsToInsert: Record<string, unknown>[] = []
     const numbersToInsert: Record<string, unknown>[] = []
-    const blocksToInsert: { [blockType: string]: BlockRowToInsert[] } = {}
-    const selectsToInsert: { [selectTableName: string]: Record<string, unknown>[] } = {}
 
     // If there are locale rows with data, add the parent and locale to each
     if (Object.keys(rowToInsert.locales).length > 0) {
@@ -311,37 +313,6 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         numbersToInsert.push(numberRow)
       })
     }
-
-    // If there are selects, add parent to each, and then
-    // store by table name and rows
-    if (Object.keys(rowToInsert.selects).length > 0) {
-      Object.entries(rowToInsert.selects).forEach(([selectTableName, selectRows]) => {
-        selectsToInsert[selectTableName] = []
-
-        selectRows.forEach((row) => {
-          if (typeof row.parent === 'undefined') {
-            row.parent = insertedRow.id
-          }
-
-          selectsToInsert[selectTableName].push(row)
-        })
-      })
-    }
-
-    // If there are blocks, add parent to each, and then
-    // store by table name and rows
-    Object.keys(rowToInsert.blocks).forEach((tableName) => {
-      rowToInsert.blocks[tableName].forEach((blockRow) => {
-        blockRow.row._parentID = insertedRow.id
-        if (!blocksToInsert[tableName]) {
-          blocksToInsert[tableName] = []
-        }
-        if (blockRow.row.uuid) {
-          delete blockRow.row.uuid
-        }
-        blocksToInsert[tableName].push(blockRow)
-      })
-    })
 
     // //////////////////////////////////
     // INSERT LOCALES
@@ -380,6 +351,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
 
       await deleteExistingRowsByPath({
         adapter,
+        appends: rowToInsert.arraysToPush,
         db,
         localeColumnName: 'locale',
         parentColumnName: 'parent',
@@ -591,6 +563,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     ) {
       await deleteExistingRowsByPath({
         adapter,
+        appends: rowToInsert.arraysToPush,
         db,
         localeColumnName: 'locale',
         parentColumnName: 'parent',
@@ -622,6 +595,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     ) {
       await deleteExistingRowsByPath({
         adapter,
+        appends: rowToInsert.arraysToPush,
         db,
         localeColumnName: 'locale',
         parentColumnName: 'parent',
@@ -642,81 +616,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     }
 
     // //////////////////////////////////
-    // INSERT BLOCKS
-    // //////////////////////////////////
-
-    const insertedBlockRows: Record<string, Record<string, unknown>[]> = {}
-
-    if (operation === 'update') {
-      for (const tableName of rowToInsert.blocksToDelete) {
-        const blockTable = adapter.tables[tableName]
-        await adapter.deleteWhere({
-          db,
-          tableName,
-          where: eq(blockTable._parentID, insertedRow.id),
-        })
-      }
-    }
-
-    // Resolve logical row IDs within their owning table before inserting nested selects.
-    const arraysBlocksUUIDMap = new Map<string, Map<string, number | string>>()
-
-    for (const [tableName, blockRows] of Object.entries(blocksToInsert)) {
-      insertedBlockRows[tableName] = await adapter.insert({
-        db,
-        tableName,
-        values: blockRows.map(({ row }) => row),
-      })
-
-      insertedBlockRows[tableName].forEach((row, i) => {
-        blockRows[i].row = row
-        if (
-          (typeof row._uuid === 'string' || typeof row._uuid === 'number') &&
-          (typeof row.id === 'string' || typeof row.id === 'number')
-        ) {
-          if (!arraysBlocksUUIDMap.has(tableName)) {
-            arraysBlocksUUIDMap.set(tableName, new Map())
-          }
-          arraysBlocksUUIDMap.get(tableName).set(String(row._uuid), row.id)
-        }
-      })
-
-      const blockLocaleIndexMap: number[] = []
-
-      const blockLocaleRowsToInsert = blockRows.reduce((acc, blockRow, i) => {
-        if (Object.entries(blockRow.locales).length > 0) {
-          Object.entries(blockRow.locales).forEach(([blockLocale, blockLocaleData]) => {
-            if (Object.keys(blockLocaleData).length > 0) {
-              blockLocaleData._parentID = blockRow.row.id
-              blockLocaleData._locale = blockLocale
-              acc.push(blockLocaleData)
-              blockLocaleIndexMap.push(i)
-            }
-          })
-        }
-
-        return acc
-      }, [])
-
-      if (blockLocaleRowsToInsert.length > 0) {
-        await adapter.insert({
-          db,
-          tableName: `${tableName}${adapter.localesSuffix}`,
-          values: blockLocaleRowsToInsert,
-        })
-      }
-
-      await insertArrays({
-        adapter,
-        arrays: blockRows.map(({ arrays }) => arrays),
-        db,
-        parentRows: insertedBlockRows[tableName],
-        uuidMap: arraysBlocksUUIDMap,
-      })
-    }
-
-    // //////////////////////////////////
-    // INSERT ARRAYS RECURSIVELY
+    // INSERT ARRAYS AND BLOCKS
     // //////////////////////////////////
 
     if (operation === 'update') {
@@ -725,26 +625,48 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
           adapter,
           db,
           parentID: insertedRow.id,
+          preserveLocales: rowToInsert.arraysToPush[arrayTableName]?.locales,
           tableName: arrayTableName,
+        })
+      }
+      for (const tableName of rowToInsert.blocksToDelete) {
+        const blockTable = adapter.tables[tableName]
+        await adapter.deleteWhere({
+          db,
+          tableName,
+          where: and(
+            eq(blockTable._parentID, insertedRow.id),
+            excludeAppendedArrayPaths({
+              appends: rowToInsert.arraysToPush,
+              localeColumn: blockTable._locale,
+              pathColumn: blockTable._path,
+            }),
+          )!,
         })
       }
     }
 
-    await insertArrays({
+    await insertArrayAndBlockRows({
       adapter,
-      arrays: [rowToInsert.arrays, rowToInsert.arraysToPush],
+      blockRows: true,
       db,
-      parentRows: [insertedRow, insertedRow],
-      uuidMap: arraysBlocksUUIDMap,
+      rowsByParent: [{ parentID: insertedRow.id, rows: rowToInsert.blocks }],
+    })
+    await insertArrayAndBlockRows({
+      adapter,
+      db,
+      rowsByParent: [{ parentID: insertedRow.id, rows: rowToInsert.arrays }],
     })
 
     // //////////////////////////////////
     // INSERT hasMany SELECTS
     // //////////////////////////////////
 
-    for (const [selectTableName, tableRows] of Object.entries(selectsToInsert)) {
+    for (const [selectTableName, tableRows] of Object.entries(rowToInsert.selects)) {
       const selectTable = adapter.tables[selectTableName]
-      if (operation === 'update') {
+      const parentTableName = adapter.rawRelations[selectTableName]?.parent?.to
+      // Replacing array or block rows already deletes their selections through the foreign key.
+      if (operation === 'update' && parentTableName === tableName) {
         await adapter.deleteWhere({
           db,
           tableName: selectTableName,
@@ -752,22 +674,11 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         })
       }
 
-      const parentTableName = adapter.rawRelations[selectTableName]?.parent?.to
-      const parentIDs = arraysBlocksUUIDMap.get(parentTableName)
-
-      if (parentIDs) {
-        tableRows.forEach((row: RelationshipRow) => {
-          if (parentIDs.has(String(row.parent))) {
-            row.parent = parentIDs.get(String(row.parent))
-          }
-        })
-      }
-
       if (tableRows.length) {
         await adapter.insert({
           db,
           tableName: selectTableName,
-          values: tableRows,
+          values: tableRows.map((row) => ({ ...row, parent: insertedRow.id })),
         })
       }
     }
