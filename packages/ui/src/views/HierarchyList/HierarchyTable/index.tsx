@@ -379,8 +379,8 @@ export function HierarchyTable({
   // Unified groups array
   type GroupState = {
     docs: TableRow[]
-    isChildren: boolean
     isHierarchyEnabled: boolean
+    isHierarchyGroup: boolean
     isLoading: boolean
     label: string
     onCheckboxChange: (row: TableRow) => void
@@ -398,8 +398,8 @@ export function HierarchyTable({
       groups.push({
         slug: collectionSlug,
         docs: childTableData,
-        isChildren: true,
         isHierarchyEnabled: true,
+        isHierarchyGroup: true,
         isLoading: childLoading,
         label: childrenLabel,
         onCheckboxChange: (row: TableRow) =>
@@ -445,8 +445,8 @@ export function HierarchyTable({
       groups.push({
         slug: group.collectionSlug,
         docs: relatedTableData,
-        isChildren: false,
         isHierarchyEnabled: false,
+        isHierarchyGroup: false,
         isLoading: state.isLoading,
         label: relatedLabel,
         onCheckboxChange: (row: TableRow) =>
@@ -585,28 +585,28 @@ export function HierarchyTable({
                   })
                   const mimeType = typeof row.mimeType === 'string' ? row.mimeType : undefined
                   const thumbnailSrc =
-                    !group.isChildren && mimeType && isImage(mimeType)
+                    !group.isHierarchyGroup && mimeType && isImage(mimeType)
                       ? getBestFitFromSizes({
                           sizes: row.sizes as Record<string, { url?: string; width?: number }>,
                           thumbnailURL: row.thumbnailURL as string,
                           url: row.url as string,
                           width: row.width as number,
                         })
-                      : !group.isChildren && typeof row.thumbnailURL === 'string'
+                      : !group.isHierarchyGroup && typeof row.thumbnailURL === 'string'
                         ? row.thumbnailURL
                         : undefined
                   const isRowLocked = isLocked({ id: row.id, collectionSlug: group.slug })
 
                   return (
                     <DocumentCard
-                      href={group.isChildren ? hierarchyURL : editURL}
+                      href={group.isHierarchyGroup ? hierarchyURL : editURL}
                       isSelected={isSelected({ id: row.id, collectionSlug: group.slug })}
                       onSelect={isRowLocked ? undefined : () => group.onCheckboxChange(row)}
-                      placeholder={group.isChildren ? GridIcon : <DocumentIcon />}
+                      placeholder={group.isHierarchyGroup ? GridIcon : <DocumentIcon />}
                       thumbnail={thumbnailSrc ? { alt: '', src: thumbnailSrc } : undefined}
                       title={title}
                     >
-                      {group.isChildren ? (
+                      {group.isHierarchyGroup ? (
                         <Link aria-label={t('general:editLabel', { label: title })} href={editURL}>
                           {t('general:edit')}
                         </Link>
