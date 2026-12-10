@@ -20,6 +20,7 @@ import {
 } from 'payload/shared'
 import React, { Fragment } from 'react'
 
+import { renderCollectionIcon } from '../../elements/CollectionIcon/index.server.js'
 import { RenderServerComponent } from '../../elements/RenderServerComponent/index.js'
 /* eslint-disable payload/no-imports-from-exports-dir -- Server component must reference exports/client bundle for proper client boundary in prod builds */
 import {
@@ -419,6 +420,10 @@ export const renderListView = async (
   })
 
   const isInDrawer = Boolean(drawerSlug)
+  const collectionIcon =
+    !isInDrawer && !isHierarchyView
+      ? renderCollectionIcon({ collectionConfig, importMap: payload.importMap })
+      : undefined
   const documentURLs =
     !isInDrawer && !isHierarchyView && collectionConfig.admin.formatDocURL
       ? Object.fromEntries(
@@ -446,6 +451,7 @@ export const renderListView = async (
     clientProps: {
       ...clientProps,
       baseFilter: baseFilterConstraint,
+      collectionIcon,
       columnState,
       currentHierarchyItem,
       documentURLs,

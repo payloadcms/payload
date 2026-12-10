@@ -83,6 +83,8 @@ export type ListViewServerProps = ListViewClientProps & ListViewServerPropsOnly
 export type ListViewClientProps = {
   baseFilter?: Where
   beforeActions?: React.ReactNode[]
+  /** Resolved icon for document cards without thumbnails. */
+  collectionIcon?: React.ReactNode
   collectionSlug: SanitizedCollectionConfig['slug']
   columnState: Column[]
   /**
