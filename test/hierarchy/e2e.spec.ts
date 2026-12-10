@@ -610,6 +610,51 @@ test.describe('Hierarchy Sidebar', () => {
     })
   })
 
+  test('should use related collection icons in the hierarchy table and grid', async () => {
+    const foldersURL = new AdminUrlUtil(serverURL, 'folders')
+    await page.goto(foldersURL.hierarchy)
+
+    const productLink = page.getByRole('table').getByRole('link', {
+      name: 'Electronics',
+      exact: true,
+    })
+    const tableIcon = productLink.locator('.colored-diagram-icon')
+    await expect(tableIcon).toHaveAttribute('data-placement', 'table-cell')
+    await expect(productLink.locator('.hierarchy-tables__name-icon')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+
+    const waitForLayoutPreference = () =>
+      page.waitForResponse(
+        (response) =>
+          response.url().includes('/api/payload-preferences/collection-folders') &&
+          response.request().method() === 'POST' &&
+          response.ok(),
+      )
+
+    const tableLayout = page.getByRole('radio', { name: 'Table' })
+    try {
+      const gridPreferenceSaved = waitForLayoutPreference()
+      await page.getByRole('radio', { name: 'Grid' }).click()
+      await gridPreferenceSaved
+      const card = page.locator('.document-card').filter({
+        has: page.getByRole('link', { name: 'Electronics', exact: true }),
+      })
+      const placeholder = card.locator('.document-card__thumbnail--empty')
+      await expect(placeholder).toHaveAttribute('aria-hidden', 'true')
+      await expect(placeholder.locator('.colored-diagram-icon')).toHaveAttribute(
+        'data-placement',
+        'grid-card',
+      )
+    } finally {
+      const tablePreferenceSaved = waitForLayoutPreference()
+      await tableLayout.click()
+      await tablePreferenceSaved
+      await expect(productLink).toBeVisible()
+    }
+  })
+
   test.describe('Folder title edit action', () => {
     test('should keep the unfiltered default list when viewing a selected folder from All Folders', async () => {
       const folder = await payload.create({

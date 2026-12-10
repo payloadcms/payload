@@ -1,6 +1,6 @@
 'use client'
 
-import type { User } from 'payload'
+import type { ListViewClientProps, User } from 'payload'
 
 import React from 'react'
 
@@ -34,6 +34,7 @@ export type SlotColumn<TRow = Record<string, unknown>> = {
   heading: React.ReactNode
   isLinked?: boolean
   NameCellIcon?: React.ReactNode
+  relatedCollectionIcons?: ListViewClientProps['relatedCollectionIcons']
 }
 
 export type SlotTableProps<TRow = Record<string, unknown>> = {

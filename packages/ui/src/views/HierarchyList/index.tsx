@@ -48,6 +48,7 @@ export function HierarchyListView(props: ListViewClientProps) {
     hierarchyData,
     MoveDrawerIcon,
     NameCellIcon,
+    relatedCollectionIcons,
     viewType,
   } = props
 
@@ -416,6 +417,7 @@ export function HierarchyListView(props: ListViewClientProps) {
               NameCellIcon={NameCellIcon}
               parentFieldName={parentFieldName}
               parentId={parentId}
+              relatedCollectionIcons={relatedCollectionIcons}
               relatedGroups={filteredRelatedGroups}
               search={searchFromURL}
               useAsTitle={collectionConfig?.admin?.useAsTitle || 'id'}

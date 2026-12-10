@@ -1,6 +1,6 @@
 'use client'
 
-import type { PaginatedDocs, Where } from 'payload'
+import type { ListViewClientProps, PaginatedDocs, Where } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import {
@@ -69,6 +69,7 @@ export type HierarchyTableProps = {
   parentId: null | number | string
   /** Base filters for related collections (keyed by collection slug) */
   relatedBaseFilters?: Record<string, Where>
+  relatedCollectionIcons?: ListViewClientProps['relatedCollectionIcons']
   relatedGroups: RelatedGroup[]
   search?: string
   useAsTitle: string
@@ -87,6 +88,7 @@ export function HierarchyTable({
   parentFieldName,
   parentId,
   relatedBaseFilters,
+  relatedCollectionIcons,
   relatedGroups,
   search,
   useAsTitle,
@@ -505,6 +507,7 @@ export function HierarchyTable({
         heading: t('general:name'),
         isLinked: true,
         NameCellIcon,
+        relatedCollectionIcons,
       },
       {
         accessor: 'collection',
@@ -519,7 +522,7 @@ export function HierarchyTable({
         heading: t('general:updatedAt'),
       },
     ],
-    [NameCellIcon, t],
+    [NameCellIcon, relatedCollectionIcons, t],
   )
 
   if (!hasChildren && !hasRelated) {
@@ -595,6 +598,9 @@ export function HierarchyTable({
                       : !group.isHierarchyGroup && typeof row.thumbnailURL === 'string'
                         ? row.thumbnailURL
                         : undefined
+                  const CardIcon = group.isHierarchyGroup
+                    ? GridIcon
+                    : (relatedCollectionIcons?.[group.slug]?.GridIcon ?? <DocumentIcon />)
                   const isRowLocked = isLocked({ id: row.id, collectionSlug: group.slug })
 
                   return (
@@ -602,7 +608,7 @@ export function HierarchyTable({
                       href={group.isHierarchyGroup ? hierarchyURL : editURL}
                       isSelected={isSelected({ id: row.id, collectionSlug: group.slug })}
                       onSelect={isRowLocked ? undefined : () => group.onCheckboxChange(row)}
-                      placeholder={group.isHierarchyGroup ? GridIcon : <DocumentIcon />}
+                      placeholder={CardIcon}
                       thumbnail={thumbnailSrc ? { alt: '', src: thumbnailSrc } : undefined}
                       title={title}
                     >

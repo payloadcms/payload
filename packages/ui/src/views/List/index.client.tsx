@@ -72,6 +72,7 @@ export function DefaultListView(props: ListViewClientProps) {
     NoResults,
     queryPreset,
     queryPresetPermissions,
+    relatedCollectionIcons,
     renderedFilters,
     resolvedFilterOptions,
     Table: InitialTable,
@@ -401,6 +402,7 @@ export function DefaultListView(props: ListViewClientProps) {
                     key={hierarchyData.parentId}
                     NameCellIcon={NameCellIcon}
                     parentId={hierarchyData.parentId}
+                    relatedCollectionIcons={relatedCollectionIcons}
                     relatedGroups={Object.entries(hierarchyData.relatedDocumentsByCollection).map(
                       ([slug, related]) => ({
                         collectionSlug: slug,

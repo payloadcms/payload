@@ -432,6 +432,23 @@ export const renderListView = async (
           placement: 'move-drawer',
         })
       : undefined
+  const relatedCollectionIcons: NonNullable<ListViewClientProps['relatedCollectionIcons']> = {}
+  for (const slug of Object.keys(hierarchyData?.relatedDocumentsByCollection ?? {})) {
+    const config = payload.collections[slug].config
+    relatedCollectionIcons[slug] = {
+      GridIcon: renderCollectionIcon({
+        collectionConfig: config,
+        importMap: payload.importMap,
+        placement: 'grid-card',
+      }),
+      NameCellIcon: renderCollectionIcon({
+        collectionConfig: config,
+        importMap: payload.importMap,
+        placement: 'table-cell',
+      }),
+    }
+  }
+
   const documentURLs =
     !isInDrawer && !isHierarchyView && collectionConfig.admin.formatDocURL
       ? Object.fromEntries(
@@ -469,6 +486,7 @@ export const renderListView = async (
       NameCellIcon,
       queryPreset,
       queryPresetPermissions,
+      relatedCollectionIcons: hierarchyData ? relatedCollectionIcons : undefined,
       renderedFilters,
       resolvedFilterOptions,
       Table,

@@ -121,6 +121,10 @@ export type ListViewClientProps = {
   preferenceKey?: string
   queryPreset?: QueryPreset
   queryPresetPermissions?: SanitizedCollectionPermission
+  relatedCollectionIcons?: Record<
+    string,
+    { GridIcon: React.ReactNode; NameCellIcon: React.ReactNode }
+  >
   renderedFilters?: Map<string, React.ReactNode>
   resolvedFilterOptions?: Map<string, ResolvedFilterOptions>
   viewType: ViewTypes
