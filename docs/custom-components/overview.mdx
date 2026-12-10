@@ -620,7 +620,26 @@ When building Custom Components it's important to be mindful of your bundle size
 The most common issue is importing from our `@payloadcms/ui` package in the wrong context. So here are the simple rules to follow:
 
 - In the **admin panel UI** you always want to import everything from `@payloadcms/ui` to ensure there's no package mismatch issues.
-- In the **frontend application** you must always import components and utilities from `@payloadcms/ui/path/to` for example `import { Button } from '@payloadcms/ui/elements/Button'` to ensure tree shaking is effective and your bundle sizes are minimized otherwise it will include the entire library with your frontend code and greatly bloat your bundle size.
+- In the **frontend application** you must always import components and utilities from `@payloadcms/ui/path/to` for example `import { ButtonBase } from '@payloadcms/ui/elements/ButtonBase'` to ensure tree shaking is effective and your bundle sizes are minimized otherwise it will include the entire library with your frontend code and greatly bloat your bundle size.
+
+`ButtonBase` renders the shared button styles, icons, loading state, and tooltips without requiring admin providers. Use `Button` inside the Admin Panel for router links and translated split-button menus.
+
+```tsx
+'use client'
+
+import { ButtonBase } from '@payloadcms/ui/elements/ButtonBase'
+import '@payloadcms/ui/css/tokens'
+
+export function ExampleButton() {
+  return (
+    <ButtonBase buttonStyle="secondary" margin={false}>
+      Continue
+    </ButtonBase>
+  )
+}
+```
+
+When rendering inside a shadow root, load the token and component stylesheets into that root. `ButtonBase` also accepts a custom `el` and a rendered `SubMenu` trigger for integrations that supply their own routing or menus.
 
 <Banner type="success">
   See the [Performance](../performance/overview) documentation for more tips and

@@ -10,6 +10,7 @@
     }
 
     border-radius: var(--button-radius);
+    font-family: inherit;
     font-size: var(--text-body-medium-font-size);
     font-weight: var(--text-body-medium-font-weight);
     line-height: var(--text-body-medium-line-height);
