@@ -9,7 +9,7 @@
     background: transparent;
   }
 
-  .version-file-comparison .field-diff-content > .version-file-comparison__side {
+  .version-file-comparison.field-diff-container .field-diff-content > * {
     padding: 0;
     min-height: unset;
     border-radius: 0;
@@ -68,11 +68,11 @@
     }
 
     /* Keep each card clear of the centre line that separates the two versions. */
-    .version-file-comparison .field-diff-content > .version-file-comparison__side--from {
+    .version-file-comparison .field-diff-content > :first-child {
       padding-inline-end: var(--spacer-2-5);
     }
 
-    .version-file-comparison .field-diff-content > .version-file-comparison__side--to {
+    .version-file-comparison .field-diff-content > :last-child {
       padding-inline-start: var(--spacer-2-5);
     }
   }

@@ -15,8 +15,11 @@ import { PAYLOAD_CONFIG_CHANGED_EVENT } from '../utilities/devConfigReloadEvent.
  * then reloads on its next call.
  */
 export function payloadDevConfigReload({
+  beforeReload,
   payloadConfigPath,
 }: {
+  /** Runs after a config change and before Payload reloads, e.g. to push the new schema. */
+  beforeReload?: () => Promise<void>
   payloadConfigPath: string
 }): PluginOption {
   const configFile = normalizePath(path.resolve(payloadConfigPath))
@@ -33,7 +36,7 @@ export function payloadDevConfigReload({
     configureServer(devServer) {
       server = devServer
     },
-    hotUpdate({ file, modules, timestamp }) {
+    async hotUpdate({ file, modules, timestamp }) {
       if (!server) {
         return
       }
@@ -54,6 +57,8 @@ export function payloadDevConfigReload({
         `payload config changed, reloading Payload (${path.basename(file)})`,
         { timestamp: true },
       )
+
+      await beforeReload?.()
 
       // Broadcast to every environment rather than just `this.environment`: the
       // changed module may only be in the graph of the environment that saw it,

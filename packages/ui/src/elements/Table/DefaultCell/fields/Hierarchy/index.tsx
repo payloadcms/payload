@@ -94,15 +94,16 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
   )
 
   const IconComponent = hierarchyConfig?.allowHasMany === false ? FolderIcon : TagIcon
-  const hierarchyIcon = customCellProps?.hierarchyIcon as React.ReactNode | undefined
-  const icon = hierarchyIcon ?? <IconComponent />
+  const HierarchyIcon = customCellProps?.HierarchyIcon as React.ReactNode | undefined
+  const Icon = HierarchyIcon ?? <IconComponent />
+  const MoveDrawerIcon = customCellProps?.MoveDrawerIcon as React.ReactNode | undefined
 
   // Set up the hierarchy modal
   const [HierarchyModal, , { openModal }] = useHierarchyModal({
     disabledIds,
     filterByCollection,
     hierarchyCollectionSlug: hierarchyCollectionSlug || '',
-    Icon: icon,
+    Icon: MoveDrawerIcon ?? Icon,
   })
 
   // Lazy-mount the modal so its column browser doesn't eagerly fetch root items
@@ -303,7 +304,7 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
             buttonStyle="secondary"
             className={`${baseClass}__button`}
             extraButtonProps={triggerProps?.extraButtonProps}
-            icon={icon}
+            icon={Icon}
             iconPosition="left"
             margin={false}
             onClick={triggerProps?.onClick ?? handleOpenModal}

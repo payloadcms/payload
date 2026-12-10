@@ -6,10 +6,13 @@ export const buildIndexName = ({
   name,
   adapter,
   appendSuffix = true,
+  isNameTaken = (candidate: string) =>
+    adapter.indexes.has(candidate) || candidate in adapter.rawTables,
   number = 0,
 }: {
   adapter: DrizzleAdapter
   appendSuffix?: boolean
+  isNameTaken?: (candidate: string) => boolean
   name: string
   number?: number
 }): string => {
@@ -20,7 +23,7 @@ export const buildIndexName = ({
     indexName = `${name.slice(0, maxGeneratedIdentifierLength - suffix.length)}${suffix}`
   }
 
-  if (!adapter.indexes.has(indexName) && !(indexName in adapter.rawTables)) {
+  if (!isNameTaken(indexName)) {
     adapter.indexes.add(indexName)
     return indexName
   }
@@ -29,6 +32,7 @@ export const buildIndexName = ({
     name,
     adapter,
     appendSuffix,
+    isNameTaken,
     number: number + 1,
   })
 }

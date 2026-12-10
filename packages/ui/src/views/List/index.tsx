@@ -21,6 +21,7 @@ import {
 } from 'payload/shared'
 import React, { Fragment } from 'react'
 
+import { renderCollectionIcon } from '../../elements/CollectionIcon/index.server.js'
 import { RenderServerComponent } from '../../elements/RenderServerComponent/index.js'
 /* eslint-disable payload/no-imports-from-exports-dir -- Server component must reference exports/client bundle for proper client boundary in prod builds */
 import {
@@ -405,8 +406,6 @@ export const renderListView = async (
   }
 
   // Resolve hierarchy data for the hierarchy list view.
-  let HierarchyIcon: React.ReactNode | undefined
-
   if (isHierarchyCollection && isHierarchyView) {
     // Extract typeFilter from searchParams (comma-separated list of collection slugs)
     const typeFilterParam = searchParams?.typeFilter
@@ -428,16 +427,6 @@ export const renderListView = async (
     })
 
     data = hierarchyData.childrenData
-
-    // Resolve hierarchy icon from collection config
-    const hierarchyConfig =
-      typeof collectionConfig.hierarchy === 'object' ? collectionConfig.hierarchy : undefined
-
-    HierarchyIcon = RenderServerComponent({
-      Component: hierarchyConfig?.admin?.components?.Icon,
-      importMap: payload.importMap,
-      key: `hierarchy-icon-${collectionSlug}`,
-    })
   }
 
   const renderedFilters = renderFilters(collectionConfig.fields, req.payload.importMap)
@@ -456,6 +445,47 @@ export const renderListView = async (
   })
 
   const isInDrawer = Boolean(drawerSlug)
+  const GridIcon =
+    !isInDrawer || (isHierarchyCollection && isHierarchyView)
+      ? renderCollectionIcon({
+          collectionConfig,
+          importMap: payload.importMap,
+          placement: 'grid-card',
+        })
+      : undefined
+  const NameCellIcon =
+    isHierarchyCollection && isHierarchyView
+      ? renderCollectionIcon({
+          collectionConfig,
+          importMap: payload.importMap,
+          placement: 'table-cell',
+        })
+      : undefined
+  const MoveDrawerIcon =
+    isHierarchyCollection && isHierarchyView
+      ? renderCollectionIcon({
+          collectionConfig,
+          importMap: payload.importMap,
+          placement: 'move-drawer',
+        })
+      : undefined
+  const relatedCollectionIcons: NonNullable<ListViewClientProps['relatedCollectionIcons']> = {}
+  for (const slug of Object.keys(hierarchyData?.relatedDocumentsByCollection ?? {})) {
+    const config = payload.collections[slug].config
+    relatedCollectionIcons[slug] = {
+      GridIcon: renderCollectionIcon({
+        collectionConfig: config,
+        importMap: payload.importMap,
+        placement: 'grid-card',
+      }),
+      NameCellIcon: renderCollectionIcon({
+        collectionConfig: config,
+        importMap: payload.importMap,
+        placement: 'table-cell',
+      }),
+    }
+  }
+
   const documentURLs =
     !isInDrawer && !isHierarchyView && collectionConfig.admin.formatDocURL
       ? Object.fromEntries(
@@ -486,12 +516,15 @@ export const renderListView = async (
       columnState,
       currentHierarchyItem,
       documentURLs,
+      GridIcon,
       groupedData,
       hasTreeLayout,
       hierarchyData,
-      HierarchyIcon,
+      MoveDrawerIcon,
+      NameCellIcon,
       queryPreset,
       queryPresetPermissions,
+      relatedCollectionIcons: hierarchyData ? relatedCollectionIcons : undefined,
       renderedFilters,
       resolvedFilterOptions,
       Table,
