@@ -1,10 +1,12 @@
 import type { PayloadRequest } from 'payload'
 
+import type { SharpOptions } from 'sharp'
+
 import { createFileSource } from 'payload/internal'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
-import type { SharpCollectionConfig } from './types.js'
+import type { SharpCollectionConfig, SharpDependency } from './types.js'
 
 import { createTransformFile } from './transformFile.js'
 
@@ -15,15 +17,23 @@ const toBuffer = async (file: File): Promise<Buffer> => Buffer.from(await file.a
 const runMain = ({
   doc = {},
   file,
+  maxInputPixels,
   sharpConfig,
+  sharpDependency = sharp,
 }: {
   doc?: Record<string, unknown>
   file: File
+  maxInputPixels?: number
   sharpConfig: SharpCollectionConfig
+  sharpDependency?: SharpDependency
 }) => {
   const source = createFileSource({ file })
 
-  return createTransformFile({ collections: { media: sharpConfig }, sharpDependency: sharp })({
+  return createTransformFile({
+    collections: { media: sharpConfig },
+    maxInputPixels,
+    sharpDependency,
+  })({
     collectionSlug: 'media',
     doc,
     file,
@@ -145,6 +155,144 @@ describe('createTransformFile', () => {
 
       const raw = await cropped.raw().toBuffer({ resolveWithObject: true })
       expect(sampleRawPixel({ ...raw, x: 0, y: 0 })).toEqual({ b: 255, g: 0, r: 0 })
+    })
+  })
+
+  describe('maxInputPixels', () => {
+    // A refusal is a ValidationError, so core's upload error mapping keeps its 400 status;
+    // the specific reason lives in `data.errors`, its top-level message is generic.
+    const expectRefusal = async (promise: Promise<unknown>, messagePart: string) => {
+      await expect(promise).rejects.toMatchObject({ name: 'ValidationError', status: 400 })
+      const error = await promise.then(
+        () => {
+          throw new Error('expected the file to be refused')
+        },
+        (err) => err as { data: { errors: { message: string }[] } },
+      )
+      expect(error.data.errors[0]?.message).toContain(messagePart)
+    }
+
+    it('should refuse a main file with adjustments whose source exceeds the cap', async () => {
+      const buffer = await makeImageBuffer({ height: 100, width: 100 })
+
+      await expectRefusal(
+        runMain({
+          file: new File([buffer], 'photo.png', { type: 'image/png' }),
+          sharpConfig: { maxInputPixels: 100, resizeOptions: { height: 10, width: 10 } },
+        }),
+        '10000 pixels), which exceeds the maximum input size of 100 pixels',
+      )
+    })
+
+    it('should refuse a crop whose source exceeds the cap', async () => {
+      const buffer = await makeImageBuffer({ height: 100, width: 100 })
+
+      await expectRefusal(
+        runMain({
+          doc: { _transforms: { crop: { height: 40, width: 40, x: 25, y: 25 } } },
+          file: new File([buffer], 'photo.png', { type: 'image/png' }),
+          sharpConfig: { maxInputPixels: 100 },
+        }),
+        '10000 pixels), which exceeds the maximum input size of 100 pixels',
+      )
+    })
+
+    it('should apply the global cap when the collection sets none', async () => {
+      const buffer = await makeImageBuffer({ height: 100, width: 100 })
+
+      await expectRefusal(
+        runMain({
+          file: new File([buffer], 'photo.png', { type: 'image/png' }),
+          maxInputPixels: 100,
+          sharpConfig: { resizeOptions: { height: 10, width: 10 } },
+        }),
+        '10000 pixels), which exceeds the maximum input size of 100 pixels',
+      )
+    })
+
+    it('should let a collection cap higher than the global cap win', async () => {
+      const buffer = await makeImageBuffer({ height: 100, width: 100 })
+
+      const result = await runMain({
+        file: new File([buffer], 'photo.png', { type: 'image/png' }),
+        maxInputPixels: 100,
+        sharpConfig: { maxInputPixels: 50_000_000, resizeOptions: { height: 10, width: 10 } },
+      })
+
+      const metadata = await sharp(await toBuffer(result.file!)).metadata()
+      expect(metadata.width).toBe(10)
+      expect(metadata.height).toBe(10)
+    })
+
+    it('should apply constructorOptions to the resize of a full-size crop, so a limit set there caps it too', async () => {
+      // The crop equals the original dimensions, so no extraction runs and the resize reads the
+      // original file — before the fix it decoded with no limit at all.
+      const buffer = await makeImageBuffer({ height: 1000, width: 1000 })
+
+      await expect(
+        runMain({
+          doc: { _transforms: { crop: { height: 1000, width: 1000, x: 0, y: 0 } } },
+          file: new File([buffer], 'photo.png', { type: 'image/png' }),
+          sharpConfig: {
+            constructorOptions: { limitInputPixels: 500_000 },
+            maxInputPixels: 50_000_000,
+            resizeOptions: { height: 500, width: 500 },
+          },
+        }),
+      ).rejects.toThrow('Input image exceeds pixel limit')
+    })
+
+    it('should still resize an actually-cropped file when constructorOptions are set', async () => {
+      // The crop output is an encoded intermediate, not the original source: it keeps only the
+      // pixel limit, never source options such as page selection, and the resize still runs.
+      const buffer = await makeImageBuffer({ height: 100, width: 100 })
+
+      const result = await runMain({
+        doc: { _transforms: { crop: { height: 40, width: 40, x: 25, y: 25 } } },
+        file: new File([buffer], 'photo.png', { type: 'image/png' }),
+        sharpConfig: {
+          constructorOptions: { limitInputPixels: 50_000_000 },
+          resizeOptions: { height: 20, width: 20 },
+        },
+      })
+
+      const metadata = await sharp(await toBuffer(result.file!)).metadata()
+      expect(metadata.width).toBe(20)
+      expect(metadata.height).toBe(20)
+    })
+
+    it('should probe uncapped and decode capped', async () => {
+      const seenOptions: (SharpOptions | undefined)[] = []
+      const recordingSharp: SharpDependency = (input, options) => {
+        seenOptions.push(options)
+        return sharp(input, options)
+      }
+      const buffer = await makeImageBuffer({ height: 100, width: 100 })
+
+      const result = await runMain({
+        file: new File([buffer], 'photo.png', { type: 'image/png' }),
+        maxInputPixels: 50_000,
+        sharpConfig: { resizeOptions: { height: 10, width: 10 } },
+        sharpDependency: recordingSharp,
+      })
+
+      const metadata = await sharp(await toBuffer(result.file!)).metadata()
+      expect(metadata.width).toBe(10)
+      expect(seenOptions).toContainEqual({ limitInputPixels: false })
+      expect(seenOptions).toContainEqual({ limitInputPixels: 50_000 })
+    })
+
+    it('should process a source within the cap', async () => {
+      const buffer = await makeImageBuffer({ height: 100, width: 100 })
+
+      const result = await runMain({
+        file: new File([buffer], 'photo.png', { type: 'image/png' }),
+        sharpConfig: { maxInputPixels: 50_000_000, resizeOptions: { height: 10, width: 10 } },
+      })
+
+      const metadata = await sharp(await toBuffer(result.file!)).metadata()
+      expect(metadata.width).toBe(10)
+      expect(metadata.height).toBe(10)
     })
   })
 })

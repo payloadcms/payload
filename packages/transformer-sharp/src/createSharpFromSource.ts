@@ -1,16 +1,16 @@
-import type { FileSource, ProbedImageSize } from 'payload'
+import type { FileSource } from 'payload'
 import type { Sharp, SharpOptions } from 'sharp'
 
 import { getFileSourceFile } from 'payload/internal'
 
-import type { SharpDependency } from './types.js'
+import type { ProbedSourceDimensions, SharpDependency } from './types.js'
 
-import { createSharpFromFile } from './createSharpFromFile.js'
+import { createSharpFromFile, withInputPixelLimit } from './createSharpFromFile.js'
 
 /** One full read of a source with no `File` behind it, shared by every open of that source. */
 const streamedSourceBuffers = new WeakMap<FileSource, Promise<Buffer>>()
 /** One size probe for each source, shared by every variant made from it. */
-const sourceProbes = new WeakMap<FileSource, Promise<ProbedImageSize | undefined>>()
+const sourceProbes = new WeakMap<FileSource, Promise<ProbedSourceDimensions | undefined>>()
 
 /**
  * Opens a `FileSource` with Sharp. A source that core made from a `File` opens that `File`, so a
@@ -18,10 +18,12 @@ const sourceProbes = new WeakMap<FileSource, Promise<ProbedImageSize | undefined
  * read in full once.
  */
 export async function createSharpFromSource({
+  maxInputPixels,
   options,
   sharpDependency,
   source,
 }: {
+  maxInputPixels?: number
   options?: SharpOptions
   sharpDependency: SharpDependency
   source: FileSource
@@ -29,29 +31,47 @@ export async function createSharpFromSource({
   const file = getFileSourceFile({ source })
 
   if (file) {
-    return createSharpFromFile({ file, options, sharpDependency })
+    return createSharpFromFile({ file, maxInputPixels, options, sharpDependency })
   }
 
-  return sharpDependency(await getStreamedSourceBuffer({ source }), options)
+  return sharpDependency(
+    await getStreamedSourceBuffer({ source }),
+    withInputPixelLimit({ maxInputPixels, options }),
+  )
 }
 
-/** The source image's size, probed once for each source. `undefined` when Sharp cannot read it. */
+/**
+ * The source image's size, probed once for each source. `undefined` when Sharp cannot read it.
+ * The probe deliberately runs with `limitInputPixels: false`: Sharp enforces that limit even on
+ * `metadata()`, and omitting the option only leaves Sharp's own 268M default in force, so a
+ * capped probe could not read the dimensions an over-cap source is refused for. `metadata()`
+ * only reads the header, so the uncapped probe is cheap; the caller refuses from the
+ * dimensions it returns, and every decode constructor still carries the cap.
+ */
 export function probeSource({
   sharpDependency,
   source,
 }: {
   sharpDependency: SharpDependency
   source: FileSource
-}): Promise<ProbedImageSize | undefined> {
+}): Promise<ProbedSourceDimensions | undefined> {
   const cachedProbe = sourceProbes.get(source)
 
   if (cachedProbe) {
     return cachedProbe
   }
 
-  const probe = createSharpFromSource({ sharpDependency, source })
+  const probe = createSharpFromSource({
+    options: { limitInputPixels: false },
+    sharpDependency,
+    source,
+  })
     .then((sharpFile) => sharpFile.metadata())
-    .then(({ height, width }) => (height && width ? { height, width } : undefined))
+    .then((metadata) =>
+      metadata.height && metadata.width
+        ? { height: metadata.height, pages: metadata.pages ?? 1, width: metadata.width }
+        : undefined,
+    )
     .catch(() => undefined)
   sourceProbes.set(source, probe)
 

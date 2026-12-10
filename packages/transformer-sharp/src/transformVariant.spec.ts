@@ -1,12 +1,21 @@
 import type { Document, ImageSize, PayloadRequest, TransformVariantResult } from 'payload'
 
+import { readFileSync } from 'fs'
+import path from 'path'
 import { createFileSource } from 'payload/internal'
 import sharp from 'sharp'
+import type { SharpOptions } from 'sharp'
+import { fileURLToPath } from 'url'
 import { describe, expect, it } from 'vitest'
 
-import type { SharpCollectionConfig } from './types.js'
+import type { SharpCollectionConfig, SharpDependency } from './types.js'
 
 import { createTransformVariant } from './transformVariant.js'
+import { DEFAULT_MAX_INPUT_PIXELS } from './types.js'
+
+const dirname = path.dirname(fileURLToPath(import.meta.url))
+// 200x200, 44 frames.
+const animatedWebp = readFileSync(path.resolve(dirname, '../../../test/uploads/animated.webp'))
 
 /**
  * A two-colour image split along `splitAxis` (red/blue halves). It shows that the focal-point
@@ -63,18 +72,25 @@ const makeVariant = ({
   collectionFocalPoint,
   doc = {},
   image,
+  maxInputPixels,
+  mimeType = 'image/png',
   sharpConfig,
+  sharpDependency = sharp,
 }: {
   collectionFocalPoint?: boolean
   doc?: Document
   image: Buffer
+  maxInputPixels?: number
+  mimeType?: string
   sharpConfig: SharpCollectionConfig
+  sharpDependency?: SharpDependency
 }): Promise<TransformVariantResult> => {
   const transformVariant = createTransformVariant({
     collections: { media: sharpConfig },
-    sharpDependency: sharp,
+    maxInputPixels,
+    sharpDependency,
   })
-  const source = createFileSource({ file: new File([image], 'photo.png', { type: 'image/png' }) })
+  const source = createFileSource({ file: new File([image], 'photo.png', { type: mimeType }) })
 
   return transformVariant({
     collectionSlug: 'media',
@@ -219,5 +235,147 @@ describe('createTransformVariant', () => {
     })
 
     expect(result).toEqual({ status: 'skip' })
+  })
+
+  describe('maxInputPixels', () => {
+    const expectRefusal = async (promise: Promise<TransformVariantResult>, messagePart: string) => {
+      await expect(promise).rejects.toMatchObject({ name: 'ValidationError', status: 400 })
+      const error = await promise.then(
+        () => {
+          throw new Error('expected the variant to be refused')
+        },
+        (err) => err as { data: { errors: { message: string }[] } },
+      )
+      expect(error.data.errors[0]?.message).toContain(messagePart)
+    }
+
+    it('should refuse a variant whose source exceeds the cap', async () => {
+      // 400x400 is 160,000 pixels — over a 10,000 cap, so the variant is refused
+      // before any pixel is decoded.
+      const image = await sharp({
+        create: { background: '#336699', channels: 3, height: 400, width: 400 },
+      })
+        .png()
+        .toBuffer()
+
+      await expectRefusal(
+        makeVariant({
+          image,
+          sharpConfig: {
+            maxInputPixels: 10_000,
+            variants: [{ name: 'thumb', height: 50, width: 50 }],
+          },
+        }),
+        '160000 pixels), which exceeds the maximum input size of 10000 pixels',
+      )
+    })
+
+    it('should count every frame of an animated source against the cap', async () => {
+      // 200x200 across 44 frames is 1,760,000 pixels — over a 1,000,000 cap,
+      // even though one frame alone (40,000) is far under it.
+      await expectRefusal(
+        makeVariant({
+          image: animatedWebp,
+          mimeType: 'image/webp',
+          sharpConfig: {
+            maxInputPixels: 1_000_000,
+            variants: [{ name: 'thumb', height: 50, width: 50 }],
+          },
+        }),
+        'across 44 frames (1760000 pixels)',
+      )
+    })
+
+    it('should apply the global cap when the collection sets none', async () => {
+      const image = await sharp({
+        create: { background: '#336699', channels: 3, height: 400, width: 400 },
+      })
+        .png()
+        .toBuffer()
+
+      await expectRefusal(
+        makeVariant({
+          image,
+          maxInputPixels: 10_000,
+          sharpConfig: { variants: [{ name: 'thumb', height: 50, width: 50 }] },
+        }),
+        '160000 pixels), which exceeds the maximum input size of 10000 pixels',
+      )
+    })
+
+    it('should let a collection cap higher than the global cap win', async () => {
+      const image = await sharp({
+        create: { background: '#336699', channels: 3, height: 400, width: 400 },
+      })
+        .png()
+        .toBuffer()
+
+      const result = await makeVariant({
+        image,
+        maxInputPixels: 10_000,
+        sharpConfig: {
+          maxInputPixels: DEFAULT_MAX_INPUT_PIXELS,
+          variants: [{ name: 'thumb', height: 50, width: 50 }],
+        },
+      })
+
+      expect(result.status).toBe('complete')
+    })
+
+    it('should apply constructorOptions to a variant, so a limit set there caps it too', async () => {
+      // Before the fix, `constructorOptions` reached only the main file and a variant decoded
+      // the source uncapped; now the decode constructor carries it.
+      const image = await sharp({
+        create: { background: '#336699', channels: 3, height: 400, width: 400 },
+      })
+        .png()
+        .toBuffer()
+
+      await expect(
+        makeVariant({
+          image,
+          sharpConfig: {
+            constructorOptions: { limitInputPixels: 10_000 },
+            variants: [{ name: 'thumb', height: 50, width: 50 }],
+          },
+        }),
+      ).rejects.toThrow('Input image exceeds pixel limit')
+    })
+
+    it('should probe uncapped and decode capped', async () => {
+      const seenOptions: (SharpOptions | undefined)[] = []
+      const recordingSharp: SharpDependency = (input, options) => {
+        seenOptions.push(options)
+        return sharp(input, options)
+      }
+      const image = await sharp({
+        create: { background: '#336699', channels: 3, height: 200, width: 200 },
+      })
+        .png()
+        .toBuffer()
+
+      const result = await makeVariant({
+        image,
+        maxInputPixels: 50_000,
+        sharpConfig: { variants: [{ name: 'thumb', height: 50, width: 50 }] },
+        sharpDependency: recordingSharp,
+      })
+
+      expect(result.status).toBe('complete')
+      expect(seenOptions).toContainEqual({ limitInputPixels: false })
+      expect(seenOptions).toContainEqual({ limitInputPixels: 50_000 })
+    })
+
+    it('should make a variant within the cap', async () => {
+      const result = await makeVariant({
+        image: await makeTwoColorImage({ height: 100, splitAxis: 'x', width: 200 }),
+        sharpConfig: {
+          maxInputPixels: 50_000_000,
+          variants: [{ name: 'thumb', height: 50, width: 50 }],
+        },
+      })
+
+      expect(result.status).toBe('complete')
+    })
   })
 })

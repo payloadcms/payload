@@ -1,6 +1,8 @@
 import type { Crop, PayloadRequest, TransformFileArgs, TransformFileResult } from 'payload'
 import type { ResizeOptions, SharpOptions } from 'sharp'
 
+import { ValidationError } from 'payload'
+
 import type { SharpCollectionConfig, SharpDependency } from './types.js'
 
 import { ANIMATED_MIME_TYPES } from './animatedMimeTypes.js'
@@ -8,6 +10,7 @@ import { createSharpFromFile } from './createSharpFromFile.js'
 import { optionallyAppendMetadata } from './optionallyAppendMetadata.js'
 import { probeImageFile } from './probeImage.js'
 import { getSavedCrop } from './readSavedTransforms.js'
+import { DEFAULT_MAX_INPUT_PIXELS } from './types.js'
 
 /**
  * Sharp's main-file stage: crops the file by the crop saved in `doc._transforms` (with
@@ -17,29 +20,65 @@ import { getSavedCrop } from './readSavedTransforms.js'
  */
 export function createTransformFile({
   collections,
+  maxInputPixels: globalMaxInputPixels = DEFAULT_MAX_INPUT_PIXELS,
   sharpDependency,
 }: {
   collections: Partial<Record<string, SharpCollectionConfig>>
+  maxInputPixels?: number
   sharpDependency: SharpDependency
 }): (args: TransformFileArgs) => Promise<TransformFileResult> {
   return async function transformFile({ collectionSlug, doc, file, req }) {
     const collectionUpload = collections[collectionSlug] ?? {}
     const crop = getSavedCrop({ doc })
-    const { constructorOptions, formatOptions, resizeOptions, trimOptions, withMetadata } =
-      collectionUpload
+    const {
+      constructorOptions,
+      formatOptions,
+      maxInputPixels: collectionMaxInputPixels,
+      resizeOptions,
+      trimOptions,
+      withMetadata,
+    } = collectionUpload
+    // The collection's own cap wins over the transformer's global one.
+    const maxInputPixels = collectionMaxInputPixels ?? globalMaxInputPixels
 
     const fileIsAnimatedType = ANIMATED_MIME_TYPES.includes(file.type)
     const fileHasAdjustments = Boolean(
       resizeOptions || formatOptions || trimOptions || constructorOptions,
     )
-    // The crop needs the file's size. A file that Sharp cannot read is not cropped.
-    const originalDimensions = crop ? await probeImageFile({ file, sharpDependency }) : undefined
+    // The crop needs the file's size, and a file about to be decoded is refused from its
+    // header-only probe before any pixel is decoded. A file that Sharp cannot read is not cropped.
+    const willDecode = Boolean(crop || fileIsAnimatedType || fileHasAdjustments)
+    const originalDimensions = willDecode
+      ? await probeImageFile({ file, sharpDependency })
+      : undefined
+
+    if (originalDimensions) {
+      // `metadata()` reads the header only, so the pixel count is known before any pixel is
+      // decoded. Animated sources decode every frame, so the budget counts them all.
+      const frameCount = originalDimensions.pages
+      const sourcePixels = originalDimensions.width * originalDimensions.height * frameCount
+
+      if (sourcePixels > maxInputPixels) {
+        const frameDescription = frameCount > 1 ? ` across ${frameCount} frames` : ''
+
+        throw new ValidationError({
+          errors: [
+            {
+              message: `Uploaded image is ${originalDimensions.width}x${originalDimensions.height}${frameDescription} (${sourcePixels} pixels), which exceeds the maximum input size of ${maxInputPixels} pixels.`,
+              path: 'file',
+            },
+          ],
+        })
+      }
+    }
 
     if (crop && originalDimensions) {
       return transformCrop({
+        constructorOptions,
         crop,
         file,
         fileIsAnimatedType,
+        maxInputPixels,
         originalDimensions,
         req,
         resizeOptions,
@@ -60,7 +99,7 @@ export function createTransformFile({
 
     // pass rotate() to auto-rotate based on EXIF data. https://github.com/payloadcms/payload/pull/3081
     let sharpFile = (
-      await createSharpFromFile({ file, options: sharpOptions, sharpDependency })
+      await createSharpFromFile({ file, maxInputPixels, options: sharpOptions, sharpDependency })
     ).rotate()
 
     if (resizeOptions) {
@@ -84,25 +123,35 @@ export function createTransformFile({
 }
 
 async function transformCrop({
+  constructorOptions,
   crop,
   file,
   fileIsAnimatedType,
+  maxInputPixels,
   originalDimensions,
   req,
   resizeOptions,
   sharpDependency,
   withMetadata,
 }: {
+  constructorOptions: SharpCollectionConfig['constructorOptions']
   crop: Omit<Crop, 'unit'>
   file: File
   fileIsAnimatedType: boolean
+  maxInputPixels: number
   originalDimensions: { height: number; width: number }
   req: PayloadRequest
   resizeOptions: ResizeOptions | undefined
   sharpDependency: SharpDependency
   withMetadata: SharpCollectionConfig['withMetadata']
 }): Promise<TransformFileResult> {
-  const sharpOptions: SharpOptions = fileIsAnimatedType ? { animated: true } : {}
+  // `constructorOptions` used to reach only the main file; a crop decodes the same
+  // source, so it gets the same options (and the same input-pixel cap).
+  const sharpOptions: SharpOptions = { ...constructorOptions }
+
+  if (fileIsAnimatedType) {
+    sharpOptions.animated = true
+  }
 
   const newWidth = crop.width
   const newHeight = crop.height
@@ -121,7 +170,7 @@ async function transformCrop({
     }
 
     let cropped = (
-      await createSharpFromFile({ file, options: sharpOptions, sharpDependency })
+      await createSharpFromFile({ file, maxInputPixels, options: sharpOptions, sharpDependency })
     ).extract(formattedCropData)
     cropped = await optionallyAppendMetadata({ req, sharpFile: cropped, withMetadata })
     const { data } = await cropped.toBuffer({ resolveWithObject: true })
@@ -129,7 +178,24 @@ async function transformCrop({
   }
 
   if (resizeOptions && !resizeOptions.withoutEnlargement) {
-    const sharpFile = await createSharpFromFile({ file: croppedFile, sharpDependency })
+    // When no extraction ran, `croppedFile` is the original source, so the
+    // resize decodes it under the same constructor options (including a
+    // stricter `limitInputPixels`) as the crop step. An encoded intermediate
+    // is smaller than the source, so it keeps only the pixel limit — replaying
+    // source options such as `page` onto it would be wrong. A `false` limit
+    // must not override the cap, so only a numeric limit is carried over.
+    const resizeSharpOptions: SharpOptions | undefined =
+      croppedFile === file
+        ? sharpOptions
+        : typeof constructorOptions?.limitInputPixels === 'number'
+          ? { limitInputPixels: constructorOptions.limitInputPixels }
+          : undefined
+    const sharpFile = await createSharpFromFile({
+      file: croppedFile,
+      maxInputPixels,
+      options: resizeSharpOptions,
+      sharpDependency,
+    })
     const { data: resizedBuffer } = await sharpFile
       .resize({
         fit: resizeOptions.fit || 'cover',
