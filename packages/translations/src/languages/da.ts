@@ -444,6 +444,7 @@ export const daTranslations: DefaultTranslationsObject = {
     nextPage: 'Næste side i tabellen',
     no: 'Nej',
     noDateSelected: 'Ingen dato valgt',
+    noDocuments: 'Ingen dokumenter',
     noFiltersSet: 'Ingen filtre angivet',
     noLabel: '<Ingen {{label}}>',
     noMatchesFound: 'Ingen resultater fundet for denne søgning',

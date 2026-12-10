@@ -444,6 +444,7 @@ export const slTranslations: DefaultTranslationsObject = {
     nextPage: 'Naslednja stran tabele',
     no: 'Ne',
     noDateSelected: 'Izbran ni noben datum',
+    noDocuments: 'Ni dokumentov',
     noFiltersSet: 'Ni nastavljenih filtrov',
     noLabel: '<Brez {{label}}>',
     noMatchesFound: 'Za to iskanje ni bilo najdenih zadetkov.',

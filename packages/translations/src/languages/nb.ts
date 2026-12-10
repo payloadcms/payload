@@ -447,6 +447,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     nextPage: 'Neste side i tabellen',
     no: 'Nei',
     noDateSelected: 'Ingen dato valgt',
+    noDocuments: 'Ingen dokumenter',
     noFiltersSet: 'Ingen filtre satt',
     noLabel: '<Ingen {{label}}>',
     noMatchesFound: 'Ingen treff funnet for dette søket',

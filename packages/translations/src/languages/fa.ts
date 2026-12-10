@@ -438,6 +438,7 @@ export const faTranslations: DefaultTranslationsObject = {
     nextPage: 'صفحهٔ بعدی جدول',
     no: 'خیر',
     noDateSelected: 'تاریخی انتخاب نشده است',
+    noDocuments: 'هیچ سندی وجود ندارد',
     noFiltersSet: 'هیچ فیلتری اعمال نشده است.',
     noLabel: 'بدون {{label}}',
     noMatchesFound: 'موردی مطابق با این جستجو یافت نشد',

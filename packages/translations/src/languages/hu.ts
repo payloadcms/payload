@@ -451,6 +451,7 @@ export const huTranslations: DefaultTranslationsObject = {
     nextPage: 'A táblázat következő oldala',
     no: 'Nem',
     noDateSelected: 'Nincs kiválasztott dátum',
+    noDocuments: 'Nincsenek dokumentumok',
     noFiltersSet: 'Nincs beállítva szűrő',
     noLabel: '<No {{label}}>',
     noMatchesFound: 'Nem található egyezés erre a keresésre',

@@ -445,6 +445,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     nextPage: 'Следећа страница табеле',
     no: 'Не',
     noDateSelected: 'Nije odabran datum',
+    noDocuments: 'Нема докумената',
     noFiltersSet: 'Нема постављених филтера',
     noLabel: '<Нема {{label}}>',
     noMatchesFound: 'Nema pronađenih rezultata za ovu pretragu',

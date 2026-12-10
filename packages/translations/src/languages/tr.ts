@@ -450,6 +450,7 @@ export const trTranslations: DefaultTranslationsObject = {
     nextPage: 'Sonraki tablo sayfası',
     no: 'Hayır',
     noDateSelected: 'Tarih seçilmedi',
+    noDocuments: 'Belge yok',
     noFiltersSet: 'Tanımlı filtre yok',
     noLabel: '<{{label}} yok>',
     noMatchesFound: 'Bu arama için eşleşme bulunamadı.',

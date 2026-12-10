@@ -432,6 +432,7 @@ export const heTranslations: DefaultTranslationsObject = {
     nextPage: 'העמוד הבא בטבלה',
     no: 'לא',
     noDateSelected: 'לא נבחר תאריך',
+    noDocuments: 'אין מסמכים',
     noFiltersSet: 'לא הוגדרו מסננים',
     noLabel: '<ללא {{label}}>',
     noMatchesFound: 'לא נמצאו תוצאות עבור חיפוש זה',

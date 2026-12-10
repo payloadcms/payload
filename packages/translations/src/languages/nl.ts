@@ -453,6 +453,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     nextPage: 'Volgende tabelpagina',
     no: 'Nee',
     noDateSelected: 'Geen datum geselecteerd',
+    noDocuments: 'Geen documenten',
     noFiltersSet: 'Geen filters ingesteld',
     noLabel: 'Geen "{{label}}"',
     noMatchesFound: 'Geen overeenkomsten gevonden voor deze zoekopdracht',

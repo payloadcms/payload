@@ -442,6 +442,7 @@ export const csTranslations: DefaultTranslationsObject = {
     nextPage: 'Další stránka tabulky',
     no: 'Ne',
     noDateSelected: 'Nebylo vybráno žádné datum',
+    noDocuments: 'Žádné dokumenty',
     noFiltersSet: 'Nenastaveny žádné filtry',
     noLabel: '<Žádný {{label}}>',
     noMatchesFound: 'Nebyly nalezeny žádné výsledky pro toto vyhledávání',

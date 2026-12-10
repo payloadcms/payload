@@ -457,6 +457,7 @@ export const deTranslations: DefaultTranslationsObject = {
     nextPage: 'Nächste Tabellenseite',
     no: 'Nein',
     noDateSelected: 'Kein Datum ausgewählt',
+    noDocuments: 'Keine Dokumente',
     noFiltersSet: 'Keine Filter gesetzt',
     noLabel: '<Kein {{label}}>',
     noMatchesFound: 'Für diese Suche wurden keine Übereinstimmungen gefunden.',

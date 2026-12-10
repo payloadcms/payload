@@ -448,6 +448,7 @@ export const idTranslations: DefaultTranslationsObject = {
     nextPage: 'Halaman tabel berikutnya',
     no: 'Tidak',
     noDateSelected: 'Tidak ada tanggal yang dipilih',
+    noDocuments: 'Tidak ada dokumen',
     noFiltersSet: 'Tidak ada filter yang diatur',
     noLabel: '<Tidak ada {{label}}>',
     noMatchesFound: 'Tidak ada hasil yang ditemukan untuk pencarian ini',

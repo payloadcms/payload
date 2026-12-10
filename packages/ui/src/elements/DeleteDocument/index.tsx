@@ -188,39 +188,39 @@ export const DeleteDocument: React.FC<Props> = (props) => {
           {t('general:delete')}
         </PopupList.Button>
         <ConfirmationModal
-          aria-describedby={descriptionID}
+          aria-describedby={collectionConfig.hierarchy ? warningID : descriptionID}
           body={
             <Fragment>
-              <span id={descriptionID}>
-                <Translation
-                  elements={{
-                    '1': ({ children }) => <strong>{children}</strong>,
-                  }}
-                  i18nKey={
-                    shouldPermanentlyDelete({
-                      deletePermanently,
-                      hasDeletePermission,
-                      hasTrashPermission,
-                    })
-                      ? 'general:aboutToDelete'
-                      : 'general:aboutToTrash'
-                  }
-                  t={t}
-                  variables={{
-                    label: getTranslation(singularLabel, i18n),
-                    title: titleFromProps || title || id,
-                  }}
-                />
-              </span>
+              {!collectionConfig.hierarchy && (
+                <span id={descriptionID}>
+                  <Translation
+                    elements={{
+                      '1': ({ children }) => <strong>{children}</strong>,
+                    }}
+                    i18nKey={
+                      shouldPermanentlyDelete({
+                        deletePermanently,
+                        hasDeletePermission,
+                        hasTrashPermission,
+                      })
+                        ? 'general:aboutToDelete'
+                        : 'general:aboutToTrash'
+                    }
+                    t={t}
+                    variables={{
+                      label: getTranslation(singularLabel, i18n),
+                      title: titleFromProps || title || id,
+                    }}
+                  />
+                </span>
+              )}
               <HierarchyDeletionWarning
                 collections={[collectionConfig]}
+                hasDeletePermission={hasDeletePermission}
+                hasTrashPermission={hasTrashPermission}
                 id={warningID}
                 isOpen={isModalOpen(modalSlug)}
-                permanentlyDelete={shouldPermanentlyDelete({
-                  deletePermanently,
-                  hasDeletePermission,
-                  hasTrashPermission,
-                })}
+                permanentlyDelete={deletePermanently}
                 selections={{ [collectionSlug]: { ids: [id] } }}
               />
               {collectionConfig.trash && hasTrashPermission && hasDeletePermission && (

@@ -445,6 +445,7 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     nextPage: 'Sledeća stranica tabele',
     no: 'Ne',
     noDateSelected: 'Nijedan datum nije odabran',
+    noDocuments: 'Nema dokumenata',
     noFiltersSet: 'Nema postavljenih filtera',
     noLabel: '<Nema {{label}}>',
     noMatchesFound: 'Nema pronađenih rezultata za ovu pretragu',

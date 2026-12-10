@@ -442,6 +442,7 @@ export const etTranslations: DefaultTranslationsObject = {
     nextPage: 'Tabeli järgmine lehekülg',
     no: 'Ei',
     noDateSelected: 'Kuupäeva ei ole valitud',
+    noDocuments: 'Dokumente pole',
     noFiltersSet: 'Filtreid pole määratud',
     noLabel: '<{{label}} puudub>',
     noMatchesFound: 'Selle otsingu kohta tulemusi ei leitud',

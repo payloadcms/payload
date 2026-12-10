@@ -447,6 +447,7 @@ export const viTranslations: DefaultTranslationsObject = {
     nextPage: 'Trang tiếp theo của bảng',
     no: 'Không',
     noDateSelected: 'Không có ngày nào được chọn',
+    noDocuments: 'Không có tài liệu',
     noFiltersSet: 'Không có bộ lọc nào được áp dụng',
     noLabel: '<Không có {{label}}>',
     noMatchesFound: 'Không tìm thấy kết quả phù hợp cho tìm kiếm này',

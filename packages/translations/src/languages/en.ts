@@ -447,6 +447,7 @@ export const enTranslations = {
     nextPage: 'Next table page',
     no: 'No',
     noDateSelected: 'No date selected',
+    noDocuments: 'No documents',
     noFiltersSet: 'No filters set',
     noLabel: '<No {{label}}>',
     noMatchesFound: 'No matches found for this search',

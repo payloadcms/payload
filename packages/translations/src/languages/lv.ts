@@ -445,6 +445,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     nextPage: 'Nākamā tabulas lapa',
     no: 'Nē',
     noDateSelected: 'Datums nav izvēlēts',
+    noDocuments: 'Nav dokumentu',
     noFiltersSet: 'Nav uzstādīti filtri',
     noLabel: '<Nav {{label}}>',
     noMatchesFound: 'Šai meklēšanai netika atrasti rezultāti',

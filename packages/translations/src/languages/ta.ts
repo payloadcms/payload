@@ -439,6 +439,7 @@ export const taTranslations: DefaultTranslationsObject = {
     nextPage: 'அட்டவணையின் அடுத்த பக்கம்',
     no: 'இல்லை',
     noDateSelected: 'தேதி எதுவும் தேர்ந்தெடுக்கப்படவில்லை',
+    noDocuments: 'ஆவணங்கள் இல்லை',
     noFiltersSet: 'வடிகட்டிகள் எதுவும் அமைக்கப்படவில்லை',
     noLabel: '<{{label}} இல்லை>',
     noMatchesFound: 'இந்த தேடலில் எந்தப் பொருத்தங்களும் காணப்படவில்லை',

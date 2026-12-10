@@ -437,6 +437,7 @@ export const myTranslations: DefaultTranslationsObject = {
     nextPage: 'ဇယား၏ နောက်စာမျက်နှာ',
     no: 'မဟုတ်ပါ',
     noDateSelected: 'ရက်စွဲမရွေးချယ်ထားပါ',
+    noDocuments: 'စာရွက်စာတမ်းများ မရှိပါ',
     noFiltersSet: 'စစ်ထုတ်မှုများ မသတ်မှတ်ထားပါ။',
     noLabel: '<မရှိ {{label}}>',
     noMatchesFound: 'ရှာဖွေမှုအတွက် သင့်တော်သောစာရင်းမှမတွေ့ရှိပါ။',

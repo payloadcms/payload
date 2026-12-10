@@ -449,6 +449,7 @@ export const azTranslations: DefaultTranslationsObject = {
     nextPage: 'Cədvəlin növbəti səhifəsi',
     no: 'Xeyr',
     noDateSelected: 'Heç bir tarix seçilməyib',
+    noDocuments: 'Sənəd yoxdur',
     noFiltersSet: 'Filter təyin edilməyib',
     noLabel: '<Heç bir {{label}}>',
     noMatchesFound: 'Bu axtarış üçün heç bir uyğunluq tapılmadı',

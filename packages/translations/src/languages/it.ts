@@ -449,6 +449,7 @@ export const itTranslations: DefaultTranslationsObject = {
     nextPage: 'Pagina successiva della tabella',
     no: 'No',
     noDateSelected: 'Nessuna data selezionata',
+    noDocuments: 'Nessun documento',
     noFiltersSet: 'Nessun filtro impostato',
     noLabel: '<No {{label}}>',
     noMatchesFound: 'Nessuna corrispondenza trovata per questa ricerca',

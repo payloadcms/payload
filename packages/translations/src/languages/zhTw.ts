@@ -422,6 +422,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     nextPage: '表格下一頁',
     no: '否',
     noDateSelected: '尚未選取日期',
+    noDocuments: '沒有文件',
     noFiltersSet: '尚未設定篩選條件',
     noLabel: '<無 {{label}}>',
     noMatchesFound: '此搜尋未找到符合的結果',

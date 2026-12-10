@@ -450,6 +450,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     nextPage: 'Kitas lentelės puslapis',
     no: 'Ne',
     noDateSelected: 'Pasirinktos datos nėra',
+    noDocuments: 'Nėra dokumentų',
     noFiltersSet: 'Nenustatyti jokie filtrai',
     noLabel: '<Ne {{label}}>',
     noMatchesFound: 'Šiai paieškai rezultatų nerasta',

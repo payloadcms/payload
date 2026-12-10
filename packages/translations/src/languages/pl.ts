@@ -446,6 +446,7 @@ export const plTranslations: DefaultTranslationsObject = {
     nextPage: 'Następna strona tabeli',
     no: 'Nie',
     noDateSelected: 'Nie wybrano daty',
+    noDocuments: 'Brak dokumentów',
     noFiltersSet: 'Brak ustawionych filtrów',
     noLabel: '<Bez {{label}}>',
     noMatchesFound: 'Brak wyników dla tego wyszukiwania',

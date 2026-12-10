@@ -428,6 +428,7 @@ export const thTranslations: DefaultTranslationsObject = {
     nextPage: 'หน้าถัดไปของตาราง',
     no: 'ไม่',
     noDateSelected: 'ไม่ได้เลือกวันที่',
+    noDocuments: 'ไม่มีเอกสาร',
     noFiltersSet: 'ไม่มีการกรอง',
     noLabel: '<ไม่มี {{label}}>',
     noMatchesFound: 'ไม่พบผลลัพธ์สำหรับการค้นหานี้',

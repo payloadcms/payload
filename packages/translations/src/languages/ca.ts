@@ -449,6 +449,7 @@ export const caTranslations: DefaultTranslationsObject = {
     nextPage: 'Pàgina següent de la taula',
     no: 'No',
     noDateSelected: 'Data not seleccionada',
+    noDocuments: 'No hi ha documents',
     noFiltersSet: 'Sense filtres',
     noLabel: '<No {{label}}>',
     noMatchesFound: 'No s’han trobat coincidències per a aquesta cerca',

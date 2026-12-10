@@ -380,6 +380,7 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'general:next',
   'general:newLabel',
   'general:noDateSelected',
+  'general:noDocuments',
   'general:noFiltersSet',
   'general:noLabel',
   'general:noMatchesFound',

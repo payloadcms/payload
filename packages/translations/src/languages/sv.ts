@@ -446,6 +446,7 @@ export const svTranslations: DefaultTranslationsObject = {
     nextPage: 'Nästa sida i tabellen',
     no: 'Nej',
     noDateSelected: 'Inget datum valt',
+    noDocuments: 'Inga dokument',
     noFiltersSet: 'Inga filter inställda',
     noLabel: '<Ingen {{label}}>',
     noMatchesFound: 'Inga träffar hittades för denna sökning',
