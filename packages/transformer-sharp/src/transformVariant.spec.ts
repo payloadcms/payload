@@ -16,6 +16,8 @@ import { DEFAULT_MAX_INPUT_PIXELS } from './types.js'
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 // 200x200, 44 frames.
 const animatedWebp = readFileSync(path.resolve(dirname, '../../../test/uploads/animated.webp'))
+// Two 100x100 pages: red first, blue second.
+const twoPageTiff = readFileSync(path.resolve(dirname, '../../../test/uploads/two-page.tiff'))
 
 /**
  * A two-colour image split along `splitAxis` (red/blue halves). It shows that the focal-point
@@ -364,6 +366,52 @@ describe('createTransformVariant', () => {
       expect(result.status).toBe('complete')
       expect(seenOptions).toContainEqual({ limitInputPixels: false })
       expect(seenOptions).toContainEqual({ limitInputPixels: 50_000 })
+    })
+
+    it('should count only the page Sharp decodes for a multi-page TIFF', async () => {
+      // Two 100x100 pages is 20,000 pixels on paper, but Sharp reads one page
+      // by default, so a 15,000 cap must not refuse the variant.
+      const result = await makeVariant({
+        image: twoPageTiff,
+        mimeType: 'image/tiff',
+        sharpConfig: {
+          maxInputPixels: 15_000,
+          variants: [{ name: 'thumb', height: 50, width: 50 }],
+        },
+      })
+
+      expect(result.status).toBe('complete')
+    })
+
+    it('should count every page of a TIFF when constructorOptions ask Sharp for all of them', async () => {
+      await expectRefusal(
+        makeVariant({
+          image: twoPageTiff,
+          mimeType: 'image/tiff',
+          sharpConfig: {
+            constructorOptions: { animated: true },
+            maxInputPixels: 15_000,
+            variants: [{ name: 'thumb', height: 50, width: 50 }],
+          },
+        }),
+        'across 2 frames (20000 pixels), which exceeds the maximum input size of 15000 pixels',
+      )
+    })
+
+    it('should count one frame of an animated source when constructorOptions set pages to 1', async () => {
+      // 44 frames at 200x200 is 1,760,000 pixels, but `pages: 1` makes Sharp
+      // decode a single frame, so a 1,000,000 cap must not refuse the variant.
+      const result = await makeVariant({
+        image: animatedWebp,
+        mimeType: 'image/webp',
+        sharpConfig: {
+          constructorOptions: { pages: 1 },
+          maxInputPixels: 1_000_000,
+          variants: [{ name: 'thumb', height: 50, width: 50 }],
+        },
+      })
+
+      expect(result.status).toBe('complete')
     })
 
     it('should make a variant within the cap', async () => {

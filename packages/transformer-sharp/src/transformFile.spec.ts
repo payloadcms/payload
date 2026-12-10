@@ -2,13 +2,20 @@ import type { PayloadRequest } from 'payload'
 
 import type { SharpOptions } from 'sharp'
 
+import { readFileSync } from 'fs'
+import path from 'path'
 import { createFileSource } from 'payload/internal'
 import sharp from 'sharp'
+import { fileURLToPath } from 'url'
 import { describe, expect, it } from 'vitest'
 
 import type { SharpCollectionConfig, SharpDependency } from './types.js'
 
 import { createTransformFile } from './transformFile.js'
+
+const dirname = path.dirname(fileURLToPath(import.meta.url))
+// Two 100x100 pages: red first, blue second.
+const twoPageTiff = readFileSync(path.resolve(dirname, '../../../test/uploads/two-page.tiff'))
 
 const makeReq = (): PayloadRequest => ({}) as PayloadRequest
 
@@ -280,6 +287,69 @@ describe('createTransformFile', () => {
       expect(metadata.width).toBe(10)
       expect(seenOptions).toContainEqual({ limitInputPixels: false })
       expect(seenOptions).toContainEqual({ limitInputPixels: 50_000 })
+    })
+
+    it('should count only the page Sharp decodes for a multi-page TIFF', async () => {
+      // Two 100x100 pages is 20,000 pixels on paper, but Sharp reads one page
+      // by default, so a 15,000 cap must not refuse it.
+      const result = await runMain({
+        file: new File([twoPageTiff], 'photo.tiff', { type: 'image/tiff' }),
+        sharpConfig: { maxInputPixels: 15_000, resizeOptions: { height: 10, width: 10 } },
+      })
+
+      const metadata = await sharp(await toBuffer(result.file!)).metadata()
+      expect(metadata.width).toBe(10)
+      expect(metadata.height).toBe(10)
+    })
+
+    it('should count every page when constructorOptions ask Sharp for all of them', async () => {
+      await expectRefusal(
+        runMain({
+          file: new File([twoPageTiff], 'photo.tiff', { type: 'image/tiff' }),
+          sharpConfig: {
+            constructorOptions: { animated: true },
+            maxInputPixels: 15_000,
+            resizeOptions: { height: 10, width: 10 },
+          },
+        }),
+        'across 2 frames (20000 pixels), which exceeds the maximum input size of 15000 pixels',
+      )
+    })
+
+    it('should count every page when constructorOptions set pages to -1', async () => {
+      await expectRefusal(
+        runMain({
+          file: new File([twoPageTiff], 'photo.tiff', { type: 'image/tiff' }),
+          sharpConfig: {
+            constructorOptions: { pages: -1 },
+            maxInputPixels: 15_000,
+            resizeOptions: { height: 10, width: 10 },
+          },
+        }),
+        'across 2 frames (20000 pixels), which exceeds the maximum input size of 15000 pixels',
+      )
+    })
+
+    it('should count one page when constructorOptions select a single page', async () => {
+      // The second page is blue, so the output proves the selected page is the
+      // one Sharp decoded, not just the one the cap counted.
+      const result = await runMain({
+        file: new File([twoPageTiff], 'photo.tiff', { type: 'image/tiff' }),
+        sharpConfig: {
+          constructorOptions: { page: 1 },
+          maxInputPixels: 15_000,
+          resizeOptions: { height: 10, width: 10 },
+        },
+      })
+
+      const raw = await sharp(await toBuffer(result.file!))
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+      // Blue, allowing a point of decode/resize rounding: red would be r 255.
+      const pixel = sampleRawPixel({ ...raw, x: 0, y: 0 })
+      expect(pixel.r).toBe(0)
+      expect(pixel.g).toBe(0)
+      expect(pixel.b).toBeGreaterThan(200)
     })
 
     it('should process a source within the cap', async () => {

@@ -4,6 +4,7 @@ import type { SharpOptions } from 'sharp'
 import type { SharpCollectionConfig, SharpDependency, SharpDynamicDefaults } from './types.js'
 
 import { withInputPixelLimit } from './createSharpFromFile.js'
+import { getDecodedFrameCount } from './getDecodedFrameCount.js'
 import { parseDynamicResize } from './parseDynamicResize.js'
 import { DEFAULT_MAX_INPUT_PIXELS } from './types.js'
 
@@ -84,7 +85,10 @@ export function createHandleRequest({
     // than letting the resize below decode gigabytes. Animated sources decode
     // every frame, so the budget counts them all.
     const metadata = await sharpDependency(sourceBuffer, probeOptions).metadata()
-    const frameCount = isAnimated ? (metadata.pages ?? 1) : 1
+    const frameCount = getDecodedFrameCount({
+      options: sharpOptions,
+      totalPages: metadata.pages ?? 1,
+    })
     const frameHeight = metadata.pageHeight ?? metadata.height
     // EXIF orientations 5-8 rotate the image by 90°, so `.rotate()` below swaps its axes.
     const isRotatedQuarterTurn = [5, 6, 7, 8].includes(metadata.orientation!)

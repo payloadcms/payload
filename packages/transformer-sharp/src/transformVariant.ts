@@ -15,6 +15,7 @@ import type { SharpCollectionConfig, SharpDependency } from './types.js'
 
 import { ANIMATED_MIME_TYPES } from './animatedMimeTypes.js'
 import { createSharpFromSource, probeSource } from './createSharpFromSource.js'
+import { getDecodedFrameCount } from './getDecodedFrameCount.js'
 import { getImageResizeAction } from './getImageResizeAction.js'
 import { optionallyAppendMetadata } from './optionallyAppendMetadata.js'
 import { probeImageFile } from './probeImage.js'
@@ -75,11 +76,17 @@ export function createTransformVariant({
     }
 
     // The collection's own cap wins over the transformer's global one. The probe reads the
-    // header only, so the pixel count is known before any pixel is decoded. Animated sources
-    // decode every frame, so the budget counts them all. Throwing fails the upload; a skip
-    // would save the upload with the size as null.
+    // header only, so the pixel count is known before any pixel is decoded. The budget
+    // counts the frames Sharp decodes for the size, not every page in the file.
+    // Throwing fails the upload; a skip would save the upload with the size as null.
     const maxInputPixels = collectionUpload.maxInputPixels ?? globalMaxInputPixels
-    const frameCount = originalDimensions.pages
+    const frameCount = getDecodedFrameCount({
+      options: {
+        ...collectionUpload.constructorOptions,
+        ...(ANIMATED_MIME_TYPES.includes(originalSource.mimeType) ? { animated: true } : {}),
+      },
+      totalPages: originalDimensions.pages,
+    })
     const sourcePixels = originalDimensions.width * originalDimensions.height * frameCount
 
     if (sourcePixels > maxInputPixels) {

@@ -7,6 +7,7 @@ import type { SharpCollectionConfig, SharpDependency } from './types.js'
 
 import { ANIMATED_MIME_TYPES } from './animatedMimeTypes.js'
 import { createSharpFromFile } from './createSharpFromFile.js'
+import { getDecodedFrameCount } from './getDecodedFrameCount.js'
 import { optionallyAppendMetadata } from './optionallyAppendMetadata.js'
 import { probeImageFile } from './probeImage.js'
 import { getSavedCrop } from './readSavedTransforms.js'
@@ -54,8 +55,15 @@ export function createTransformFile({
 
     if (originalDimensions) {
       // `metadata()` reads the header only, so the pixel count is known before any pixel is
-      // decoded. Animated sources decode every frame, so the budget counts them all.
-      const frameCount = originalDimensions.pages
+      // decoded. The budget counts the frames Sharp decodes, not every page in the file:
+      // a multi-page TIFF reads one page unless the decode options say otherwise.
+      const frameCount = getDecodedFrameCount({
+        options: {
+          ...constructorOptions,
+          ...(fileIsAnimatedType ? { animated: true } : {}),
+        },
+        totalPages: originalDimensions.pages,
+      })
       const sourcePixels = originalDimensions.width * originalDimensions.height * frameCount
 
       if (sourcePixels > maxInputPixels) {
