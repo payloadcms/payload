@@ -589,6 +589,7 @@ export const ltTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Aplanko vieta',
     goTo: 'Eikite į "{{name}}"',
+    invalidParent: 'Pasirinkite kitą pirminį dokumentą. Šis pasirinkimas sukurtų ciklą.',
     itemsMovedTo: '{{title}} perkeltas į {{destination}}',
     itemsMovedToRoot: '{{title}} perkeltas į šaknį',
     moveTo: 'Perkelti į...',

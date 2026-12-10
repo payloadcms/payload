@@ -573,6 +573,7 @@ export const myTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'ဖိုင်တွဲတည်နေရာ',
     goTo: '"{{name}}" သို့သွားပါ',
+    invalidParent: 'အခြား မိခင်စာရွက်စာတမ်းကို ရွေးချယ်ပါ။ ဤရွေးချယ်မှုသည် စက်ဝန်းတစ်ခု ဖြစ်ပေါ်စေပါမည်။',
     itemsMovedTo: '{{title}} ကို {{destination}} သို့ ရွှေ့လိုက်ပါပြီ',
     itemsMovedToRoot: '"{{title}}" ကို အမြစ်သို့ ရွှေ့လိုက်ပါပြီ။',
     moveTo: 'ရွှေ့ပါ...',
