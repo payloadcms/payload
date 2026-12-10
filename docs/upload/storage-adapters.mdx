@@ -458,6 +458,12 @@ If you need to create a custom storage adapter, you can use the [`@payloadcms/pl
 Reference any of the existing storage adapters for guidance on how this should be structured. Create an adapter following the `GeneratedAdapter` interface. Then, pass the adapter to the `cloudStorage` plugin.
 
 ```ts
+import type {
+  StoredObjectHead,
+  StoredObjectRange,
+  StoredObjectRead,
+} from 'payload'
+
 type FileOperationArgs = {
   collection: SanitizedCollectionConfig
   from: string

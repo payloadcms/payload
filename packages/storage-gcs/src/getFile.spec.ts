@@ -84,6 +84,6 @@ it('should ask GCS for the exact range, pinned to the generation', async () => {
   })
 
   expect(file).toHaveBeenCalledWith('media/file.txt', { generation: 42 })
-  expect(createReadStream).toHaveBeenCalledWith({ end: 3, start: 1 })
+  expect(createReadStream).toHaveBeenCalledWith({ decompress: false, end: 3, start: 1 })
   expect(await new Response(read.stream).text()).toBe('ile')
 })

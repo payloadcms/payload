@@ -7,13 +7,13 @@ import type {
   PayloadHandler,
   PayloadRequest,
   SanitizedCollectionConfig,
+  StoredObjectHead,
+  StoredObjectRange,
+  StoredObjectRead,
   TypeWithID,
   UploadCollectionSlug,
   UploadInstructionsAccess,
   UploadInstructionsCapability,
-  StoredObjectHead,
-  StoredObjectRange,
-  StoredObjectRead,
 } from 'payload'
 
 export type { FileHandlerOperation } from 'payload'

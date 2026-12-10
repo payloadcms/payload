@@ -1,7 +1,7 @@
 import type { Storage } from '@google-cloud/storage'
 import type { StoredObjectHead, StoredObjectRange, StoredObjectRead } from 'payload'
 
-import { Readable } from 'node:stream'
+import { addAbortSignal, Readable } from 'node:stream'
 
 const isNotFound = (err: unknown): boolean =>
   typeof err === 'object' && err !== null && 'code' in err && err.code === 404
@@ -52,11 +52,14 @@ export const getGCSObject = ({
   const file = client
     .bucket(bucket)
     .file(storageFilePath, objectVersion ? { generation: Number(objectVersion) } : undefined)
-  const nodeStream = file.createReadStream({ end: range.endByte - 1, start: range.startByte })
-
-  signal?.addEventListener('abort', () => nodeStream.destroy(signal.reason as Error), {
-    once: true,
+  // `decompress: false` keeps offsets on the stored bytes, even for `Content-Encoding: gzip` objects.
+  const readStream = file.createReadStream({
+    decompress: false,
+    end: range.endByte - 1,
+    start: range.startByte,
   })
+  // Destroys the stream on abort and removes its listener when the stream ends or errors.
+  const nodeStream = signal ? addAbortSignal(signal, readStream) : readStream
 
   return Promise.resolve({
     objectVersion,
