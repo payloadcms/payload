@@ -174,6 +174,7 @@ import { getJobsLocalAPI } from './queues/localAPI.js'
 import { _internal_jobSystemGlobals } from './queues/utilities/getCurrentDate.js'
 import { formatAdminURL } from './utilities/formatAdminURL.js'
 import { isNextBuild } from './utilities/isNextBuild.js'
+import { isWorkerdRuntime } from './utilities/isWorkerdRuntime.js'
 import { getLogger } from './utilities/logger.js'
 import { defaultNextJsDevReloadStrategy } from './utilities/nextJsDevReloadStrategy.js'
 import { serverInit as serverInitTelemetry } from './utilities/telemetry/events/serverInit.js'
@@ -942,6 +943,11 @@ export class BasePayload {
     cwd?: string
     log?: boolean
   }): Promise<{ code: number }> {
+    // workerd can't spawn processes. Framework adapters run these tasks from Node there.
+    if (isWorkerdRuntime()) {
+      return { code: 0 }
+    }
+
     return new Promise((resolve, reject) => {
       const spawned = spawn('node', [path.resolve(dirname, '../bin.js'), ...args], {
         cwd,
@@ -1054,6 +1060,10 @@ export class BasePayload {
       },
       {} as Record<string, FlattenedBlock>,
     )
+
+    for (const register of this.config.localAPI ?? []) {
+      await register({ payload: this })
+    }
 
     // Generate types on startup
     if (process.env.NODE_ENV !== 'production' && this.config.typescript.autoGenerate !== false) {
@@ -1227,6 +1237,10 @@ export const reload = async (
 
   payload.globals = {
     config: config.globals,
+  }
+
+  for (const register of config.localAPI ?? []) {
+    await register({ payload })
   }
 
   // TODO: support HMR for other props in the future (see payload/src/index init()) that may change on Payload singleton
@@ -1576,6 +1590,7 @@ export type {
   CollectionAccess,
   CollectionAdminOptions,
   CollectionConfig,
+  CollectionIconProps,
   DataFromCollectionSlug,
   HookOperationType,
   IDTypeForCollectionSlug,
@@ -2194,6 +2209,7 @@ export { isEntityHidden } from './utilities/isEntityHidden.js'
 export { isolateObjectProperty } from './utilities/isolateObjectProperty.js'
 export { isPlainObject } from './utilities/isPlainObject.js'
 export { isValidID } from './utilities/isValidID.js'
+export { isWorkerdRuntime } from './utilities/isWorkerdRuntime.js'
 export { killTransaction } from './utilities/killTransaction.js'
 export { logError } from './utilities/logError.js'
 export { defaultLoggerOptions } from './utilities/logger.js'
