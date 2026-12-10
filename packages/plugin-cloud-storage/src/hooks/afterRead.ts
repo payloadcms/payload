@@ -16,12 +16,15 @@ interface Args {
 }
 
 // The object's folder: semantic prefix + `_objectKey` segment.
-const getObjectFolder = (data: unknown): string => {
-  const record = (data ?? {}) as Record<string, unknown>
-  const safePrefix = sanitizePrefix(typeof record.prefix === 'string' ? record.prefix : '')
-  const safeObjectKey = sanitizePrefix(
-    typeof record._objectKey === 'string' ? record._objectKey : '',
-  )
+const getObjectFolder = ({
+  _objectKey,
+  prefix,
+}: {
+  _objectKey: unknown
+  prefix: unknown
+}): string => {
+  const safePrefix = sanitizePrefix(typeof prefix === 'string' ? prefix : '')
+  const safeObjectKey = sanitizePrefix(typeof _objectKey === 'string' ? _objectKey : '')
 
   if (safePrefix && safeObjectKey) {
     return `${safePrefix}/${safeObjectKey}`
