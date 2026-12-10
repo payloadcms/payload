@@ -25,6 +25,7 @@ export type CheckboxInputProps = {
   readonly partialChecked?: boolean
   readonly readOnly?: boolean
   readonly required?: boolean
+  readonly shouldHideLabelFromScreenReader?: boolean
   readonly tooltip?: string
   /**
    * Visual variant for the checkbox
@@ -54,6 +55,7 @@ export const CheckboxInput: React.FC<CheckboxInputProps> = ({
   partialChecked,
   readOnly: readOnlyFromProps,
   required,
+  shouldHideLabelFromScreenReader = false,
   tooltip,
   variant = 'default',
 }) => {
@@ -63,7 +65,11 @@ export const CheckboxInput: React.FC<CheckboxInputProps> = ({
   const fallbackID = useId()
   const id = idFromProps || fallbackID
   const ariaLabel = ariaLabelFromProps || undefined
-  const ariaLabelledBy = ariaLabel ? undefined : ariaLabelledByFromProps
+  const labelID = `${fallbackID}-label`
+  const shouldHideLabel = shouldHideLabelFromScreenReader && !Label
+  const ariaLabelledBy = ariaLabel
+    ? undefined
+    : ariaLabelledByFromProps || (shouldHideLabel ? labelID : undefined)
   const controlWrapRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -149,7 +155,13 @@ export const CheckboxInput: React.FC<CheckboxInputProps> = ({
         <RenderCustomComponent
           CustomComponent={Label}
           Fallback={
-            <FieldLabel htmlFor={id} label={label} localized={localized} required={required} />
+            shouldHideLabel ? (
+              <span aria-hidden="true" id={labelID}>
+                <FieldLabel htmlFor={id} label={label} localized={localized} required={required} />
+              </span>
+            ) : (
+              <FieldLabel htmlFor={id} label={label} localized={localized} required={required} />
+            )
           }
         />
         {Error}
@@ -181,8 +193,10 @@ const Mark: React.FC<{
 
   return (
     <svg
+      aria-hidden="true"
       className={className}
       fill="none"
+      focusable="false"
       height={16}
       viewBox="0 0 16 16"
       width={16}
