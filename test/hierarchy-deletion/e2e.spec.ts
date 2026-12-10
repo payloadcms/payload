@@ -181,6 +181,12 @@ test('switches between prefetched deletion previews without another request', as
     await expect(childRow.locator('.hierarchy-deletion-warning__field-label').last()).toBeVisible()
     await page.setViewportSize({ height: 800, width: 1280 })
 
+    const skipTrashCheckbox = confirmation.locator('#delete-forever')
+    const skipTrashRow = confirmation.locator('.checkbox-input')
+    await expect(skipTrashRow).toHaveCSS('cursor', 'default')
+    await expect(skipTrashCheckbox).toHaveCSS('cursor', 'pointer')
+    await expect(skipTrashRow.locator('label')).toHaveCSS('cursor', 'pointer')
+
     const anotherPreviewRequest = page
       .waitForRequest((request) => request.method() === 'POST', { timeout: 1000 })
       .then(

@@ -3,6 +3,10 @@
     width: min(700px, calc(100vw - var(--spacer-5)));
   }
 
+  .hierarchy-deletion-dialog .checkbox-input:not(.checkbox-input--read-only) {
+    cursor: default;
+  }
+
   .hierarchy-deletion-warning {
     position: relative;
     border: var(--stroke-width-small) solid var(--color-border);
