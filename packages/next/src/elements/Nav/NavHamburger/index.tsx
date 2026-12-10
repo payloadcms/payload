@@ -1,5 +1,5 @@
 'use client'
-import { Hamburger, useNav } from '@payloadcms/ui'
+import { Hamburger, useNav, useTranslation } from '@payloadcms/ui'
 import React from 'react'
 
 /**
@@ -9,9 +9,11 @@ export const NavHamburger: React.FC<{
   baseClass?: string
 }> = ({ baseClass }) => {
   const { navOpen, setNavOpen } = useNav()
+  const { t } = useTranslation()
 
   return (
     <button
+      aria-label={`${t('general:close')} ${t('general:menu')}`}
       className={`${baseClass}__mobile-close`}
       onClick={() => {
         setNavOpen(false)
@@ -19,7 +21,10 @@ export const NavHamburger: React.FC<{
       tabIndex={!navOpen ? -1 : undefined}
       type="button"
     >
-      <Hamburger isActive />
+      {/* The button is named by aria-label, so keep the icon's own label out of the accessibility tree */}
+      <span aria-hidden="true">
+        <Hamburger isActive />
+      </span>
     </button>
   )
 }
