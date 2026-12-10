@@ -7,9 +7,10 @@ import { describe, expect, it } from 'vitest'
 import { createClientConfig } from './client.js'
 
 describe('createClientConfig', () => {
-  it('should omit baseAccess from the client config', () => {
+  it('should omit baseAccess and localAPI from the client config', () => {
     const clientConfig = createClientConfig({
       config: {
+        localAPI: [() => {}],
         baseAccess: {
           collections: {
             read: () => true,
@@ -22,5 +23,6 @@ describe('createClientConfig', () => {
     })
 
     expect(clientConfig).not.toHaveProperty('baseAccess')
+    expect(clientConfig).not.toHaveProperty('localAPI')
   })
 })
