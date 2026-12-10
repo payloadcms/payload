@@ -15,12 +15,13 @@ export function renderCollectionIcon({
   importMap: ImportMap
   sizeVariant?: CollectionIconProps['sizeVariant']
 }): React.ReactNode {
+  const size = sizeVariant === 'small' ? 16 : 24
   const customIcon = RenderServerComponent({
-    clientProps: { sizeVariant } satisfies CollectionIconProps,
+    clientProps: { size, sizeVariant },
     Component: collectionConfig.admin.components?.Icon,
     importMap,
   })
   const DefaultIcon = collectionConfig.upload ? MediaIcon : DocumentIcon
 
-  return customIcon ?? <DefaultIcon size={sizeVariant === 'small' ? 16 : 24} />
+  return customIcon ?? <DefaultIcon size={size} />
 }

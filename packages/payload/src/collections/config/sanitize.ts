@@ -112,6 +112,20 @@ export const sanitizeCollection = (
     )
   }
 
+  if (presetCount && !sanitized.admin?.components?.Icon) {
+    let defaultIcon = '@payloadcms/ui#DiagramIcon'
+    if (sanitized.folders) {
+      defaultIcon = '@payloadcms/ui#FolderIcon'
+    } else if (sanitized.tags) {
+      defaultIcon = '@payloadcms/ui#TagIcon'
+    }
+
+    sanitized.admin = {
+      ...sanitized.admin,
+      components: { ...sanitized.admin?.components, Icon: defaultIcon },
+    }
+  }
+
   if (sanitized.folders) {
     sanitized.labels = {
       plural: 'Folders',

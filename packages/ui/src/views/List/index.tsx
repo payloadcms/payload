@@ -393,15 +393,7 @@ export const renderListView = async (
 
     data = hierarchyData.childrenData
 
-    // Resolve hierarchy icon from collection config
-    const hierarchyConfig =
-      typeof collectionConfig.hierarchy === 'object' ? collectionConfig.hierarchy : undefined
-
-    HierarchyIcon = RenderServerComponent({
-      Component: hierarchyConfig?.admin?.components?.Icon,
-      importMap: payload.importMap,
-      key: `hierarchy-icon-${collectionSlug}`,
-    })
+    HierarchyIcon = renderCollectionIcon({ collectionConfig, importMap: payload.importMap })
   }
 
   const renderedFilters = renderFilters(collectionConfig.fields, req.payload.importMap)

@@ -4,24 +4,19 @@ import React from 'react'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary
 import { HierarchyFieldClient } from '../../../exports/client/index.js'
-import { RenderServerComponent } from '../../RenderServerComponent/index.js'
+import { renderCollectionIcon } from '../../CollectionIcon/index.server.js'
 
 export const HierarchyField: React.FC<RelationshipFieldServerProps> = (props) => {
   const { clientField, field, payload } = props
 
   const hierarchySlug = Array.isArray(field.relationTo) ? field.relationTo[0] : field.relationTo
   const hierarchyCollectionConfig = payload.config.collections.find((c) => c.slug === hierarchySlug)
-  const hierarchyConfig =
-    hierarchyCollectionConfig?.hierarchy && typeof hierarchyCollectionConfig.hierarchy === 'object'
-      ? hierarchyCollectionConfig.hierarchy
-      : undefined
-  const Icon = hierarchyConfig?.admin.components.Icon
-
-  const renderedIcon = RenderServerComponent({
-    Component: Icon,
-    importMap: payload.importMap,
-    key: `hierarchy-field-icon-${hierarchySlug}`,
-  })
+  const renderedIcon = hierarchyCollectionConfig?.hierarchy
+    ? renderCollectionIcon({
+        collectionConfig: hierarchyCollectionConfig,
+        importMap: payload.importMap,
+      })
+    : undefined
 
   return (
     <HierarchyFieldClient

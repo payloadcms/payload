@@ -286,13 +286,13 @@ The following options are available:
 | `beforeListTable` | An array of components to inject _before_ the built-in List View's table. [More details](../custom-components/list-view#beforelisttable).                                          |
 | `listMenuItems`   | An array of components to render within a menu next to the List Controls (after the Columns and Filters options)                                                                   |
 | `Description`     | A component to render below the Collection label in the List View. An alternative to the `admin.description` property. [More details](../custom-components/list-view#description). |
-| `Icon`            | A custom placeholder icon for document cards without thumbnails in Grid. [More details](#collection-icons).                                                                        |
+| `Icon`            | A custom icon for the hierarchy UI and for Grid cards without thumbnails. [More details](#collection-icons).                                                                       |
 | `edit`            | Override specific components within the Edit View. [More details](#edit-view-options).                                                                                             |
 | `views`           | Override or create new views within the Admin Panel. [More details](../custom-components/custom-views).                                                                            |
 
 #### Collection Icons
 
-Set `admin.components.Icon` to a [custom component path](../custom-components/overview). Grid cards without thumbnails use the Media icon for upload collections and the Document icon for other collections by default.
+Set `admin.components.Icon` to a [custom component path](../custom-components/overview). Folders, tags, and custom hierarchies use the Folder, Tag, and Diagram icons by default. Other collections use the Media icon for uploads and the Document icon for regular documents on Grid cards without thumbnails.
 
 The component receives a `sizeVariant` prop of `'default'` or `'small'`. Grid cards request `'default'`. Import `CollectionIconProps` from `payload` to type the component.
 

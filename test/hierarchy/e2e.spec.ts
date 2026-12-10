@@ -174,7 +174,12 @@ test.describe('Hierarchy Sidebar', () => {
       await expect(page.getByRole('button', { name: 'By Organization' })).toBeDisabled()
 
       const acmeCard = page.locator('.document-card', { hasText: 'Acme Corp' })
+      const acmeIcon = acmeCard.locator(
+        '.document-card__thumbnail--empty .colored-diagram-icon svg',
+      )
 
+      await expect(acmeIcon).toHaveAttribute('width', '24')
+      await expect(acmeIcon.locator('path')).toHaveCSS('fill', 'rgb(0, 191, 255)')
       await acmeCard.click()
       await expect(acmeCard).toHaveAttribute('aria-pressed', 'true')
 

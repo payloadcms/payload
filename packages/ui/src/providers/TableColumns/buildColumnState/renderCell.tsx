@@ -13,6 +13,7 @@ import type {
 import { MissingEditorProp } from 'payload'
 import React from 'react'
 
+import { renderCollectionIcon } from '../../../elements/CollectionIcon/index.server.js'
 import { RenderCustomComponent } from '../../../elements/RenderCustomComponent/index.js'
 import { RenderServerComponent } from '../../../elements/RenderServerComponent/index.js'
 import {
@@ -123,16 +124,11 @@ export function renderCell({
     const relationTo = clientField.relationTo
     if (typeof relationTo === 'string') {
       const relatedCollectionConfig = payload.collections[relationTo]?.config
-      const hierarchyConfig = relatedCollectionConfig?.hierarchy
-      if (hierarchyConfig && typeof hierarchyConfig === 'object') {
-        const iconComponent = hierarchyConfig.admin?.components?.Icon
-        if (iconComponent) {
-          hierarchyIcon = RenderServerComponent({
-            Component: iconComponent,
-            importMap: payload.importMap,
-            key: `hierarchy-icon-${relationTo}`,
-          })
-        }
+      if (relatedCollectionConfig?.hierarchy) {
+        hierarchyIcon = renderCollectionIcon({
+          collectionConfig: relatedCollectionConfig,
+          importMap: payload.importMap,
+        })
       }
     }
   }
