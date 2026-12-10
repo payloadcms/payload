@@ -226,8 +226,7 @@ function HierarchyDeletionWarningContent({
       {selectedPreview?.status === 'ready' ? (
         <>
           <div aria-hidden="true" className={`${baseClass}__headings`}>
-            <span />
-            <span>{t('general:document')}</span>
+            <span className={`${baseClass}__document-heading`}>{t('general:document')}</span>
             <span>{t('general:collection')}</span>
             <span>{t('commandPalette:actions')}</span>
           </div>
