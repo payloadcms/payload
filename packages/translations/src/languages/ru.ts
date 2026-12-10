@@ -450,6 +450,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     nextPage: 'Следующая страница таблицы',
     no: 'Нет',
     noDateSelected: 'Дата не выбрана',
+    noDocuments: 'Нет документов',
     noFiltersSet: 'Фильтры не установлены',
     noLabel: 'Без метки',
     noMatchesFound: 'Совпадений по вашему запросу не найдено',

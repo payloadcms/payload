@@ -158,24 +158,28 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
           {t('general:permanentlyDelete')}
         </Button>
         <ConfirmationModal
-          aria-describedby={descriptionID}
+          aria-describedby={collectionConfig.hierarchy ? warningID : descriptionID}
           body={
             <Fragment>
-              <span id={descriptionID}>
-                <Translation
-                  elements={{
-                    '1': ({ children }) => <strong>{children}</strong>,
-                  }}
-                  i18nKey="general:aboutToPermanentlyDelete"
-                  t={t}
-                  variables={{
-                    label: getTranslation(singularLabel, i18n),
-                    title: titleFromProps || title || id,
-                  }}
-                />
-              </span>
+              {!collectionConfig.hierarchy && (
+                <span id={descriptionID}>
+                  <Translation
+                    elements={{
+                      '1': ({ children }) => <strong>{children}</strong>,
+                    }}
+                    i18nKey="general:aboutToPermanentlyDelete"
+                    t={t}
+                    variables={{
+                      label: getTranslation(singularLabel, i18n),
+                      title: titleFromProps || title || id,
+                    }}
+                  />
+                </span>
+              )}
               <HierarchyDeletionWarning
                 collections={[collectionConfig]}
+                hasDeletePermission
+                hasTrashPermission
                 id={warningID}
                 isOpen={isModalOpen(modalSlug)}
                 permanentlyDelete

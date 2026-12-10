@@ -435,6 +435,7 @@ export const arTranslations: DefaultTranslationsObject = {
     nextPage: 'الصفحة التالية من الجدول',
     no: 'لا',
     noDateSelected: 'لم يتم اختيار تاريخ',
+    noDocuments: 'لا توجد مستندات',
     noFiltersSet: 'لم يتم تعيين أي عوامل تصفية',
     noLabel: '<لا {{label}}>',
     noMatchesFound: 'لم يتم العثور على نتائج لهذا البحث',

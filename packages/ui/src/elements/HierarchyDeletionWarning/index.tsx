@@ -3,7 +3,6 @@
 import type { ClientCollectionConfig, Where } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
-import { formatAdminURL } from 'payload/shared'
 import React, { useEffect, useMemo, useState } from 'react'
 
 import { DocumentIcon } from '../../icons/Document/index.js'
@@ -12,8 +11,7 @@ import { TagIcon } from '../../icons/Tag/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { useServerFunctions } from '../../providers/ServerFunctions/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
-import { requests } from '../../utilities/api.js'
-import { Spinner } from '../Spinner/index.js'
+import { shouldPermanentlyDelete } from '../../utilities/shouldPermanentlyDelete.js'
 import './index.css'
 
 const baseClass = 'hierarchy-deletion-warning'
@@ -47,12 +45,18 @@ type PreviewRequest = {
   where?: Where
 }
 
+type PreviewMode = {
+  items: PreviewItem[]
+  status: 'error' | 'ready'
+}
+
 type Props = {
   collections: ClientCollectionConfig[]
+  hasDeletePermission: boolean
+  hasTrashPermission: boolean
   id?: string
   isOpen: boolean
   permanentlyDelete: boolean
-  permanentlyDeleteCollections?: string[]
   search?: string
   selections: Selection
   viewType?: 'trash'
@@ -62,9 +66,10 @@ type Props = {
 export function HierarchyDeletionWarning({
   id,
   collections,
+  hasDeletePermission,
+  hasTrashPermission,
   isOpen,
   permanentlyDelete,
-  permanentlyDeleteCollections,
   search,
   selections,
   viewType,
@@ -72,19 +77,21 @@ export function HierarchyDeletionWarning({
 }: Props) {
   const { i18n, t } = useTranslation()
   const {
-    config: {
-      collections: allCollections,
-      routes: { api },
-    },
+    config: { collections: allCollections },
   } = useConfig()
   const { serverFunction } = useServerFunctions()
   const [preview, setPreview] = useState<{
     icons: Record<string, React.ReactNode>
-    items: PreviewItem[]
+    modes: [PreviewMode, PreviewMode]
     request: string
-    status: 'error' | 'idle' | 'loading' | 'ready'
-    target: string
-  }>({ icons: {}, items: [], request: '', status: 'idle', target: '' })
+  }>({
+    icons: {},
+    modes: [
+      { items: [], status: 'ready' },
+      { items: [], status: 'ready' },
+    ],
+    request: '',
+  })
 
   const previewParams = useMemo(
     () => ({
@@ -99,100 +106,121 @@ export function HierarchyDeletionWarning({
     }),
     [collections, search, selections, viewType, where],
   )
-  const previewTarget = JSON.stringify(previewParams)
   const previewRequest = JSON.stringify(
-    [false, true]
-      .map((deletePermanently): PreviewRequest => ({
-        ...previewParams,
-        permanentlyDelete: deletePermanently,
-        selections: Object.fromEntries(
-          collections
-            .filter(({ slug, hierarchy }) => {
-              if (!hierarchy) {
-                return false
-              }
-              return permanentlyDeleteCollections
-                ? permanentlyDeleteCollections.includes(slug) === deletePermanently
-                : permanentlyDelete === deletePermanently
-            })
-            .map(({ slug }) => [slug, selections[slug]]),
-        ),
-      }))
-      .filter(({ selections }) => Object.keys(selections).length > 0),
+    [false, true].map((checkboxChecked) =>
+      [false, true]
+        .map((actionPermanentlyDeletes): PreviewRequest => ({
+          ...previewParams,
+          permanentlyDelete: actionPermanentlyDeletes,
+          selections: Object.fromEntries(
+            collections
+              .filter(
+                ({ hierarchy, trash }) =>
+                  hierarchy &&
+                  shouldPermanentlyDelete({
+                    deletePermanently: checkboxChecked,
+                    hasDeletePermission,
+                    hasTrashPermission: Boolean(trash) && hasTrashPermission,
+                    isTrashView: viewType === 'trash',
+                  }) === actionPermanentlyDeletes,
+              )
+              .map(({ slug }) => [slug, selections[slug]]),
+          ),
+        }))
+        .filter(({ selections }) => Object.keys(selections).length > 0),
+    ),
   )
+  const selectedPreview =
+    preview.request === previewRequest ? preview.modes[permanentlyDelete ? 1 : 0] : undefined
 
   useEffect(() => {
     if (!isOpen || collections.length === 0) {
       return
     }
 
-    const controller = new AbortController()
+    let cancelled = false
     void (async () => {
       try {
-        const url = formatAdminURL({ apiRoute: api, path: '/hierarchy/deletion-preview' })
-        const previewRequests = JSON.parse(previewRequest) as PreviewRequest[]
-        const results = await Promise.all(
-          previewRequests.map(async (request) => {
-            const response = await requests.post(url, {
-              body: JSON.stringify(request),
-              headers: { 'Content-Type': 'application/json' },
-              signal: controller.signal,
-            })
-            if (!response.ok) {
-              throw new Error('Could not load hierarchy deletion preview')
-            }
-            return (await response.json()) as { items: PreviewItem[] }
-          }),
-        )
-        const items = results.flatMap(({ items }) => items)
-        if (!controller.signal.aborted) {
-          setPreview((current) => ({
-            icons: current.target === previewTarget ? current.icons : {},
-            items,
-            request: previewRequest,
-            status: 'ready',
-            target: previewTarget,
-          }))
+        const [trashRequests, permanentRequests] = JSON.parse(previewRequest) as [
+          PreviewRequest[],
+          PreviewRequest[],
+        ]
+        const loadItems = async (modeRequests: PreviewRequest[]): Promise<PreviewItem[]> => {
+          const results = await Promise.all(
+            modeRequests.map(async (request) => {
+              return (await serverFunction({
+                name: 'get-hierarchy-deletion-preview',
+                args: request,
+              })) as { items: PreviewItem[] }
+            }),
+          )
+          return results.flatMap(({ items }) => items)
         }
-        try {
-          const iconResult = (await serverFunction({
-            name: 'render-hierarchy-deletion-icons',
-            args: { collectionSlugs: getCollectionSlugs(items) },
-          })) as { icons: Record<string, React.ReactNode> }
-          if (!controller.signal.aborted) {
-            setPreview((current) =>
-              current.request === previewRequest
-                ? { ...current, icons: iconResult.icons }
-                : current,
-            )
+        const trashItems = loadItems(trashRequests)
+        const permanentItems =
+          JSON.stringify(trashRequests) === JSON.stringify(permanentRequests)
+            ? trashItems
+            : loadItems(permanentRequests)
+        const [trashResult, permanentResult] = await Promise.allSettled([
+          trashItems,
+          permanentItems,
+        ])
+        if (cancelled) {
+          return
+        }
+        const toMode = (result: PromiseSettledResult<PreviewItem[]>): PreviewMode =>
+          result.status === 'fulfilled'
+            ? { items: result.value, status: 'ready' }
+            : { items: [], status: 'error' }
+        const modes: [PreviewMode, PreviewMode] = [toMode(trashResult), toMode(permanentResult)]
+        const items = modes.flatMap(({ items }) => items)
+        let icons: Record<string, React.ReactNode> | undefined
+        if (items.length > 0) {
+          try {
+            const iconResult = (await serverFunction({
+              name: 'render-hierarchy-deletion-icons',
+              args: { collectionSlugs: getCollectionSlugs(items) },
+            })) as { icons: Record<string, React.ReactNode> }
+            icons = iconResult.icons
+          } catch {
+            // Keep the impact list available if a configured icon cannot render.
           }
-        } catch {
-          // Keep the impact list available if a configured icon cannot render.
+        }
+        if (!cancelled) {
+          setPreview({
+            icons: icons ?? {},
+            modes,
+            request: previewRequest,
+          })
         }
       } catch {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setPreview({
             icons: {},
-            items: [],
+            modes: [
+              { items: [], status: 'error' },
+              { items: [], status: 'error' },
+            ],
             request: previewRequest,
-            status: 'error',
-            target: previewTarget,
           })
         }
       }
     })()
 
-    return () => controller.abort()
-  }, [api, collections.length, isOpen, previewRequest, previewTarget, serverFunction])
+    return () => {
+      cancelled = true
+    }
+  }, [collections.length, isOpen, previewRequest, serverFunction])
 
   if (collections.length === 0) {
     return null
   }
 
-  const previewStatus = preview.request === previewRequest ? preview.status : 'loading'
-  const showItems = preview.target === previewTarget && preview.status === 'ready'
-
-  const renderItem = (item: PreviewItem, index: number): React.ReactNode => {
+  const renderItem = (
+    item: PreviewItem,
+    index: number,
+    isSelectedItem = false,
+  ): React.ReactNode => {
     const collection = allCollections.find(({ slug }) => slug === item.collectionSlug)
     const collectionLabel = collection
       ? getTranslation(collection.labels.singular, i18n)
@@ -212,7 +240,7 @@ export function HierarchyDeletionWarning({
       <li className={`${baseClass}__item`} key={`${item.collectionSlug}-${item.title}-${index}`}>
         <div className={`${baseClass}__row`}>
           <span aria-hidden="true" className={`${baseClass}__icon`}>
-            <React.Suspense fallback={fallbackIcon}>
+            <React.Suspense fallback={null}>
               {preview.icons[item.collectionSlug] ?? fallbackIcon}
             </React.Suspense>
           </span>
@@ -220,8 +248,17 @@ export function HierarchyDeletionWarning({
           <span className={`${baseClass}__collection`}>{collectionLabel}</span>
           <span className={`${baseClass}__action`}>{actionLabel}</span>
         </div>
-        {item.children.length > 0 && (
-          <ul className={`${baseClass}__items`}>{item.children.map(renderItem)}</ul>
+        {(item.children.length > 0 ||
+          (isSelectedItem &&
+            collection?.hierarchy &&
+            collection.hierarchy.allowHasMany === false)) && (
+          <ul className={`${baseClass}__items`}>
+            {item.children.length > 0 ? (
+              item.children.map((child, childIndex) => renderItem(child, childIndex))
+            ) : (
+              <li className={`${baseClass}__empty`}>{t('general:noDocuments')}</li>
+            )}
+          </ul>
         )}
       </li>
     )
@@ -229,20 +266,15 @@ export function HierarchyDeletionWarning({
 
   return (
     <div className={baseClass} id={id}>
-      {showItems ? (
-        <ul aria-busy={previewStatus === 'loading'} className={`${baseClass}__items`}>
-          {preview.items.map(renderItem)}
+      {selectedPreview?.status === 'ready' ? (
+        <ul className={`${baseClass}__items`}>
+          {selectedPreview.items.map((item, index) => renderItem(item, index, true))}
         </ul>
-      ) : null}
-      {previewStatus === 'loading' && showItems ? (
-        <div className={`${baseClass}__overlay`} role="status">
-          <Spinner size="sm" />
-        </div>
-      ) : !showItems ? (
+      ) : (
         <p className={`${baseClass}__status`} role="status">
-          {previewStatus === 'error' ? t('error:unknown') : t('general:loading')}
+          {selectedPreview?.status === 'error' ? t('error:unknown') : t('general:loading')}
         </p>
-      ) : null}
+      )}
     </div>
   )
 }

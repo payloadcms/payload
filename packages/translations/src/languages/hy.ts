@@ -447,6 +447,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     nextPage: 'Աղյուսակի հաջորդ էջը',
     no: 'Ոչ',
     noDateSelected: 'Չկա ընտրված ամսաթիվ',
+    noDocuments: 'Փաստաթղթեր չկան',
     noFiltersSet: 'Ֆիլտրեր սահմանված չեն',
     noLabel: '<Չկա {{label}}>',
     noMatchesFound: 'Այս որոնման համար համապատասխանություններ չեն գտնվել',

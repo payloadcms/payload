@@ -1,5 +1,6 @@
 import type { ServerFunction } from 'payload'
 
+import { getHierarchyDeletionPreviewHandler } from '../elements/HierarchyDeletionWarning/getPreview.server.js'
 import { renderHierarchyDeletionIcons } from '../elements/HierarchyDeletionWarning/renderIcons.server.js'
 import { renderTabHandler } from '../elements/Nav/SidebarTabs/renderTabServerFn.js'
 import { _internal_renderFieldHandler } from '../forms/fieldSchemasToFormState/serverFunctions/renderFieldServerFn.js'
@@ -33,6 +34,7 @@ export const sharedServerFunctions: Record<string, ServerFunction<any, any>> = {
   'form-state': buildFormStateHandler,
   'get-activity-widget-docs': getActivityWidgetDocsHandler,
   'get-default-layout': getDefaultLayoutHandler,
+  'get-hierarchy-deletion-preview': getHierarchyDeletionPreviewHandler,
   'get-upcoming-scheduled-publish': getUpcomingScheduledPublishHandler,
   'render-document': renderDocumentHandler,
   'render-document-slots': renderDocumentSlotsHandler,

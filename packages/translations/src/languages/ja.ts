@@ -448,6 +448,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     nextPage: '表の次のページ',
     no: 'いいえ',
     noDateSelected: '日付が選択されていません',
+    noDocuments: 'ドキュメントがありません',
     noFiltersSet: '絞り込みが未設定です。',
     noLabel: '<{{label}}なし>',
     noMatchesFound: 'この検索に一致するものは見つかりませんでした。',

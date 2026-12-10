@@ -442,6 +442,7 @@ export const isTranslations: DefaultTranslationsObject = {
     nextPage: 'Næsta síða töflu',
     no: 'Nei',
     noDateSelected: 'Engin dagsetning valin',
+    noDocuments: 'Engin skjöl',
     noFiltersSet: 'Engar síur virkar',
     noLabel: '<Ekkert {{label}}>',
     noMatchesFound: 'Engin samsvörun fannst fyrir þessu leitarorði',

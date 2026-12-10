@@ -444,6 +444,7 @@ export const skTranslations: DefaultTranslationsObject = {
     nextPage: 'Ďalšia stránka tabuľky',
     no: 'Nie',
     noDateSelected: 'Nie je vybraný dátum',
+    noDocuments: 'Žiadne dokumenty',
     noFiltersSet: 'Nie sú nastavené žiadne filtre',
     noLabel: '<Žiadny {{label}}>',
     noMatchesFound: 'Nenašli sa žiadne zhodné výsledky pre toto vyhľadávanie',

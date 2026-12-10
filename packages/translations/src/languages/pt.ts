@@ -448,6 +448,7 @@ export const ptTranslations: DefaultTranslationsObject = {
     nextPage: 'Próxima página da tabela',
     no: 'Não',
     noDateSelected: 'Nenhuma data selecionada',
+    noDocuments: 'Nenhum documento',
     noFiltersSet: 'Nenhum filtro definido',
     noLabel: '<Nenhum(a) {{label}}>',
     noMatchesFound: 'Nenhum resultado encontrado para esta pesquisa',

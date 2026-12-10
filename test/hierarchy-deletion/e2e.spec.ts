@@ -123,9 +123,7 @@ test('bulk deleting a hierarchy page previews and trashes its descendants', asyn
   }
 })
 
-test('keeps the impact list visible while permanent deletion preview refreshes', async ({
-  page,
-}) => {
+test('switches between prefetched deletion previews without another request', async ({ page }) => {
   const parent = await payload.create({
     collection: foldersSlug,
     data: { title: 'Permanent preview folder' },
@@ -155,28 +153,21 @@ test('keeps the impact list visible while permanent deletion preview refreshes',
     await expect(childRow.locator('.deletion-page-icon .icon--document')).toBeVisible()
     await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Trash')
 
-    let finishPreview: (() => void) | undefined
-    const previewCanFinish = new Promise<void>((resolve) => {
-      finishPreview = resolve
-    })
-    await page.route('**/api/hierarchy/deletion-preview', async (route) => {
-      await previewCanFinish
-      await route.continue()
-    })
-    const refreshedPreview = page.waitForResponse('**/api/hierarchy/deletion-preview')
+    const anotherPreviewRequest = page
+      .waitForRequest((request) => request.method() === 'POST', { timeout: 1000 })
+      .then(
+        () => true,
+        () => false,
+      )
 
-    try {
-      await confirmation.locator('#delete-forever').check()
-      await expect(confirmation.locator('.hierarchy-deletion-warning__overlay')).toBeVisible()
-      await expect(childRow).toBeVisible()
-    } finally {
-      finishPreview?.()
-      await refreshedPreview
-      await page.unroute('**/api/hierarchy/deletion-preview')
-    }
-
-    await expect(confirmation.locator('.hierarchy-deletion-warning__overlay')).toBeHidden()
+    await confirmation.locator('#delete-forever').check()
     await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Delete')
+    await confirmation.locator('#delete-forever').uncheck()
+    await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Trash')
+    await confirmation.locator('#delete-forever').check()
+    await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Delete')
+    await expect.poll(() => anotherPreviewRequest).toBe(false)
+
     await confirmation.locator('[data-dialog-action="confirm"]').click()
     await expect
       .poll(

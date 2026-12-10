@@ -116,6 +116,49 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
     expect(preview[0]?.children).toMatchObject([{ action: 'trash', title: 'Pending page' }])
   })
 
+  test('omits already-trashed assigned pages until deleting permanently', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Folder' } })
+    const page = await payload.create({
+      collection: localizedPagesSlug,
+      data: { [folderFieldName]: folder.id, title: 'About page' },
+    })
+    await payload.create({
+      collection: localizedPagesSlug,
+      data: { parent: page.id, title: 'Nested page' },
+    })
+    await payload.update({
+      id: page.id,
+      collection: localizedPagesSlug,
+      data: { deletedAt: new Date().toISOString() },
+    })
+
+    const selections = { [foldersSlug]: { ids: [folder.id] } }
+    const trashPreview = await getHierarchyDeletionPreview({
+      permanentlyDelete: false,
+      req,
+      selections,
+    })
+    expect(trashPreview).toMatchObject([{ title: 'Folder', children: [] }])
+
+    const deletePreview = await getHierarchyDeletionPreview({
+      permanentlyDelete: true,
+      req,
+      selections,
+    })
+    expect(deletePreview).toMatchObject([
+      {
+        title: 'Folder',
+        children: [{ title: 'About page', children: [{ title: 'Nested page' }] }],
+      },
+    ])
+  })
+
   test('does not preview content assigned through a many-value tag field', async ({ payload }) => {
     const user = await payload.create({
       collection: usersSlug,

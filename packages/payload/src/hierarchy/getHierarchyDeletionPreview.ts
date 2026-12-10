@@ -280,25 +280,27 @@ export async function getHierarchyDeletionPreview({
             : doc.needsTrash
               ? 'trash'
               : 'alreadyTrashed'
+        if (action === 'alreadyTrashed') {
+          continue
+        }
         const existing = assignedItems.get(assignedKey)
         if (existing) {
           continue
         }
-        const assignedItem: HierarchyDeletionPreviewItem | undefined =
-          relatedCollection.hierarchy && action !== 'alreadyTrashed'
-            ? await visitHierarchy({
-                id: doc.id,
-                collection: relatedCollection,
-                deletionMode: action,
-                needsTrash: doc.needsTrash,
-                path: nextPath,
-              })
-            : {
-                action,
-                children: [],
-                collectionSlug,
-                title: await getVisibleTitle({ id: doc.id, collection: relatedCollection, req }),
-              }
+        const assignedItem: HierarchyDeletionPreviewItem | undefined = relatedCollection.hierarchy
+          ? await visitHierarchy({
+              id: doc.id,
+              collection: relatedCollection,
+              deletionMode: action,
+              needsTrash: doc.needsTrash,
+              path: nextPath,
+            })
+          : {
+              action,
+              children: [],
+              collectionSlug,
+              title: await getVisibleTitle({ id: doc.id, collection: relatedCollection, req }),
+            }
         if (!assignedItem) {
           continue
         }

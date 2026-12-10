@@ -334,29 +334,31 @@ export function DeleteMany({
         {t('general:delete')}
       </ListSelectionButton>
       <ConfirmationModal
-        aria-describedby={descriptionID}
+        aria-describedby={renderConfirmationContent ? undefined : descriptionID}
         body={
           <React.Fragment>
-            <p id={descriptionID}>
-              {viewType === 'trash' && trash && hasTrashPermission ? (
-                <Translation
-                  elements={{
-                    '0': ({ children }) => <strong>{children}</strong>,
-                    '1': ({ children }) => <strong>{children}</strong>,
-                  }}
-                  i18nKey="general:aboutToPermanentlyDeleteTrash"
-                  t={t}
-                  variables={{
-                    count: labelCount ?? 0,
-                    label: labelString,
-                  }}
-                />
-              ) : !permanentlyDeleteSelection ? (
-                t('general:aboutToTrashCount', { count: labelCount, label: labelString })
-              ) : (
-                t('general:aboutToDeleteCount', { count: labelCount, label: labelString })
-              )}
-            </p>
+            {!renderConfirmationContent && (
+              <p id={descriptionID}>
+                {viewType === 'trash' && trash && hasTrashPermission ? (
+                  <Translation
+                    elements={{
+                      '0': ({ children }) => <strong>{children}</strong>,
+                      '1': ({ children }) => <strong>{children}</strong>,
+                    }}
+                    i18nKey="general:aboutToPermanentlyDeleteTrash"
+                    t={t}
+                    variables={{
+                      count: labelCount ?? 0,
+                      label: labelString,
+                    }}
+                  />
+                ) : !permanentlyDeleteSelection ? (
+                  t('general:aboutToTrashCount', { count: labelCount, label: labelString })
+                ) : (
+                  t('general:aboutToDeleteCount', { count: labelCount, label: labelString })
+                )}
+              </p>
+            )}
             {renderConfirmationContent?.({
               deletePermanently,
               isOpen: isModalOpen(confirmManyDeleteDrawerSlug),

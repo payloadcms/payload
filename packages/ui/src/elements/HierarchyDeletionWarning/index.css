@@ -25,15 +25,14 @@
     padding: var(--spacer-2) var(--spacer-3);
   }
 
-  .hierarchy-deletion-warning__item
-    + .hierarchy-deletion-warning__item
-    > .hierarchy-deletion-warning__row {
-    border-block-start: var(--stroke-width-small) solid var(--color-border);
-  }
-
   .hierarchy-deletion-warning__item > .hierarchy-deletion-warning__items {
     margin-inline-start: var(--spacer-4);
     border-inline-start: var(--stroke-width-small) solid var(--color-border);
+  }
+
+  .hierarchy-deletion-warning__empty {
+    color: var(--color-text-secondary);
+    padding: var(--spacer-2) var(--spacer-3);
   }
 
   .hierarchy-deletion-warning__title {
@@ -56,15 +55,6 @@
   .hierarchy-deletion-warning__status {
     margin: 0;
     padding: var(--spacer-3);
-  }
-
-  .hierarchy-deletion-warning__overlay {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background-color: color-mix(in srgb, var(--color-bg) 70%, transparent);
   }
 
   .hierarchy-deletion-warning__icon {

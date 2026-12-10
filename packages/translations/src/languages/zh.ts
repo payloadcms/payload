@@ -424,6 +424,7 @@ export const zhTranslations: DefaultTranslationsObject = {
     nextPage: '表格下一页',
     no: '否',
     noDateSelected: '未选择日期',
+    noDocuments: '没有文档',
     noFiltersSet: '没有设置过滤条件',
     noLabel: '<没有 {{label}}>',
     noMatchesFound: '未找到与此搜索匹配的结果',

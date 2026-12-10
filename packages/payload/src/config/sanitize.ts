@@ -25,7 +25,6 @@ import { migrationsCollection } from '../database/migrations/migrationsCollectio
 import { DuplicateCollection, InvalidConfiguration } from '../errors/index.js'
 import { defaultTimezones } from '../fields/baseFields/timezone/defaultTimezones.js'
 import { sanitizeGlobal } from '../globals/config/sanitize.js'
-import { hierarchyDeletionPreviewEndpoint } from '../hierarchy/endpoints/deletionPreview.js'
 import { resolveHierarchyCollections } from '../hierarchy/resolveHierarchyCollections.js'
 import { baseBlockFields, formatLabels, sanitizeFields } from '../index.js'
 import { addLLMInstructions } from '../llm-instructions/addLLMInstructions.js'
@@ -565,10 +564,6 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
 
   // Resolve hierarchy relationships across collections (also adds sidebar tabs)
   resolveHierarchyCollections(config as unknown as Config)
-
-  if (config.collections?.some(({ hierarchy }) => hierarchy)) {
-    config.endpoints!.push(hierarchyDeletionPreviewEndpoint)
-  }
 
   if (schedulePublishCollections.length || schedulePublishGlobals.length) {
     ;((config.jobs ??= {} as SanitizedJobsConfig).tasks ??= []).push(

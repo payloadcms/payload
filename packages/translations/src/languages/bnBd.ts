@@ -446,6 +446,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     nextPage: 'সারণির পরবর্তী পৃষ্ঠা',
     no: 'না',
     noDateSelected: 'কোনো তারিখ নির্বাচন করা হয়নি',
+    noDocuments: 'কোনো নথি নেই',
     noFiltersSet: 'কোনো ফিল্টার সেট করা হয়নি',
     noLabel: '<কোনো {{label}} নেই>',
     noMatchesFound: 'এই অনুসন্ধানের জন্য কোনো ফলাফল পাওয়া যায়নি',

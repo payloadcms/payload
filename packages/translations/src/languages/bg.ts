@@ -446,6 +446,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     nextPage: 'Следваща страница на таблицата',
     no: 'Не',
     noDateSelected: 'Не е избрана дата',
+    noDocuments: 'Няма документи',
     noFiltersSet: 'Няма зададени филтри',
     noLabel: '<Няма {{label}}>',
     noMatchesFound: 'Няма намерени съвпадения за това търсене.',

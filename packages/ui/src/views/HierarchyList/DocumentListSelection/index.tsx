@@ -24,7 +24,6 @@ import {
   getEffectiveHierarchyCollections,
   getHierarchyCollectionRestrictions,
 } from '../../../utilities/hierarchyCollectionRestrictions.js'
-import { shouldPermanentlyDelete } from '../../../utilities/shouldPermanentlyDelete.js'
 
 export type DocumentListSelectionProps = {
   disableBulkDelete?: boolean
@@ -89,26 +88,17 @@ function DeleteSelectedDocuments({
       modalPrefix="hierarchy-list"
       renderConfirmationContent={
         selectedHierarchyCollections.length > 0
-          ? ({ deletePermanently, isOpen }) => {
-              const collectionsToDelete = selectedHierarchyCollections.filter((collection) =>
-                shouldPermanentlyDelete({
-                  deletePermanently,
-                  hasDeletePermission: canDelete,
-                  hasTrashPermission: Boolean(collection.trash) && canDelete,
-                  isTrashView: viewType === 'trash',
-                }),
-              )
-              return (
-                <HierarchyDeletionWarning
-                  collections={selectedHierarchyCollections}
-                  isOpen={isOpen}
-                  permanentlyDelete={false}
-                  permanentlyDeleteCollections={collectionsToDelete.map(({ slug }) => slug)}
-                  selections={selections}
-                  viewType={viewType === 'trash' ? 'trash' : undefined}
-                />
-              )
-            }
+          ? ({ deletePermanently, isOpen }) => (
+              <HierarchyDeletionWarning
+                collections={selectedHierarchyCollections}
+                hasDeletePermission={canDelete}
+                hasTrashPermission={canDelete}
+                isOpen={isOpen}
+                permanentlyDelete={deletePermanently}
+                selections={selections}
+                viewType={viewType === 'trash' ? 'trash' : undefined}
+              />
+            )
           : undefined
       }
       selections={selections}

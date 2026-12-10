@@ -445,6 +445,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     nextPage: 'Sljedeća stranica tablice',
     no: 'Ne',
     noDateSelected: 'Nije odabran datum',
+    noDocuments: 'Nema dokumenata',
     noFiltersSet: 'Nema postavljenih filtera',
     noLabel: '<Nema {{label}}>',
     noMatchesFound: 'Nema pronađenih rezultata za ovaj upit',

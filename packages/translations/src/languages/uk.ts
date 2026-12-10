@@ -442,6 +442,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     nextPage: 'Наступна сторінка таблиці',
     no: 'Ні',
     noDateSelected: 'Не вибрано жодної дати',
+    noDocuments: 'Немає документів',
     noFiltersSet: 'Відсусті фільтри',
     noLabel: '<без {{label}}>',
     noMatchesFound: 'Збігів за цим пошуком не знайдено',

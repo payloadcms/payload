@@ -452,6 +452,7 @@ export const roTranslations: DefaultTranslationsObject = {
     nextPage: 'Pagina următoare a tabelului',
     no: 'Nu',
     noDateSelected: 'Nu a fost selectată nicio dată',
+    noDocuments: 'Nu există documente',
     noFiltersSet: 'Nici un filtru setat',
     noLabel: '<Nici un {{label}}>',
     noMatchesFound: 'Nu s-au găsit rezultate pentru această căutare',

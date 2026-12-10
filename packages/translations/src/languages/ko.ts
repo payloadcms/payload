@@ -443,6 +443,7 @@ export const koTranslations: DefaultTranslationsObject = {
     nextPage: '표의 다음 페이지',
     no: '아니요',
     noDateSelected: '선택된 날짜가 없습니다.',
+    noDocuments: '문서가 없습니다',
     noFiltersSet: '설정된 필터 없음',
     noLabel: '<{{label}} 없음>',
     noMatchesFound: '이 검색에 대한 일치 항목이 없습니다.',
