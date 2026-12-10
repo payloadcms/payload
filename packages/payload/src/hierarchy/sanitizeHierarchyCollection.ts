@@ -58,7 +58,13 @@ export const sanitizeHierarchyCollection = (
       )
     }
 
-    if (existingParentField.hasMany !== false) {
+    if (existingParentField.relationTo !== collectionConfig.slug) {
+      throw new Error(
+        `Hierarchy parent field "${parentFieldName}" in collection "${collectionConfig.slug}" must use relationTo: "${collectionConfig.slug}"`,
+      )
+    }
+
+    if (existingParentField.hasMany === true) {
       throw new Error(
         `Hierarchy parent field "${parentFieldName}" in collection "${collectionConfig.slug}" must have hasMany set to false`,
       )
@@ -100,7 +106,6 @@ export const sanitizeHierarchyCollection = (
     collectionConfig.hierarchy.slugify ?? ((text: string) => defaultSlugify(text) ?? '')
   const treeLimit = collectionConfig.hierarchy.admin?.treeLimit ?? DEFAULT_HIERARCHY_TREE_LIMIT
   const iconComponent = collectionConfig.hierarchy.admin?.components?.Icon
-  const smallIconComponent = collectionConfig.hierarchy.admin?.components?.SmallIcon
 
   const slugField = collectionConfig.hierarchy.slugField
 
@@ -140,8 +145,7 @@ export const sanitizeHierarchyCollection = (
   ;(collectionConfig as unknown as { hierarchy: SanitizedHierarchyConfig }).hierarchy = {
     admin: {
       components: {
-        Icon: iconComponent || '@payloadcms/ui#TagIcon',
-        SmallIcon: smallIconComponent || iconComponent || '@payloadcms/ui#TagIcon',
+        Icon: iconComponent || '@payloadcms/ui#DiagramIcon',
       },
       injectSidebarTab,
       treeLimit,
