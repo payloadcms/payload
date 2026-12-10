@@ -16,7 +16,7 @@ import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } 
 import type { DocumentDrawerProps } from '../../elements/DocumentDrawer/types.js'
 import type { ListDrawerProps } from '../../elements/ListDrawer/types.js'
 import type { ReactSelectAdapterProps } from '../../elements/ReactSelect/types.js'
-import type { HasManyValueUnion, Option, RelationshipInputProps, UpdateResults } from './types.js'
+import type { HasManyValueUnion, RelationshipInputProps, UpdateResults } from './types.js'
 
 import { AddNewRelation } from '../../elements/AddNewRelation/index.js'
 import { useDocumentDrawer } from '../../elements/DocumentDrawer/index.js'
@@ -67,7 +67,9 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
     Label,
     localized,
     maxResultsPerRequest = 10,
+    maxRows,
     onChange,
+    onCreateOption,
     path,
     placeholder,
     readOnly,
@@ -105,6 +107,8 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
   const [lastLoadedPage, setLastLoadedPage] = useState<Record<string, number>>({})
   const [errorLoading, setErrorLoading] = useState('')
   const [search, setSearch] = useState('')
+  const [completedSearch, setCompletedSearch] = useState<string>()
+  const pendingSearchRef = useRef('')
   const [isLoading, setIsLoading] = useState(false)
   const [enableWordBoundarySearch, setEnableWordBoundarySearch] = useState(false)
   const [menuIsOpen, setMenuIsOpen] = useState(false)
@@ -212,6 +216,7 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
             : relations.slice(lastFullyLoadedRelationToUse + 1)
 
         let resultsFetched = 0
+        let didLoadResults = true
         const relationMap = createRelationMap(
           hasManyArg === true
             ? {
@@ -292,25 +297,56 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
 
               sanitizeFilterOptionsQuery(query.where)
 
-              const response = await fetch(
-                formatAdminURL({
-                  apiRoute: api,
-                  path: `/${relation}`,
-                }),
-                {
-                  body: qs.stringify(query),
-                  credentials: 'include',
-                  headers: {
-                    'Accept-Language': i18n.language,
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                    'X-Payload-HTTP-Method-Override': 'GET',
+              const fetchOptions = (optionsQuery: typeof query) =>
+                fetch(
+                  formatAdminURL({
+                    apiRoute: api,
+                    path: `/${relation}`,
+                  }),
+                  {
+                    body: qs.stringify(optionsQuery),
+                    credentials: 'include',
+                    headers: {
+                      'Accept-Language': i18n.language,
+                      'Content-Type': 'application/x-www-form-urlencoded',
+                      'X-Payload-HTTP-Method-Override': 'GET',
+                    },
+                    method: 'POST',
                   },
-                  method: 'POST',
-                },
-              )
+                )
 
+              const response = await fetchOptions(query)
               if (response.ok) {
-                const data: PaginatedDocs<unknown> = await response.json()
+                const data: PaginatedDocs<Record<string, unknown>> = await response.json()
+                let docs = data.docs
+
+                // Search subsequent pages with the same case-insensitive title comparison as the menu.
+                if (onCreateOption && searchArg && lastLoadedPageToUse === 1 && data.nextPage) {
+                  const name = searchArg.trim().toLocaleLowerCase()
+                  const matchesTitle = (doc: Record<string, unknown>) =>
+                    String(doc[fieldToSearch]).trim().toLocaleLowerCase() === name
+                  // Restart at page one because the larger lookup page size changes the offsets.
+                  const lookupLimit = Math.max(maxResultsPerRequest, 100)
+                  let nextPage: null | number = 1
+                  let match = docs.find(matchesTitle)
+                  while (!match && nextPage && pendingSearchRef.current === searchArg) {
+                    const response = await fetchOptions({
+                      ...query,
+                      limit: lookupLimit,
+                      page: nextPage,
+                    })
+                    if (!response.ok) {
+                      didLoadResults = false
+                      break
+                    }
+                    const page: PaginatedDocs<Record<string, unknown>> = await response.json()
+                    match = page.docs.find(matchesTitle)
+                    if (match) {
+                      docs = [...docs, match]
+                    }
+                    nextPage = page.nextPage
+                  }
+                }
                 setLastLoadedPage((prevState) => {
                   return {
                     ...prevState,
@@ -322,19 +358,20 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
                   setLastFullyLoadedRelation(relations.indexOf(relation))
                 }
 
-                if (data.docs.length > 0) {
+                if (docs.length > 0) {
                   resultsFetched += data.docs.length
 
                   dispatchOptions({
                     type: 'ADD',
                     collection,
                     config,
-                    docs: data.docs,
+                    docs,
                     i18n,
                     sort,
                   })
                 }
               } else if (response.status === 403) {
+                didLoadResults = false
                 setLastFullyLoadedRelation(relations.indexOf(relation))
                 dispatchOptions({
                   type: 'ADD',
@@ -346,18 +383,20 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
                   sort,
                 })
               } else {
+                didLoadResults = false
                 setErrorLoading(t('error:unspecific'))
               }
             }
           }, Promise.resolve())
 
           if (typeof onSuccess === 'function') {
-            onSuccess()
+            onSuccess(didLoadResults)
           }
         }
       }
 
       void queueTask({ task }).catch((error) => {
+        onSuccess?.(false)
         console.error('Error in queued function:', error) // eslint-disable-line no-console
       })
     },
@@ -371,6 +410,7 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
       selectOptionFields,
       sortOptions,
       maxResultsPerRequest,
+      onCreateOption,
       locale,
       api,
       i18n,
@@ -388,7 +428,10 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
       updateResultsEffectEvent({
         filterOptions,
         lastLoadedPage: {},
-        onSuccess: () => {
+        onSuccess: (didLoadResults) => {
+          if (didLoadResults && onCreateOption && pendingSearchRef.current === searchArg) {
+            setCompletedSearch(searchArg)
+          }
           setIsLoading(false)
         },
         search: searchArg,
@@ -410,13 +453,17 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
 
   const handleInputChange = useCallback(
     (options: { search: string } & HasManyValueUnion) => {
-      if (search !== options.search) {
+      if ((onCreateOption ? pendingSearchRef.current : search) !== options.search) {
+        if (onCreateOption) {
+          pendingSearchRef.current = options.search
+          setCompletedSearch(undefined)
+        }
         setIsLoading(true)
         setLastLoadedPage({})
         updateSearch(options)
       }
     },
-    [search, updateSearch],
+    [onCreateOption, search, updateSearch],
   )
 
   const handleValueChange = useEffectEvent(({ hasMany: hasManyArg, value }: HasManyValueUnion) => {
@@ -655,27 +702,32 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
     [i18n, config, hasMany, onChange, value],
   )
 
-  const filterOption = useCallback((item: Option, searchFilter: string) => {
-    if (!searchFilter) {
-      return true
-    }
-    const r = wordBoundariesRegex(searchFilter || '')
-    // breaking the labels to search into smaller parts increases performance
-    const breakApartThreshold = 250
-    let labelString = String(item.label)
-    // strings less than breakApartThreshold length won't be chunked
-    while (labelString.length > breakApartThreshold) {
-      // slicing by the next space after the length of the search input prevents slicing the string up by partial words
-      const indexOfSpace = labelString.indexOf(' ', searchFilter.length)
-      if (
-        r.test(labelString.slice(0, indexOfSpace === -1 ? searchFilter.length : indexOfSpace + 1))
-      ) {
+  const filterOption = useCallback<NonNullable<ReactSelectAdapterProps['filterOption']>>(
+    ({ data, label }, searchFilter) => {
+      if (!searchFilter || data.__isNew__ === true) {
         return true
       }
-      labelString = labelString.slice(indexOfSpace === -1 ? searchFilter.length : indexOfSpace + 1)
-    }
-    return r.test(labelString.slice(-breakApartThreshold))
-  }, [])
+      const r = wordBoundariesRegex(searchFilter || '')
+      // breaking the labels to search into smaller parts increases performance
+      const breakApartThreshold = 250
+      let labelString = String(label)
+      // strings less than breakApartThreshold length won't be chunked
+      while (labelString.length > breakApartThreshold) {
+        // slicing by the next space after the length of the search input prevents slicing the string up by partial words
+        const indexOfSpace = labelString.indexOf(' ', searchFilter.length)
+        if (
+          r.test(labelString.slice(0, indexOfSpace === -1 ? searchFilter.length : indexOfSpace + 1))
+        ) {
+          return true
+        }
+        labelString = labelString.slice(
+          indexOfSpace === -1 ? searchFilter.length : indexOfSpace + 1,
+        )
+      }
+      return r.test(labelString.slice(-breakApartThreshold))
+    },
+    [],
+  )
 
   const onDocumentOpen = useCallback<ReactSelectAdapterProps['customProps']['onDocumentOpen']>(
     ({ id, collectionSlug, hasReadPermission, openInNewTab }) => {
@@ -709,14 +761,19 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
     // due to latency of form state and fast clicking into this field,
     // re-fetch options
     if (hasLoadedFirstPageRef.current && menuIsOpen) {
+      const draftSearch = onCreateOption ? pendingSearchRef.current : undefined
       setIsLoading(true)
       void updateResultsEffectEvent({
         filterOptions,
         lastLoadedPage: {},
-        onSuccess: () => {
+        onSuccess: (didLoadResults) => {
+          if (didLoadResults && draftSearch && pendingSearchRef.current === draftSearch) {
+            setCompletedSearch(draftSearch)
+          }
           hasLoadedFirstPageRef.current = true
           setIsLoading(false)
         },
+        search: draftSearch,
         ...(hasMany === true
           ? {
               hasMany,
@@ -738,7 +795,7 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
 
     setLastFullyLoadedRelation(-1)
     setLastLoadedPage({})
-  }, [relationTo, filterOptions, locale, path, menuIsOpen, hasMany])
+  }, [relationTo, filterOptions, locale, path, menuIsOpen, hasMany, onCreateOption])
 
   const prevValue = useRef(value)
   const isFirstRenderRef = useRef(true)
@@ -837,7 +894,9 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
                 components={{
                   MultiValueLabel,
                   SingleValue,
-                  ...(appearance !== 'select' && { DropdownIndicator: null }),
+                  ...((appearance !== 'select' || (hasMany && onCreateOption)) && {
+                    DropdownIndicator: null,
+                  }),
                 }}
                 customProps={{
                   disableKeyDown: isDrawerOpen || isListDrawerOpen,
@@ -859,6 +918,23 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
                 isMulti={hasMany}
                 isSearchable={appearance === 'select'}
                 isSortable={isSortable}
+                isValidNewOption={
+                  onCreateOption
+                    ? (input) => {
+                        const name = input.trim().toLocaleLowerCase()
+                        return (
+                          Boolean(name) &&
+                          input.trim() === completedSearch &&
+                          !(maxRows && Array.isArray(value) && value.length >= maxRows) &&
+                          !options.some((group) =>
+                            group.options.some(
+                              (option) => option.label.trim().toLocaleLowerCase() === name,
+                            ),
+                          )
+                        )
+                      }
+                    : undefined
+                }
                 menuIsOpen={appearance === 'select' ? menuIsOpen : false}
                 onChange={
                   !readOnly
@@ -883,9 +959,10 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
                       }
                     : undefined
                 }
+                onCreateOption={onCreateOption}
                 onInputChange={(newSearch) =>
                   handleInputChange({
-                    search: newSearch,
+                    search: onCreateOption ? newSearch.trim() : newSearch,
                     ...(hasMany === true
                       ? {
                           hasMany,
@@ -904,6 +981,9 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
                   if (appearance === 'drawer') {
                     openListDrawer()
                   } else if (appearance === 'select') {
+                    if (onCreateOption && hasLoadedFirstPageRef.current) {
+                      setCompletedSearch(undefined)
+                    }
                     setMenuIsOpen(true)
                     if (!hasLoadedFirstPageRef.current) {
                       setIsLoading(true)

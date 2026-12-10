@@ -80,7 +80,7 @@ export type UpdateResults = (
     filterOptions?: FilterOptionsResult
     lastFullyLoadedRelation?: number
     lastLoadedPage: Record<string, number>
-    onSuccess?: () => void
+    onSuccess?: (didLoadResults: boolean) => void
     search?: string
     sort?: boolean
   } & HasManyValueUnion,
@@ -111,6 +111,7 @@ export type RelationshipInputProps = {
   readonly maxResultsPerRequest?: number
   readonly maxRows?: number
   readonly minRows?: number
+  readonly onCreateOption?: (inputValue: string, clearInput: () => void) => void
   readonly path: string
   readonly placeholder?: LabelFunction | string
   readonly readOnly?: boolean
