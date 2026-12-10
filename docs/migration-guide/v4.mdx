@@ -1576,12 +1576,13 @@ await upgradeLexicalData({ payload })
 
 ### Field schema configuration now reflects JSON Schema
 
-`typescriptSchema` accepted JSON Schema, not TypeScript, so the name lied. Renamed to `jsonSchema`. Same shape, same array of transforms. The underlying schema is now also consumed by the MCP plugin for runtime validation, not just type generation.
+`typescriptSchema` accepted JSON Schema, not TypeScript, so the name lied. Renamed to `jsonSchema`. Same shape, same array of transforms. The underlying schema is now also consumed by the MCP plugin for runtime validation, not just type generation. (`json` fields are excluded because they already reserve `jsonSchema` for `{ uri, fileMatch, schema }` validation.)
 
 ```diff
   {
     name: 'tags',
-    type: 'json',
+    type: 'text',
+    hasMany: true,
 -   typescriptSchema: [() => ({ type: 'array', items: { type: 'string' } })],
 +   jsonSchema: [() => ({ type: 'array', items: { type: 'string' } })],
   }
