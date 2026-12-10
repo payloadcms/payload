@@ -27,7 +27,7 @@ import {
 import { useAuth } from '../Auth/index.js'
 import { useConfig } from '../Config/index.js'
 import { useTranslation } from '../Translation/index.js'
-import { createProgressToast, getUploadPercent } from './browser.js'
+import { createProgressToast, getUploadSessionProgressMessage } from './browser.js'
 import { useAnswerOtherTabs } from './otherTabs.js'
 import { useRecoverUploadSessions } from './useRecoverUploadSessions.js'
 
@@ -350,17 +350,10 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       const uploadedFile = session.then((createdSession) =>
         resumeUploadSession({
           file,
-          onProgress: (transfer) => {
-            const percent = getUploadPercent({ progress: transfer })
-
-            progress.show({
-              // Screen readers get the file name once, not every percent.
-              announcement: t('upload:uploadingFile', { filename: file.name }),
-              fileName: file.name,
-              message: t('upload:uploadingFileProgress', { percent }),
-              percent,
-            })
-          },
+          onProgress: (transfer) =>
+            progress.show(
+              getUploadSessionProgressMessage({ fileName: file.name, progress: transfer, t }),
+            ),
           retries: collectionConfig.upload.transfer?.retries,
           session: createdSession,
           signal: controller.signal,

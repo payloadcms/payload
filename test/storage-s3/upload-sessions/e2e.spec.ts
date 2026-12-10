@@ -14,6 +14,7 @@ import { isFormStateRequest } from '../../__helpers/e2e/isFormStateRequest.js'
 import {
   getUploadPercents,
   recordToastHistory,
+  recordToastProgressBars,
   throttleUploads,
 } from '../../__helpers/e2e/uploadProgress.js'
 import { AdminUrlUtil } from '../../__helpers/shared/adminUrlUtil.js'
@@ -260,6 +261,54 @@ test.describe('storage-s3 upload sessions E2E', () => {
 
     expect(percents.length, `Toasts: ${(await getToastHistory()).join(' | ')}`).toBeGreaterThan(4)
     expect(percents).toEqual([...percents].sort((a, b) => a - b))
+  })
+
+  test('should show an indeterminate bar while storage confirms a fully sent file', async ({
+    browser,
+  }) => {
+    const { page } = await openCreateForm({ browser })
+    const name = `Uploading ${path.basename(filePath)}`
+    const getProgressBars = await recordToastProgressBars({ page })
+    let releaseStorage = () => {}
+    const storageHeld = new Promise<void>((resolve) => {
+      releaseStorage = resolve
+    })
+
+    // Every part is sent, but the request that confirms the upload with storage waits.
+    await page.route(
+      (url) => url.pathname.endsWith('/storage'),
+      async (route) => {
+        await storageHeld
+        await route.continue()
+      },
+    )
+
+    // 11 MiB at 4 MiB/s, so the bar shows a few percentages before every byte is sent.
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 4 * 1024 * 1024, page })
+
+    try {
+      await pickFile(page)
+
+      // The bar follows the percent, then has no value once every byte is sent: the file is not
+      // stored yet, and the document may not be saved, so it is neither 100% nor processing.
+      await expect
+        .poll(
+          async () => {
+            const bars = (await getProgressBars()).filter((bar) => bar.name === name)
+
+            return bars.some(({ value }) => value !== undefined) && bars.at(-1)
+          },
+          { timeout: TEST_TIMEOUT_LONG },
+        )
+        .toEqual({ name })
+
+      const toast = page.locator('[data-sonner-toast]').filter({ hasText: name })
+
+      await expect(toast.locator('.upload-progress-toast__message')).toHaveText(name)
+    } finally {
+      await stopThrottling()
+      releaseStorage()
+    }
   })
 
   test('should save a document after the upload finished', async ({ browser }) => {

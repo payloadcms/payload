@@ -67,6 +67,39 @@ export const getUploadProgressMessage = ({
 }
 
 /**
+ * The text and percent of an upload session's toast while its file is sent. Unlike
+ * `getUploadProgressMessage`, a fully sent file is not shown as processing and saving: a session
+ * starts sending when the file is picked, so the document may not be saved yet. The percent is
+ * left out once every byte is sent, so the bar turns indeterminate while storage confirms the
+ * last part instead of sitting full.
+ */
+export const getUploadSessionProgressMessage = ({
+  fileName,
+  progress,
+  t,
+}: {
+  fileName: string
+  progress: UploadTransferProgress
+  t: TFunction
+}): UploadProgressMessage => {
+  // Screen readers get the file name once, not every percent.
+  const announcement = t('upload:uploadingFile', { filename: fileName })
+
+  if (progress.loadedBytes >= progress.totalBytes) {
+    return { announcement, fileName, message: t('upload:uploadingFile') }
+  }
+
+  const percent = getUploadPercent({ progress })
+
+  return {
+    announcement,
+    fileName,
+    message: t('upload:uploadingFileProgress', { percent }),
+    percent,
+  }
+}
+
+/**
  * An auto-updating progress toast: its text above a progress bar, like the Figma Pattern Library's
  * progress bar. Sonner can't close a loading toast, so it shows no close button until the upload's
  * result replaces it under the same `id`.

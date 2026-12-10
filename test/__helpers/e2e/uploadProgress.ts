@@ -80,8 +80,9 @@ export async function recordToastHistory({
 export type ToastProgressBarState = { name: string; value?: number }
 
 /**
- * Records every distinct state of the progress bars in toasts from now on, in order, as screen
- * readers get them: the bar's accessible name and its value.
+ * Records each change of the progress bars in toasts from now on, in order, as screen readers get
+ * them: the bar's accessible name and its value. A state that comes back after a different one is
+ * recorded again, so a bar going backwards shows in the history.
  *
  * @returns A function that reads the recorded states.
  */
@@ -92,17 +93,19 @@ export async function recordToastProgressBars({
 }): Promise<() => Promise<ToastProgressBarState[]>> {
   await page.evaluate(() => {
     const history: { name: string; value?: number }[] = []
-    const keys = new Set<string>()
+    // The last state recorded for each toast, which keeps its element while it updates.
+    const lastKeys = new WeakMap<Element, string>()
     const record = () => {
       for (const bar of document.querySelectorAll<HTMLElement>(
         '[data-sonner-toast] [role="progressbar"]',
       )) {
+        const toast = bar.closest('[data-sonner-toast]') ?? bar
         const name = bar.getAttribute('aria-label') ?? ''
         const valueNow = bar.getAttribute('aria-valuenow')
         const key = `${name}|${valueNow}`
 
-        if (!keys.has(key)) {
-          keys.add(key)
+        if (lastKeys.get(toast) !== key) {
+          lastKeys.set(toast, key)
           history.push(valueNow === null ? { name } : { name, value: Number(valueNow) })
         }
       }
