@@ -894,6 +894,13 @@ describe('Relationship Field', () => {
       await expect(relationship).toHaveText(relationWithTitle.name)
     })
 
+    test('should show field name in empty list view cell when label is false', async () => {
+      await page.goto(url.list)
+      await wait(300)
+      const relationship = page.locator('.row-1 .cell-relationshipHiddenLabel')
+      await expect(relationship).toHaveText('<No relationshipHiddenLabel>')
+    })
+
     test('should update relationship values on page change in list view', async () => {
       await clearCollectionDocs(slug)
       // create new docs to paginate to
