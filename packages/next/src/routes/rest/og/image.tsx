@@ -7,8 +7,8 @@ export const OGImage: React.FC<{
   description?: string
   Fallback: React.ComponentType
   fontFamily?: string
-  Icon: PayloadComponent
-  importMap: ImportMap
+  Icon?: PayloadComponent
+  importMap?: ImportMap
   leader?: string
   title?: string
 }> = ({
@@ -24,9 +24,9 @@ export const OGImage: React.FC<{
     clientProps: {
       fill: 'white',
     },
-    Component: Icon,
+    Component: importMap || typeof Icon === 'function' ? Icon : undefined,
     Fallback,
-    importMap,
+    importMap: importMap ?? {},
   })
   return (
     <div

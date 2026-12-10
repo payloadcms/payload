@@ -4,7 +4,7 @@ import type { ImportMap } from '../generateImportMap.js'
 import { parsePayloadComponent } from './parsePayloadComponent.js'
 
 export const getFromImportMap = <TOutput>(args: {
-  importMap: ImportMap
+  importMap?: ImportMap
   PayloadComponent: PayloadComponent
   schemaPath?: string
   silent?: boolean
@@ -15,7 +15,7 @@ export const getFromImportMap = <TOutput>(args: {
 
   const key = path + '#' + exportName
 
-  const importMapEntry = importMap[key]
+  const importMapEntry = importMap?.[key]
 
   if (!importMapEntry && !silent) {
     // eslint-disable-next-line no-console
