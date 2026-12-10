@@ -452,6 +452,52 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
       expect(branchTitleOnBranch.docs.map((doc) => String(doc.id))).toContain(String(categoryID))
     })
 
+    test.options(
+      'should apply all to visible joined and related documents on the active branch',
+      { db: 'drizzle' },
+      async () => {
+        await payload.update({
+          id: mainPostID,
+          branch: 'joinwork',
+          collection: postsSlug,
+          data: { title: 'branch version' },
+        })
+
+        for (const [value, totalDocs] of [
+          ['branch version', 1],
+          ['main post', 0],
+        ] as const) {
+          const joined = await payload.count({
+            branch: 'joinwork',
+            collection: categoriesSlug,
+            where: { 'posts.title': { all: [value] } },
+          })
+
+          expect.soft(joined.totalDocs).toBe(totalDocs)
+        }
+
+        await payload.update({
+          id: categoryID,
+          branch: 'joinwork',
+          collection: categoriesSlug,
+          data: { name: 'branch category' },
+        })
+
+        for (const [value, totalDocs] of [
+          ['branch category', 2],
+          ['News', 0],
+        ] as const) {
+          const related = await payload.count({
+            branch: 'joinwork',
+            collection: postsSlug,
+            where: { 'category.name': { all: [value] } },
+          })
+
+          expect.soft(related.totalDocs).toBe(totalDocs)
+        }
+      },
+    )
+
     test('should use the active branch draft in a join read', async () => {
       const page = await payload.create({
         collection: pagesSlug,

@@ -416,7 +416,13 @@ SQL array and block tables now separate the public row ID from the database prim
 
 Payload still returns the same `row.id`. The migration moves existing IDs into `_uuid` and updates dependent foreign keys to reference the new primary keys. If you query SQL directly, use `_uuid` for public row IDs and `id` for database joins.
 
+Each row in an array must have a distinct public ID, including rows appended with `$push`. If an appended ID already exists in that array, the append fails and none of its new rows are saved. Arrays on different documents can use the same row ID. In a nested array, child rows can reuse an ID under different parents. In a localized array, each locale can use the same row ID.
+
+If you also enable localization on an existing array during the upgrade, assign a locale to its existing rows in the schema migration that follows the row-ID migration. The row-ID migration preserves those rows with their original IDs.
+
 Existing SQL projects with legacy relational array/block tables must migrate, even without branching or versions enabled. Follow the ordered [database migration workflow](#database-migrations) above: establish the matching snapshot on v3, disable schema push, and generate this predefined conversion **before** other predefined conversions and the ordinary v4 schema migration. Apply migrations in that same order and finish all required schema changes before serving the upgraded application.
+
+If a custom table uses an array or block row ID as a key and another table references that key, write a custom migration. For example, if a note references an annotation by its array row ID, your migration must update both references. The predefined migration reports the affected tables during generation.
 
 Keep the generated snapshot with the migration. This conversion is forward-only; restoring a pre-upgrade backup or writing a custom migration is required to undo it.
 

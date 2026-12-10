@@ -111,7 +111,7 @@ const getRelationshipJoinCondition = ({
   return branchCondition ? and(identityCondition, branchCondition) : identityCondition
 }
 
-const getBranchTableCondition = ({
+export const getBranchTableCondition = ({
   adapter,
   collectionSlug,
   req,
@@ -1301,7 +1301,10 @@ export const getTableColumnFromPath = ({
 
     const targetTable = aliasTable || newTable
     const columnName =
-      field.name === 'id' && !columnPrefix && targetTable._uuid
+      field.name === 'id' &&
+      !columnPrefix &&
+      adapter.rawTableKinds?.get(newTableName) === 'field' &&
+      targetTable._uuid
         ? '_uuid'
         : `${columnPrefix}${field.name}`
 

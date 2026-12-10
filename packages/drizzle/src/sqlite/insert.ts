@@ -1,4 +1,5 @@
 import type { SQLChunk } from 'drizzle-orm'
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 
 import {
   aliasedTable,
@@ -11,15 +12,15 @@ import {
   sql,
 } from 'drizzle-orm'
 
-import type { BaseSQLiteAdapter, GenericTable, Insert } from './types.js'
+import type { BaseSQLiteAdapter, Insert } from './types.js'
 
 export const insert: Insert = async function (
   // Here 'this' is not a parameter. See:
   // https://www.typescriptlang.org/docs/handbook/2/classes.html#this-parameters
   this: BaseSQLiteAdapter,
-  { db, onConflictDoNothing, onConflictDoUpdate, tableName, values },
+  { db, onConflictDoNothing, onConflictDoUpdate, returningInOrder, tableName, values },
 ): Promise<Record<string, unknown>[]> {
-  const table = this.tables[tableName]
+  const table: SQLiteTable = this.tables[tableName]
   const columns = getTableColumns(table)
   // Reuse inserted values instead of binding wide rows twice on D1.
   // Explicit conflict values and SQL update expressions retain their original behavior.
@@ -45,40 +46,44 @@ export const insert: Insert = async function (
     getTableName(table).toLowerCase() === 'excluded',
   )
 
-  // Batch insert if limitedBoundParameters: true
-  if (this.limitedBoundParameters && Array.isArray(values)) {
-    const results: Record<string, unknown>[] = []
-    // Drizzle emits a value for every table column per row, not just the keys present on the row —
-    // omitted columns fall back to their default / defaultFn, which is also a bound parameter
-    const colsPerRow = Math.max(1, Object.keys(columns).length)
-    const maxParams = 100
-    const maxRowsPerBatch = Math.max(1, Math.floor(maxParams / colsPerRow))
-
-    for (let i = 0; i < values.length; i += maxRowsPerBatch) {
-      const batch = values.slice(i, i + maxRowsPerBatch)
-
-      const insertQuery = buildInsertQuery({ db, shouldAliasTarget, table, values: batch })
-      const batchResult = onConflictDoNothing
-        ? await insertQuery.onConflictDoNothing(onConflictDoNothing).returning()
-        : conflictUpdate
-          ? await insertQuery.onConflictDoUpdate(conflictUpdate).returning()
-          : await insertQuery.returning()
-
-      results.push(...(batchResult as Record<string, unknown>[]))
+  const insertRows = (rows: typeof values) => {
+    const query = buildInsertQuery({ db, shouldAliasTarget, table, values: rows })
+    if (onConflictDoNothing) {
+      return query.onConflictDoNothing(onConflictDoNothing).returning()
     }
-
-    return results
+    return conflictUpdate ? query.onConflictDoUpdate(conflictUpdate).returning() : query.returning()
   }
 
-  const insertQuery = buildInsertQuery({ db, shouldAliasTarget, table, values })
-  const result = onConflictDoNothing
-    ? await insertQuery.onConflictDoNothing(onConflictDoNothing).returning()
-    : conflictUpdate
-      ? await insertQuery.onConflictDoUpdate(conflictUpdate).returning()
-      : await insertQuery.returning()
+  if (!Array.isArray(values) || (!returningInOrder && !this.limitedBoundParameters)) {
+    return insertRows(values)
+  }
 
-  // See https://github.com/payloadcms/payload/pull/11831#discussion_r2010431908
-  return result as Record<string, unknown>[]
+  if (values.length === 0) {
+    return []
+  }
+
+  // D1 allows 100 bind parameters. Drizzle can bind a default for every omitted column.
+  const columnsPerRow = Math.max(1, Object.keys(columns).length)
+  const rowsPerStatement = returningInOrder ? 1 : Math.max(1, Math.floor(100 / columnsPerRow))
+  if (values.length <= rowsPerStatement) {
+    return insertRows(values)
+  }
+
+  const first = insertRows(values.slice(0, rowsPerStatement))
+  const statements: [typeof first, ...(typeof first)[]] = [first]
+  for (let offset = rowsPerStatement; offset < values.length; offset += rowsPerStatement) {
+    statements.push(insertRows(values.slice(offset, offset + rowsPerStatement)))
+  }
+
+  // A database batch rolls back every chunk on conflict. An active transaction already does so.
+  if (typeof db.batch === 'function') {
+    return (await db.batch(statements)).flat()
+  }
+  const inserted = []
+  for (const statement of statements) {
+    inserted.push(...(await statement))
+  }
+  return inserted
 }
 
 const buildInsertQuery = ({
@@ -88,7 +93,7 @@ const buildInsertQuery = ({
   values,
 }: {
   shouldAliasTarget: boolean
-  table: GenericTable
+  table: SQLiteTable
 } & Pick<Parameters<Insert>[0], 'db' | 'values'>) => {
   const query = db.insert(table).values(values)
 
@@ -118,7 +123,7 @@ const aliasTargetReferences = ({
   table,
 }: {
   chunk: SQLChunk
-  table: GenericTable
+  table: SQLiteTable
 }): SQLChunk => {
   if (chunk === table) {
     return aliasedTable(table, 'target')

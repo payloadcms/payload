@@ -51,7 +51,7 @@ import { DistinctSymbol, isRawConstraint } from '../utilities/rawConstraint.js'
 import { buildAndOrConditions } from './buildAndOrConditions.js'
 import { buildOperatorConstraint } from './buildOperatorConstraint.js'
 import { getTableAlias } from './getTableAlias.js'
-import { getTableColumnFromPath } from './getTableColumnFromPath.js'
+import { getBranchTableCondition, getTableColumnFromPath } from './getTableColumnFromPath.js'
 import { resolveRelationshipPath } from './resolveRelationshipPath.js'
 import { sanitizeQueryValue } from './sanitizeQueryValue.js'
 
@@ -216,6 +216,7 @@ export function parseParams({
                     operator,
                     parentIsLocalized,
                     relationOrPath,
+                    req,
                     tableName,
                     val,
                   })
@@ -230,6 +231,7 @@ export function parseParams({
                       operator,
                       parentIsLocalized,
                       relationOrPath,
+                      req,
                       tableName,
                       val,
                     }),
@@ -248,6 +250,7 @@ export function parseParams({
                       locale,
                       parentIsLocalized,
                       relationOrPath,
+                      req,
                       tableName,
                       value: val,
                     }),
@@ -716,6 +719,7 @@ type NegatedComparisonArgs = {
   operator: string
   parentIsLocalized: boolean
   relationOrPath: string
+  req?: Partial<PayloadRequest>
   tableName: string
   val: unknown
 }
@@ -736,6 +740,7 @@ function comparesDocumentRows({
   operator,
   parentIsLocalized,
   relationOrPath,
+  req,
   tableName,
   val,
 }: NegatedComparisonArgs): boolean {
@@ -765,6 +770,7 @@ function comparesDocumentRows({
     locale,
     parentIsLocalized,
     pathSegments: path.split('.'),
+    req,
     selectFields: {},
     tableName,
     value: val,
@@ -816,6 +822,7 @@ function buildNoRowMatchesCondition({
   operator,
   parentIsLocalized,
   relationOrPath,
+  req,
   tableName,
   val,
 }: { context: QueryContext } & NegatedComparisonArgs): SQL {
@@ -826,6 +833,7 @@ function buildNoRowMatchesCondition({
     fields,
     locale,
     parentIsLocalized,
+    req,
     tableName,
     where: { [relationOrPath]: { [positiveOperatorByNegated[operator as Operator]!]: val } },
   })
@@ -849,6 +857,7 @@ function buildMatchingRows({
   fields,
   locale,
   parentIsLocalized,
+  req,
   tableName,
   where,
 }: {
@@ -858,6 +867,7 @@ function buildMatchingRows({
   fields: FlattenedField[]
   locale?: string
   parentIsLocalized: boolean
+  req?: Partial<PayloadRequest>
   tableName: string
   where: Where
 }): { condition: SQL | undefined; rows?: SQLWrapper } {
@@ -871,6 +881,7 @@ function buildMatchingRows({
     joins: rowJoins,
     locale,
     parentIsLocalized,
+    req,
     selectFields: {},
     tableName,
     where,
@@ -1232,6 +1243,7 @@ function buildAllCondition({
   locale,
   parentIsLocalized,
   relationOrPath,
+  req,
   tableName,
   value,
 }: {
@@ -1243,6 +1255,7 @@ function buildAllCondition({
   locale?: string
   parentIsLocalized: boolean
   relationOrPath: string
+  req?: Partial<PayloadRequest>
   tableName: string
   value: unknown
 }): SQL {
@@ -1288,6 +1301,7 @@ function buildAllCondition({
       joins,
       locale,
       parentIsLocalized,
+      req,
       tableName,
       values,
     })
@@ -1302,6 +1316,7 @@ function buildAllCondition({
       fields,
       locale,
       parentIsLocalized,
+      req,
       tableName,
       values,
     })
@@ -1318,6 +1333,7 @@ function buildAllCondition({
         locale,
         parentIsLocalized,
         relationOrPath,
+        req,
         tableName,
         value: item,
       })
@@ -1332,6 +1348,7 @@ function buildAllCondition({
       fields,
       locale,
       parentIsLocalized,
+      req,
       tableName,
       where: { [relationOrPath]: { equals: item } },
     })
@@ -1359,6 +1376,7 @@ function canHoldValue({
   locale,
   parentIsLocalized,
   relationOrPath,
+  req,
   tableName,
   value,
 }: {
@@ -1368,6 +1386,7 @@ function canHoldValue({
   locale?: string
   parentIsLocalized: boolean
   relationOrPath: string
+  req?: Partial<PayloadRequest>
   tableName: string
   value: unknown
 }): boolean {
@@ -1381,6 +1400,7 @@ function canHoldValue({
     locale,
     parentIsLocalized,
     pathSegments: relationOrPath.replace(/__/g, '.').split('.'),
+    req,
     selectFields: {},
     tableName,
     value,
@@ -1558,6 +1578,7 @@ function buildRelatedDocumentsAllCondition({
   relatedPath,
   relationshipPath,
   relationTo,
+  req,
   tableName,
   values,
 }: {
@@ -1571,6 +1592,7 @@ function buildRelatedDocumentsAllCondition({
   relatedPath: string
   relationshipPath: string
   relationTo: string
+  req?: Partial<PayloadRequest>
   tableName: string
   values: unknown[]
 }): SQL {
@@ -1586,6 +1608,7 @@ function buildRelatedDocumentsAllCondition({
     locale,
     parentIsLocalized,
     pathSegments: relationshipPath.split('.'),
+    req,
     selectFields: {},
     tableName,
     value: undefined,
@@ -1614,14 +1637,27 @@ function buildRelatedDocumentsAllCondition({
     // A relationship jumps to a different collection, so localization does not carry over
     parentIsLocalized: false,
     relationOrPath: relatedPath,
+    req,
     tableName: relatedTableName,
     value: values,
   })
 
+  const branchCondition = getBranchTableCondition({
+    adapter,
+    collectionSlug: relationTo,
+    req,
+    table: relatedTable,
+  })
+  // Relationships store the canonical document ID when a branch has its own row.
+  const relatedID =
+    branchCondition && relatedTable._branchDocID
+      ? sql`COALESCE(${relatedTable._branchDocID}, ${relatedTable.id})`
+      : relatedTable.id
+
   // `adapter.drizzle` is a union of the Postgres and SQLite clients, whose `select` signatures
   // are not compatible with each other.
   let relatedDocuments = (adapter.drizzle as any)
-    .select({ id: relatedTable.id })
+    .select({ id: relatedID })
     .from(relatedTable)
     .$dynamic()
 
@@ -1629,7 +1665,10 @@ function buildRelatedDocumentsAllCondition({
     relatedDocuments = relatedDocuments[join.type ?? 'leftJoin'](join.table, join.condition)
   }
 
-  const condition = inArray(relationshipColumn, relatedDocuments.where(relatedCondition))
+  const condition = inArray(
+    relationshipColumn,
+    relatedDocuments.where(and(relatedCondition, branchCondition)),
+  )
 
   if (relationshipJoins.length === 0) {
     return condition
@@ -1666,6 +1705,7 @@ function buildJoinedDocumentsAllCondition({
   relatedPath,
   relationshipPath,
   relationTo,
+  req,
   tableName,
   values,
 }: {
@@ -1680,6 +1720,7 @@ function buildJoinedDocumentsAllCondition({
   relatedPath: string
   relationshipPath: string
   relationTo: string
+  req?: Partial<PayloadRequest>
   tableName: string
   values: unknown[]
 }): SQL {
@@ -1698,6 +1739,7 @@ function buildJoinedDocumentsAllCondition({
     locale,
     parentIsLocalized,
     pathSegments: `${joinPath}.${relatedPath}`.split('.'),
+    req,
     selectFields: {},
     tableName,
     value: undefined,
@@ -1729,6 +1771,7 @@ function buildJoinedDocumentsAllCondition({
     // A join reads from a different collection, so localization does not carry over
     parentIsLocalized: false,
     relationOrPath: relatedPath,
+    req,
     tableName: adapter.tableNameMap.get(toSnakeCase(joinedCollection.config.slug)),
     value: values,
   })

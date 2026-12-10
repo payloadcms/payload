@@ -119,6 +119,8 @@ export type Insert = (args: {
     where?: SQL
   }
   onConflictDoUpdate?: SQLiteInsertOnConflictDoUpdateConfig<any>
+  /** Return storage rows in input order when the caller cannot distinguish their positions. */
+  returningInOrder?: boolean
   tableName: string
   values: Record<string, unknown> | Record<string, unknown>[]
 }) => Promise<Record<string, unknown>[]>

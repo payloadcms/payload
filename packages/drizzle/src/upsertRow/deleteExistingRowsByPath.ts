@@ -1,9 +1,11 @@
-import { and, eq, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, or, sql } from 'drizzle-orm'
 
-import type { DrizzleAdapter, DrizzleTransaction } from '../types.js'
+import type { ArrayAppends } from '../transform/write/types.js'
+import type { DrizzleAdapter, DrizzleTransaction, GenericColumn } from '../types.js'
 
 type Args = {
   adapter: DrizzleAdapter
+  appends?: ArrayAppends
   db: DrizzleAdapter['drizzle'] | DrizzleTransaction
   localeColumnName?: string
   parentColumnName?: string
@@ -24,8 +26,31 @@ type Args = {
  */
 const escapeLikePattern = (value: string): string => value.replace(/[\\%_]/g, '\\$&')
 
+/** A replacement can share a child table and path with an append in a different locale. */
+export function excludeAppendedArrayPaths({
+  appends,
+  localeColumn,
+  pathColumn,
+}: {
+  appends?: ArrayAppends
+  localeColumn?: GenericColumn
+  pathColumn: GenericColumn
+}) {
+  if (!appends || !Object.keys(appends).length) {
+    return undefined
+  }
+  const protectedPaths = Object.values(appends).map(({ locales, path }) =>
+    and(
+      sql`${pathColumn} like ${`${escapeLikePattern(path)}%`} escape '\\'`,
+      locales.length && localeColumn ? inArray(localeColumn, locales) : undefined,
+    ),
+  )
+  return sql`NOT COALESCE(${or(...protectedPaths)}, false)`
+}
+
 export const deleteExistingRowsByPath = async ({
   adapter,
+  appends,
   db,
   localeColumnName = '_locale',
   parentColumnName = '_parentID',
@@ -39,13 +64,34 @@ export const deleteExistingRowsByPath = async ({
   if (!table) {
     return
   }
+
+  const parent = and(
+    eq(table[parentColumnName], parentID),
+    excludeAppendedArrayPaths({
+      appends,
+      localeColumn: table[localeColumnName],
+      pathColumn: table[pathColumnName],
+    }),
+  )
   const localizedPathsToDelete = new Map<string, Set<string>>()
   const pathsToDelete = new Set<string>()
 
+  const appendedArrays = Object.values(appends ?? {})
   rows.forEach((row) => {
     const path = row[pathColumnName]
     const localeData = row[localeColumnName]
     if (typeof path === 'string') {
+      // Appended child rows are new. Their path can already exist in a different locale.
+      if (
+        appendedArrays.some(
+          (append) =>
+            path.startsWith(append.path) &&
+            (!append.locales.length ||
+              (typeof localeData === 'string' && append.locales.includes(localeData))),
+        )
+      ) {
+        return
+      }
       if (typeof localeData === 'string') {
         const localePaths = localizedPathsToDelete.get(localeData) ?? new Set<string>()
 
@@ -57,8 +103,6 @@ export const deleteExistingRowsByPath = async ({
     }
   })
 
-  // Deleted without a locale constraint on purpose - the array rows these belong to are themselves
-  // wiped for every locale by `deleteExistingArrayRows` and re-inserted from the incoming data.
   if (pathPrefixesToDelete && pathPrefixesToDelete.size > 0) {
     const prefixConstraints = Array.from(
       pathPrefixesToDelete,
@@ -68,13 +112,13 @@ export const deleteExistingRowsByPath = async ({
     await adapter.deleteWhere({
       db,
       tableName,
-      where: and(eq(table[parentColumnName], parentID), or(...prefixConstraints)),
+      where: and(parent, or(...prefixConstraints))!,
     })
   }
 
   if (localizedPathsToDelete.size > 0) {
     for (const [locale, localePaths] of localizedPathsToDelete) {
-      const whereConstraints = [eq(table[parentColumnName], parentID)]
+      const whereConstraints = [parent]
 
       if (pathColumnName) {
         whereConstraints.push(adapter.operators.in(table[pathColumnName], Array.from(localePaths)))
@@ -85,13 +129,13 @@ export const deleteExistingRowsByPath = async ({
       await adapter.deleteWhere({
         db,
         tableName,
-        where: and(...whereConstraints),
+        where: and(...whereConstraints)!,
       })
     }
   }
 
   if (pathsToDelete.size > 0) {
-    const whereConstraints = [eq(table[parentColumnName], parentID)]
+    const whereConstraints = [parent]
 
     if (pathColumnName) {
       whereConstraints.push(adapter.operators.in(table[pathColumnName], Array.from(pathsToDelete)))
@@ -100,7 +144,7 @@ export const deleteExistingRowsByPath = async ({
     await adapter.deleteWhere({
       db,
       tableName,
-      where: and(...whereConstraints),
+      where: and(...whereConstraints)!,
     })
   }
 }

@@ -32,6 +32,7 @@ import {
   validateExistingBlockIsIdentical,
 } from '../utilities/validateExistingBlockIsIdentical.js'
 import { buildTable } from './build.js'
+import { getArrayRowIDIndexName } from './getArrayRowIDIndexName.js'
 import { idToUUID } from './idToUUID.js'
 import { withDefault } from './withDefault.js'
 
@@ -240,6 +241,14 @@ export const traverseFields = ({
           Boolean(isFieldLocalized && adapter.payload.config.localization) ||
           withinLocalizedArrayOrBlock ||
           forceLocalized
+
+        if (!versions && field.flattenedFields.some(({ name }) => name === 'id')) {
+          baseIndexes._parentUUIDIdx = {
+            name: getArrayRowIDIndexName({ adapter, tableName: arrayTableName }),
+            on: isLocalized ? ['_parentID', '_locale', '_uuid'] : ['_parentID', '_uuid'],
+            unique: true,
+          }
+        }
 
         if (isLocalized) {
           baseColumns._locale = {
