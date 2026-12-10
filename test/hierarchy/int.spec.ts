@@ -31,11 +31,9 @@ test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () 
           singular,
         })
         expect(collection.admin.group).toBe(false)
+        expect(collection.admin.components?.Icon).toBe(`@payloadcms/ui#${icon}`)
         expect(collection.hierarchy).toMatchObject({
           admin: {
-            components: {
-              Icon: { clientProps: { color: 'muted' }, path: `@payloadcms/ui#${icon}` },
-            },
             injectSidebarTab: true,
             useHeaderButton: preset === 'folders',
           },
@@ -62,7 +60,6 @@ test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () 
         const slugify = (text: string) => text.toUpperCase()
         const hierarchy: Exclude<CollectionConfig['hierarchy'], boolean | undefined> = {
           admin: {
-            components: { Icon: '/CustomIcon.js#Icon' },
             injectSidebarTab: false,
             treeLimit: 7,
             useHeaderButton: false,
@@ -79,7 +76,7 @@ test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () 
           collections: [
             {
               slug: 'categories',
-              admin: { group: 'Content' },
+              admin: { components: { Icon: '/CustomIcon.js#Icon' }, group: 'Content' },
               fields: [],
               hierarchy,
               labels: { plural: 'Topics', singular: 'Topic' },
@@ -92,9 +89,9 @@ test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () 
 
         expect(collection.labels).toEqual({ plural: 'Topics', singular: 'Topic' })
         expect(collection.admin.group).toBe('Content')
+        expect(collection.admin.components?.Icon).toBe('/CustomIcon.js#Icon')
         expect(collection.hierarchy).toMatchObject({
           admin: {
-            components: { Icon: '/CustomIcon.js#Icon' },
             injectSidebarTab: false,
             treeLimit: 7,
             useHeaderButton: false,

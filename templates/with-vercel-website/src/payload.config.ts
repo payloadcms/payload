@@ -82,10 +82,10 @@ export default buildConfig({
   collections: [
     {
       slug: 'folders',
-      folders: true,
       admin: {
         useAsTitle: 'name',
       },
+      hierarchy: { preset: 'folders' },
       fields: [
         {
           name: 'name',
