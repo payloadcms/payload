@@ -21,7 +21,10 @@ export const NavHamburger: React.FC<{
       tabIndex={!navOpen ? -1 : undefined}
       type="button"
     >
-      <Hamburger isActive />
+      {/* The button is named by aria-label, so keep the icon's own label out of the accessibility tree */}
+      <span aria-hidden="true">
+        <Hamburger isActive />
+      </span>
     </button>
   )
 }
