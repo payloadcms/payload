@@ -20,8 +20,14 @@
         },
         "id": {
           "name": "id",
-          "type": "varchar",
+          "type": "serial",
           "primaryKey": true,
+          "notNull": true
+        },
+        "_uuid": {
+          "name": "_uuid",
+          "type": "varchar",
+          "primaryKey": false,
           "notNull": true
         },
         "created_at": {
@@ -94,6 +100,27 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "users_sessions_parent_uuid_idx": {
+          "name": "users_sessions_parent_uuid_idx",
+          "columns": [
+            {
+              "expression": "_parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "_uuid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -382,19 +409,6 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": true
-        },
-        "prefix": {
-          "name": "prefix",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "''"
-        },
-        "_objectkey": {
-          "name": "_objectkey",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
         },
         "updated_at": {
           "name": "updated_at",
@@ -744,19 +758,6 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": true
-        },
-        "version_prefix": {
-          "name": "version_prefix",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "''"
-        },
-        "version__objectkey": {
-          "name": "version__objectkey",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
         },
         "version_updated_at": {
           "name": "version_updated_at",
@@ -1966,6 +1967,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "2146df96-a72d-4742-9125-28734692d6ff",
+  "id": "9c77f763-c490-4c6a-8d37-ad4d936beb5d",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
