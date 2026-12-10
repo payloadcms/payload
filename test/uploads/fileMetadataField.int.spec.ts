@@ -244,11 +244,17 @@ test.suite('Uploads - _metadata field', { config: './config.ts' }, () => {
     await restClient.PATCH(`/${mediaSlug}/${doc.id}`, {
       body: JSON.stringify({ _metadata: forged, alt: 'rest' }),
     })
-    await restClient.GRAPHQL_POST({
-      body: JSON.stringify({
-        query: `mutation { updateMedia(id: ${JSON.stringify(doc.id)}, data: { alt: "graphql", _metadata: { cameraMake: "Forged" } }) { id } }`,
-      }),
-    })
+    const graphql = await (
+      await restClient.GRAPHQL_POST({
+        body: JSON.stringify({
+          query: `mutation { updateMedia(id: ${JSON.stringify(doc.id)}, data: { alt: "graphql", _metadata: { cameraMake: "Forged" } }) { id alt _metadata } }`,
+        }),
+      })
+    ).json()
+    // GraphQL accepts the input and ignores it: the update succeeds and the stored value stays.
+    expect(graphql.errors).toBeUndefined()
+    expect(graphql.data.updateMedia.alt).toBe('graphql')
+    expect(graphql.data.updateMedia._metadata).toEqual(expected)
     await payload.update({
       id: doc.id,
       collection: mediaSlug,
@@ -296,6 +302,7 @@ test.suite('Uploads - _metadata field', { config: './config.ts' }, () => {
       overrideAccess: true,
     })
 
+    // SQL adapters return null for a missing value, MongoDB returns undefined.
     expect(withoutFile._metadata ?? null).toBeNull()
     expect(fromLocal._metadata).toBeNull()
     expect(fromForm.doc._metadata).toBeNull()

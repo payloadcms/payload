@@ -120,6 +120,7 @@ export const removeFileMetadataInput = <T>(data: T): T => {
 
   const { _metadata: _ignored, ...rest } = data
 
+  // TypeScript cannot see that `rest` keeps the shape of `T` once the key is removed.
   return rest as T
 }
 
