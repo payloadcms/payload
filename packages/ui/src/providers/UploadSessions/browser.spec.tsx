@@ -1,10 +1,15 @@
 import type { TFunction } from '@payloadcms/translations'
 
+import { t as translate } from '@payloadcms/translations'
+import { en } from '@payloadcms/translations/languages/en'
+
 import { renderToStaticMarkup } from 'react-dom/server'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, test } from 'vitest'
 
 import { createProgressToast, getUploadProgressMessage } from './browser.js'
+
+const t: TFunction = (key, vars) => translate({ key, translations: en.translations, vars })
 
 const toastID = 'upload-session-recovery-test'
 
@@ -36,7 +41,10 @@ describe('createProgressToast', () => {
       duration: Infinity,
     })
 
-    createProgressToast({ id: toastID }).show({ message: 'Resuming video.mp4' })
+    createProgressToast({ id: toastID }).show({
+      fileName: 'video.mp4',
+      message: t('upload:resumingFile'),
+    })
 
     expect(getToast()).toMatchObject({ type: 'loading' })
     expect(getToastText()).toEqual({
@@ -52,12 +60,10 @@ describe('createProgressToast', () => {
 })
 
 describe('getUploadProgressMessage', () => {
-  const t = ((key: string, vars?: Record<string, unknown>) =>
-    `${key} ${JSON.stringify(vars ?? {})}`) as unknown as TFunction
-
   test('should show only the file name when no progress is reported', () => {
     expect(getUploadProgressMessage({ fileName: 'a.mp4', t })).toEqual({
-      message: 'upload:uploadingFile {"filename":"a.mp4"}',
+      fileName: 'a.mp4',
+      message: 'Uploading {{filename}}',
     })
   })
 
@@ -69,8 +75,9 @@ describe('getUploadProgressMessage', () => {
         t,
       }),
     ).toEqual({
-      announcement: 'upload:uploadingFile {"filename":"a.mp4"}',
-      message: 'upload:uploadingFileProgress {"filename":"a.mp4","percent":99}',
+      announcement: 'Uploading a.mp4',
+      fileName: 'a.mp4',
+      message: 'Uploading {{filename}}: 99%',
       percent: 99,
     })
   })
@@ -81,7 +88,8 @@ describe('getUploadProgressMessage', () => {
       { loadedBytes: 0, totalBytes: 0 },
     ]) {
       expect(getUploadProgressMessage({ fileName: 'a.mp4', progress, t })).toEqual({
-        message: 'upload:processingAndSavingFile {"filename":"a.mp4"}',
+        fileName: 'a.mp4',
+        message: 'Processing and saving {{filename}}…',
       })
     }
   })

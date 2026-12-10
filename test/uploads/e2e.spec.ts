@@ -1049,8 +1049,14 @@ describe('Uploads', () => {
 
   test('should show upload progress, then processing, then the result when saving a file', async () => {
     await gotoAndWaitForForm(page, mediaURL.create)
-    await page.setInputFiles('input[type="file"]', path.resolve(dirname, './ios-image.jpeg'))
-    await expect(page.locator('#field-filemanager-filename')).toHaveValue('ios-image.jpeg')
+    const fileName =
+      'spring-campaign-photography-final-approved-international-storefront-banner.jpeg'
+    await page.setInputFiles('input[type="file"]', {
+      name: fileName,
+      mimeType: 'image/jpeg',
+      buffer: readFileSync(path.resolve(dirname, './ios-image.jpeg')),
+    })
+    await expect(page.locator('#field-filemanager-filename')).toHaveValue(fileName)
 
     const getToastHistory = await recordToastHistory({ page })
     const getProgressBars = await recordToastProgressBars({ page })
@@ -1059,6 +1065,20 @@ describe('Uploads', () => {
 
     try {
       await page.click('#action-save')
+      const message = page.locator('.upload-progress-toast__message').filter({ hasText: /\d+%/ })
+      await expect(message).toBeVisible()
+      const fitsOnOneLine = await message.evaluate((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element.lastChild!)
+        const text = range.getBoundingClientRect()
+        const box = element.getBoundingClientRect()
+
+        return (
+          box.height <= parseFloat(getComputedStyle(element).lineHeight) &&
+          text.right <= box.right + 1
+        )
+      })
+      expect(fitsOnOneLine).toBe(true)
       await expect(page.locator('.payload-toast-container')).toContainText('successfully created', {
         timeout: POLL_TOPASS_TIMEOUT,
       })
@@ -1067,7 +1087,7 @@ describe('Uploads', () => {
     }
 
     expectUploadProgressSequence({
-      fileName: 'ios-image.jpeg',
+      fileName,
       history: await getToastHistory(),
     })
 
@@ -1075,12 +1095,12 @@ describe('Uploads', () => {
     // the server processes the file.
     const progressBars = await getProgressBars()
     const uploadingValues = progressBars.flatMap(({ name, value }) =>
-      name === 'Uploading ios-image.jpeg' && value !== undefined ? [value] : [],
+      name === `Uploading ${fileName}` && value !== undefined ? [value] : [],
     )
 
     expect(uploadingValues.length, JSON.stringify(progressBars)).toBeGreaterThanOrEqual(2)
     expect(uploadingValues).toEqual([...uploadingValues].sort((a, b) => a - b))
-    expect(progressBars.at(-1)).toEqual({ name: 'Processing and saving ios-image.jpeg…' })
+    expect(progressBars.at(-1)).toEqual({ name: `Processing and saving ${fileName}…` })
   })
 
   test('should finish saving a file after leaving the page while it uploads', async () => {

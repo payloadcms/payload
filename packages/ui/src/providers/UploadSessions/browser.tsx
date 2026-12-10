@@ -2,6 +2,7 @@
 import type { TFunction } from '@payloadcms/translations'
 import type { UploadTransferProgress } from 'payload'
 
+import { Fragment } from 'react'
 import { toast } from 'sonner'
 
 import { Progress } from '../../elements/Progress/index.js'
@@ -19,6 +20,12 @@ export const getUploadPercent = ({ progress }: { progress: UploadTransferProgres
 export type UploadProgressMessage = {
   /** Read by screen readers instead of `message`, and names the progress bar. Defaults to `message`. */
   announcement?: string
+  /**
+   * Fills the `{{filename}}` placeholder in `message`. The toast keeps its text on one line by
+   * shortening the file name with an ellipsis, so the rest of the message, like the percent, stays.
+   */
+  fileName: string
+  /** Localized text with the `{{filename}}` placeholder left in, for the toast to fill. */
   message: string
   /** Whole percent sent. Leave it out while unknown, e.g. while processing, for an indeterminate bar. */
   percent?: number
@@ -42,18 +49,19 @@ export const getUploadProgressMessage = ({
   t: TFunction
 }): UploadProgressMessage => {
   if (!progress) {
-    return { message: t('upload:uploadingFile', { filename: fileName }) }
+    return { fileName, message: t('upload:uploadingFile') }
   }
 
   if (progress.loadedBytes >= progress.totalBytes) {
-    return { message: t('upload:processingAndSavingFile', { filename: fileName }) }
+    return { fileName, message: t('upload:processingAndSavingFile') }
   }
 
   const percent = getUploadPercent({ progress })
 
   return {
     announcement: t('upload:uploadingFile', { filename: fileName }),
-    message: t('upload:uploadingFileProgress', { filename: fileName, percent }),
+    fileName,
+    message: t('upload:uploadingFileProgress', { percent }),
     percent,
   }
 }
@@ -76,12 +84,19 @@ export const createProgressToast = <ID extends number | string>({ id }: { id: ID
 
   return {
     id,
-    show: ({ announcement, message, percent }: UploadProgressMessage) => {
-      const next = { announcement: announcement ?? message, message, percent }
+    show: ({ announcement, fileName, message, percent }: UploadProgressMessage) => {
+      const parts = message.split(/\{\{\s*filename\s*\}\}/)
+      const next = {
+        announcement: announcement ?? parts.join(fileName),
+        fileName,
+        message,
+        percent,
+      }
 
       if (
         next.message === shown?.message &&
         next.announcement === shown.announcement &&
+        next.fileName === shown.fileName &&
         next.percent === shown.percent
       ) {
         return
@@ -91,7 +106,12 @@ export const createProgressToast = <ID extends number | string>({ id }: { id: ID
       toast.loading(
         <div className="upload-progress-toast">
           <span aria-hidden="true" className="upload-progress-toast__message">
-            {next.message}
+            {parts.map((part, index) => (
+              <Fragment key={index}>
+                {index > 0 && <bdi title={fileName}>{fileName}</bdi>}
+                {part}
+              </Fragment>
+            ))}
           </span>
           <span className="sr-only">{next.announcement}</span>
           <Progress

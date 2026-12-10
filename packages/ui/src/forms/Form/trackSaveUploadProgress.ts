@@ -82,6 +82,7 @@ export const trackSaveUploadProgress = ({
       progressToast?.show({
         announcement:
           shown.announcement === undefined ? undefined : formatMessage(shown.announcement),
+        fileName,
         message: formatMessage(shown.message),
         percent: shown.percent,
       })

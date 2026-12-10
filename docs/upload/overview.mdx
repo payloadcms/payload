@@ -546,7 +546,7 @@ Component paths use the same syntax as other [Custom Components](../custom-compo
 
 ## Upload Progress
 
-When a save includes a file, the Admin shows the transfer in the save's toast: "Uploading photo.png: 42%" above a progress bar, then "Processing and saving photo.png…" once every byte is sent, with a striped bar since the remaining time is unknown. The toast ends with the result of the save. Screen readers get the file name once, not every percent; the bar is named after the file and holds the percent as its value.
+When a save includes a file, the Admin shows the transfer in the save's toast: "Uploading photo.png: 42%" above a progress bar, then "Processing and saving photo.png…" once every byte is sent, with a striped bar since the remaining time is unknown. Long filenames are shortened visually to keep the percentage on the same line. The toast ends with the result of the save. Screen readers get the file name once, not every percent; the bar is named after the file and holds the percent as its value.
 
 Progress counts the bytes the browser has sent: to Payload for regular uploads, or to the storage provider for [client uploads](/docs/upload/storage-adapters#upload-instructions). It does not include image resizing, hooks, or database writes, which happen while the toast shows "Processing and saving". Reaching 100% does not mean the document is saved; a hook or validation error can still fail the save.
 

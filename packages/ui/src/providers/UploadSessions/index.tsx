@@ -261,7 +261,8 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       }
 
       progress?.show({
-        message: t('upload:processingAndSavingFile', { filename: session.file.filename }),
+        fileName: session.file.filename,
+        message: t('upload:processingAndSavingFile'),
       })
 
       try {
@@ -355,7 +356,8 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
             progress.show({
               // Screen readers get the file name once, not every percent.
               announcement: t('upload:uploadingFile', { filename: file.name }),
-              message: t('upload:uploadingFileProgress', { filename: file.name, percent }),
+              fileName: file.name,
+              message: t('upload:uploadingFileProgress', { percent }),
               percent,
             })
           },
@@ -391,7 +393,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         },
         () => {},
       )
-      progress.show({ message: t('upload:uploadingFile', { filename: file.name }) })
+      progress.show({ fileName: file.name, message: t('upload:uploadingFile') })
 
       uploadedFile.then(
         async () => {

@@ -51,7 +51,9 @@ export async function recordToastHistory({
     const history: string[] = []
     const record = () => {
       for (const toast of document.querySelectorAll<HTMLElement>('[data-sonner-toast]')) {
-        const text = toast.innerText.replace(/\s+/g, ' ').trim()
+        // innerText inserts line breaks around flex items even when they share one visible line.
+        const message = toast.querySelector('.upload-progress-toast__message')?.textContent
+        const text = (message ?? toast.innerText).replace(/\s+/g, ' ').trim()
 
         if (text && !history.includes(text)) {
           history.push(text)

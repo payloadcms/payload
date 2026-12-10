@@ -49,12 +49,22 @@
         transition: opacity 100ms cubic-bezier(0.55, 0.055, 0.675, 0.19);
       }
 
+      /* Always one line: the file name is shortened first, so the position and percent stay. */
       .upload-progress-toast__message {
+        display: flex;
+        min-inline-size: 0;
+        overflow: hidden;
+        white-space: pre;
         font-size: var(--text-body-medium-bold-font-size);
         font-weight: var(--text-body-medium-bold-font-weight);
         letter-spacing: var(--text-body-medium-bold-letter-spacing);
         line-height: var(--text-body-medium-bold-line-height);
-        overflow-wrap: anywhere;
+      }
+
+      .upload-progress-toast__message bdi {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       &[data-front='false'] {

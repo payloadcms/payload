@@ -96,7 +96,7 @@ export const useRecoverUploadSessions = ({
         recoveryControllersRef.current.set(sessionID, controller)
         recoveringSessionIDsRef.current.add(sessionID)
 
-        progress.show({ message: t('upload:resumingFile', { filename: file.name }) })
+        progress.show({ fileName: file.name, message: t('upload:resumingFile') })
 
         resumeUploadSession({
           file,
@@ -106,7 +106,8 @@ export const useRecoverUploadSessions = ({
             progress.show({
               // Screen readers get the file name once, not every percent.
               announcement: t('upload:uploadingFile', { filename: file.name }),
-              message: t('upload:uploadingFileProgress', { filename: file.name, percent }),
+              fileName: file.name,
+              message: t('upload:uploadingFileProgress', { percent }),
               percent,
             })
           },

@@ -30,10 +30,7 @@ import { useLocale } from '../../../providers/Locale/index.js'
 import { useServerFunctions } from '../../../providers/ServerFunctions/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { useUploadHandlers } from '../../../providers/UploadHandlers/index.js'
-import {
-  createProgressToast,
-  getUploadProgressMessage,
-} from '../../../providers/UploadSessions/browser.js'
+import { createProgressToast } from '../../../providers/UploadSessions/browser.js'
 import { hasSavePermission as getHasSavePermission } from '../../../utilities/hasSavePermission.js'
 import { isFileTypeAccepted } from '../../../utilities/isFileTypeAccepted.js'
 import { isSameOriginURL, uploadRequest } from '../../../utilities/uploadRequest.js'
@@ -539,7 +536,8 @@ export function FormsManagerProvider({ children }: FormsManagerProps) {
             })
 
           batchToast.show({
-            message: `${position} · ${getUploadProgressMessage({ fileName, t }).message}`,
+            fileName,
+            message: `${position} · ${t('upload:uploadingFile')}`,
           })
 
           // A form without a file gets a tracker too, so `finally` reports its outcome like any other.

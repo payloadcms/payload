@@ -1,13 +1,15 @@
 import type { TFunction } from '@payloadcms/translations'
 
+import { t as translate } from '@payloadcms/translations'
+import { en } from '@payloadcms/translations/languages/en'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import type { SaveUploadProgress } from '../../providers/DocumentInfo/types.js'
 
 import { abandonSaveUploadProgress, trackSaveUploadProgress } from './trackSaveUploadProgress.js'
 
-const t = ((key: string, vars?: Record<string, unknown>) =>
-  `${key} ${JSON.stringify(vars ?? {})}`) as unknown as TFunction
+const t: TFunction = (key, vars) => translate({ key, translations: en.translations, vars })
 
 const createToast = () => ({ id: 'save-upload-progress-test', show: vi.fn() })
 
@@ -48,8 +50,9 @@ describe('trackSaveUploadProgress', () => {
     expect(progressToast.show).toHaveBeenCalledTimes(2)
     // Screen readers get the file name, not each percent; the bar gets the percent.
     expect(progressToast.show).toHaveBeenLastCalledWith({
-      announcement: 'upload:uploadingFile {"filename":"video.mp4"}',
-      message: 'upload:uploadingFileProgress {"filename":"video.mp4","percent":20}',
+      announcement: 'Uploading video.mp4',
+      fileName: 'video.mp4',
+      message: 'Uploading {{filename}}: 20%',
       percent: 20,
     })
   })
@@ -67,7 +70,8 @@ describe('trackSaveUploadProgress', () => {
 
     expect(progressToast.show).toHaveBeenLastCalledWith({
       announcement: undefined,
-      message: 'upload:processingAndSavingFile {"filename":"video.mp4"}',
+      fileName: 'video.mp4',
+      message: 'Processing and saving {{filename}}…',
     })
   })
 
