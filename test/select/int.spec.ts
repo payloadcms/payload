@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
 import type {
+  ArraySelect,
   Config,
   DeepPost,
   GlobalPost,
@@ -25,6 +26,81 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 test.suite('Select', { config: './config.ts', resetBetweenTests: false }, () => {
+  test.describe('Array selected as a whole returns tabled fields', () => {
+    let doc: ArraySelect
+    let docId: number | string
+
+    test.beforeAll(async ({ payloadInstance: payload }) => {
+      const rel1 = await payload.create({
+        collection: 'rels',
+        data: { text: 'rel-1' },
+        overrideAccess: true,
+      })
+      const rel2 = await payload.create({
+        collection: 'rels',
+        data: { text: 'rel-2' },
+        overrideAccess: true,
+      })
+
+      doc = await payload.create({
+        collection: 'array-select',
+        depth: 0,
+        overrideAccess: true,
+        data: {
+          title: 'Doc',
+          items: [
+            {
+              label: 'Home',
+              one: rel1.id,
+              poly: { relationTo: 'rels', value: rel1.id },
+              many: [rel1.id, rel2.id],
+              polyMany: [{ relationTo: 'rels', value: rel2.id }],
+              tags: ['a', 'b'],
+              weights: [1, 2],
+            },
+          ],
+        },
+      })
+      docId = doc.id
+    })
+
+    // Selecting the array as a whole must still return values stored in side tables
+    // (`_rels`, `_texts`, `_numbers`): polymorphic and has-many relationships, and
+    // has-many text/number. These previously came back empty/missing.
+    test('include select `{ items: true }` returns relationship and has-many values', async ({
+      payload,
+    }) => {
+      const res = await payload.findByID({
+        collection: 'array-select',
+        id: docId,
+        depth: 0,
+        overrideAccess: true,
+        select: { items: true },
+      })
+
+      expect(res).toStrictEqual({ id: docId, items: doc.items })
+    })
+
+    test('exclude select `{ title: false }` returns relationship and has-many values', async ({
+      payload,
+    }) => {
+      const res = await payload.findByID({
+        collection: 'array-select',
+        id: docId,
+        depth: 0,
+        overrideAccess: true,
+        select: { title: false },
+      })
+
+      expect(res).toStrictEqual({
+        id: docId,
+        items: doc.items,
+        createdAt: doc.createdAt,
+        updatedAt: doc.updatedAt,
+      })
+    })
+  })
+
   test.describe('Local API - Base', () => {
     let post: Post
     let postId: number | string
