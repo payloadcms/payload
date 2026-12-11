@@ -93,9 +93,14 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     },
   )
 
-  for (const outcome of ['commit', 'rollback'] as const) {
+  for (const [outcome, timing] of [
+    ['commitTransaction', 'before'],
+    ['commitTransaction', 'after'],
+    ['rollbackTransaction', 'before'],
+    ['rollbackTransaction', 'after'],
+  ] as const) {
     test.options(
-      `keeps only referenced restore files after a caller ${outcome} following a rejected hook`,
+      `keeps only referenced restore files when the caller calls ${outcome} ${timing} the hook rejects`,
       { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
       async ({ onTestFinished, payload }) => {
         const historical = await imageFile({ name: 'historical', red: 11 })
@@ -108,22 +113,25 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
         const { hooks, upload } = payload.collections[collection].config
         const before = (await readdir(upload.staticDir!)).sort()
         const previous = hooks.afterOperation
-        onTestFinished(() => {
-          hooks.afterOperation = previous
-        })
-        hooks.afterOperation = [
-          ...previous,
-          ({ operation }) => {
-            if (operation === 'restoreVersion') {
-              throw new Error('Reject after restoring')
-            }
-          },
-        ]
         const transactionID = await payload.db.beginTransaction()
         if (!transactionID) {
           throw new Error('Expected a transaction')
         }
-        onTestFinished(() => payload.db.rollbackTransaction(transactionID))
+        onTestFinished(async () => {
+          hooks.afterOperation = previous
+          await payload.db.rollbackTransaction(transactionID)
+        })
+        hooks.afterOperation = [
+          ...previous,
+          async ({ operation }) => {
+            if (operation === 'restoreVersion') {
+              if (timing === 'before') {
+                await payload.db[outcome](transactionID)
+              }
+              throw new Error('Reject after restoring')
+            }
+          },
+        ]
         await expect(
           payload.restoreFileVersion({
             id: version!.id,
@@ -132,15 +140,15 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
             req: { transactionID },
           }),
         ).rejects.toThrow('Reject after restoring')
-        if (outcome === 'commit') {
-          await payload.db.commitTransaction(transactionID)
-        } else {
-          await payload.db.rollbackTransaction(transactionID)
+        if (timing === 'after') {
+          await payload.db[outcome](transactionID)
+        }
+        if (outcome === 'rollbackTransaction') {
           expect((await readdir(upload.staticDir!)).sort()).toEqual(before)
         }
         const stored = await payload.findByID({ id: doc.id, collection, locale: 'en' })
         const bytes = await readFile(path.join(upload.staticDir!, stored.filename!))
-        expect(bytes).toEqual(outcome === 'commit' ? historical.data : current.data)
+        expect(bytes).toEqual(outcome === 'commitTransaction' ? historical.data : current.data)
       },
     )
   }

@@ -75,17 +75,21 @@ function getTransactionFiles({
 }: {
   db: BaseDatabaseAdapter
   id: number | string
-}): TransactionFiles {
+}): TransactionFiles | undefined {
   let transactions = transactionFiles.get(db)
+  const existing = transactions?.get(id)
+  if (existing) {
+    return existing
+  }
+  if (db.sessions && !db.sessions[id]) {
+    return
+  }
   if (!transactions) {
     transactions = new Map()
     transactionFiles.set(db, transactions)
   }
-  let files = transactions.get(id)
-  if (!files) {
-    files = { ending: 0, failedWrites: [], filenames: new Set() }
-    transactions.set(id, files)
-  }
+  const files: TransactionFiles = { ending: 0, failedWrites: [], filenames: new Set() }
+  transactions.set(id, files)
   return files
 }
 
@@ -152,8 +156,11 @@ async function keepFilenamesUntilTransactionEnds({
   if (transactionID == null || state.isCommitted) {
     return false
   }
+  const files = getTransactionFiles({ id: transactionID, db: req.payload.db })
+  if (!files) {
+    return false
+  }
   if (state.filenames?.size) {
-    const files = getTransactionFiles({ id: transactionID, db: req.payload.db })
     for (const key of state.filenames) {
       files.filenames.add(key)
     }
@@ -167,12 +174,9 @@ export function settleUploadFilesOnTransactionEnd({ db }: { db: BaseDatabaseAdap
   for (const method of ['commitTransaction', 'rollbackTransaction'] as const) {
     const endTransaction = db[method].bind(db)
     db[method] = async (incomingID) => {
-      const transactions = transactionFiles.get(db)
-      if (!transactions?.size) {
-        return endTransaction(incomingID)
-      }
-      const id = await incomingID
-      const transaction = transactions.get(id)
+      const id = incomingID instanceof Promise ? await incomingID : incomingID
+      // An adapter can remove its session before the database has finished committing.
+      const transaction = getTransactionFiles({ id, db })
       if (!transaction) {
         return endTransaction(id)
       }
@@ -185,8 +189,13 @@ export function settleUploadFilesOnTransactionEnd({ db }: { db: BaseDatabaseAdap
         finished = true
       } finally {
         transaction.ending--
-        if (!transaction.ending && (finished || (db.sessions && !db.sessions[id]))) {
-          transactions.delete(id)
+        if (
+          !transaction.ending &&
+          (finished ||
+            (db.sessions && !db.sessions[id]) ||
+            (!transaction.failedWrites.length && !transaction.filenames.size))
+        ) {
+          transactionFiles.get(db)!.delete(id)
           try {
             for (const reconcile of transaction.failedWrites) {
               await reconcile()
@@ -235,15 +244,20 @@ export const abortFileOperationScope = async ({ req }: { req: PayloadRequest }):
   state.depth -= 1
   const transactionID = await req.transactionID
   if (transactionID != null) {
-    // The caller can still commit. Recheck only this operation's staged files after it decides.
+    // If the caller already ended its transaction, the committed references can be checked now.
+    const reconcileNow: TransactionFiles['failedWrites'] = []
+    const failedWrites =
+      getTransactionFiles({ id: transactionID, db: req.payload.db })?.failedWrites ?? reconcileNow
     state.pending = state.pending.filter((attempt) => {
       if (attempt.req !== req || !attempt.cleanupStagedAfterWriteFailure || !attempt.staged.size) {
         return true
       }
-      const files = getTransactionFiles({ id: transactionID, db: req.payload.db })
-      files.failedWrites.push(() => reconcileAfterTransaction({ attempt, req }))
+      failedWrites.push(() => reconcileAfterTransaction({ attempt, req }))
       return false
     })
+    for (const reconcile of reconcileNow) {
+      await reconcile()
+    }
   }
   if (state.depth === 0 && !(await keepFilenamesUntilTransactionEnds({ req, state }))) {
     await reconcileFailedAttempts({ req, state })

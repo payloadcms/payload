@@ -397,45 +397,56 @@ test.suite('Localized upload concurrency', { config: './concurrency.config.ts' }
     },
   )
 
-  test.options(
-    'rejects a caller transaction that ended before the restore',
-    { db: () => supportsRestore },
-    async ({ payload }) => {
-      const doc = await payload.create({
-        collection,
-        data: { _status: 'published' },
-        filePath,
-        locale: 'en',
-        overrideAccess: true,
-      })
-      const where = { parent: { equals: doc.id } }
-      const { docs: versions } = await payload.findVersions({
-        collection,
-        overrideAccess: true,
-        where,
-      })
-      const req = await createPayloadRequest({ payload, locale: 'en' })
-      const started = await payload.db.lockUploadVersionParent!({ collection, id: doc.id, req })
-      expect(started).toBe(true)
-      await payload.db.rollbackTransaction(req.transactionID!)
-      const before = new Set(versionedCloudFiles.keys())
-      await expect(
-        payload.restoreFileVersion({
-          id: versions[0]!.id,
+  for (const timing of ['before the restore', 'during the file copy'] as const) {
+    test.options(
+      `rejects a caller transaction that ended ${timing}`,
+      { db: () => supportsRestore },
+      async ({ onTestFinished, payload }) => {
+        const doc = await payload.create({
           collection,
+          data: { _status: 'published' },
+          filePath,
           locale: 'en',
           overrideAccess: true,
-          req,
-        }),
-      ).rejects.toMatchObject({ status: 409 })
-      expect(
-        (await payload.findVersions({ collection, overrideAccess: true, where })).docs.map(
-          ({ id }) => id,
-        ),
-      ).toEqual(versions.map(({ id }) => id))
-      expect(new Set(versionedCloudFiles.keys())).toEqual(before)
-    },
-  )
+        })
+        const where = { parent: { equals: doc.id } }
+        const { docs: versions } = await payload.findVersions({
+          collection,
+          overrideAccess: true,
+          where,
+        })
+        const req = await createPayloadRequest({ payload, locale: 'en' })
+        const started = await payload.db.lockUploadVersionParent!({ collection, id: doc.id, req })
+        expect(started).toBe(true)
+        const transactionID = req.transactionID!
+        onTestFinished(async () => {
+          delete versionedCloudFailure.beforeCopy
+          await payload.db.rollbackTransaction(transactionID)
+        })
+        if (timing === 'during the file copy') {
+          versionedCloudFailure.beforeCopy = () => payload.db.rollbackTransaction(transactionID)
+        } else {
+          await payload.db.rollbackTransaction(transactionID)
+        }
+        const before = new Map(versionedCloudFiles)
+        await expect(
+          payload.restoreFileVersion({
+            id: versions[0]!.id,
+            collection,
+            locale: 'en',
+            overrideAccess: true,
+            req,
+          }),
+        ).rejects.toMatchObject({ status: 409 })
+        expect(
+          (await payload.findVersions({ collection, overrideAccess: true, where })).docs.map(
+            ({ id }) => id,
+          ),
+        ).toEqual(versions.map(({ id }) => id))
+        expect(versionedCloudFiles).toEqual(before)
+      },
+    )
+  }
 
   test.options(
     'rejects a restore when the adapter cannot lock its version and removes staged files',
