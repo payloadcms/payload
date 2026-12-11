@@ -371,7 +371,7 @@ export function hasLocalizedEditorFields({
   return false
 }
 
-function getLocaleValue({ locale, value }: { locale: string; value: unknown }): unknown {
+export function getLocaleValue({ locale, value }: { locale: string; value: unknown }): unknown {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     return (value as Record<string, unknown>)[locale]
   }
