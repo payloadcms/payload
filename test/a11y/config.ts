@@ -29,7 +29,7 @@ const FolderCollection = {
       required: true,
     },
   ],
-  folders: true,
+  hierarchy: { preset: 'folders' },
 } satisfies CollectionConfig
 
 const MediaAltCollection = {

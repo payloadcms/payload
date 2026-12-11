@@ -9,7 +9,7 @@ import type { Transform } from './types.js'
 
 import { renderHelp } from './cli.help.js'
 import { parseFlags } from './cli.parseFlags.js'
-import { transforms as registry } from './registry.js'
+import { optInTransforms, transforms as registry } from './registry.js'
 import { runTransforms } from './runner.js'
 import { runDispatch } from './upgrade/dispatch.js'
 import { runUpgrade } from './upgrade/index.js'
@@ -97,7 +97,10 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
     return
   }
 
-  const selected = selectTransforms(registry, flags.transform)
+  const selected = selectTransforms(
+    flags.transform ? [...registry, ...optInTransforms] : registry,
+    flags.transform,
+  )
   if (selected.length === 0) {
     console.error(`No transforms matched${flags.transform ? ` "${flags.transform}"` : ''}.`)
     process.exitCode = 1
@@ -160,11 +163,12 @@ function selectTransforms(available: Transform[], name: string | undefined): Tra
 }
 
 function printList(): void {
-  if (registry.length === 0) {
+  const available = [...registry, ...optInTransforms]
+  if (available.length === 0) {
     console.log('No transforms registered.')
     return
   }
-  for (const t of registry) {
+  for (const t of available) {
     console.log(`${t.name}  ${t.description}`)
   }
 }

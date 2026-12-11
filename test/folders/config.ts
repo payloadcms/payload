@@ -36,7 +36,8 @@ export default buildConfigWithDefaults({
           { name: 'name', type: 'text', required: true },
           { name: 'folderSlug', type: 'text' },
         ],
-        folders: {
+        hierarchy: {
+          preset: 'folders',
           collectionSpecific: { fieldName: 'folderType' },
           parentFieldName: 'folder',
         },

@@ -418,7 +418,8 @@ export default buildConfigWithDefaults({
             type: 'text',
           },
         ],
-        folders: {
+        hierarchy: {
+          preset: 'folders',
           collectionSpecific: { fieldName: 'folderType' },
         },
         versions: false,

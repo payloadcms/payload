@@ -366,36 +366,6 @@ export type EnableFoldersOptions = {
   debug?: boolean
 }
 
-/**
- * Configuration options for folder hierarchy preset.
- * Subset of HierarchyConfig with folder-appropriate defaults applied.
- */
-export type FoldersConfig = {
-  admin?: {
-    injectSidebarTab?: boolean
-    treeLimit?: number
-    useHeaderButton?: boolean
-  }
-  collectionSpecific?:
-    | {
-        fieldName?: string
-      }
-    | boolean
-  parentFieldName?: string
-  slugField?: string
-  slugify?: (text: string) => string
-  slugPathFieldName?: string
-  titlePathFieldName?: string
-}
-
-/**
- * Configuration options for tags hierarchy preset.
- * Same as FoldersConfig but allowHasMany can be overridden.
- */
-export type TagsConfig = {
-  allowHasMany?: boolean
-} & FoldersConfig
-
 export type BaseFilter = (args: {
   limit: number
   locale?: TypedLocale
@@ -681,14 +651,6 @@ export type CollectionConfig<TSlug extends CollectionSlug = any> = {
   endpoints?: false | Omit<Endpoint, 'root'>[]
   fields: Field[]
   /**
-   * Enable folder hierarchy preset for this collection.
-   * Sets hierarchy with folder defaults: allowHasMany: false, FolderIcon, useHeaderButton: true
-   *
-   * Use `true` for defaults, or object for customization.
-   * Cannot be used together with `tags` or `hierarchy`.
-   */
-  folders?: boolean | FoldersConfig
-  /**
    * GraphQL configuration
    */
   graphQL?:
@@ -703,11 +665,16 @@ export type CollectionConfig<TSlug extends CollectionSlug = any> = {
    * Enable hierarchical tree structure for this collection
    *
    * Use `true` to enable with defaults (auto-detects parent field)
-   * or provide configuration object
+   * or provide a configuration object.
+   * Set `preset` to `folders` or `tags` for preset defaults.
    *
    * @example
    * // Enable with defaults
    * hierarchy: true
+   *
+   * @example
+   * // Enable folder defaults
+   * hierarchy: { preset: 'folders' }
    *
    * @example
    * // Customize field names and slugify function
@@ -762,14 +729,6 @@ export type CollectionConfig<TSlug extends CollectionSlug = any> = {
    */
   orderable?: boolean
   slug: string
-  /**
-   * Enable tags hierarchy preset for this collection.
-   * Sets hierarchy with tag defaults: allowHasMany: true, TagIcon
-   *
-   * Use `true` for defaults, or object for customization.
-   * Cannot be used together with `folders` or `hierarchy`.
-   */
-  tags?: boolean | TagsConfig
   /**
    * Add `createdAt`, `deletedAt` and `updatedAt` fields
    *

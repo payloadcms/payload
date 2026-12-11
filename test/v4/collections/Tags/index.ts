@@ -22,7 +22,8 @@ const Tags: CollectionConfig = {
       type: 'textarea',
     },
   ],
-  tags: {
+  hierarchy: {
+    preset: 'tags',
     admin: {
       treeLimit: 4,
     },

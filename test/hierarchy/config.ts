@@ -220,7 +220,8 @@ export const Folders: CollectionConfig = {
       type: 'checkbox',
     },
   ],
-  folders: {
+  hierarchy: {
+    preset: 'folders',
     collectionSpecific: { fieldName: 'allowedTypes' },
     parentFieldName: 'parentFolder',
   },
