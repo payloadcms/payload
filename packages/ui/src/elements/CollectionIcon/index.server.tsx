@@ -9,18 +9,21 @@ import { RenderServerComponent } from '../RenderServerComponent/index.js'
 export function renderCollectionIcon({
   collectionConfig,
   importMap,
+  placement,
   sizeVariant = 'default',
 }: {
   collectionConfig: SanitizedCollectionConfig
   importMap: ImportMap
+  placement: NonNullable<CollectionIconProps['placement']>
   sizeVariant?: CollectionIconProps['sizeVariant']
 }): React.ReactNode {
+  const size = sizeVariant === 'small' ? 16 : 24
   const customIcon = RenderServerComponent({
-    clientProps: { sizeVariant } satisfies CollectionIconProps,
+    clientProps: { placement, size, sizeVariant },
     Component: collectionConfig.admin.components?.Icon,
     importMap,
   })
   const DefaultIcon = collectionConfig.upload ? MediaIcon : DocumentIcon
 
-  return customIcon ?? <DefaultIcon size={sizeVariant === 'small' ? 16 : 24} />
+  return customIcon ?? <DefaultIcon size={size} />
 }
