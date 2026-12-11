@@ -118,6 +118,10 @@ export const deleteOperation = async <
       where: incomingWhere,
     } = args
 
+    // Delete hooks can remove another document from the selected batch.
+    const hasDeleteHooks = Boolean(
+      collectionConfig.hooks?.beforeDelete?.length || collectionConfig.hooks?.afterDelete?.length,
+    )
     const where = cloneWhere(incomingWhere)
 
     if (!where) {
@@ -239,7 +243,13 @@ export const deleteOperation = async <
     // afterRead - Fields, afterRead - Collection, afterDelete - Collection
     // /////////////////////////////////////
 
-    const runAfterDeleteWork = async (doc: Doc): Promise<ResultDoc> => {
+    const runAfterDeleteWork = async ({
+      doc,
+      skipDeleteHooks = false,
+    }: {
+      doc: Doc
+      skipDeleteHooks?: boolean
+    }): Promise<ResultDoc> => {
       let result = await afterRead({
         collection: collectionConfig,
         context: req.context,
@@ -275,7 +285,7 @@ export const deleteOperation = async <
         }
       }
 
-      if (collectionConfig.hooks?.afterDelete?.length) {
+      if (!skipDeleteHooks && collectionConfig.hooks?.afterDelete?.length) {
         for (const hook of collectionConfig.hooks.afterDelete) {
           result =
             (await hook({
@@ -292,9 +302,8 @@ export const deleteOperation = async <
     }
 
     /**
-     * One transaction and one set of database calls per document. Only used when
-     * `bulkOperationsSingleTransaction` is enabled, which requires each document to be committed
-     * on its own and therefore cannot share a batched write with the rest of the operation.
+     * Finish each document before advancing when delete hooks may modify the batch,
+     * or when the adapter requires a separate transaction for each document.
      */
     const deleteDocumentIndividually = async (doc: Doc): Promise<null | ResultDoc> => {
       const hasIndividualFileScope = Boolean(collectionConfig.upload)
@@ -304,7 +313,30 @@ export const deleteOperation = async <
       }
 
       try {
-        const docShouldCommit = await initTransaction(req)
+        const docShouldCommit = !args.disableTransaction && (await initTransaction(req))
+
+        if (hasDeleteHooks) {
+          const currentDoc = await payload.db.findOne({
+            collection: collectionConfig.slug,
+            locale: locale!,
+            req,
+            select: { id: true },
+            where: { id: { equals: doc.id } },
+          })
+
+          // A previous document's hook may already have deleted this selection.
+          // Keep its response entry without repeating delete hooks or cleanup.
+          if (!currentDoc) {
+            const result = await runAfterDeleteWork({ doc, skipDeleteHooks: true })
+            if (docShouldCommit) {
+              await commitTransaction(req)
+            }
+            if (hasIndividualFileScope) {
+              await completeFileOperationScope({ req })
+            }
+            return result
+          }
+        }
 
         await checkDocumentLockStatus({
           id: doc.id,
@@ -353,7 +385,7 @@ export const deleteOperation = async <
           })
         }
 
-        const result = await runAfterDeleteWork(doc)
+        const result = await runAfterDeleteWork({ doc })
 
         if (docShouldCommit) {
           await commitTransaction(req)
@@ -365,7 +397,9 @@ export const deleteOperation = async <
 
         return result
       } catch (error) {
-        await killTransaction(req)
+        if (req.payload.db.bulkOperationsSingleTransaction) {
+          await killTransaction(req)
+        }
         if (hasIndividualFileScope) {
           await abortFileOperationScope({ req })
         }
@@ -505,7 +539,7 @@ export const deleteOperation = async <
       await Promise.all(
         deletable.map(async (entry) => {
           try {
-            results[entry.index] = await runAfterDeleteWork(entry.doc)
+            results[entry.index] = await runAfterDeleteWork({ doc: entry.doc })
           } catch (error) {
             pushError(entry.doc.id, error)
           }
@@ -517,8 +551,8 @@ export const deleteOperation = async <
 
     let awaitedDocs: (null | ResultDoc)[]
 
-    if (req.payload.db.bulkOperationsSingleTransaction) {
-      // Process sequentially so that each document's transaction is isolated from the next
+    if (hasDeleteHooks || req.payload.db.bulkOperationsSingleTransaction) {
+      // Finish each deletion before a hook can encounter another selected document.
       awaitedDocs = []
 
       for (const doc of docs) {
