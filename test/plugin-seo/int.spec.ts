@@ -193,6 +193,23 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
     }
   })
 
+  test('should resolve the frontend URL against serverURL', async ({ payload, restClient }) => {
+    await restClient.login({ slug: 'users' })
+
+    const { serverURL } = payload.config
+    payload.config.serverURL = 'https://cms.example.com'
+
+    try {
+      const response = await restClient.POST('/plugin-seo/generate-url', {
+        body: JSON.stringify({ collectionSlug: pagesSlug, doc: { slug: 'example-page' } }),
+      })
+
+      expect((await response.json()).result).toBe('https://cms.example.com/en/example-page')
+    } finally {
+      payload.config.serverURL = serverURL
+    }
+  })
+
   test('should generate metadata for collections with manually configured SEO fields', async ({
     restClient,
   }) => {
