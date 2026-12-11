@@ -301,7 +301,7 @@ export const deleteOperation = async <
 
     /** Finish hierarchy writes sequentially, or commit each document on its own when required. */
     const deleteDocumentIndividually = async (doc: Doc): Promise<null | ResultDoc> => {
-      const docKey = getDocumentKey({
+      const docKey = generateDocumentKey({
         id: doc.id,
         collectionSlug: collectionConfig.slug,
       })
