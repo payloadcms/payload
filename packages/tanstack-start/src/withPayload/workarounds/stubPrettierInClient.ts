@@ -16,19 +16,25 @@ export function stubPrettierInClient(): PluginOption {
   return {
     name: 'payload:stub-prettier-in-client',
     enforce: 'pre',
-    load(id) {
-      if (id === RESOLVED_ID) {
-        return 'export const format = (source) => source;\nexport default { format };'
-      }
+    load: {
+      filter: { id: /^\x00payload:prettier-client-stub$/ },
+      handler(id) {
+        if (id === RESOLVED_ID) {
+          return 'export const format = (source) => source;\nexport default { format };'
+        }
+      },
     },
-    resolveId(id, importer, options) {
-      if (options?.ssr) {
-        return
-      }
-      // Only stub the type-gen import; leave a host's own client `prettier` alone.
-      if (id === 'prettier' && importer?.includes('json-schema-to-typescript')) {
-        return RESOLVED_ID
-      }
+    resolveId: {
+      filter: { id: /^prettier$/ },
+      handler(id, importer, options) {
+        if (options?.ssr) {
+          return
+        }
+        // Only stub the type-gen import; leave a host's own client `prettier` alone.
+        if (id === 'prettier' && importer?.includes('json-schema-to-typescript')) {
+          return RESOLVED_ID
+        }
+      },
     },
   }
 }

@@ -74,73 +74,82 @@ export function ssrStripDistStyleImports(): PluginOption {
   return {
     name: 'payload:ssr-strip-dist-style-imports',
     enforce: 'pre',
-    load(id) {
-      if (id === '\0ssr-empty-style') {
-        return ''
-      }
+    load: {
+      filter: { id: /^\x00ssr-empty-style$/ },
+      handler(id) {
+        if (id === '\0ssr-empty-style') {
+          return ''
+        }
+      },
     },
-    resolveId(id, importer, options) {
-      const envName = (this as any).environment?.name as string | undefined
-      const isServerEnv = options?.ssr || (envName && envName !== 'client')
-      if (!isServerEnv) {
-        return
-      }
-      // Do NOT strip in the RSC environment. Server components (e.g. the admin
-      // `Nav`, a non-'use client' component that `import './index.css'`) render
-      // in the RSC graph, and `@vitejs/plugin-rsc` must SEE their `.css` imports
-      // there to collect them as client stylesheets. Stripping them here means
-      // their CSS is never emitted and the admin renders unstyled (broken nav
-      // scroll/layout, etc.). The Node-side `.css` no-op is handled by
-      // the test dev server's asset loader and by Vite's CSS extraction (build), so the
-      // crash this plugin guards against does not require touching the RSC env.
-      if (envName === 'rsc') {
-        return
-      }
-      if (!STYLE_EXTENSION_RE.test(id)) {
-        return
-      }
-      if (importer && (/\/dist\//.test(importer) || PAYLOAD_PKG_SRC_RE.test(importer))) {
-        return '\0ssr-empty-style'
-      }
-      if (/^@?[a-z]/.test(id) && !id.startsWith('.') && !id.startsWith('/')) {
-        return '\0ssr-empty-style'
-      }
+    resolveId: {
+      filter: { id: STYLE_EXTENSION_RE },
+      handler(id, importer, options) {
+        const envName = (this as any).environment?.name as string | undefined
+        const isServerEnv = options?.ssr || (envName && envName !== 'client')
+        if (!isServerEnv) {
+          return
+        }
+        // Do NOT strip in the RSC environment. Server components (e.g. the admin
+        // `Nav`, a non-'use client' component that `import './index.css'`) render
+        // in the RSC graph, and `@vitejs/plugin-rsc` must SEE their `.css` imports
+        // there to collect them as client stylesheets. Stripping them here means
+        // their CSS is never emitted and the admin renders unstyled (broken nav
+        // scroll/layout, etc.). The Node-side `.css` no-op is handled by
+        // the test dev server's asset loader and by Vite's CSS extraction (build), so the
+        // crash this plugin guards against does not require touching the RSC env.
+        if (envName === 'rsc') {
+          return
+        }
+        if (!STYLE_EXTENSION_RE.test(id)) {
+          return
+        }
+        if (importer && (/\/dist\//.test(importer) || PAYLOAD_PKG_SRC_RE.test(importer))) {
+          return '\0ssr-empty-style'
+        }
+        if (/^@?[a-z]/.test(id) && !id.startsWith('.') && !id.startsWith('/')) {
+          return '\0ssr-empty-style'
+        }
+      },
     },
-    transform(code, id) {
-      const envName = (this as any).environment?.name as string | undefined
-      const isServerEnv = envName && envName !== 'client'
-      if (!isServerEnv) {
-        return
-      }
-      // In the RSC env, only strip from the version-diff component trees (see
-      // `DIFF_VIEW_COMPONENT_RE`). Every other server component (the admin
-      // `Nav`, etc.) must keep its `.css` import so plugin-rsc can collect it —
-      // see the matching note in `resolveId` above.
-      if (envName === 'rsc' && !DIFF_VIEW_COMPONENT_RE.test(id)) {
-        return
-      }
-      // Only touch Payload dependency files: published `node_modules/.../dist/`
-      // builds, or workspace `…/packages/<pkg>/src/…` sources in the core-dev /
-      // test setup. Don't strip from the consumer's own app source — devs may
-      // legitimately want SSR-rendered <link>s from their own CSS imports.
-      const isPayloadDistFile = /\/node_modules\//.test(id) && /\/dist\//.test(id)
-      const isPayloadSrcFile = PAYLOAD_PKG_SRC_RE.test(id)
-      if (!isPayloadDistFile && !isPayloadSrcFile) {
-        return
-      }
-      // Allow a trailing query (`?v=…`, `?t=…`): Vite appends version/timestamp
-      // queries to module ids, especially in the RSC graph, so a strict `$`
-      // anchor would skip e.g. `icons/Check/index.js?v=83de8543`.
-      if (!/\.[mc]?[jt]sx?(?:$|\?)/.test(id)) {
-        return
-      }
-      if (!STATIC_STYLE_IMPORT_RE.test(code)) {
+    transform: {
+      filter: { code: /\bimport\s+['"][^'"]+\.(?:s?css|less)['"]/, id: /\.[mc]?[jt]sx?(?:$|\?)/ },
+      handler(code, id) {
+        const envName = (this as any).environment?.name as string | undefined
+        const isServerEnv = envName && envName !== 'client'
+        if (!isServerEnv) {
+          return
+        }
+        // In the RSC env, only strip from the version-diff component trees (see
+        // `DIFF_VIEW_COMPONENT_RE`). Every other server component (the admin
+        // `Nav`, etc.) must keep its `.css` import so plugin-rsc can collect it —
+        // see the matching note in `resolveId` above.
+        if (envName === 'rsc' && !DIFF_VIEW_COMPONENT_RE.test(id)) {
+          return
+        }
+        // Only touch Payload dependency files: published `node_modules/.../dist/`
+        // builds, or workspace `…/packages/<pkg>/src/…` sources in the core-dev /
+        // test setup. Don't strip from the consumer's own app source — devs may
+        // legitimately want SSR-rendered <link>s from their own CSS imports.
+        const isPayloadDistFile = /\/node_modules\//.test(id) && /\/dist\//.test(id)
+        const isPayloadSrcFile = PAYLOAD_PKG_SRC_RE.test(id)
+        if (!isPayloadDistFile && !isPayloadSrcFile) {
+          return
+        }
+        // Allow a trailing query (`?v=…`, `?t=…`): Vite appends version/timestamp
+        // queries to module ids, especially in the RSC graph, so a strict `$`
+        // anchor would skip e.g. `icons/Check/index.js?v=83de8543`.
+        if (!/\.[mc]?[jt]sx?(?:$|\?)/.test(id)) {
+          return
+        }
+        if (!STATIC_STYLE_IMPORT_RE.test(code)) {
+          STATIC_STYLE_IMPORT_RE.lastIndex = 0
+          return
+        }
         STATIC_STYLE_IMPORT_RE.lastIndex = 0
-        return
-      }
-      STATIC_STYLE_IMPORT_RE.lastIndex = 0
-      const stripped = code.replace(STATIC_STYLE_IMPORT_RE, '')
-      return { code: stripped, map: null }
+        const stripped = code.replace(STATIC_STYLE_IMPORT_RE, '')
+        return { code: stripped, map: null }
+      },
     },
   }
 }

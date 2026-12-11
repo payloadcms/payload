@@ -17,68 +17,74 @@ export function wrapCjsForClient(): PluginOption {
     name: 'payload:wrap-cjs-client',
     apply: 'serve',
     enforce: 'post',
-    transform(code, id, options) {
-      if (options?.ssr) {
-        return
-      }
+    transform: {
+      filter: {
+        code: /module\.exports|exports\.|Object\.defineProperty\(exports/,
+        id: { include: /\/node_modules\/.*\.c?js(?:$|\?)/, exclude: /\/node_modules\/\.vite\// },
+      },
+      handler(code, id, options) {
+        if (options?.ssr) {
+          return
+        }
 
-      if (!id.includes('/node_modules/') || id.includes('/node_modules/.vite/')) {
-        return
-      }
+        if (!id.includes('/node_modules/') || id.includes('/node_modules/.vite/')) {
+          return
+        }
 
-      const cleanId = id.replace(/\?.*$/, '')
-      if (!cleanId.endsWith('.js') && !cleanId.endsWith('.cjs')) {
-        return
-      }
+        const cleanId = id.replace(/\?.*$/, '')
+        if (!cleanId.endsWith('.js') && !cleanId.endsWith('.cjs')) {
+          return
+        }
 
-      if (code.includes('import ') || code.includes('export ')) {
-        return
-      }
+        if (code.includes('import ') || code.includes('export ')) {
+          return
+        }
 
-      if (
-        !code.includes('module.exports') &&
-        !code.includes('exports.') &&
-        !code.includes('Object.defineProperty(exports')
-      ) {
-        return
-      }
+        if (
+          !code.includes('module.exports') &&
+          !code.includes('exports.') &&
+          !code.includes('Object.defineProperty(exports')
+        ) {
+          return
+        }
 
-      const namedExports = extractCjsExports(code)
-      const names = Object.keys(namedExports)
+        const namedExports = extractCjsExports(code)
+        const names = Object.keys(namedExports)
 
-      const declaredIdentifiers = extractDeclaredIdentifiers(code)
-      const safeNames = names.filter((name) => !declaredIdentifiers.has(name))
+        const declaredIdentifiers = extractDeclaredIdentifiers(code)
+        const safeNames = names.filter((name) => !declaredIdentifiers.has(name))
 
-      // If the module already declares its own top-level `require` (rare but
-      // possible for hand-written CJS), skip injecting our stub so we don't
-      // produce a `SyntaxError: Identifier 'require' has already been declared`.
-      const injectRequireStub = !declaredIdentifiers.has('require')
+        // If the module already declares its own top-level `require` (rare but
+        // possible for hand-written CJS), skip injecting our stub so we don't
+        // produce a `SyntaxError: Identifier 'require' has already been declared`.
+        const injectRequireStub = !declaredIdentifiers.has('require')
 
-      const wrapped = [
-        `var module = { exports: {} };`,
-        `var exports = module.exports;`,
-        // Expose a `require` stub so UMD wrappers that gate their CJS branch on
-        // `typeof require === 'function'` (e.g. pluralize) take that branch and
-        // assign to our `module.exports` instead of falling through to the
-        // browser-globals branch (`root.foo = ...`), which throws in strict ESM
-        // because the IIFE receives `this === undefined`.
-        // The stub throws on actual invocation so any module that *really* needs
-        // require fails loudly instead of silently misbehaving.
-        injectRequireStub
-          ? `var require = function require() { throw new Error("require() is not available in the browser bundle"); };`
-          : ``,
-        ``,
-        code,
-        ``,
-        `var __cjs_result__ = module.exports;`,
-        `export default __cjs_result__;`,
-        ...safeNames.map(
-          (name) =>
-            `export var ${name} = typeof __cjs_result__ === 'object' && __cjs_result__ !== null ? __cjs_result__["${name}"] : undefined;`,
-        ),
-      ].join('\n')
+        const wrapped = [
+          `var module = { exports: {} };`,
+          `var exports = module.exports;`,
+          // Expose a `require` stub so UMD wrappers that gate their CJS branch on
+          // `typeof require === 'function'` (e.g. pluralize) take that branch and
+          // assign to our `module.exports` instead of falling through to the
+          // browser-globals branch (`root.foo = ...`), which throws in strict ESM
+          // because the IIFE receives `this === undefined`.
+          // The stub throws on actual invocation so any module that *really* needs
+          // require fails loudly instead of silently misbehaving.
+          injectRequireStub
+            ? `var require = function require() { throw new Error("require() is not available in the browser bundle"); };`
+            : ``,
+          ``,
+          code,
+          ``,
+          `var __cjs_result__ = module.exports;`,
+          `export default __cjs_result__;`,
+          ...safeNames.map(
+            (name) =>
+              `export var ${name} = typeof __cjs_result__ === 'object' && __cjs_result__ !== null ? __cjs_result__["${name}"] : undefined;`,
+          ),
+        ].join('\n')
 
-      return { code: wrapped, map: null }
+        return { code: wrapped, map: null }
+      },
     },
   }
 }
