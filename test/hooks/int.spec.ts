@@ -1,4 +1,4 @@
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
 import path from 'path'
 import { AuthenticationError, reload } from 'payload'
@@ -63,6 +63,184 @@ describe('Hooks', () => {
       })
     })
   }
+
+  describe('overlapping nested deletes', () => {
+    for (const hook of ['beforeDelete', 'afterDelete'] as const) {
+      for (const perDocumentTransactions of [false, true]) {
+        for (const parentFirst of [false, true]) {
+          it(`should delete each selected document once from ${hook} with parent first ${parentFirst} and per-document transactions ${perDocumentTransactions}`, async () => {
+            const documents = await Promise.all([
+              payload.create({
+                collection: beforeOperationSlug,
+                overrideAccess: true,
+                data: { category: 'first' },
+              }),
+              payload.create({
+                collection: beforeOperationSlug,
+                overrideAccess: true,
+                data: { category: 'second' },
+              }),
+            ])
+            const where = { id: { in: documents.map(({ id }) => id) } }
+            const { docs: ordered } = await payload.db.find({
+              collection: beforeOperationSlug,
+              where,
+            })
+            const parent = ordered[parentFirst ? 0 : 1]!
+            const child = ordered[parentFirst ? 1 : 0]!
+            const hooks = payload.collections[beforeOperationSlug].config.hooks
+            const originalBeforeDelete = hooks.beforeDelete
+            const originalAfterDelete = hooks.afterDelete
+            const originalTransactionMode = payload.db.bulkOperationsSingleTransaction
+            const beforeCalls: (number | string)[] = []
+            const afterCalls: (number | string)[] = []
+            const nestedErrors: unknown[] = []
+
+            const deleteChild = async ({
+              id,
+              req,
+            }: {
+              id: number | string
+              req: PayloadRequest
+            }) => {
+              if (id === parent.id) {
+                const nested = await payload.delete({
+                  collection: beforeOperationSlug,
+                  overrideAccess: true,
+                  req,
+                  where: { id: { equals: child.id } },
+                })
+                nestedErrors.push(...nested.errors)
+              }
+            }
+            hooks.beforeDelete = [
+              ...originalBeforeDelete,
+              ({ id }) => {
+                beforeCalls.push(id)
+              },
+              ...(hook === 'beforeDelete' ? [deleteChild] : []),
+            ]
+            hooks.afterDelete = [
+              ...originalAfterDelete,
+              ({ id }) => {
+                afterCalls.push(id)
+              },
+              ...(hook === 'afterDelete' ? [deleteChild] : []),
+            ]
+            payload.db.bulkOperationsSingleTransaction = perDocumentTransactions
+
+            try {
+              const result = await payload.delete({
+                collection: beforeOperationSlug,
+                overrideAccess: true,
+                select: { id: true },
+                where,
+              })
+              expect(result.docs.every((doc) => !('category' in doc))).toBe(true)
+              expect(result.errors).toEqual([])
+              expect(nestedErrors).toEqual([])
+              expect(result.docs.map(({ id }) => id).sort()).toEqual(
+                documents.map(({ id }) => id).sort(),
+              )
+              expect(beforeCalls).toHaveLength(2)
+              expect(new Set(beforeCalls)).toEqual(new Set(documents.map(({ id }) => id)))
+              expect(afterCalls).toHaveLength(2)
+              expect(new Set(afterCalls)).toEqual(new Set(documents.map(({ id }) => id)))
+              expect(
+                (
+                  await payload.count({
+                    collection: beforeOperationSlug,
+                    overrideAccess: true,
+                    where,
+                  })
+                ).totalDocs,
+              ).toBe(0)
+            } finally {
+              hooks.beforeDelete = originalBeforeDelete
+              hooks.afterDelete = originalAfterDelete
+              payload.db.bulkOperationsSingleTransaction = originalTransactionMode
+              await payload.delete({ collection: beforeOperationSlug, overrideAccess: true, where })
+            }
+          })
+        }
+      }
+    }
+
+    it.skipIf(
+      ['cosmosdb', 'd1', 'firestore', 'sqlite', 'sqlite-uuid', 'sqlite-uuidv7'].includes(
+        process.env.PAYLOAD_DATABASE || 'mongodb',
+      ),
+    )('should retry a selected document after its nested deletion rolls back', async () => {
+      const documents = await Promise.all([
+        payload.create({
+          collection: beforeOperationSlug,
+          overrideAccess: true,
+          data: { category: 'rollback parent' },
+        }),
+        payload.create({
+          collection: beforeOperationSlug,
+          overrideAccess: true,
+          data: { category: 'rollback child' },
+        }),
+      ])
+      const where = { id: { in: documents.map(({ id }) => id) } }
+      const {
+        docs: [parent, child],
+      } = await payload.db.find({ collection: beforeOperationSlug, where })
+      const hooks = payload.collections[beforeOperationSlug].config.hooks
+      const originalBeforeDelete = hooks.beforeDelete
+      const originalAfterDelete = hooks.afterDelete
+      const originalTransactionMode = payload.db.bulkOperationsSingleTransaction
+      const afterCalls: (number | string)[] = []
+      hooks.beforeDelete = [
+        ...originalBeforeDelete,
+        async ({ id, req }) => {
+          if (id === parent!.id) {
+            await payload.delete({
+              collection: beforeOperationSlug,
+              id: child!.id,
+              overrideAccess: true,
+              req,
+            })
+            throw new Error('Reject parent after nested deletion')
+          }
+        },
+      ]
+      hooks.afterDelete = [
+        ...originalAfterDelete,
+        ({ id }) => {
+          afterCalls.push(id)
+        },
+      ]
+      payload.db.bulkOperationsSingleTransaction = true
+      try {
+        const result = await payload.delete({
+          collection: beforeOperationSlug,
+          overrideAccess: true,
+          where,
+        })
+        expect(result.errors).toEqual([
+          expect.objectContaining({
+            id: parent!.id,
+            message: 'Reject parent after nested deletion',
+          }),
+        ])
+        expect(result.docs.map(({ id }) => id)).toEqual([child!.id])
+        expect(afterCalls).toEqual([child!.id, child!.id])
+        const remaining = await payload.find({
+          collection: beforeOperationSlug,
+          overrideAccess: true,
+          where,
+        })
+        expect(remaining.docs.map(({ id }) => id)).toEqual([parent!.id])
+      } finally {
+        hooks.beforeDelete = originalBeforeDelete
+        hooks.afterDelete = originalAfterDelete
+        payload.db.bulkOperationsSingleTransaction = originalTransactionMode
+        await payload.delete({ collection: beforeOperationSlug, overrideAccess: true, where })
+      }
+    })
+  })
 
   describe('hook execution', () => {
     let doc

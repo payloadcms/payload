@@ -58,7 +58,10 @@ export const deleteOperation = async <
   }
 
   try {
-    const shouldCommit = !args.disableTransaction && (await initTransaction(args.req))
+    const shouldCommit =
+      !args.disableTransaction &&
+      !args.req.payload.db.bulkOperationsSingleTransaction &&
+      (await initTransaction(args.req))
     // /////////////////////////////////////
     // beforeOperation - Collection
     // /////////////////////////////////////
@@ -89,6 +92,9 @@ export const deleteOperation = async <
       where: incomingWhere,
     } = args
 
+    const hasDeleteHooks = Boolean(
+      collectionConfig.hooks?.beforeDelete?.length || collectionConfig.hooks?.afterDelete?.length,
+    )
     const where = cloneWhere(incomingWhere)
 
     if (!where) {
@@ -143,7 +149,7 @@ export const deleteOperation = async <
 
     const errors: BulkOperationResult<TSlug, TSelect>['errors'] = []
 
-    const promises = docs.map(async (doc) => {
+    const processDocument = async (doc: (typeof docs)[number]) => {
       let result
 
       const { id } = doc
@@ -155,80 +161,94 @@ export const deleteOperation = async <
           docShouldCommit = await initTransaction(req)
         }
 
-        // /////////////////////////////////////
-        // Handle potentially locked documents
-        // /////////////////////////////////////
+        const currentDoc = hasDeleteHooks
+          ? await payload.db.findOne({
+              collection: collectionConfig.slug,
+              locale: locale!,
+              req,
+              select: { id: true },
+              where: { id: { equals: id } },
+            })
+          : doc
 
-        await checkDocumentLockStatus({
-          id,
-          collectionSlug: collectionConfig.slug,
-          lockErrorMessage: `Document with ID ${id} is currently locked and cannot be deleted.`,
-          overrideLock,
-          req,
-        })
+        // Earlier hooks may already have deleted this selection. Keep its response
+        // entry without repeating delete hooks or cleanup.
+        if (currentDoc) {
+          // /////////////////////////////////////
+          // Handle potentially locked documents
+          // /////////////////////////////////////
 
-        // /////////////////////////////////////
-        // beforeDelete - Collection
-        // /////////////////////////////////////
+          await checkDocumentLockStatus({
+            id,
+            collectionSlug: collectionConfig.slug,
+            lockErrorMessage: `Document with ID ${id} is currently locked and cannot be deleted.`,
+            overrideLock,
+            req,
+          })
 
-        if (collectionConfig.hooks?.beforeDelete?.length) {
-          for (const hook of collectionConfig.hooks.beforeDelete) {
-            await hook({
+          // /////////////////////////////////////
+          // beforeDelete - Collection
+          // /////////////////////////////////////
+
+          if (collectionConfig.hooks?.beforeDelete?.length) {
+            for (const hook of collectionConfig.hooks.beforeDelete) {
+              await hook({
+                id,
+                collection: collectionConfig,
+                context: req.context,
+                req,
+              })
+            }
+          }
+
+          await deleteAssociatedFiles({
+            collectionConfig,
+            config,
+            doc,
+            overrideDelete: true,
+            req,
+          })
+
+          // /////////////////////////////////////
+          // Delete versions
+          // /////////////////////////////////////
+
+          if (collectionConfig.versions) {
+            await deleteCollectionVersions({
               id,
-              collection: collectionConfig,
-              context: req.context,
+              slug: collectionConfig.slug,
+              payload,
               req,
             })
           }
-        }
 
-        await deleteAssociatedFiles({
-          collectionConfig,
-          config,
-          doc,
-          overrideDelete: true,
-          req,
-        })
+          // /////////////////////////////////////
+          // Delete scheduled posts
+          // /////////////////////////////////////
+          if (hasScheduledPublishEnabled(collectionConfig)) {
+            await deleteScheduledPublishJobs({
+              id,
+              slug: collectionConfig.slug,
+              payload,
+              req,
+            })
+          }
 
-        // /////////////////////////////////////
-        // Delete versions
-        // /////////////////////////////////////
+          // /////////////////////////////////////
+          // Delete document
+          // /////////////////////////////////////
 
-        if (collectionConfig.versions) {
-          await deleteCollectionVersions({
-            id,
-            slug: collectionConfig.slug,
-            payload,
+          await payload.db.deleteOne({
+            collection: collectionConfig.slug,
             req,
-          })
-        }
-
-        // /////////////////////////////////////
-        // Delete scheduled posts
-        // /////////////////////////////////////
-        if (hasScheduledPublishEnabled(collectionConfig)) {
-          await deleteScheduledPublishJobs({
-            id,
-            slug: collectionConfig.slug,
-            payload,
-            req,
-          })
-        }
-
-        // /////////////////////////////////////
-        // Delete document
-        // /////////////////////////////////////
-
-        await payload.db.deleteOne({
-          collection: collectionConfig.slug,
-          req,
-          returning: false,
-          where: {
-            id: {
-              equals: id,
+            returning: false,
+            where: {
+              id: {
+                equals: id,
+              },
             },
-          },
-        })
+          })
+        }
 
         // /////////////////////////////////////
         // afterRead - Fields
@@ -280,7 +300,7 @@ export const deleteOperation = async <
         // afterDelete - Collection
         // /////////////////////////////////////
 
-        if (collectionConfig.hooks?.afterDelete?.length) {
+        if (currentDoc && collectionConfig.hooks?.afterDelete?.length) {
           for (const hook of collectionConfig.hooks.afterDelete) {
             result =
               (await hook({
@@ -314,18 +334,17 @@ export const deleteOperation = async <
         })
       }
       return null
-    })
+    }
 
-    // Process sequentially when using single transaction mode to avoid shared state issues
-    // Process in parallel when using one transaction for better performance
+    // Finish each deletion before a hook can encounter another selected document.
     let awaitedDocs
-    if (req.payload.db.bulkOperationsSingleTransaction) {
+    if (hasDeleteHooks || req.payload.db.bulkOperationsSingleTransaction) {
       awaitedDocs = []
-      for (const promise of promises) {
-        awaitedDocs.push(await promise)
+      for (const doc of docs) {
+        awaitedDocs.push(await processDocument(doc))
       }
     } else {
-      awaitedDocs = await Promise.all(promises)
+      awaitedDocs = await Promise.all(docs.map(processDocument))
     }
 
     // /////////////////////////////////////

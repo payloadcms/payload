@@ -259,6 +259,32 @@ The following arguments are provided to the `afterRead` hook:
 
 Runs before the `delete` operation. Returned values are discarded.
 
+Bulk deletes process documents sequentially when a collection has `beforeDelete` or `afterDelete` hooks. A hook can delete another selected document using the same `req`; that document remains in the bulk response, but its delete hooks and cleanup do not run again. Use a `where` query for related deletes when those documents may already have been removed by an earlier selection. Collections without delete hooks retain batched writes.
+
+```ts
+const deleteRelatedDocuments: CollectionBeforeDeleteHook = async ({
+  id,
+  req,
+}) => {
+  await req.payload.delete({
+    collection: 'pages',
+    req,
+    user: req.user,
+    overrideAccess: false,
+    where: { parent: { equals: id } },
+  })
+}
+```
+
+```ts
+import type { CollectionBeforeDeleteHook } from 'payload';
+
+const beforeDeleteHook: CollectionBeforeDeleteHook = async ({
+  req,
+  id,
+}) => {...}
+```
+
 ```ts
 import type { CollectionBeforeDeleteHook } from 'payload';
 
