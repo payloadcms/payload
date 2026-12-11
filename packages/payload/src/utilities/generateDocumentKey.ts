@@ -1,5 +1,5 @@
 /** Identifies a document by collection and ID, treating numeric and string IDs alike. */
-export function getDocumentKey({
+export function generateDocumentKey({
   id,
   collectionSlug,
 }: {

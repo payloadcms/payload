@@ -1,31 +1,24 @@
 import type { PayloadRequest } from '../types/index.js'
 
-type HierarchyOperationState = {
-  checkpoints: Map<number | string, { deleted: number; trashed: number; traversedTrash: number }>
-  deleted: Set<string>
-  trashed: Set<string>
-  traversedTrash: Set<string>
+type Completion = {
+  action: 'delete' | 'trash'
+  docKey: string
 }
 
 type HierarchyContext = {
-  _payloadHierarchyOperation?: HierarchyOperationState
+  _payloadHierarchyOperation?: Map<string, Awaited<PayloadRequest['transactionID']>>
 } & PayloadRequest['context']
 
-/**
- * Shares cascade tracking across nested Local API calls and provides cleanup callbacks
- * for the request and for failed transactions.
- */
+function getCompletionKey({ action, docKey }: Completion): string {
+  return `${action}:${docKey}`
+}
+
+/** Shares completed work across nested calls, recording the transaction that owns each entry. */
 export function beginHierarchyOperation({ req }: { req: PayloadRequest }) {
   const context: HierarchyContext = req.context
   const existing = context._payloadHierarchyOperation
-  const state: HierarchyOperationState = existing ?? {
-    checkpoints: new Map(),
-    deleted: new Set<string>(),
-    trashed: new Set<string>(),
-    traversedTrash: new Set<string>(),
-  }
-  // Context copies for nested Local API calls must share the same completion sets.
-  context._payloadHierarchyOperation = state
+  const completed = existing ?? new Map<string, Awaited<PayloadRequest['transactionID']>>()
+  context._payloadHierarchyOperation = completed
 
   return {
     close: () => {
@@ -36,33 +29,25 @@ export function beginHierarchyOperation({ req }: { req: PayloadRequest }) {
     },
     createTrackingRollback: () => {
       const transactionID = req.transactionID
-      if (!transactionID || transactionID instanceof Promise) {
-        return () => undefined
+      if (transactionID === undefined || transactionID instanceof Promise) {
+        return
       }
-      // Several selected documents may share a transaction. Rollback must undo
-      // all tracking from that transaction while retaining earlier committed work.
-      let sizes = state.checkpoints.get(transactionID)
-      if (!sizes) {
-        sizes = {
-          deleted: state.deleted.size,
-          trashed: state.trashed.size,
-          traversedTrash: state.traversedTrash.size,
-        }
-        state.checkpoints.set(transactionID, sizes)
-      }
-      const checkpoint = sizes
       return () => {
-        for (const key of ['deleted', 'trashed', 'traversedTrash'] as const) {
-          let index = 0
-          for (const docKey of state[key]) {
-            if (index++ >= checkpoint[key]) {
-              state[key].delete(docKey)
-            }
+        for (const [key, owner] of completed) {
+          if (owner === transactionID) {
+            completed.delete(key)
           }
         }
-        state.checkpoints.delete(transactionID)
       }
     },
-    state,
+    hasCompleted: (completion: Completion) => completed.has(getCompletionKey(completion)),
+    recordCompleted: async (completion: Completion) => {
+      const transactionID = await req.transactionID
+      const key = getCompletionKey(completion)
+      // Repeated work must retain its original owner, which may already have committed.
+      if (!completed.has(key)) {
+        completed.set(key, transactionID)
+      }
+    },
   }
 }

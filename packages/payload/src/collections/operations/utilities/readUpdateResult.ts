@@ -29,7 +29,7 @@ type Args = {
   showHiddenFields: boolean
 }
 
-export async function readAlreadyTrashedHierarchyDocument<
+export async function readUpdateResult<
   TSlug extends CollectionSlug,
   TSelect extends SelectFromCollectionSlug<TSlug>,
 >({

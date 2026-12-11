@@ -1,6 +1,8 @@
+import type { CollectionBeforeChangeHook, CollectionBeforeDeleteHook } from 'payload'
+
 import { AuthenticationError } from 'payload'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser, regularUser } from '../credentials.js'
@@ -27,6 +29,79 @@ import { dataHooksGlobalSlug } from './globals/Data/index.js'
 import { afterReadSlug, beforeValidateSlug, overrideAccessSlug } from './shared.js'
 
 test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
+  for (const overrideAccess of [false, true]) {
+    test(`should expose overrideAccess ${overrideAccess} to collection write hooks`, async ({
+      payload,
+    }) => {
+      const hooks = payload.collections[overrideAccessSlug].config.hooks
+      const beforeChange = hooks.beforeChange
+      const beforeDelete = hooks.beforeDelete
+      const changeHook = vi.fn<CollectionBeforeChangeHook>(({ data }) => data)
+      const deleteHook = vi.fn<CollectionBeforeDeleteHook>()
+      const createdIDs: (number | string)[] = []
+      hooks.beforeChange = [...beforeChange, changeHook]
+      hooks.beforeDelete = [...beforeDelete, deleteHook]
+
+      try {
+        const doc = await payload.create({
+          collection: overrideAccessSlug,
+          data: { title: 'Hook access flag' },
+          overrideAccess,
+        })
+        createdIDs.push(doc.id)
+        expect(changeHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        await payload.update({
+          id: doc.id,
+          collection: overrideAccessSlug,
+          data: { title: 'Updated by ID' },
+          overrideAccess,
+        })
+        expect(changeHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        await payload.update({
+          collection: overrideAccessSlug,
+          data: { title: 'Updated in bulk' },
+          overrideAccess,
+          where: { id: { equals: doc.id } },
+        })
+        expect(changeHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        const validation = await payload.validate({
+          collection: overrideAccessSlug,
+          data: { title: 'Validation candidate' },
+          overrideAccess,
+        })
+        expect(validation.valid).toBe(true)
+        expect(changeHook.mock.lastCall?.[0].operation).toBe('validate')
+        expect(changeHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        await payload.delete({ id: doc.id, collection: overrideAccessSlug, overrideAccess })
+        expect(deleteHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        const bulkDoc = await payload.create({
+          collection: overrideAccessSlug,
+          data: { title: 'Deleted in bulk' },
+          overrideAccess,
+        })
+        createdIDs.push(bulkDoc.id)
+        await payload.delete({
+          collection: overrideAccessSlug,
+          overrideAccess,
+          where: { id: { equals: bulkDoc.id } },
+        })
+        expect(deleteHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+      } finally {
+        hooks.beforeChange = beforeChange
+        hooks.beforeDelete = beforeDelete
+        await payload.delete({
+          collection: overrideAccessSlug,
+          where: { id: { in: createdIDs } },
+        })
+      }
+    })
+  }
+
   test.options.describe('transform actions', { db: 'mongo' }, () => {
     test('should create and not throw an error', async ({ payload }) => {
       // the collection has hooks that will cause an error if transform actions is not handled properly

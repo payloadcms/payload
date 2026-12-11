@@ -42,7 +42,7 @@ import { unlinkTempFiles } from '../../uploads/unlinkTempFiles.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
-import { getDocumentKey } from '../../utilities/getDocumentKey.js'
+import { generateDocumentKey } from '../../utilities/generateDocumentKey.js'
 import { hasDraftsEnabled, hasLocalizeStatusEnabled } from '../../utilities/getVersionsConfig.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
@@ -63,7 +63,7 @@ import { getLatestCollectionVersion } from '../../versions/getLatestCollectionVe
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
 import { copyDataWithFreshRowIDs } from './utilities/copyDataWithFreshRowIDs.js'
-import { readAlreadyTrashedHierarchyDocument } from './utilities/readAlreadyTrashedHierarchyDocument.js'
+import { readUpdateResult } from './utilities/readUpdateResult.js'
 import { sanitizeSortQuery } from './utilities/sanitizeSortQuery.js'
 import { updateDocument } from './utilities/update.js'
 
@@ -345,7 +345,7 @@ export const updateOperation = async <
       let currentDoc = incomingDoc
       let docWithLocales = currentDoc
       const { id } = currentDoc
-      const docKey = getDocumentKey({ id, collectionSlug: collectionConfig.slug })
+      const docKey = generateDocumentKey({ id, collectionSlug: collectionConfig.slug })
       const canSkipRepeatedTrash =
         isTrashAttempt &&
         Object.keys(bulkUpdateData).length === 1 &&
@@ -354,10 +354,10 @@ export const updateOperation = async <
         !autosave &&
         !publishAllLocalesArg &&
         !unpublishAllLocalesArg &&
-        hierarchyScope?.state.trashed.has(docKey)
+        hierarchyScope?.hasCompleted({ action: 'trash', docKey })
 
       if (canSkipRepeatedTrash) {
-        return readAlreadyTrashedHierarchyDocument<TSlug, TSelect>({
+        return readUpdateResult<TSlug, TSelect>({
           id,
           collection: collectionConfig,
           depth: depth!,
@@ -520,7 +520,7 @@ export const updateOperation = async <
         }
 
         if (isTrashAttempt) {
-          hierarchyScope?.state.trashed.add(docKey)
+          await hierarchyScope?.recordCompleted({ action: 'trash', docKey })
         }
         return updatedDoc
       } catch (error) {

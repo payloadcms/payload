@@ -1,5 +1,7 @@
 # Payload TanStack Start Cloudflare Template
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/payloadcms/payload/tree/main/templates/with-cloudflare-d1-tanstack)
+
 Payload on [TanStack Start](https://tanstack.com/start), running on Cloudflare Workers with a [D1](https://developers.cloudflare.com/d1/) database and an [R2](https://developers.cloudflare.com/r2/) bucket for media.
 
 It uses the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/), so `pnpm dev` runs your server inside `workerd`, the same runtime as production, with local D1 and R2. See [Worker limits](#worker-limits) before deploying.
@@ -35,6 +37,8 @@ pnpm payload migrate:create
 ```
 
 ## Deploying
+
+The Deploy to Cloudflare button above creates the D1 database and R2 bucket, asks for `PAYLOAD_SECRET`, then runs the migrations and deploys in Workers Builds. To deploy from your machine instead:
 
 1. Log in with `pnpm wrangler login`
 2. Create the database and bucket (`pnpm wrangler d1 create my-app`, `pnpm wrangler r2 bucket create my-app`) and put the D1 `database_id` in `wrangler.jsonc`
