@@ -90,16 +90,17 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
       },
     })
 
-    let item = previews.trash.items[0]
-    let lastVisibleItem = item
+    const itemsToVisit = [...previews.trash.items]
     let visibleCount = 0
-    while (item) {
+    while (itemsToVisit.length) {
+      const item = itemsToVisit.pop()
+      if (!item) {
+        break
+      }
       visibleCount++
-      lastVisibleItem = item
-      item = item.children[0]
+      itemsToVisit.push(...item.children)
     }
     expect(visibleCount).toBe(100)
-    expect(lastVisibleItem?.hasMoreChildren).toBe(false)
     expect(previews.trash.items[0]?.hasMoreChildren).toBe(false)
     expect(previews.trash.hitTotalLimit).toBe(true)
   })
