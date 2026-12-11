@@ -7,6 +7,7 @@ import { createServer } from 'http'
 import os from 'os'
 import path from 'path'
 import { _internal_safeFetchGlobal, createPayloadRequest, getFileByPath } from 'payload'
+import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 import { promisify } from 'util'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vitest } from 'vitest'
@@ -2831,6 +2832,100 @@ describe('Collections - Uploads', () => {
         collection: enlargeSlug,
         id: result.id,
       })
+    })
+
+    /**
+     * A JPEG stored as 1200 × 800 with EXIF orientation 6, so it shows as 800 × 1200. The stored
+     * left half (red) shows as the top half.
+     */
+    const createTurnedPhoto = async (): Promise<Buffer> => {
+      return sharp({
+        create: { background: '#0000ff', channels: 3, height: 800, width: 1200 },
+      })
+        .composite([
+          {
+            input: await sharp({
+              create: { background: '#ff0000', channels: 3, height: 800, width: 600 },
+            })
+              .png()
+              .toBuffer(),
+            left: 0,
+            top: 0,
+          },
+        ])
+        .jpeg()
+        .withMetadata({ orientation: 6 })
+        .toBuffer()
+    }
+
+    it('should save the displayed size and crop of a photo turned by its EXIF orientation', async () => {
+      const data = await createTurnedPhoto()
+
+      const doc = await payload.create({
+        collection: 'crop-only',
+        data: {},
+        file: {
+          name: `orientation-${randomUUID()}.jpg`,
+          data,
+          mimetype: 'image/jpeg',
+          size: data.length,
+        },
+      })
+
+      try {
+        expect(doc).toMatchObject({ height: 1200, width: 800 })
+
+        // The admin crop editor sends the top half of the photo as it is shown
+        const response = await restClient.PATCH(`/crop-only/${doc.id}`, {
+          body: JSON.stringify({}),
+          query: {
+            uploadEdits: {
+              crop: { height: 50, unit: '%', width: 100, x: 0, y: 0 },
+              heightInPixels: 600,
+              widthInPixels: 800,
+            },
+          },
+        })
+        const { doc: cropped } = await response.json()
+
+        expect(response.status).toBe(200)
+        expect(cropped).toMatchObject({ height: 600, width: 800 })
+
+        const croppedFile = payload.config
+          .sharp(path.join(dirname, './crop-only', cropped.filename))
+          .rotate()
+        const { info } = await croppedFile.toBuffer({ resolveWithObject: true })
+        const { channels } = await croppedFile.stats()
+
+        expect(info).toMatchObject({ height: 600, width: 800 })
+        // Only the red top half is left
+        expect(channels[0]!.mean).toBeGreaterThan(245)
+        expect(channels[2]!.mean).toBeLessThan(10)
+      } finally {
+        await payload.delete({ id: doc.id, collection: 'crop-only' })
+      }
+    })
+
+    it('should make focal point sizes of a photo turned by its EXIF orientation', async () => {
+      const data = await createTurnedPhoto()
+
+      const doc = await payload.create({
+        collection: focalOnlySlug,
+        data: {},
+        file: {
+          name: `orientation-${randomUUID()}.jpg`,
+          data,
+          mimetype: 'image/jpeg',
+          size: data.length,
+        },
+      })
+
+      try {
+        expect(doc).toMatchObject({ height: 1200, width: 800 })
+        expect(doc.sizes?.focalTest).toMatchObject({ height: 300, width: 400 })
+      } finally {
+        await payload.delete({ id: doc.id, collection: focalOnlySlug })
+      }
     })
   })
 
