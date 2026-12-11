@@ -148,14 +148,75 @@ test.describe('Standalone modals', () => {
       await expect(trigger).toBeFocused()
     })
 
+    test(`should control focus trapping independently of background isolation in a ${context}`, async ({
+      page,
+    }) => {
+      await page.goto(`${serverURL}${path}`)
+
+      const focusTrap = page.getByRole('checkbox', { name: 'Trap editor focus' })
+      const isolation = page.getByRole('checkbox', { name: 'Isolate editor background' })
+      const trigger = page.getByRole('button', { name: 'Open nonmodal dialog', exact: true })
+      const editor = page.locator('#custom-nonmodal-id')
+
+      await focusTrap.check()
+      await trigger.press('Enter')
+      await expect(editor.getByRole('heading')).toBeFocused()
+      await expect(editor).toHaveAttribute('aria-modal', 'false')
+      await expect(editor).not.toHaveAttribute('inert')
+      await expect(page.getByRole('main')).toBeVisible()
+      await page.getByRole('button', { name: 'Background action', exact: true }).click()
+      await expect(page.getByRole('status')).toHaveText('Background activated')
+      await editor.getByRole('button', { name: 'Allow background interaction' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(editor.getByRole('button', { name: 'Open modal confirmation' })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(editor).toBeHidden()
+
+      await focusTrap.uncheck()
+      await isolation.check()
+      await trigger.press('Enter')
+      await expect(editor).toBeVisible()
+      await expect(editor).toHaveAttribute('aria-modal', 'true')
+      await expect(editor).not.toHaveAttribute('inert')
+      await expect(page.getByRole('main')).toHaveCount(0)
+      await expect(editor.getByRole('heading')).not.toBeFocused()
+      await editor.getByRole('button', { name: 'Close nonmodal dialog' }).click()
+      await expect(editor).toBeHidden()
+      await expect(page.getByRole('main')).toBeVisible()
+    })
+
+    test(`should update background isolation without remounting dialog contents in a ${context}`, async ({
+      page,
+    }) => {
+      await page.goto(`${serverURL}${path}`)
+      await page.getByRole('button', { name: 'Open nonmodal dialog', exact: true }).click()
+
+      const editor = page.locator('#custom-nonmodal-id')
+      const value = editor.getByRole('textbox', { name: 'Editor value' })
+      const toggle = editor.getByRole('button', { name: 'Toggle background isolation' })
+
+      await value.fill('Unsaved editor changes')
+      await toggle.click()
+      await expect(page.getByRole('main')).toHaveCount(0)
+      await expect(editor).toHaveAttribute('aria-modal', 'true')
+      await expect(editor).not.toHaveAttribute('inert')
+      await expect(value).toHaveValue('Unsaved editor changes')
+      await toggle.click()
+      await expect(page.getByRole('main')).toBeVisible()
+      await expect(editor).toHaveAttribute('aria-modal', 'false')
+      await expect(value).toHaveValue('Unsaved editor changes')
+    })
+
     test(`should release focus trapping when it is disabled in a ${context}`, async ({ page }) => {
       await page.goto(`${serverURL}${path}`)
 
       const focusTrap = page.getByRole('checkbox', { name: 'Trap editor focus' })
+      const isolation = page.getByRole('checkbox', { name: 'Isolate editor background' })
       const trigger = page.getByRole('button', { name: 'Open nonmodal dialog', exact: true })
       const editor = page.locator('#custom-nonmodal-id')
       const title = page.locator('#background-title')
 
+      await isolation.check()
       await focusTrap.check()
       await trigger.press('Enter')
       await expect(editor.getByRole('heading')).toBeFocused()
@@ -171,11 +232,13 @@ test.describe('Standalone modals', () => {
       await expect(title).toBeFocused()
       await page.keyboard.press('Escape')
 
+      await isolation.check()
       await focusTrap.check()
       await trigger.press('Enter')
       await expect(editor.getByRole('heading')).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(editor).toBeHidden()
+      await isolation.uncheck()
       await focusTrap.uncheck()
       await trigger.press('Enter')
       await title.focus()

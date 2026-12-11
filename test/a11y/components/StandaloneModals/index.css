@@ -17,6 +17,7 @@
 
 .standalone-modal-background button,
 .standalone-modal-background input,
-.nonmodal-dialog button {
+.nonmodal-dialog button,
+.nonmodal-dialog input {
   min-block-size: var(--spacer-4);
 }
