@@ -251,6 +251,8 @@ export { ChecklistFeature } from './features/lists/checklist/server/index.js'
 export { OrderedListFeature } from './features/lists/orderedList/server/index.js'
 export { UnorderedListFeature } from './features/lists/unorderedList/server/index.js'
 
+export { MarkdownFeature } from './features/markdown/server/index.js'
+
 export { ParagraphFeature } from './features/paragraph/server/index.js'
 
 export {
