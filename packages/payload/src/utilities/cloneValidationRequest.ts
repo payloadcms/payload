@@ -34,17 +34,10 @@ export function cloneValidationRequest({
   const payloadRequest: Partial<PayloadRequest> = request
   const fetchRequest: Request | undefined =
     typeof Request !== 'undefined' && request instanceof Request ? request : undefined
-  let canCloneFetchRequest = false
-  if (fetchRequest) {
-    try {
-      canCloneFetchRequest = !fetchRequest.bodyUsed
-    } catch {
-      // Some lazy Request adapters throw when inspecting a body already consumed by the endpoint.
-    }
-  }
+  const canCloneFetchRequest = fetchRequest && !fetchRequest.bodyUsed
   let clonedRequest: Record<string, unknown>
 
-  if (fetchRequest && canCloneFetchRequest) {
+  if (canCloneFetchRequest) {
     clonedRequest = fetchRequest.clone() as unknown as Record<string, unknown>
   } else {
     clonedRequest = {}
