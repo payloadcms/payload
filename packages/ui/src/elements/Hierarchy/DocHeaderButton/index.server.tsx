@@ -4,8 +4,8 @@ import React from 'react'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary
 import { HierarchyButtonClient } from '../../../exports/client/index.js'
-import { FolderIcon } from '../../../icons/Folder/index.js'
-import { RenderServerComponent } from '../../RenderServerComponent/index.js'
+import { DiagramIcon } from '../../../icons/Diagram/index.js'
+import { renderCollectionIcon } from '../../CollectionIcon/index.server.js'
 
 export type HierarchyButtonServerProps = {
   fieldName: string
@@ -23,29 +23,31 @@ export const HierarchyButton: React.FC<HierarchyButtonServerProps> = ({
   const hierarchyCollectionConfig = payload.config.collections.find(
     (c) => c.slug === hierarchyCollectionSlug,
   )
-  const hierarchyConfig =
-    hierarchyCollectionConfig?.hierarchy && typeof hierarchyCollectionConfig.hierarchy === 'object'
-      ? hierarchyCollectionConfig.hierarchy
-      : undefined
-  const IconComponent = hierarchyConfig?.admin.components.Icon
+  const Icon = hierarchyCollectionConfig?.hierarchy ? (
+    renderCollectionIcon({
+      collectionConfig: hierarchyCollectionConfig,
+      importMap: payload.importMap,
+      placement: 'document-header',
+    })
+  ) : (
+    <DiagramIcon size={16} />
+  )
 
-  const icon =
-    !IconComponent || IconComponent === '@payloadcms/ui#FolderIcon' ? (
-      <FolderIcon size={16} />
-    ) : (
-      RenderServerComponent({
-        Component: IconComponent,
+  const MoveDrawerIcon = hierarchyCollectionConfig?.hierarchy
+    ? renderCollectionIcon({
+        collectionConfig: hierarchyCollectionConfig,
         importMap: payload.importMap,
-        key: `hierarchy-icon-${hierarchyCollectionSlug}`,
+        placement: 'move-drawer',
       })
-    )
+    : undefined
 
   return (
     <HierarchyButtonClient
       fieldName={fieldName}
       hasMany={hasMany}
       hierarchyCollectionSlug={hierarchyCollectionSlug}
-      Icon={icon}
+      Icon={Icon}
+      MoveDrawerIcon={MoveDrawerIcon}
     />
   )
 }
