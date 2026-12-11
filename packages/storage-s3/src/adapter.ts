@@ -48,6 +48,22 @@ export function createS3Adapter({
     },
     deleteFile: deleteStoredFile,
 
+    getObject: async ({ objectVersion, range, signal, storageFilePath }) => {
+      const { getS3Object } = await import('./storedObject.js')
+      return getS3Object({
+        bucket,
+        client: getStorageClient(),
+        objectVersion,
+        range,
+        signal,
+        storageFilePath,
+      })
+    },
+    headObject: async ({ storageFilePath }) => {
+      const { headS3Object } = await import('./storedObject.js')
+      return headS3Object({ bucket, client: getStorageClient(), storageFilePath })
+    },
+
     generateURL: ({ filename, prefix: urlPrefix = '' }) =>
       generateURL({
         bucket,

@@ -12,6 +12,7 @@ import { deleteFile } from './deleteFile.js'
 import { getFile } from './getFile.js'
 import { getHandleMultiPartUpload } from './handleMultiPartUpload.js'
 import { createSegmentedUpload } from './segmentedUpload.js'
+import { getR2Object, headR2Object } from './storedObject.js'
 import { uploadFile } from './uploadFile.js'
 
 interface CreateR2AdapterArgs {
@@ -111,6 +112,10 @@ export function createR2Adapter({
         mimeType: file.mimeType,
         storageFilePath,
       }),
+
+    getObject: ({ objectVersion, range, signal, storageFilePath }) =>
+      getR2Object({ bucket, objectVersion, range, signal, storageFilePath }),
+    headObject: ({ storageFilePath }) => headR2Object({ bucket, storageFilePath }),
 
     staticHandler: (
       req,

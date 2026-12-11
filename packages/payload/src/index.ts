@@ -2124,6 +2124,12 @@ export { getFileByPath } from './uploads/getFileByPath.js'
 export { registerUploadVariants } from './uploads/registerUploadVariants.js'
 export { _internal_safeFetchGlobal } from './uploads/safeFetch.js'
 export type * from './uploads/sessions/types.js'
+export type {
+  StoredObjectHead,
+  StoredObjectRange,
+  StoredObjectRead,
+  StoredObjectReader,
+} from './uploads/storedObjects/types.js'
 export type * from './uploads/transformers/types.js'
 export type * from './uploads/types.js'
 export { addDataAndFileToRequest } from './utilities/addDataAndFileToRequest.js'

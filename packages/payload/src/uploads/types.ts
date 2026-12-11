@@ -5,6 +5,7 @@ import type { PayloadRequest } from '../types/index.js'
 import type { StagedObject } from './fileVersioning/fileOperationManager.js'
 import type { StoredFileRole } from './fileVersioning/types.js'
 import type { SegmentedUploadCapability, UploadSessionTransferConfig } from './sessions/types.js'
+import type { StoredObjectReader } from './storedObjects/types.js'
 
 export type OriginalFileData = {
   _objectKey?: string
@@ -277,10 +278,14 @@ export type UploadConfig = {
       trackStagedObject: (object: StagedObject) => void
     }) => Promise<void>
     delete: (args: { key: string; req: PayloadRequest }) => Promise<void>
+    /** Set together with `headObject` when the storage adapter can read byte ranges. */
+    getObject?: StoredObjectReader['getObject']
     hasLegacyFile?: (args: {
       doc: Record<string, unknown>
       req: PayloadRequest
     }) => Promise<boolean>
+    /** Set together with `getObject` when the storage adapter can read byte ranges. */
+    headObject?: StoredObjectReader['headObject']
     move?: (args: {
       from: string
       req: PayloadRequest

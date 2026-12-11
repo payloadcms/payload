@@ -458,6 +458,12 @@ If you need to create a custom storage adapter, you can use the [`@payloadcms/pl
 Reference any of the existing storage adapters for guidance on how this should be structured. Create an adapter following the `GeneratedAdapter` interface. Then, pass the adapter to the `cloudStorage` plugin.
 
 ```ts
+import type {
+  StoredObjectHead,
+  StoredObjectRange,
+  StoredObjectRead,
+} from 'payload'
+
 type FileOperationArgs = {
   collection: SanitizedCollectionConfig
   from: string
@@ -482,8 +488,21 @@ export interface GeneratedAdapter {
    * Generates the public URL for a file
    */
   generateURL?: GenerateURL
+  getObject?: (args: {
+    collection: CollectionConfig
+    objectVersion?: string
+    range: StoredObjectRange
+    req: PayloadRequest
+    signal?: AbortSignal
+    storageFilePath: string
+  }) => Promise<StoredObjectRead>
   handleDelete: HandleDelete
   handleUpload: HandleUpload
+  headObject?: (args: {
+    collection: CollectionConfig
+    req: PayloadRequest
+    storageFilePath: string
+  }) => Promise<null | StoredObjectHead>
   name: string
   onInit?: () => void
   moveFile?: (args: FileOperationArgs) => Promise<void>
@@ -493,6 +512,8 @@ export interface GeneratedAdapter {
 ```
 
 `from` and `to` are complete storage keys, including prefixes. `copyFile` must leave the source in place, reject an occupied destination, and resolve only after the destination can be read. The optional `moveFile` method remains available to adapters, but core file rename always copies first and defers source deletion until the document update and its database transaction succeed. The key-based contract applies to path-addressed storage; an adapter using provider-assigned IDs needs a compatible mapping before it can support file versioning.
+
+`headObject` and `getObject` let Payload read part of a stored file without the file handler, for example to read metadata in a background job. Set both or neither: Payload fails at startup when an adapter sets only one. `headObject` returns `null` when no object has the key, and otherwise `{ sizeInBytes, mimeType?, objectVersion? }`. `getObject` gets one byte range (`startByte` included, `endByte` excluded) inside the size that `headObject` returned, and must return exactly those bytes as `{ stream, objectVersion? }`. Payload passes the `objectVersion` from `headObject` to each `getObject` call. Where your provider supports a conditional read, such as an ETag match, use it, so a file that changes between reads fails. The five first-party adapters implement both methods. Without them, features that read stored files in the background are not available for the collection.
 
 If a copy creates a destination and then fails its readability check or a post-copy permissions update, the adapter must remove that failed destination before rejecting. Cleanup must target only the object created by that attempt, using a returned generation, version ID, or ETag condition where supported. Never delete an occupied destination after a create-only operation rejects. If cleanup also fails, preserve the original copy error and log the exact remaining storage path for manual cleanup. The first-party adapters follow this contract, including incomplete S3 multipart uploads and Vercel Blob's streamed fallback.
 

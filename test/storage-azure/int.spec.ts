@@ -11,6 +11,7 @@ import { expect } from 'vitest'
 import { copyAzureFile } from '../../packages/storage-azure/src/copyFile.js'
 import { getStoredUploadKeys } from '../__helpers/int/storedUploadKeys.js'
 import { test } from '../__helpers/int/vitest.js'
+import { runStoredFileSourceTests } from '../__helpers/shared/storedFileSourceTests.js'
 import { runTransformReadsRealSourceTest } from '../__helpers/shared/transformSourceTests.js'
 import {
   mediaSlug,
@@ -186,6 +187,8 @@ test.suite('@payloadcms/storage-azure', { config: './config.ts', resetBetweenTes
       }
     }
   }
+
+  runStoredFileSourceTests({ collection: mediaWithPrefixSlug })
 
   runTransformReadsRealSourceTest({ collection: mediaWithPrefixSlug })
 })

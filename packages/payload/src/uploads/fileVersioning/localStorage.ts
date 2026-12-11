@@ -21,22 +21,41 @@ export const copyLocalFile = async ({
   await fs.stat(destination)
 }
 
-const resolvePaths = async ({ from, staticDir, to }: LocalFileOperationArgs) => {
+/** The real path of a stored local object. Throws when the key leaves `staticDir`. */
+export const resolveLocalSourcePath = async ({
+  key,
+  staticDir,
+}: {
+  key: string
+  staticDir: string
+}): Promise<{ root: string; sourcePath: string }> => {
   const root = await fs.realpath(staticDir)
-  const source = path.resolve(root, normalizeStorageKey({ key: from }))
-  const destination = path.resolve(root, normalizeStorageKey({ key: to }))
+  const source = path.resolve(root, normalizeStorageKey({ key }))
 
-  if (source === destination || !isWithinRoot({ root, target: source })) {
+  if (!isWithinRoot({ root, target: source })) {
     throw new Error('Invalid local storage source')
-  }
-  if (!isWithinRoot({ root, target: destination })) {
-    throw new Error('Invalid local storage destination')
   }
 
   const sourcePath = await fs.realpath(source)
 
   if (!isWithinRoot({ root, target: sourcePath })) {
     throw new Error('Local storage source escapes its directory')
+  }
+
+  return { root, sourcePath }
+}
+
+const resolvePaths = async ({ from, staticDir, to }: LocalFileOperationArgs) => {
+  // Runs the source checks (inside root, and its real path inside root).
+  const { root } = await resolveLocalSourcePath({ key: from, staticDir })
+  const source = path.resolve(root, normalizeStorageKey({ key: from }))
+  const destination = path.resolve(root, normalizeStorageKey({ key: to }))
+
+  if (source === destination) {
+    throw new Error('Invalid local storage source')
+  }
+  if (!isWithinRoot({ root, target: destination })) {
+    throw new Error('Invalid local storage destination')
   }
 
   await ensureSafeDestinationDirectory({ directory: path.dirname(destination), root })

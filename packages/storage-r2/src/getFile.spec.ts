@@ -8,6 +8,7 @@ vi.mock('@payloadcms/plugin-cloud-storage/utilities', () => ({
 }))
 
 import { getFile } from './getFile.js'
+import { getR2Object } from './storedObject.js'
 
 const LARGE_FILE_SIZE = 60 * 1024 * 1024
 
@@ -75,5 +76,24 @@ describe('storage-r2 getFile', () => {
 
     expect(response.status).toBe(200)
     expect(await response.text()).toBe('image-bytes')
+  })
+})
+
+describe('getR2Object', () => {
+  it('should ask R2 for the exact range, pinned to the version', async () => {
+    const get = vi.fn(async () => ({ body: makeBody(), etag: 'v1', size: 10 }))
+
+    const read = await getR2Object({
+      bucket: { get } as never,
+      objectVersion: 'v1',
+      range: { endByte: 4, startByte: 1 },
+      storageFilePath: 'media/file.txt',
+    })
+
+    expect(get).toHaveBeenCalledWith('media/file.txt', {
+      onlyIf: { etagMatches: 'v1' },
+      range: { length: 3, offset: 1 },
+    })
+    expect(read.objectVersion).toBe('v1')
   })
 })
