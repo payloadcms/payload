@@ -236,19 +236,22 @@ export const DeleteDocument: React.FC<Props> = (props) => {
                   />
                 </span>
               )}
-              <HierarchyDeletionWarning
-                collections={[collectionConfig]}
-                hasDeletePermission={hasDeletePermission}
-                hasTrashPermission={hasTrashPermission}
-                id={warningID}
-                isOpen={isModalOpen(modalSlug)}
-                modalSlug={modalSlug}
-                onReadyChange={setPreviewReady}
-                permanentDeleteCheckbox={permanentDeleteCheckbox}
-                permanentlyDelete={deletePermanently}
-                selections={{ [collectionSlug]: { ids: [id] } }}
-              />
-              {!collectionConfig.hierarchy && permanentDeleteCheckbox}
+              {collectionConfig.hierarchy ? (
+                <HierarchyDeletionWarning
+                  collections={[collectionConfig]}
+                  hasDeletePermission={hasDeletePermission}
+                  hasTrashPermission={hasTrashPermission}
+                  id={warningID}
+                  isOpen={isModalOpen(modalSlug)}
+                  modalSlug={modalSlug}
+                  onReadyChange={setPreviewReady}
+                  permanentDeleteCheckbox={permanentDeleteCheckbox}
+                  permanentlyDelete={deletePermanently}
+                  selections={{ [collectionSlug]: { ids: [id] } }}
+                />
+              ) : (
+                permanentDeleteCheckbox
+              )}
             </Fragment>
           }
           className={
