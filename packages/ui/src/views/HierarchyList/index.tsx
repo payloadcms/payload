@@ -43,9 +43,12 @@ export function HierarchyListView(props: ListViewClientProps) {
     currentHierarchyItem,
     Description,
     documentLayout,
+    GridIcon,
     hasCreatePermission: hasCreatePermissionFromProps,
     hierarchyData,
-    HierarchyIcon,
+    MoveDrawerIcon,
+    NameCellIcon,
+    relatedCollectionIcons,
     viewType,
   } = props
 
@@ -364,8 +367,8 @@ export function HierarchyListView(props: ListViewClientProps) {
                 </React.Fragment>
               }
               hasUpdatePermission={currentHierarchyItem?.hasUpdatePermission}
-              HierarchyIcon={HierarchyIcon}
               i18n={i18n}
+              MoveDrawerIcon={MoveDrawerIcon}
               viewType={viewType}
             />
 
@@ -402,8 +405,8 @@ export function HierarchyListView(props: ListViewClientProps) {
               childrenData={filteredChildrenData}
               collections={collections}
               collectionSlug={collectionSlug}
+              GridIcon={GridIcon}
               hasCreatePermission={hasCreatePermission}
-              HierarchyIcon={HierarchyIcon}
               hierarchyLabel={collectionLabel}
               key={`${collectionSlug}-${parentId}-${searchFromURL}-${JSON.stringify(baseFilter)}-${filteredChildrenData?.totalDocs}-${Object.entries(
                 hierarchyData?.relatedDocumentsByCollection || {},
@@ -411,8 +414,10 @@ export function HierarchyListView(props: ListViewClientProps) {
                 .map(([slug, r]) => `${slug}:${r.result.totalDocs}`)
                 .join(',')}`}
               layout={layout}
+              NameCellIcon={NameCellIcon}
               parentFieldName={parentFieldName}
               parentId={parentId}
+              relatedCollectionIcons={relatedCollectionIcons}
               relatedGroups={filteredRelatedGroups}
               search={searchFromURL}
               useAsTitle={collectionConfig?.admin?.useAsTitle || 'id'}

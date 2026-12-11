@@ -61,6 +61,36 @@ If you are accessing Payload via function arguments or `req.payload`, HMR is aut
 
 For more information about using Payload outside of your host framework, [click here](./outside-frameworks).
 
+## Custom methods
+
+Use `localAPI` in your [Payload Config](../configuration/overview) to add methods you can call directly on `payload` or `req.payload`. For example, an app can register a method that lists its collection slugs:
+
+```ts
+import { buildConfig } from 'payload'
+
+declare module 'payload' {
+  interface BasePayload {
+    collectionSlugs: () => string[]
+  }
+}
+
+export default buildConfig({
+  // ...your config
+  localAPI: [
+    ({ payload }) => {
+      payload.collectionSlugs = () => Object.keys(payload.collections)
+    },
+  ],
+  onInit: (payload) => {
+    payload.logger.info({ collections: payload.collectionSlugs() })
+  },
+})
+```
+
+Payload awaits each function in array order after setting the config, collections, globals, and blocks, before initializing the database. Attach database-backed methods here and perform queries when those methods are called. Registration also runs with `disableOnInit: true`, so callers such as MCP over stdio get the same methods.
+
+In development, Payload reapplies the functions to the same instance on config reload. Assigning a method again updates it. Restart the dev server after removing or renaming a method to clear the old property.
+
 ## Local options available
 
 You can specify more options within the Local API vs. REST or GraphQL due to the server-only context that they are executed in.
