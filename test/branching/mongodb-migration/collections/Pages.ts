@@ -18,6 +18,8 @@ export const Pages: CollectionConfig = {
     { fields: ['slug', '_branch'], unique: true, requireExists: ['slug'] },
     { fields: ['localizedSlug', '_branch'], unique: true, requireExists: ['localizedSlug'] },
     { fields: ['code', 'region', '_branch'], unique: true },
+    { fields: ['region', 'title', '_branch'], requireExists: ['externalID'], unique: true },
+    { fields: ['externalID', '_branch'], requireExists: ['localizedSlug'], unique: true },
   ],
   versions: true,
 }
