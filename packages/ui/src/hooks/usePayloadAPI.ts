@@ -22,12 +22,13 @@ type Result = [
 type Options = {
   initialData?: any
   initialParams?: unknown
+  refreshKey?: number
 }
 
 type UsePayloadAPI = (url: string, options?: Options) => Result
 
 export const usePayloadAPI: UsePayloadAPI = (url, options = {}) => {
-  const { initialData, initialParams = {} } = options
+  const { initialData, initialParams = {}, refreshKey } = options
 
   const { i18n } = useTranslation()
   const [data, setData] = useState(initialData || {})
@@ -99,7 +100,7 @@ export const usePayloadAPI: UsePayloadAPI = (url, options = {}) => {
         // swallow error
       }
     }
-  }, [url, locale, search, i18n.language, initialData])
+  }, [url, locale, search, i18n.language, initialData, refreshKey])
 
   // If `initialData` changes, reset the state
   useEffect(() => {

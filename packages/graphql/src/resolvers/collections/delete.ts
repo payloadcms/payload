@@ -7,6 +7,7 @@ import type { Context } from '../types.js'
 export type Resolver<TSlug extends CollectionSlug> = (
   _: unknown,
   args: {
+    confirmReferences?: boolean
     draft: boolean
     fallbackLocale?: string
     id: number | string
@@ -48,6 +49,7 @@ export function getDeleteResolver<TSlug extends CollectionSlug>(
     const options = {
       id: args.id,
       collection,
+      confirmReferences: args.confirmReferences,
       depth: 0,
       req: isolateObjectProperty(req, 'transactionID'),
       trash: args.trash,

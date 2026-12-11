@@ -77,9 +77,10 @@ export const DocumentDrawerHeader: React.FC<{
     i18n,
   )
 
-  const headerLabel = id
-    ? `${t('general:editing')} ${singularLabel}`
-    : t('general:creatingNewLabel', { label: singularLabel })
+  const headerLabel =
+    id || globalSlug
+      ? `${t('general:editing')} ${singularLabel}`
+      : t('general:creatingNewLabel', { label: singularLabel })
 
   const updatedAt = data?.updatedAt
   const createdAt = data?.createdAt

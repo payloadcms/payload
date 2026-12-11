@@ -47,7 +47,7 @@ export type DocumentViewClientProps = {
 /**
  * @todo: This should be renamed to `DocumentSubViewType` (singular)
  */
-export type DocumentSubViewTypes = 'api' | 'default' | 'version' | 'versions'
+export type DocumentSubViewTypes = 'api' | 'default' | 'references' | 'version' | 'versions'
 
 export type DocumentTabServerPropsOnly = {
   readonly apiURL?: string

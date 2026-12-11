@@ -27,6 +27,7 @@ import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { beforeChange } from '../../fields/hooks/beforeChange/index.js'
 import { beforeValidate } from '../../fields/hooks/beforeValidate/index.js'
 import { saveVersion } from '../../index.js'
+import { synchronizeReferences } from '../../references/synchronize.js'
 import { removeUnreferencedStagedObjects } from '../../uploads/fileVersioning/cleanup.js'
 import {
   captureCloudHookState,
@@ -618,6 +619,13 @@ export const createOperation = async <
         user: resultWithLocales,
       })
     }
+
+    await synchronizeReferences({
+      req,
+      sourceID: resultWithLocales.id,
+      sourceSlug: collectionConfig.slug,
+      sourceType: 'collection',
+    })
 
     // /////////////////////////////////////
     // afterRead - Fields

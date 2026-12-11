@@ -334,6 +334,7 @@ export const huTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Ez eltávolítja a meglévő indexeket, és újraindexálja a dokumentumokat az összes gyűjteményben.',
     confirmRestoration: 'Megerősíti a helyreállítást?',
+    continueAnyway: 'Folytatás ennek ellenére',
     copied: 'Másolva',
     copy: 'Másolás',
     copyField: 'Mező másolása',
@@ -469,6 +470,7 @@ export const huTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Nem jelenik meg a táblázatban',
     noUpcomingEventsScheduled: 'Nincsenek közelgő események.',
     noValue: 'Nincs érték',
+    noVisibleReferences: 'Nincsenek Ön számára látható felhasználási helyek.',
     of: 'a',
     only: 'Csak',
     open: 'Megnyitás',
@@ -491,6 +493,14 @@ export const huTranslations: DefaultTranslationsObject = {
     presets: 'Előbeállítások',
     previous: 'Előző',
     previousPage: 'A táblázat előző oldala',
+    referenceIndexIncomplete:
+      'A hivatkozások indexelésének befejezéséig előfordulhat, hogy néhány felhasználási hely hiányzik.',
+    referenceLocations_one: '{{count}} hely',
+    referenceLocations_other: '{{count}} hely',
+    references: 'Hivatkozások',
+    referenceSafeSubset: 'Folytatás a megerősítést nem igénylő dokumentumokkal',
+    referenceWarning:
+      'Ez a művelet hatással lehet a dokumentumot használó tartalmakra. Folytatás előtt ellenőrizze a felhasználási helyeket.',
     reindex: 'Újraindexelés',
     reindexingAll: 'Az összes {{collections}} újraindexálása folyamatban.',
     reloadDocument: 'Dokumentum újratöltése',
@@ -586,6 +596,7 @@ export const huTranslations: DefaultTranslationsObject = {
     value: 'Érték',
     viewing: 'Megtekintés',
     viewReadOnly: 'Csak olvasható nézet',
+    viewUses: 'Felhasználási helyek megtekintése',
     welcome: 'Üdvözöljük',
     where: 'Hol',
     yes: 'Igen',

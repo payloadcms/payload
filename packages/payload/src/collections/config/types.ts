@@ -761,6 +761,8 @@ export type CollectionConfig<TSlug extends CollectionSlug = any> = {
    * @experimental There may be frequent breaking changes to this API
    */
   orderable?: boolean
+  /** Index uses of documents from this collection in other documents and globals. */
+  references?: boolean
   slug: string
   /**
    * Enable tags hierarchy preset for this collection.
@@ -925,6 +927,7 @@ export type Collection = {
 export type BulkOperationResult<TSlug extends CollectionSlug, TSelect extends SelectType> = {
   docs: TransformCollectionWithSelect<TSlug, TSelect>[]
   errors: {
+    code?: 'REFERENCE_CONFIRMATION_REQUIRED'
     id: DataFromCollectionSlug<TSlug>['id']
     isPublic: boolean
     message: string

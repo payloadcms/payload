@@ -90,6 +90,10 @@ export const renderDocumentHandler: RenderDocumentServerFunction = async (args) 
       .filter(Boolean),
   }
 
+  const collectionConfig =
+    paramsOverride?.segments?.[0] === 'globals'
+      ? undefined
+      : payload.collections[collectionSlug]?.config
   const { data, Document } = await renderDocument({
     clientConfig,
     disableActions,
@@ -99,10 +103,12 @@ export const renderDocumentHandler: RenderDocumentServerFunction = async (args) 
     importMap: payload.importMap,
     initialData,
     initPageResult: {
-      collectionConfig: payload?.collections?.[collectionSlug]?.config,
+      collectionConfig,
       cookies,
       docID,
-      globalConfig: payload.config.globals.find((global) => global.slug === collectionSlug),
+      globalConfig: collectionConfig
+        ? undefined
+        : payload.config.globals.find((global) => global.slug === collectionSlug),
       languageOptions: undefined, // TODO
       locale,
       permissions,

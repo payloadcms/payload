@@ -612,3 +612,5 @@ export { LivePreviewWindow } from '../../elements/LivePreview/Window/index.js'
 
 export { DocumentRoot } from '../../layouts/Root/DocumentRoot.js'
 export type { DocumentRootProps, RootLayoutFont } from '../../layouts/Root/DocumentRoot.js'
+
+export { ReferencesView } from '../../views/References/index.client.js'

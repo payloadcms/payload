@@ -327,6 +327,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Tas noņems esošos indeksus un pārindeksēs dokumentus visās kolekcijās.',
     confirmRestoration: 'Apstipriniet atjaunošanu',
+    continueAnyway: 'Tomēr turpināt',
     copied: 'Nokopēts',
     copy: 'Kopēt',
     copyField: 'Kopēt lauku',
@@ -463,6 +464,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Nav parādīts tabulā',
     noUpcomingEventsScheduled: 'Nav ieplānotu notikumu.',
     noValue: 'Nav vērtības',
+    noVisibleReferences: 'Jums nav redzama neviena lietojuma vieta.',
     of: 'no',
     only: 'Tikai',
     open: 'Atvērt',
@@ -485,6 +487,14 @@ export const lvTranslations: DefaultTranslationsObject = {
     presets: 'Iepriekšiestatījumi',
     previous: 'Iepriekšējais',
     previousPage: 'Iepriekšējā tabulas lapa',
+    referenceIndexIncomplete:
+      'Kamēr nav pabeigta atsauču indeksēšana, dažas lietojuma vietas var nebūt redzamas.',
+    referenceLocations_one: '{{count}} vieta',
+    referenceLocations_other: 'Vietu skaits: {{count}}',
+    references: 'Atsauces',
+    referenceSafeSubset: 'Turpināt ar dokumentiem, kuriem nav nepieciešams apstiprinājums',
+    referenceWarning:
+      'Šī darbība var ietekmēt saturu, kurā izmantots šis dokuments. Pirms turpināt, pārskatiet lietojuma vietas.',
     reindex: 'Pārindeksēt',
     reindexingAll: 'Pārindeksē visus {{collections}}.',
     reloadDocument: 'Pārlādēt dokumentu',
@@ -576,6 +586,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     value: 'Vērtība',
     viewing: 'Skatīšanās',
     viewReadOnly: 'Skatīt tikai lasāmu',
+    viewUses: 'Skatīt lietojuma vietas',
     welcome: 'Laipni lūdzam',
     where: 'Kur',
     yes: 'Jā',
