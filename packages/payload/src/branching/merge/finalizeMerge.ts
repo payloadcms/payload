@@ -9,6 +9,8 @@ import {
   collectStoredFiles,
   scheduleUnreferencedFileCleanup,
 } from '../../uploads/fileVersioning/cleanup.js'
+import { discardGeneratedChangesAfterMerge } from '../discard.js'
+import { getBranchMergeWhere } from '../getBranchMergeWhere.js'
 import { refreshBranchState } from '../resolveBranch.js'
 import { branchChangesCollectionSlug, branchesCollectionSlug } from '../types.js'
 import { restoreBranchAfterMerge } from './branchMergeStatus.js'
@@ -113,6 +115,13 @@ export const finalizeMergeAfterCommit = async ({
     let registryCleanupResults: Awaited<ReturnType<typeof payload.db.batchProcessing>> | undefined
 
     try {
+      const completedIDs = new Set(completedSourceCleanups.map(({ changeID }) => String(changeID)))
+      const sources = result.merged.flatMap(({ changeID, collectionSlug, docID }) =>
+        completedIDs.has(String(changeID)) && collectionSlug && docID !== undefined
+          ? [{ collectionSlug, docID }]
+          : [],
+      )
+      await discardGeneratedChangesAfterMerge({ branch, req, sources })
       registryCleanupResults = await payload.db.batchProcessing({
         operations: completedSourceCleanups.map(({ changeID }) => ({
           args: {
@@ -211,7 +220,7 @@ export const finalizeMergeAfterCommit = async ({
       collection: branchChangesCollectionSlug,
       overrideAccess: true,
       req,
-      where: { branch: { equals: branch } },
+      where: getBranchMergeWhere({ branch, collections: payload.config.collections }),
     })
 
     await payload.update({

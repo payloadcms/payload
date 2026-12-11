@@ -635,7 +635,14 @@ export type CollectionConfig<TSlug extends CollectionSlug = any> = {
    * replace authentication credentials or sessions with data from a shadow
    * row.
    */
-  branching?: boolean
+  branching?:
+    | {
+        /** Keep branch changes local and omit them from merge previews. Defaults to true. */
+        merge?: boolean
+        /** Relationship to the source of a generated record. Discard its local copy with that source. */
+        sourceField?: string
+      }
+    | boolean
   /**
    * Configuration for bulk operations
    */

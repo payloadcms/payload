@@ -1,3 +1,6 @@
+import { isBranchProjectionActive } from 'payload'
+import { forkDocument } from 'payload/internal'
+
 import type { DocToSync, SyncDocArgs } from '../types.js'
 
 export const syncDocAsSearchIndex = async ({
@@ -147,6 +150,11 @@ export const syncDocAsSearchIndex = async ({
           priority?: number
         }> = searchDocQuery?.docs || []
 
+        if (req.transactionID && isBranchProjectionActive({ collectionSlug: searchSlug, req })) {
+          for (const { id } of docs) {
+            await forkDocument({ id, collectionSlug: searchSlug, req, useAmbientTransaction: true })
+          }
+        }
         const [foundDoc, ...duplicativeDocs] = docs
 
         // delete all duplicative search docs (docs that reference the same page)

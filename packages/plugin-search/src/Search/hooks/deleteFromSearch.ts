@@ -1,21 +1,23 @@
-import { isBranchProjectionActive } from 'payload'
-
 import type { DeleteFromSearch } from '../../types.js'
+
+import { deleteSearchIndexes } from '../../utilities/deleteSearchIndexes.js'
+import { getSearchRequest } from '../../utilities/getSearchRequest.js'
 
 export const deleteFromSearch: DeleteFromSearch =
   (pluginConfig) =>
   async ({ id, collection, req: { payload }, req }) => {
-    if (isBranchProjectionActive({ collectionSlug: collection.slug, req })) {
-      return
-    }
     const searchSlug = pluginConfig?.searchOverrides?.slug || 'search'
 
+    const indexReq = getSearchRequest({ collectionSlug: collection.slug, req, searchSlug })
+    if (!indexReq) {
+      return
+    }
+
     try {
-      await payload.delete({
-        collection: searchSlug,
-        depth: 0,
+      await deleteSearchIndexes({
         overrideAccess: true,
-        req,
+        req: indexReq,
+        searchSlug,
         where: {
           'doc.relationTo': {
             equals: collection.slug,

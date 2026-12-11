@@ -9,6 +9,7 @@ import { text } from '../fields/validations.js'
 import { assertBranchCreatedDocumentsUnreferenced } from './assertBranchCreatedDocumentsUnreferenced.js'
 import { combineBranchAccess } from './combineBranchAccess.js'
 import { discardBranchChangesBeforeBranchDeletion } from './discard.js'
+import { getBranchMergeWhere } from './getBranchMergeWhere.js'
 import { loadBranchRow, setBranchRow } from './resolveBranch.js'
 import {
   branchChangesCollectionSlug,
@@ -135,6 +136,8 @@ export const getBranchChangesCollection = (config: Config): CollectionConfig => 
 
   const branchable = [...branching.branchableCollections]
 
+  const mergeWhere = getBranchMergeWhere({ collections: config.collections ?? [] })
+
   return {
     slug: branchChangesCollectionSlug,
     access: {
@@ -144,6 +147,7 @@ export const getBranchChangesCollection = (config: Config): CollectionConfig => 
       update: () => false,
     },
     admin: {
+      baseFilter: () => mergeWhere,
       hidden: true,
     },
     fields: [
@@ -169,6 +173,15 @@ export const getBranchChangesCollection = (config: Config): CollectionConfig => 
         type: 'text',
         admin: { hidden: true },
       },
+      ...(config.collections?.some(
+        ({ branching }) =>
+          typeof branching === 'object' && branching.merge === false && branching.sourceField,
+      )
+        ? [
+            { name: 'sourceKey', type: 'text' as const, index: true },
+            { name: 'rowID', type: 'text' as const },
+          ]
+        : []),
       {
         name: 'globalSlug',
         type: 'text',

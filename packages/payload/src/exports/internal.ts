@@ -9,6 +9,7 @@ export {
   type PartialAdminContext,
 } from '../admin/initAdminContext.js'
 export { applyUserReadAccess } from '../auth/applyUserReadAccess.js'
+export { forkDocument } from '../branching/forkDocument.js'
 export { createMainBranchRequest } from '../branching/validation.js'
 export { createCLI } from '../cli/index.js'
 export { getCommandInput } from '../cli/runtime/getCommandInput.js'

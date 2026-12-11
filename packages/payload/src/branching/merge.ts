@@ -7,6 +7,7 @@ import type { BranchMergeValidationError } from './validation.js'
 import { scheduleAfterTransactionRollback } from '../utilities/transactionCallbacks.js'
 import { assertBranchUpdateAccess } from './assertBranchUpdateAccess.js'
 import { discardBranchChanges } from './discard.js'
+import { getBranchMergeWhere } from './getBranchMergeWhere.js'
 import { beginBranchMerge, restoreBranchAfterMerge } from './merge/branchMergeStatus.js'
 import { executeMerge, unknownMergeCommitResultContextKey } from './merge/executeMerge.js'
 import { prepareMerge, revalidatePreparedMerge } from './merge/prepareMerge.js'
@@ -142,7 +143,7 @@ export const mergeBranch = async (
           collection: branchChangesCollectionSlug,
           overrideAccess: true,
           req,
-          where: { branch: { equals: branch } },
+          where: getBranchMergeWhere({ branch, collections: payload.config.collections }),
         })
         const mergedAt = new Date().toISOString()
 

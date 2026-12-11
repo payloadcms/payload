@@ -11,6 +11,7 @@ import {
   rememberBranchRowID,
   resolveBranch,
 } from './resolveBranch.js'
+import { getChangeSource } from './sourceChanges.js'
 import { branchChangesCollectionSlug, branchDocIDField, branchField, MAIN_BRANCH } from './types.js'
 import { findBranchVersionForkBoundary } from './versions.js'
 
@@ -37,7 +38,7 @@ export const forkDocument = async ({
   req,
   useAmbientTransaction = false,
 }: Args): Promise<number | string> => {
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
 
   if (branch === MAIN_BRANCH) {
     return id
@@ -145,7 +146,10 @@ export const forkDocument = async ({
           documentID: String(id),
           entityType: 'collection',
           operation: 'update',
-          rowID: String(createdShadow.id),
+          ...getChangeSource({
+            collection: createReq.payload.collections[collectionSlug]!.config,
+            doc: createdShadow,
+          }),
         },
         overrideAccess: true,
         req: createReq,

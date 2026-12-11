@@ -66,6 +66,7 @@ The following options are available:
 | `access`             | Provide Access Control functions to define exactly who should be able to do what with Documents in this Collection. [More details](../access-control/collections).                                                                                                                 |
 | `auth`               | Specify options if you would like this Collection to feature authentication. [More details](../authentication/overview).                                                                                                                                                           |
 | `authorship`         | Automatically track the user that created and last updated each document via polymorphic `createdBy` / `updatedBy` fields. Enabled by default. Set to `false` to disable, or to `{ createdBy: false }` / `{ updatedBy: false }` to toggle each field. [More details](#authorship). |
+| `branching`          | With content branching enabled, set `{ merge: false }` to keep changes to this collection on each branch and omit them from merge previews. Set `false` to share main’s data across branches. |
 | `custom`             | Extension point for adding custom data (e.g. for plugins)                                                                                                                                                                                                                          |
 | `disableDuplicate`   | When true, do not show the "Duplicate" button while editing documents within this Collection and prevent `duplicate` from all APIs.                                                                                                                                                |
 | `defaultSort`        | Pass a top-level field to sort by default in the Collection List View. Prefix the name of the field with a minus symbol ("-") to sort in descending order. Multiple fields can be specified by using a string array.                                                               |
@@ -520,3 +521,5 @@ The `CollectionConfig` type represents a raw Collection Config in its full form,
 ```ts
 import type { CollectionConfig, SanitizedCollectionConfig } from 'payload'
 ```
+
+Written with AI

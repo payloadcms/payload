@@ -8,6 +8,7 @@ import { APIError } from '../../errors/index.js'
 import { createPayloadRequest } from '../../utilities/createPayloadRequest.js'
 import { assertBranchActionAccess } from '../assertBranchActionAccess.js'
 import { resolveEffectiveOperations } from '../effectiveOperations.js'
+import { getBranchMergeWhere } from '../getBranchMergeWhere.js'
 import { MergeValidationSources } from '../mergeValidationSources.js'
 import {
   resolveMergeDependencies,
@@ -98,7 +99,7 @@ export const prepareMerge = async ({
     pagination: false,
     req,
     sort: 'createdAt',
-    where: { branch: { equals: branch } },
+    where: getBranchMergeWhere({ branch, collections: payload.config.collections }),
   })
   const selectedChanges = selectBranchChanges({
     changes: allChanges.docs,

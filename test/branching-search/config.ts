@@ -13,6 +13,11 @@ export default buildConfigWithDefaults({
     collections: [
       Categories,
       {
+        slug: 'branch-notes',
+        branching: { merge: false },
+        fields: [{ name: 'title', type: 'text', required: true }],
+      },
+      {
         slug: postsSlug,
         access: { create: ({ req }) => req.user?.email === devUser.email },
         fields: [

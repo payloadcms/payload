@@ -91,7 +91,7 @@ export const generateSearchCollection = (
       useAsTitle: 'title',
       ...(pluginConfig?.searchOverrides?.admin || {}),
     },
-    branching: false,
+    branching: { merge: false, sourceField: 'doc' },
     endpoints: [
       ...(pluginConfig?.searchOverrides?.endpoints || []),
       {

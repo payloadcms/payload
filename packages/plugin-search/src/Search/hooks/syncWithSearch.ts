@@ -1,15 +1,11 @@
 import type { CollectionAfterChangeHook, TypedLocale } from 'payload'
 
-import {
-  isBranchProjectionActive,
-  MAIN_BRANCH,
-  resolveBranch,
-  scheduleAfterTransactionCommit,
-} from 'payload'
+import { scheduleAfterTransactionCommit } from 'payload'
 import { createMainBranchRequest } from 'payload/internal'
 
 import type { SanitizedSearchPluginConfig } from '../../types.js'
 
+import { getSearchRequest } from '../../utilities/getSearchRequest.js'
 import { syncDocAsSearchIndex } from '../../utilities/syncDocAsSearchIndex.js'
 
 export const syncWithSearch =
@@ -20,14 +16,21 @@ export const syncWithSearch =
       isBranchMergeCreate,
       req,
     } = args
-    if (isBranchProjectionActive({ collectionSlug: collection, req })) {
-      return
-    }
     if (!isBranchMergeCreate) {
-      // Writes to an excluded source collection affect main even when the request names a branch.
-      const indexReq =
-        resolveBranch({ req }) === MAIN_BRANCH ? req : createMainBranchRequest({ req })
-      await syncDocAsSearchIndex({ ...args, collection, pluginConfig, req: indexReq })
+      const indexReq = getSearchRequest({
+        collectionSlug: collection,
+        req,
+        searchSlug: pluginConfig.searchOverrides?.slug ?? 'search',
+      })
+      if (!indexReq) {
+        return
+      }
+      await syncDocAsSearchIndex({
+        ...args,
+        collection,
+        pluginConfig,
+        req: indexReq,
+      })
       return
     }
 

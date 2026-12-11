@@ -240,7 +240,7 @@ const deleteByIDOperationAttempt = async <
       Boolean(
         config.branching?.enabled &&
         config.branching.branchableCollections.has(collectionConfig.slug),
-      ) && resolveBranch({ req: req }) !== MAIN_BRANCH
+      ) && resolveBranch({ req }) !== MAIN_BRANCH
 
     // /////////////////////////////////////
     // Access
@@ -293,7 +293,7 @@ const deleteByIDOperationAttempt = async <
 
     const documentToDelete = docToDelete as Record<string, unknown>
 
-    const branch = resolveBranch({ req: req })
+    const branch = resolveBranch({ req })
     const isBranchingDocument =
       branch !== MAIN_BRANCH &&
       req.payload.config.branching?.branchableCollections.has(collectionConfig.slug)
@@ -310,6 +310,7 @@ const deleteByIDOperationAttempt = async <
     }
 
     await assertBranchCreatedDeleteUnreferenced({
+      beforeDeleteHooks: true,
       collectionSlug: collectionConfig.slug,
       doc: documentToDelete,
       req,
@@ -605,7 +606,7 @@ const deleteByIDOperationAttempt = async <
     }
 
     if (isDeletingFromBranch) {
-      refreshBranchState({ req: req })
+      refreshBranchState({ req })
     }
 
     return result as TransformCollectionWithSelect<TSlug, TSelect>

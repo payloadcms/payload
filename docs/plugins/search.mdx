@@ -38,7 +38,9 @@ This plugin is a great way to implement a fast, immersive search experience such
 
 ### Content branches
 
-Search uses one index for `main`. Editing a post on a branch leaves search results unchanged until you merge it. Reindexing from a branch also reads from `main`. If you change a search result’s priority, that change applies across branches.
+Search follows the active content branch. Creating, editing, deleting, or reindexing a post updates the search results for that branch. Other branches continue to see their own results.
+
+The generated Search collection uses `branching: { merge: false, sourceField: 'doc' }`. Its rows are excluded from the merge preview. When a post merges, its hooks update the index on main. When you merge or discard selected posts, their branch index entries are removed. Entries for the other posts stay on the branch.
 
 Written with AI
 

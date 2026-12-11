@@ -56,15 +56,50 @@ test.suite('Branch merges with the Search plugin', { config: './config.ts' }, ()
     payload,
   }) => {
     const { post, user } = await createIndexedPostOnBranch({ payload })
+    expect((await payload.find({ branch, collection: 'search', user })).docs).toMatchObject([
+      { title: 'Index: News' },
+    ])
 
     const preview = await payload.branches.merge({ branch, dryRun: true, user })
 
     expect(preview).toMatchObject({ blocked: [], canMerge: true, validationErrors: [] })
+    expect(preview.mergeable.map((change) => change.collectionSlug)).not.toContain('search')
     expect(preview.mergeable).toContainEqual(
       expect.objectContaining({ collectionSlug: postsSlug, docID: post.id }),
     )
     expect((await payload.count({ collection: postsSlug, user })).totalDocs).toBe(0)
     expect((await payload.count({ collection: 'search', user })).totalDocs).toBe(0)
+  })
+
+  test('should omit a local collection from preview and merge, including explicit change IDs', async ({
+    payload,
+  }) => {
+    const { post, user } = await createIndexedPostOnBranch({ payload })
+    const note = await payload.create({
+      branch,
+      collection: 'branch-notes',
+      data: { _branch: branch, title: 'For reviewers' },
+      user,
+    })
+    const changes = await payload.find({
+      collection: branchChangesSlug,
+      overrideAccess: true,
+      where: { branch: { equals: branch } },
+    })
+    const changeIDs = changes.docs.map(({ id }) => id)
+    for (const dryRun of [true, false]) {
+      const result = await payload.branches.merge({ branch, changes: changeIDs, dryRun, user })
+      expect(result.mergeable.map((change) => change.collectionSlug).sort()).toEqual([
+        categoriesSlug,
+        postsSlug,
+      ])
+      expect(result.blocked).toEqual([])
+    }
+    expect(await payload.findByID({ id: post.id, collection: postsSlug, user })).toBeDefined()
+    expect((await payload.find({ collection: 'branch-notes', user })).docs).toEqual([])
+    expect(
+      await payload.findByID({ id: note.id, branch, collection: 'branch-notes', user }),
+    ).toMatchObject({ title: 'For reviewers' })
   })
 
   test('should merge the published post and index it once on main', async ({ payload }) => {
@@ -164,9 +199,87 @@ test.suite('Branch merges with the Search plugin', { config: './config.ts' }, ()
     expect(index.docs).toMatchObject([
       { doc: { relationTo: postsSlug, value: post.id }, title: 'Index: News' },
     ])
+    const branchIndex = await payload.find({ branch, collection: 'search', sort: 'title', user })
+    expect(branchIndex.docs.map((doc) => doc.title)).toEqual(['Index: Later', 'Index: News'])
   })
 
-  test('should share a search priority edit across branches', async ({ payload }) => {
+  test('should delete an inherited search result only on the branch that deletes its post', async ({
+    payload,
+  }) => {
+    const { post, user } = await createIndexedPostOnBranch({ payload })
+    await payload.branches.merge({ branch, user })
+    const removal = 'remove-inherited'
+    const sibling = 'keep-inherited'
+    for (const name of [removal, sibling]) {
+      await payload.create({ collection: branchesSlug, data: { name }, user })
+    }
+    await payload.update({
+      id: post.id,
+      branch: sibling,
+      collection: postsSlug,
+      data: { title: 'Sibling edition' },
+      user,
+    })
+    await payload.delete({ branch: removal, collection: postsSlug, id: post.id, user })
+    expect((await payload.find({ branch: removal, collection: 'search', user })).docs).toEqual([])
+    expect((await payload.find({ collection: 'search', user })).docs).toMatchObject([
+      { title: 'Index: News' },
+    ])
+    expect(
+      (await payload.find({ branch: sibling, collection: 'search', user })).docs,
+    ).toMatchObject([{ title: 'Index: Sibling edition' }])
+    await payload.branches.discard({ branch: removal, user })
+    expect(
+      (await payload.find({ branch: removal, collection: 'search', user })).docs,
+    ).toMatchObject([{ title: 'Index: News' }])
+  })
+
+  test('should delete a post created on a branch and its own search result', async ({
+    payload,
+  }) => {
+    const { post, user } = await createIndexedPostOnBranch({ payload })
+    expect((await payload.find({ branch, collection: 'search', user })).docs).toHaveLength(1)
+    await payload.delete({ branch, collection: postsSlug, id: post.id, user })
+    expect((await payload.find({ branch, collection: 'search', user })).docs).toEqual([])
+    const pending = await payload.find({
+      collection: branchChangesSlug,
+      overrideAccess: true,
+      where: { branch: { equals: branch } },
+    })
+    expect(pending.docs.map((change) => change.collectionSlug)).toEqual([categoriesSlug])
+  })
+
+  test('should discard the selected post and its index and keep other branch results', async ({
+    payload,
+  }) => {
+    const { category, post, user } = await createIndexedPostOnBranch({ payload })
+    await payload.create({
+      branch,
+      collection: postsSlug,
+      data: { _branch: branch, _status: 'published', category: category.id, title: 'Keep' },
+      user,
+    })
+    const change = await payload.find({
+      collection: branchChangesSlug,
+      overrideAccess: true,
+      where: {
+        and: [
+          { branch: { equals: branch } },
+          { collectionSlug: { equals: postsSlug } },
+          { documentID: { equals: String(post.id) } },
+        ],
+      },
+    })
+    expect(change.docs).toHaveLength(1)
+    await payload.branches.discard({ branch, changes: [change.docs[0]!.id], user })
+    expect((await payload.find({ branch, collection: 'search', user })).docs).toMatchObject([
+      { title: 'Index: Keep' },
+    ])
+  })
+
+  test('should keep an explicit search edit out of merge and merge preview', async ({
+    payload,
+  }) => {
     const { user } = await createIndexedPostOnBranch({ payload })
     await payload.branches.merge({ branch, user })
     const {
@@ -185,21 +298,37 @@ test.suite('Branch merges with the Search plugin', { config: './config.ts' }, ()
     })
 
     expect(await payload.findByID({ id: index.id, collection: 'search', user })).toMatchObject({
-      priority: 10,
+      priority: 0,
     })
-    const changes = await payload.count({
+    expect(
+      await payload.findByID({ id: index.id, branch: edit, collection: 'search', user }),
+    ).toMatchObject({ priority: 10 })
+    const changes = await payload.find({
       collection: branchChangesSlug,
       overrideAccess: true,
       where: { branch: { equals: edit } },
     })
-    expect(changes.totalDocs).toBe(0)
+    expect(changes.docs).toHaveLength(1)
+    for (const dryRun of [true, false]) {
+      const result = await payload.branches.merge({
+        branch: edit,
+        changes: [changes.docs[0]!.id],
+        dryRun,
+        overrideAccess: true,
+        user,
+      })
+      expect(result).toMatchObject({ blocked: [], mergeable: [], merged: [] })
+    }
+    expect(await payload.findByID({ id: index.id, collection: 'search', user })).toMatchObject({
+      priority: 0,
+    })
   })
 
-  test('should keep branch creates, edits and deletes out of search until merge', async ({
-    payload,
-  }) => {
+  test('should index a post on its branch and refresh main when it merges', async ({ payload }) => {
     const { post, user } = await createIndexedPostOnBranch({ payload })
-    expect((await payload.find({ branch, collection: 'search', user })).docs).toEqual([])
+    expect((await payload.find({ branch, collection: 'search', user })).docs).toMatchObject([
+      { title: 'Index: News' },
+    ])
     await payload.branches.merge({ branch, closeBranch: true, user })
 
     const edit = 'edit-indexed-post'
@@ -212,7 +341,7 @@ test.suite('Branch merges with the Search plugin', { config: './config.ts' }, ()
       user,
     })
     expect((await payload.find({ branch: edit, collection: 'search', user })).docs).toMatchObject([
-      { title: 'Index: News' },
+      { title: 'Index: Branch title' },
     ])
     await payload.branches.merge({ branch: edit, user })
     expect((await payload.find({ collection: 'search', user })).docs).toMatchObject([
@@ -222,14 +351,21 @@ test.suite('Branch merges with the Search plugin', { config: './config.ts' }, ()
     const removal = 'remove-indexed-post'
     await payload.create({ collection: branchesSlug, data: { name: removal }, user })
     await payload.delete({ branch: removal, collection: postsSlug, id: post.id, user })
-    expect(
-      (await payload.find({ branch: removal, collection: 'search', user })).docs,
-    ).toMatchObject([{ title: 'Index: Branch title' }])
+    expect((await payload.find({ branch: removal, collection: 'search', user })).docs).toEqual([])
     await payload.branches.merge({ branch: removal, user })
     expect((await payload.find({ collection: 'search', user })).docs).toEqual([])
+    expect(
+      (
+        await payload.db.find({
+          branch: false,
+          collection: 'search',
+          where: { _branch: { equals: removal } },
+        })
+      ).docs,
+    ).toEqual([])
   })
 
-  test('should reindex main content when the request names a branch', async ({
+  test('should reindex the requested branch without changing main', async ({
     payload,
     restClient,
   }) => {
@@ -250,14 +386,11 @@ test.suite('Branch merges with the Search plugin', { config: './config.ts' }, ()
     })
     expect(response.status).toBe(200)
     expect((await payload.find({ branch: edit, collection: 'search', user })).docs).toMatchObject([
+      { title: 'Index: Branch title' },
+    ])
+    expect((await payload.find({ collection: 'search', user })).docs).toMatchObject([
       { title: 'Index: News' },
     ])
-    const changes = await payload.find({
-      collection: branchChangesSlug,
-      overrideAccess: true,
-      where: { collectionSlug: { equals: 'search' } },
-    })
-    expect(changes.docs).toEqual([])
   })
 
   test('should deny the merge when the caller cannot create the source post', async ({
@@ -279,5 +412,8 @@ test.suite('Branch merges with the Search plugin', { config: './config.ts' }, ()
     )
     expect(result.merged).toEqual([])
     expect((await payload.count({ collection: postsSlug, user: reviewer })).totalDocs).toBe(0)
+    expect(
+      (await payload.find({ branch, collection: 'search', user: reviewer })).docs,
+    ).toMatchObject([{ title: 'Index: News' }])
   })
 })

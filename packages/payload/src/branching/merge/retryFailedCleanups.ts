@@ -3,6 +3,7 @@ import type { MergeableChange, MergeEventChange } from '../types.js'
 
 import { getVersionsMax } from '../../utilities/getVersionsConfig.js'
 import { enforceMaxVersions } from '../../versions/enforceMaxVersions.js'
+import { discardGeneratedChangesAfterMerge } from '../discard.js'
 import {
   branchChangesCollectionSlug,
   branchDocIDField,
@@ -335,6 +336,13 @@ export const retryFailedCleanups = async ({
         continue
       }
 
+      if (change.collectionSlug && change.docID !== undefined) {
+        await discardGeneratedChangesAfterMerge({
+          branch,
+          req,
+          sources: [{ collectionSlug: change.collectionSlug, docID: change.docID }],
+        })
+      }
       const changeRecord = await payload.db.findOne({
         collection: branchChangesCollectionSlug,
         req,

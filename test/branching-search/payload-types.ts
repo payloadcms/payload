@@ -80,6 +80,7 @@ export interface Config {
   blocks: {};
   collections: {
     categories: Category;
+    'branch-notes': BranchNote;
     posts: Post;
     search: Search;
     'payload-kv': PayloadKv;
@@ -95,6 +96,7 @@ export interface Config {
   collectionsJoins: {};
   collectionsSelect: {
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
+    'branch-notes': BranchNotesSelect<false> | BranchNotesSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
     search: SearchSelect<false> | SearchSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -202,6 +204,26 @@ export interface User {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "branch-notes".
+ */
+export interface BranchNote {
+  id: string;
+  title: string;
+  _branch: string;
+  _branchDocID?: (string | null) | BranchNote;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "posts".
  */
 export interface Post {
@@ -236,6 +258,8 @@ export interface Search {
     relationTo: 'posts';
     value: string | Post;
   };
+  _branch: string;
+  _branchDocID?: (string | null) | Search;
   updatedAt: string;
   createdAt: string;
 }
@@ -288,6 +312,8 @@ export interface PayloadBranchChange {
   entityType?: ('collection' | 'global') | null;
   collectionSlug?: string | null;
   documentID?: string | null;
+  sourceKey?: string | null;
+  rowID?: string | null;
   globalSlug?: string | null;
   doc?:
     | ({
@@ -295,8 +321,16 @@ export interface PayloadBranchChange {
         value: string | Category;
       } | null)
     | ({
+        relationTo: 'branch-notes';
+        value: string | BranchNote;
+      } | null)
+    | ({
         relationTo: 'posts';
         value: string | Post;
+      } | null)
+    | ({
+        relationTo: 'search';
+        value: string | Search;
       } | null);
   operation: 'create' | 'update' | 'delete';
   baseUpdatedAt?: string | null;
@@ -404,6 +438,10 @@ export interface PayloadLockedDocument {
         value: string | Category;
       } | null)
     | ({
+        relationTo: 'branch-notes';
+        value: string | BranchNote;
+      } | null)
+    | ({
         relationTo: 'posts';
         value: string | Post;
       } | null)
@@ -494,6 +532,19 @@ export interface CategoriesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "branch-notes_select".
+ */
+export interface BranchNotesSelect<T extends boolean = true> {
+  title?: T;
+  _branch?: T;
+  _branchDocID?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "posts_select".
  */
 export interface PostsSelect<T extends boolean = true> {
@@ -515,6 +566,8 @@ export interface SearchSelect<T extends boolean = true> {
   title?: T;
   priority?: T;
   doc?: T;
+  _branch?: T;
+  _branchDocID?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -577,6 +630,8 @@ export interface PayloadBranchChangesSelect<T extends boolean = true> {
   entityType?: T;
   collectionSlug?: T;
   documentID?: T;
+  sourceKey?: T;
+  rowID?: T;
   globalSlug?: T;
   doc?: T;
   operation?: T;
@@ -709,7 +764,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'categories' | 'posts' | 'search' | 'users';
+    relatedCollection: 'categories' | 'branch-notes' | 'posts' | 'search' | 'users';
     where?:
       | {
           [k: string]: unknown;
@@ -731,7 +786,7 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('categories' | 'posts' | 'search' | 'users')[] | null;
+    excludedCollections?: ('categories' | 'branch-notes' | 'posts' | 'search' | 'users')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
