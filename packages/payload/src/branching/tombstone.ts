@@ -15,6 +15,7 @@ import {
   resolveBranch,
 } from './resolveBranch.js'
 import { resolveBranchQuery } from './resolveBranchQuery.js'
+import { findGeneratedChanges, getChangeSource } from './sourceChanges.js'
 import { branchChangesCollectionSlug, branchDocIDField, branchField, MAIN_BRANCH } from './types.js'
 import { findBranchVersionForkBoundary } from './versions.js'
 
@@ -50,6 +51,10 @@ type BranchDeleteOperation = {
 
 const concurrentBranchDeleteContextKey = Symbol.for('payload.branching.concurrentBranchDelete')
 const branchDeleteOperationContextKey = Symbol.for('payload.branching.branchDeleteOperation')
+const generatedRowsBeforeDelete = new WeakMap<
+  PayloadRequest['context'],
+  Map<string, Map<string, Set<number | string>>>
+>()
 
 type Result = {
   /** Narrows the caller's delete to this row's primary key. */
@@ -154,11 +159,13 @@ export const assertBranchDeleteCanUseCallerTransaction = async ({
  * effects that a database rollback cannot restore.
  */
 export const assertBranchCreatedDeleteUnreferenced = async ({
+  beforeDeleteHooks,
   branch: branchOverride,
   collectionSlug,
   doc,
   req,
 }: {
+  beforeDeleteHooks?: boolean
   branch?: false | string
   collectionSlug: string
   doc: null | Record<string, unknown> | undefined
@@ -210,8 +217,26 @@ export const assertBranchCreatedDeleteUnreferenced = async ({
 
   const targetID = branchDocument.id as number | string
 
+  const ignoredOwnerRowIDs = new Map([[collectionSlug, new Set([targetID])]])
+  if (beforeDeleteHooks) {
+    const generated = await findGeneratedChanges({
+      branch,
+      req: req as PayloadRequest,
+      sources: [{ collectionSlug, docID: targetID }],
+    })
+    for (const { collectionSlug: ownerSlug, rowID } of generated) {
+      const ids = ignoredOwnerRowIDs.get(ownerSlug) ?? new Set()
+      ids.add(rowID)
+      ignoredOwnerRowIDs.set(ownerSlug, ids)
+    }
+    if (req.context && generated.length) {
+      const previous = generatedRowsBeforeDelete.get(req.context) ?? new Map()
+      previous.set(JSON.stringify([branch, collectionSlug, targetID]), ignoredOwnerRowIDs)
+      generatedRowsBeforeDelete.set(req.context, previous)
+    }
+  }
   await assertBranchCreatedDocumentsUnreferenced({
-    ignoredOwnerRowIDs: new Map([[collectionSlug, new Set([targetID])]]),
+    ignoredOwnerRowIDs,
     req: req as PayloadRequest,
     targets: [{ collectionSlug, docID: targetID }],
   })
@@ -454,8 +479,15 @@ export const resolveBranchDelete = async ({
 
       delete latestCommittedReq.transactionID
 
+      // The committed view still contains rows that the delete hook removed inside this
+      // transaction. Only ignore the exact rows seen before the hooks ran.
+      const ignoredOwnerRowIDs =
+        req.context &&
+        generatedRowsBeforeDelete
+          .get(req.context)
+          ?.get(JSON.stringify([branch, collectionSlug, targetID]))
       await assertBranchCreatedDocumentsUnreferenced({
-        ignoredOwnerRowIDs: new Map([[collectionSlug, new Set([targetID])]]),
+        ignoredOwnerRowIDs: ignoredOwnerRowIDs ?? new Map([[collectionSlug, new Set([targetID])]]),
         req: latestCommittedReq,
         targets: [{ collectionSlug, docID: targetID }],
       })
@@ -519,6 +551,10 @@ export const resolveBranchDelete = async ({
         documentID: String(canonicalID),
         entityType: 'collection',
         operation: 'delete',
+        ...getChangeSource({
+          collection: req.payload.collections[collectionSlug]!.config,
+          doc: target,
+        }),
       },
       overrideAccess: true,
       req,
@@ -577,6 +613,10 @@ export const resolveBranchDelete = async ({
             documentID: String(canonicalID),
             entityType: 'collection',
             operation: 'delete',
+            ...getChangeSource({
+              collection: createReq.payload.collections[collectionSlug]!.config,
+              doc: createdShadow,
+            }),
           },
           overrideAccess: true,
           req: createReq,

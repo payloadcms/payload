@@ -6,11 +6,16 @@ import {
   getAccessResults,
   headersWithCors,
   initTransaction,
+  isBranchProjectionActive,
   killTransaction,
+  MAIN_BRANCH,
+  resolveBranch,
 } from 'payload'
+import { createMainBranchRequest } from 'payload/internal'
 
 import type { SanitizedSearchPluginConfig } from '../types.js'
 
+import { deleteSearchIndexes } from './deleteSearchIndexes.js'
 import { syncDocAsSearchIndex } from './syncDocAsSearchIndex.js'
 
 type ValidationResult = {
@@ -20,7 +25,13 @@ type ValidationResult = {
 
 export const generateReindexHandler =
   (pluginConfig: SanitizedSearchPluginConfig): PayloadHandler =>
-  async (req) => {
+  async (incomingReq) => {
+    const searchSlug = pluginConfig?.searchOverrides?.slug || 'search'
+    const req =
+      resolveBranch({ req: incomingReq }) !== MAIN_BRANCH &&
+      !isBranchProjectionActive({ collectionSlug: searchSlug, req: incomingReq })
+        ? createMainBranchRequest({ req: incomingReq })
+        : incomingReq
     addLocalesToRequestFromData(req)
     if (!req.json) {
       return new Response('Req.json is undefined', { status: 400 })
@@ -28,7 +39,6 @@ export const generateReindexHandler =
     const { collections = [] } = (await req.json()) as { collections: string[] }
     const t = req.t
 
-    const searchSlug = pluginConfig?.searchOverrides?.slug || 'search'
     const searchCollections = pluginConfig?.collections || []
 
     async function validatePermissions(): Promise<ValidationResult> {
@@ -98,17 +108,14 @@ export const generateReindexHandler =
         collection,
         ...defaultLocalApiProps,
         locale: defaultLocale,
-        req: undefined,
-        where: drafts ? undefined : whereStatusPublished,
+        where: drafts ? { id: { exists: true } } : whereStatusPublished,
       })
       return totalDocs
     }
 
     async function deleteIndexes(collection: string) {
-      await payload.delete({
-        collection: searchSlug,
-        depth: 0,
-        select: { id: true },
+      await deleteSearchIndexes({
+        searchSlug,
         where: { 'doc.relationTo': { equals: collection } },
         ...defaultLocalApiProps,
       })

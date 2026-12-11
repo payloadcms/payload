@@ -1,5 +1,3 @@
-import type { CollectionAfterChangeHook } from 'payload'
-
 import { definePlugin } from 'payload'
 
 import type { SanitizedSearchPluginConfig, SearchPluginConfig } from './types.js'
@@ -7,8 +5,6 @@ import type { SanitizedSearchPluginConfig, SearchPluginConfig } from './types.js
 import { deleteFromSearch } from './Search/hooks/deleteFromSearch.js'
 import { syncWithSearch } from './Search/hooks/syncWithSearch.js'
 import { generateSearchCollection } from './Search/index.js'
-
-type CollectionAfterChangeHookArgs = Parameters<CollectionAfterChangeHook>[0]
 
 export const searchPlugin = definePlugin<SearchPluginConfig>({
   slug: '@payloadcms/plugin-search',
@@ -55,16 +51,7 @@ export const searchPlugin = definePlugin<SearchPluginConfig>({
               ...collection,
               hooks: {
                 ...collection.hooks,
-                afterChange: [
-                  ...(existingHooks?.afterChange || []),
-                  async (args: CollectionAfterChangeHookArgs) => {
-                    await syncWithSearch({
-                      ...args,
-                      collection: collection.slug,
-                      pluginConfig,
-                    })
-                  },
-                ],
+                afterChange: [...(existingHooks?.afterChange || []), syncWithSearch(pluginConfig)],
                 beforeDelete: [
                   ...(existingHooks?.beforeDelete || []),
                   deleteFromSearch(pluginConfig),

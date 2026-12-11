@@ -99,7 +99,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
     const { slug } = collection
 
     if ((hardExcludedSlugs as readonly string[]).includes(slug)) {
-      if (collection.branching === true) {
+      if (collection.branching) {
         throw new Error(
           `Collection "${slug}" stores branch state and cannot itself be branched. Remove \`branching: true\` from it.`,
         )
@@ -108,7 +108,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
     }
 
     if (collection.auth) {
-      if (collection.branching === true) {
+      if (collection.branching) {
         throw new Error(
           `Collection "${slug}" has authentication enabled and cannot be branched. Remove \`branching: true\` from it.`,
         )
@@ -120,7 +120,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
       continue
     }
 
-    if (offByDefault.has(slug) && collection.branching !== true) {
+    if (offByDefault.has(slug) && !collection.branching) {
       continue
     }
 

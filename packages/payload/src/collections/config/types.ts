@@ -227,6 +227,8 @@ export type AfterChangeHook<T extends TypeWithID = any> = (args: {
   context: RequestContext
   data: Partial<T>
   doc: T
+  /** @internal The merge is promoting a branch-created document with its existing ID and locales. */
+  isBranchMergeCreate?: boolean
   /**
    * Hook operation being performed
    */
@@ -633,7 +635,14 @@ export type CollectionConfig<TSlug extends CollectionSlug = any> = {
    * replace authentication credentials or sessions with data from a shadow
    * row.
    */
-  branching?: boolean
+  branching?:
+    | {
+        /** Keep branch changes local and omit them from merge previews. Defaults to true. */
+        merge?: boolean
+        /** Relationship to the source of a generated record. Discard its local copy with that source. */
+        sourceField?: string
+      }
+    | boolean
   /**
    * Configuration for bulk operations
    */

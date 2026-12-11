@@ -7,6 +7,7 @@ import type {
 
 import { assertBranchWritable } from './assertBranchWritable.js'
 import { addToBranchManifest, refreshRequestDataLoader, resolveBranch } from './resolveBranch.js'
+import { getChangeSource } from './sourceChanges.js'
 import { branchChangesCollectionSlug, branchField, MAIN_BRANCH } from './types.js'
 
 /**
@@ -19,7 +20,7 @@ import { branchChangesCollectionSlug, branchField, MAIN_BRANCH } from './types.j
  * at a different main row, need it populated.
  */
 export const stampBranchOnCreate: CollectionBeforeChangeHook = ({ data, operation, req }) => {
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
 
   if (branch === MAIN_BRANCH || operation !== 'create') {
     return data
@@ -44,7 +45,7 @@ export const recordBranchCreate: CollectionAfterChangeHook = async ({
   operation,
   req,
 }) => {
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
 
   if (branch === MAIN_BRANCH || operation !== 'create') {
     return doc
@@ -57,6 +58,7 @@ export const recordBranchCreate: CollectionAfterChangeHook = async ({
     data: {
       branch,
       collectionSlug: collection.slug,
+      ...getChangeSource({ collection, doc }),
       doc: { relationTo: collection.slug, value: doc.id },
       documentID: String(doc.id),
       entityType: 'collection',
@@ -72,7 +74,7 @@ export const recordBranchCreate: CollectionAfterChangeHook = async ({
     operation: 'create',
     req,
   })
-  refreshRequestDataLoader({ req: req })
+  refreshRequestDataLoader({ req })
 
   return doc
 }
@@ -87,7 +89,7 @@ export const assertBranchWritableBeforeCollectionWrite: CollectionBeforeOperatio
     return args
   }
 
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
 
   if (branch === MAIN_BRANCH) {
     return args
@@ -109,7 +111,7 @@ export const assertBranchWritableBeforeGlobalWrite: GlobalBeforeOperationHook = 
     return args
   }
 
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
   const branching = req.payload.config.branching
 
   if (

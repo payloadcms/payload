@@ -229,7 +229,7 @@ export const deleteOperation = async <
 
     const deletedDocumentIDs = new Map<string, number | string>()
     const hasWriteCapableBeforeDeleteHooks = Boolean(collectionConfig.hooks?.beforeDelete?.length)
-    const branch = resolveBranch({ req: req })
+    const branch = resolveBranch({ req })
     const isDeletingFromBranch =
       Boolean(
         config.branching?.enabled &&
@@ -249,8 +249,15 @@ export const deleteOperation = async <
     // beforeDelete - Collection, and associated files
     // /////////////////////////////////////
 
-    const assertDeleteUnreferenced = async ({ doc }: { doc: Doc }): Promise<Doc> =>
+    const assertDeleteUnreferenced = async ({
+      beforeDeleteHooks,
+      doc,
+    }: {
+      beforeDeleteHooks?: boolean
+      doc: Doc
+    }): Promise<Doc> =>
       (await assertBranchCreatedDeleteUnreferenced({
+        beforeDeleteHooks,
         collectionSlug: collectionConfig.slug,
         doc,
         req,
@@ -418,7 +425,10 @@ export const deleteOperation = async <
       const initialCheckResults = await Promise.all(
         unlocked.map(async (entry): Promise<CheckedDeleteEntry | null> => {
           try {
-            const fullDocument = await assertDeleteUnreferenced({ doc: entry.doc })
+            const fullDocument = await assertDeleteUnreferenced({
+              beforeDeleteHooks: true,
+              doc: entry.doc,
+            })
 
             if (hasCallerTransaction && isDeletingFromBranch) {
               await assertBranchDeleteCanUseCallerTransaction({
@@ -783,7 +793,7 @@ export const deleteOperation = async <
         if (docShouldCommit) {
           await killTransaction(req)
           deletedDocumentIDs.delete(String(doc.id))
-          resetBranchState({ req: req })
+          resetBranchState({ req })
         }
 
         if (hasIndividualFileScope) {
@@ -1012,7 +1022,7 @@ export const deleteOperation = async <
 
         if (shouldCommit) {
           await killTransaction(req)
-          resetBranchState({ req: req })
+          resetBranchState({ req })
 
           for (const id of deletedInBatch) {
             deletedDocumentIDs.delete(String(id))
@@ -1062,7 +1072,7 @@ export const deleteOperation = async <
 
             didBatchDeleteFail = true
             await killTransaction(req)
-            resetBranchState({ req: req })
+            resetBranchState({ req })
             results.fill(null)
 
             for (const id of deletedInBatch) {
@@ -1179,7 +1189,7 @@ export const deleteOperation = async <
     }
 
     if (isDeletingFromBranch) {
-      refreshBranchState({ req: req })
+      refreshBranchState({ req })
     }
 
     return result

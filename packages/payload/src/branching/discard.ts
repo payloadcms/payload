@@ -1,4 +1,5 @@
 import type { Payload, PayloadRequest } from '../types/index.js'
+import type { ChangeSource } from './sourceChanges.js'
 import type { BranchOperation } from './types.js'
 
 import { deleteUploadFilesExclusiveToDocument } from '../uploads/deleteUploadFilesExclusiveToDocument.js'
@@ -8,6 +9,7 @@ import {
 } from '../uploads/fileVersioning/cleanup.js'
 import { commitTransaction } from '../utilities/commitTransaction.js'
 import { createPayloadRequest } from '../utilities/createPayloadRequest.js'
+import { extractRelationshipID } from '../utilities/extractRelationshipID.js'
 import { initTransaction } from '../utilities/initTransaction.js'
 import { killTransaction } from '../utilities/killTransaction.js'
 import {
@@ -21,6 +23,7 @@ import { assertBranchCreatedDocumentsUnreferenced } from './assertBranchCreatedD
 import { assertBranchWritable } from './assertBranchWritable.js'
 import { refreshBranchState, resetBranchState, withoutBranch } from './resolveBranch.js'
 import { selectBranchChanges } from './selectBranchChanges.js'
+import { findGeneratedChanges } from './sourceChanges.js'
 import {
   branchChangesCollectionSlug,
   branchDocIDField,
@@ -102,6 +105,27 @@ export const discardBranchChangesBeforeBranchDeletion = async (
     shouldCheckBranchWritable: false,
   })
 
+export async function discardGeneratedChangesAfterMerge({
+  branch,
+  req,
+  sources,
+}: {
+  branch: string
+  req: PayloadRequest
+  sources: ChangeSource[]
+}): Promise<void> {
+  const changes = await findGeneratedChanges({ branch, req, sources })
+  if (changes.length) {
+    await discardBranchChangesInternal(req.payload, {
+      branch,
+      changes: changes.map(({ id }) => id),
+      overrideAccess: true,
+      req,
+      shouldCheckBranchWritable: false,
+    })
+  }
+}
+
 const discardBranchChangesInternal = async (
   payload: Payload,
   {
@@ -161,6 +185,24 @@ const discardBranchChangesInternal = async (
 
   const applicable = selectBranchChanges({ changes: allChanges.docs, selected })
 
+  if (selected && applicable.length) {
+    const sources = applicable.flatMap((change) => {
+      const docID = extractRelationshipID({ relationship: change.doc }) ?? change.documentID
+      return typeof change.collectionSlug === 'string' &&
+        (typeof docID === 'string' || typeof docID === 'number')
+        ? [{ collectionSlug: change.collectionSlug, docID }]
+        : []
+    })
+    const generated = await findGeneratedChanges({ branch, req, sources })
+    const selectedIDs = new Set(applicable.map(({ id }) => String(id)))
+    const generatedIDs = new Set(generated.map(({ id }) => String(id)))
+    applicable.unshift(
+      ...allChanges.docs.filter(
+        ({ id }) => generatedIDs.has(String(id)) && !selectedIDs.has(String(id)),
+      ),
+    )
+  }
+
   const result: DiscardResult = { discarded: [] }
 
   if (!applicable.length) {
@@ -202,7 +244,9 @@ const discardBranchChangesInternal = async (
         where: {
           and: [
             { [branchField]: { equals: branch } },
-            { or: [{ id: { equals: docID } }, { [branchDocIDField]: { equals: docID } }] },
+            typeof change.rowID === 'string'
+              ? { id: { equals: change.rowID } }
+              : { or: [{ id: { equals: docID } }, { [branchDocIDField]: { equals: docID } }] },
           ],
         },
       })) as null | Record<string, unknown>
