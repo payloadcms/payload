@@ -182,6 +182,20 @@ export default buildConfig({
 })
 ```
 
+## Using a Next.js Base Path
+
+If your entire application is served under a subpath, set `basePath` in your Next.js config:
+
+```ts
+import { withPayload } from '@payloadcms/next/withPayload'
+
+export default withPayload({
+  basePath: '/cms',
+})
+```
+
+Keep `routes.admin` relative to that base path. With the default `/admin` route, the Admin Panel is available at `/cms/admin`, and the avatar's account link opens `/cms/admin/account`.
+
 ## Understanding Auto-Generated Files
 
 Not all files in the `(payload)` folder are auto-generated. Here's what you need to know:
