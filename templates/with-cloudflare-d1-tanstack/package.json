@@ -21,17 +21,17 @@
     "test:int": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts"
   },
   "dependencies": {
-    "@payloadcms/db-d1-sqlite": "workspace:*",
-    "@payloadcms/richtext-lexical": "workspace:*",
-    "@payloadcms/storage-r2": "workspace:*",
-    "@payloadcms/tanstack-start": "workspace:*",
-    "@payloadcms/ui": "workspace:*",
+    "@payloadcms/db-d1-sqlite": "4.0.0-beta.14",
+    "@payloadcms/richtext-lexical": "4.0.0-beta.14",
+    "@payloadcms/storage-r2": "4.0.0-beta.14",
+    "@payloadcms/tanstack-start": "4.0.0-beta.14",
+    "@payloadcms/ui": "4.0.0-beta.14",
     "@tanstack/react-router": "1.170.44",
     "@tanstack/react-start": "1.169.2",
     "cross-env": "10.1.0",
     "dotenv": "16.4.7",
     "graphql": "^16.8.1",
-    "payload": "workspace:*",
+    "payload": "4.0.0-beta.14",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "vite": "8.3.0"
@@ -66,5 +66,12 @@
       "unrs-resolver",
       "workerd"
     ]
+  },
+  "cloudflare": {
+    "bindings": {
+      "PAYLOAD_SECRET": {
+        "description": "Generate a random string using `openssl rand -hex 32`"
+      }
+    }
   }
 }
