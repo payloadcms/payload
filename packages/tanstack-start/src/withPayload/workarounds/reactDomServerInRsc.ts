@@ -76,15 +76,21 @@ export function reactDomServerInRsc(): PluginOption {
   return {
     name: 'payload:react-dom-server-in-rsc',
     enforce: 'pre',
-    load(id) {
-      if (id === RESOLVED_ID) {
-        return buildBundle()
-      }
+    load: {
+      filter: { id: /^\x00payload:react-dom-server-rsc$/ },
+      handler(id) {
+        if (id === RESOLVED_ID) {
+          return buildBundle()
+        }
+      },
     },
-    resolveId(id) {
-      if ((this as any).environment?.name === 'rsc' && REACT_DOM_SERVER_RE.test(id)) {
-        return RESOLVED_ID
-      }
+    resolveId: {
+      filter: { id: REACT_DOM_SERVER_RE },
+      handler(id) {
+        if ((this as any).environment?.name === 'rsc' && REACT_DOM_SERVER_RE.test(id)) {
+          return RESOLVED_ID
+        }
+      },
     },
   }
 }
