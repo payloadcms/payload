@@ -219,6 +219,7 @@
     "form-data": "3.0.4",
     "fs-extra": "10.1.0",
     "globby": "11.1.0",
+    "graphql-playground-html": "1.6.30",
     "husky": "9.0.11",
     "lint-staged": "15.2.7",
     "minimist": "1.2.8",
