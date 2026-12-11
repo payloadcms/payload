@@ -6,7 +6,7 @@ import type {
   Where,
 } from 'payload'
 
-import { canAccessAdmin, Forbidden } from 'payload'
+import { canAccessAdmin, Forbidden, getLatestVersionStamp } from 'payload'
 import { hasScheduledPublishEnabled } from 'payload/shared'
 
 import type { UpcomingEvent } from '../elements/PublishButton/ScheduleDrawer/types.js'
@@ -186,6 +186,15 @@ export const schedulePublishHandler: ServerFunction<SchedulePublishHandlerArgs> 
                 value: user.id,
               }
             : undefined,
+        version:
+          type === 'unpublish'
+            ? undefined
+            : await getLatestVersionStamp({
+                id: doc?.value,
+                collection: doc?.relationTo,
+                global,
+                req,
+              }),
       },
       overrideAccess: true,
       task: 'schedulePublish',
