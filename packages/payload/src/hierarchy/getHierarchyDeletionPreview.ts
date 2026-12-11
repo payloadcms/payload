@@ -21,6 +21,7 @@ export type HierarchyDeletionPreviewItem = {
   collectionSlug: string
   hasMoreChildren: boolean
   id: number | string
+  isTrashed: boolean
   title: null | string
 }
 
@@ -65,11 +66,11 @@ type CandidateResult = { documents: DeletionCandidates; hasMore: boolean }
 type PreviewReadCache = {
   assignedDocuments: Map<string, Promise<CandidateResult>>
   documents: Map<string, Promise<CandidateResult>>
-  titles: Map<string, Promise<null | string>>
+  readableDocuments: Map<string, Promise<Pick<HierarchyDeletionPreviewItem, 'isTrashed' | 'title'>>>
 }
 
 function createPreviewReadCache(): PreviewReadCache {
-  return { assignedDocuments: new Map(), documents: new Map(), titles: new Map() }
+  return { assignedDocuments: new Map(), documents: new Map(), readableDocuments: new Map() }
 }
 
 function cacheQuery<T>(
@@ -112,7 +113,7 @@ function getLocalizedTitle({
   return null
 }
 
-async function getReadableTitle({
+async function getReadableDocument({
   id,
   collection,
   req,
@@ -120,7 +121,7 @@ async function getReadableTitle({
   collection: SanitizedCollectionConfig
   id: number | string
   req: PayloadRequest
-}): Promise<null | string> {
+}): Promise<Pick<HierarchyDeletionPreviewItem, 'isTrashed' | 'title'>> {
   try {
     const doc = await req.payload.findByID({
       id,
@@ -133,16 +134,18 @@ async function getReadableTitle({
     })
     const visibleDoc = doc as PreviewDocument
     const titleField = collection.admin.useAsTitle
-    return (
-      (titleField !== 'id' && titleField
-        ? getLocalizedTitle({ doc: visibleDoc, fieldName: titleField })
-        : null) ??
-      getLocalizedTitle({ doc: visibleDoc, fieldName: 'title' }) ??
-      getLocalizedTitle({ doc: visibleDoc, fieldName: 'id' })
-    )
+    return {
+      isTrashed: Boolean(collection.trash) && typeof visibleDoc.deletedAt === 'string',
+      title:
+        (titleField !== 'id' && titleField
+          ? getLocalizedTitle({ doc: visibleDoc, fieldName: titleField })
+          : null) ??
+        getLocalizedTitle({ doc: visibleDoc, fieldName: 'title' }) ??
+        getLocalizedTitle({ doc: visibleDoc, fieldName: 'id' }),
+    }
   } catch {
     // The delete hook may reach a document that this user cannot read.
-    return null
+    return { isTrashed: false, title: null }
   }
 }
 
@@ -318,9 +321,9 @@ async function buildHierarchyDeletionPreview({
       children: [],
       collectionSlug: collection.slug,
       hasMoreChildren: false,
-      title: await cacheQuery(readCache.titles, `${collection.slug}:${id}`, () =>
-        getReadableTitle({ id, collection, req }),
-      ),
+      ...(await cacheQuery(readCache.readableDocuments, `${collection.slug}:${id}`, () =>
+        getReadableDocument({ id, collection, req }),
+      )),
     }
     const nextPath = new Set(path).add(key)
     const childWhere = { [collection.hierarchy.parentFieldName]: { equals: id } }
@@ -438,9 +441,9 @@ async function buildHierarchyDeletionPreview({
             children: [],
             collectionSlug,
             hasMoreChildren: false,
-            title: await cacheQuery(readCache.titles, `${collectionSlug}:${doc.id}`, () =>
-              getReadableTitle({ id: doc.id, collection: relatedCollection, req }),
-            ),
+            ...(await cacheQuery(readCache.readableDocuments, `${collectionSlug}:${doc.id}`, () =>
+              getReadableDocument({ id: doc.id, collection: relatedCollection, req }),
+            )),
           }
         }
         if (!assignedItem) {
@@ -554,9 +557,9 @@ async function buildHierarchyDeletionPreview({
             children: [],
             collectionSlug,
             hasMoreChildren: false,
-            title: await cacheQuery(readCache.titles, `${collectionSlug}:${root.id}`, () =>
-              getReadableTitle({ id: root.id, collection, req }),
-            ),
+            ...(await cacheQuery(readCache.readableDocuments, `${collectionSlug}:${root.id}`, () =>
+              getReadableDocument({ id: root.id, collection, req }),
+            )),
           }
       if (item) {
         if (!collection.hierarchy) {

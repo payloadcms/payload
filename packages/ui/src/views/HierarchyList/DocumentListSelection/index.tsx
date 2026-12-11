@@ -83,7 +83,7 @@ function DeleteSelectedDocuments({
       modalPrefix="hierarchy-list"
       renderConfirmationContent={
         includesHierarchyCollection
-          ? ({ deletePermanently, isOpen, modalSlug, onReadyChange }) => (
+          ? ({ deletePermanently, isOpen, modalSlug, onReadyChange, permanentDeleteCheckbox }) => (
               <HierarchyDeletionWarning
                 bulk
                 collections={selectedCollections}
@@ -92,6 +92,7 @@ function DeleteSelectedDocuments({
                 isOpen={isOpen}
                 modalSlug={modalSlug}
                 onReadyChange={onReadyChange}
+                permanentDeleteCheckbox={permanentDeleteCheckbox}
                 permanentlyDelete={deletePermanently}
                 selections={selections}
                 viewType={viewType === 'trash' ? 'trash' : undefined}
