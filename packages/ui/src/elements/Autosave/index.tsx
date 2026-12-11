@@ -101,10 +101,18 @@ export const Autosave: React.FC<Props> = ({ id, collection, global: globalDoc })
       }
     }
 
+    const { valid } = reduceFieldsToValuesWithValidation(formState, true)
+
+    // Decide a skip before queueing, as `main` does: the retry below must see it before the form
+    // state response that ends it, and only a submit hides the saving indicator again
+    wasSkippedWhileInvalidRef.current = modified && submitted && !valid && validateOnDraft
+
+    if (wasSkippedWhileInvalidRef.current) {
+      return
+    }
+
     queueTask(
       async () => {
-        wasSkippedWhileInvalidRef.current = false
-
         if (modified) {
           startTimestamp = new Date().getTime()
 
@@ -144,15 +152,7 @@ export const Autosave: React.FC<Props> = ({ id, collection, global: globalDoc })
             method = 'POST'
           }
 
-          const { valid } = reduceFieldsToValuesWithValidation(formState, true)
-
-          const skipSubmission = submitted && !valid && validateOnDraft
-
-          if (skipSubmission) {
-            wasSkippedWhileInvalidRef.current = true
-          }
-
-          if (!skipSubmission && modified && url) {
+          if (modified && url) {
             const result = await submit<any, OnSaveContext>({
               acceptValues: {
                 overrideLocalChanges: false,

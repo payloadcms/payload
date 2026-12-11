@@ -861,6 +861,23 @@ export const Form: React.FC<FormProps> = (props) => {
   const classes = [className, baseClass].filter(Boolean).join(' ')
 
   const executeOnChange = useEffectEvent((submitted: boolean) => {
+    // Stop applying a refused submit's errors once the form no longer has the data it sent: at a
+    // change seen here, even if a later change restores that data, and at one made while the
+    // request was out
+    const dropChangedSubmissionErrors = () => {
+      if (
+        submissionErrorsRef.current &&
+        !dequal(
+          reduceFieldsToValues(contextRef.current.fields, true),
+          submissionErrorsRef.current.data,
+        )
+      ) {
+        submissionErrorsRef.current = undefined
+      }
+    }
+
+    dropChangedSubmissionErrors()
+
     queueTask(async () => {
       if (Array.isArray(onChange)) {
         let serverState: FormState
@@ -875,16 +892,7 @@ export const Form: React.FC<FormProps> = (props) => {
           })
         }
 
-        // Stop applying a refused submit's errors once the form no longer has the data it sent
-        if (
-          submissionErrorsRef.current &&
-          !dequal(
-            reduceFieldsToValues(contextRef.current.fields, true),
-            submissionErrorsRef.current.data,
-          )
-        ) {
-          submissionErrorsRef.current = undefined
-        }
+        dropChangedSubmissionErrors()
 
         dispatchFields({
           type: 'MERGE_SERVER_STATE',
