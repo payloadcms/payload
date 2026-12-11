@@ -28,9 +28,9 @@ import {
 export type DocumentListSelectionProps = {
   disableBulkDelete?: boolean
   disableBulkEdit?: boolean
-  /** Icon to display in the move drawer */
-  hierarchyIcon?: React.ReactNode
   hierarchySlug?: string
+  /** Icon to display in the move drawer */
+  MoveDrawerIcon?: React.ReactNode
   viewType?: ViewTypes
 }
 
@@ -114,8 +114,8 @@ function DeleteSelectedDocuments({
 export const DocumentListSelection: React.FC<DocumentListSelectionProps> = ({
   disableBulkDelete,
   disableBulkEdit,
-  hierarchyIcon,
   hierarchySlug,
+  MoveDrawerIcon,
   viewType,
 }) => {
   const { clearAll, getSelectionsForActions, getSelectionsWithMetadata, getTotalCount } =
@@ -252,7 +252,7 @@ export const DocumentListSelection: React.FC<DocumentListSelectionProps> = ({
           <MoveMany
             currentParentID={parent?.id || null}
             hierarchySlug={hierarchySlug}
-            Icon={hierarchyIcon}
+            Icon={MoveDrawerIcon}
             key="bulk-move"
             onSuccess={handleActionSuccess}
             requiredCollections={requiredCollections}
