@@ -6,6 +6,7 @@ import React from 'react'
 import { DraggableSortableItem } from '../../../elements/DraggableSortable/DraggableSortableItem/index.js'
 import { DraggableSortable } from '../../../elements/DraggableSortable/index.js'
 import { AlignJustifiedIcon } from '../../../icons/AlignJustified/index.js'
+import { useTranslation } from '../../../providers/Translation/index.js'
 import { RelationshipContent } from '../RelationshipContent/index.js'
 import { UploadCard } from '../UploadCard/index.js'
 
@@ -34,6 +35,7 @@ type Props = {
 }
 
 export function UploadComponentHasMany(props: Props) {
+  const { t } = useTranslation()
   const {
     className,
     displayPreview,
@@ -81,6 +83,10 @@ export function UploadComponentHasMany(props: Props) {
       >
         {fileDocs.map(({ relationTo, value }, index) => {
           const id = String(value.id)
+          const filename = typeof value?.filename === 'string' ? value.filename.trim() : ''
+          const dragLabel = filename
+            ? `${t('general:dragToReorder')}: ${filename}`
+            : t('general:dragToReorder')
           let src: string
           let thumbnailSrc: string
 
@@ -132,6 +138,7 @@ export function UploadComponentHasMany(props: Props) {
                         className={`${baseClass}__drag`}
                         {...draggableSortableItemProps.attributes}
                         {...draggableSortableItemProps.listeners}
+                        aria-label={dragLabel}
                       >
                         <AlignJustifiedIcon />
                       </div>
