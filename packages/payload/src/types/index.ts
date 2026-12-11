@@ -278,6 +278,22 @@ export type WithSelectFn<TSelect extends SelectType = SelectType> = {
   select?: SelectFn<TSelect>
 }
 
+export type WithGenerateFrontendURL<TGenerateFrontendURL> = {
+  /**
+   * Returns the frontend URL of a document or global. Payload uses it for rich text links, previews
+   * and plugins, and you can call it yourself with `payload.generateFrontendURL`.
+   *
+   * Return a path such as `/posts/hello` when the frontend shares a domain with Payload, or a full URL
+   * such as `https://my-website.com/posts/hello` when it doesn't. Where Payload needs a full URL, it
+   * resolves paths against `serverURL`, or the origin of the request when `serverURL` isn't set and the
+   * origin is listed in `cors` or `csrf`.
+   *
+   * Return `null` or `undefined` when there is no frontend page.
+   * @see https://payloadcms.com/docs/configuration/collections#frontend-url
+   */
+  generateFrontendURL?: TGenerateFrontendURL
+}
+
 export type ApplyDisableErrors<T, DisableErrors = false> = false extends DisableErrors
   ? T
   : null | T
