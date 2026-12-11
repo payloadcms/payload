@@ -16,6 +16,7 @@ import type { RenderListViewArgs } from './index.js'
 
 import { getDocumentPermissions } from '../../utilities/getDocumentPermissions.js'
 import { upsertPreferences } from '../../utilities/upsertPreferences.js'
+import { canGroupByFieldPath } from './canGroupByFieldPath.js'
 
 export async function getListViewQuery({
   initPageResult,
@@ -94,6 +95,17 @@ export async function getListViewQuery({
     query.where = queryPreset.where
   }
   query.groupBy = query.groupBy ?? queryPreset?.groupBy ?? collectionPreferences?.groupBy
+
+  if (
+    query.groupBy &&
+    !canGroupByFieldPath({
+      fields: collectionConfig.flattenedFields,
+      getRelatedFields: (slug) => req.payload.collections[slug]?.config.flattenedFields,
+      path: query.groupBy,
+    })
+  ) {
+    query.groupBy = undefined
+  }
 
   const columnPreference = query.columns
     ? transformColumnsToPreferences(query.columns)
