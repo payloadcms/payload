@@ -67,6 +67,26 @@ const dirname = path.dirname(filename)
 const formatGraphQLID = (id: number | string) =>
   payload.db.defaultIDType === 'number' ? id : `"${id}"`
 
+const seedDraftCollectionSiblingLocales = async ({
+  id,
+  payload,
+  title,
+}: {
+  id: number | string
+  payload: Payload
+  title: string
+}) => {
+  for (const locale of ['es', 'de']) {
+    await payload.update({
+      id,
+      collection: draftCollectionSlug,
+      data: { title: `${title} ${locale}` },
+      draft: true,
+      locale,
+    })
+  }
+}
+
 describe('Versions', () => {
   let secondaryAdminUser: JsonObject
   let user: JsonObject
@@ -4591,6 +4611,345 @@ describe('Versions', () => {
         collectionSlugs: [draftCollectionSlug, 'payload-jobs'],
         payload,
       })
+    })
+
+    it('should publish all locales when scheduled from a non-default locale', async () => {
+      const draft = await payload.create({
+        collection: draftCollectionSlug,
+        data: {
+          description: 'scheduled publish from the German admin locale',
+          title: 'scheduled publish all locales',
+        },
+        draft: true,
+      })
+
+      expect(draft._status).toStrictEqual('draft')
+
+      // Fill in the sibling locales so the publish-all validation passes.
+      await seedDraftCollectionSiblingLocales({
+        id: draft.id,
+        payload,
+        title: 'scheduled publish all locales',
+      })
+
+      // The scheduling request comes from the German admin locale, with the drawer's
+      // default "All" option, so no locale is picked.
+      const req = await createLocalReq({ locale: 'de', user }, payload)
+      const currentDate = new Date()
+
+      await schedulePublishHandler({
+        type: 'publish',
+        date: new Date(currentDate.getTime() + 3000),
+        doc: {
+          relationTo: draftCollectionSlug,
+          value: draft.id,
+        },
+        req,
+        user,
+      })
+
+      const queuedJob = (
+        await payload.find({
+          collection: 'payload-jobs',
+          where: {
+            'input.doc.value': {
+              equals: draft.id,
+            },
+          },
+        })
+      ).docs[0] as any
+
+      // The job remembers which locale the publish was scheduled from.
+      expect(queuedJob?.input?.validationLocale).toBe('de')
+
+      await wait(4000)
+
+      const runResponse = await payload.jobs.run()
+
+      // A job that completes is removed from the queue, so read its error through
+      // a find instead of findByID when the run did not succeed.
+      const status = runResponse.jobStatus?.[queuedJob.id]?.status
+      let jobError: unknown
+      if (status !== 'success') {
+        const jobAfterRun = (
+          await payload.find({
+            collection: 'payload-jobs',
+            where: {
+              id: {
+                equals: queuedJob.id,
+              },
+            },
+          })
+        ).docs[0] as any
+        jobError = jobAfterRun?.error
+      }
+
+      expect(status, `scheduled publish job failed: ${JSON.stringify(jobError)}`).toBe('success')
+
+      const retrieved = await payload.findByID({
+        id: draft.id,
+        collection: draftCollectionSlug,
+        draft: false,
+      })
+
+      expect(retrieved._status).toStrictEqual('published')
+
+      await cleanupDocuments({
+        collectionSlugs: [draftCollectionSlug, 'payload-jobs'],
+        payload,
+      })
+    })
+
+    it('should publish when scheduled from a non-default locale even if the title only exists there', async () => {
+      const draft = await payload.create({
+        collection: draftCollectionSlug,
+        data: {
+          description: 'scheduled publish with title only in German',
+          title: 'Titel nur auf Deutsch',
+        },
+        draft: true,
+        locale: 'de',
+      })
+
+      expect(draft._status).toStrictEqual('draft')
+
+      // Guard the fixture: the required title only exists in German.
+      const titleInDefaultLocale = (
+        await payload.findByID({
+          id: draft.id,
+          collection: draftCollectionSlug,
+          locale: 'en',
+        })
+      ).title
+      expect(titleInDefaultLocale).toBeFalsy()
+
+      const titleInGerman = (
+        await payload.findByID({
+          id: draft.id,
+          collection: draftCollectionSlug,
+          locale: 'de',
+        })
+      ).title
+      expect(titleInGerman).toBe('Titel nur auf Deutsch')
+
+      // The scheduling request comes from the German admin locale, with the drawer's
+      // default "All" option, so no locale is picked.
+      const req = await createLocalReq({ locale: 'de', user }, payload)
+      const currentDate = new Date()
+
+      await schedulePublishHandler({
+        type: 'publish',
+        date: new Date(currentDate.getTime() + 3000),
+        doc: {
+          relationTo: draftCollectionSlug,
+          value: draft.id,
+        },
+        req,
+        user,
+      })
+
+      const queuedJob = (
+        await payload.find({
+          collection: 'payload-jobs',
+          where: {
+            'input.doc.value': {
+              equals: draft.id,
+            },
+          },
+        })
+      ).docs[0] as any
+
+      expect(queuedJob?.input?.validationLocale).toBe('de')
+
+      await wait(4000)
+
+      const runResponse = await payload.jobs.run()
+
+      // 3.x has no all-locale validation gate, so unlike main the job succeeds here:
+      // validation runs in the scheduling locale, where the title exists.
+      const status = runResponse.jobStatus?.[queuedJob.id]?.status
+      let jobError: unknown
+      if (status !== 'success') {
+        const jobAfterRun = (
+          await payload.find({
+            collection: 'payload-jobs',
+            where: {
+              id: {
+                equals: queuedJob.id,
+              },
+            },
+          })
+        ).docs[0] as any
+        jobError = jobAfterRun?.error
+      }
+
+      expect(status, `scheduled publish job failed: ${JSON.stringify(jobError)}`).toBe('success')
+
+      const retrieved = await payload.findByID({
+        id: draft.id,
+        collection: draftCollectionSlug,
+        draft: false,
+      })
+
+      expect(retrieved._status).toStrictEqual('published')
+
+      await cleanupDocuments({
+        collectionSlugs: [draftCollectionSlug, 'payload-jobs'],
+        payload,
+      })
+    })
+
+    it('should unpublish every locale when the required title only exists in a non-default locale', async () => {
+      const draft = await payload.create({
+        collection: draftCollectionSlug,
+        data: {
+          description: 'scheduled unpublish with title only in German',
+          title: 'Titel nur auf Deutsch zum Zurueckziehen',
+        },
+        draft: true,
+        locale: 'de',
+      })
+
+      // Publish from the German locale, as the admin Publish button would.
+      const published = await payload.update({
+        id: draft.id,
+        collection: draftCollectionSlug,
+        data: {
+          _status: 'published',
+        },
+        locale: 'de',
+      })
+
+      expect(published._status).toStrictEqual('published')
+
+      // Guard the fixture: the required title only exists in German.
+      const titleInDefaultLocale = (
+        await payload.findByID({
+          id: draft.id,
+          collection: draftCollectionSlug,
+          locale: 'en',
+        })
+      ).title
+      expect(titleInDefaultLocale).toBeFalsy()
+
+      const titleInGerman = (
+        await payload.findByID({
+          id: draft.id,
+          collection: draftCollectionSlug,
+          locale: 'de',
+        })
+      ).title
+      expect(titleInGerman).toBe('Titel nur auf Deutsch zum Zurueckziehen')
+
+      // Guard the fixture: only the German locale is published before the job runs.
+      const statusInGermanBefore = (
+        await payload.findByID({
+          id: draft.id,
+          collection: draftCollectionSlug,
+          locale: 'de',
+        })
+      )._status
+      expect(statusInGermanBefore).toStrictEqual('published')
+
+      const currentDate = new Date()
+
+      await payload.jobs.queue({
+        input: {
+          type: 'unpublish',
+          doc: {
+            relationTo: draftCollectionSlug,
+            value: draft.id,
+          },
+        },
+        task: 'schedulePublish',
+        waitUntil: new Date(currentDate.getTime() + 3000),
+      })
+
+      await wait(4000)
+
+      await payload.jobs.run()
+
+      // A scheduled unpublish has to unpublish every locale, not just the default one.
+      for (const locale of ['en', 'es', 'de']) {
+        const retrieved = await payload.findByID({
+          id: draft.id,
+          collection: draftCollectionSlug,
+          locale,
+        })
+
+        expect(retrieved._status).toStrictEqual('draft')
+      }
+
+      await cleanupDocuments({
+        collectionSlugs: [draftCollectionSlug, 'payload-jobs'],
+        payload,
+      })
+    })
+
+    it('should unpublish every locale of a global when the required title only exists in a non-default locale', async () => {
+      const published = await payload.updateGlobal({
+        slug: draftGlobalSlug,
+        data: {
+          _status: 'published',
+          title: 'Titel nur auf Deutsch Global zum Zurueckziehen',
+        },
+        locale: 'de',
+      })
+
+      expect(published._status).toStrictEqual('published')
+
+      // Guard the fixture: the required title only exists in German.
+      const titleInDefaultLocale = (
+        await payload.findGlobal({
+          slug: draftGlobalSlug,
+          locale: 'en',
+        })
+      ).title
+      expect(titleInDefaultLocale).toBeFalsy()
+
+      const titleInGerman = (
+        await payload.findGlobal({
+          slug: draftGlobalSlug,
+          locale: 'de',
+        })
+      ).title
+      expect(titleInGerman).toBe('Titel nur auf Deutsch Global zum Zurueckziehen')
+
+      // Guard the fixture: only the German locale is published before the job runs.
+      const statusInGermanBefore = (
+        await payload.findGlobal({
+          slug: draftGlobalSlug,
+          locale: 'de',
+        })
+      )._status
+      expect(statusInGermanBefore).toStrictEqual('published')
+
+      const currentDate = new Date()
+
+      await payload.jobs.queue({
+        input: {
+          type: 'unpublish',
+          global: draftGlobalSlug,
+        },
+        task: 'schedulePublish',
+        waitUntil: new Date(currentDate.getTime() + 3000),
+      })
+
+      await wait(4000)
+
+      await payload.jobs.run()
+
+      // A scheduled unpublish has to unpublish every locale, not just the default one.
+      for (const locale of ['en', 'es', 'de']) {
+        const retrieved = await payload.findGlobal({
+          slug: draftGlobalSlug,
+          locale,
+        })
+
+        expect(retrieved._status).toStrictEqual('draft')
+      }
+
+      await cleanupGlobal({ globalSlug: draftGlobalSlug, payload })
     })
 
     it('should delete scheduled jobs after a document is deleted', async () => {
