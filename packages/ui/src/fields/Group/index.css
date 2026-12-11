@@ -107,7 +107,7 @@
     }
   }
 
-  .group-field + .group-field {
+  .group-field + .group-field:not(.group-field--within-collapsible) {
     border-top: 0;
     padding-top: 0;
   }

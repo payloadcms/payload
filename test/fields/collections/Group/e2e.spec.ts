@@ -160,6 +160,35 @@ describe('Group', () => {
     await expect(nestedGroupField).toHaveValue('nested text in drawer')
   })
 
+  test('should not overlap the divider with the second group label inside a collapsible', async () => {
+    await page.goto(url.create)
+
+    const secondGroup = page.locator('#field-groupInCollapsibleTwo')
+    await secondGroup.scrollIntoViewIfNeeded()
+    await expect(secondGroup).toBeVisible()
+
+    const header = secondGroup.locator('.group-field__header')
+    await expect(header).toBeVisible()
+
+    await expect(async () => {
+      const metrics = await secondGroup.evaluate((el) => {
+        const headerEl = el.querySelector('.group-field__header')
+        if (!headerEl) {
+          return null
+        }
+        const beforeTop = parseFloat(window.getComputedStyle(el, '::before').top)
+        const paddingTop = parseFloat(window.getComputedStyle(el).paddingTop)
+        const headerOffset =
+          headerEl.getBoundingClientRect().top - el.getBoundingClientRect().top
+        return { beforeTop, headerOffset, paddingTop }
+      })
+
+      expect(metrics).not.toBeNull()
+      expect(metrics!.paddingTop).toBeGreaterThan(0)
+      expect(metrics!.headerOffset).toBeGreaterThan(metrics!.beforeTop)
+    }).toPass()
+  })
+
   describe.skip('A11y', () => {
     test.fixme('Edit view should have no accessibility violations', async ({}, testInfo) => {
       await page.goto(url.create)

@@ -357,6 +357,34 @@ const GroupFields: CollectionConfig = {
         },
       ],
     },
+    {
+      type: 'collapsible',
+      label: 'Collapsible with consecutive groups',
+      fields: [
+        {
+          type: 'group',
+          name: 'groupInCollapsibleOne',
+          label: 'First Group in Collapsible',
+          fields: [
+            {
+              type: 'text',
+              name: 'text',
+            },
+          ],
+        },
+        {
+          type: 'group',
+          name: 'groupInCollapsibleTwo',
+          label: 'Second Group in Collapsible',
+          fields: [
+            {
+              type: 'text',
+              name: 'text',
+            },
+          ],
+        },
+      ],
+    },
   ],
 }
 
