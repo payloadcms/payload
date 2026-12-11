@@ -526,6 +526,57 @@ export function MyClientComponent() {
   available hooks.
 </Banner>
 
+### Nonmodal dialogs
+
+`Modal` from `@payloadcms/ui` traps keyboard focus, isolates the background, closes on outside clicks, and locks body scrolling by default. Configure each behavior independently to keep the page available while an editor is open:
+
+```tsx
+'use client'
+
+import { Modal, useModal } from '@payloadcms/ui'
+
+export function PageEditor() {
+  const { closeModal, openModal } = useModal()
+
+  return (
+    <>
+      <button onClick={() => openModal('page-editor')} type="button">
+        Open editor
+      </button>
+      <Modal
+        closeOnBlur={false}
+        inertBackground={false}
+        lockBodyScroll={false}
+        slug="page-editor"
+        trapFocus={false}
+      >
+        <h2>Page editor</h2>
+        <button onClick={() => closeModal('page-editor')} type="button">
+          Close editor
+        </button>
+      </Modal>
+    </>
+  )
+}
+```
+
+Nonmodal dialogs use the same `ModalProvider`, `ModalContainer`, and `useModal` state as modal dialogs. The Admin Panel already provides these; outside it, wrap your components in `ModalProvider` and render a `ModalContainer` from `@payloadcms/ui/providers/Modal`.
+
+| Prop              | Default | Behavior                                                                                |
+| ----------------- | ------- | --------------------------------------------------------------------------------------- |
+| `trapFocus`       | `true`  | Keeps keyboard focus inside the dialog and restores focus when the trap is deactivated. |
+| `inertBackground` | `true`  | Applies `inert` and `aria-hidden` to background content while the dialog is open.       |
+| `closeOnBlur`     | `true`  | Closes dialogs when their modal container is clicked.                                   |
+| `lockBodyScroll`  | `true`  | Locks body scrolling while the dialog is open.                                          |
+
+`aria-modal` defaults to the value of `inertBackground`. Setting ARIA metadata does not change background isolation or focus trapping. Provide a meaningful heading or accessible label, and manage focus when your workflow needs it. With `trapFocus={false}`, opening or closing the dialog does not automatically move or restore focus.
+
+Changing `trapFocus` remounts the dialog contents to reset focus management and runs the previous trap's normal cleanup, including focus restoration. Keep it stable while users have unsaved changes. Changing `inertBackground` preserves the dialog contents.
+
+A dialog with `inertBackground={true}` still isolates the page and other dialogs. Opening another dialog with `inertBackground={false}` does not release that isolation.
+
+The modal container and dialog styles can cover the viewport. For a floating editor, scope your CSS so empty overlay areas allow pointer events through: use `pointer-events: none` on the overlay/container and `pointer-events: auto` on the visible editor panel. Keep ordinary modal dialogs able to receive pointer events. The semantic opt-out does not change overlay geometry or pointer behavior.
+
 ### Adding Styles
 
 Payload has a robust [CSS Library](../admin/customizing-css) that you can use to style your Custom Components to match to Payload's built-in styling. This will ensure that your Custom Components integrate well into the existing design system. This will make it so they automatically adapt to any theme changes that might occur.

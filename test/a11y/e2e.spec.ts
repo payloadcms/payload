@@ -34,6 +34,7 @@ import {
   scanA11y,
   tabToSignInControl,
   tabToWorkflowControl,
+  waitForFocusRestoration,
   withWorkflowPost,
   withWorkflowPosts,
   workflowTabKey,
@@ -57,6 +58,188 @@ test.describe('Standalone modals', () => {
     { context: 'document', isShadow: false, path: '/modals' },
     { context: 'shadow root', isShadow: true, path: '/modals?shadow=true' },
   ]) {
+    test(`should keep the page interactive with a nonmodal dialog in a ${context}`, async ({
+      page,
+    }) => {
+      await page.goto(`${serverURL}${path}`)
+
+      const trigger = page.getByRole('button', { name: 'Open nonmodal dialog', exact: true })
+      const editor = page.getByRole('dialog', { name: 'Nonmodal editor', exact: true })
+      const background = page.getByRole('button', { name: 'Background action', exact: true })
+      const title = page.getByRole('textbox', { name: 'Background title' })
+
+      await trigger.press('Enter')
+      await expect(editor).toBeVisible()
+      await expect(editor).toHaveAttribute('aria-modal', 'false')
+      await expect(trigger).toBeFocused()
+      await expect(page.getByRole('main')).toBeVisible()
+      await background.hover()
+      await expect(page.getByRole('status')).toHaveText('Background hovered')
+      await background.click()
+      await expect(page.getByRole('status')).toHaveText('Background activated')
+      await title.fill('Edited with dialog open')
+      await expect(title).toHaveValue('Edited with dialog open')
+      await expect(editor).toBeVisible()
+      await editor.getByRole('button', { name: 'Open modal confirmation' }).focus()
+      await page.keyboard.press('Shift+Tab')
+      await expect(title).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(editor.getByRole('button', { name: 'Open modal confirmation' })).toBeFocused()
+      await title.focus()
+
+      await scanA11y({ name: `nonmodal dialog (${context})`, page })
+      await page.keyboard.press('Escape')
+      await expect(editor).toBeHidden()
+      await expect(title).toBeFocused()
+    })
+
+    test(`should restore a nonmodal dialog after a modal closes in a ${context}`, async ({
+      page,
+    }) => {
+      await page.goto(`${serverURL}${path}`)
+      await page.getByRole('button', { name: 'Open nonmodal dialog', exact: true }).click()
+
+      const editor = page.locator('#custom-nonmodal-id')
+      const trigger = editor.getByRole('button', { name: 'Open modal confirmation' })
+      const confirmation = page.locator('#standalone-confirmation')
+
+      await trigger.press('Enter')
+      await expect(confirmation.getByRole('heading')).toBeFocused()
+      await expect(confirmation).toHaveAttribute('aria-modal', 'true')
+      await expect(editor).toHaveAttribute('inert', '')
+      await expect(page.getByRole('main')).toHaveCount(0)
+      await confirmation.getByRole('button', { name: 'Confirm action', exact: true }).focus()
+      await page.keyboard.press('Tab')
+      await expect(confirmation.getByRole('button', { name: 'Close', exact: true })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(confirmation).toBeHidden()
+      await expect(editor).not.toHaveAttribute('inert')
+      await expect(editor).not.toHaveAttribute('aria-hidden')
+      await expect(trigger).toBeFocused()
+      await page.getByRole('textbox', { name: 'Background title' }).fill('Resumed editing')
+      await expect(editor).toBeVisible()
+    })
+
+    test(`should preserve modal isolation when a newer nonmodal dialog renders in a ${context}`, async ({
+      page,
+    }) => {
+      await page.goto(`${serverURL}${path}`)
+
+      const trigger = page.getByRole('button', { name: 'Open confirmation', exact: true })
+      const confirmation = page.locator('#standalone-confirmation')
+      const newer = page.locator('#newer-nonmodal-dialog')
+      const nestedTrigger = confirmation.getByRole('button', { name: 'Open newer nonmodal dialog' })
+
+      await trigger.press('Enter')
+      await expect(confirmation.getByRole('heading')).toBeFocused()
+      await nestedTrigger.press('Enter')
+      await expect(newer).toBeVisible()
+      await expect(newer).toHaveAttribute('aria-modal', 'false')
+      await expect(newer).toHaveAttribute('inert', '')
+      await expect(confirmation).not.toHaveAttribute('inert')
+      await expect(page.getByRole('main')).toHaveCount(0)
+      await expect(nestedTrigger).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(newer).toBeHidden()
+      await expect(confirmation).toBeVisible()
+      await expect(page.getByRole('main')).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(confirmation).toBeHidden()
+      await expect(trigger).toBeFocused()
+    })
+
+    test(`should control focus trapping independently of background isolation in a ${context}`, async ({
+      page,
+    }) => {
+      await page.goto(`${serverURL}${path}`)
+
+      const focusTrap = page.getByRole('checkbox', { name: 'Trap editor focus' })
+      const isolation = page.getByRole('checkbox', { name: 'Isolate editor background' })
+      const trigger = page.getByRole('button', { name: 'Open nonmodal dialog', exact: true })
+      const editor = page.locator('#custom-nonmodal-id')
+
+      await focusTrap.check()
+      await trigger.press('Enter')
+      await expect(editor.getByRole('heading')).toBeFocused()
+      await expect(editor).toHaveAttribute('aria-modal', 'false')
+      await expect(page.getByRole('main')).toBeVisible()
+      await page.getByRole('button', { name: 'Background action', exact: true }).click()
+      await expect(page.getByRole('status')).toHaveText('Background activated')
+      await editor.getByRole('button', { name: 'Allow background interaction' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(editor.getByRole('button', { name: 'Open modal confirmation' })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(editor).toBeHidden()
+
+      await focusTrap.uncheck()
+      await isolation.check()
+      await trigger.press('Enter')
+      await expect(editor).toBeVisible()
+      await expect(editor).toHaveAttribute('aria-modal', 'true')
+      await expect(page.getByRole('main')).toHaveCount(0)
+      await expect(editor.getByRole('heading')).not.toBeFocused()
+    })
+
+    test(`should update background isolation without remounting dialog contents in a ${context}`, async ({
+      page,
+    }) => {
+      await page.goto(`${serverURL}${path}`)
+      await page.getByRole('button', { name: 'Open nonmodal dialog', exact: true }).click()
+
+      const editor = page.locator('#custom-nonmodal-id')
+      const value = editor.getByRole('textbox', { name: 'Editor value' })
+      const toggle = editor.getByRole('button', { name: 'Toggle background isolation' })
+
+      await value.fill('Unsaved editor changes')
+      await toggle.click()
+      await expect(page.getByRole('main')).toHaveCount(0)
+      await expect(editor).toHaveAttribute('aria-modal', 'true')
+      await expect(value).toHaveValue('Unsaved editor changes')
+      await toggle.click()
+      await expect(page.getByRole('main')).toBeVisible()
+      await expect(editor).toHaveAttribute('aria-modal', 'false')
+      await expect(value).toHaveValue('Unsaved editor changes')
+    })
+
+    test(`should release focus trapping when it is disabled in a ${context}`, async ({ page }) => {
+      await page.goto(`${serverURL}${path}`)
+
+      const focusTrap = page.getByRole('checkbox', { name: 'Trap editor focus' })
+      const isolation = page.getByRole('checkbox', { name: 'Isolate editor background' })
+      const trigger = page.getByRole('button', { name: 'Open nonmodal dialog', exact: true })
+      const editor = page.locator('#custom-nonmodal-id')
+      const title = page.locator('#background-title')
+
+      await isolation.check()
+      await focusTrap.check()
+      await trigger.press('Enter')
+      await expect(editor.getByRole('heading')).toBeFocused()
+      await editor.getByRole('button', { name: 'Allow background interaction' }).press('Enter')
+      await expect(page.getByRole('main')).toBeVisible()
+      await waitForFocusRestoration({ page })
+      await title.focus()
+      await expect(title).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(editor).toBeHidden()
+      await trigger.press('Enter')
+      await title.focus()
+      await expect(title).toBeFocused()
+      await page.keyboard.press('Escape')
+
+      await isolation.check()
+      await focusTrap.check()
+      await trigger.press('Enter')
+      await expect(editor.getByRole('heading')).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(editor).toBeHidden()
+      await isolation.uncheck()
+      await focusTrap.uncheck()
+      await trigger.press('Enter')
+      await title.focus()
+      await expect(title).toBeFocused()
+      await expect(editor).toHaveAttribute('aria-modal', 'false')
+    })
+
     test(`should operate confirmation modals without admin providers in a ${context}`, async ({
       page,
     }) => {
@@ -126,6 +309,18 @@ test.describe('Standalone modals', () => {
       await expect(trigger).toBeFocused()
     })
   }
+
+  test('should leave the host page interactive around an initially open shadow nonmodal dialog', async ({
+    page,
+  }) => {
+    await page.goto(`${serverURL}/modals?shadow=true&modal=nonmodal-dialog`)
+    await expect(page.getByRole('dialog', { name: 'Nonmodal editor', exact: true })).toBeVisible()
+    await page.getByTestId('document-background').click()
+    await expect(page.getByTestId('document-background')).toBeFocused()
+    await expect(page.getByTestId('outer-shadow-background')).not.toHaveAttribute('inert')
+    await expect(page.getByTestId('shadow-existing-inert')).toHaveAttribute('inert', 'preserved')
+    await expect(page.getByTestId('shadow-existing-hidden')).toHaveAttribute('aria-hidden', 'true')
+  })
 
   test('should isolate the background of an initially open shadow dialog', async ({ page }) => {
     await page.goto(`${serverURL}/modals?shadow=true&modal=standalone-confirmation`)

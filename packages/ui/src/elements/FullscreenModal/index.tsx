@@ -1,12 +1,12 @@
 'use client'
-import type { Modal as ModalType } from '@faceless-ui/modal'
+import type { ComponentProps } from 'react'
 
 import React from 'react'
 
 import { useEditDepth } from '../../providers/EditDepth/index.js'
 import { Modal } from '../Modal/index.js'
 
-export function FullscreenModal(props: Parameters<typeof ModalType>[0]) {
+export function FullscreenModal(props: ComponentProps<typeof Modal>) {
   const currentDepth = useEditDepth()
 
   return (

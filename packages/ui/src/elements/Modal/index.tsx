@@ -15,15 +15,22 @@ import './index.css'
 
 export { useModal } from '@faceless-ui/modal'
 
-export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => {
+export type ModalProps = {
+  /** Applies `inert` and `aria-hidden` to background content while open. Defaults to true. */
+  inertBackground?: boolean
+} & ComponentProps<typeof FacelessModal>
+
+export const Modal: React.FC<ModalProps> = ({ inertBackground = true, ...props }) => {
   const {
     id,
     slug,
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
+    'aria-modal': ariaModal = inertBackground,
     focusTrapOptions,
     trapFocus = true,
   } = props
+
   const modalID = id || slug
   const { containerRef, modalState } = useModal()
   const isOpen = Boolean(modalState[slug]?.isOpen)
@@ -117,11 +124,16 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
 
   return (
     <FacelessModal
+      // Faceless retains its trap after trapFocus changes; recreate it to release the old trap.
+      key={trapFocus ? 'trapped' : 'untrapped'}
       {...props}
+      aria-modal={ariaModal}
+      data-payload-modal-inert-background={inertBackground}
       data-payload-modal-slug={slug}
       focusTrapOptions={options}
       id={modalID}
       tabIndex={-1}
+      trapFocus={trapFocus}
     />
   )
 }
