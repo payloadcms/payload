@@ -9,6 +9,7 @@ import {
 import { APIError } from 'payload'
 
 import { buildMcpServer } from '../mcp/buildMcpServer.js'
+import { getLogger } from '../utils/getLogger.js'
 import { getPluginConfig } from '../utils/getPluginConfig.js'
 import { getAuthorizedMCP } from './access.js'
 import { getMCPResource, oauthChallenge } from './oauth.js'
@@ -77,8 +78,17 @@ export const mcpEndpoint: PayloadHandler = async (req) => {
     }
   }
 
+  // Built per request, not cached at module level, so the endpoint stays stateless on serverless
+  // platforms where module state doesn't survive between requests.
+  const logger = getLogger({ payload: req.payload })
   const handler = createMcpHandler(() => buildMcpServer({ authorizedMCP, pluginConfig, req }), {
     legacy: 'reject',
+    // The handler warns on creation that `responseMode: 'json'` drops notifications sent before a
+    // tool's result. We chose that on purpose and users can't change it, so log it at debug.
+    logger: {
+      debug: (...args) => logger.debug(args.join(' ')),
+      warn: (...args) => logger.debug(args.join(' ')),
+    },
     maxRequestBodySize,
     // SDK subscriptions always use SSE, so disable them to keep every response JSON-only.
     maxSubscriptions: 0,
