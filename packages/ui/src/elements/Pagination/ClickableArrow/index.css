@@ -33,6 +33,11 @@
 
     .icon .fill {
       fill: var(--color-icon-disabled);
+
+      html[data-enhanced-contrast] &,
+      :host([data-enhanced-contrast]) & {
+        fill: var(--color-icon-secondary);
+      }
     }
   }
 }
