@@ -92,6 +92,44 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
   })
 
   test.describe('collections', () => {
+    test('should validate with a consumed lazy request whose bodyUsed getter throws', async ({
+      payload,
+    }) => {
+      const user = await payload.create({
+        collection: 'users',
+        data: { email: 'consumed-request@payloadcms.com', password: devUser.password },
+        overrideAccess: true,
+      })
+      const request = new Request('http://localhost/api/validation', {
+        body: '{}',
+        method: 'POST',
+      })
+      await request.text()
+      Object.defineProperty(request, 'bodyUsed', {
+        get() {
+          throw new TypeError('Request body has already been consumed')
+        },
+      })
+      const req = await createPayloadRequest({ payload, req: request })
+      const result = await payload.validate({
+        collection: validationNonLocalizedCollectionSlug,
+        data: { title: 'Candidate after body consumption' },
+        overrideAccess: false,
+        req,
+        user: { ...user, collection: 'users' },
+      })
+
+      expect(result).toEqual({ errors: [], valid: true })
+      expect(
+        (
+          await payload.find({
+            collection: validationNonLocalizedCollectionSlug,
+            overrideAccess: true,
+          })
+        ).totalDocs,
+      ).toBe(0)
+    })
+
     test('should not add locale metadata to normal create validation errors', async ({
       payload,
     }) => {
