@@ -3,7 +3,7 @@ import type { PayloadRequest } from '../types/index.js'
 
 import { APIError } from '../errors/index.js'
 import { shareFileOperationScope } from '../uploads/fileVersioning/fileOperationManager.js'
-import { getDocumentKey } from '../utilities/getDocumentKey.js'
+import { generateDocumentKey } from '../utilities/generateDocumentKey.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { beginHierarchyOperation } from './hierarchyOperationScope.js'
@@ -70,7 +70,7 @@ export async function cascadeHierarchyDescendants({
   parentFieldName,
   req,
 }: Args): Promise<void> {
-  const docKey = getDocumentKey({ id, collectionSlug: collection.slug })
+  const docKey = generateDocumentKey({ id, collectionSlug: collection.slug })
   const pathFromContext = req.context._payloadHierarchyCascadePath
   const ancestorDocKeys = Array.isArray(pathFromContext)
     ? pathFromContext.filter((value): value is string => typeof value === 'string')
@@ -91,7 +91,7 @@ export async function cascadeHierarchyDescendants({
     const children = await findHierarchyChildren({ id, collection, parentFieldName, req })
 
     for (const child of children) {
-      const childDocKey = getDocumentKey({
+      const childDocKey = generateDocumentKey({
         id: child.id,
         collectionSlug: collection.slug,
       })

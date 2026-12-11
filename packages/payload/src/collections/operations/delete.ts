@@ -37,7 +37,7 @@ import {
   getLockedDocumentIds,
 } from '../../utilities/checkDocumentLockStatus.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
-import { getDocumentKey } from '../../utilities/getDocumentKey.js'
+import { generateDocumentKey } from '../../utilities/generateDocumentKey.js'
 import { hasScheduledPublishEnabled } from '../../utilities/getVersionsConfig.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
@@ -227,7 +227,7 @@ export const deleteOperation = async <
             : []),
         ])
         if (deletedFilesByID.get(doc.id)?.length) {
-          const docKey = getDocumentKey({ id: doc.id, collectionSlug: collectionConfig.slug })
+          const docKey = generateDocumentKey({ id: doc.id, collectionSlug: collectionConfig.slug })
           managedDeletedUploads.add(docKey)
           markedManagedDeletes.add(docKey)
         }
@@ -306,7 +306,7 @@ export const deleteOperation = async <
 
     /** Finish hierarchy writes sequentially, or commit each document on its own when required. */
     const deleteDocumentIndividually = async (doc: Doc): Promise<null | ResultDoc> => {
-      const docKey = getDocumentKey({
+      const docKey = generateDocumentKey({
         id: doc.id,
         collectionSlug: collectionConfig.slug,
       })

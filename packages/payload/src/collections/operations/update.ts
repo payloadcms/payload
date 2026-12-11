@@ -42,7 +42,7 @@ import { unlinkTempFiles } from '../../uploads/unlinkTempFiles.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
-import { getDocumentKey } from '../../utilities/getDocumentKey.js'
+import { generateDocumentKey } from '../../utilities/generateDocumentKey.js'
 import { hasDraftsEnabled, hasLocalizeStatusEnabled } from '../../utilities/getVersionsConfig.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
@@ -345,7 +345,7 @@ export const updateOperation = async <
       let currentDoc = incomingDoc
       let docWithLocales = currentDoc
       const { id } = currentDoc
-      const docKey = getDocumentKey({ id, collectionSlug: collectionConfig.slug })
+      const docKey = generateDocumentKey({ id, collectionSlug: collectionConfig.slug })
       const canSkipRepeatedTrash =
         isTrashAttempt &&
         Object.keys(bulkUpdateData).length === 1 &&
