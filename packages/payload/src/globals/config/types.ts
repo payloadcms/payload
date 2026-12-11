@@ -137,6 +137,12 @@ export type AfterChangeHook = (args: {
    */
   overrideAccess?: boolean
   previousDoc: any
+  /**
+   * The published global before changes were applied, when the global has drafts.
+   * `previousDoc` is the latest version, which is a pending draft if one exists. `undefined` when
+   * the global was not published.
+   */
+  previousPublishedDoc?: any
   req: PayloadRequest
 }) => any
 
