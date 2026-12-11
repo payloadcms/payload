@@ -1,8 +1,7 @@
 import type { PayloadRequest } from 'payload'
+import type { ReactNode } from 'react'
 
-import React from 'react'
-
-import { RenderServerComponent } from '../RenderServerComponent/index.js'
+import { renderCollectionIcon } from '../CollectionIcon/index.server.js'
 
 type Args = {
   collectionSlugs: string[]
@@ -10,7 +9,7 @@ type Args = {
 }
 
 type Result = {
-  icons: Record<string, React.ReactNode>
+  icons: Record<string, ReactNode>
 }
 
 export const renderHierarchyDeletionIcons = ({ collectionSlugs, req }: Args): Result => {
@@ -22,17 +21,15 @@ export const renderHierarchyDeletionIcons = ({ collectionSlugs, req }: Args): Re
 
   for (const collectionSlug of new Set(collectionSlugs)) {
     const collection = req.payload.collections[collectionSlug]?.config
-    const hierarchy = collection?.hierarchy
-    if (!hierarchy) {
+    if (!collection) {
       continue
     }
 
-    const component = hierarchy.admin.components.Icon
-    icons[collectionSlug] = RenderServerComponent({
-      clientProps: { size: 16, sizeVariant: 'small' },
-      Component: component,
+    icons[collectionSlug] = renderCollectionIcon({
+      collectionConfig: collection,
       importMap: req.payload.importMap,
-      key: `hierarchy-deletion-icon-${collectionSlug}`,
+      placement: 'table-cell',
+      sizeVariant: 'small',
     })
   }
 
