@@ -104,7 +104,7 @@ Fields define the schema of the Global. To learn more, go to the [Fields](../fie
 
 ### Frontend URL
 
-Use `generateFrontendURL` to tell Payload where this Global lives on your frontend. It receives `global`, `doc` and `req`, and returns a path like `/` or a full URL like `https://my-website.com/`, or `null` / `undefined` when the Global has no page.
+Use `generateFrontendURL` to tell Payload where this Global lives on your frontend. It returns a path like `/` or a full URL like `https://my-website.com/`, or `null` / `undefined` when the Global has no page.
 
 ```ts
 import type { GlobalConfig } from 'payload'
@@ -119,6 +119,14 @@ export const HomePage: GlobalConfig = {
 ```
 
 This example assumes [localization](./localization) is enabled. Without it, `req.locale` is `undefined`.
+
+The following arguments are provided to `generateFrontendURL`:
+
+| Option       | Description                                                                    |
+| ------------ | ------------------------------------------------------------------------------ |
+| **`doc`**    | The Global's data. In previews, it includes changes that are not saved yet.    |
+| **`global`** | The sanitized config of the Global.                                            |
+| **`req`**    | The Payload Request object, with the current `locale`, `user` and transaction. |
 
 You can also call it from your own code with `payload.generateFrontendURL({ global: 'home-page', doc, req })`. To learn more, see [Collection frontend URLs](./collections#frontend-url).
 

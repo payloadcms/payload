@@ -108,7 +108,7 @@ Fields define the schema of the Documents within a Collection. To learn more, go
 
 ### Frontend URL
 
-Use `generateFrontendURL` to tell Payload where each document lives on your frontend. It receives `collection`, `doc` and `req`, and returns the URL of the document, or `null` / `undefined` when the document has no page. Define it once, and Payload and plugins can reuse it wherever they need a link to the document.
+Use `generateFrontendURL` to tell Payload where each document lives on your frontend. It returns the URL of the document, or `null` / `undefined` when the document has no page. Define it once, and Payload and plugins can reuse it wherever they need a link to the document.
 
 It can return either a path, like `/posts/hello`, or a full URL, like `https://my-website.com/posts/hello`. Return a path when your frontend shares a domain with Payload, and a full URL when it doesn't, for example when it's on another domain or each tenant has its own. Where Payload needs a full URL, like in SEO previews or emails, it resolves paths against your `serverURL`, or the origin of the request when `serverURL` isn't set and that origin is listed in your `cors` or `csrf` config. Without a trusted origin, paths stay relative.
 
@@ -131,6 +131,14 @@ export const Posts: CollectionConfig = {
 ```
 
 This example assumes [localization](./localization) is enabled. Without it, `req.locale` is `undefined`.
+
+The following arguments are provided to `generateFrontendURL`:
+
+| Option           | Description                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **`collection`** | The sanitized config of the Collection the document belongs to.                                                   |
+| **`doc`**        | The document. It may not include every field, see below. In previews, it includes changes that are not saved yet. |
+| **`req`**        | The Payload Request object, with the current `locale`, `user` and transaction.                                    |
 
 The `doc` may not include every field. For example, populated documents only include the fields selected by [`defaultPopulate`](../queries/select#defaultpopulate-collection-config-property), so make sure it selects the fields your URL needs. If a URL is missing, add those fields to `defaultPopulate` or [`populate`](../queries/select#populate) instead of raising `depth`, which populates every relationship in the document and can get expensive.
 
