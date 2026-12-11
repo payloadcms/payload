@@ -25,7 +25,6 @@ function Confirmation() {
   const [result, setResult] = useState('Waiting for confirmation')
   const [isNestedMenuMounted, setIsNestedMenuMounted] = useState(true)
   const [hasMountedNonmodal, setHasMountedNonmodal] = useState(false)
-  const [shouldInertEditorBackground, setShouldInertEditorBackground] = useState(false)
   const [shouldTrapEditorFocus, setShouldTrapEditorFocus] = useState(false)
 
   return (
@@ -58,13 +57,6 @@ function Confirmation() {
           )}
         </Popup>
         <p role="status">{result}</p>
-        <label htmlFor="inert-editor-background">Isolate editor background</label>
-        <input
-          checked={shouldInertEditorBackground}
-          id="inert-editor-background"
-          onChange={(event) => setShouldInertEditorBackground(event.target.checked)}
-          type="checkbox"
-        />
         <label htmlFor="trap-editor-focus">Trap editor focus</label>
         <input
           checked={shouldTrapEditorFocus}
@@ -86,7 +78,6 @@ function Confirmation() {
         className="nonmodal-dialog"
         closeOnBlur={false}
         id="custom-nonmodal-id"
-        inertBackground={shouldInertEditorBackground}
         lockBodyScroll={false}
         slug="nonmodal-dialog"
         trapFocus={shouldTrapEditorFocus}
@@ -98,22 +89,8 @@ function Confirmation() {
         <button onClick={() => closeModal('nonmodal-dialog')} type="button">
           Close nonmodal dialog
         </button>
-        <label htmlFor="editor-value">Editor value</label>
-        <input defaultValue="Original editor value" id="editor-value" />
-        <button
-          onClick={() => setShouldInertEditorBackground((shouldInert) => !shouldInert)}
-          type="button"
-        >
-          Toggle background isolation
-        </button>
-        {(shouldInertEditorBackground || shouldTrapEditorFocus) && (
-          <button
-            onClick={() => {
-              setShouldInertEditorBackground(false)
-              setShouldTrapEditorFocus(false)
-            }}
-            type="button"
-          >
+        {shouldTrapEditorFocus && (
+          <button onClick={() => setShouldTrapEditorFocus(false)} type="button">
             Allow background interaction
           </button>
         )}
@@ -122,7 +99,6 @@ function Confirmation() {
         <Modal
           className="nonmodal-dialog"
           closeOnBlur={false}
-          inertBackground={false}
           lockBodyScroll={false}
           slug="newer-nonmodal-dialog"
           trapFocus={false}

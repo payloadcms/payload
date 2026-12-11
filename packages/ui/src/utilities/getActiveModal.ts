@@ -19,7 +19,7 @@ export function getActiveModal({
     .find((element): element is HTMLElement =>
       Boolean(
         element?.matches('dialog[open], [role="dialog"]') &&
-        element.getAttribute('data-payload-modal-inert-background') !== 'false',
+        element.getAttribute('data-payload-modal-trap-focus') !== 'false',
       ),
     )
 }

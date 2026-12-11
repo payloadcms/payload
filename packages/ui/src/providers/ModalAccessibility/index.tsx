@@ -26,7 +26,7 @@ export function ModalAccessibility() {
       observedRoots.add(root)
       root.addEventListener('slotchange', update)
       observer.observe(root instanceof Document ? root.body : root, {
-        attributeFilter: ['data-payload-modal-inert-background', 'open', 'slot'],
+        attributeFilter: ['data-payload-modal-trap-focus', 'open', 'slot'],
         attributes: true,
         childList: true,
         subtree: true,
