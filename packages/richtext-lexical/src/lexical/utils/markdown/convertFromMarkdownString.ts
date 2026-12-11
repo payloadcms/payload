@@ -1,8 +1,9 @@
 import type { Transformer } from '@lexical/markdown'
-import type { ElementNode } from 'lexical'
+import type { ElementNode, LexicalNode } from 'lexical'
 
 import {
   $convertFromMarkdownString as $convertFromMarkdownStringUpstream,
+  $generateNodesFromMarkdownString as $generateNodesFromMarkdownStringUpstream,
   // eslint-disable-next-line payload/no-conflicting-lexical-markdown-imports -- this wrapper intentionally uses upstream's default transformer set
   TRANSFORMERS,
 } from '@lexical/markdown'
@@ -37,4 +38,21 @@ export function $convertFromMarkdownString(
   // re-normalizing markdown that normalizeMarkdown has already normalized.
   const sanitizedMarkdown = normalizeMarkdown(markdown, shouldMergeAdjacentLines)
   return $convertFromMarkdownStringUpstream(sanitizedMarkdown, transformers, node, false, false)
+}
+
+/**
+ * Parses markdown into detached nodes without touching the document or the selection, so the
+ * caller can insert them anywhere, e.g. with `selection.insertNodes()`. Applies the same
+ * `normalizeMarkdown` preprocessing as `$convertFromMarkdownString`, keeping adjacent lines apart,
+ * separated by line breaks.
+ */
+export function $generateNodesFromMarkdownString({
+  markdown,
+  transformers,
+}: {
+  markdown: string
+  transformers: Array<Transformer>
+}): LexicalNode[] {
+  const sanitizedMarkdown = normalizeMarkdown(markdown, false)
+  return $generateNodesFromMarkdownStringUpstream(sanitizedMarkdown, transformers, false, false)
 }

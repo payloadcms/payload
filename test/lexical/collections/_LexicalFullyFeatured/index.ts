@@ -6,6 +6,7 @@ import {
   defaultColors,
   FixedToolbarFeature,
   lexicalEditor,
+  MarkdownFeature,
   TableFeature,
   TextStateFeature,
   TreeViewFeature,
@@ -64,6 +65,7 @@ export const LexicalFullyFeatured: CollectionConfig = {
           TreeViewFeature(),
           FixedToolbarFeature(),
           TableFeature(),
+          MarkdownFeature(),
           TextStateFeature({
             state: {
               color: { ...defaultColors.text },

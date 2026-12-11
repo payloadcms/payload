@@ -190,6 +190,23 @@ export class LexicalHelpers {
     }, payload)
   }
 
+  /**
+   * Pastes clipboard data that only carries `text/plain`, as copying from a plain-text editor does.
+   */
+  async pastePlainText({ text }: { text: string }) {
+    await this.page.evaluate((text) => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData('text/plain', text)
+      document.activeElement?.dispatchEvent(
+        new ClipboardEvent('paste', {
+          bubbles: true,
+          cancelable: true,
+          clipboardData: dataTransfer,
+        }),
+      )
+    }, text)
+  }
+
   async save(container: 'document' | 'drawer') {
     if (container === 'drawer') {
       await this.drawer.getByText('Save').click()
