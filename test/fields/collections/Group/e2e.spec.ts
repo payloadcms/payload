@@ -60,6 +60,33 @@ describe('Group', () => {
         useInnerText: true,
       })
     })
+
+    test('should render descriptions without a label or empty header spacing', async () => {
+      await page.goto(url.create)
+
+      const staticGroup = page.locator('#field-groupWithStaticDescription')
+      const functionGroup = page.locator('#field-groupWithFunctionDescription')
+      const emptyGroup = page.locator('#field-groupWithEmptyDescription')
+
+      await staticGroup.scrollIntoViewIfNeeded()
+      await expect.soft(staticGroup.getByText('Static group description')).toBeVisible()
+      await expect.soft(staticGroup.locator('h3')).toHaveCount(0)
+
+      await functionGroup.scrollIntoViewIfNeeded()
+      await expect.soft(functionGroup.getByText('Function group description')).toBeVisible()
+      await expect.soft(functionGroup.locator('h3')).toHaveCount(0)
+
+      await emptyGroup.scrollIntoViewIfNeeded()
+      await expect(emptyGroup.getByRole('textbox', { name: 'Text', exact: true })).toBeVisible()
+      await expect.soft(emptyGroup.locator('h3')).toHaveCount(0)
+      await expect
+        .poll(() =>
+          emptyGroup
+            .locator('.group-field__header')
+            .evaluateAll((headers) => headers.some((header) => header.getClientRects().length > 0)),
+        )
+        .toBe(false)
+    })
   })
 
   describe('Unnamed', () => {

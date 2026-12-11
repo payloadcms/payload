@@ -357,6 +357,31 @@ const GroupFields: CollectionConfig = {
         },
       ],
     },
+    {
+      name: 'groupWithStaticDescription',
+      type: 'group',
+      admin: { description: 'Static group description' },
+      fields: [{ name: 'text', type: 'text' }],
+      label: false,
+    },
+    {
+      name: 'groupWithFunctionDescription',
+      type: 'group',
+      admin: { description: () => 'Function group description' },
+      fields: [{ name: 'text', type: 'text' }],
+      label: false,
+    },
+    {
+      name: 'groupWithEmptyDescription',
+      type: 'group',
+      admin: {
+        components: {
+          Description: './collections/Group/EmptyDescription.tsx#EmptyDescription',
+        },
+      },
+      fields: [{ name: 'text', type: 'text' }],
+      label: false,
+    },
   ],
 }
 
