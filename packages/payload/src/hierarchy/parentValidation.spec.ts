@@ -36,7 +36,7 @@ function makeArgs({
     draft,
     operation,
     originalDoc,
-    req: { payload: { db: { findOne }, findByID }, t: () => invalidParentMessage },
+    req: { context: {}, payload: { db: { findOne }, findByID }, t: () => invalidParentMessage },
   } as unknown as HookArgs
 }
 
