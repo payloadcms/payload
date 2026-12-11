@@ -338,7 +338,14 @@ export const getTableColumnFromPath = ({
           selectFields = { ...selectFields, ...blockSelectFields }
 
           const previousLength = joins.length
-          joins.push(blockJoin)
+          // Several paths in the same `or` can resolve to the same block table, so the join is
+          // added once to keep the alias unique.
+          addJoinTable({
+            condition: blockJoin.condition,
+            fansOut: true,
+            joins,
+            table: blockJoin.table,
+          })
           // Append new joins AFTER the block join to prevent errors with missing FROM clause.
           if (newJoins.length > previousLength) {
             for (let i = previousLength; i < newJoins.length; i++) {
