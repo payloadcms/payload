@@ -35,6 +35,7 @@ export const countGlobalVersions: CountGlobalVersions = async function countGlob
   const countResult = await this.countDistinct({
     db,
     joins,
+    locale,
     tableName,
     where,
   })

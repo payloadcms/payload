@@ -93,6 +93,7 @@ export type CountDistinct = (args: {
   column?: PgColumn<any> | SQLiteColumn<any>
   db: DrizzleTransaction | LibSQLDatabase | PostgresDB
   joins: BuildQueryJoinAliases
+  locale?: string
   tableName: string
   where: SQL
 }) => Promise<number>
