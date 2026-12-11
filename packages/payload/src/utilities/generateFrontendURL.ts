@@ -5,18 +5,11 @@ import type { PayloadRequest } from '../types/index.js'
 
 import { APIError } from '../errors/index.js'
 import { createPayloadRequest } from './createPayloadRequest.js'
-import { getRequestOrigin } from './getRequestOrigin.js'
 
 export type GenerateFrontendURLOptions<
   TSlug extends CollectionSlug = CollectionSlug,
   TGlobalSlug extends GlobalSlug = GlobalSlug,
 > = {
-  /**
-   * Resolve paths into full URLs, against `serverURL` or, when it isn't set, the origin of `req`
-   * if it's listed in `cors` or `csrf`. Without a trusted origin, paths are returned as is.
-   * Full URLs returned by `generateFrontendURL` keep their own origin.
-   */
-  absolute?: boolean
   /**
    * The `PayloadRequest` object. Pass it from hooks or endpoints so that `generateFrontendURL`
    * receives the current locale, user and transaction.
@@ -42,7 +35,7 @@ export async function generateFrontendURLLocal<
   payload: Payload,
   options: GenerateFrontendURLOptions<TSlug, TGlobalSlug>,
 ): Promise<null | string> {
-  const { absolute, collection: collectionSlug, doc, global: globalSlug } = options
+  const { collection: collectionSlug, doc, global: globalSlug } = options
 
   const resolve = async (
     generate: (
@@ -55,19 +48,7 @@ export async function generateFrontendURLLocal<
       req: options.req,
     })
 
-    const url = await generate(req)
-
-    if (!url) {
-      return null
-    }
-
-    if (!absolute) {
-      return url
-    }
-
-    const origin = getRequestOrigin({ config: payload.config, req })
-
-    return origin ? new URL(url, origin).href : url
+    return (await generate(req)) || null
   }
 
   if (collectionSlug) {

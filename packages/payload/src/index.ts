@@ -711,7 +711,7 @@ export class BasePayload {
 
   /**
    * @description Returns the frontend URL of a document or global using its `generateFrontendURL` config
-   * @returns the path or full URL, or `null` when there is no frontend page. With `absolute: true`, paths are resolved into full URLs when there is a trusted origin
+   * @returns the path or full URL, or `null` when there is no frontend page.
    */
   generateFrontendURL = async <TSlug extends CollectionSlug, TGlobalSlug extends GlobalSlug>(
     options: GenerateFrontendURLOptions<TSlug, TGlobalSlug>,

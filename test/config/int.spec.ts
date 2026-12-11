@@ -138,39 +138,6 @@ test.suite('Config', { config: './config.ts' }, () => {
       expect(await payload.generateFrontendURL({ collection: 'pages', doc: {} })).toBeNull()
       expect(await payload.generateFrontendURL({ collection: 'users', doc: {} })).toBeNull()
     })
-
-    test('should resolve frontend paths against serverURL when absolute', async ({ payload }) => {
-      const { serverURL } = payload.config
-      payload.config.serverURL = 'https://cms.example.com'
-
-      try {
-        expect(
-          await payload.generateFrontendURL({
-            absolute: true,
-            collection: 'pages',
-            doc: { title: 'hello' },
-          }),
-        ).toBe('https://cms.example.com/pages/hello')
-      } finally {
-        payload.config.serverURL = serverURL
-      }
-    })
-
-    test('should not resolve frontend paths against an untrusted request origin', async ({
-      payload,
-    }) => {
-      expect(
-        await payload.generateFrontendURL({
-          absolute: true,
-          collection: 'pages',
-          doc: { title: 'hello' },
-          req: {
-            headers: new Headers({ host: 'attacker.example' }),
-            url: 'https://attacker.example/api/pages',
-          },
-        }),
-      ).toBe('/pages/hello')
-    })
   })
 
   test.describe('global config', () => {
@@ -195,21 +162,10 @@ test.suite('Config', { config: './config.ts' }, () => {
       })
     })
 
-    test('should keep the origin of full frontend URLs when absolute', async ({ payload }) => {
+    test('should generate the frontend URL of a global', async ({ payload }) => {
       expect(await payload.generateFrontendURL({ global: 'my-global', doc: {} })).toBe(
         'https://my-website.com/',
       )
-      expect(
-        await payload.generateFrontendURL({
-          absolute: true,
-          doc: {},
-          global: 'my-global',
-          req: {
-            headers: new Headers({ host: 'attacker.example' }),
-            url: 'https://attacker.example/api/globals/my-global',
-          },
-        }),
-      ).toBe('https://my-website.com/')
     })
   })
 

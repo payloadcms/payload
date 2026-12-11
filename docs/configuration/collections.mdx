@@ -144,7 +144,14 @@ const url = await payload.generateFrontendURL({
 })
 ```
 
-It returns exactly what your function returned. Pass `absolute: true` to get a full URL, with paths resolved the same way Payload does.
+It returns exactly what your function returned. To always get a full URL, resolve it against your `serverURL`, or use `getRequestOrigin`, which also falls back to the request origin when it's listed in `cors` or `csrf`:
+
+```ts
+import { getRequestOrigin } from 'payload'
+
+const origin = getRequestOrigin({ config: payload.config, req })
+const fullURL = url && origin ? new URL(url, origin).href : url
+```
 
 ### Orderable
 
