@@ -6,6 +6,7 @@ import React from 'react'
 
 import { CardGrid } from '../../../elements/CardGrid/index.js'
 import { DocumentCard } from '../../../elements/DocumentCard/index.js'
+import { useListDrawerContext } from '../../../elements/ListDrawer/Provider.js'
 import { useTableID } from '../../../elements/Table/TableIdentity.js'
 import { DocumentIcon } from '../../../icons/Document/index.js'
 import { useSelection } from '../../../providers/Selection/index.js'
@@ -60,6 +61,7 @@ export const DocumentGrid: React.FC<DocumentGridProps> = ({
   viewType,
 }) => {
   const { selected, setSelection } = useSelection()
+  const { isInDrawer, onSelect: onDrawerSelect } = useListDrawerContext()
   const gridID = useTableID(id ?? `payload-table-${collectionSlug}`)
 
   return (
@@ -84,23 +86,29 @@ export const DocumentGrid: React.FC<DocumentGridProps> = ({
         return (
           <DocumentCard
             href={
-              documentURLs && documentID in documentURLs
-                ? documentURLs[documentID]
-                : getDocumentListItemURL({
-                    adminRoute,
-                    collectionSlug,
-                    documentID,
-                    hierarchyParentFieldName,
-                    viewType,
-                  })
+              isInDrawer
+                ? undefined
+                : documentURLs && documentID in documentURLs
+                  ? documentURLs[documentID]
+                  : getDocumentListItemURL({
+                      adminRoute,
+                      collectionSlug,
+                      documentID,
+                      hierarchyParentFieldName,
+                      viewType,
+                    })
             }
             isSelected={
               (typeof id === 'string' || typeof id === 'number') && Boolean(selected.get(id))
             }
             onSelect={
-              enableRowSelections && (typeof id === 'string' || typeof id === 'number')
-                ? () => setSelection(id)
-                : undefined
+              isInDrawer
+                ? onDrawerSelect
+                  ? () => onDrawerSelect({ collectionSlug, doc })
+                  : undefined
+                : enableRowSelections && (typeof id === 'string' || typeof id === 'number')
+                  ? () => setSelection(id)
+                  : undefined
             }
             placeholder={GridIcon ?? <DocumentIcon />}
             thumbnail={thumbnailSrc ? { alt: title, src: thumbnailSrc } : undefined}

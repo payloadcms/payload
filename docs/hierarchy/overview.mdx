@@ -823,6 +823,8 @@ The Admin hierarchy contents view reads the latest drafts. For example, if a pub
 
 Joined contents honor each collection's `admin.useAsTitle` and `admin.formatDocURL`. Returning `null` from `formatDocURL` disables document navigation. Trashed documents are excluded before counting and pagination.
 
+The Admin saves your Table or Grid layout preference. Opening a document and using Back returns to the saved layout.
+
 When versioning with drafts is enabled, paths are computed based on the current read context:
 
 - ✅ **Draft context** - Paths computed using draft parent and draft title

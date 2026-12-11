@@ -2,6 +2,8 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 import path from 'path'
+import { formatAdminURL } from 'payload/shared'
+import * as qs from 'qs-esm'
 import { fileURLToPath } from 'url'
 
 import type { PayloadTestSDK } from '../__helpers/shared/sdk/index.js'
@@ -13,6 +15,7 @@ import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../playwright.config.js'
+import { joinedFolders, joinedMedia, joinedPages } from './collections/joined.js'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -124,6 +127,89 @@ test.describe('Hierarchy Sidebar', () => {
   })
 
   test.describe('Document layouts', () => {
+    test('should refresh joined hierarchy layout preferences and retain Grid after Back', async () => {
+      const folder = await payload.create({
+        collection: joinedFolders,
+        data: { name: 'Joined layout folder' },
+        overrideAccess: true,
+      })
+      const draftPage = await payload.create({
+        collection: joinedPages,
+        data: {
+          '_h_joined-folders': folder.id,
+          scope: 'public',
+          title: 'Joined layout draft page',
+          visible: true,
+        },
+        draft: true,
+        overrideAccess: true,
+      })
+      const media = await payload.create({
+        collection: joinedMedia,
+        data: {
+          '_h_joined-folders': folder.id,
+          scope: 'public',
+          title: 'Joined layout media',
+          visible: true,
+        },
+        overrideAccess: true,
+      })
+
+      try {
+        const listURL = `${serverURL}${formatAdminURL({
+          adminRoute: '/admin',
+          path: `/collections/${joinedFolders}`,
+        })}${qs.stringify(
+          { '_h_joined-folders': folder.id, view: 'hierarchy' },
+          { addQueryPrefix: true },
+        )}`
+        await page.goto(listURL)
+        await expect(page.getByRole('table')).toHaveCount(1)
+        await expect(page.getByRole('radio', { name: 'Table', exact: true })).toBeChecked()
+        const draftPageLink = page.getByRole('link', {
+          name: 'Joined layout draft page',
+          exact: true,
+        })
+        await expect(draftPageLink.locator('.colored-diagram-icon')).toHaveAttribute(
+          'data-placement',
+          'table-cell',
+        )
+
+        const preferenceSaved = page.waitForResponse(
+          (response) =>
+            response.url().includes(`/api/payload-preferences/collection-${joinedFolders}`) &&
+            response.request().method() === 'POST' &&
+            response.ok(),
+        )
+        const listRefreshed = page.waitForResponse(
+          (response) =>
+            response.url().startsWith(listURL) &&
+            response.request().headers().rsc === '1' &&
+            response.ok(),
+        )
+        await page.getByRole('radio', { name: 'Grid', exact: true }).click()
+        await preferenceSaved
+        await listRefreshed
+        await expect(page.getByRole('list', { name: 'Documents', exact: true })).toBeVisible()
+        const draftPageCard = page.locator('.document-card', { has: draftPageLink })
+        await expect(
+          draftPageCard.locator('.document-card__thumbnail--empty .colored-diagram-icon'),
+        ).toHaveAttribute('data-placement', 'grid-card')
+        await draftPageLink.press('Enter')
+        await expect(page.getByRole('heading', { name: 'Joined layout draft page' })).toBeVisible()
+        await page.goBack()
+        await expect(page).toHaveURL(listURL)
+        await expect(page.getByRole('radio', { name: 'Grid', exact: true })).toBeChecked()
+        await expect(page.getByRole('list', { name: 'Documents', exact: true })).toBeVisible()
+        await page.reload()
+        await expect(page.getByRole('radio', { name: 'Grid', exact: true })).toBeChecked()
+      } finally {
+        await payload.delete({ id: draftPage.id, collection: joinedPages, overrideAccess: true })
+        await payload.delete({ id: media.id, collection: joinedMedia, overrideAccess: true })
+        await payload.delete({ id: folder.id, collection: joinedFolders, overrideAccess: true })
+      }
+    })
+
     test.afterEach(async () => {
       await page.goto(organizationsURL.hierarchy)
       const tableLayout = page.getByRole('radio', { name: 'Table' })
@@ -656,7 +742,7 @@ test.describe('Hierarchy Sidebar', () => {
   })
 
   test.describe('Folder title edit action', () => {
-    test('should keep the unfiltered default list when viewing a selected folder from All Folders', async () => {
+    test('should scope the default hierarchy view to the selected folder', async () => {
       const folder = await payload.create({
         collection: 'folders',
         data: { name: 'Default list parent' },
@@ -678,11 +764,9 @@ test.describe('Hierarchy Sidebar', () => {
         await page.goto(`${foldersURL.list}?parentFolder=${folder.id}`)
 
         await expect(page.getByRole('heading', { name: folder.name, level: 1 })).toBeVisible()
-        await expect(page.getByRole('columnheader', { name: 'Parent' })).toBeVisible()
-        await expect(page.getByText(child.name, { exact: true })).toBeVisible()
-        await expect(
-          page.getByRole('grid').getByText(unrelatedFolder.name, { exact: true }),
-        ).toBeVisible()
+        const contents = page.locator('.hierarchy-tables')
+        await expect(contents.getByText(child.name, { exact: true })).toBeVisible()
+        await expect(contents.getByText(unrelatedFolder.name, { exact: true })).toHaveCount(0)
       } finally {
         await payload.delete({ id: child.id, collection: 'folders', overrideAccess: true })
         await payload.delete({
@@ -694,7 +778,7 @@ test.describe('Hierarchy Sidebar', () => {
       }
     })
 
-    for (const mode of ['list', 'hierarchy'] as const) {
+    for (const mode of ['default', 'hierarchy'] as const) {
       test(`should edit the current folder from the ${mode} title`, async () => {
         const folder = await payload.create({
           collection: 'folders',
@@ -710,11 +794,6 @@ test.describe('Hierarchy Sidebar', () => {
         const rootURL = mode === 'hierarchy' ? foldersURL.hierarchy : foldersURL.list
 
         try {
-          if (mode === 'list') {
-            await page.goto(foldersURL.hierarchy)
-            await page.getByRole('button', { name: 'All Folders', exact: true }).click()
-          }
-
           await page.goto(rootURL)
           await expect(page.locator('.list-header .hierarchy-edit-button')).toHaveCount(0)
           await expect(page.locator('.hierarchy-tables__edit-button')).toHaveCount(0)

@@ -1,10 +1,11 @@
 'use client'
 
-import type { CollectionPreferences, ListViewClientProps } from 'payload'
+import type { CollectionPreferences, HierarchyViewData, ListViewClientProps } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import * as qs from 'qs-esm'
-import React, { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
 import type { CollectionOption } from '../../elements/CreateDocumentButton/index.js'
 import type { DocumentLayout } from '../../elements/LayoutToggle/index.js'
@@ -13,7 +14,6 @@ import type { StepNavItem } from '../../elements/StepNav/index.js'
 import { CreateDocumentButton } from '../../elements/CreateDocumentButton/index.js'
 import { LayoutToggle } from '../../elements/LayoutToggle/index.js'
 import { ListControlsBar } from '../../elements/ListControlsBar/index.js'
-import { useListDrawerContext } from '../../elements/ListDrawer/Provider.js'
 import { RenderCustomComponent } from '../../elements/RenderCustomComponent/index.js'
 import { ListSearchFilter } from '../../elements/Search/ListSearchFilter/index.js'
 import { useStepNav } from '../../elements/StepNav/index.js'
@@ -25,6 +25,7 @@ import { usePreferences } from '../../providers/Preferences/index.js'
 import { useRouteCache } from '../../providers/RouteCache/index.js'
 import { useRouter, useSearchParams } from '../../providers/RouterAdapter/index.js'
 import { useRouteTransition } from '../../providers/RouteTransition/index.js'
+import { useServerFunctions } from '../../providers/ServerFunctions/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { getHierarchyListURL } from './getHierarchyListURL.js'
 import { HierarchyListHeader } from './HierarchyListHeader/index.js'
@@ -33,6 +34,7 @@ import { TypeFilter } from './TypeFilter/index.js'
 import './index.css'
 
 const baseClass = 'hierarchy-list'
+type JoinedDocuments = NonNullable<HierarchyViewData['joinedDocuments']>
 
 export function HierarchyListView(props: ListViewClientProps) {
   const {
@@ -44,7 +46,7 @@ export function HierarchyListView(props: ListViewClientProps) {
     Description,
     documentLayout,
     GridIcon,
-    hasCreatePermission: hasCreatePermissionFromProps,
+    hasCreatePermission,
     hierarchyData,
     MoveDrawerIcon,
     NameCellIcon,
@@ -57,13 +59,6 @@ export function HierarchyListView(props: ListViewClientProps) {
   const [layout, setLayout] = useState<DocumentLayout>(documentLayout ?? 'table')
   const searchParams = useSearchParams()
   const { startRouteTransition } = useRouteTransition()
-
-  const { allowCreate, isInDrawer } = useListDrawerContext()
-
-  const hasCreatePermission =
-    allowCreate !== undefined
-      ? allowCreate && hasCreatePermissionFromProps
-      : hasCreatePermissionFromProps
 
   const {
     config: {
@@ -87,6 +82,23 @@ export function HierarchyListView(props: ListViewClientProps) {
   const { setStepNav } = useStepNav()
   const { parent, refreshTree } = useHierarchy()
   const { clearRouteCache } = useRouteCache()
+  const { serverFunction } = useServerFunctions()
+  const initialJoinedDocuments = hierarchyData?.joinedDocuments
+  const [joinedPage, setJoinedPage] = useState<{
+    data: JoinedDocuments
+    initial: JoinedDocuments
+  }>()
+  const joinedDocuments =
+    joinedPage?.initial === initialJoinedDocuments
+      ? (joinedPage?.data ?? initialJoinedDocuments)
+      : initialJoinedDocuments
+  const [isLoadingDocuments, setIsLoadingDocuments] = useState(false)
+  const isLoadingDocumentsRef = useRef(false)
+  const latestJoinedPage = useRef(initialJoinedDocuments)
+
+  useEffect(() => {
+    latestJoinedPage.current = initialJoinedDocuments
+  }, [initialJoinedDocuments])
 
   // Callback for when a new document is created
   const handleSave = useCallback(() => {
@@ -139,48 +151,38 @@ export function HierarchyListView(props: ListViewClientProps) {
       : undefined
 
   useEffect(() => {
-    if (!isInDrawer) {
-      // The trail ends with the current item as plain text rather than a link back to itself.
-      const breadcrumbs = hierarchyData?.breadcrumbs || []
+    // The trail ends with the current item as plain text rather than a link back to itself.
+    const breadcrumbs = hierarchyData?.breadcrumbs || []
 
-      const baseLabel: StepNavItem = {
-        label: collectionLabel,
-        url: getHierarchyListURL({
-          adminRoute,
-          collectionSlug,
-        }),
-      }
-
-      let navItems = [baseLabel]
-
-      if (breadcrumbs.length > 0) {
-        const lastIndex = breadcrumbs.length - 1
-        const hierarchyBreadcrumbs: StepNavItem[] = breadcrumbs.map((crumb, index) => ({
-          label: crumb.title,
-          url:
-            index === lastIndex
-              ? undefined
-              : getHierarchyListURL({
-                  adminRoute,
-                  collectionSlug,
-                  parentFieldName,
-                  parentID: crumb.id,
-                }),
-        }))
-        navItems = [...navItems, ...hierarchyBreadcrumbs]
-      }
-
-      setStepNav(navItems)
+    const baseLabel: StepNavItem = {
+      label: collectionLabel,
+      url: getHierarchyListURL({
+        adminRoute,
+        collectionSlug,
+      }),
     }
-  }, [
-    adminRoute,
-    setStepNav,
-    isInDrawer,
-    collectionSlug,
-    hierarchyData,
-    collectionLabel,
-    parentFieldName,
-  ])
+
+    let navItems = [baseLabel]
+
+    if (breadcrumbs.length > 0) {
+      const lastIndex = breadcrumbs.length - 1
+      const hierarchyBreadcrumbs: StepNavItem[] = breadcrumbs.map((crumb, index) => ({
+        label: crumb.title,
+        url:
+          index === lastIndex
+            ? undefined
+            : getHierarchyListURL({
+                adminRoute,
+                collectionSlug,
+                parentFieldName,
+                parentID: crumb.id,
+              }),
+      }))
+      navItems = [...navItems, ...hierarchyBreadcrumbs]
+    }
+
+    setStepNav(navItems)
+  }, [adminRoute, setStepNav, collectionSlug, hierarchyData, collectionLabel, parentFieldName])
 
   const parentId = hierarchyData?.parentId ?? null
 
@@ -268,7 +270,10 @@ export function HierarchyListView(props: ListViewClientProps) {
 
   const typeFilterFromURL = searchParams.get('typeFilter')
   const selectedTypes = useMemo(
-    () => (typeFilterFromURL ? typeFilterFromURL.split(',') : typeOptions.map((opt) => opt.value)),
+    () =>
+      typeFilterFromURL === null
+        ? typeOptions.map((opt) => opt.value)
+        : typeFilterFromURL.split(',').filter(Boolean),
     [typeFilterFromURL, typeOptions],
   )
 
@@ -283,7 +288,7 @@ export function HierarchyListView(props: ListViewClientProps) {
 
       // Only add typeFilter if not all types are selected
       const allSelected = values.length === typeOptions.length
-      if (!allSelected && values.length > 0) {
+      if (!allSelected) {
         currentParams.typeFilter = values.join(',')
       } else {
         delete currentParams.typeFilter
@@ -299,18 +304,12 @@ export function HierarchyListView(props: ListViewClientProps) {
     [router, searchParams, startRouteTransition, typeOptions.length],
   )
 
-  // Filter children based on selected types (client-side for immediate feedback)
-  // Server already filters, but this handles the hierarchy collection toggle
-  const filteredChildrenData = useMemo(() => {
-    if (!hierarchyData?.childrenData) {
-      return undefined
-    }
-    return hierarchyData.childrenData
-  }, [hierarchyData?.childrenData])
+  const filteredChildrenData = hierarchyData?.childrenData
+  const relatedDocumentsByCollection = hierarchyData?.relatedDocumentsByCollection
 
   // Filter related groups based on selected types
   const filteredRelatedGroups = useMemo(() => {
-    return Object.entries(hierarchyData?.relatedDocumentsByCollection || {})
+    return Object.entries(relatedDocumentsByCollection || {})
       .filter(([slug]) => selectedTypes.includes(slug))
       .map(([slug, related]) => ({
         collectionSlug: slug,
@@ -319,24 +318,94 @@ export function HierarchyListView(props: ListViewClientProps) {
         hasMany: related.hasMany,
         label: related.label,
       }))
-  }, [hierarchyData?.relatedDocumentsByCollection, selectedTypes])
+  }, [relatedDocumentsByCollection, selectedTypes])
 
-  const collectionData = hierarchyData
-    ? {
-        [collectionSlug]: { docs: hierarchyData.childrenData.docs },
-        ...Object.fromEntries(
-          Object.entries(hierarchyData.relatedDocumentsByCollection || {}).map(
-            ([slug, related]) => [slug, { docs: related.result.docs }],
-          ),
-        ),
+  const loadMoreDocuments = async (onLastPage: () => void) => {
+    if (
+      isLoadingDocumentsRef.current ||
+      !joinedDocuments?.hasNextPage ||
+      !initialJoinedDocuments ||
+      parentId === null
+    ) {
+      return
+    }
+
+    isLoadingDocumentsRef.current = true
+    setIsLoadingDocuments(true)
+    try {
+      const data = (await serverFunction({
+        name: 'get-joined-hierarchy-documents',
+        args: {
+          collectionSlug,
+          page: joinedDocuments.page + 1,
+          parentID: parentId,
+          search: searchFromURL || undefined,
+          typeFilter: typeFilterFromURL === null ? undefined : selectedTypes,
+        },
+      })) as JoinedDocuments | undefined
+      if (latestJoinedPage.current !== initialJoinedDocuments) {
+        return
       }
-    : {}
+      if (!data) {
+        toast.error(t('error:unknown'))
+        return
+      }
+      const existing = new Set(
+        joinedDocuments.docs.map((doc) => `${doc._collectionSlug}:${doc.id}`),
+      )
+      if (!data.hasNextPage) {
+        onLastPage()
+      }
+      setJoinedPage({
+        data: {
+          ...data,
+          docs: [
+            ...joinedDocuments.docs,
+            ...data.docs.filter((doc) => !existing.has(`${doc._collectionSlug}:${doc.id}`)),
+          ],
+        },
+        initial: initialJoinedDocuments,
+      })
+    } catch {
+      if (latestJoinedPage.current === initialJoinedDocuments) {
+        toast.error(t('error:unknown'))
+      }
+    } finally {
+      isLoadingDocumentsRef.current = false
+      setIsLoadingDocuments(false)
+    }
+  }
+
+  const collectionData = useMemo(() => {
+    if (!hierarchyData) {
+      return {}
+    }
+
+    const data = {
+      [collectionSlug]: { docs: hierarchyData.childrenData.docs },
+      ...Object.fromEntries(
+        Object.entries(hierarchyData.relatedDocumentsByCollection || {}).map(([slug, related]) => [
+          slug,
+          { docs: related.result.docs },
+        ]),
+      ),
+    }
+    for (const doc of joinedDocuments?.docs ?? []) {
+      const group = (data[doc._collectionSlug] ??= { docs: [] })
+      group.docs.push(doc)
+    }
+    return data
+  }, [collectionSlug, hierarchyData, joinedDocuments])
+  const viewKey = JSON.stringify([collectionSlug, parentId, searchFromURL, typeFilterFromURL])
 
   return (
     <Fragment>
       <div className={`${baseClass} ${baseClass}--${collectionSlug}`}>
         {BeforeList}
-        <DocumentSelectionProvider collectionData={collectionData}>
+        <DocumentSelectionProvider
+          collectionData={collectionData}
+          preserveSelectionWithinScope={joinedDocuments ? viewKey : undefined}
+        >
           <div className={`${baseClass}__wrap`}>
             <HierarchyListHeader
               collectionConfig={collectionConfig}
@@ -389,6 +458,7 @@ export function HierarchyListView(props: ListViewClientProps) {
                   selectedValues={selectedTypes}
                 />
               </div>
+              <LayoutToggle layout={layout} onChange={handleLayoutChange} />
               {hasCreatePermission && collections.length > 0 && (
                 <CreateDocumentButton
                   buttonStyle="primary"
@@ -397,30 +467,29 @@ export function HierarchyListView(props: ListViewClientProps) {
                   onSave={handleSave}
                 />
               )}
-              {!isInDrawer && <LayoutToggle layout={layout} onChange={handleLayoutChange} />}
             </ListControlsBar>
 
             <HierarchyTable
-              baseFilter={baseFilter}
               childrenData={filteredChildrenData}
               collections={collections}
               collectionSlug={collectionSlug}
               GridIcon={GridIcon}
               hasCreatePermission={hasCreatePermission}
               hierarchyLabel={collectionLabel}
-              key={`${collectionSlug}-${parentId}-${searchFromURL}-${JSON.stringify(baseFilter)}-${filteredChildrenData?.totalDocs}-${Object.entries(
+              isLoadingDocuments={isLoadingDocuments}
+              joinedDocuments={joinedDocuments}
+              key={`${viewKey}-${JSON.stringify(baseFilter)}-${filteredChildrenData?.totalDocs}-${Object.entries(
                 hierarchyData?.relatedDocumentsByCollection || {},
               )
                 .map(([slug, r]) => `${slug}:${r.result.totalDocs}`)
                 .join(',')}`}
               layout={layout}
               NameCellIcon={NameCellIcon}
-              parentFieldName={parentFieldName}
+              onLoadMoreDocuments={loadMoreDocuments}
               parentId={parentId}
               relatedCollectionIcons={relatedCollectionIcons}
               relatedGroups={filteredRelatedGroups}
               search={searchFromURL}
-              useAsTitle={collectionConfig?.admin?.useAsTitle || 'id'}
             />
           </div>
         </DocumentSelectionProvider>

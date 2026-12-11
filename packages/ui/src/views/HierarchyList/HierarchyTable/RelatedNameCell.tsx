@@ -34,10 +34,13 @@ export const RelatedNameCell: SlotColumn<TableRow>['Cell'] = ({
       : row.id
   const title = typeof rawTitle === 'object' ? JSON.stringify(rawTitle) : String(rawTitle)
 
-  const editUrl = formatAdminURL({
-    adminRoute,
-    path: `/collections/${row._collectionSlug}/${row.id}`,
-  })
+  const editUrl =
+    row._documentURL !== undefined
+      ? row._documentURL
+      : formatAdminURL({
+          adminRoute,
+          path: `/collections/${row._collectionSlug}/${row.id}`,
+        })
 
   const filenameField = collectionConfig?.upload
     ? collectionConfig.fields.find((field) => 'name' in field && field.name === 'filename')
@@ -51,23 +54,27 @@ export const RelatedNameCell: SlotColumn<TableRow>['Cell'] = ({
       }
     : undefined
 
-  return (
+  const content = fileCellProps ? (
+    <FileCell
+      cellData={title}
+      collectionSlug={fileCellProps.collectionConfig.slug}
+      Placeholder={Icon}
+      {...fileCellProps}
+    />
+  ) : (
+    <>
+      <span aria-hidden="true" className={`${baseClass}__name-icon`}>
+        {Icon ?? <DocumentIcon />}
+      </span>
+      <span className={`${baseClass}__name-text`}>{title}</span>
+    </>
+  )
+
+  return editUrl ? (
     <Link className={`${baseClass}__name-link cell-link`} href={editUrl}>
-      {fileCellProps ? (
-        <FileCell
-          cellData={title}
-          collectionSlug={fileCellProps.collectionConfig.slug}
-          Placeholder={Icon}
-          {...fileCellProps}
-        />
-      ) : (
-        <>
-          <span aria-hidden="true" className={`${baseClass}__name-icon`}>
-            {Icon ?? <DocumentIcon />}
-          </span>
-          <span className={`${baseClass}__name-text`}>{title}</span>
-        </>
-      )}
+      {content}
     </Link>
+  ) : (
+    <div className={`${baseClass}__name-link`}>{content}</div>
   )
 }
