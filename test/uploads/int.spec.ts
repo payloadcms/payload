@@ -4374,6 +4374,60 @@ test.suite('Collections - Uploads', suiteOptions, () => {
   })
 
   /**
+   * Cloud storage adapters can return upload metadata that the plugin persists with a second
+   * `payload.update` call. To avoid re-processing that update, the plugin's `afterChange` hook
+   * clears `req.file`, which used to hide the temp file from `unlinkTempFiles` and leak every
+   * successfully uploaded file. The operation now captures the path before hooks run.
+   */
+  test.describe('temp file cleanup after a hook clears req.file', () => {
+    test('removes the temp file when an afterChange hook clears req.file', async ({ payload }) => {
+      const collection = payload.config.collections.find(({ slug }) => slug === mediaSlug)!
+      const originalHooks = collection.hooks
+      const originalUseTempFiles = payload.config.upload.useTempFiles
+      const fileContents = Buffer.from(`temp-file-hook-${randomUUID()}`)
+      const tempFilePath = path.join(os.tmpdir(), `payload-test-temp-file-${randomUUID()}.mp3`)
+
+      await fs.promises.writeFile(tempFilePath, fileContents)
+      payload.config.upload.useTempFiles = true
+      collection.hooks = {
+        ...originalHooks,
+        afterChange: [
+          ...(originalHooks?.afterChange ?? []),
+          ({ req }) => {
+            req.file = undefined
+          },
+        ],
+      }
+
+      let createdID: number | string | undefined
+      try {
+        const doc = await payload.create({
+          collection: mediaSlug,
+          data: {},
+          file: {
+            name: `temp-file-hook-${randomUUID()}.mp3`,
+            data: Buffer.alloc(0),
+            mimetype: 'audio/mpeg',
+            size: fileContents.length,
+            tempFilePath,
+          },
+          overrideAccess: true,
+        })
+        createdID = doc.id
+
+        expect(await fileExists(tempFilePath)).toBe(false)
+      } finally {
+        collection.hooks = originalHooks
+        payload.config.upload.useTempFiles = originalUseTempFiles
+        await fs.promises.rm(tempFilePath, { force: true })
+        if (createdID !== undefined) {
+          await payload.delete({ id: createdID, collection: mediaSlug, overrideAccess: true })
+        }
+      }
+    })
+  })
+
+  /**
    * When local storage is enabled and no image processing changes the bytes, generateFileData
    * copies straight from `file.tempFilePath` to its destination instead of reading the whole
    * file into memory (see generateFileData.ts). `mediaSlug` has no restrictions on non-image

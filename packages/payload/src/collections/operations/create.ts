@@ -98,6 +98,7 @@ export const createOperation = async <
   let args = incomingArgs
   let externalUploadSource: ReturnType<typeof getExternalUploadSource>
   let restoreCloudHookState: (() => void) | undefined
+  let tempFilePath: string | undefined
   const hasFileOperationScope = Boolean(args.collection.config.upload)
 
   if (hasFileOperationScope) {
@@ -278,6 +279,10 @@ export const createOperation = async <
     })
 
     data = newFileData
+
+    // Capture the temp file before hooks run: the cloud storage plugin's afterChange
+    // clears req.file to prevent re-processing, which would hide this path from cleanup.
+    tempFilePath = req.file?.tempFilePath
 
     // /////////////////////////////////////
     // beforeValidate - Fields
@@ -706,7 +711,7 @@ export const createOperation = async <
       result,
     })
 
-    await unlinkTempFiles({ collectionConfig, config, req }).catch((unlinkError) => {
+    await unlinkTempFiles({ collectionConfig, config, req, tempFilePath }).catch((unlinkError) => {
       req.payload.logger.error({ err: unlinkError, msg: 'Failed to remove temp file' })
     })
 
@@ -728,6 +733,7 @@ export const createOperation = async <
       collectionConfig: args.collection.config,
       config: args.req.payload.config,
       req: args.req,
+      tempFilePath,
     }).catch((unlinkError) => {
       args.req.payload.logger.error({ err: unlinkError, msg: 'Failed to remove temp file' })
     })
