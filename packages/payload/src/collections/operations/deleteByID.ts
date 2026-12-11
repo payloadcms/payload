@@ -28,7 +28,7 @@ import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.j
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { checkDocumentLockStatus } from '../../utilities/checkDocumentLockStatus.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
-import { getDocumentKey } from '../../utilities/getDocumentKey.js'
+import { generateDocumentKey } from '../../utilities/generateDocumentKey.js'
 import { hasScheduledPublishEnabled } from '../../utilities/getVersionsConfig.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
 import { killTransaction } from '../../utilities/killTransaction.js'
@@ -174,7 +174,7 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
       : []
 
     if (deletedFiles.length) {
-      managedDeleteDocKey = getDocumentKey({ id, collectionSlug: collectionConfig.slug })
+      managedDeleteDocKey = generateDocumentKey({ id, collectionSlug: collectionConfig.slug })
       req.context ??= {}
       const managedDeletedUploads = (req.context._payloadManagedDeletedUploads ??=
         new Set()) as Set<string>
