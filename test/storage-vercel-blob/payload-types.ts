@@ -8,6 +8,13 @@
 
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FileMetadata".
+ */
+export type FileMetadata = {
+  [k: string]: unknown;
+} | null;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "UploadTransforms".
  */
 export type UploadTransforms = {
@@ -247,6 +254,7 @@ export interface Media {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -354,6 +362,7 @@ export interface MediaWithAlwaysInsertField {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -396,6 +405,7 @@ export interface MediaWithDirectAccess {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -451,6 +461,7 @@ export interface MediaWithDynamicPrefix {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -492,6 +503,7 @@ export interface MediaWithPrefix {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -639,6 +651,7 @@ export interface MediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -706,6 +719,7 @@ export interface MediaWithAlwaysInsertFieldsSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -743,6 +757,7 @@ export interface MediaWithDirectAccessSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -797,6 +812,7 @@ export interface MediaWithDynamicPrefixSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -833,6 +849,7 @@ export interface MediaWithPrefixSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T

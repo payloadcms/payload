@@ -47,6 +47,18 @@ describe('reservedFieldNames - collections -', () => {
       }).toThrow(ReservedFieldName)
     })
 
+    it('should throw on _metadata', () => {
+      const fields: Field[] = [{ name: '_metadata', type: 'json' }]
+
+      expect(() => {
+        sanitizeCollection(
+          // @ts-expect-error
+          { ...config, collections: [{ ...collectionWithUploads, fields }] },
+          { ...collectionWithUploads, fields },
+        )
+      }).toThrow(ReservedFieldName)
+    })
+
     it('should not throw on a custom field', () => {
       const fields: Field[] = [
         {

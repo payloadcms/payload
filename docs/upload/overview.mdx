@@ -333,6 +333,15 @@ await payload.update({
 - The Admin Panel crop editor sends its crop in percent of the original, with the pixel size of the result as `widthInPixels` and `heightInPixels`. Payload saves the crop in pixels with that width and height. When the size does not fit at the crop's position, the crop moves left or up so it stays inside the original. A size larger than the original returns a validation error for `_transforms.crop` that gives both sizes. A crop that covers the whole original is not saved.
 - Keys other than the built-in ones are saved as they are, for use by your own transformers. The built-in keys `clip`, `encoding`, `flip`, `metadataPolicy`, `pageRange`, `posterFrame`, `resize` and `rotate` keep their built-in shapes; Sharp does not apply them yet, so a configured transformer must claim them.
 
+### File metadata
+
+Every upload document has a `_metadata` field. It holds facts that Payload reads from the stored file, such as camera details from EXIF. Metadata extractors are coming in a later release; until then the value is `null` or missing. Documents saved before the upgrade have no `_metadata` key on MongoDB, and neither do documents created without a file. The field is hidden in the Admin Panel.
+
+- `_metadata` is read-only. Payload ignores a `_metadata` value in REST, GraphQL and Local API writes, also with `overrideAccess: true`, so sending a whole document back keeps the stored value.
+- A new file sets `_metadata` to `null`. Edits that keep the file, such as a crop, a focal point, a rename or other fields, keep it. Duplicating a document copies it.
+- One value serves every locale.
+- You can query it, for example `where: { '_metadata.cameraMake': { equals: 'Canon' } }`. Payload adds no index for it.
+
 ## File Versioning
 
 Payload retains the source of each new upload as `original`, even when the main image is processed. The document's `original` field records where that file is stored; its filename is not changed to mark it.
