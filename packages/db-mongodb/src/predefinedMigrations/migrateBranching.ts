@@ -1,4 +1,4 @@
-import type { ClientSession } from 'mongoose'
+import type { ClientSession, mongo, Schema } from 'mongoose'
 import type { Payload } from 'payload'
 
 import { branchField, MAIN_BRANCH } from 'payload'
@@ -6,12 +6,14 @@ import { branchField, MAIN_BRANCH } from 'payload'
 import type { MongooseAdapter } from '../index.js'
 import type { CollectionModel, GlobalModel } from '../types.js'
 
+import { getBranchingIndexReplacements, getIndexName } from './getBranchingIndexReplacements.js'
+
 type BranchingMigrationArgs = {
   payload: Payload
   session?: ClientSession
 }
 
-type SyncableModel = CollectionModel | GlobalModel
+type BranchingModel = CollectionModel | GlobalModel
 
 const legacyMainFilter = {
   $or: [{ [branchField]: { $exists: false } }, { [branchField]: null }],
@@ -22,8 +24,9 @@ const legacyMainFilter = {
  *
  * Run this generated migration after enabling branching. Backfill errors stop the migration
  * before any indexes are removed, so uniqueness conflicts remain visible and recoverable.
- * Index synchronization removes indexes not declared in the configured Mongoose schema;
- * declare user-managed indexes in that schema before running this migration.
+ * Build the branch-scoped constraints before dropping their unscoped predecessors.
+ * Only recognized unscoped counterparts of configured branch-scoped unique indexes are dropped;
+ * unrelated indexes and indexes with custom options are preserved.
  */
 export const migrateBranching = async ({
   payload,
@@ -37,7 +40,7 @@ export const migrateBranching = async ({
   }
 
   const adapter = payload.db as MongooseAdapter
-  const modelsToSync = new Set<SyncableModel>()
+  const models = new Set<BranchingModel>()
   const updateOptions = session ? { session } : {}
 
   payload.logger.info({ msg: 'Starting branching data and index migration' })
@@ -55,7 +58,7 @@ export const migrateBranching = async ({
       { $set: { [branchField]: MAIN_BRANCH } },
       updateOptions,
     )
-    modelsToSync.add(collectionModel)
+    models.add(collectionModel)
 
     if (versionModel) {
       await versionModel.collection.updateMany(
@@ -63,7 +66,7 @@ export const migrateBranching = async ({
         { $set: { [branchField]: MAIN_BRANCH } },
         updateOptions,
       )
-      modelsToSync.add(versionModel)
+      models.add(versionModel)
     }
   }
 
@@ -76,7 +79,7 @@ export const migrateBranching = async ({
       { $set: { [branchField]: MAIN_BRANCH } },
       updateOptions,
     )
-    modelsToSync.add(adapter.globals)
+    models.add(adapter.globals)
 
     for (const globalSlug of branching.branchableGlobals) {
       const versionModel = adapter.versions[globalSlug]
@@ -87,13 +90,56 @@ export const migrateBranching = async ({
           { $set: { [branchField]: MAIN_BRANCH } },
           updateOptions,
         )
-        modelsToSync.add(versionModel)
+        models.add(versionModel)
       }
     }
   }
 
-  for (const model of modelsToSync) {
-    await model.syncIndexes()
+  const replacements = new Map<BranchingModel, Set<string>>()
+  for (const collectionSlug of branching.branchableCollections) {
+    const model = adapter.collections[collectionSlug]!
+    replacements.set(
+      model,
+      await getBranchingIndexReplacements({
+        collection: payload.collections[collectionSlug]!.config,
+        model,
+        payload,
+      }),
+    )
+  }
+
+  // A lookup may reuse the name of the old unique index (e.g. filename_1).
+  // Build everything else across all models before removing any constraint.
+  const deferred = new Set<BranchingModel>()
+  for (const model of models) {
+    const oldNames = replacements.get(model)
+    const indexes = model.schema.indexes()
+    const ready = indexes.filter(
+      ([fields, options]) => options.unique || !oldNames?.has(getIndexName({ fields, options })),
+    )
+    if (ready.length === indexes.length) {
+      await model.createIndexes()
+    } else {
+      // Mongoose uses toCreate in syncIndexes to build a subset with the model's index options.
+      const options: { toCreate: ReturnType<Schema['indexes']> } & mongo.CreateIndexesOptions = {
+        toCreate: ready,
+      }
+      await model.createIndexes(options)
+      deferred.add(model)
+    }
+  }
+
+  for (const [model, indexNames] of replacements) {
+    for (const indexName of indexNames) {
+      payload.logger.info({
+        msg: `Replacing legacy branching index "${indexName}" on "${model.collection.name}"`,
+      })
+      await model.collection.dropIndex(indexName)
+    }
+  }
+
+  for (const model of deferred) {
+    await model.createIndexes()
   }
 
   payload.logger.info({ msg: 'Branching data and index migration completed successfully' })
