@@ -63,6 +63,7 @@ import { updateMany } from './updateMany.js'
 import { updateOne } from './updateOne.js'
 import { updateVersion } from './updateVersion.js'
 import { upsert } from './upsert.js'
+import { waitForTransactionStarts } from './utilities/waitForTransactionStart.js'
 
 export type { MigrateDownArgs, MigrateUpArgs } from './types.js'
 
@@ -269,7 +270,7 @@ export function mongooseAdapter({
     const migrationDir = findMigrationDir(migrationDirArg)
     mongoose.set('strictQuery', false)
 
-    return createDatabaseAdapter<MongooseAdapter>({
+    const databaseAdapter = createDatabaseAdapter<MongooseAdapter>({
       name: 'mongoose',
 
       // Mongoose-specific
@@ -339,6 +340,8 @@ export function mongooseAdapter({
       useJoinAggregations,
       usePipelineInSortLookup,
     })
+
+    return waitForTransactionStarts(databaseAdapter)
   }
 
   return {
