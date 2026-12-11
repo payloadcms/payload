@@ -198,7 +198,7 @@ export function DeleteMany({
           const { plural, singular } = collectionConfig.labels
           const json = await deleteManyResponse.json()
 
-          const deletedDocs = json?.docs.length || 0
+          const deletedDocs = json?.docs?.length || 0
           const successLabel = deletedDocs > 1 ? plural : singular
 
           if (deleteManyResponse.status < 400 || deletedDocs > 0) {
@@ -223,20 +223,24 @@ export function DeleteMany({
             )
           }
 
-          if (json?.errors.length > 0) {
-            toast.error(json.message, {
-              description: json.errors.map((error) => error.message).join('\n'),
-            })
+          if (json?.errors?.length > 0) {
+            if (json.message) {
+              toast.error(json.message, {
+                description: json.errors.map((error) => error.message).join('\n'),
+              })
+            } else {
+              json.errors.forEach((error) => toast.error(error.message))
+            }
           }
 
           result[relationTo] = {
             deletedCount: deletedDocs,
             errors: json?.errors || null,
-            ids: json?.docs.map((doc) => doc.id) || [],
+            ids: json?.docs?.map((doc) => doc.id) || [],
             totalCount: json.totalDocs,
           }
 
-          if (deleteManyResponse.status > 400 && json?.errors.length === 0) {
+          if (deleteManyResponse.status >= 400 && !json?.errors?.length) {
             toast.error(t('error:unknown'))
             result[relationTo].errors = [t('error:unknown')]
           }

@@ -130,9 +130,15 @@ export const RestoreMany: React.FC<Props> = (props) => {
       }
 
       if (json?.errors?.length > 0) {
-        toast.error(json.message, {
-          description: json.errors.map((e) => e.message).join('\n'),
-        })
+        if (json.message) {
+          toast.error(json.message, {
+            description: json.errors.map((e) => e.message).join('\n'),
+          })
+        } else {
+          json.errors.forEach((e) => toast.error(e.message))
+        }
+      } else if (restoreManyResponse.status >= 400) {
+        toast.error(t('error:unknown'))
       }
     } catch (err) {
       toast.error(t('error:unknown'))
