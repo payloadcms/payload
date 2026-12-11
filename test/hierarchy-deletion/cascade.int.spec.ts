@@ -151,6 +151,84 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
     }
   })
 
+  test('should traverse a live child whose latest draft is already marked trashed', async ({
+    payload,
+  }) => {
+    const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
+    const child = await payload.create({
+      collection: pagesSlug,
+      data: { _status: 'published', parent: parent.id, title: 'Child' },
+    })
+    const grandchild = await payload.create({
+      collection: pagesSlug,
+      data: { parent: child.id, title: 'Grandchild' },
+    })
+    await payload.update({
+      id: child.id,
+      collection: pagesSlug,
+      data: { deletedAt: '2025-01-01T00:00:00.000Z' },
+      draft: true,
+    })
+    expect(
+      (await payload.db.findOne({ collection: pagesSlug, where: { id: { equals: child.id } } }))
+        ?.deletedAt,
+    ).toBeFalsy()
+    const deletedAt = new Date().toISOString()
+    const trashEvents: (number | string)[] = []
+    await payload.update({
+      id: parent.id,
+      collection: pagesSlug,
+      context: { trashEvents },
+      data: { deletedAt },
+    })
+    expect(trashEvents).toEqual([parent.id, child.id, grandchild.id])
+    for (const id of [parent.id, child.id, grandchild.id]) {
+      expect((await payload.findByID({ id, collection: pagesSlug, trash: true })).deletedAt).toBe(
+        deletedAt,
+      )
+    }
+  })
+
+  test('should stop a trash cascade when a child hook cancels its trash update', async ({
+    payload,
+  }) => {
+    const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
+    const child = await payload.create({
+      collection: pagesSlug,
+      data: { parent: parent.id, title: 'Child' },
+    })
+    const grandchild = await payload.create({
+      collection: pagesSlug,
+      data: { parent: child.id, title: 'Grandchild' },
+    })
+    const hooks = payload.collections[pagesSlug].config.hooks
+    const beforeChange = hooks.beforeChange
+    hooks.beforeChange = [
+      ({ data, originalDoc }) => {
+        if (originalDoc?.id === child.id) {
+          data.deletedAt = null
+        }
+        return data
+      },
+      ...beforeChange,
+    ]
+    try {
+      await payload.update({
+        id: parent.id,
+        collection: pagesSlug,
+        data: { deletedAt: new Date().toISOString() },
+      })
+      expect(
+        (await payload.findByID({ id: parent.id, collection: pagesSlug, trash: true })).deletedAt,
+      ).toBeTruthy()
+      for (const id of [child.id, grandchild.id]) {
+        expect((await payload.findByID({ id, collection: pagesSlug })).deletedAt).toBeFalsy()
+      }
+    } finally {
+      hooks.beforeChange = beforeChange
+    }
+  })
+
   test('should save fields changed by beforeChange when trashing a child', async ({ payload }) => {
     const parent = await payload.create({ collection: pagesSlug, data: { title: 'Parent' } })
     const child = await payload.create({
@@ -354,11 +432,16 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
         data: { parent: parent.id, title: 'Protected child' },
       })
 
+      const grandchild = await payload.create({
+        collection: pagesSlug,
+        data: { parent: child.id, title: 'Grandchild' },
+      })
+      const trashEvents: (number | string)[] = []
       const update = await Promise.allSettled([
         payload.update({
           id: parent.id,
           collection: pagesSlug,
-          context: { denyUpdateID: child.id },
+          context: { denyUpdateID: child.id, trashEvents },
           data: { deletedAt: new Date().toISOString() },
           overrideAccess,
         }),
@@ -374,6 +457,9 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
         trash: true,
       })
 
+      expect(trashEvents).toEqual(
+        overrideAccess ? [parent.id, child.id, grandchild.id] : [parent.id],
+      )
       expect(update[0].status).toBe(overrideAccess ? 'fulfilled' : 'rejected')
       expect(Boolean(parentAfter.deletedAt)).toBe(overrideAccess)
       expect(Boolean(childAfter.deletedAt)).toBe(overrideAccess)
@@ -418,120 +504,146 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
     },
   )
 
-  test('should roll back cascade for a legacy published/draft union cycle', async ({ payload }) => {
-    const first = await payload.create({
-      collection: pagesSlug,
-      data: { _status: 'published', title: 'First' },
-    })
-    const second = await payload.create({
-      collection: pagesSlug,
-      data: { _status: 'published', title: 'Second' },
-    })
+  for (const action of ['delete', 'trash'] as const) {
+    test(`should roll back ${action} for a legacy published/draft union cycle`, async ({
+      payload,
+    }) => {
+      const first = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', title: 'First' },
+      })
+      const second = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', title: 'Second' },
+      })
 
-    await payload.update({
-      id: first.id,
-      collection: pagesSlug,
-      data: { parent: second.id, title: 'First draft' },
-      draft: true,
-    })
-    await payload.update({
-      id: second.id,
-      collection: pagesSlug,
-      data: { parent: null, title: 'Second draft' },
-      draft: true,
-    })
-    await payload.db.updateOne({
-      id: second.id,
-      collection: pagesSlug,
-      data: { parent: first.id },
-    })
-
-    await expect(
-      payload.delete({
+      await payload.update({
         id: first.id,
         collection: pagesSlug,
-      }),
-    ).rejects.toThrow()
+        data: { parent: second.id, title: 'First draft' },
+        draft: true,
+      })
+      await payload.update({
+        id: second.id,
+        collection: pagesSlug,
+        data: { parent: null, title: 'Second draft' },
+        draft: true,
+      })
+      await payload.db.updateOne({
+        id: second.id,
+        collection: pagesSlug,
+        data: { parent: first.id },
+      })
 
-    const publishedFirst = await payload.findByID({
-      id: first.id,
-      collection: pagesSlug,
-      depth: 0,
-    })
-    const publishedSecond = await payload.findByID({
-      id: second.id,
-      collection: pagesSlug,
-      depth: 0,
-    })
-    const draftFirst = await payload.findByID({
-      id: first.id,
-      collection: pagesSlug,
-      depth: 0,
-      draft: true,
-    })
-    const draftSecond = await payload.findByID({
-      id: second.id,
-      collection: pagesSlug,
-      depth: 0,
-      draft: true,
-    })
+      const operation =
+        action === 'delete'
+          ? payload.delete({ id: first.id, collection: pagesSlug })
+          : payload.update({
+              id: first.id,
+              collection: pagesSlug,
+              data: { deletedAt: new Date().toISOString() },
+            })
+      await expect(operation).rejects.toThrow()
 
-    expect(publishedFirst.parent ?? null).toBeNull()
-    expect(publishedSecond.parent).toBe(first.id)
-    expect(draftFirst).toMatchObject({ parent: second.id, title: 'First draft' })
-    expect(draftSecond).toMatchObject({ parent: null, title: 'Second draft' })
-  })
+      const publishedFirst = await payload.findByID({
+        id: first.id,
+        collection: pagesSlug,
+        depth: 0,
+      })
+      const publishedSecond = await payload.findByID({
+        id: second.id,
+        collection: pagesSlug,
+        depth: 0,
+      })
+      const draftFirst = await payload.findByID({
+        id: first.id,
+        collection: pagesSlug,
+        depth: 0,
+        draft: true,
+      })
+      const draftSecond = await payload.findByID({
+        id: second.id,
+        collection: pagesSlug,
+        depth: 0,
+        draft: true,
+      })
 
-  test('should delete descendants in both stored and pending draft branches once', async ({
-    payload,
-  }) => {
-    const root = await payload.create({
-      collection: pagesSlug,
-      data: { _status: 'published', title: 'Root' },
+      expect(publishedFirst.parent ?? null).toBeNull()
+      expect(publishedSecond.parent).toBe(first.id)
+      expect(draftFirst).toMatchObject({ parent: second.id, title: 'First draft' })
+      expect(draftSecond).toMatchObject({ parent: null, title: 'Second draft' })
     })
-    const survivingRoot = await payload.create({
-      collection: pagesSlug,
-      data: { _status: 'published', title: 'Surviving root' },
-    })
-    const storedChild = await payload.create({
-      collection: pagesSlug,
-      data: { _status: 'published', parent: root.id, title: 'Stored child' },
-    })
-    const draftChild = await payload.create({
-      collection: pagesSlug,
-      data: { _status: 'published', parent: survivingRoot.id, title: 'Draft child' },
-    })
-    const sharedChild = await payload.create({
-      collection: pagesSlug,
-      data: { _status: 'published', parent: root.id, title: 'Shared child' },
-    })
-    await payload.update({
-      id: draftChild.id,
-      collection: pagesSlug,
-      data: { parent: root.id },
-      draft: true,
-    })
-    await payload.update({
-      id: sharedChild.id,
-      collection: pagesSlug,
-      data: { parent: storedChild.id },
-      draft: true,
-    })
-    const deleteEvents: (number | string)[] = []
+  }
 
-    await payload.delete({ id: root.id, collection: pagesSlug, context: { deleteEvents } })
+  for (const action of ['delete', 'trash'] as const) {
+    test(`should ${action} descendants in both stored and pending draft branches once`, async ({
+      payload,
+    }) => {
+      const root = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', title: 'Root' },
+      })
+      const survivingRoot = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', title: 'Surviving root' },
+      })
+      const storedChild = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', parent: root.id, title: 'Stored child' },
+      })
+      const draftChild = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', parent: survivingRoot.id, title: 'Draft child' },
+      })
+      const sharedChild = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', parent: root.id, title: 'Shared child' },
+      })
+      await payload.update({
+        id: draftChild.id,
+        collection: pagesSlug,
+        data: { parent: root.id },
+        draft: true,
+      })
+      await payload.update({
+        id: sharedChild.id,
+        collection: pagesSlug,
+        data: { parent: storedChild.id },
+        draft: true,
+      })
+      const events: (number | string)[] = []
 
-    expect(deleteEvents).toHaveLength(4)
-    expect(new Set(deleteEvents)).toEqual(
-      new Set([draftChild.id, root.id, sharedChild.id, storedChild.id]),
-    )
-    for (const id of [root.id, storedChild.id, draftChild.id, sharedChild.id]) {
-      await expect(payload.findByID({ id, collection: pagesSlug })).rejects.toThrow()
-    }
-    expect((await payload.findByID({ id: survivingRoot.id, collection: pagesSlug })).id).toBe(
-      survivingRoot.id,
-    )
-  })
+      const context = { deleteEvents: events, trashEvents: events }
+      if (action === 'delete') {
+        await payload.delete({ id: root.id, collection: pagesSlug, context })
+      } else {
+        await payload.update({
+          id: root.id,
+          collection: pagesSlug,
+          context,
+          data: { deletedAt: new Date().toISOString() },
+        })
+      }
+
+      expect(events).toHaveLength(4)
+      expect(new Set(events)).toEqual(
+        new Set([draftChild.id, root.id, sharedChild.id, storedChild.id]),
+      )
+      for (const id of [root.id, storedChild.id, draftChild.id, sharedChild.id]) {
+        await expect(payload.findByID({ id, collection: pagesSlug })).rejects.toThrow()
+      }
+      const remaining = await payload.find({
+        collection: pagesSlug,
+        pagination: false,
+        trash: true,
+        where: { id: { in: [root.id, storedChild.id, draftChild.id, sharedChild.id] } },
+      })
+      expect(remaining.docs).toHaveLength(action === 'trash' ? 4 : 0)
+      expect((await payload.findByID({ id: survivingRoot.id, collection: pagesSlug })).id).toBe(
+        survivingRoot.id,
+      )
+    })
+  }
 
   test('should traverse an already trashed child during cascade without changing its trash timestamp', async ({
     payload,
@@ -637,6 +749,84 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
         expect(
           (await payload.findByID({ id: child.id, collection: pagesSlug, depth: 0 })).parent,
         ).toBe(parent.id)
+      }
+    },
+  )
+
+  test.options(
+    'should retain committed cascades and retry a selected child after a later root rolls back',
+    { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+    async ({ payload }) => {
+      const selected = await Promise.all(
+        ['Committed root', 'Rejected root', 'Committed child', 'Retried child'].map((title) =>
+          payload.create({ collection: pagesSlug, data: { title } }),
+        ),
+      )
+      const where = { id: { in: selected.map(({ id }) => id) } }
+      const [committedRoot, failedRoot, committedChild, selectedChild] = selected
+      await payload.update({
+        id: selectedChild.id,
+        collection: pagesSlug,
+        data: { parent: failedRoot.id },
+      })
+      await payload.update({
+        id: committedChild.id,
+        collection: pagesSlug,
+        data: { parent: committedRoot.id },
+      })
+      // Set the stored ordering after relationship updates, which load the latest draft.
+      for (const [index, { id }] of selected.entries()) {
+        await payload.db.updateOne({
+          id,
+          collection: pagesSlug,
+          data: { createdAt: `2025-01-0${4 - index}T00:00:00.000Z` },
+        })
+      }
+      const hooks = payload.collections[pagesSlug].config.hooks
+      const beforeDelete = hooks.beforeDelete
+      const originalTransactionMode = payload.db.bulkOperationsSingleTransaction
+      const deleteEvents: (number | string)[] = []
+
+      hooks.beforeDelete = [
+        ...beforeDelete,
+        ({ id }) => {
+          if (id === failedRoot.id) {
+            throw new Error('Reject root after cascading')
+          }
+        },
+      ]
+      payload.db.bulkOperationsSingleTransaction = true
+
+      try {
+        const result = await payload.delete({
+          collection: pagesSlug,
+          context: { deleteEvents },
+          where,
+        })
+        expect(result.errors).toEqual([
+          expect.objectContaining({ id: failedRoot.id, message: 'Reject root after cascading' }),
+        ])
+        expect(result.docs.map(({ id }) => id)).toEqual([
+          committedRoot.id,
+          committedChild.id,
+          selectedChild.id,
+        ])
+        expect(deleteEvents).toEqual([
+          committedRoot.id,
+          committedChild.id,
+          failedRoot.id,
+          selectedChild.id,
+          selectedChild.id,
+        ])
+        const remaining = await payload.find({
+          collection: pagesSlug,
+          trash: true,
+          where,
+        })
+        expect(remaining.docs.map(({ id }) => id)).toEqual([failedRoot.id])
+      } finally {
+        hooks.beforeDelete = beforeDelete
+        payload.db.bulkOperationsSingleTransaction = originalTransactionMode
       }
     },
   )

@@ -354,7 +354,7 @@ export const updateOperation = async <
         !autosave &&
         !publishAllLocalesArg &&
         !unpublishAllLocalesArg &&
-        hierarchyScope?.state.trashed.has(docKey)
+        hierarchyScope?.hasCompleted({ action: 'trash', docKey })
 
       if (canSkipRepeatedTrash) {
         return readAlreadyTrashedHierarchyDocument<TSlug, TSelect>({
@@ -520,7 +520,7 @@ export const updateOperation = async <
         }
 
         if (isTrashAttempt) {
-          hierarchyScope?.state.trashed.add(docKey)
+          await hierarchyScope?.recordCompleted({ action: 'trash', docKey })
         }
         return updatedDoc
       } catch (error) {

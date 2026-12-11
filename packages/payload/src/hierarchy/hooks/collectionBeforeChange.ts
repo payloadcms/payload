@@ -20,12 +20,16 @@ type Args = {
 export const hierarchyCollectionBeforeChange =
   ({ parentFieldName }: Args): CollectionBeforeChangeHook =>
   async ({ collection, data, draft, operation, originalDoc, overrideAccess, req }) => {
+    // A descendant's latest draft may already look trashed while its stored document is live.
+    const cascadePath = req.context._payloadHierarchyCascadePath
+    const isCascadeUpdate = Array.isArray(cascadePath) && cascadePath.length > 0
+
     if (
       collection.trash &&
       operation === 'update' &&
       !draft &&
       data.deletedAt &&
-      !originalDoc?.deletedAt
+      (!originalDoc?.deletedAt || isCascadeUpdate)
     ) {
       await cascadeHierarchyDescendants({
         id: originalDoc.id,
