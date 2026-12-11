@@ -38,13 +38,21 @@ export const buildMcpServer = ({
 }): McpServer => {
   z.config(z.locales.en())
 
+  const logger = getLogger({ payload: req.payload })
+
   const serverOptions = pluginConfig.mcp?.serverOptions || {}
   const server = new McpServer(
     { name: 'Payload MCP Server', version: '1.0.0', ...serverOptions.serverInfo },
-    serverOptions.options,
+    {
+      // Send SDK diagnostics, such as tool name warnings, to Payload's logger. The SDK default is
+      // `console`, whose `debug` writes to stdout and would corrupt the stdio transport.
+      logger: {
+        debug: (...args) => logger.debug(args.join(' ')),
+        warn: (...args) => logger.warn(args.join(' ')),
+      },
+      ...serverOptions.options,
+    },
   )
-
-  const logger = getLogger({ payload: req.payload })
 
   /**
    * Wrap a tool handler's response with the tool's `overrideResponse`, then
