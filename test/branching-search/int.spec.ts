@@ -234,6 +234,31 @@ test.suite('Branch merges with the Search plugin', { config: './config.ts' }, ()
     ).toMatchObject([{ title: 'Index: News' }])
   })
 
+  test('should index both branches when nested writes reuse a request', async ({ payload }) => {
+    const { post, user } = await createIndexedPostOnBranch({ payload })
+    await payload.branches.merge({ branch, user })
+    const first = 'first-edition'
+    const second = 'second-edition'
+    for (const name of [first, second]) {
+      await payload.create({ collection: branchesSlug, data: { name }, user })
+    }
+    const req = await createPayloadRequest({ branch: first, payload, user })
+    for (const name of [first, second]) {
+      await payload.update({
+        id: post.id,
+        branch: name,
+        collection: postsSlug,
+        data: { title: name },
+        req,
+      })
+    }
+    for (const name of [first, second]) {
+      expect((await payload.find({ branch: name, collection: 'search', user })).docs).toMatchObject(
+        [{ title: 'Index: ' + name }],
+      )
+    }
+  })
+
   test('should delete a post created on a branch and its own search result', async ({
     payload,
   }) => {

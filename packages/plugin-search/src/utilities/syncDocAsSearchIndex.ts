@@ -1,4 +1,4 @@
-import { isBranchProjectionActive } from 'payload'
+import { isBranchProjectionActive, resolveBranch } from 'payload'
 import { forkDocument } from 'payload/internal'
 
 import type { DocToSync, SyncDocArgs } from '../types.js'
@@ -49,8 +49,12 @@ export const syncDocAsSearchIndex = async ({
     },
     title,
   }
-  const docKeyPrefix = `${collection}:${id}`
-  const docKey = req.payload.config.localization ? `${docKeyPrefix}:${syncLocale}` : docKeyPrefix
+  const docKey = JSON.stringify([
+    resolveBranch({ req }),
+    collection,
+    id,
+    req.payload.config.localization ? syncLocale : undefined,
+  ])
   const syncedDocsSet = (req.context?.syncedDocsSet as Set<string>) || new Set<string>()
 
   if (syncedDocsSet.has(docKey)) {
