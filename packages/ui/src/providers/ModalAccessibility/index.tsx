@@ -6,7 +6,7 @@ import { useEffect } from 'react'
 import { getActiveModal } from '../../utilities/getActiveModal.js'
 import { getComposedParent, getRootNode } from '../../utilities/shadowDom.js'
 
-/** Keeps the page and lower modal layers out of navigation while the top modal is open. */
+/** Keeps the background out of navigation while a modal dialog is open. */
 export function ModalAccessibility() {
   const { containerRef, modalState } = useModal()
 
@@ -26,7 +26,7 @@ export function ModalAccessibility() {
       observedRoots.add(root)
       root.addEventListener('slotchange', update)
       observer.observe(root instanceof Document ? root.body : root, {
-        attributeFilter: ['open', 'slot'],
+        attributeFilter: ['data-payload-modal-inert', 'open', 'slot'],
         attributes: true,
         childList: true,
         subtree: true,

@@ -1,18 +1,19 @@
 'use client'
 
 import { ConfirmationModal } from '@payloadcms/ui/elements/ConfirmationModal'
-import { useModal } from '@payloadcms/ui/elements/Modal'
+import { Modal, useModal } from '@payloadcms/ui/elements/Modal'
 import { Popup, PopupList } from '@payloadcms/ui/elements/Popup'
 import { ModalContainer, ModalProvider } from '@payloadcms/ui/providers/Modal'
 import React, { useState } from 'react'
 
 import { ShadowRoot } from './ShadowRoot/index.js'
+import './index.css'
 
 export function StandaloneModals({ isShadow = false }: { isShadow?: boolean }) {
   const content = (
     <ModalProvider>
       <Confirmation />
-      <ModalContainer />
+      <ModalContainer className="standalone-modal-container" />
     </ModalProvider>
   )
 
@@ -20,14 +21,20 @@ export function StandaloneModals({ isShadow = false }: { isShadow?: boolean }) {
 }
 
 function Confirmation() {
-  const { openModal } = useModal()
+  const { closeModal, openModal } = useModal()
   const [result, setResult] = useState('Waiting for confirmation')
   const [isNestedMenuMounted, setIsNestedMenuMounted] = useState(true)
+  const [hasMountedNonmodal, setHasMountedNonmodal] = useState(false)
+  const [shouldInertEditorBackground, setShouldInertEditorBackground] = useState(false)
+  const [shouldTrapEditorFocus, setShouldTrapEditorFocus] = useState(false)
 
   return (
     <>
-      <main>
+      <main className="standalone-modal-background">
         <h1>Standalone modals</h1>
+        <button onClick={() => openModal('nonmodal-dialog')} type="button">
+          Open nonmodal dialog
+        </button>
         <button onClick={() => openModal('standalone-confirmation')} type="button">
           Open confirmation
         </button>
@@ -51,13 +58,96 @@ function Confirmation() {
           )}
         </Popup>
         <p role="status">{result}</p>
+        <label htmlFor="inert-editor-background">Isolate editor background</label>
+        <input
+          checked={shouldInertEditorBackground}
+          id="inert-editor-background"
+          onChange={(event) => setShouldInertEditorBackground(event.target.checked)}
+          type="checkbox"
+        />
+        <label htmlFor="trap-editor-focus">Trap editor focus</label>
+        <input
+          checked={shouldTrapEditorFocus}
+          id="trap-editor-focus"
+          onChange={(event) => setShouldTrapEditorFocus(event.target.checked)}
+          type="checkbox"
+        />
+        <button
+          onClick={() => setResult('Background activated')}
+          onMouseEnter={() => setResult('Background hovered')}
+          type="button"
+        >
+          Background action
+        </button>
+        <label htmlFor="background-title">Background title</label>
+        <input defaultValue="Page title" id="background-title" />
       </main>
+      <Modal
+        className="nonmodal-dialog"
+        closeOnBlur={false}
+        id="custom-nonmodal-id"
+        inert={shouldInertEditorBackground}
+        lockBodyScroll={false}
+        slug="nonmodal-dialog"
+        trapFocus={shouldTrapEditorFocus}
+      >
+        <h2>Nonmodal editor</h2>
+        <button onClick={() => openModal('standalone-confirmation')} type="button">
+          Open modal confirmation
+        </button>
+        <button onClick={() => closeModal('nonmodal-dialog')} type="button">
+          Close nonmodal dialog
+        </button>
+        <label htmlFor="editor-value">Editor value</label>
+        <input defaultValue="Original editor value" id="editor-value" />
+        <button
+          onClick={() => setShouldInertEditorBackground((shouldInert) => !shouldInert)}
+          type="button"
+        >
+          Toggle background isolation
+        </button>
+        {(shouldInertEditorBackground || shouldTrapEditorFocus) && (
+          <button
+            onClick={() => {
+              setShouldInertEditorBackground(false)
+              setShouldTrapEditorFocus(false)
+            }}
+            type="button"
+          >
+            Allow background interaction
+          </button>
+        )}
+      </Modal>
+      {hasMountedNonmodal && (
+        <Modal
+          className="nonmodal-dialog"
+          closeOnBlur={false}
+          inert={false}
+          lockBodyScroll={false}
+          slug="newer-nonmodal-dialog"
+          trapFocus={false}
+        >
+          <h2>Newer nonmodal editor</h2>
+          <button onClick={() => closeModal('newer-nonmodal-dialog')} type="button">
+            Close newer nonmodal dialog
+          </button>
+        </Modal>
+      )}
       <ConfirmationModal
         body={
           <>
             <p>Confirm this action outside the admin.</p>
             <button onClick={() => openModal('nested-confirmation')} type="button">
               Open nested confirmation
+            </button>
+            <button
+              onClick={() => {
+                openModal('newer-nonmodal-dialog')
+                setHasMountedNonmodal(true)
+              }}
+              type="button"
+            >
+              Open newer nonmodal dialog
             </button>
           </>
         }

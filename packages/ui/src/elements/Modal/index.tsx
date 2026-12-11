@@ -15,7 +15,11 @@ import './index.css'
 
 export { useModal } from '@faceless-ui/modal'
 
-export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => {
+/** Consumes `inert` as provider background isolation (default true), leaving the dialog itself interactive. */
+export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = ({
+  inert = true,
+  ...props
+}) => {
   const {
     id,
     slug,
@@ -24,6 +28,7 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
     focusTrapOptions,
     trapFocus = true,
   } = props
+
   const modalID = id || slug
   const { containerRef, modalState } = useModal()
   const isOpen = Boolean(modalState[slug]?.isOpen)
@@ -131,11 +136,16 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
 
   return (
     <FacelessModal
+      // Faceless retains its trap after trapFocus changes; recreate it to release the old trap.
+      key={trapFocus ? 'trapped' : 'untrapped'}
       {...props}
+      aria-modal={props['aria-modal'] ?? inert}
+      data-payload-modal-inert={inert}
       data-payload-modal-slug={slug}
       focusTrapOptions={options}
       id={modalID}
       tabIndex={-1}
+      trapFocus={trapFocus}
     />
   )
 }

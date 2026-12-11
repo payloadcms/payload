@@ -1,6 +1,6 @@
 import type { useModal } from '@faceless-ui/modal'
 
-/** Find the top open modal that has finished rendering into the DOM. */
+/** Find the top rendered open dialog that requests modal background isolation. */
 export function getActiveModal({
   modalState,
   root = document,
@@ -17,6 +17,9 @@ export function getActiveModal({
         root.getElementById(slug),
     )
     .find((element): element is HTMLElement =>
-      Boolean(element?.matches('dialog[open], [role="dialog"]')),
+      Boolean(
+        element?.matches('dialog[open], [role="dialog"]') &&
+        element.getAttribute('data-payload-modal-inert') !== 'false',
+      ),
     )
 }

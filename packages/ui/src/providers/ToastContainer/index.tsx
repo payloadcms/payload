@@ -120,7 +120,7 @@ export const ToastContainer: React.FC<{
     const observer = new MutationObserver(updateContainer)
 
     observer.observe(document.body, {
-      attributeFilter: ['open'],
+      attributeFilter: ['data-payload-modal-inert', 'open'],
       attributes: true,
       childList: true,
       subtree: true,
