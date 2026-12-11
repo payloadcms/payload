@@ -68,6 +68,81 @@ test.suite('Branching: category title translations', { config: './config.ts' }, 
     })
   }
 
+  for (const { description, mainTitles, branchTitles, expectedTitles } of [
+    {
+      description: 'merge English and French edits while German stays untranslated',
+      mainTitles: [
+        ['en', 'News'],
+        ['fr', 'Actualités'],
+      ],
+      branchTitles: [
+        ['en', 'Latest news'],
+        ['fr', 'Dernières actualités'],
+      ],
+      expectedTitles: { en: 'Latest news', fr: 'Dernières actualités', de: null },
+    },
+    {
+      description: 'preserve a French-only title when the branch adds English and German',
+      mainTitles: [['fr', 'Actualités']],
+      branchTitles: [
+        ['en', 'Latest news'],
+        ['de', 'Nachrichten'],
+      ],
+      expectedTitles: { en: 'Latest news', fr: 'Actualités', de: 'Nachrichten' },
+    },
+  ] as const) {
+    test(`should ${description}`, async ({ payload }) => {
+      const user = await createBranchEditor({ payload })
+      const [[firstLocale, firstTitle], ...otherTitles] = mainTitles
+      const category = await payload.create({
+        collection: categoriesSlug,
+        data: { slug: 'news', title: firstTitle },
+        locale: firstLocale,
+        user,
+      })
+      const categoryArgs = { id: category.id, collection: categoriesSlug, user } as const
+
+      for (const [locale, title] of otherTitles) {
+        await payload.update({ ...categoryArgs, data: { title }, locale })
+      }
+
+      const { name: branch } = await payload.create({
+        collection: branchesSlug,
+        data: { name: 'Category translations' },
+        user,
+      })
+
+      for (const [locale, title] of branchTitles) {
+        await payload.update({ ...categoryArgs, branch, data: { title }, locale })
+      }
+
+      const readMainTitles = async () => {
+        const { title } = await payload.findByID({
+          ...categoryArgs,
+          fallbackLocale: false,
+          locale: 'all',
+        })
+
+        return { en: title.en ?? null, fr: title.fr ?? null, de: title.de ?? null }
+      }
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
+
+      expect(preview.validationErrors).toEqual([])
+      expect(preview.canMerge).toBe(true)
+      expect(await readMainTitles()).toEqual({
+        en: null,
+        fr: null,
+        de: null,
+        ...Object.fromEntries(mainTitles),
+      })
+
+      const result = await payload.branches.merge({ branch, user })
+
+      expect(result.merged).toHaveLength(1)
+      expect(await readMainTitles()).toEqual(expectedTitles)
+    })
+  }
+
   test('should merge the first French translation while German is untranslated', async ({
     payload,
   }) => {
