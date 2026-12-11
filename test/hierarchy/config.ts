@@ -10,6 +10,7 @@ import { createFolderField, createTagField } from 'payload'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
+import { joinedCollections } from './collections/joined.js'
 import { seed } from './seed.js'
 import { foldersSlug, folderTagDocumentsSlug } from './shared.js'
 
@@ -296,6 +297,7 @@ export default buildConfigWithDefaults({
       Pages,
       Products,
       Regions,
+      ...joinedCollections,
     ],
     debug: true,
     localization: {
