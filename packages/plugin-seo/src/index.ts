@@ -5,6 +5,7 @@ import {
   definePlugin,
   executeAccess,
   Forbidden,
+  getRequestOrigin,
   traverseFields,
   UnauthorizedError,
 } from 'payload'
@@ -354,15 +355,16 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
                 req,
               } satisfies Parameters<GenerateURL>[0])
             } else if (collectionConfig || globalConfig) {
-              result =
-                (await req.payload.generateFrontendURL({
-                  ...(collectionConfig
-                    ? { collection: collectionConfig.slug }
-                    : { global: globalConfig!.slug }),
-                  absolute: true,
-                  doc: data.id === undefined ? data.doc : { ...data.doc, id: data.id },
-                  req,
-                })) ?? ''
+              const url = await req.payload.generateFrontendURL({
+                ...(collectionConfig
+                  ? { collection: collectionConfig.slug }
+                  : { global: globalConfig!.slug }),
+                doc: data.id === undefined ? data.doc : { ...data.doc, id: data.id },
+                req,
+              })
+              const origin = url ? getRequestOrigin({ config: req.payload.config, req }) : ''
+
+              result = url && origin ? new URL(url, origin).href : (url ?? '')
             }
 
             return new Response(JSON.stringify({ result }), { status: 200 })
