@@ -310,7 +310,7 @@ export const deleteOperation = async <
         id: doc.id,
         collectionSlug: collectionConfig.slug,
       })
-      if (hierarchyScope?.state.deleted.has(docKey)) {
+      if (hierarchyScope?.hasCompleted({ action: 'delete', docKey })) {
         return runAfterDeleteWork({ doc, skipDeleteHooks: true })
       }
       const hasIndividualFileScope = Boolean(collectionConfig.upload)
@@ -381,7 +381,7 @@ export const deleteOperation = async <
           await completeFileOperationScope({ req })
         }
 
-        hierarchyScope?.state.deleted.add(docKey)
+        await hierarchyScope?.recordCompleted({ action: 'delete', docKey })
         return result
       } catch (error) {
         await killTransaction(req)

@@ -82,13 +82,8 @@ export async function cascadeHierarchyDescendants({
   const cascadePath = [...ancestorDocKeys, docKey]
 
   const hierarchyScope = beginHierarchyOperation({ req })
-  const { state } = hierarchyScope
 
   try {
-    if (action === 'trash' && state.traversedTrash.has(docKey)) {
-      return
-    }
-
     const childReq = isolateObjectProperty(req, 'context')
     childReq.context = { ...req.context, _payloadHierarchyCascadePath: cascadePath }
     shareFileOperationScope({ owner: req, req: childReq })
@@ -107,11 +102,12 @@ export async function cascadeHierarchyDescendants({
       }
 
       if (action === 'trash') {
-        if (state.trashed.has(childDocKey)) {
+        if (hierarchyScope.hasCompleted({ action: 'trash', docKey: childDocKey })) {
           continue
         }
 
         if (child.needsTrash) {
+          // The child's hierarchy hook owns traversal when it is updated.
           await req.payload.update({
             id: child.id,
             collection: collection.slug,
@@ -121,21 +117,21 @@ export async function cascadeHierarchyDescendants({
             trash: true,
             user: req.user,
           })
+        } else {
+          // No update hook runs for an already-trashed child, so walk through it directly.
+          await cascadeHierarchyDescendants({
+            id: child.id,
+            action,
+            collection,
+            deletedAt,
+            overrideAccess,
+            parentFieldName,
+            req: childReq,
+          })
         }
-        // Traverse explicitly: an already-trashed latest draft prevents the
-        // beforeChange hook from recognizing a stored document's trash transition.
-        await cascadeHierarchyDescendants({
-          id: child.id,
-          action,
-          collection,
-          deletedAt,
-          overrideAccess,
-          parentFieldName,
-          req: childReq,
-        })
-        state.trashed.add(childDocKey)
+        await hierarchyScope.recordCompleted({ action: 'trash', docKey: childDocKey })
       } else {
-        if (state.deleted.has(childDocKey)) {
+        if (hierarchyScope.hasCompleted({ action: 'delete', docKey: childDocKey })) {
           continue
         }
         await req.payload.delete({
@@ -146,11 +142,8 @@ export async function cascadeHierarchyDescendants({
           trash: true,
           user: req.user,
         })
-        state.deleted.add(childDocKey)
+        await hierarchyScope.recordCompleted({ action: 'delete', docKey: childDocKey })
       }
-    }
-    if (action === 'trash') {
-      state.traversedTrash.add(docKey)
     }
   } finally {
     hierarchyScope.close()
