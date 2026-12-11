@@ -173,6 +173,7 @@ export const updateByIDOperation = async <
     }
 
     let { data } = args
+
     validateAllLocalesPublicationFlags({
       publishAllLocales: publishAllLocalesArg,
       unpublishAllLocales: unpublishAllLocalesArg,
