@@ -135,6 +135,9 @@ importers:
       globby:
         specifier: 11.1.0
         version: 11.1.0
+      graphql-playground-html:
+        specifier: 1.6.30
+        version: 1.6.30
       husky:
         specifier: 9.0.11
         version: 9.0.11
