@@ -1,4 +1,4 @@
-import type { CollectionBeforeChangeHook, FieldHook } from 'payload'
+import type { CollectionBeforeChangeHook, FieldHook, FileData, TypeWithID } from 'payload'
 
 import { buildUploadPrefix } from '../utilities/buildStoragePathData.js'
 
@@ -24,8 +24,11 @@ const isPrefixSupplied = ({
 
 /** Persist new upload destinations without reinterpreting metadata-only updates. */
 export const getNormalizeUploadPrefixHook =
-  ({ collectionPrefix, useCompositePrefixes }: Args): CollectionBeforeChangeHook =>
-  ({ data, originalDoc, req }) => {
+  ({
+    collectionPrefix,
+    useCompositePrefixes,
+  }: Args): CollectionBeforeChangeHook<FileData & TypeWithID> =>
+  ({ data, operation, originalDoc, req }) => {
     if (req.context?.skipCloudStorage) {
       return data
     }
@@ -39,6 +42,15 @@ export const getNormalizeUploadPrefixHook =
       docPrefix: typeof data.prefix === 'string' ? data.prefix : '',
       useCompositePrefixes,
     }).sanitizedDocPrefix
+
+    // File representations are built before the document prefix gets its field default.
+    if (operation === 'create' && req.file && data.prefix) {
+      for (const file of [data.original, ...Object.values(data.variants ?? {})]) {
+        if (file?.filename) {
+          file.prefix ??= data.prefix
+        }
+      }
+    }
 
     return data
   }
