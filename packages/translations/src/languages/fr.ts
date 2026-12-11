@@ -537,6 +537,7 @@ export const frTranslations: DefaultTranslationsObject = {
     settings: 'Paramètres',
     showAllLabel: 'Afficher tous les {{label}}',
     showHelpTooltips: 'Afficher les conseils d’utilisation',
+    showingCurrentOfTotal: 'Affichage de {{current}} sur {{total}}',
     shownInTable: 'Affiché dans un tableau',
     showSidebar: 'Afficher la barre latérale',
     skipToContent: 'Aller au contenu',

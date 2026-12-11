@@ -524,6 +524,7 @@ export const daTranslations: DefaultTranslationsObject = {
     settings: 'Indstillinger',
     showAllLabel: 'Vis alle {{label}}',
     showHelpTooltips: 'Vis vejledningstips',
+    showingCurrentOfTotal: 'Viser {{current}} af {{total}}',
     shownInTable: 'Vises i tabel',
     showSidebar: 'Vis sidepanel',
     skipToContent: 'Spring til indhold',

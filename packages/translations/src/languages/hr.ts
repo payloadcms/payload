@@ -524,6 +524,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     settings: 'Postavke',
     showAllLabel: 'Prikaži sve {{label}}',
     showHelpTooltips: 'Prikaži savjete za korištenje',
+    showingCurrentOfTotal: 'Prikazano {{current}} od {{total}}',
     shownInTable: 'Prikazano u tablici',
     showSidebar: 'Prikaži bočnu traku',
     skipToContent: 'Prijeđi na sadržaj',

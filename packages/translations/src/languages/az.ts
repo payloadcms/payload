@@ -528,6 +528,7 @@ export const azTranslations: DefaultTranslationsObject = {
     settings: 'Ayarlar',
     showAllLabel: 'Bütün {{label}}-ı göstər',
     showHelpTooltips: 'Təlimat ipuclarını göstər',
+    showingCurrentOfTotal: '{{total}} nəticədən {{current}} göstərilir',
     shownInTable: 'Cədvəldə göstərilir',
     showSidebar: 'Yan paneli göstər',
     skipToContent: 'Məzmuna keç',

@@ -525,6 +525,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     settings: 'সেটিংস',
     showAllLabel: 'সমস্ত {{label}} দেখান',
     showHelpTooltips: 'নির্দেশনামূলক পরামর্শ দেখান',
+    showingCurrentOfTotal: '{{total}}টির মধ্যে {{current}}টি দেখানো হচ্ছে',
     shownInTable: 'সারণিতে প্রদর্শিত',
     showSidebar: 'সাইডবার দেখান',
     skipToContent: 'বিষয়বস্তুতে যান',

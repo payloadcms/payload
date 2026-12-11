@@ -525,6 +525,7 @@ export const enTranslations = {
     settings: 'Settings',
     showAllLabel: 'Show all {{label}}',
     showHelpTooltips: 'Show Guidance Tips',
+    showingCurrentOfTotal: 'Showing {{current}} of {{total}}',
     shownInTable: 'Shown in table',
     showSidebar: 'Show sidebar',
     skipToContent: 'Skip to content',

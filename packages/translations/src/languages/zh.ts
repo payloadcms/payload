@@ -500,6 +500,7 @@ export const zhTranslations: DefaultTranslationsObject = {
     settings: '设置',
     showAllLabel: '显示所有 {{label}}',
     showHelpTooltips: '显示操作提示',
+    showingCurrentOfTotal: '已显示 {{current}} 条，共 {{total}} 条',
     shownInTable: '在表格中显示',
     showSidebar: '显示侧边栏',
     skipToContent: '跳转到内容',
