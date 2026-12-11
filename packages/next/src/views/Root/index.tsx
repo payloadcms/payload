@@ -15,7 +15,7 @@ import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerCompo
 import { getVisibleEntities } from '@payloadcms/ui/shared'
 import { getClientConfig } from '@payloadcms/ui/utilities/getClientConfig'
 import { notFound, redirect } from 'next/navigation.js'
-import { applyLocaleFiltering, formatAdminURL, stripTrailingSlash } from 'payload/shared'
+import { filterClientConfigLocales, formatAdminURL, stripTrailingSlash } from 'payload/shared'
 import * as qs from 'qs-esm'
 import React from 'react'
 
@@ -250,14 +250,16 @@ export const RootPage = async ({
     redirect(adminRouteURL)
   }
 
-  const clientConfig = getClientConfig({
+  const clientConfig = await filterClientConfigLocales({
+    clientConfig: getClientConfig({
+      config,
+      i18n: req.i18n,
+      importMap,
+      user: viewType === 'createFirstUser' ? true : userWithReadAccess,
+    }),
     config,
-    i18n: req.i18n,
-    importMap,
-    user: viewType === 'createFirstUser' ? true : userWithReadAccess,
+    req,
   })
-
-  await applyLocaleFiltering({ clientConfig, config, req })
 
   // Ensure locale on req is still valid after filtering locales
   if (

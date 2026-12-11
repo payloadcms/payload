@@ -3,7 +3,7 @@ import type { CollectionPreferences, ServerFunction, VisibleEntities } from 'pay
 
 import { getClientConfig } from '@payloadcms/ui/utilities/getClientConfig'
 import { canAccessAdmin, isEntityHidden, UnauthorizedError } from 'payload'
-import { applyLocaleFiltering } from 'payload/shared'
+import { filterClientConfigLocales } from 'payload/shared'
 
 import { renderListView } from './index.js'
 
@@ -42,13 +42,16 @@ export const renderListHandler: ServerFunction<
 
   await canAccessAdmin({ req })
 
-  const clientConfig = getClientConfig({
+  const clientConfig = await filterClientConfigLocales({
+    clientConfig: getClientConfig({
+      config,
+      i18n,
+      importMap: payload.importMap,
+      user,
+    }),
     config,
-    i18n,
-    importMap: payload.importMap,
-    user,
+    req,
   })
-  await applyLocaleFiltering({ clientConfig, config, req })
 
   const preferencesKey = `collection-${collectionSlug}`
 
