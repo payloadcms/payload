@@ -24,6 +24,8 @@ if (converters?.fromMarkdown && converters.toMarkdown) {
 
 For a field with its own editor, use the converters on that field's initialized `editor`.
 
+To let editors paste Markdown in the Admin Panel, add the [`MarkdownFeature`](/docs/rich-text/official-features#markdownfeature). It converts blocks only if they set a client converter in `admin.jsx`.
+
 ## Richtext to Markdown
 
 If you have access to the Payload Config and the [lexical editor config](/docs/rich-text/converters#retrieving-the-editor-config), you can convert the lexical editor state to Markdown with the following:
