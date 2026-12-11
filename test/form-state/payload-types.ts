@@ -290,6 +290,12 @@ export interface Post {
       | null;
   };
   selectWithAsyncFilterOptions?: ('allowed' | 'excluded') | null;
+  validatePathArray?:
+    | {
+        validatePathText?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   sortedBlocks?: (One | Two | Three)[] | null;
   createdBy?: {
     relationTo: 'users';
@@ -634,6 +640,12 @@ export interface PostsSelect<T extends boolean = true> {
             };
       };
   selectWithAsyncFilterOptions?: T;
+  validatePathArray?:
+    | T
+    | {
+        validatePathText?: T;
+        id?: T;
+      };
   sortedBlocks?:
     | T
     | {
