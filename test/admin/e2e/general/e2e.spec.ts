@@ -361,6 +361,42 @@ describe('General', () => {
         const pattern = new RegExp(`^${customCollectionMetaTitle}`)
         await expect(page.title()).resolves.toMatch(pattern)
       })
+
+      test('should render the full meta config from collection config', async () => {
+        await page.goto(customViewsURL.list)
+
+        const head = page.locator('head')
+        const expectMeta = (selector: string, content: RegExp | string) =>
+          expect(head.locator(selector)).toHaveAttribute('content', content)
+        const expectLink = (selector: string, href: RegExp) =>
+          expect(head.locator(selector)).toHaveAttribute('href', href)
+
+        await expectMeta('meta[name="robots"]', 'noindex, follow')
+        await expectMeta('meta[name="googlebot"]', 'noindex, nofollow')
+        await expectMeta('meta[name="application-name"]', 'Custom Views App')
+        await expectMeta('meta[name="custom-views-meta"]', 'custom other meta')
+        await expectMeta('meta[property="og:type"]', 'website')
+        await expectMeta('meta[property="og:locale"]', 'en_US')
+        await expectMeta('meta[name="twitter:card"]', 'summary')
+        await expectMeta('meta[name="twitter:site"]', '@payloadcms_site')
+        await expectMeta('meta[name="twitter:creator"]', '@payloadcms')
+        await expectMeta('meta[name="twitter:title"]', 'Custom Views on X')
+        await expectMeta('meta[name="twitter:image"]', /\/custom-views-x\.png$/)
+        await expectMeta('meta[name="twitter:image:alt"]', 'Custom views preview')
+        // The first image is the primary one, and its dimensions are given as strings.
+        const ogImage = (property: string) => head.locator(`meta[property="${property}"]`).first()
+        await expect(ogImage('og:image')).toHaveAttribute('content', /\/custom-views-og\.png$/)
+        await expect(ogImage('og:image:width')).toHaveAttribute('content', '1200')
+        await expect(ogImage('og:image:height')).toHaveAttribute('content', '630')
+        // `./` is relative to the page itself.
+        const pageURL = new RegExp(`^https?://[^/]+${new URL(customViewsURL.list).pathname}$`)
+        await expectLink('link[rel="canonical"]', pageURL)
+        await expectMeta('meta[property="og:url"]', pageURL)
+        await expectLink('link[rel="alternate"][hreflang="es"]', /\/es\/custom-views$/)
+        await expectLink('link[rel="manifest"]', /\/custom-views\.webmanifest$/)
+        await expectLink('link[rel="icon"]', /\/custom-views-favicon\.png$/)
+        await expectLink('link[rel="apple-touch-icon"]', /\/custom-apple-touch-icon\.png$/)
+      })
     })
   })
 
