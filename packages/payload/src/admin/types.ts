@@ -99,6 +99,12 @@ export type {
 export type { CustomUpload } from './elements/Upload.js'
 
 export type {
+  UploadToolbarActionsClientProps,
+  UploadToolbarActionsServerProps,
+  UploadToolbarActionsServerPropsOnly,
+} from './elements/UploadToolbarActions.js'
+
+export type {
   WithServerSidePropsComponent,
   WithServerSidePropsComponentProps,
 } from './elements/WithServerSideProps.js'
@@ -533,6 +539,7 @@ export type DocumentSlots = {
   Upload?: React.ReactNode
   UploadControls?: React.ReactNode
   UploadFilePreview?: React.ReactNode
+  UploadToolbarActions?: React.ReactNode
 }
 
 export type {

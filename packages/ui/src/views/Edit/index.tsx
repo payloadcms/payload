@@ -65,6 +65,7 @@ export function DefaultEditView({
   Upload: CustomUpload,
   UploadControls,
   UploadFilePreview,
+  UploadToolbarActions,
 }: DocumentViewClientProps) {
   const {
     id,
@@ -642,6 +643,7 @@ export function DefaultEditView({
                     uploadConfig={upload}
                     UploadControls={UploadControls}
                     UploadFilePreview={UploadFilePreview}
+                    UploadToolbarActions={UploadToolbarActions}
                   />
                 )}
               </UploadControlsProvider>

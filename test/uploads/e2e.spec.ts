@@ -1088,6 +1088,22 @@ describe('Uploads', () => {
     await expect(loadFromUrlButton).toBeVisible()
   })
 
+  test('should render toolbarActions in the file toolbar of a saved file', async () => {
+    const doc = await payload.create({
+      collection: adminUploadControlSlug,
+      data: {},
+      filePath: path.resolve(dirname, './image.png'),
+      overrideAccess: true,
+    })
+    await gotoAndWaitForForm(page, adminUploadControlURL.edit(doc.id))
+
+    const action = page
+      .locator('.file-toolbar__right')
+      .getByRole('button', { name: 'Custom toolbar action' })
+    await expect(action).toBeVisible()
+    await expect(action).toHaveAttribute('data-file-url', /\/api\/admin-upload-control\/file\//)
+  })
+
   test('should load a file using a file reference from custom controls', async () => {
     await page.goto(adminUploadControlURL.create)
 

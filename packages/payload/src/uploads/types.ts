@@ -187,6 +187,10 @@ type Admin = {
      * when nothing matches.
      */
     filePreview?: PayloadComponent | UploadFilePreviewMap
+    /**
+     * Custom actions rendered in the file toolbar after the built-in actions. Shows only for a saved file.
+     */
+    toolbarActions?: PayloadComponent[]
   }
 }
 
