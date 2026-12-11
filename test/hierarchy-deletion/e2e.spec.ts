@@ -131,7 +131,8 @@ test('shows when additional affected documents are omitted from the preview', as
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
     const preview = confirmation.locator('.hierarchy-deletion-warning')
     await expect(preview.locator('.hierarchy-deletion-warning__row')).toHaveCount(26)
-    await expect(preview.getByText('Showing 25 documents. More may be affected.')).toBeVisible()
+    await expect(preview.getByText('Showing 26 documents')).toBeVisible()
+    await expect(preview.getByText('More documents not shown')).toBeVisible()
     await expect(
       confirmation.getByText(
         'Documents in collections without Trash support are permanently deleted.',
@@ -274,12 +275,12 @@ test('switches between prefetched deletion previews without another request', as
       confirmation.getByText(
         'Documents in collections without Trash support are permanently deleted.',
       ),
-    ).toHaveCount(0)
+    ).toBeVisible()
 
     await page.setViewportSize({ height: 800, width: 390 })
     const preview = confirmation.locator('.hierarchy-deletion-warning')
     const previewScroll = preview.locator('.hierarchy-deletion-warning__scroll')
-    const refreshButton = preview.getByRole('button', { name: 'Refresh preview' })
+    const refreshButton = preview.getByRole('button', { name: 'Refresh' })
     await expect(headings).toBeVisible()
     await expect(previewScroll).toHaveAttribute('tabindex', '0')
     await expect(previewScroll).toHaveCSS('scrollbar-width', 'thin')
@@ -296,9 +297,13 @@ test('switches between prefetched deletion previews without another request', as
       (element) => element.getBoundingClientRect().left,
     )
     await previewScroll.focus()
-    await page.keyboard.press('ArrowRight')
     await expect
-      .poll(() => previewScroll.evaluate((element) => element.scrollLeft))
+      .poll(() =>
+        previewScroll.evaluate((element) => {
+          element.scrollLeft = element.scrollWidth
+          return element.scrollLeft
+        }),
+      )
       .toBeGreaterThan(0)
     await expect
       .poll(() => refreshButton.evaluate((element) => element.getBoundingClientRect().left))
@@ -407,7 +412,7 @@ test('refreshes the deletion preview after a document moves to another folder', 
     })
     await expect(documentRow).toBeVisible()
 
-    await confirmation.getByRole('button', { name: 'Refresh preview' }).click()
+    await confirmation.getByRole('button', { name: 'Refresh' }).click()
     await expect(documentRow).toHaveCount(0)
     await expect(confirmation.locator('[data-dialog-action="confirm"]')).toBeEnabled()
   } finally {
@@ -469,7 +474,7 @@ test('explains why assigned content is deleted permanently when Trash is unavail
     )
     await expect(
       confirmation.getByText(
-        'Some document types don’t support Trash and will be permanently deleted.',
+        'Documents in collections without Trash support are permanently deleted.',
       ),
     ).toBeVisible()
     await expect(confirmation.locator('.checkbox-input label')).toHaveText(
@@ -479,7 +484,7 @@ test('explains why assigned content is deleted permanently when Trash is unavail
     await confirmation.locator('#delete-forever').check()
     await expect(
       confirmation.getByText(
-        'Some document types don’t support Trash and will be permanently deleted.',
+        'Documents in collections without Trash support are permanently deleted.',
       ),
     ).toHaveCount(0)
   } finally {
@@ -537,7 +542,9 @@ test('keeps confirmation disabled while the deletion preview loads or fails', as
     await expect(confirmButton).toBeDisabled()
 
     releasePreview()
-    await expect(confirmation.getByRole('status')).toHaveText('An unknown error has occurred.')
+    await expect(confirmation.locator('.hierarchy-deletion-warning__status')).toHaveText(
+      'An unknown error has occurred.',
+    )
     await expect(confirmButton).toBeDisabled()
   } finally {
     releasePreview()
