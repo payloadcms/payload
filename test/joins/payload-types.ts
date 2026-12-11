@@ -235,6 +235,7 @@ export interface Config {
     'categories-versions': {
       relatedVersions: 'versions';
       relatedVersionsMany: 'versions';
+      polymorphicVersions: 'versions' | 'posts';
     };
     'self-joins': {
       joins: 'self-joins';
@@ -556,6 +557,7 @@ export interface Post {
   hiddenSecret?: string | null;
   upload?: (string | null) | Upload;
   category?: (string | null) | Category;
+  categoryVersion?: (string | null) | CategoriesVersion;
   categories?: (string | Category)[] | null;
   categoriesLocalized?: (string | Category)[] | null;
   polymorphic?:
@@ -860,6 +862,7 @@ export interface Version {
   category?: (string | null) | Category;
   categoryVersion?: (string | null) | CategoriesVersion;
   categoryVersions?: (string | CategoriesVersion)[] | null;
+  scores?: number[] | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -886,6 +889,20 @@ export interface CategoriesVersion {
   };
   relatedVersionsMany?: {
     docs?: (string | Version)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  polymorphicVersions?: {
+    docs?: (
+      | {
+          relationTo?: 'versions';
+          value: string | Version;
+        }
+      | {
+          relationTo?: 'posts';
+          value: string | Post;
+        }
+    )[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
@@ -1840,6 +1857,7 @@ export interface PostsSelect<T extends boolean = true> {
   hiddenSecret?: T;
   upload?: T;
   category?: T;
+  categoryVersion?: T;
   categories?: T;
   categoriesLocalized?: T;
   polymorphic?: T;
@@ -1989,6 +2007,7 @@ export interface VersionsSelect<T extends boolean = true> {
   category?: T;
   categoryVersion?: T;
   categoryVersions?: T;
+  scores?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2003,6 +2022,7 @@ export interface CategoriesVersionsSelect<T extends boolean = true> {
   title?: T;
   relatedVersions?: T;
   relatedVersionsMany?: T;
+  polymorphicVersions?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
