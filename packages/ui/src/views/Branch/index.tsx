@@ -16,6 +16,7 @@ import type { ScheduledMerge } from './ScheduledMerges/index.js'
 import { BranchChanges, SetDocumentStepNav } from '../../exports/client/index.js'
 import { buildUpcomingMergeWhere } from '../../utilities/buildUpcomingMergeWhere.js'
 import { filterReadableBranchChanges } from './filterReadableBranchChanges.js'
+import { getBranchReviewWhere } from './getBranchReviewWhere.js'
 import './index.css'
 
 /** Small: each event lists every document it merged, so pages grow with the events. */
@@ -65,7 +66,7 @@ export async function BranchChangesView(props: DocumentViewServerProps) {
         req,
         sort: 'collectionSlug',
         user: req.user,
-        where: { branch: { equals: name } },
+        where: await getBranchReviewWhere({ branch: name, limit: 0, req, sort: 'collectionSlug' }),
       })
     : null
 
