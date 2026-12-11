@@ -208,6 +208,7 @@ export const deleteOperation = async <
             id: doc.id,
             collection: collectionConfig,
             context: req.context,
+            overrideAccess,
             req,
           })
         }
