@@ -416,7 +416,13 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
     expect(deletePreview).toMatchObject([
       {
         title: 'Folder',
-        children: [{ title: 'About page', children: [{ title: 'Nested page' }] }],
+        children: [
+          {
+            title: 'About page',
+            isTrashed: true,
+            children: [{ title: 'Nested page', isTrashed: true }],
+          },
+        ],
       },
     ])
   })

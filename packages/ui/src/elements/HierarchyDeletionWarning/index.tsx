@@ -14,11 +14,16 @@ import React, { useEffect, useLayoutEffect, useState } from 'react'
 
 import { DocumentIcon } from '../../icons/Document/index.js'
 import { FolderIcon } from '../../icons/Folder/index.js'
+import { RefreshIcon } from '../../icons/Refresh/index.js'
+import { SpinnerIcon } from '../../icons/Spinner/index.js'
 import { TagIcon } from '../../icons/Tag/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { useServerFunctions } from '../../providers/ServerFunctions/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { shouldPermanentlyDelete } from '../../utilities/shouldPermanentlyDelete.js'
+import { getDocumentListItemURL } from '../../views/List/getDocumentListItemURL.js'
+import { Button } from '../Button/index.js'
+import { Link } from '../Link/index.js'
 import { useModal } from '../Modal/index.js'
 import { Spinner } from '../Spinner/index.js'
 import './index.css'
@@ -35,6 +40,7 @@ type Props = {
   isOpen: boolean
   modalSlug: string
   onReadyChange?: (ready: boolean) => void
+  permanentDeleteCheckbox?: React.ReactNode
   permanentlyDelete: boolean
   search?: string
   selections: HierarchyDeletionPreviewSelection
@@ -80,27 +86,6 @@ function buildPreviewRequest({
   }
 }
 
-function hasUntrashableDocument({
-  collections,
-  items,
-}: {
-  collections: ClientCollectionConfig[]
-  items: HierarchyDeletionPreviewMode['items']
-}): boolean {
-  return items.some((item) => {
-    const collection = collections.find(({ slug }) => slug === item.collectionSlug)
-
-    return (
-      (item.action === 'delete' && Boolean(collection && !collection.trash)) ||
-      hasUntrashableDocument({ collections, items: item.children })
-    )
-  })
-}
-
-function hasMoreDocuments(items: HierarchyDeletionPreviewMode['items']): boolean {
-  return items.some((item) => item.hasMoreChildren || hasMoreDocuments(item.children))
-}
-
 function countPreviewItems(items: HierarchyDeletionPreviewMode['items']): number {
   return items.reduce((count, item) => count + 1 + countPreviewItems(item.children), 0)
 }
@@ -141,6 +126,7 @@ function HierarchyDeletionWarningContent({
   isOpen,
   modalSlug,
   onReadyChange,
+  permanentDeleteCheckbox,
   permanentlyDelete,
   search,
   selections,
@@ -149,22 +135,38 @@ function HierarchyDeletionWarningContent({
 }: Props) {
   const { i18n, t } = useTranslation()
   const {
-    config: { collections: allCollections },
+    config: {
+      collections: allCollections,
+      routes: { admin: adminRoute },
+    },
   } = useConfig()
   const { serverFunction } = useServerFunctions()
   const { modalState } = useModal()
   const openedOn = modalState[modalSlug]?.openedOn
+  const [refreshCount, setRefreshCount] = useState(0)
   const [preview, setPreview] = useState<{
     icons: Record<string, React.ReactNode>
     modes: HierarchyDeletionPreviewModes
     openedOn?: number
+    refreshCount: number
     requestKey: string
   }>({
     icons: {},
     modes: {
-      permanent: { hasMoreRoots: false, hitTotalLimit: false, items: [], status: 'ready' },
-      trash: { hasMoreRoots: false, hitTotalLimit: false, items: [], status: 'ready' },
+      permanent: {
+        hasMoreRoots: false,
+        hitTotalLimit: false,
+        items: [],
+        status: 'ready',
+      },
+      trash: {
+        hasMoreRoots: false,
+        hitTotalLimit: false,
+        items: [],
+        status: 'ready',
+      },
     },
+    refreshCount: 0,
     requestKey: '',
   })
 
@@ -192,18 +194,13 @@ function HierarchyDeletionWarningContent({
     preview.requestKey === previewRequestKey && (!isOpen || preview.openedOn === openedOn)
       ? preview.modes[permanentlyDelete ? 'permanent' : 'trash']
       : undefined
+  const isRefreshing = Boolean(selectedPreview && preview.refreshCount !== refreshCount)
   const showUntrashableNotice =
-    !permanentlyDelete &&
-    selectedPreview?.status === 'ready' &&
-    ((canAffectUntrashableDocuments({ allCollections, collections }) &&
-      (selectedPreview.hasMoreRoots ||
-        selectedPreview.hitTotalLimit ||
-        hasMoreDocuments(selectedPreview.items))) ||
-      hasUntrashableDocument({ collections: allCollections, items: selectedPreview.items }))
+    !permanentlyDelete && canAffectUntrashableDocuments({ allCollections, collections })
 
   useLayoutEffect(() => {
-    onReadyChange?.(selectedPreview?.status === 'ready')
-  }, [onReadyChange, permanentlyDelete, selectedPreview?.status])
+    onReadyChange?.(selectedPreview?.status === 'ready' && !isRefreshing)
+  }, [isRefreshing, onReadyChange, permanentlyDelete, selectedPreview?.status])
 
   useEffect(() => {
     if (!isOpen) {
@@ -225,7 +222,13 @@ function HierarchyDeletionWarningContent({
       }
       const updatePreview = () => {
         if (!cancelled) {
-          setPreview({ icons, modes, openedOn, requestKey: previewRequestKey })
+          setPreview({
+            icons,
+            modes,
+            openedOn,
+            refreshCount,
+            requestKey: previewRequestKey,
+          })
         }
       }
       const remainingTime = minimumLoadingTime - (Date.now() - requestStartedAt)
@@ -253,8 +256,18 @@ function HierarchyDeletionWarningContent({
         showPreview({
           icons: {},
           modes: {
-            permanent: { hasMoreRoots: false, hitTotalLimit: false, items: [], status: 'error' },
-            trash: { hasMoreRoots: false, hitTotalLimit: false, items: [], status: 'error' },
+            permanent: {
+              hasMoreRoots: false,
+              hitTotalLimit: false,
+              items: [],
+              status: 'error',
+            },
+            trash: {
+              hasMoreRoots: false,
+              hitTotalLimit: false,
+              items: [],
+              status: 'error',
+            },
           },
         })
       }
@@ -264,7 +277,7 @@ function HierarchyDeletionWarningContent({
       cancelled = true
       window.clearTimeout(showPreviewTimeout)
     }
-  }, [isOpen, openedOn, previewRequestKey, serverFunction])
+  }, [isOpen, openedOn, previewRequestKey, refreshCount, serverFunction])
 
   const renderItem = (
     item: HierarchyDeletionPreviewMode['items'][number],
@@ -294,7 +307,28 @@ function HierarchyDeletionWarningContent({
               {preview.icons[item.collectionSlug] ?? fallbackIcon}
             </React.Suspense>
           </span>
-          <span className={`${baseClass}__title`}>{item.title || collectionLabel}</span>
+          {item.title ? (
+            <Link
+              aria-label={`${item.title} (${collectionLabel}, ${t('fields:openInNewTab')})`}
+              className={`${baseClass}__title ${baseClass}__title-link`}
+              href={getDocumentListItemURL({
+                adminRoute,
+                collectionSlug: item.collectionSlug,
+                documentID: item.id,
+                hierarchyParentFieldName:
+                  !item.isTrashed && collection?.hierarchy
+                    ? collection.hierarchy.parentFieldName
+                    : undefined,
+                viewType: item.isTrashed ? 'trash' : 'list',
+              })}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              {item.title}
+            </Link>
+          ) : (
+            <span className={`${baseClass}__title`}>{collectionLabel}</span>
+          )}
           <span className={`${baseClass}__collection-cell`}>
             <span className={`${baseClass}__field-label`}>{t('general:collection')}: </span>
             <span className={`${baseClass}__collection`}>{collectionLabel}</span>
@@ -316,9 +350,7 @@ function HierarchyDeletionWarningContent({
               <li className={`${baseClass}__empty`}>{t('general:noDocuments')}</li>
             ) : null}
             {item.hasMoreChildren && (
-              <li className={`${baseClass}__empty`}>
-                {t('hierarchy:moreDocumentsNotShown', { count: item.children.length })}
-              </li>
+              <li className={`${baseClass}__empty`}>{t('hierarchy:moreDocumentsNotShown')}</li>
             )}
           </ul>
         )}
@@ -328,44 +360,70 @@ function HierarchyDeletionWarningContent({
 
   /* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Keyboard users need to focus the horizontally scrollable preview. */
   return (
-    <>
-      <div
-        aria-label={t('general:documents')}
-        className={baseClass}
-        id={id}
-        role="region"
-        tabIndex={0}
-      >
-        <div aria-hidden="true" className={`${baseClass}__headings`}>
-          <span className={`${baseClass}__document-heading`}>{t('general:document')}</span>
-          <span>{t('general:collection')}</span>
-          <span>{t('commandPalette:actions')}</span>
+    <div className={baseClass}>
+      <div className={`${baseClass}__table`}>
+        <div
+          aria-busy={isRefreshing}
+          aria-label={t('general:documents')}
+          className={`${baseClass}__scroll`}
+          id={id}
+          role="region"
+          tabIndex={0}
+        >
+          <div aria-hidden="true" className={`${baseClass}__headings`}>
+            <span className={`${baseClass}__document-heading`}>{t('general:document')}</span>
+            <span>{t('general:collection')}</span>
+            <span>{t('commandPalette:actions')}</span>
+          </div>
+          <ul className={`${baseClass}__items`}>
+            {selectedPreview?.status === 'ready' ? (
+              <>
+                {selectedPreview.items.map((item) => renderItem(item, true))}
+                {(selectedPreview.hasMoreRoots || selectedPreview.hitTotalLimit) && (
+                  <li className={`${baseClass}__empty`}>{t('hierarchy:moreDocumentsNotShown')}</li>
+                )}
+              </>
+            ) : (
+              <li className={`${baseClass}__status`} role="status">
+                {selectedPreview?.status === 'error' ? t('error:unknown') : <Spinner />}
+              </li>
+            )}
+          </ul>
         </div>
-        <ul className={`${baseClass}__items`}>
-          {selectedPreview?.status === 'ready' ? (
-            <>
-              {selectedPreview.items.map((item) => renderItem(item, true))}
-              {(selectedPreview.hasMoreRoots || selectedPreview.hitTotalLimit) && (
-                <li className={`${baseClass}__empty`}>
-                  {t('hierarchy:moreDocumentsNotShown', {
-                    count: countPreviewItems(selectedPreview.items),
-                  })}
-                </li>
-              )}
-            </>
-          ) : (
-            <li className={`${baseClass}__status`} role="status">
-              {selectedPreview?.status === 'error' ? t('error:unknown') : <Spinner />}
-            </li>
+
+        <div className={`${baseClass}__preview-footer`}>
+          {selectedPreview?.status === 'ready' && (
+            <span className={`${baseClass}__count`} role="status">
+              {t('hierarchy:previewDocumentsShown', {
+                count: countPreviewItems(selectedPreview.items),
+              })}
+            </span>
           )}
-        </ul>
+          <Button
+            buttonStyle="ghost"
+            className={`${baseClass}__refresh`}
+            disabled={!selectedPreview || isRefreshing}
+            icon={isRefreshing ? <SpinnerIcon size="sm" /> : <RefreshIcon size={16} />}
+            iconPosition="left"
+            margin={false}
+            onClick={() => setRefreshCount((count) => count + 1)}
+          >
+            {t('general:refresh')}
+          </Button>
+        </div>
       </div>
-      {showUntrashableNotice && (
-        <p className={`${baseClass}__notice`} role="status">
-          {t('hierarchy:untrashableDocuments')}
-        </p>
+
+      {(showUntrashableNotice || permanentDeleteCheckbox) && (
+        <div className={`${baseClass}__delete-options`}>
+          {permanentDeleteCheckbox}
+          {showUntrashableNotice && (
+            <p className={`${baseClass}__notice`} role="status">
+              {t('hierarchy:untrashableDocuments')}
+            </p>
+          )}
+        </div>
       )}
-    </>
+    </div>
   )
   /* eslint-enable jsx-a11y/no-noninteractive-tabindex */
 }

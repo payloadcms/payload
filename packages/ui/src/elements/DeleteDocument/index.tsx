@@ -183,6 +183,21 @@ export const DeleteDocument: React.FC<Props> = (props) => {
   ])
 
   if (id) {
+    const permanentDeleteCheckbox =
+      collectionConfig.trash && hasTrashPermission && hasDeletePermission ? (
+        <CheckboxInput
+          checked={deletePermanently}
+          id="delete-forever"
+          label={t('general:deletePermanently')}
+          name="delete-forever"
+          onToggle={(e) => {
+            setPreviewReady(false)
+            setDeletePermanently(e.target.checked)
+          }}
+          shouldHideLabelFromScreenReader
+        />
+      ) : null
+
     return (
       <Fragment>
         <PopupList.Button
@@ -229,22 +244,11 @@ export const DeleteDocument: React.FC<Props> = (props) => {
                 isOpen={isModalOpen(modalSlug)}
                 modalSlug={modalSlug}
                 onReadyChange={setPreviewReady}
+                permanentDeleteCheckbox={permanentDeleteCheckbox}
                 permanentlyDelete={deletePermanently}
                 selections={{ [collectionSlug]: { ids: [id] } }}
               />
-              {collectionConfig.trash && hasTrashPermission && hasDeletePermission && (
-                <CheckboxInput
-                  checked={deletePermanently}
-                  id="delete-forever"
-                  label={t('general:deletePermanently')}
-                  name="delete-forever"
-                  onToggle={(e) => {
-                    setPreviewReady(false)
-                    setDeletePermanently(e.target.checked)
-                  }}
-                  shouldHideLabelFromScreenReader
-                />
-              )}
+              {!collectionConfig.hierarchy && permanentDeleteCheckbox}
             </Fragment>
           }
           className={

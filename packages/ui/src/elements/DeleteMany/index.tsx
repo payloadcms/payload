@@ -51,6 +51,7 @@ export type DeleteManyProps = {
     isOpen: boolean
     modalSlug: string
     onReadyChange: (ready: boolean) => void
+    permanentDeleteCheckbox: React.ReactNode
   }) => React.ReactNode
   /**
    * Optionally pass a search string to filter the documents to be deleted.
@@ -324,6 +325,19 @@ export function DeleteMany({
     hasTrashPermission: Boolean(trash) && hasTrashPermission,
     isTrashView: viewType === 'trash',
   })
+  const permanentDeleteCheckbox =
+    trash && hasTrashPermission && hasDeletePermission && viewType !== 'trash' ? (
+      <CheckboxInput
+        checked={deletePermanently}
+        id="delete-forever"
+        label={t('general:deletePermanently')}
+        name="delete-forever"
+        onToggle={(e) => {
+          setPreviewReady(false)
+          setDeletePermanently(e.target.checked)
+        }}
+      />
+    ) : null
 
   return (
     <React.Fragment>
@@ -368,19 +382,9 @@ export function DeleteMany({
               isOpen: isModalOpen(confirmManyDeleteDrawerSlug),
               modalSlug: confirmManyDeleteDrawerSlug,
               onReadyChange: setPreviewReady,
+              permanentDeleteCheckbox,
             })}
-            {trash && hasTrashPermission && hasDeletePermission && viewType !== 'trash' && (
-              <CheckboxInput
-                checked={deletePermanently}
-                id="delete-forever"
-                label={t('general:deletePermanently')}
-                name="delete-forever"
-                onToggle={(e) => {
-                  setPreviewReady(false)
-                  setDeletePermanently(e.target.checked)
-                }}
-              />
-            )}
+            {!renderConfirmationContent && permanentDeleteCheckbox}
           </React.Fragment>
         }
         className={confirmationClassName}

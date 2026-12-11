@@ -70,20 +70,35 @@ test('bulk deleting a hierarchy item trashes it and its descendants', async ({ p
     await expect
       .poll(
         async () =>
-          (await payload.findByID({ collection: foldersSlug, id: parent.id, trash: true }))
-            .deletedAt,
+          (
+            await payload.findByID({
+              collection: foldersSlug,
+              id: parent.id,
+              trash: true,
+            })
+          ).deletedAt,
       )
       .toBeTruthy()
     await expect
       .poll(
         async () =>
-          (await payload.findByID({ collection: foldersSlug, id: child.id, trash: true }))
-            .deletedAt,
+          (
+            await payload.findByID({
+              collection: foldersSlug,
+              id: child.id,
+              trash: true,
+            })
+          ).deletedAt,
       )
       .toBeTruthy()
   } finally {
     await payload
-      .delete({ collection: foldersSlug, id: parent.id, overrideAccess: true, trash: true })
+      .delete({
+        collection: foldersSlug,
+        id: parent.id,
+        overrideAccess: true,
+        trash: true,
+      })
       .catch(() => {})
   }
 })
@@ -124,7 +139,12 @@ test('shows when additional affected documents are omitted from the preview', as
     ).toBeVisible()
   } finally {
     await payload
-      .delete({ collection: foldersSlug, id: parent.id, overrideAccess: true, trash: true })
+      .delete({
+        collection: foldersSlug,
+        id: parent.id,
+        overrideAccess: true,
+        trash: true,
+      })
       .catch(() => {})
   }
 })
@@ -154,18 +174,31 @@ test('bulk deleting a hierarchy page previews and trashes its descendants', asyn
 
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
     await expect(
-      confirmation.locator('.hierarchy-deletion-warning__title', { hasText: child.title }),
+      confirmation.locator('.hierarchy-deletion-warning__title', {
+        hasText: child.title,
+      }),
     ).toBeVisible()
     await confirmation.locator('[data-dialog-action="confirm"]').click()
     await expect
       .poll(
         async () =>
-          (await payload.findByID({ collection: pagesSlug, id: child.id, trash: true })).deletedAt,
+          (
+            await payload.findByID({
+              collection: pagesSlug,
+              id: child.id,
+              trash: true,
+            })
+          ).deletedAt,
       )
       .toBeTruthy()
   } finally {
     await payload
-      .delete({ collection: pagesSlug, id: parent.id, overrideAccess: true, trash: true })
+      .delete({
+        collection: pagesSlug,
+        id: parent.id,
+        overrideAccess: true,
+        trash: true,
+      })
       .catch(() => {})
   }
 })
@@ -194,9 +227,31 @@ test('switches between prefetched deletion previews without another request', as
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
 
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
+    await expect(
+      confirmation.getByRole('link', {
+        name: /Permanent preview folder.*Open in new tab/,
+      }),
+    ).toHaveAttribute(
+      'href',
+      `/admin/collections/${foldersSlug}?${folderFieldName}=${parent.id}&view=hierarchy`,
+    )
     const childRow = confirmation.locator('.hierarchy-deletion-warning__row', {
       hasText: child.title,
     })
+    const childLink = childRow.getByRole('link', {
+      name: /About page.*Open in new tab/,
+    })
+    await expect(childLink).toHaveAttribute(
+      'href',
+      `/admin/collections/${localizedPagesSlug}?parent=${child.id}&view=hierarchy`,
+    )
+    const [documentTab] = await Promise.all([page.waitForEvent('popup'), childLink.click()])
+    await expect(documentTab).toHaveURL(
+      new RegExp(`/admin/collections/${localizedPagesSlug}\\?parent=${child.id}&view=hierarchy$`),
+    )
+    await expect(documentTab.getByRole('heading', { name: child.title, exact: true })).toBeVisible()
+    await documentTab.close()
+    await expect(confirmation).toBeVisible()
     const headings = confirmation.locator('.hierarchy-deletion-warning__headings')
     await expect(headings.getByText('Document', { exact: true })).toBeVisible()
     await expect(headings.getByText('Collection', { exact: true })).toBeVisible()
@@ -223,14 +278,31 @@ test('switches between prefetched deletion previews without another request', as
 
     await page.setViewportSize({ height: 800, width: 390 })
     const preview = confirmation.locator('.hierarchy-deletion-warning')
+    const previewScroll = preview.locator('.hierarchy-deletion-warning__scroll')
+    const refreshButton = preview.getByRole('button', { name: 'Refresh preview' })
     await expect(headings).toBeVisible()
-    await expect(preview).toHaveAttribute('tabindex', '0')
+    await expect(previewScroll).toHaveAttribute('tabindex', '0')
+    await expect(previewScroll).toHaveCSS('scrollbar-width', 'thin')
+    await expect(refreshButton).toBeVisible()
     await expect
-      .poll(() => preview.evaluate((element) => element.scrollWidth - element.clientWidth))
+      .poll(() =>
+        refreshButton.evaluate((element) => element.getBoundingClientRect().right <= innerWidth),
+      )
+      .toBe(true)
+    await expect
+      .poll(() => previewScroll.evaluate((element) => element.scrollWidth - element.clientWidth))
       .toBeGreaterThan(0)
-    await preview.focus()
+    const refreshButtonLeft = await refreshButton.evaluate(
+      (element) => element.getBoundingClientRect().left,
+    )
+    await previewScroll.focus()
     await page.keyboard.press('ArrowRight')
-    await expect.poll(() => preview.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+    await expect
+      .poll(() => previewScroll.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(0)
+    await expect
+      .poll(() => refreshButton.evaluate((element) => element.getBoundingClientRect().left))
+      .toBe(refreshButtonLeft)
     await page.setViewportSize({ height: 800, width: 1280 })
 
     const skipTrashCheckbox = confirmation.locator('#delete-forever')
@@ -241,7 +313,9 @@ test('switches between prefetched deletion previews without another request', as
     await expect(skipTrashRow.locator('label')).toHaveCSS('cursor', 'pointer')
 
     const anotherPreviewRequest = page
-      .waitForRequest((request) => request.method() === 'POST', { timeout: 1000 })
+      .waitForRequest((request) => request.method() === 'POST', {
+        timeout: 1000,
+      })
       .then(
         () => true,
         () => false,
@@ -274,10 +348,92 @@ test('switches between prefetched deletion previews without another request', as
       .toBe(0)
   } finally {
     await payload
-      .delete({ collection: localizedPagesSlug, id: child.id, overrideAccess: true, trash: true })
+      .delete({
+        collection: localizedPagesSlug,
+        id: child.id,
+        overrideAccess: true,
+        trash: true,
+      })
       .catch(() => {})
     await payload
-      .delete({ collection: foldersSlug, id: parent.id, overrideAccess: true, trash: true })
+      .delete({
+        collection: foldersSlug,
+        id: parent.id,
+        overrideAccess: true,
+        trash: true,
+      })
+      .catch(() => {})
+  }
+})
+
+test('refreshes the deletion preview after a document moves to another folder', async ({
+  page,
+}) => {
+  const source = await payload.create({
+    collection: foldersSlug,
+    data: { title: 'Source folder' },
+    overrideAccess: true,
+  })
+  const destination = await payload.create({
+    collection: foldersSlug,
+    data: { title: 'Destination folder' },
+    overrideAccess: true,
+  })
+  const document = await payload.create({
+    collection: localizedPagesSlug,
+    data: { [folderFieldName]: source.id, title: 'Moving page' },
+    overrideAccess: true,
+  })
+
+  try {
+    await initPage({ page, serverURL })
+    await page.goto(new AdminUrlUtil(serverURL, foldersSlug).edit(source.id))
+    await page.locator('.doc-controls__popup').click()
+    await page.locator('.popup__content #action-delete').click()
+
+    const confirmation = page.getByRole('alertdialog', {
+      name: 'Confirm deletion',
+    })
+    const documentRow = confirmation.locator('.hierarchy-deletion-warning__row', {
+      hasText: document.title,
+    })
+    await expect(documentRow).toBeVisible()
+
+    await payload.update({
+      id: document.id,
+      collection: localizedPagesSlug,
+      data: { [folderFieldName]: destination.id },
+      overrideAccess: true,
+    })
+    await expect(documentRow).toBeVisible()
+
+    await confirmation.getByRole('button', { name: 'Refresh preview' }).click()
+    await expect(documentRow).toHaveCount(0)
+    await expect(confirmation.locator('[data-dialog-action="confirm"]')).toBeEnabled()
+  } finally {
+    await payload
+      .delete({
+        collection: localizedPagesSlug,
+        id: document.id,
+        overrideAccess: true,
+        trash: true,
+      })
+      .catch(() => {})
+    await payload
+      .delete({
+        collection: foldersSlug,
+        id: source.id,
+        overrideAccess: true,
+        trash: true,
+      })
+      .catch(() => {})
+    await payload
+      .delete({
+        collection: foldersSlug,
+        id: destination.id,
+        overrideAccess: true,
+        trash: true,
+      })
       .catch(() => {})
   }
 })
@@ -302,7 +458,9 @@ test('explains why assigned content is deleted permanently when Trash is unavail
     await page.locator('.doc-controls__popup').click()
     await page.locator('.popup__content #action-delete').click()
 
-    const confirmation = page.getByRole('alertdialog', { name: 'Confirm deletion' })
+    const confirmation = page.getByRole('alertdialog', {
+      name: 'Confirm deletion',
+    })
     const row = confirmation.locator('.hierarchy-deletion-warning__row', {
       hasText: content.title,
     })
@@ -326,7 +484,12 @@ test('explains why assigned content is deleted permanently when Trash is unavail
     ).toHaveCount(0)
   } finally {
     await payload
-      .delete({ collection: foldersSlug, id: folder.id, overrideAccess: true, trash: true })
+      .delete({
+        collection: foldersSlug,
+        id: folder.id,
+        overrideAccess: true,
+        trash: true,
+      })
       .catch(() => {})
     await payload
       .delete({ collection: contentSlug, id: content.id, overrideAccess: true })
@@ -380,7 +543,12 @@ test('keeps confirmation disabled while the deletion preview loads or fails', as
     releasePreview()
     await page.unroute('**/*').catch(() => {})
     await payload
-      .delete({ collection: foldersSlug, id: folder.id, overrideAccess: true, trash: true })
+      .delete({
+        collection: foldersSlug,
+        id: folder.id,
+        overrideAccess: true,
+        trash: true,
+      })
       .catch(() => {})
   }
 })
@@ -408,7 +576,9 @@ test('shows an unrelated selected document alongside a selected folder', async (
     await page.getByRole('link', { name: root.title }).click()
     await page.locator('tr', { hasText: folder.title }).getByRole('checkbox').check()
     await page
-      .locator('tr', { has: page.getByRole('link', { name: String(content.id), exact: true }) })
+      .locator('tr', {
+        has: page.getByRole('link', { name: String(content.id), exact: true }),
+      })
       .getByRole('checkbox')
       .check()
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
@@ -418,14 +588,23 @@ test('shows an unrelated selected document alongside a selected folder', async (
     await expect(preview.getByText(folder.title)).toBeVisible()
     await expect(preview.getByText(content.title)).toBeVisible()
     await expect(
-      preview.locator('.hierarchy-deletion-warning__row', { hasText: folder.title }),
+      preview.locator('.hierarchy-deletion-warning__row', {
+        hasText: folder.title,
+      }),
     ).toContainText('Delete')
     await expect(
-      preview.locator('.hierarchy-deletion-warning__row', { hasText: content.title }),
+      preview.locator('.hierarchy-deletion-warning__row', {
+        hasText: content.title,
+      }),
     ).toContainText('Delete')
   } finally {
     await payload
-      .delete({ collection: foldersSlug, id: root.id, overrideAccess: true, trash: true })
+      .delete({
+        collection: foldersSlug,
+        id: root.id,
+        overrideAccess: true,
+        trash: true,
+      })
       .catch(() => {})
     await payload
       .delete({ collection: contentSlug, id: content.id, overrideAccess: true })
