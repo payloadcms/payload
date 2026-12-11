@@ -28,6 +28,7 @@ import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.j
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { checkDocumentLockStatus } from '../../utilities/checkDocumentLockStatus.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
+import { generateDocumentKey } from '../../utilities/generateDocumentKey.js'
 import { hasScheduledPublishEnabled } from '../../utilities/getVersionsConfig.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
 import { killTransaction } from '../../utilities/killTransaction.js'
@@ -56,7 +57,7 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
 ): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
   let args = incomingArgs
   const hasFileOperationScope = Boolean(args.collection.config.upload)
-  let managedDeleteIdentity: string | undefined
+  let managedDeleteDocKey: string | undefined
 
   if (hasFileOperationScope) {
     beginFileOperationScope({ req: args.req })
@@ -173,11 +174,11 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
       : []
 
     if (deletedFiles.length) {
-      managedDeleteIdentity = JSON.stringify([collectionConfig.slug, String(id)])
+      managedDeleteDocKey = generateDocumentKey({ id, collectionSlug: collectionConfig.slug })
       req.context ??= {}
       const managedDeletedUploads = (req.context._payloadManagedDeletedUploads ??=
         new Set()) as Set<string>
-      managedDeletedUploads.add(managedDeleteIdentity)
+      managedDeletedUploads.add(managedDeleteDocKey)
     }
 
     await deleteAssociatedFiles({
@@ -347,11 +348,11 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
     }
     throw error
   } finally {
-    if (managedDeleteIdentity) {
+    if (managedDeleteDocKey) {
       const managedDeletedUploads = args.req.context?._payloadManagedDeletedUploads as
         | Set<string>
         | undefined
-      managedDeletedUploads?.delete(managedDeleteIdentity)
+      managedDeletedUploads?.delete(managedDeleteDocKey)
       if (managedDeletedUploads?.size === 0) {
         delete args.req.context._payloadManagedDeletedUploads
       }

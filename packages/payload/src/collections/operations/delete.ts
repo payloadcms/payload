@@ -36,6 +36,7 @@ import {
   getLockedDocumentIds,
 } from '../../utilities/checkDocumentLockStatus.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
+import { generateDocumentKey } from '../../utilities/generateDocumentKey.js'
 import { hasScheduledPublishEnabled } from '../../utilities/getVersionsConfig.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
@@ -220,9 +221,9 @@ export const deleteOperation = async <
             : []),
         ])
         if (deletedFilesByID.get(doc.id)?.length) {
-          const identity = JSON.stringify([collectionConfig.slug, String(doc.id)])
-          managedDeletedUploads.add(identity)
-          markedManagedDeletes.add(identity)
+          const docKey = generateDocumentKey({ id: doc.id, collectionSlug: collectionConfig.slug })
+          managedDeletedUploads.add(docKey)
+          markedManagedDeletes.add(docKey)
         }
       }
 
@@ -239,7 +240,7 @@ export const deleteOperation = async <
     // afterRead - Fields, afterRead - Collection, afterDelete - Collection
     // /////////////////////////////////////
 
-    const runAfterDeleteWork = async (doc: Doc): Promise<ResultDoc> => {
+    const runAfterDeleteWork = async ({ doc }: { doc: Doc }): Promise<ResultDoc> => {
       let result = await afterRead({
         collection: collectionConfig,
         context: req.context,
@@ -353,7 +354,7 @@ export const deleteOperation = async <
           })
         }
 
-        const result = await runAfterDeleteWork(doc)
+        const result = await runAfterDeleteWork({ doc })
 
         if (docShouldCommit) {
           await commitTransaction(req)
@@ -505,7 +506,7 @@ export const deleteOperation = async <
       await Promise.all(
         deletable.map(async (entry) => {
           try {
-            results[entry.index] = await runAfterDeleteWork(entry.doc)
+            results[entry.index] = await runAfterDeleteWork({ doc: entry.doc })
           } catch (error) {
             pushError(entry.doc.id, error)
           }
@@ -577,8 +578,8 @@ export const deleteOperation = async <
     const managedDeletedUploads = args.req.context?._payloadManagedDeletedUploads as
       | Set<string>
       | undefined
-    for (const identity of markedManagedDeletes) {
-      managedDeletedUploads?.delete(identity)
+    for (const docKey of markedManagedDeletes) {
+      managedDeletedUploads?.delete(docKey)
     }
     if (managedDeletedUploads?.size === 0) {
       delete args.req.context._payloadManagedDeletedUploads
