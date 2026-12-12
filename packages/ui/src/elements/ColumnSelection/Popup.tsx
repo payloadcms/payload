@@ -3,7 +3,7 @@
 import type { Column, SanitizedCollectionConfig, StaticLabel } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
-import { fieldIsHiddenOrDisabled, fieldIsID, isFieldDisabled } from 'payload/shared'
+import { fieldIsHiddenOrFullyDisabled, fieldIsID, isFieldDisabled } from 'payload/shared'
 import React, { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { AlignJustifiedIcon } from '../../icons/AlignJustified/index.js'
@@ -178,7 +178,7 @@ export const ColumnSelectionPopup: React.FC<ColumnSelectionPopupProps> = ({
     () =>
       columns?.filter(
         (col) =>
-          !(fieldIsHiddenOrDisabled(col.field) && !fieldIsID(col.field)) &&
+          !(fieldIsHiddenOrFullyDisabled(col.field) && !fieldIsID(col.field)) &&
           !isFieldDisabled(col.field, 'column'),
       ),
     [columns],

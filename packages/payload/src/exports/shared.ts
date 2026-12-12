@@ -82,7 +82,7 @@ export {
 } from '../fields/config/types.js'
 export { getDefaultValue } from '../fields/getDefaultValue.js'
 export { getFieldPaths } from '../fields/getFieldPaths.js'
-export { isFieldDisabled } from '../fields/isFieldDisabled.js'
+export { fieldIsHiddenOrFullyDisabled, isFieldDisabled } from '../fields/isFieldDisabled.js'
 export type { DisabledArea, DisabledOptions } from '../fields/isFieldDisabled.js'
 export { sortableFieldTypes } from '../fields/sortableFieldTypes.js'
 export * from '../fields/validations.js'
