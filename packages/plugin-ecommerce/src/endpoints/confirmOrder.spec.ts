@@ -23,6 +23,7 @@ type State = {
   order?: Record<string, unknown>
   reverseOrders?: Record<string, unknown>[]
   transaction: Record<string, unknown>
+  untrackedIDs?: unknown[]
 }
 
 const createHarness = ({
@@ -71,6 +72,10 @@ const createHarness = ({
 
     if (collection === 'transactions' && id === state.transaction.id) {
       return { ...state.transaction }
+    }
+
+    if (collection === 'products' || collection === 'variants') {
+      return { id, inventory: state.untrackedIDs?.includes(id) ? null : 10 }
     }
 
     return null
@@ -379,6 +384,34 @@ describe('confirmOrderHandler', () => {
       status: 'succeeded',
     })
     expect(payloadUtilities.commitTransaction).toHaveBeenCalledWith(harness.req)
+  })
+
+  it('should skip untracked items and still decrement later tracked items', async () => {
+    const harness = createHarness({
+      adapter: coreAdapter,
+      transaction: {
+        amount: 1000,
+        currency: 'USD',
+        id: 'txn-123',
+        items: [
+          { product: 'product-123', quantity: 1, variant: 'variant-untracked' },
+          { product: 'product-123', quantity: 2 },
+        ],
+        order: null,
+        status: 'pending',
+      },
+    })
+    harness.state.untrackedIDs = ['variant-untracked']
+
+    const { response } = await runHandler(harness)
+
+    expect(response.status).toBe(200)
+    expect(harness.findByID).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'variants', id: 'variant-untracked' }),
+    )
+    expect(harness.state.inventoryUpdates).toEqual([
+      { collection: 'products', id: 'product-123', quantity: -2 },
+    ])
   })
 
   it('should reject an adapter response for a different transaction than it finalized', async () => {
