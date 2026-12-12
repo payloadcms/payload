@@ -56,6 +56,7 @@ export function HierarchyListHeader({
           hierarchySlug={collectionConfig.slug}
           key="document-list-selection"
           MoveDrawerIcon={MoveDrawerIcon}
+          viewType={viewType}
         />,
         <DefaultListViewTabs
           collectionConfig={collectionConfig}
