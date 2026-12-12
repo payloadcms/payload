@@ -1120,14 +1120,15 @@ export type LexicalNodes_92A404D3 =
   | SerializedInlineBlockNode<InlineBlockInLexical>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_7B042D0C".
+ * via the `definition` "LexicalNodes_709522CE".
  */
-export type LexicalNodes_7B042D0C =
+export type LexicalNodes_709522CE =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_7B042D0C>
-  | SerializedBlockNode<BlockWithRichText>;
+  | SerializedParagraphNode<LexicalNodes_709522CE>
+  | SerializedBlockNode<BlockWithRichText>
+  | SerializedInlineBlockNode<InlineBlockWithAfterRead>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_7B79BBB5".
@@ -2230,7 +2231,7 @@ export interface LexicalInBlock2 {
  */
 export interface LexicalAutosaveBlock {
   id: string;
-  content?: LexicalRichText<LexicalNodes_7B042D0C> | null;
+  content?: LexicalRichText<LexicalNodes_709522CE> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -4876,6 +4877,16 @@ export interface BlockWithRichText {
   blockType: 'blockWithRichText';
   nestedRichText?: LexicalRichText<LexicalNodes_A61051A9> | null;
   blockName?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "InlineBlockWithAfterRead".
+ */
+export interface InlineBlockWithAfterRead {
+  id: string;
+  blockType: 'inlineBlockWithAfterRead';
+  title?: string | null;
+  computed?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
