@@ -1,0 +1,78 @@
+import { expect, test } from '@playwright/test'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import type { PayloadTestSDK } from '../__helpers/shared/sdk/index.js'
+import type { Config } from './payload-types.js'
+
+import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
+import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
+import { initPage } from '../__setup/e2e/initPage.js'
+import { TEST_TIMEOUT_LONG } from '../playwright.config.js'
+import { folderFieldName, foldersSlug } from './shared.js'
+
+const dirname = path.dirname(fileURLToPath(import.meta.url))
+
+let payload: PayloadTestSDK<Config>
+let serverURL: string
+
+test.beforeAll(async ({}, testInfo) => {
+  testInfo.setTimeout(TEST_TIMEOUT_LONG)
+  ;({ payload, serverURL } = await initPayloadE2ENoConfig<Config>({ dirname }))
+  const existingUsers = await payload.find({
+    collection: 'users',
+    overrideAccess: true,
+    where: { email: { equals: 'dev@payloadcms.com' } },
+  })
+  if (existingUsers.docs.length === 0) {
+    await payload.create({
+      collection: 'users',
+      data: { email: 'dev@payloadcms.com', password: 'test' },
+      overrideAccess: true,
+    })
+  }
+})
+
+test('bulk deleting a hierarchy item trashes it and its descendants', async ({ page }) => {
+  const parent = await payload.create({
+    collection: foldersSlug,
+    data: { title: 'Bulk trash parent' },
+    overrideAccess: true,
+  })
+  const child = await payload.create({
+    collection: foldersSlug,
+    data: { title: 'Bulk trash child', [folderFieldName]: parent.id },
+    overrideAccess: true,
+  })
+
+  try {
+    await initPage({ page, serverURL })
+    await page.goto(new AdminUrlUtil(serverURL, foldersSlug).hierarchy)
+    await page.locator('tr', { hasText: parent.title }).getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+
+    const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
+    await expect(confirmation).toContainText('trash')
+    await expect(confirmation.locator('#delete-forever')).toBeVisible()
+    await confirmation.locator('[data-dialog-action="confirm"]').click()
+
+    await expect
+      .poll(
+        async () =>
+          (await payload.findByID({ collection: foldersSlug, id: parent.id, trash: true }))
+            .deletedAt,
+      )
+      .toBeTruthy()
+    await expect
+      .poll(
+        async () =>
+          (await payload.findByID({ collection: foldersSlug, id: child.id, trash: true }))
+            .deletedAt,
+      )
+      .toBeTruthy()
+  } finally {
+    await payload
+      .delete({ collection: foldersSlug, id: parent.id, overrideAccess: true, trash: true })
+      .catch(() => {})
+  }
+})

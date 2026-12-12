@@ -1,33 +1,20 @@
-/**
- * beforeDelete Hook Responsibilities:
- * - Delete child folders when parent is deleted (cascade delete)
- * - Set context flag for deletion tracking
- */
-
 import type { CollectionBeforeDeleteHook } from '../../index.js'
 
-type Args = {
-  /**
-   * The name of the field that contains the parent document ID
-   */
-  parentFieldName: string
-}
+import { cascadeHierarchyDescendants } from '../cascadeHierarchyDescendants.js'
+import { handleHierarchyAssignmentsOnDelete } from '../handleHierarchyAssignmentsOnDelete.js'
+
+type Args = { parentFieldName: string }
 
 export const hierarchyCollectionBeforeDelete =
   ({ parentFieldName }: Args): CollectionBeforeDeleteHook =>
-  async ({ id, collection, req }) => {
-    req.context = req.context || {}
-    req.context.isDeleting = true
-
-    // Delete all child folders (cascade delete)
-    await req.payload.delete({
-      collection: collection.slug,
-      overrideAccess: true,
+  async ({ id, collection, overrideAccess, req }) => {
+    await cascadeHierarchyDescendants({
+      id,
+      action: 'delete',
+      collection,
+      overrideAccess,
+      parentFieldName,
       req,
-      where: {
-        [parentFieldName]: {
-          equals: id,
-        },
-      },
     })
+    await handleHierarchyAssignmentsOnDelete({ id, collection, overrideAccess, req })
   }

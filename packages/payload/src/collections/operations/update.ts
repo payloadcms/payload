@@ -18,7 +18,8 @@ import { combineQueries } from '../../database/combineQueries.js'
 import { validateQueryPaths } from '../../database/queryValidation/validateQueryPaths.js'
 import { validateSortQuery } from '../../database/queryValidation/validateSortQuery.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
-import { APIError } from '../../errors/index.js'
+import { APIError, NotFound } from '../../errors/index.js'
+import { beginHierarchyOperation } from '../../hierarchy/hierarchyOperationScope.js'
 import { type CollectionSlug, type FindOptions } from '../../index.js'
 import { copyTempFileForDocument } from '../../uploads/copyTempFileForDocument.js'
 import { createSharedClientUploadDownload } from '../../uploads/createSharedClientUploadDownload.js'
@@ -41,6 +42,7 @@ import { unlinkTempFiles } from '../../uploads/unlinkTempFiles.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
+import { generateDocumentKey } from '../../utilities/generateDocumentKey.js'
 import { hasDraftsEnabled, hasLocalizeStatusEnabled } from '../../utilities/getVersionsConfig.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
@@ -57,9 +59,11 @@ import {
 } from '../../versions/allLocalesPublicationStatus.js'
 import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
 import { getQueryDraftsSort } from '../../versions/drafts/getQueryDraftsSort.js'
+import { getLatestCollectionVersion } from '../../versions/getLatestCollectionVersion.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
 import { copyDataWithFreshRowIDs } from './utilities/copyDataWithFreshRowIDs.js'
+import { readPreviouslyUpdatedDocument } from './utilities/readPreviouslyUpdatedDocument.js'
 import { sanitizeSortQuery } from './utilities/sanitizeSortQuery.js'
 import { updateDocument } from './utilities/update.js'
 
@@ -108,7 +112,9 @@ export const updateOperation = async <
   if (hasFileOperationScope) {
     beginFileOperationScope({ req: args.req })
   }
-
+  const hierarchyScope = args.collection.config.hierarchy
+    ? beginHierarchyOperation({ req: args.req })
+    : undefined
   try {
     const shouldCommit = !args.disableTransaction && (await initTransaction(args.req))
 
@@ -188,6 +194,7 @@ export const updateOperation = async <
       where: incomingWhere,
     } = args
 
+    const isHierarchyCollection = Boolean(collectionConfig.hierarchy)
     const where = cloneWhere(incomingWhere)
 
     if (!where) {
@@ -250,6 +257,7 @@ export const updateOperation = async <
       bulkUpdateData !== null &&
       'deletedAt' in bulkUpdateData &&
       bulkUpdateData.deletedAt != null
+    const isHierarchyTrashAttempt = Boolean(isHierarchyCollection && isTrashAttempt)
 
     // Enforce delete access if performing a soft-delete (trash)
     if (isTrashAttempt && !overrideAccess) {
@@ -335,16 +343,69 @@ export const updateOperation = async <
     const sharedClientUploadDownload = createSharedClientUploadDownload()
 
     const processDocument = async (incomingDoc: (typeof docs)[number]) => {
-      let docWithLocales = incomingDoc
-      const { id } = docWithLocales
+      let currentDoc = incomingDoc
+      let docWithLocales = currentDoc
+      const { id } = currentDoc
+      const docKey = generateDocumentKey({ id, collectionSlug: collectionConfig.slug })
+      const isTrashOnlyUpdate =
+        isTrashAttempt &&
+        Object.keys(bulkUpdateData).length === 1 &&
+        !req.file &&
+        !draftArg &&
+        !autosave &&
+        !publishAllLocalesArg &&
+        !unpublishAllLocalesArg
+      const shouldSkipUpdate =
+        isTrashOnlyUpdate && hierarchyScope?.hasCompleted({ action: 'trash', docKey })
+
+      if (shouldSkipUpdate) {
+        return readPreviouslyUpdatedDocument<TSlug, TSelect>({
+          id,
+          collection: collectionConfig,
+          depth: depth!,
+          fallbackLocale: fallbackLocale!,
+          locale: locale!,
+          overrideAccess,
+          populate,
+          req,
+          select: incomingSelect,
+          showHiddenFields: showHiddenFields!,
+        })
+      }
+
       let documentTempFilePath: string | undefined
       let documentReq = req
+      let rollbackHierarchyTracking: (() => void) | undefined
 
       try {
         // Each document gets its own transaction when singleTransaction is enabled
         let docShouldCommit = false
         if (req.payload.db.bulkOperationsSingleTransaction) {
           docShouldCommit = await initTransaction(req)
+        }
+        rollbackHierarchyTracking = hierarchyScope?.createTrackingRollback()
+
+        // Earlier selected ancestors can trash this document before its own turn.
+        if (isHierarchyTrashAttempt) {
+          const latestDoc = await getLatestCollectionVersion<DataFromCollectionSlug<TSlug>>({
+            id,
+            config: collectionConfig,
+            payload,
+            query: {
+              collection: collectionConfig.slug,
+              locale: locale!,
+              req,
+              where: { id: { equals: id } },
+            },
+            req,
+          })
+
+          if (!latestDoc) {
+            throw new NotFound(req.t)
+          }
+
+          currentDoc = latestDoc
+          docWithLocales = latestDoc
         }
 
         const documentFile = req.file ? { ...req.file } : undefined
@@ -441,7 +502,7 @@ export const updateOperation = async <
           ? await runCloudFileUpdate({
               id,
               collection: collectionConfig,
-              current: incomingDoc,
+              current: currentDoc,
               data: updateArgs.data,
               files: generatedFileData.files,
               req: documentReq,
@@ -461,12 +522,20 @@ export const updateOperation = async <
           await commitTransaction(documentReq)
         }
 
+        if (isTrashAttempt) {
+          await hierarchyScope?.recordCompleted({ action: 'trash', docKey })
+        }
         return updatedDoc
       } catch (error) {
+        if (isHierarchyTrashAttempt && !req.payload.db.bulkOperationsSingleTransaction) {
+          throw error
+        }
+
         const isPublic = error instanceof Error ? isErrorPublic(error, config) : false
 
         if (req.payload.db.bulkOperationsSingleTransaction) {
           await killTransaction(documentReq)
+          rollbackHierarchyTracking?.()
         }
         errors.push({
           id,
@@ -496,7 +565,9 @@ export const updateOperation = async <
     // (`req.file`); metadata-only bulk updates use isolated per-document request state and can
     // stay parallel. Other bulk updates retain their existing parallel behavior.
     const processSequentially =
-      req.payload.db.bulkOperationsSingleTransaction || Boolean(collectionConfig.upload && req.file)
+      req.payload.db.bulkOperationsSingleTransaction ||
+      Boolean(collectionConfig.upload && req.file) ||
+      isHierarchyTrashAttempt
     let awaitedDocs: (DataFromCollectionSlug<TSlug> | null)[]
     try {
       if (processSequentially) {
@@ -563,5 +634,7 @@ export const updateOperation = async <
       await abortFileOperationScope({ req: args.req })
     }
     throw error
+  } finally {
+    hierarchyScope?.close()
   }
 }

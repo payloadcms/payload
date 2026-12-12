@@ -1,0 +1,53 @@
+import type { PayloadRequest } from '../types/index.js'
+
+type Completion = {
+  action: 'delete' | 'trash'
+  docKey: string
+}
+
+type HierarchyContext = {
+  _payloadHierarchyOperation?: Map<string, Awaited<PayloadRequest['transactionID']>>
+} & PayloadRequest['context']
+
+function getCompletionKey({ action, docKey }: Completion): string {
+  return `${action}:${docKey}`
+}
+
+/** Shares completed work across nested calls, recording the transaction that owns each entry. */
+export function beginHierarchyOperation({ req }: { req: PayloadRequest }) {
+  const context: HierarchyContext = req.context
+  const existing = context._payloadHierarchyOperation
+  const completed = existing ?? new Map<string, Awaited<PayloadRequest['transactionID']>>()
+  context._payloadHierarchyOperation = completed
+
+  return {
+    close: () => {
+      if (!existing) {
+        delete context._payloadHierarchyOperation
+        delete req.context._payloadHierarchyOperation
+      }
+    },
+    createTrackingRollback: () => {
+      const transactionID = req.transactionID
+      if (transactionID === undefined || transactionID instanceof Promise) {
+        return
+      }
+      return () => {
+        for (const [key, owner] of completed) {
+          if (owner === transactionID) {
+            completed.delete(key)
+          }
+        }
+      }
+    },
+    hasCompleted: (completion: Completion) => completed.has(getCompletionKey(completion)),
+    recordCompleted: async (completion: Completion) => {
+      const transactionID = await req.transactionID
+      const key = getCompletionKey(completion)
+      // Repeated work must retain its original owner, which may already have committed.
+      if (!completed.has(key)) {
+        completed.set(key, transactionID)
+      }
+    },
+  }
+}
