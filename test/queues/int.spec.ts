@@ -11,7 +11,7 @@ import {
 } from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
@@ -3362,6 +3362,50 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
       })
 
       expect(pendingJobFinal.completedAt).toBeDefined()
+    })
+
+    test('should not run a job when another runner claimed the same key after the running-keys read', async ({
+      payload,
+    }) => {
+      payload.config.jobs.deleteJobOnComplete = false
+
+      const job1 = await payload.jobs.queue({
+        workflow: 'exclusiveConcurrency',
+        input: { resourceId: 'stale-keys-test', delayMs: 10 },
+        overrideAccess: true,
+      })
+      const job2 = await payload.jobs.queue({
+        workflow: 'exclusiveConcurrency',
+        input: { resourceId: 'stale-keys-test', delayMs: 10 },
+        overrideAccess: true,
+      })
+
+      // Another runner holds a valid lease on job1
+      await payload.db.updateJobs({
+        data: {
+          processingToken: 'other-worker',
+          processingUntil: new Date(Date.now() + 60_000).toISOString(),
+        },
+        where: { id: { equals: job1.id } },
+      })
+
+      // The running-keys read happened before the other runner's claim, so it sees nothing
+      const findSpy = vi.spyOn(payload.db, 'find').mockResolvedValueOnce({ docs: [] } as any)
+
+      try {
+        await payload.jobs.run({ silent: true, limit: 10, overrideAccess: true })
+      } finally {
+        findSpy.mockRestore()
+      }
+
+      const job2After = await payload.findByID({
+        collection: 'payload-jobs',
+        id: job2.id,
+        overrideAccess: true,
+      })
+
+      expect(job2After.completedAt).toBeFalsy()
+      expect(job2After.processingUntil).toBeFalsy()
     })
 
     test('should pass queue name to concurrency key function for queue-specific concurrency', async ({

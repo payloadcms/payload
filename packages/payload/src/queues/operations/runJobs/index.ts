@@ -279,9 +279,48 @@ export const runJobs = async (args: RunJobsArgs): Promise<RunJobsResult> => {
     const jobsToRun: Job[] = []
     const jobsToRelease: Job[] = []
 
+    // The running-keys read above is not atomic with the claim, so another runner may have
+    // claimed a job with the same concurrencyKey in between. Release ours if that happened.
+    const claimedConcurrencyKeys = [
+      ...new Set(jobs.map((job) => job.concurrencyKey).filter(Boolean) as string[]),
+    ]
+    const concurrencyKeysLeasedElsewhere = new Set<string>()
+    if (claimedConcurrencyKeys.length > 0) {
+      const leasedElsewhere = await payload.db.find({
+        collection: jobsCollectionSlug,
+        limit: 0,
+        pagination: false,
+        req: { transactionID: undefined },
+        select: {
+          concurrencyKey: true,
+        },
+        where: {
+          and: [
+            { concurrencyKey: { in: claimedConcurrencyKeys } },
+            { processingUntil: { greater_than: getCurrentDate().toISOString() } },
+            {
+              or: [
+                { processingToken: { exists: false } },
+                { processingToken: { not_equals: processingToken } },
+              ],
+            },
+          ],
+        },
+      })
+      for (const doc of leasedElsewhere?.docs ?? []) {
+        const concurrencyKey = (doc as Job).concurrencyKey
+        if (concurrencyKey) {
+          concurrencyKeysLeasedElsewhere.add(concurrencyKey)
+        }
+      }
+    }
+
     for (const job of jobs) {
       if (job.concurrencyKey) {
-        if (seenConcurrencyKeys.has(job.concurrencyKey)) {
+        if (
+          seenConcurrencyKeys.has(job.concurrencyKey) ||
+          concurrencyKeysLeasedElsewhere.has(job.concurrencyKey)
+        ) {
           // This job has the same concurrencyKey as another job we're already running
           jobsToRelease.push(job)
         } else {
