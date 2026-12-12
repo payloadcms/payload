@@ -2,12 +2,13 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 import path from 'path'
-import { wait } from 'payload/shared'
+import { formatAdminURL } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
 import { login } from '../__helpers/e2e/auth/login.js'
 import { goToListDoc } from '../__helpers/e2e/goToListDoc.js'
 import { saveDocAndAssert } from '../__helpers/e2e/helpers.js'
+import { openNav } from '../__helpers/e2e/toggleNav.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../__setup/e2e/initPage.js'
@@ -120,5 +121,26 @@ test.describe('Base Path', () => {
 
     // Verify the form is rendered
     await expect(page.locator('#field-title')).toBeVisible()
+  })
+
+  test('should navigate to the account from the avatar with the base path', async () => {
+    await login({ page, serverURL })
+    await openNav(page)
+
+    const accountButton = page.getByRole('button', { name: /^Account(?::|$)/ })
+    await accountButton.focus()
+    await accountButton.press('Enter')
+
+    const profileLink = page.getByRole('menuitem', { name: /^Account:/ })
+    await expect(profileLink).toBeFocused()
+    await expect(profileLink).toHaveAttribute(
+      'href',
+      formatAdminURL({ adminRoute: '/admin', includeBasePath: true, path: '/account' }),
+    )
+
+    await profileLink.press('Enter')
+
+    await expect(page).toHaveURL(url.account)
+    await expect(page.locator('#field-email')).toHaveValue('dev@payloadcms.com')
   })
 })
