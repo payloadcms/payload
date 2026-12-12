@@ -72,6 +72,16 @@ import type {
 export type DataFromCollectionSlug<TSlug extends CollectionSlug> =
   TypedCollection[string extends CollectionSlug ? CollectionSlug : TSlug]
 
+export type GenerateCollectionFrontendURL<TSlug extends CollectionSlug = any> = (args: {
+  collection: SanitizedCollectionConfig
+  /**
+   * Partial because it may not include every field: populated docs only have the fields selected
+   * by `defaultPopulate`, and previews pass the unsaved form state.
+   */
+  doc: IsAny<TSlug> extends true ? any : Partial<DataFromCollectionSlug<TSlug>>
+  req: PayloadRequest
+}) => null | Promise<null | string | undefined> | string | undefined
+
 /**
  * The ID type of a given collection (e.g. `string` or `number`), taken from its generated type.
  * Use this instead of the project-wide {@link DefaultDocumentIDType} when the collection slug is
@@ -692,6 +702,19 @@ export type CollectionConfig<TSlug extends CollectionSlug = any> = {
    * Cannot be used together with `tags` or `hierarchy`.
    */
   folders?: boolean | FoldersConfig
+  /**
+   * Returns the frontend URL of a document. Payload uses it for rich text links, previews and plugins,
+   * and you can call it yourself with `payload.generateFrontendURL`.
+   *
+   * Return a path such as `/posts/hello` when the frontend shares a domain with Payload, or a full URL
+   * such as `https://my-website.com/posts/hello` when it doesn't. Where Payload needs a full URL, it
+   * resolves paths against `serverURL`, or the origin of the request when `serverURL` isn't set and the
+   * origin is listed in `cors` or `csrf`.
+   *
+   * Return `null` or `undefined` when the document has no frontend page.
+   * @see https://payloadcms.com/docs/configuration/collections#frontend-url
+   */
+  generateFrontendURL?: GenerateCollectionFrontendURL<TSlug>
   /**
    * GraphQL configuration
    */

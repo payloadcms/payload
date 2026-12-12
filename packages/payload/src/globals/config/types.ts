@@ -38,6 +38,13 @@ export type DataFromGlobalSlug<TSlug extends GlobalSlug> = TypedGlobal[TSlug]
 
 export type SelectFromGlobalSlug<TSlug extends GlobalSlug> = TypedGlobalSelect[TSlug]
 
+export type GenerateGlobalFrontendURL<TSlug extends GlobalSlug = any> = (args: {
+  /** Partial because previews pass the unsaved form state. */
+  doc: IsAny<TSlug> extends true ? any : Partial<DataFromGlobalSlug<TSlug>>
+  global: SanitizedGlobalConfig
+  req: PayloadRequest
+}) => null | Promise<null | string | undefined> | string | undefined
+
 export type GlobalAccess<TData = any> = {
   read?: Access<TData>
   readVersions?: Access<TData>
@@ -255,6 +262,19 @@ export type GlobalConfig<TSlug extends GlobalSlug = any> = {
   dbName?: DBIdentifierName
   endpoints?: false | Omit<Endpoint, 'root'>[]
   fields: Field[]
+  /**
+   * Returns the frontend URL of the global. Payload uses it for previews and plugins, and you can call
+   * it yourself with `payload.generateFrontendURL`.
+   *
+   * Return a path such as `/` for a home page global when the frontend shares a domain with Payload,
+   * or a full URL such as `https://my-website.com/` when it doesn't. Where Payload needs a full URL,
+   * it resolves paths against `serverURL`, or the origin of the request when `serverURL` isn't set and
+   * the origin is listed in `cors` or `csrf`.
+   *
+   * Return `null` or `undefined` when the global has no frontend page.
+   * @see https://payloadcms.com/docs/configuration/globals#frontend-url
+   */
+  generateFrontendURL?: GenerateGlobalFrontendURL<TSlug>
   graphQL?:
     | {
         disableMutations?: true
