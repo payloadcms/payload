@@ -403,6 +403,55 @@ describe('generateFileData', () => {
 
     expect(files).toEqual([])
   })
+
+  describe('a file with the same name in staticDir', () => {
+    let staticDir: string
+
+    beforeEach(async () => {
+      staticDir = await fs.mkdtemp(path.join(os.tmpdir(), 'generate-file-data-static-'))
+      await fs.writeFile(path.join(staticDir, 'document.pdf'), 'an unrelated local file')
+    })
+
+    afterEach(async () => {
+      await fs.rm(staticDir, { force: true, recursive: true })
+    })
+
+    const upload = (disableLocalStorage: boolean) =>
+      generateFileData({
+        collection: createCollection({ disableLocalStorage, staticDir }),
+        config: {} as SanitizedConfig,
+        data: {},
+        operation: 'create',
+        overwriteExistingFiles: false,
+        req: {
+          file: {
+            data: Buffer.alloc(0),
+            mimetype: 'application/pdf',
+            name: 'document.pdf',
+            size: PNG_SIGNATURE.length,
+            tempFilePath,
+          },
+          payload: {
+            collections: { media: { config: { fields: [], upload: {} } } },
+            config: { routes: { api: '/api' }, sharp: undefined },
+            db: { findOne: vi.fn(async () => null) },
+            logger: { error: vi.fn() },
+          },
+        } as unknown as PayloadRequest,
+      })
+
+    it('keeps the filename when local storage is disabled', async () => {
+      const { data } = await upload(true)
+
+      expect(data).toMatchObject({ filename: 'document.pdf' })
+    })
+
+    it('renames the upload when local storage is enabled', async () => {
+      const { data } = await upload(false)
+
+      expect(data).toMatchObject({ filename: 'document-1.pdf' })
+    })
+  })
 })
 
 // `test/storage-azure/client-uploads` covers the download counts against real storage.
