@@ -73,5 +73,26 @@ describe('Related hidden field queries', () => {
 
     expect(result.docs).toHaveLength(1)
     expect(result.docs[0]?.id).toBe(doc.id)
+
+    const missing = await payload.find({
+      collection: relationshipFieldsSlug,
+      overrideAccess: true,
+      where: {
+        and: [
+          {
+            id: {
+              equals: doc.id,
+            },
+          },
+          {
+            'relationWithDynamicDefault.hash': {
+              exists: false,
+            },
+          },
+        ],
+      },
+    })
+
+    expect(missing.docs).toHaveLength(0)
   })
 })

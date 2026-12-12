@@ -301,11 +301,16 @@ export async function buildSearchParam({
 
     const { operator: formattedOperator, rawQuery, val: formattedValue } = sanitizedQueryValue
 
+    // A direct field can return its terminal raw query, including `exists`.
+    // Nested paths must continue: `exists` on the relationship field returns only
+    // `rawQuery` and no operator, which would drop the related-field predicate.
     if (rawQuery && paths.length === 1) {
       return { value: rawQuery }
     }
 
-    if (!formattedOperator) {
+    const relationshipOperator = formattedOperator ?? (paths.length > 1 ? operator : undefined)
+
+    if (!relationshipOperator) {
       return undefined
     }
 
@@ -336,7 +341,7 @@ export async function buildSearchParam({
             payload,
             where: {
               [subPath]: {
-                [formattedOperator]: val,
+                [relationshipOperator]: val,
               },
             },
           })
