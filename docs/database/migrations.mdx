@@ -56,6 +56,8 @@ When your database adapter supports transactions and they are enabled, each migr
 
 With transactions disabled, migration changes are not automatically rolled back on failure. Earlier changes can persist even if a later step fails. This is the default for SQLite; keep SQLite transactions disabled because enabling them can cause locking issues.
 
+Generated SQLite table rebuilds may temporarily disable foreign keys to preserve referencing rows. SQLite ignores that request inside a transaction, so new migrations check that foreign keys were disabled before rebuilding the table. Run these migrations with `transactionOptions: false`. Review previously generated rebuild migrations for this setting before applying them.
+
 ### Using database directly with the transaction
 
 Additionally, you can bypass Payload's layer entirely and perform operations directly on your underlying database within the active transaction:
