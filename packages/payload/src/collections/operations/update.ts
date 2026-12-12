@@ -63,7 +63,7 @@ import { getLatestCollectionVersion } from '../../versions/getLatestCollectionVe
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
 import { copyDataWithFreshRowIDs } from './utilities/copyDataWithFreshRowIDs.js'
-import { readUpdateResult } from './utilities/readUpdateResult.js'
+import { readPreviouslyUpdatedDocument } from './utilities/readPreviouslyUpdatedDocument.js'
 import { sanitizeSortQuery } from './utilities/sanitizeSortQuery.js'
 import { updateDocument } from './utilities/update.js'
 
@@ -357,7 +357,7 @@ export const updateOperation = async <
         hierarchyScope?.hasCompleted({ action: 'trash', docKey })
 
       if (canSkipRepeatedTrash) {
-        return readUpdateResult<TSlug, TSelect>({
+        return readPreviouslyUpdatedDocument<TSlug, TSelect>({
           id,
           collection: collectionConfig,
           depth: depth!,
