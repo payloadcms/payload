@@ -346,15 +346,16 @@ export const updateOperation = async <
       let docWithLocales = currentDoc
       const { id } = currentDoc
       const docKey = generateDocumentKey({ id, collectionSlug: collectionConfig.slug })
-      const canSkipRepeatedTrash =
+      const isTrashOnlyUpdate =
         isTrashAttempt &&
         Object.keys(bulkUpdateData).length === 1 &&
         !req.file &&
         !draftArg &&
         !autosave &&
         !publishAllLocalesArg &&
-        !unpublishAllLocalesArg &&
-        hierarchyScope?.hasCompleted({ action: 'trash', docKey })
+        !unpublishAllLocalesArg
+      const canSkipRepeatedTrash =
+        isTrashOnlyUpdate && hierarchyScope?.hasCompleted({ action: 'trash', docKey })
 
       if (canSkipRepeatedTrash) {
         return readPreviouslyUpdatedDocument<TSlug, TSelect>({
