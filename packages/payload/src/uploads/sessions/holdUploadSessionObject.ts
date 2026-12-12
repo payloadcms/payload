@@ -1,4 +1,5 @@
 import type { PayloadRequest } from '../../types/index.js'
+import type { UploadSessionDoc } from './types.js'
 
 import { APIError } from '../../errors/APIError.js'
 import { CLIENT_UPLOAD_RECEIPT_LIFETIME_MS } from '../clientUploadReceipt.js'
@@ -18,7 +19,7 @@ export const holdUploadSessionObject = async ({
 }: {
   id: number | string
   req: PayloadRequest
-}): Promise<void> => {
+}): Promise<Pick<UploadSessionDoc, 'activeTarget' | 'storage'>> => {
   const now = new Date()
 
   const heldSession = await req.payload.db.updateOne({
@@ -48,7 +49,8 @@ export const holdUploadSessionObject = async ({
     },
   })
 
-  if (!heldSession) {
+  if (!heldSession || !('storage' in heldSession)) {
     throw new APIError('Invalid upload reference.', 400)
   }
+  return heldSession as Pick<UploadSessionDoc, 'activeTarget' | 'storage'>
 }

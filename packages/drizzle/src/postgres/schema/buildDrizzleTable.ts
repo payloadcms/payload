@@ -1,5 +1,6 @@
 import type { ForeignKeyBuilder, IndexBuilder } from 'drizzle-orm/pg-core'
 
+import { sql } from 'drizzle-orm'
 import {
   bit,
   boolean,
@@ -13,6 +14,7 @@ import {
   sparsevec,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -130,6 +132,10 @@ export const buildDrizzleTable = ({
         break
     }
 
+    if (column.generatedAs) {
+      columns[key].generatedAlwaysAs(sql.raw(column.generatedAs))
+    }
+
     if (column.reference) {
       columns[key].references(() => adapter.tables[column.reference.table][column.reference.name], {
         onDelete: column.reference.onDelete,
@@ -168,7 +174,7 @@ export const buildDrizzleTable = ({
       for (const [key, rawIndex] of Object.entries(rawTable.indexes)) {
         let fn: any = index
         if (rawIndex.unique) {
-          fn = uniqueIndex
+          fn = rawIndex.constraint ? unique : uniqueIndex
         }
 
         if (Array.isArray(rawIndex.on)) {
@@ -196,7 +202,7 @@ export const buildDrizzleTable = ({
         }
 
         if (rawForeignKey.onUpdate) {
-          builder = builder.onDelete(rawForeignKey.onUpdate)
+          builder = builder.onUpdate(rawForeignKey.onUpdate)
         }
 
         config[key] = builder

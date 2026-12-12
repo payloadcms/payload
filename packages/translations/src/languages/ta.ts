@@ -205,6 +205,12 @@ export const taTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'இந்த ஆவணத்தை வெளியீட்டிலிருந்து நீக்கும் போது பிழை ஏற்பட்டது.',
     unspecific: 'ஒரு பிழை ஏற்பட்டுள்ளது.',
     unverifiedEmail: 'உள்நுழைவதற்கு முன் உங்கள் மின்னஞ்சலைச் சரிபார்க்கவும்.',
+    uploadFilenameBusy:
+      'இந்தக் கோப்புப் பெயர் ஏற்கெனவே பயன்பாட்டில் உள்ளது. வேறு பெயரைத் தேர்ந்தெடுத்து மீண்டும் முயலவும்.',
+    uploadRestoreRequiresTransactions:
+      'இந்தக் கோப்புப் பதிப்பை மீட்டமைக்கத் தரவுத்தளப் பரிவர்த்தனை தேவை. பரிவர்த்தனைக்குள் மீட்டமைப்பை ஆதரிக்கும் தரவுத்தள அமைப்பைப் பயன்படுத்தி மீண்டும் முயலவும்.',
+    uploadSessionBusy:
+      'இந்த ஆவணத்திற்கான பதிவேற்றம் முடிவடையவில்லை. பதிவேற்றத்தை முடிக்கவும் அல்லது ரத்து செய்து மீண்டும் முயலவும்.',
     urlNotAllowed: 'வழங்கப்பட்ட URL அனுமதிக்கப்படவில்லை.',
     userEmailAlreadyRegistered: 'கொடுக்கப்பட்ட மின்னஞ்சல் ஏற்கனவே பதிவுசெய்யப்பட்டுள்ளது.',
     userLocked: 'பல தவறான உள்நுழைவு முயற்சிகளால் இந்த பயனர் பூட்டப்பட்டுள்ளார்.',
@@ -803,6 +809,8 @@ export const taTranslations: DefaultTranslationsObject = {
     publishing: 'வெளியிடப்படுகிறது...',
     restoreAsDraft: 'வரைவாக மீட்டமை',
     restoredSuccessfully: 'வெற்றிகரமாக மீட்டமைக்கப்பட்டது.',
+    restoreLocaleFile: '{{locale}} மொழிக்கான கோப்பை மீட்டமை',
+    restoreLocaleFileMessage: 'இந்தப் பதிப்பிலிருந்து {{locale}} மொழிக்கான கோப்பு மட்டும் மீட்டமைக்கப்படும்.',
     restoreThisVersion: 'இந்த பதிப்பை மீட்டமை',
     restoring: 'மீட்டமைக்கப்படுகிறது...',
     reverting: 'மாற்றப்படுகிறது...',

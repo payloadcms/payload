@@ -37,6 +37,15 @@ export const createFileOperations = ({
     )
   }
 
+  const resolveUploadPrefix = ({ prefix }: { prefix?: string }) => {
+    const { sanitizedDocPrefix, uploadPrefix } = buildUploadPrefix({
+      collectionPrefix,
+      docPrefix: prefix,
+      useCompositePrefixes,
+    })
+    return useCompositePrefixes ? sanitizedDocPrefix : uploadPrefix
+  }
+
   return {
     copy: async ({ from, req, to, trackStagedObject }) => {
       await adapter.copyFile({
@@ -130,6 +139,7 @@ export const createFileOperations = ({
         filename,
         useCompositePrefixes,
       }).storageFilePath,
+    resolveUploadPrefix,
     ...(adapter.moveFile && {
       move: async ({ from, req, to, trackStagedObject }) => {
         await adapter.moveFile!({
@@ -180,14 +190,7 @@ export const createFileOperations = ({
           typeof objectKeyLocation?._objectKey === 'string'
             ? objectKeyLocation._objectKey
             : undefined
-        const prefixData = buildUploadPrefix({
-          collectionPrefix,
-          docPrefix: typeof prefix === 'string' ? prefix : undefined,
-          useCompositePrefixes,
-        })
-        const uploadPrefix = useCompositePrefixes
-          ? prefixData.sanitizedDocPrefix
-          : prefixData.uploadPrefix
+        const uploadPrefix = resolveUploadPrefix({ prefix })
         for (const destination of destinations) {
           destination.prefix = uploadPrefix
           destination._objectKey = objectKey

@@ -8,9 +8,13 @@ import { combineQueries } from '../../database/combineQueries.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError, Forbidden, NotFound } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
-import { checkFileAccess } from '../../uploads/checkFileAccess.js'
 import { markHistoricalFileURLs } from '../../uploads/fileVersioning/markHistoricalFileURLs.js'
+import {
+  checkVersionFileAccess,
+  getVersionFileSelect,
+} from '../../uploads/fileVersioning/versionRead.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
+import { deepCopyObject } from '../../utilities/deepCopyObject.js'
 import { hasVersionsEnabled } from '../../utilities/getVersionsConfig.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
@@ -37,9 +41,40 @@ export type Arguments = {
   trash?: boolean
 } & Pick<FindOptions<string, SelectType>, 'select'>
 
-export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
-  args: Arguments,
-): Promise<TypeWithVersion<TData>> => {
+export const findVersionByIDOperation = <TData extends TypeWithID = any>(args: Arguments) =>
+  readVersionByID<TData>({ args, format: 'public' })
+
+/** Restores use stored file metadata. A public read hook may change the displayed filename. */
+export async function findStoredVersionForRestore({
+  id,
+  collection,
+  overrideAccess,
+  req,
+}: Pick<Arguments, 'collection' | 'id' | 'overrideAccess' | 'req'>) {
+  if (overrideAccess) {
+    const { docs } = await req.payload.db.findVersions({
+      collection: collection.config.slug,
+      limit: 1,
+      locale: 'all',
+      pagination: false,
+      req,
+      where: { id: { equals: id } },
+    })
+    return docs[0]
+  }
+  return readVersionByID({
+    args: { id, collection, depth: 0, overrideAccess, req },
+    format: 'stored',
+  })
+}
+
+async function readVersionByID<TData extends TypeWithID>({
+  args,
+  format,
+}: {
+  args: Arguments
+  format: 'public' | 'stored'
+}): Promise<TypeWithVersion<TData>> {
   const {
     id,
     collection: { config: collectionConfig },
@@ -90,6 +125,10 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
     }),
     versions: true,
   })
+  const dbSelect =
+    format === 'stored'
+      ? undefined
+      : getVersionFileSelect({ collection: collectionConfig, overrideAccess, select })
 
   const inheritsReadAccess = isInheritedReadVersionsAccess(collectionConfig.access.readVersions)
   const shouldPrefetchVersion = !overrideAccess && inheritsReadAccess
@@ -99,7 +138,7 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
         collectionConfig,
         locale: locale!,
         req,
-        select,
+        select: dbSelect,
         trash,
       })
     : undefined
@@ -156,7 +195,7 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
       locale: locale!,
       pagination: false,
       req,
-      select,
+      select: dbSelect,
       where: fullWhere,
     })
 
@@ -177,15 +216,14 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
   }
 
   if (collectionConfig.upload && !overrideAccess) {
-    const filename = (result.version as Record<string, unknown>)?.filename
-
-    await checkFileAccess({
+    await checkVersionFileAccess({
       collection: args.collection,
-      documentID: result.parent,
-      filename: typeof filename === 'string' ? filename : '',
       req,
+      row: result,
+      select: format === 'stored' ? undefined : select,
     })
   }
+  const storedVersion = format === 'stored' ? deepCopyObject(result) : undefined
 
   if (!result.version) {
     // Fallback if not selected
@@ -275,5 +313,5 @@ export const findVersionByIDOperation = async <TData extends TypeWithID = any>(
   // Return results
   // /////////////////////////////////////
 
-  return result
+  return storedVersion ?? result
 }

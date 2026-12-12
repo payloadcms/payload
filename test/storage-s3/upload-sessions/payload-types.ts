@@ -156,6 +156,7 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    'localized-media': LocalizedMedia;
     videos: Video;
     'videos-with-drafts': VideosWithDraft;
     'videos-missing-bucket': VideosMissingBucket;
@@ -170,6 +171,7 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
+    'localized-media': LocalizedMediaSelect<false> | LocalizedMediaSelect<true>;
     videos: VideosSelect<false> | VideosSelect<true>;
     'videos-with-drafts': VideosWithDraftsSelect<false> | VideosWithDraftsSelect<true>;
     'videos-missing-bucket': VideosMissingBucketSelect<false> | VideosMissingBucketSelect<true>;
@@ -185,10 +187,10 @@ export interface Config {
   db: {
     defaultIDType: string;
   };
-  fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'de') | ('en' | 'de')[];
+  fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'de' | 'fr') | ('en' | 'de' | 'fr')[];
   globals: {};
   globalsSelect: {};
-  locale: 'en' | 'de';
+  locale: 'en' | 'de' | 'fr';
   widgets: {
     welcome: WelcomeWidget;
     collections: CollectionsWidget;
@@ -222,11 +224,10 @@ export interface UserAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "videos".
+ * via the `definition` "localized-media".
  */
-export interface Video {
+export interface LocalizedMedia {
   id: string;
-  title: string;
   prefix?: string | null;
   _objectKey?: string | null;
   createdBy?: {
@@ -293,10 +294,57 @@ export interface User {
         expiresAt: string;
         refreshCount?: number | null;
         refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "videos".
+ */
+export interface Video {
+  id: string;
+  title: string;
+  prefix?: string | null;
+  _objectKey?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -451,6 +499,10 @@ export interface PayloadLockedDocument {
   id: string;
   document?:
     | ({
+        relationTo: 'localized-media';
+        value: string | LocalizedMedia;
+      } | null)
+    | ({
         relationTo: 'videos';
         value: string | Video;
       } | null)
@@ -490,6 +542,7 @@ export interface PayloadUploadSession {
   collectionSlug: string;
   operation: 'create' | 'update';
   targetID?: string | null;
+  activeTarget?: string | null;
   reservedFilename?: string | null;
   reservationKey: string;
   file:
@@ -542,10 +595,13 @@ export interface PayloadUploadSession {
   expiresAt: string;
   lastActivityAt: string;
   finalizingUntil?: string | null;
+  fileReferencesValidUntil?: string | null;
   storageCompletedAt?: string | null;
   completedAt?: string | null;
   cancelledAt?: string | null;
   cleanupCompletedAt?: string | null;
+  stagingCleanupDueAt?: string | null;
+  stagingCleanupAttempts?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -604,6 +660,42 @@ export interface PayloadLlmInstruction {
   } | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-media_select".
+ */
+export interface LocalizedMediaSelect<T extends boolean = true> {
+  prefix?: T;
+  _objectKey?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -780,6 +872,9 @@ export interface UsersSelect<T extends boolean = true> {
         expiresAt?: T;
         refreshCount?: T;
         refreshedAt?: T;
+        label?: T;
+        type?: T;
+        metadata?: T;
       };
 }
 /**
@@ -812,6 +907,7 @@ export interface PayloadUploadSessionsSelect<T extends boolean = true> {
   collectionSlug?: T;
   operation?: T;
   targetID?: T;
+  activeTarget?: T;
   reservedFilename?: T;
   reservationKey?: T;
   file?: T;
@@ -824,10 +920,13 @@ export interface PayloadUploadSessionsSelect<T extends boolean = true> {
   expiresAt?: T;
   lastActivityAt?: T;
   finalizingUntil?: T;
+  fileReferencesValidUntil?: T;
   storageCompletedAt?: T;
   completedAt?: T;
   cancelledAt?: T;
   cleanupCompletedAt?: T;
+  stagingCleanupDueAt?: T;
+  stagingCleanupAttempts?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -895,7 +994,8 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'videos' | 'videos-with-drafts' | 'videos-missing-bucket' | 'images-transformed' | 'users';
+    relatedCollection:
+      'localized-media' | 'videos' | 'videos-with-drafts' | 'videos-missing-bucket' | 'images-transformed' | 'users';
     where?:
       | {
           [k: string]: unknown;
@@ -918,7 +1018,10 @@ export interface CollectionQueryWidget {
 export interface ActivityWidget {
   data?: {
     excludedCollections?:
-      ('videos' | 'videos-with-drafts' | 'videos-missing-bucket' | 'images-transformed' | 'users')[] | null;
+      | (
+          'localized-media' | 'videos' | 'videos-with-drafts' | 'videos-missing-bucket' | 'images-transformed' | 'users'
+        )[]
+      | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -928,7 +1031,8 @@ export interface ActivityWidget {
  */
 export interface UploadDropzoneWidget {
   data?: {
-    excludedCollections?: ('videos' | 'videos-with-drafts' | 'videos-missing-bucket' | 'images-transformed')[] | null;
+    excludedCollections?:
+      ('localized-media' | 'videos' | 'videos-with-drafts' | 'videos-missing-bucket' | 'images-transformed')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

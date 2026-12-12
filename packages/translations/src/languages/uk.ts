@@ -206,6 +206,12 @@ export const ukTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Під час скасування публікації даного документа виникла помилка.',
     unspecific: 'Виникла помилка.',
     unverifiedEmail: 'Будь ласка, підтвердьте свою електронну пошту перед входом.',
+    uploadFilenameBusy:
+      'Це ім’я файлу вже використовується. Виберіть інше ім’я та спробуйте ще раз.',
+    uploadRestoreRequiresTransactions:
+      'Для відновлення цієї версії файлу потрібна транзакція бази даних. Використайте конфігурацію бази даних, яка підтримує відновлення в межах транзакції, і спробуйте ще раз.',
+    uploadSessionBusy:
+      'Завантаження файлу для цього документа не завершено. Завершіть або скасуйте завантаження та спробуйте ще раз.',
     urlNotAllowed: 'Надане посилання не дозволено.',
     userEmailAlreadyRegistered: 'Користувач із вказаною електронною поштою вже зареєстрований.',
     userLocked: 'Цей користувач заблокований через велику кількість невдалих спроб входу.',
@@ -808,6 +814,8 @@ export const ukTranslations: DefaultTranslationsObject = {
     publishing: 'Публікація',
     restoreAsDraft: 'Відновити як чернетку',
     restoredSuccessfully: 'Відновлено успішно.',
+    restoreLocaleFile: 'Відновити файл для мови «{{locale}}»',
+    restoreLocaleFileMessage: 'Із цієї версії буде відновлено лише файл для мови «{{locale}}».',
     restoreThisVersion: 'Відновити цю версію',
     restoring: 'Відновлення...',
     reverting: 'Повернення до опублікованого стану...',

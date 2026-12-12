@@ -28,7 +28,8 @@ export const deleteAssociatedFiles: (args: Args) => Promise<void> = async ({
   overrideDelete,
   req,
 }) => {
-  if (!collectionConfig.upload) {
+  // Localized files, including migrated pre-original records, use the reference-checked cleanup.
+  if (!collectionConfig.upload || collectionConfig.upload.localized) {
     return
   }
   const stored = withLegacyUploadFileData({ collection: collectionConfig, config, doc })

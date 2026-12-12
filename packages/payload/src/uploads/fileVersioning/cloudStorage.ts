@@ -1,9 +1,17 @@
 import type { SanitizedCollectionConfig } from '../../collections/config/types.js'
 import type { JsonObject, PayloadRequest } from '../../types/index.js'
+import type { ProviderOriginal } from '../generateFileData/utils/getUploadStorage.js'
 import type { FileToSave } from '../types.js'
 import type { StagedObject } from './fileOperationManager.js'
 
+import { APIError } from '../../errors/APIError.js'
 import { saveVersion } from '../../versions/saveVersion.js'
+import {
+  getExactFileDocument,
+  getFileFieldNames,
+  getFileLocales,
+  setFileLocale,
+} from '../localizedFile.js'
 import {
   collectStoredFiles as collectSavedFiles,
   removeUnreferencedStagedObjects,
@@ -12,8 +20,8 @@ import {
 import { runFileCreationPlan, runFileOperationPlan } from './fileOperationManager.js'
 import {
   collectStoredFiles,
+  getNextFileDocument,
   getStoredFileIdentity,
-  isManagedUpload,
   withLegacyCloudUploadFileData,
 } from './storedFiles.js'
 
@@ -47,6 +55,50 @@ export const captureCloudHookState = ({ req }: { req: PayloadRequest }): (() => 
     req,
   })
 
+/** The adapter stages one scalar file. Create has already grouped its fields by locale. */
+async function stageCloudFiles({
+  collection,
+  data,
+  files,
+  req,
+  trackStagedObject,
+}: {
+  collection: SanitizedCollectionConfig
+  data: JsonObject
+  files: FileToSave[]
+  req: PayloadRequest
+  trackStagedObject: (object: StagedObject) => void
+}): Promise<Record<string, unknown>> {
+  const locale =
+    collection.upload.localized && data.filename && typeof data.filename === 'object'
+      ? req.locale
+      : undefined
+  const file = locale ? getExactFileDocument({ collection, doc: data, locale }) : data
+  trackClientUploadOriginal({ collection, data: file, req, trackStagedObject })
+  const { metadata } = await collection.upload.fileOperations!.stage({
+    data: file,
+    files,
+    req,
+    trackStagedObject,
+  })
+  if (locale) {
+    const merged = setFileLocale({ collection, doc: data, file: { ...file, ...metadata }, locale })
+    const fileFields = getFileFieldNames(collection)
+    for (const [key, value] of Object.entries(metadata)) {
+      if (!fileFields.has(key)) {
+        merged[key] = value
+      }
+    }
+    if ('prefix' in file) {
+      merged.prefix = file.prefix
+    }
+    Object.assign(data, merged)
+  } else {
+    Object.assign(data, metadata)
+  }
+  return metadata
+}
+
 export const runCloudFileCreation = async <T>({
   collection,
   data,
@@ -73,19 +125,11 @@ export const runCloudFileCreation = async <T>({
   let metadata: Record<string, unknown> = {}
 
   return runFileCreationPlan({
-    cleanupStagedAfterWriteFailure: (objects) =>
+    cleanupStagedAfterWriteFailure: ({ objects, req }) =>
       removeUnreferencedStagedObjects({ collection, objects, req }),
     req,
     stage: async ({ trackStagedObject }) => {
-      trackClientUploadOriginal({ collection, data, req, trackStagedObject })
-      const staged = await operations.stage({
-        data,
-        files,
-        req,
-        trackStagedObject,
-      })
-      metadata = staged.metadata
-      Object.assign(data, metadata)
+      metadata = await stageCloudFiles({ collection, data, files, req, trackStagedObject })
     },
     // Create's version and afterChange hooks run after the database insert. The
     // outer create operation restores the previous guard after those hooks finish.
@@ -116,12 +160,20 @@ export const runCloudFileUpdate = async <T>({
   write: () => Promise<T>
 }): Promise<T> => {
   const operations = collection.upload.fileOperations
+  if (
+    collection.upload.localized &&
+    data.prefix !== undefined &&
+    (data.prefix ?? '') !== (current.prefix ?? '') &&
+    getFileLocales({ collection, doc: current }).some((locale) => locale !== req.locale)
+  ) {
+    throw new APIError(req.t('error:invalidRequestArgs', { args: 'prefix' }), 400)
+  }
   const storedCurrent = operations
     ? await withLegacyCloudUploadFileData({ collection, doc: current, req })
     : current
   const nextFiles = collectStoredFiles({
     collection,
-    doc: { ...storedCurrent, ...data },
+    doc: getNextFileDocument({ collection, current: storedCurrent, data, req }),
     req,
     trustGenerated: true,
   })
@@ -142,29 +194,17 @@ export const runCloudFileUpdate = async <T>({
   let metadata: Record<string, unknown> = {}
 
   return runFileOperationPlan({
-    cleanupStagedAfterWriteFailure: (objects) =>
+    cleanupStagedAfterWriteFailure: ({ objects, req }) =>
       removeUnreferencedStagedObjects({ collection, objects, req }),
     req,
     stage: async ({ trackStagedObject }) => {
       if (files.length === 0 && !req.context?._payloadVerifiedProviderOriginal) {
         return
       }
-      trackClientUploadOriginal({ collection, data, req, trackStagedObject })
-      const staged = await operations.stage({
-        data,
-        files,
-        req,
-        trackStagedObject,
-      })
-      metadata = staged.metadata
-      Object.assign(data, metadata)
+      metadata = await stageCloudFiles({ collection, data, files, req, trackStagedObject })
     },
     write: async () => {
-      if (
-        collection.versions &&
-        !isManagedUpload({ doc: current }) &&
-        isManagedUpload({ doc: storedCurrent })
-      ) {
+      if (collection.versions && storedCurrent !== current) {
         await persistLegacyCloudVersions({ id, collection, current: storedCurrent, req })
       }
 
@@ -198,10 +238,11 @@ const trackClientUploadOriginal = ({
   trackStagedObject: (object: StagedObject) => void
 }): void => {
   const verifiedOriginal = req.context?._payloadVerifiedProviderOriginal as
-    | { key: string }
+    | ProviderOriginal
     | undefined
 
-  if (!verifiedOriginal) {
+  // The session owns its source until it completes or expires, including across failed saves.
+  if (!verifiedOriginal || verifiedOriginal.uploadSessionID !== undefined) {
     return
   }
 
@@ -250,16 +291,12 @@ const persistLegacyCloudVersions = async ({
 
     for (const row of versions.docs) {
       hasVersions = true
-      if (isManagedUpload({ doc: row.version })) {
-        continue
-      }
-
       const version = await withLegacyCloudUploadFileData({
         collection,
         doc: row.version,
         req,
       })
-      if (!isManagedUpload({ doc: version })) {
+      if (version === row.version) {
         continue
       }
 
@@ -284,7 +321,7 @@ const persistLegacyCloudVersions = async ({
     page += 1
   }
 
-  if (!hasVersions && isManagedUpload({ doc: current })) {
+  if (!hasVersions) {
     await saveVersion({
       id,
       collection,

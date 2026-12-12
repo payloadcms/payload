@@ -213,6 +213,12 @@ export const deTranslations: DefaultTranslationsObject = {
       'Bei der Aufhebung der Veröffentlichung dieses Dokuments ist ein Fehler aufgetreten.',
     unspecific: 'Ein Fehler ist aufgetreten.',
     unverifiedEmail: 'Bitte verifiziere deine E-Mail, bevor du dich anmeldest.',
+    uploadFilenameBusy:
+      'Dieser Dateiname wird bereits verwendet. Wählen Sie einen anderen Dateinamen und versuchen Sie es erneut.',
+    uploadRestoreRequiresTransactions:
+      'Für die Wiederherstellung dieser Dateiversion ist eine Datenbanktransaktion erforderlich. Verwenden Sie eine Datenbankkonfiguration, die die Wiederherstellung in einer Transaktion unterstützt, und versuchen Sie es erneut.',
+    uploadSessionBusy:
+      'Für dieses Dokument gibt es einen unvollständigen Upload. Schließen Sie den Upload ab oder brechen Sie ihn ab und versuchen Sie es erneut.',
     urlNotAllowed: 'Die angegebene URL ist nicht zulässig.',
     userEmailAlreadyRegistered: 'Ein Benutzer mit der angegebenen E-Mail ist bereits registriert.',
     userLocked:
@@ -832,6 +838,9 @@ export const deTranslations: DefaultTranslationsObject = {
     publishing: 'Veröffentlichung',
     restoreAsDraft: 'Als Entwurf wiederherstellen',
     restoredSuccessfully: 'Erfolgreich wiederhergestellt.',
+    restoreLocaleFile: 'Datei für {{locale}} wiederherstellen',
+    restoreLocaleFileMessage:
+      'Nur die Datei für {{locale}} wird aus dieser Version wiederhergestellt.',
     restoreThisVersion: 'Diese Version wiederherstellen',
     restoring: 'Wiederherstellen...',
     reverting: 'Zurücksetzen...',

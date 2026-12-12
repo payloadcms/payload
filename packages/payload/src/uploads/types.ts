@@ -288,6 +288,8 @@ export type UploadConfig = {
       trackStagedObject: (object: StagedObject) => void
     }) => Promise<void>
     resolveStorageKey: (args: { _objectKey?: string; filename: string; prefix?: string }) => string
+    /** The document prefix used when storing a new upload. */
+    resolveUploadPrefix?: (args: { prefix?: string }) => string
     stage: (args: {
       data: Record<string, unknown>
       files: FileToSave[]
@@ -295,6 +297,8 @@ export type UploadConfig = {
       trackStagedObject: (object: StagedObject) => void
     }) => Promise<{ metadata: Record<string, unknown> }>
   }
+  /** Additional root fields supplied by a storage adapter that belong to each file. @internal */
+  fileSpecificFields?: string[]
   /**
    * Require files to be uploaded when creating a document.
    * @default true
@@ -351,6 +355,8 @@ export type UploadConfig = {
    * Set to `true` to prevent the admin UI having a way to remove an existing file while editing.
    */
   hideRemoveFile?: boolean
+  /** Store a separate file, original, transform state and variants for each configured locale. */
+  localized?: boolean
   /**
    * Restrict mimeTypes in the file picker. Array of valid mime types or mimetype wildcards
    * @example ['image/*', 'application/pdf']

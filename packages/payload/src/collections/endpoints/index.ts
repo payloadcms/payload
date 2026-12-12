@@ -13,10 +13,17 @@ import { findByIDHandler } from './findByID.js'
 import { findVersionByIDHandler } from './findVersionByID.js'
 import { findVersionsHandler } from './findVersions.js'
 import { renameFileHandler } from './renameFile.js'
+import { restoreFileVersionHandler } from './restoreFileVersion.js'
 import { restoreVersionHandler } from './restoreVersion.js'
 import { updateHandler } from './update.js'
 import { updateByIDHandler } from './updateByID.js'
 import { validateByIDHandler, validateHandler } from './validate.js'
+
+export const restoreFileVersionEndpoint: Endpoint = {
+  handler: restoreFileVersionHandler,
+  method: 'post',
+  path: '/versions/:id/restore-file',
+}
 
 export const duplicateEndpoint: Endpoint = {
   handler: duplicateHandler,

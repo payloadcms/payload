@@ -2,8 +2,11 @@ import type { Collection, TypeWithID } from '../../collections/config/types.js'
 import type { PayloadRequest, Where } from '../../types/index.js'
 
 import { Forbidden } from '../../errors/Forbidden.js'
+import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
 import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
+import { getUploadFileObjects } from '../fileVersioning/storedFiles.js'
 import { isRequestTimeFile } from '../isRequestTimeFile.js'
+import { getExactFileDocument } from '../localizedFile.js'
 
 export type ResolvedUploadDocument = {
   /** `false` when no default file is stored, so a request applies the saved `_transforms`. */
@@ -121,7 +124,9 @@ export async function resolveUploadDocument({
 
   const query = constraints.length > 1 ? { and: constraints } : constraints[0]
 
-  const doc = await req.payload.db.findOne({
+  const locale = config.upload.localized ? req.locale : undefined
+  let doc = await req.payload.db.findOne({
+    ...(locale && { locale }),
     collection: config.slug,
     req,
     where: query,
@@ -130,14 +135,69 @@ export async function resolveUploadDocument({
   if (!doc && config.versions && config.versions.drafts) {
     const { docs } = await req.payload.db.queryDrafts({
       collection: config.slug,
+      ...(locale && { locale }),
       limit: 1,
       pagination: true,
       req,
       where: appendVersionToQueryKey(query),
     })
 
-    return docs[0] as ResolvedUploadDocument | undefined
+    doc = docs[0] ?? null
   }
 
-  return (doc as null | ResolvedUploadDocument) ?? undefined
+  if (!doc) {
+    return
+  }
+  return (
+    locale ? getExactFileDocument({ collection: config, doc, locale }) : doc
+  ) as ResolvedUploadDocument
+}
+
+/** The file URL identifies the owner, irrespective of the locale sent by the browser. */
+export function requestForFileLocale({
+  locale,
+  req,
+}: {
+  locale: string
+  req: PayloadRequest
+}): PayloadRequest {
+  const scoped = isolateObjectProperty(req, [
+    'locale',
+    'fallbackLocale',
+    'fileTransform',
+    'query',
+    'searchParams',
+  ])
+  scoped.locale = locale
+  scoped.fallbackLocale = false
+  scoped.query = { ...req.query, 'fallback-locale': 'none', locale }
+  if (req.searchParams?.has('locale')) {
+    const searchParams = new URLSearchParams(req.searchParams)
+    searchParams.set('locale', locale)
+    Object.assign(scoped, { searchParams })
+  }
+  return scoped
+}
+
+export async function findLocalizedFileOwner(args: {
+  collection: Collection
+  filename: string
+  prefix?: string
+  req: PayloadRequest
+}): Promise<{ document: ResolvedUploadDocument; req: PayloadRequest } | undefined> {
+  const { localization } = args.req.payload.config
+  if (localization) {
+    for (const locale of localization.localeCodes) {
+      const req = requestForFileLocale({ locale, req: args.req })
+      const document = await resolveUploadDocument({ ...args, req })
+      if (
+        document &&
+        getUploadFileObjects({ doc: document }).some(
+          ({ value }) => value.filename === args.filename,
+        )
+      ) {
+        return { document, req }
+      }
+    }
+  }
 }

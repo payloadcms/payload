@@ -55,6 +55,7 @@ import {
   versionedS3MediaSlug,
 } from './shared.js'
 import {
+  localizedCloudAdapter,
   publicVersionedCloudAdapter,
   referencedVersionedCloudAdapter,
   versionedCloudAdapter,
@@ -247,6 +248,7 @@ export function buildPluginCloudStorageIntConfig({
 
   const versionedCloudPlugin = cloudStoragePlugin({
     collections: {
+      'localized-cloud': { adapter: localizedCloudAdapter },
       [referencedCloudMediaSlug]: { adapter: referencedVersionedCloudAdapter },
       [unversionedCloudMediaSlug]: { adapter: versionedCloudAdapter },
       [versionedCloudMediaSlug]: { adapter: versionedCloudAdapter },
@@ -270,6 +272,17 @@ export function buildPluginCloudStorageIntConfig({
         },
       },
       collections: [
+        {
+          ...VersionedCloudMedia,
+          slug: 'localized-cloud',
+          upload: { localized: true },
+          versions: true,
+        },
+        {
+          ...ReferencedCloudMedia,
+          slug: 'localized-staging',
+          upload: { localized: true, staticDir: path.resolve(dirname, 'media', 'localized') },
+        },
         Media,
         MediaWithCompositePrefixes,
         MediaWithCustomURL,
@@ -290,6 +303,7 @@ export function buildPluginCloudStorageIntConfig({
         VersionedS3Media,
       ],
       endpoints: r2UploadEndpoints,
+      localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
       plugins: [testMetadataPlugin, versionedCloudPlugin, disabledStoragePlugin],
       storage: storagePlugin ? [storagePlugin] : [],
       typescript: {

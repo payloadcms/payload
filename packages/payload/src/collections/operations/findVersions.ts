@@ -13,8 +13,11 @@ import { validateSortQuery } from '../../database/queryValidation/validateSortQu
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { NotFound } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
-import { checkFileAccess } from '../../uploads/checkFileAccess.js'
 import { markHistoricalFileURLs } from '../../uploads/fileVersioning/markHistoricalFileURLs.js'
+import {
+  checkVersionFileAccess,
+  getVersionFileSelect,
+} from '../../uploads/fileVersioning/versionRead.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { hasVersionsEnabled } from '../../utilities/getVersionsConfig.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
@@ -130,6 +133,7 @@ export const findVersionsOperation = async <TData extends TypeWithVersion<TData>
     }),
     versions: true,
   })
+  const dbSelect = getVersionFileSelect({ collection: collectionConfig, overrideAccess, select })
 
   // /////////////////////////////////////
   // Find
@@ -146,21 +150,14 @@ export const findVersionsOperation = async <TData extends TypeWithVersion<TData>
     page: sanitizedPage,
     pagination,
     req,
-    select,
+    select: dbSelect,
     sort,
     where: fullWhere,
   })
 
   if (collectionConfig.upload && !overrideAccess) {
     for (const row of paginatedDocs.docs) {
-      const filename = (row.version as Record<string, unknown>)?.filename
-
-      await checkFileAccess({
-        collection: args.collection,
-        documentID: row.parent,
-        filename: typeof filename === 'string' ? filename : '',
-        req,
-      })
+      await checkVersionFileAccess({ collection: args.collection, req, row, select })
     }
   }
 

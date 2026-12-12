@@ -1,8 +1,10 @@
 import crypto from 'node:crypto'
 
+import type { CollectionSlug } from '../index.js'
 import type { PayloadRequest } from '../types/index.js'
 
 import { APIError } from '../errors/APIError.js'
+import { requireFileLocale } from './localizedFile.js'
 
 type ClientUploadReceipt = {
   _objectKey?: string
@@ -13,6 +15,7 @@ type ClientUploadReceipt = {
   expiresAt: number
   filename: string
   filePrefix: string
+  locale?: string
   storageFilePath: string
   /** The upload session that stored the file. A save keeps the session's object while it runs. */
   uploadSessionID?: number | string
@@ -24,6 +27,21 @@ type ClientUploadReceipt = {
 export const CLIENT_UPLOAD_RECEIPT_LIFETIME_MS = 6 * 60 * 60 * 1000
 // Separates these signatures from any future receipt format.
 const DOMAIN = 'payload-client-upload-receipt-v1'
+
+/** Only collections with localized files bind uploads to a specific locale. */
+export const getClientUploadLocale = ({
+  collectionSlug,
+  req,
+}: {
+  collectionSlug: string
+  req: PayloadRequest
+}): string | undefined => {
+  const collection = req.payload.collections?.[collectionSlug as CollectionSlug]?.config
+  if (!collection?.upload?.localized) {
+    return undefined
+  }
+  return requireFileLocale({ collection, req })
+}
 
 export const createClientUploadReceipt = ({
   _objectKey,
@@ -54,6 +72,7 @@ export const createClientUploadReceipt = ({
     expiresAt: Date.now() + CLIENT_UPLOAD_RECEIPT_LIFETIME_MS,
     filename,
     filePrefix,
+    locale: getClientUploadLocale({ collectionSlug, req }),
     storageFilePath,
     ...(uploadSessionID !== undefined && { uploadSessionID }),
     ...getUser(req),
@@ -121,7 +140,9 @@ export const verifyClientUploadReceipt = ({
     decodedReceipt.userCollection !== user.userCollection ||
     decodedReceipt.userID !== user.userID ||
     (collectionSlug !== undefined && decodedReceipt.collectionSlug !== collectionSlug) ||
-    (filename !== undefined && decodedReceipt.filename !== filename)
+    (filename !== undefined && decodedReceipt.filename !== filename) ||
+    decodedReceipt.locale !==
+      getClientUploadLocale({ collectionSlug: decodedReceipt.collectionSlug, req })
   ) {
     throwInvalidReference()
   }
@@ -179,6 +200,7 @@ const isReceipt = (value: unknown): value is ClientUploadReceipt => {
     Number.isFinite(data.expiresAt) &&
     typeof data.storageFilePath === 'string' &&
     typeof data.filePrefix === 'string' &&
+    (data.locale === undefined || typeof data.locale === 'string') &&
     typeof data.filename === 'string' &&
     (data.uploadSessionID === undefined ||
       typeof data.uploadSessionID === 'string' ||

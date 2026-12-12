@@ -61,6 +61,7 @@ import { fileURLToPath } from 'url'
 import type { Args, SQLiteAdapter, WalConfig } from './types.js'
 
 import { connect } from './connect.js'
+import { lockUploadVersionParent } from './lockUploadVersionParent.js'
 
 const filename = fileURLToPath(import.meta.url)
 
@@ -211,6 +212,8 @@ export function sqliteAdapter(args: Args): DatabaseAdapterObj<SQLiteAdapter> {
       indexes: new Set<string>(),
       init,
       insert,
+      lockUploadVersionParent:
+        args.transactionOptions === false ? undefined : lockUploadVersionParent,
       migrate,
       migrateDown,
       migrateFresh,

@@ -27,6 +27,7 @@ export const queryDrafts: QueryDrafts = async function queryDrafts(
     req,
     select,
     sort: sortArg,
+    versionIDsByDocument,
     where = {},
   },
 ) {
@@ -184,9 +185,11 @@ export const queryDrafts: QueryDrafts = async function queryDrafts(
   })
 
   for (let i = 0; i < result.docs.length; i++) {
+    const versionID = result.docs[i].id
     const id = result.docs[i].parent
     result.docs[i] = result.docs[i].version ?? {}
     result.docs[i].id = id
+    versionIDsByDocument?.set(result.docs[i], versionID)
   }
 
   return result

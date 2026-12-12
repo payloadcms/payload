@@ -51,6 +51,7 @@ import { findGlobalVersions } from './findGlobalVersions.js'
 import { findOne } from './findOne.js'
 import { findVersions } from './findVersions.js'
 import { init } from './init.js'
+import { lockUploadVersionParent } from './lockUploadVersionParent.js'
 import { migrateFresh } from './migrateFresh.js'
 import { queryDrafts } from './queryDrafts.js'
 import { beginTransaction } from './transactions/beginTransaction.js'
@@ -322,6 +323,7 @@ export function mongooseAdapter({
       findOne,
       findVersions,
       init,
+      lockUploadVersionParent: transactionOptions === false ? undefined : lockUploadVersionParent,
       migrateFresh,
       migrationDir,
       packageName: '@payloadcms/db-mongodb',

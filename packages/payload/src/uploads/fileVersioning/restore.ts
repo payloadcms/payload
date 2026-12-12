@@ -11,6 +11,13 @@ import { ValidationError } from '../../errors/ValidationError.js'
 import { deepCopyObject } from '../../utilities/deepCopyObject.js'
 import { deepFreeze } from '../../utilities/deepFreeze.js'
 import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
+import { getSafeFileName } from '../getSafeFilename.js'
+import {
+  completeFileData,
+  getExactFileDocument,
+  getFileLocales,
+  setFileLocale,
+} from '../localizedFile.js'
 import {
   getTransformDefinitionError,
   getTransformStateError,
@@ -19,18 +26,23 @@ import { archiveOutgoingLocalFiles, replaceStoredFileReferences } from './archiv
 import { removeUnreferencedStagedObjects, scheduleUnreferencedFileCleanup } from './cleanup.js'
 import { runFileOperationPlan, shareFileOperationScope } from './fileOperationManager.js'
 import { copyLocalFile } from './localStorage.js'
-import { getArchivedFilename } from './naming.js'
+import { getArchivedFilename, normalizeStorageKey } from './naming.js'
 import { runRequestTimeFileRestore } from './restoreRequestTime.js'
 import {
   collectStoredFiles,
   getStoredFileIdentity,
   getUploadFileEntries,
+  getUploadFileObject,
+  getUploadFileObjects,
   withLegacyCloudUploadFileData,
 } from './storedFiles.js'
 
 export type FileRestoreArgs<T> = {
   collection: SanitizedCollectionConfig
+  /** A whole-document restore copies a key shared across locales only once. */
+  copiedKeys?: Map<string, string>
   current: JsonObject
+  destinationPrefix?: string
   id: number | string
   req: PayloadRequest
   selected: JsonObject
@@ -57,6 +69,48 @@ export const isolateRestoreRequest = ({ req }: { req: PayloadRequest }): Payload
  * request time keeps that file request-time, and never gets new stored files.
  */
 export const runFileRestore = async <T>(args: FileRestoreArgs<T>): Promise<T> => {
+  if (args.collection.upload.localized) {
+    const { collection, current, selected } = args
+    const copiedKeys = new Map<string, string>()
+    const locales = [
+      ...new Set([
+        ...getFileLocales({ collection, doc: selected }),
+        ...getFileLocales({ collection, doc: current }),
+      ]),
+    ]
+    const restoreNext = (index: number, restored: JsonObject): Promise<T> => {
+      const locale = locales[index]
+      if (!locale) {
+        return args.write(restored)
+      }
+      const req = isolateObjectProperty(args.req, ['locale', 'fallbackLocale'])
+      req.locale = locale
+      req.fallbackLocale = null
+      shareFileOperationScope({ owner: args.req, req })
+      return runScalarFileRestore({
+        ...args,
+        copiedKeys,
+        current: getExactFileDocument({ collection, doc: current, locale }),
+        req,
+        selected: getExactFileDocument({ collection, doc: selected, locale }),
+        write: (file) =>
+          restoreNext(
+            index + 1,
+            setFileLocale({
+              collection,
+              doc: restored,
+              file: completeFileData({ collection, file }),
+              locale,
+            }),
+          ),
+      })
+    }
+    return restoreNext(0, selected)
+  }
+  return runScalarFileRestore(args)
+}
+
+export const runScalarFileRestore = async <T>(args: FileRestoreArgs<T>): Promise<T> => {
   await assertRestoredTransformsValid(args)
 
   const entries = getUploadFileEntries({
@@ -73,7 +127,9 @@ export const runFileRestore = async <T>(args: FileRestoreArgs<T>): Promise<T> =>
 export const runStoredFileRestore = async <T>({
   id,
   collection,
+  copiedKeys,
   current,
+  destinationPrefix,
   req,
   selected,
   write,
@@ -122,6 +178,16 @@ export const runStoredFileRestore = async <T>({
     ),
   )
   const selectedForCurrent = { ...stored, variants: restoredVariants }
+  if (destinationPrefix !== undefined && collection.upload.fileOperations) {
+    // Source keys have already been collected. Give each destination its own metadata.
+    const destination = deepCopyObject(selectedForCurrent)
+    for (const { value } of getUploadFileObjects({ doc: destination })) {
+      if (typeof value.filename === 'string') {
+        value.prefix = destinationPrefix
+      }
+    }
+    Object.assign(selectedForCurrent, destination)
+  }
 
   const staticDir = collection.upload.staticDir
   const cloudOperations = collection.upload.fileOperations
@@ -145,16 +211,20 @@ export const runStoredFileRestore = async <T>({
   }
 
   const currentIdentities = new Set(currentFiles.map(getStoredFileIdentity))
-  const replacements = new Map<string, string>()
+  const replacements = copiedKeys ?? new Map<string, string>()
   let restored: JsonObject = selectedForCurrent
 
   return runFileOperationPlan({
-    cleanupStagedAfterWriteFailure: (objects) =>
+    cleanupStagedAfterWriteFailure: ({ objects, req }) =>
       removeUnreferencedStagedObjects({ collection, objects, req }),
     req,
     stage: async ({ trackStagedObject }) => {
       for (const file of storedFiles) {
-        if (currentIdentities.has(getStoredFileIdentity(file))) {
+        const identity = getStoredFileIdentity(file)
+        if (
+          replacements.has(identity) ||
+          (!collection.upload.localized && currentIdentities.has(identity))
+        ) {
           continue
         }
 
@@ -163,7 +233,30 @@ export const runStoredFileRestore = async <T>({
           filename: path.posix.basename(file.key),
           versionID: randomUUID(),
         })
-        const key = directory === '.' ? filename : `${directory}/${filename}`
+        if (collection.upload.localized) {
+          await getSafeFileName({
+            collectionSlug: collection.slug,
+            desiredFilename: filename,
+            prefix:
+              destinationPrefix ??
+              (typeof selected.prefix === 'string' ? selected.prefix : undefined),
+            req,
+            requireExactName: true,
+            reserve: true,
+          })
+        }
+        let key = directory === '.' ? filename : `${directory}/${filename}`
+        if (cloudOperations && destinationPrefix !== undefined) {
+          const entry = getUploadFileObject({ doc: stored, role: file.roles[0]! })
+          const logicalDirectory = path.posix.dirname(String(entry!.filename))
+          key = normalizeStorageKey({
+            key: cloudOperations.resolveStorageKey({
+              _objectKey: typeof entry!._objectKey === 'string' ? entry!._objectKey : undefined,
+              filename: path.posix.join(logicalDirectory, filename),
+              prefix: destinationPrefix,
+            }),
+          })
+        }
 
         if (!cloudOperations && staticDir) {
           await copyLocalFile({ from: file.key, staticDir, to: key })
@@ -176,7 +269,7 @@ export const runStoredFileRestore = async <T>({
         } else {
           throw new Error('No storage operation can restore this file')
         }
-        replacements.set(getStoredFileIdentity(file), key)
+        replacements.set(identity, key)
       }
 
       restored =
@@ -187,7 +280,9 @@ export const runStoredFileRestore = async <T>({
         }) ?? selectedForCurrent
     },
     write: async ({ trackStagedObject }) => {
-      if (staticDir && !collection.upload.disableLocalStorage) {
+      // Localized restores use fresh keys, checking that each source still exists.
+      // History can retain the outgoing keys in place until the last reference is pruned.
+      if (staticDir && !collection.upload.disableLocalStorage && !collection.upload.localized) {
         await archiveOutgoingLocalFiles({
           id,
           collection,

@@ -5,6 +5,7 @@ import type { UploadInstructions, UploadInstructionsRequest } from '../types.js'
 import { APIError } from '../../errors/index.js'
 import { assertClientUploadAccess } from '../assertClientUploadAccess.js'
 import { checkFileMetadataRestrictions } from '../checkFileRestrictions.js'
+import { getClientUploadLocale, verifyClientUploadReceipt } from '../clientUploadReceipt.js'
 import { uploadRequiresServerValidation } from '../getFileTypeIdentity.js'
 import {
   deleteStagedFile,
@@ -50,6 +51,8 @@ export const getUploadInstructions = async ({
     throw new APIError(`Upload collection ${upload.collectionSlug} was not found`, 400)
   }
 
+  getClientUploadLocale({ collectionSlug: upload.collectionSlug, req })
+
   const filesizeLimit = req.payload.config.upload.limits?.fileSize
   if (filesizeLimit && upload.filesize > filesizeLimit) {
     throw new APIError(
@@ -77,9 +80,21 @@ export const getUploadInstructions = async ({
     throw new APIError('SVG and XML files must be uploaded with the document through Payload.', 400)
   }
 
-  return uploadInstructions
-    ? uploadInstructions.generate({ ...upload, overrideAccess, req })
-    : generateStagedUploadInstructions({ ...upload, req })
+  if (!uploadInstructions) {
+    return generateStagedUploadInstructions({ ...upload, req })
+  }
+
+  const instructions = await uploadInstructions.generate({ ...upload, overrideAccess, req })
+  // A dispatch handler can obtain its receipt during transfer. HTTP uploads submit this reference unchanged.
+  if (uploadConfig.localized && instructions.type === 'http') {
+    verifyClientUploadReceipt({
+      collectionSlug: upload.collectionSlug,
+      filename: instructions.file.filename,
+      req,
+      signedReceipt: instructions.file.uploadReference.signedReceipt,
+    })
+  }
+  return instructions
 }
 
 export const uploadInstructionsEndpoint: Endpoint = {

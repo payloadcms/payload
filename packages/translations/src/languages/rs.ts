@@ -207,6 +207,12 @@ export const rsTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Постоји проблем при поништавању објаве овог документа.',
     unspecific: 'Дошло је до грешке.',
     unverifiedEmail: 'Молимо вас да верификујете своју е-пошту пре пријаве.',
+    uploadFilenameBusy:
+      'Овај назив датотеке се већ користи. Изаберите други назив и покушајте поново.',
+    uploadRestoreRequiresTransactions:
+      'Враћање ове верзије датотеке захтева трансакцију базе података. Користите конфигурацију базе података која подржава враћање у оквиру трансакције и покушајте поново.',
+    uploadSessionBusy:
+      'Отпремање датотеке за овај документ није завршено. Завршите или откажите отпремање и покушајте поново.',
     urlNotAllowed: 'Dati URL nije dozvoljen.',
     userEmailAlreadyRegistered: 'Корисник са датом имејл адресом је већ регистрован.',
     userLocked: 'Овај корисник је закључан због превеликог броја неуспешних покушаја пријаве.',
@@ -808,6 +814,8 @@ export const rsTranslations: DefaultTranslationsObject = {
     publishing: 'Objavljivanje',
     restoreAsDraft: 'Vrati kao nacrt',
     restoredSuccessfully: 'Успешно враћено.',
+    restoreLocaleFile: 'Врати датотеку за језик {{locale}}',
+    restoreLocaleFileMessage: 'Из ове верзије биће враћена само датотека за језик {{locale}}.',
     restoreThisVersion: 'Врати ову верзију',
     restoring: 'Враћање...',
     reverting: 'Враћање...',

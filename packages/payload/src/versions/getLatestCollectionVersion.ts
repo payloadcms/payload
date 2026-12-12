@@ -15,21 +15,24 @@ type Args = {
   req?: PayloadRequest
 }
 
-export const getLatestCollectionVersion = async <T extends TypeWithID = any>({
+export const getLatestCollectionVersionWithMetadata = async <T extends TypeWithID = any>({
   id,
   config,
   payload,
   query,
   req,
-}: Args): Promise<T | undefined> => {
-  let latestVersion!: TypeWithVersion<T>
-
+}: Args): Promise<{
+  doc: T | undefined
+  version?: Pick<TypeWithVersion<T>, 'id' | 'updatedAt'>
+}> => {
   const whereQuery: Where = {
     and: [{ parent: { equals: id } }, { latest: { equals: true } }],
   }
 
   if (hasDraftsEnabled(config)) {
-    const { docs } = await payload.db.findVersions<T>({
+    const {
+      docs: [latestVersion],
+    } = await payload.db.findVersions<T>({
       collection: config.slug,
       limit: 1,
       locale: req?.locale || query.locale,
@@ -38,16 +41,19 @@ export const getLatestCollectionVersion = async <T extends TypeWithID = any>({
       sort: '-updatedAt',
       where: combineQueries(appendVersionToQueryKey(query.where), whereQuery),
     })
-    latestVersion = docs[0]!
+    if (latestVersion) {
+      latestVersion.version.id = id
+      return {
+        doc: latestVersion.version,
+        version: { id: latestVersion.id, updatedAt: latestVersion.updatedAt },
+      }
+    }
   }
 
-  if (!latestVersion) {
-    const doc = await payload.db.findOne<T>({ ...query, req })
-
-    return doc ?? undefined
-  }
-
-  latestVersion.version.id = id
-
-  return latestVersion.version
+  const doc = await payload.db.findOne<T>({ ...query, req })
+  return { doc: doc ?? undefined }
 }
+
+export const getLatestCollectionVersion = async <T extends TypeWithID = any>(
+  args: Args,
+): Promise<T | undefined> => (await getLatestCollectionVersionWithMetadata<T>(args)).doc

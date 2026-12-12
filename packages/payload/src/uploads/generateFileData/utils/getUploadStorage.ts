@@ -1,5 +1,6 @@
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { PayloadRequest } from '../../../types/index.js'
+import type { UploadSessionRetry } from '../../docWithFilenameExists.js'
 
 /** An original that the client uploaded to the storage provider itself. */
 export type ProviderOriginal = {
@@ -7,6 +8,9 @@ export type ProviderOriginal = {
   filename: string
   key: string
   prefix?: string
+  /** A failed save may have already written this exact object to the session's target. */
+  sessionRetry?: UploadSessionRetry
+  uploadSessionID?: number | string
 }
 
 /** Where the files of this upload are stored. */
@@ -19,6 +23,25 @@ export type UploadStorage = {
   providerOriginal?: ProviderOriginal
   /** New files are staged for the managed storage, because the client did not upload them. */
   shouldStageCloudFiles: boolean
+}
+
+export function getVerifiedProviderOriginal({
+  file,
+  req,
+}: {
+  file: PayloadRequest['file']
+  req: PayloadRequest
+}) {
+  const reference = file?.uploadReference
+  const verified = req.context?._payloadVerifiedProviderOriginal as
+    | ({ signedReceipt: string } & ProviderOriginal)
+    | undefined
+  return reference &&
+    typeof reference === 'object' &&
+    'signedReceipt' in reference &&
+    reference.signedReceipt === verified?.signedReceipt
+    ? verified
+    : undefined
 }
 
 export function getUploadStorage({
@@ -36,20 +59,16 @@ export function getUploadStorage({
   const uploadReference = file?.uploadReference
   const hasProviderDirectReference =
     uploadReference && typeof uploadReference === 'object' && !('uploadId' in uploadReference)
-  const verifiedOriginal = req.context?._payloadVerifiedProviderOriginal as
-    | ({ signedReceipt: string } & ProviderOriginal)
-    | undefined
+  const verifiedOriginal = getVerifiedProviderOriginal({ file, req })
   const providerOriginal =
-    hasProviderDirectReference &&
-    'signedReceipt' in uploadReference &&
-    uploadReference.signedReceipt === verifiedOriginal?.signedReceipt &&
-    verifiedOriginal &&
-    typeof upload.adapter === 'string'
+    hasProviderDirectReference && verifiedOriginal
       ? {
           _objectKey: verifiedOriginal._objectKey,
           filename: verifiedOriginal.filename,
           key: verifiedOriginal.key,
           prefix: verifiedOriginal.prefix,
+          sessionRetry: verifiedOriginal.sessionRetry,
+          uploadSessionID: verifiedOriginal.uploadSessionID,
         }
       : undefined
   const shouldStageCloudFiles = hasManagedCloudStorage && !hasProviderDirectReference

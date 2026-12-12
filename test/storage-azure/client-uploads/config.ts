@@ -9,6 +9,7 @@ import path from 'path'
 
 import { buildConfigWithDefaults } from '../../buildConfigWithDefaults.js'
 import { devUser } from '../../credentials.js'
+import { localizedMedia, localizedMediaSlug } from '../../plugin-cloud-storage/localizedMedia.js'
 import { Media } from '../collections/Media.js'
 import { MediaWithPrefix } from '../collections/MediaWithPrefix.js'
 import { Users } from '../collections/Users.js'
@@ -52,6 +53,7 @@ export default buildConfigWithDefaults({
       },
     },
     collections: [
+      enableAzureClientUploads(localizedMedia),
       enableAzureClientUploads(Media),
       enableAzureClientUploads(MediaWithPrefix),
       enableAzureClientUploads(MediaWithDocPrefix),
@@ -61,12 +63,14 @@ export default buildConfigWithDefaults({
       enableAzureClientUploads(MediaVideoAllowList),
       Users,
     ],
+    localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
     storage: [
       azureStorage({
         allowContainerCreate: process.env.AZURE_STORAGE_ALLOW_CONTAINER_CREATE === 'true',
         baseURL: process.env.AZURE_STORAGE_ACCOUNT_BASEURL!,
         clientUploads: true,
         collections: {
+          [localizedMediaSlug]: true,
           [mediaHeaderOnlySlug]: true,
           [mediaHeaderOnlyVideoSlug]: true,
           [mediaHeaderOnlyWithSizesSlug]: true,

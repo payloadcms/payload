@@ -428,17 +428,38 @@ test.describe('storage-s3 upload sessions E2E', () => {
   test('should finish saving from the link again after leaving it once', async ({ browser }) => {
     const { context, log, page } = await openCreateForm({ browser })
     const title = `Finished from link twice ${Date.now()}`
+    const filename = page.locator('#field-filemanager-filename')
+    const finishSaving = page
+      .locator('[data-sonner-toast][data-removed="false"]')
+      .getByRole('button', { name: 'Finish saving' })
+    const leaveUpload = async () => {
+      await page.getByRole('link', { name: 'Users' }).first().click()
+      await page.getByRole('button', { name: 'Leave anyway' }).click()
+      await expect(page).toHaveURL(/\/collections\/users/)
+    }
 
     await pickFile(page)
     await expect.poll(() => log.isStorageComplete).toBe(true)
 
-    for (let visit = 0; visit < 2; visit++) {
-      await page.getByRole('link', { name: 'Users' }).first().click()
-      await page.getByRole('button', { name: 'Leave anyway' }).click()
-      await page.getByRole('button', { name: 'Finish saving' }).click()
-      await expect(page).toHaveURL(/uploadSession=/)
-      await expect(page.locator('#field-filemanager-filename')).toBeVisible()
-    }
+    await leaveUpload()
+    await expect(finishSaving).toBeVisible()
+    // Leave the form again before the previous notification finishes dismissing.
+    await page.clock.install()
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100)
+    await finishSaving.click()
+    await expect(filename).toHaveValue(/\.mp4$/)
+    await leaveUpload()
+    await page.clock.resume()
+    await expect(finishSaving).toBeVisible()
+
+    // Back reopens the form without dismissing the current Finish saving action.
+    await page.goBack()
+    await expect(filename).toHaveValue(/\.mp4$/)
+    await leaveUpload()
+    await expect(finishSaving).toHaveCount(1)
+    await finishSaving.click()
+    await expect(page).toHaveURL(/uploadSession=/)
+    await expect(filename).toHaveValue(/\.mp4$/)
 
     await page.getByLabel('Title').fill(title)
     await page.locator('#action-save').click()

@@ -208,6 +208,11 @@ export const viTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Lỗi - Đã xảy ra vấn để khi ẩn bản tài liệu.',
     unspecific: 'Lỗi - Đã xảy ra (unspecific error).',
     unverifiedEmail: 'Vui lòng xác minh email trước khi đăng nhập.',
+    uploadFilenameBusy: 'Tên tệp này đã được sử dụng. Hãy chọn tên khác rồi thử lại.',
+    uploadRestoreRequiresTransactions:
+      'Việc khôi phục phiên bản tệp này yêu cầu một giao dịch cơ sở dữ liệu. Hãy sử dụng cấu hình cơ sở dữ liệu hỗ trợ khôi phục trong giao dịch rồi thử lại.',
+    uploadSessionBusy:
+      'Tài liệu này có một lượt tải lên chưa hoàn tất. Hãy hoàn tất hoặc hủy lượt tải lên rồi thử lại.',
     urlNotAllowed: 'URL được cung cấp không được phép.',
     userEmailAlreadyRegistered: 'Người dùng với email đã cho đã được đăng ký.',
     userLocked: 'Lỗi- Tài khoản đã bị khóa do đăng nhập thất bại nhiều lần.',
@@ -811,6 +816,8 @@ export const viTranslations: DefaultTranslationsObject = {
     publishing: 'Xuất bản',
     restoreAsDraft: 'Khôi phục như bản nháp',
     restoredSuccessfully: 'Đã khôi phục thành công.',
+    restoreLocaleFile: 'Khôi phục tệp cho ngôn ngữ {{locale}}',
+    restoreLocaleFileMessage: 'Chỉ tệp cho ngôn ngữ {{locale}} được khôi phục từ phiên bản này.',
     restoreThisVersion: 'Khôi phục về phiên bản này',
     restoring: 'Đang khôi phục...',
     reverting: 'Đang về trạng thái cũ...',

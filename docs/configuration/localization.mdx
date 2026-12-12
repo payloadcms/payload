@@ -235,6 +235,10 @@ The same parameters are available on `payload.updateGlobal()` for globals, as we
 
 ## Retrieving Localized Docs
 
+Upload collections can set `upload: { localized: true }`. Each locale then owns the main file, original, variants, and transform settings as one group. A read uses the first available file in the fallback order. Relationships can keep the same upload document ID across all locales. [Localized files](../upload/overview#localized-files)
+
+Written with AI
+
 When retrieving documents, you can specify which locale you'd like to receive as well as which fallback locale should be
 used.
 

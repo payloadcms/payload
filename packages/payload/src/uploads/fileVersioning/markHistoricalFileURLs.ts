@@ -31,34 +31,29 @@ export const markHistoricalFileURLs = <T extends Record<string, unknown>>({
     return `${value}${value.includes('?') ? '&' : '?'}version=${encodeURIComponent(String(versionID))}`
   }
 
+  const mapObject = (value: unknown, transform: (entry: unknown) => unknown): unknown =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, transform(entry)]))
+      : value
+
+  const markEntry = (entry: unknown): unknown =>
+    entry && typeof entry === 'object' && 'url' in entry
+      ? { ...entry, url: mark(entry.url) }
+      : entry
+
+  const localized =
+    req.locale === 'all' && req.payload.collections[collectionSlug]?.config.upload?.localized
   const marked: Record<string, unknown> = { ...doc }
-
-  if (typeof doc.url === 'string') {
-    marked.url = mark(doc.url)
+  const markFields = {
+    original: markEntry,
+    thumbnailURL: mark,
+    url: mark,
+    variants: (value: unknown) => mapObject(value, markEntry),
   }
-
-  if (doc.original && typeof doc.original === 'object' && !Array.isArray(doc.original)) {
-    const original = doc.original as Record<string, unknown>
-    marked.original =
-      typeof original.url === 'string' ? { ...original, url: mark(original.url) } : original
+  for (const [field, transform] of Object.entries(markFields)) {
+    if (field in doc) {
+      marked[field] = localized ? mapObject(doc[field], transform) : transform(doc[field])
+    }
   }
-
-  if (doc.variants && typeof doc.variants === 'object' && !Array.isArray(doc.variants)) {
-    marked.variants = Object.fromEntries(
-      Object.entries(doc.variants).map(([name, size]) =>
-        size &&
-        typeof size === 'object' &&
-        !Array.isArray(size) &&
-        typeof (size as Record<string, unknown>).url === 'string'
-          ? [name, { ...size, url: mark((size as Record<string, unknown>).url) }]
-          : [name, size],
-      ),
-    )
-  }
-
-  if (typeof doc.thumbnailURL === 'string') {
-    marked.thumbnailURL = mark(doc.thumbnailURL)
-  }
-
   return marked as T
 }

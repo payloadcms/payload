@@ -24,6 +24,8 @@ import {
   beginFileOperationScope,
   completeFileOperationScope,
 } from '../../uploads/fileVersioning/fileOperationManager.js'
+import { getFileReadSelect } from '../../uploads/localizedFile.js'
+import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { checkDocumentLockStatus } from '../../utilities/checkDocumentLockStatus.js'
@@ -137,6 +139,7 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
       throw new Forbidden(req.t)
     }
 
+    await assertNoCompetingUploadSession({ id: docToDelete!.id, collection: collectionConfig, req })
     // /////////////////////////////////////
     // beforeDelete - Collection
     // /////////////////////////////////////
@@ -232,7 +235,7 @@ export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect 
     let result: DataFromCollectionSlug<TSlug> = await req.payload.db.deleteOne({
       collection: collectionConfig.slug,
       req,
-      select,
+      select: getFileReadSelect({ collection: collectionConfig, select }),
       where: { id: { equals: id } },
     })
 

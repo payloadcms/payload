@@ -15,6 +15,7 @@ import {
 /* eslint-enable payload/no-relative-monorepo-imports */
 import { createUploadSessionHelpers, withBrowserFetch } from '../../__helpers/int/uploadSessions.js'
 import { test } from '../../__helpers/int/vitest.js'
+import { checkLocalizedUploadSession } from '../../plugin-cloud-storage/localizedUploadSession.js'
 import { videosMissingContainerSlug, videosSlug } from '../shared.js'
 import { uploadSessionsContainerName } from './config.js'
 
@@ -56,6 +57,15 @@ test.suite('@payloadcms/storage-azure upload sessions', { config: './config.ts' 
       await blobClient.commitBlockList([]).catch(() => undefined)
       await blobClient.deleteIfExists()
     }
+  })
+
+  test('keeps a localized upload claimed after cancellation and expiry in another locale', async ({
+    payload,
+    restClient,
+  }) => {
+    expect(
+      await checkLocalizedUploadSession({ payload, restClient, segmentUploadStatus: 201 }),
+    ).toMatchObject({ status: 'completed' })
   })
 
   test('should upload a file in blocks and create the document on completion', async ({

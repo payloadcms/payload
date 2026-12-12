@@ -15,6 +15,7 @@ export type DefaultVersionsViewProps = {
   canUpdate: boolean
   /** The previous and current file of an upload document. Shown above the field diffs. */
   FileComparison?: React.ReactNode
+  fileLocale?: string
   modifiedOnly: boolean
   RenderedDiff: React.ReactNode
   selectedLocales: string[]

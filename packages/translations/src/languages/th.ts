@@ -196,6 +196,11 @@ export const thTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'เกิดปัญหาระหว่างการยกเลิกการเผยแพร่เอกสารนี้',
     unspecific: 'เกิดปัญหาบางอย่าง',
     unverifiedEmail: 'กรุณายืนยันอีเมลของคุณก่อนเข้าสู่ระบบ',
+    uploadFilenameBusy: 'มีการใช้ชื่อไฟล์นี้อยู่แล้ว โปรดเลือกชื่ออื่นแล้วลองอีกครั้ง',
+    uploadRestoreRequiresTransactions:
+      'การกู้คืนไฟล์เวอร์ชันนี้ต้องใช้ธุรกรรมฐานข้อมูล โปรดใช้การกำหนดค่าฐานข้อมูลที่รองรับการกู้คืนภายในธุรกรรม แล้วลองอีกครั้ง',
+    uploadSessionBusy:
+      'มีการอัปโหลดที่ยังไม่เสร็จสำหรับเอกสารนี้ โปรดอัปโหลดให้เสร็จหรือยกเลิกการอัปโหลดแล้วลองอีกครั้ง',
     urlNotAllowed: 'URL ที่ให้มาไม่ได้รับอนุญาต',
     userEmailAlreadyRegistered: 'ผู้ใช้ที่มีอีเมลดังกล่าวได้ลงทะเบียนแล้ว',
     userLocked: 'บัญชีนี้ถูกล็อกเนื่องจากมีการพยายามเข้าสู่ระบบมากเกินไป',
@@ -781,6 +786,8 @@ export const thTranslations: DefaultTranslationsObject = {
     publishing: 'การเผยแพร่',
     restoreAsDraft: 'เรียกคืนเป็นร่าง',
     restoredSuccessfully: 'กู้คืนเวอร์ชันสำเร็จ',
+    restoreLocaleFile: 'กู้คืนไฟล์สำหรับภาษา {{locale}}',
+    restoreLocaleFileMessage: 'ระบบจะกู้คืนเฉพาะไฟล์สำหรับภาษา {{locale}} จากเวอร์ชันนี้',
     restoreThisVersion: 'กู้คืนเวอร์ชันนี้',
     restoring: 'กำลังกู้คืน...',
     reverting: 'กำลังย้อน...',

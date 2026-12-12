@@ -40,6 +40,8 @@ export class UploadContinuesInBackgroundError extends Error {
 }
 
 type UploadEntry = {
+  /** Adopted from a link: the bytes are already in storage and not in this browser. */
+  adoptionKey?: string
   collectionSlug: UploadCollectionSlug
   controller: AbortController
   /** Rejects the waiting save when the form unmounts. */
@@ -52,8 +54,6 @@ type UploadEntry = {
   hasIntent: boolean
   /** Pending request that stores the intent. Never rejects; background completion waits for it. */
   intentRequest?: Promise<void>
-  /** Adopted from a link: the bytes are already in storage and not in this browser. */
-  isAdopted?: boolean
   isAttached: boolean
   /** Counted in `isSaveWaitingOnUpload` until the upload settles. */
   isCountedAsWaitingSave?: boolean
@@ -62,6 +62,7 @@ type UploadEntry = {
   isSettled: boolean
   /** Whether a save has consumed or is waiting on this upload. */
   isWaitedOn: boolean
+  locale?: string
   session: Promise<ClientUploadSession>
   /**
    * The session's ID once known, or the session being resumed until it resolves. Tells other tabs
@@ -79,7 +80,7 @@ export type UploadSessionsContext = {
    * Attaches a form to a session whose storage is already complete, e.g. from a "finish saving"
    * link. Returns a placeholder file for the form's file field, or null if the session cannot be used.
    */
-  adopt: (args: { sessionID: string }) => Promise<File | null>
+  adopt: (args: { locale?: string; sessionID: string }) => Promise<File | null>
   /** Cancels the upload started for a file the form no longer holds. */
   cancel: (args: { file: File }) => void
   /** The form holding this file unmounted; the coordinator keeps the upload going. */
@@ -101,6 +102,7 @@ export type UploadSessionsContext = {
     /** The document's storage prefix, which places the stored object. */
     docPrefix?: string
     file: File
+    locale?: string
     /** A session this file already started, resumed instead of creating another one. */
     resumeSessionID?: string
     targetID?: number | string
@@ -146,6 +148,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
   const ownerGenerationRef = useRef(0)
   /** Upload toasts that belong to the signed-in user and are dismissed when the user changes. */
   const toastIDsRef = useRef(new Set<string>())
+  const readyToastIDsBySession = useRef(new Map<string, string>())
 
   const trackToast = useCallback(({ id }: { id: string }) => {
     toastIDsRef.current.add(id)
@@ -162,8 +165,8 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       entriesRef.current.delete(entry.formFile)
     }
 
-    if (entry.isAdopted && entry.sessionID) {
-      adoptionsRef.current.delete(entry.sessionID)
+    if (entry.adoptionKey) {
+      adoptionsRef.current.delete(entry.adoptionKey)
     }
   }, [])
   const [waitingSaveCount, setWaitingSaveCount] = useState(0)
@@ -192,7 +195,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
   /** Opens the session's document with the upload attached, so the user can finish saving. */
   const getFinishSavingURL = useCallback(
     ({ session }: { session: ClientUploadSession }) =>
-      `${getDocumentURL({ id: session.targetID, collectionSlug: session.collectionSlug })}${qs.stringify({ uploadSession: session.id }, { addQueryPrefix: true })}`,
+      `${getDocumentURL({ id: session.targetID, collectionSlug: session.collectionSlug })}${qs.stringify({ locale: session.locale, uploadSession: session.id }, { addQueryPrefix: true })}`,
     [getDocumentURL],
   )
 
@@ -200,10 +203,12 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
     ({
       id,
       collectionSlug,
+      locale,
       toastID,
     }: {
       collectionSlug: string
       id: number | string
+      locale?: string
       /** The upload's progress toast, replaced in place. */
       toastID?: string
     }) => {
@@ -212,7 +217,10 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         id: trackToast({ id: toastID ?? `upload-session-saved-${collectionSlug}-${id}` }),
         action: {
           label: t('general:open'),
-          onClick: () => router.push(getDocumentURL({ id, collectionSlug })),
+          onClick: () =>
+            router.push(
+              `${getDocumentURL({ id, collectionSlug })}${qs.stringify({ locale }, { addQueryPrefix: true })}`,
+            ),
         },
         closeButton: true,
         duration: Infinity,
@@ -223,14 +231,31 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
 
   const showReadyToFinish = useCallback(
     ({ session, toastID }: { session: ClientUploadSession; toastID?: string }) => {
+      const sessionID = String(session.id)
+      const readyToasts = readyToastIDsBySession.current
+      const id = readyToasts.get(sessionID) ?? toastID ?? `upload-session-ready-${uuidv4()}`
+      readyToasts.set(sessionID, id)
+
+      // Sonner finishes dismissing an action after its exit animation. A new offer needs its own ID.
+      const forgetOffer = () => {
+        if (readyToasts.get(sessionID) === id) {
+          readyToasts.delete(sessionID)
+          toastIDsRef.current.delete(id)
+        }
+      }
+
       toast.info(t('upload:uploadReadyToFinishSaving', { filename: session.file.filename }), {
-        id: trackToast({ id: toastID ?? `upload-session-ready-${session.id}` }),
+        id: trackToast({ id }),
         action: {
           label: t('upload:finishSaving'),
-          onClick: () => router.push(getFinishSavingURL({ session })),
+          onClick: () => {
+            forgetOffer()
+            router.push(getFinishSavingURL({ session }))
+          },
         },
         closeButton: true,
         duration: Infinity,
+        onDismiss: forgetOffer,
       })
     },
     [getFinishSavingURL, router, t, trackToast],
@@ -265,6 +290,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         showSaved({
           id: doc.id,
           collectionSlug: session.collectionSlug,
+          locale: session.locale,
           toastID: progress?.id ?? toastID,
         })
       } catch (err) {
@@ -293,7 +319,14 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
   )
 
   const start = useCallback<UploadSessionsContext['start']>(
-    ({ collectionSlug, docPrefix, file, resumeSessionID, targetID }) => {
+    ({
+      collectionSlug,
+      docPrefix,
+      file,
+      locale = config.localization ? config.localization.defaultLocale : undefined,
+      resumeSessionID,
+      targetID,
+    }) => {
       const collectionConfig = getEntityConfig({ collectionSlug })
 
       // The save only sends a stored file reference when the Admin uses upload instructions;
@@ -305,6 +338,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         return false
       }
 
+      const uploadLocale = collectionConfig.upload.localized ? locale : undefined
       const controller = new AbortController()
       const toastID = trackToast({ id: `upload-session-${uuidv4()}` })
       let detach: UploadEntry['detach'] = () => {}
@@ -322,6 +356,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
           collectionSlug,
           docPrefix,
           file,
+          locale: uploadLocale,
           targetID,
           ...requestArgs,
         })
@@ -332,7 +367,8 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       const session = resumeSessionID
         ? getUploadSession({ id: resumeSessionID, ...requestArgs }).then(
             (existing) =>
-              existing.status === 'pending' || existing.status === 'active'
+              (existing.status === 'pending' || existing.status === 'active') &&
+              existing.locale === uploadLocale
                 ? existing
                 : createSession(),
             (err: unknown) => {
@@ -377,6 +413,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         isAttached: true,
         isSettled: false,
         isWaitedOn: false,
+        locale: uploadLocale,
         session,
         sessionID: resumeSessionID,
         startedDocPrefix: docPrefix,
@@ -446,6 +483,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       return true
     },
     [
+      config.localization,
       finishInBackground,
       getEntityConfig,
       getErrorMessage,
@@ -587,18 +625,18 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
 
       // Storage holds the object under the prefix picked at start, so a file whose prefix changed
       // since then is uploaded again. Adopted uploads have no bytes here to send again.
-      if (docPrefix !== entry.startedDocPrefix && !entry.isAdopted) {
-        const { collectionSlug, targetID } = entry
+      if (docPrefix !== entry.startedDocPrefix && !entry.adoptionKey) {
+        const { collectionSlug, locale, targetID } = entry
 
         cancel({ file })
 
-        if (!start({ collectionSlug, docPrefix, file, targetID })) {
+        if (!start({ collectionSlug, docPrefix, file, locale, targetID })) {
           return null
         }
 
         entry = entriesRef.current.get(file)!
       } else if (entry.isFailed) {
-        const { collectionSlug, sessionID, startedDocPrefix, targetID } = entry
+        const { collectionSlug, locale, sessionID, startedDocPrefix, targetID } = entry
 
         removeEntry(entry)
         toast.dismiss(entry.toastID)
@@ -608,6 +646,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
             collectionSlug,
             docPrefix: startedDocPrefix,
             file,
+            locale,
             resumeSessionID: sessionID,
             targetID,
           })
@@ -637,13 +676,22 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
   )
 
   const adoptSession = useCallback(
-    async ({ sessionID }: { sessionID: string }): Promise<File | null> => {
+    async ({
+      adoptionKey,
+      locale,
+      sessionID,
+    }: {
+      adoptionKey: string
+      locale?: string
+      sessionID: string
+    }): Promise<File | null> => {
       const ownerGeneration = ownerGenerationRef.current
       const session = await getUploadSession({ id: sessionID, ...requestArgs }).catch(() => null)
 
       if (
         ownerGeneration !== ownerGenerationRef.current ||
         !session?.isStorageComplete ||
+        (session.locale !== undefined && session.locale !== locale) ||
         session.status === 'completed'
       ) {
         return null
@@ -658,13 +706,14 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
         detach: () => {},
         detached: new Promise<never>(() => {}),
         // Settled entries always mint a fresh reference when a save asks for one.
+        adoptionKey,
         file: new Promise<never>(() => {}),
         formFile: placeholder,
         hasIntent: session.hasIntent,
-        isAdopted: true,
         isAttached: true,
         isSettled: true,
         isWaitedOn: false,
+        locale: session.locale,
         session: Promise.resolve(session),
         sessionID: String(session.id),
         targetID: session.targetID ?? undefined,
@@ -677,19 +726,20 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
   )
 
   const adopt = useCallback<UploadSessionsContext['adopt']>(
-    ({ sessionID }) => {
-      const existing = adoptionsRef.current.get(sessionID)
+    ({ locale, sessionID }) => {
+      const adoptionKey = JSON.stringify([sessionID, locale])
+      const existing = adoptionsRef.current.get(adoptionKey)
 
       if (existing !== undefined) {
         return existing
       }
 
-      const adoption = adoptSession({ sessionID })
+      const adoption = adoptSession({ adoptionKey, locale, sessionID })
 
-      adoptionsRef.current.set(sessionID, adoption)
+      adoptionsRef.current.set(adoptionKey, adoption)
       void adoption.then((placeholder) => {
         if (!placeholder) {
-          adoptionsRef.current.delete(sessionID)
+          adoptionsRef.current.delete(adoptionKey)
         }
       })
 
@@ -707,7 +757,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       }
 
       // Mirrors `getUploadedFile`, which restarts or resumes these uploads before the save goes on.
-      const isRestartedForPrefix = docPrefix !== entry.startedDocPrefix && !entry.isAdopted
+      const isRestartedForPrefix = docPrefix !== entry.startedDocPrefix && !entry.adoptionKey
 
       return !entry.isSettled || entry.isFailed === true || isRestartedForPrefix
     },
@@ -739,6 +789,7 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
     }
 
     toastIDsRef.current.clear()
+    readyToastIDsBySession.current.clear()
   }, [userID])
 
   useBeforeUnload(

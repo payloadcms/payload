@@ -17,6 +17,7 @@ import { afterChange } from '../../fields/hooks/afterChange/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { beforeChange } from '../../fields/hooks/beforeChange/index.js'
 import { beforeValidate } from '../../fields/hooks/beforeValidate/index.js'
+import { assertFileFieldAccess } from '../../uploads/assertFileFieldAccess.js'
 import { hideCloudStorageState } from '../../uploads/fileVersioning/cloudStorage.js'
 import {
   abortFileOperationScope,
@@ -25,7 +26,17 @@ import {
   shareFileOperationScope,
 } from '../../uploads/fileVersioning/fileOperationManager.js'
 import { isolateRestoreRequest, runFileRestore } from '../../uploads/fileVersioning/restore.js'
+import {
+  completeFileData,
+  coreFileFields,
+  getExactFileDocument,
+  getFileFieldNames,
+  getFileLocales,
+  getFileReadSelect,
+} from '../../uploads/localizedFile.js'
 import { restoreUploadDataFromDocument } from '../../uploads/sanitizeUploadData.js'
+import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
+import { withRestoreVersionWrite } from '../../uploads/sessions/withRestoreVersionWrite.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
 import { deepCopyObjectSimple } from '../../utilities/deepCopyObject.js'
@@ -36,7 +47,8 @@ import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
 import { killTransaction } from '../../utilities/killTransaction.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
-import { getLatestCollectionVersion } from '../../versions/getLatestCollectionVersion.js'
+import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
+import { getLatestCollectionVersionWithMetadata } from '../../versions/getLatestCollectionVersion.js'
 import { getRestoredStatusesToAuthorize } from '../../versions/getRestoredStatusesToAuthorize.js'
 import { saveVersion } from '../../versions/saveVersion.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
@@ -201,16 +213,114 @@ export const restoreVersionOperation = async <
       })
     }
 
+    await assertNoCompetingUploadSession({ id: parentDocID, collection: collectionConfig, req })
     // /////////////////////////////////////
     // fetch previousDoc
     // /////////////////////////////////////
-    const prevDocWithLocales = await getLatestCollectionVersion({
-      id: parentDocID,
-      config: collectionConfig,
-      payload,
-      query: findOneArgs,
-      req,
-    })
+    const { doc: prevDocWithLocales, version: currentVersion } =
+      await getLatestCollectionVersionWithMetadata({
+        id: parentDocID,
+        config: collectionConfig,
+        payload,
+        query: findOneArgs,
+        req,
+      })
+
+    if (collectionConfig.upload?.localized && !overrideAccess) {
+      const collection = collectionConfig
+      const fields = collection.flattenedFields.filter(({ name }) =>
+        getFileFieldNames(collection).has(name),
+      )
+      const locales = new Set([
+        ...getFileLocales({ collection, doc: versionToRestoreWithLocales }),
+        ...getFileLocales({ collection, doc: prevDocWithLocales }),
+      ])
+      const latestDraft = draftArg ? currentVersion : undefined
+      for (const fileLocale of locales) {
+        const scoped = isolateObjectProperty(req, ['fallbackLocale', 'locale'])
+        scoped.locale = fileLocale
+        scoped.fallbackLocale = false
+        const source = getExactFileDocument({
+          collection,
+          doc: versionToRestoreWithLocales,
+          locale: fileLocale,
+        })
+        const current = getExactFileDocument({
+          collection,
+          doc: prevDocWithLocales,
+          locale: fileLocale,
+        })
+        const data = completeFileData({ collection, file: source })
+        const status = versionToRestoreWithLocales._status
+        data._status = draftArg
+          ? 'draft'
+          : typeof status === 'object' && status
+            ? status[fileLocale]
+            : status
+        const access = await executeAccess(
+          { id: parentDocID, slug: collection.slug, data, req: scoped },
+          collection.access.update,
+        )
+        if (hasWhereAccessResult(access)) {
+          const query = {
+            collection: collection.slug,
+            locale: fileLocale,
+            req: scoped,
+            select: { id: true } as const,
+          }
+          const permitted = latestDraft
+            ? (
+                await payload.db.findVersions({
+                  ...query,
+                  limit: 1,
+                  pagination: false,
+                  where: combineQueries(
+                    { id: { equals: latestDraft.id } },
+                    appendVersionToQueryKey(access),
+                  ),
+                })
+              ).docs[0]
+            : await payload.db.findOne({
+                ...query,
+                where: combineQueries({ id: { equals: parentDocID } }, access),
+              })
+          if (!permitted) {
+            throw new Forbidden(req.t)
+          }
+        }
+        if (source.filename) {
+          await payload.findVersionByID({
+            id: String(id),
+            collection: collection.slug,
+            depth: 0,
+            fallbackLocale: false,
+            locale: fileLocale,
+            overrideAccess: false,
+            req: scoped,
+          })
+          await assertFileFieldAccess({
+            id: parentDocID,
+            collection,
+            data: source,
+            doc: source,
+            fields,
+            operation: 'read',
+            req: scoped,
+            siblingData: source,
+          })
+        }
+        await assertFileFieldAccess({
+          id: parentDocID,
+          collection,
+          data,
+          doc: current,
+          fields,
+          operation: 'update',
+          req: scoped,
+          siblingData: data,
+        })
+      }
+    }
 
     // originalDoc with hoisted localized data
     const validationLocale = payload.config.localization
@@ -245,6 +355,15 @@ export const restoreVersionOperation = async <
       req,
       showHiddenFields: true,
     })
+
+    // A snapshot replaces the complete file. Explicit nulls keep validators from merging
+    // the current file's filename or nested metadata into missing snapshot fields.
+    if (collectionConfig.upload?.localized) {
+      Object.assign(
+        prevVersionDoc,
+        completeFileData({ collection: collectionConfig, file: prevVersionDoc }),
+      )
+    }
 
     // /////////////////////////////////////
     // beforeValidate - Fields
@@ -345,8 +464,15 @@ export const restoreVersionOperation = async <
     result.updatedAt = new Date().toISOString()
     // Ensure status respects restoreAsDraft arg
     result._status = draftArg ? 'draft' : result._status
-    const writeRestoredVersion = async (restored: JsonObject) => {
-      if (collectionConfig.upload) {
+    const writeRestoredVersion = async (
+      restored: JsonObject,
+      writeReq: PayloadRequest = reqWithValidationLocale,
+    ) => {
+      if (collectionConfig.upload?.localized) {
+        for (const name of coreFileFields) {
+          result[name] = restored[name] ?? null
+        }
+      } else if (collectionConfig.upload) {
         result = restoreUploadDataFromDocument(result, restored, { clearMissing: true })
       }
       if (!draftArg) {
@@ -354,7 +480,7 @@ export const restoreVersionOperation = async <
           id: parentDocID,
           collection: collectionConfig.slug,
           data: result,
-          req: reqWithValidationLocale,
+          req: writeReq,
         })
       }
 
@@ -366,8 +492,8 @@ export const restoreVersionOperation = async <
         draft: draftArg,
         operation: 'restoreVersion',
         payload,
-        req: reqWithValidationLocale,
-        select,
+        req: writeReq,
+        select: getFileReadSelect({ collection: collectionConfig, select }),
       })
       return savedVersion
     }
@@ -379,7 +505,14 @@ export const restoreVersionOperation = async <
           current: prevDocWithLocales,
           req,
           selected: versionToRestoreWithLocales,
-          write: writeRestoredVersion,
+          write: (restored) =>
+            withRestoreVersionWrite({
+              id: parentDocID,
+              collection: collectionConfig,
+              expectedVersion: currentVersion,
+              req: reqWithValidationLocale,
+              write: (writeReq) => writeRestoredVersion(restored, writeReq),
+            }),
         })
       : await writeRestoredVersion(versionToRestoreWithLocales)
 

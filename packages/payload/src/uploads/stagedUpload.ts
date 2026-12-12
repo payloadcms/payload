@@ -12,6 +12,7 @@ import { jwtSign } from '../auth/jwt.js'
 import { APIError, Forbidden } from '../errors/index.js'
 import { formatAdminURL } from '../utilities/formatAdminURL.js'
 import { checkFileRestrictions } from './checkFileRestrictions.js'
+import { getClientUploadLocale } from './clientUploadReceipt.js'
 
 /**
  * Creates a signed, one-hour URL where the client can send the file bytes. The returned file value
@@ -34,6 +35,7 @@ export const generateStagedUploadInstructions = async ({
       docPrefix,
       filename,
       filesize,
+      locale: getClientUploadLocale({ collectionSlug, req }),
       mimeType,
       user: getUser(req),
     },
@@ -168,6 +170,10 @@ export const getStagedFile = async ({
     throw new Forbidden(req.t)
   }
 
+  if (upload.locale !== getClientUploadLocale({ collectionSlug, req })) {
+    throw new APIError('Invalid upload reference.', 400)
+  }
+
   const directory = await getUploadDirectory(req, upload.collectionSlug)
   const tempFilePath = path.join(directory, upload.id)
   let data: Buffer
@@ -202,6 +208,7 @@ const tokenExpiration = 60 * 60
 /** The file details stored inside the signed upload ID. */
 type StagedUploadToken = {
   id: string
+  locale?: string
   user: null | string
 } & UploadInstructionsRequest
 

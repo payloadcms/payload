@@ -5,6 +5,8 @@ import type { ResolvedUploadDocument } from '../transformers/resolveUploadDocume
 import { NotFound } from '../../errors/NotFound.js'
 import { checkFileAccess } from '../checkFileAccess.js'
 import { isOriginalFileRequest } from '../isOriginalFileRequest.js'
+import { getExactFileDocument, getFileLocales } from '../localizedFile.js'
+import { requestForFileLocale } from '../transformers/resolveUploadDocument.js'
 import {
   getUploadFileEntries,
   getUploadFileObjects,
@@ -46,7 +48,7 @@ export const resolveHistoricalFile = async ({
   prefix?: string
   req: PayloadRequest
   versionID: string
-}): Promise<HistoricalFile> => {
+}): Promise<{ req: PayloadRequest } & HistoricalFile> => {
   const { docs } = await req.payload.db.findVersions<JsonObject>({
     collection: collection.config.slug,
     limit: 1,
@@ -58,9 +60,47 @@ export const resolveHistoricalFile = async ({
   let resolveFailure: { err: unknown } | undefined
 
   try {
-    historical = matched
-      ? await resolveVersionFile({ collection, filename, isOriginal, prefix, req, row: matched })
-      : undefined
+    if (matched) {
+      if (collection.config.upload.localized) {
+        for (const locale of getFileLocales({
+          collection: collection.config,
+          doc: matched.version,
+        })) {
+          const version = getExactFileDocument({
+            collection: collection.config,
+            doc: matched.version,
+            locale,
+          })
+          const matches = getUploadFileObjects({ doc: version }).some(
+            ({ value }) => value.filename === filename,
+          )
+          if (matches) {
+            const localeReq = requestForFileLocale({ locale, req })
+            historical = await resolveVersionFile({
+              collection,
+              filename,
+              isOriginal,
+              prefix,
+              req: localeReq,
+              row: { ...matched, version },
+            })
+            if (historical) {
+              req = localeReq
+              break
+            }
+          }
+        }
+      } else {
+        historical = await resolveVersionFile({
+          collection,
+          filename,
+          isOriginal,
+          prefix,
+          req,
+          row: matched,
+        })
+      }
+    }
   } catch (err) {
     resolveFailure = { err }
   }
@@ -73,6 +113,7 @@ export const resolveHistoricalFile = async ({
     id: versionID,
     collection: collection.config.slug,
     depth: 0,
+    ...(collection.config.upload.localized && { fallbackLocale: false, locale: req.locale }),
     overrideAccess: false,
     req,
     showHiddenFields: true,
@@ -86,7 +127,7 @@ export const resolveHistoricalFile = async ({
     throw new NotFound(req.t)
   }
 
-  return historical
+  return { ...historical, req }
 }
 
 const resolveVersionFile = async ({

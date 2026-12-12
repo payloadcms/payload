@@ -1,16 +1,25 @@
 /* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test", "test.options"] }] -- Tests use the shared fixture wrapper. */
-import type { Payload } from 'payload'
+import type { ClientUploadSession, Field, Payload, UploadInstructions } from 'payload'
 
+import { cloudStoragePlugin } from '@payloadcms/plugin-cloud-storage'
+import { EventEmitter, once } from 'node:events'
 import { readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { createPayloadRequest } from 'payload'
+import { uploadSessionsCollectionSlug } from 'payload/internal'
+import * as qs from 'qs-esm'
 import sharp from 'sharp'
-import { expect, vi } from 'vitest'
+import { expect, onTestFinished, vi } from 'vitest'
+
+import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 /* eslint-disable payload/no-relative-monorepo-imports -- Exercise the internal cleanup lifecycle against saved documents and versions. */
 import { scheduleUnreferencedFileCleanup } from '../../packages/payload/src/uploads/fileVersioning/cleanup.js'
 /* eslint-enable payload/no-relative-monorepo-imports */
 import { test } from '../__helpers/int/vitest.js'
+import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
+import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
+import { Users } from './collections/Users.js'
 import {
   mediaWithDisabledPluginSlug,
   referencedCloudMediaSlug,
@@ -22,7 +31,9 @@ import {
 } from './shared.js'
 import {
   getStoredCloudFiles,
+  localizedCloudAdapter,
   publicVersionedCloudURL,
+  referencedVersionedCloudAdapter,
   versionedCloudCalls,
   versionedCloudFailure,
   versionedCloudFiles,
@@ -49,8 +60,215 @@ const getStoredFiles = async ({
   return getStoredCloudFiles(doc)
 }
 
+async function storeSessionFile({
+  bytes,
+  payload,
+  session,
+}: {
+  bytes: Buffer
+  payload: Payload
+  session: ClientUploadSession
+}) {
+  const record = await payload.db.findOne<{
+    id: number | string
+    storage: { object: { storageFilePath: string } }
+  }>({
+    collection: uploadSessionsCollectionSlug,
+    where: { id: { equals: session.id } },
+  })
+  const key = record!.storage.object.storageFilePath
+  versionedCloudFiles.set(key, bytes)
+  return key
+}
+
+const sessionsPath = `/${uploadSessionsCollectionSlug}` as const
+
+function startLocalizedUpload({
+  filename,
+  locale,
+  restClient,
+  size,
+  targetID,
+}: {
+  filename: string
+  locale?: string
+  restClient: RESTClient
+  size: number
+  targetID: number | string
+}) {
+  const query = qs.stringify({ locale }, { addQueryPrefix: true })
+  return restClient.POST(`${sessionsPath}${query}`, {
+    body: JSON.stringify({
+      collectionSlug: 'localized-cloud',
+      file: { filename, mimeType: 'image/png', size },
+      operation: 'update',
+      targetID: String(targetID),
+    }),
+  })
+}
+
+async function prepareLocalizedFormUpload({
+  payload,
+  restClient,
+}: {
+  payload: Payload
+  restClient: RESTClient
+}) {
+  const collection = 'localized-cloud'
+  const document = await payload.create({ collection, data: {}, filePath: firstFile })
+  const bytes = await readFile(secondFile)
+  const sessions = `/${uploadSessionsCollectionSlug}` as const
+  const created = await restClient.POST(`${sessions}?locale=fr`, {
+    body: JSON.stringify({
+      collectionSlug: collection,
+      file: { filename: 'retry.png', mimeType: 'image/png', size: bytes.length },
+      operation: 'update',
+      targetID: String(document.id),
+    }),
+  })
+  expect(created.status).toBe(201)
+  const session: ClientUploadSession = await created.json()
+  const path = `${sessions}/${session.id}` as const
+  const key = await storeSessionFile({ bytes, payload, session })
+  const storage = await restClient.POST(`${path}/storage`)
+  expect(storage.status).toBe(200)
+  const { file } = await storage.json()
+  const form = new FormData()
+  form.set('_payload', '{}')
+  form.set('file', JSON.stringify(file))
+  const submit = () => restClient.PATCH(`/${collection}/${document.id}?locale=fr`, { body: form })
+  return { bytes, collection, key, path, session, submit } as const
+}
+
 test.suite('versioned cloud storage', { config: './config.ts' }, () => {
-  test.afterEach(() => {
+  let finishPendingSave: (() => Promise<unknown>) | undefined
+
+  test('serves both localized uploads when their prefixes normalize to the same folder', async ({
+    payload,
+    restClient,
+  }) => {
+    const collection = 'localized-cloud'
+    const englishBytes = await readFile(firstFile)
+    const frenchBytes = await readFile(secondFile)
+    const english = await payload.create({
+      collection,
+      data: { prefix: 'one/two' },
+      file: {
+        name: 'photo.png',
+        data: englishBytes,
+        mimetype: 'image/png',
+        size: englishBytes.length,
+      },
+      locale: 'en',
+    })
+    const french = await payload.create({
+      collection,
+      data: { prefix: 'one//two' },
+      file: {
+        name: 'photo.png',
+        data: frenchBytes,
+        mimetype: 'image/png',
+        size: frenchBytes.length,
+      },
+      locale: 'fr',
+    })
+
+    expect(french.prefix).toBe(english.prefix)
+    expect(french.url).not.toBe(english.url)
+    for (const [doc, bytes] of [
+      [english, englishBytes],
+      [french, frenchBytes],
+    ] as const) {
+      const url = new URL(doc.url!, restClient.serverURL)
+      const download = await restClient.GET(`/${url.pathname.slice('/api/'.length)}${url.search}`)
+      expect(download.status).toBe(200)
+      expect(Buffer.from(await download.arrayBuffer())).toEqual(bytes)
+    }
+  })
+
+  test('restores a historical file into the current shared prefix', async ({ payload }) => {
+    const collection = 'localized-cloud'
+    const doc = await payload.create({
+      collection,
+      data: { prefix: 'before' },
+      filePath: firstFile,
+      locale: 'en',
+    })
+    const {
+      docs: [revision],
+    } = await payload.findVersions({ collection, where: { parent: { equals: doc.id } } })
+    await payload.update({
+      collection,
+      id: doc.id,
+      data: { prefix: 'after' },
+      filePath: secondFile,
+      locale: 'en',
+    })
+    const restored = await payload.restoreFileVersion({
+      collection,
+      id: revision!.id,
+      locale: 'en',
+    })
+    expect(restored.prefix).toBe('after')
+    expect(
+      versionedCloudFiles.get(
+        path.posix.join(restored.prefix!, restored._objectKey!, restored.filename!),
+      ),
+    ).toEqual(await readFile(firstFile))
+  })
+  test('copies every localized representation into the duplicate prefix', async ({ payload }) => {
+    const collection = 'localized-cloud'
+    const source = await payload.create({
+      collection,
+      data: { prefix: 'source' },
+      filePath: firstFile,
+      locale: 'en',
+    })
+    const copy = await payload.duplicate({
+      collection,
+      id: source.id,
+      data: { prefix: 'copies' },
+      locale: 'en',
+    })
+    const objects = getStoredCloudFiles(copy)
+    expect(objects.length).toBeGreaterThan(0)
+    for (const { key } of objects) {
+      expect(key.startsWith('copies/')).toBe(true)
+      expect(versionedCloudFiles.has(key)).toBe(true)
+    }
+    expect(
+      versionedCloudFiles.get(path.posix.join(copy.prefix!, copy._objectKey!, copy.filename!)),
+    ).toEqual(await readFile(firstFile))
+  })
+  test('keeps the shared prefix while another locale owns a file', async ({ payload }) => {
+    const collection = 'localized-cloud'
+    const doc = await payload.create({
+      collection,
+      data: { prefix: 'english' },
+      filePath: firstFile,
+      locale: 'en',
+    })
+    const before = new Map(versionedCloudFiles)
+    await expect(
+      payload.update({
+        collection,
+        id: doc.id,
+        data: { prefix: 'french' },
+        filePath: secondFile,
+        locale: 'fr',
+      }),
+    ).rejects.toMatchObject({ status: 400 })
+    expect((await payload.findByID({ collection, id: doc.id, locale: 'en' })).prefix).toBe(
+      'english',
+    )
+    expect(versionedCloudFiles).toEqual(before)
+  })
+  test.afterEach(async () => {
+    // A failed assertion can leave a request waiting in a hook. Finish it before clearing storage.
+    if (finishPendingSave) {
+      await Promise.allSettled([finishPendingSave()])
+      finishPendingSave = undefined
+    }
     delete publicVersionedCloudURL.signature
     versionedCloudFiles.clear()
     versionedCloudCalls.afterChanges = 0
@@ -62,6 +280,875 @@ test.suite('versioned cloud storage', { config: './config.ts' }, () => {
     versionedCloudFailure.beforeUpload = undefined
     versionedCloudFailure.deleteKey = undefined
     versionedCloudFailure.uploadNumber = 0
+  })
+
+  test('rejects unsigned custom client uploads during localized collection initialization', async () => {
+    const configure = (localized: boolean) =>
+      buildConfigWithDefaults({
+        config: {
+          collections: [Users, { slug: 'custom-uploads', fields: [], upload: { localized } }],
+          localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
+          plugins: [
+            cloudStoragePlugin({
+              collections: { 'custom-uploads': { adapter: referencedVersionedCloudAdapter } },
+            }),
+          ],
+        },
+        suite: 'custom-upload-receipts',
+      }).then(() => undefined)
+    await expect(configure(false)).resolves.toBeUndefined()
+    await expect(configure(true)).rejects.toThrow(/custom-uploads.*requiresUploadReceipt/)
+  })
+
+  test('rejects unsigned custom HTTP instructions before returning a storage URL', async ({
+    payload,
+    restClient,
+  }) => {
+    const collectionSlug = 'localized-cloud'
+    const capability = payload.collections[collectionSlug].config.upload.uploadInstructions!
+    const generate = capability.generate
+    onTestFinished(() => {
+      capability.generate = generate
+    })
+    capability.generate = ({ filename, filesize, mimeType }) => ({
+      type: 'http',
+      file: { filename, mimeType, size: filesize, uploadReference: {} },
+      request: { method: 'PUT', url: 'https://storage.example.test/file' },
+    })
+    const issueInstructions = () =>
+      restClient.POST('/upload-instructions?locale=fr', {
+        body: JSON.stringify({
+          collectionSlug,
+          filename: 'custom.png',
+          filesize: 10,
+          mimeType: 'image/png',
+        }),
+      })
+    const result = await issueInstructions()
+    expect(result.status).toBe(400)
+    expect(await result.json()).toMatchObject({
+      errors: [{ message: 'Invalid upload reference.' }],
+    })
+    capability.generate = async (args) => ({
+      type: 'http',
+      file: (await generate(args)).file,
+      request: { method: 'PUT', url: 'https://storage.example.test/file' },
+    })
+    const signed = await issueInstructions()
+    expect(signed.status).toBe(200)
+    expect(await signed.json()).toMatchObject({
+      file: { uploadReference: { signedReceipt: expect.any(String) } },
+    })
+  })
+
+  test('rejects a nested adapter metadata path during collection initialization', async () => {
+    await expect(
+      buildConfigWithDefaults({
+        config: {
+          collections: [
+            Users,
+            {
+              slug: 'localized-cloud',
+              fields: [
+                { name: 'metadata', type: 'group', fields: [{ name: 'language', type: 'text' }] },
+              ],
+              upload: { localized: true },
+            },
+          ],
+          localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
+          plugins: [
+            cloudStoragePlugin({
+              collections: {
+                'localized-cloud': {
+                  adapter: (args) => ({
+                    ...localizedCloudAdapter(args),
+                    fileSpecificFields: ['metadata.language'],
+                  }),
+                },
+              },
+            }),
+          ],
+        },
+        suite: 'localized-adapter-schema',
+      }).then(() => undefined),
+    ).rejects.toThrow(/metadata.language.*root field/)
+  })
+
+  test('validates the storage shape of declared adapter file metadata', async () => {
+    const invalid: Field[] = [
+      {
+        name: 'details',
+        type: 'group',
+        fields: [{ name: 'entries', type: 'array', fields: [{ name: 'title', type: 'text' }] }],
+      },
+      {
+        name: 'details',
+        type: 'group',
+        fields: [{ name: 'owners', type: 'relationship', relationTo: 'users' }],
+      },
+      { name: 'details', type: 'blocks', blocks: [{ slug: 'entry', fields: [] }] },
+      { name: 'details', type: 'text', hasMany: true },
+      { name: 'details', type: 'text', virtual: true },
+      { type: 'row', fields: [{ name: 'details', type: 'text' }] },
+    ]
+    const build = (field: Field) =>
+      buildConfigWithDefaults({
+        config: {
+          collections: [
+            Users,
+            { slug: 'localized-cloud', fields: [field], upload: { localized: true } },
+          ],
+          localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
+          plugins: [
+            cloudStoragePlugin({
+              collections: {
+                'localized-cloud': {
+                  adapter: (args) => ({
+                    ...localizedCloudAdapter(args),
+                    fileSpecificFields: ['details'],
+                  }),
+                },
+              },
+            }),
+          ],
+        },
+        suite: 'localized-adapter-field-types',
+      })
+    for (const field of invalid) {
+      await expect(build(field)).rejects.toThrow(/details.*(root field|JSON)/)
+    }
+    const config = await build({
+      name: 'details',
+      type: 'group',
+      fields: [
+        { name: 'format', type: 'text' },
+        { name: 'properties', type: 'json' },
+      ],
+    })
+    const collection = config.collections.find(({ slug }) => slug === 'localized-cloud')!
+    expect(
+      collection.fields.find((field) => 'name' in field && field.name === 'details'),
+    ).toMatchObject({ localized: true })
+  })
+
+  test('rejects a shared object key override in a localized cloud collection', async () => {
+    await expect(
+      buildConfigWithDefaults({
+        config: {
+          collections: [
+            Users,
+            {
+              slug: 'localized-cloud',
+              fields: [
+                { name: '_objectKey', type: 'text', localized: false },
+                { name: 'storageMarker', type: 'text' },
+              ],
+              upload: { localized: true },
+            },
+          ],
+          localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
+          plugins: [
+            cloudStoragePlugin({
+              collections: { 'localized-cloud': { adapter: localizedCloudAdapter } },
+            }),
+          ],
+        },
+        suite: 'localized-object-key-schema',
+      }),
+    ).rejects.toThrow(/_objectKey.*must be localized/)
+  })
+
+  test('keeps localized adapter field schemas when cloud storage is disabled', async () => {
+    const config = await buildConfigWithDefaults({
+      config: {
+        collections: [
+          Users,
+          {
+            slug: 'localized-cloud',
+            fields: [{ name: 'storageMarker', type: 'text' }],
+            upload: { localized: true },
+          },
+        ],
+        localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
+        plugins: [
+          cloudStoragePlugin({
+            collections: { 'localized-cloud': { adapter: localizedCloudAdapter } },
+            enabled: false,
+          }),
+        ],
+      },
+      suite: 'localized-disabled-adapter-schema',
+    })
+    const collection = config.collections.find(({ slug }) => slug === 'localized-cloud')!
+    expect(
+      collection.fields.find((field) => 'name' in field && field.name === 'storageMarker'),
+    ).toMatchObject({
+      localized: true,
+    })
+  })
+
+  test('localizes adapter metadata and the managed object key while keeping the prefix shared', ({
+    payload,
+  }) => {
+    const { fields } = payload.collections['localized-cloud'].config
+    for (const name of ['storageMarker', '_objectKey', 'url', 'original']) {
+      expect(fields.find((field) => 'name' in field && field.name === name)).toMatchObject({
+        localized: true,
+      })
+    }
+    expect(fields.find((field) => 'name' in field && field.name === 'prefix')).not.toMatchObject({
+      localized: true,
+    })
+  })
+
+  test('writes and removes exact cloud objects and adapter metadata in each locale', async ({
+    payload,
+  }) => {
+    const collection = 'localized-cloud' as const
+    const en = await payload.create({
+      collection,
+      data: { prefix: 'docs' },
+      filePath: firstFile,
+      locale: 'en',
+    })
+    const fr = await payload.update({
+      id: en.id,
+      collection,
+      data: {},
+      filePath: secondFile,
+      locale: 'fr',
+    })
+    const english = await payload.findByID({
+      id: en.id,
+      collection,
+      locale: 'en',
+      fallbackLocale: false,
+    })
+    expect(english.storageMarker).toBeTruthy()
+    expect(fr.storageMarker).toBeTruthy()
+    expect(fr.storageMarker).not.toBe(english.storageMarker)
+    expect(versionedCloudFiles.get(english.storageMarker!)).toEqual(await readFile(firstFile))
+    expect(versionedCloudFiles.get(fr.storageMarker!)).toEqual(await readFile(secondFile))
+    const before = [...versionedCloudFiles.keys()].sort()
+    versionedCloudFailure.beforeCopy = () => Promise.reject(new Error('Cloud copy failed'))
+    await expect(
+      payload.renameFile({ id: en.id, collection, filename: 'renamed.png', locale: 'fr' }),
+    ).rejects.toThrow('Cloud copy failed')
+    expect([...versionedCloudFiles.keys()].sort()).toEqual(before)
+    const current = await payload.findByID({
+      id: en.id,
+      collection,
+      locale: 'fr',
+      fallbackLocale: false,
+    })
+    expect(current.filename).toBe(fr.filename)
+    const replacement = await payload.update({
+      id: en.id,
+      collection,
+      data: {},
+      filePath: firstFile,
+      locale: 'fr',
+    })
+    expect(replacement._objectKey).toBeTruthy()
+    expect(replacement._objectKey).not.toBe(fr._objectKey)
+    const writeMetadataForFile = ({ marker, objectKey }: { marker: string; objectKey: string }) =>
+      payload.update({
+        collection,
+        data: { storageMarker: marker },
+        locale: 'fr',
+        where: { and: [{ id: { equals: en.id } }, { _objectKey: { equals: objectKey } }] },
+      })
+    expect(
+      (await writeMetadataForFile({ marker: 'superseded', objectKey: fr._objectKey! })).docs,
+    ).toHaveLength(0)
+    expect(
+      (await writeMetadataForFile({ marker: 'current', objectKey: replacement._objectKey! })).docs,
+    ).toMatchObject([{ storageMarker: 'current' }])
+    const unchangedEnglish = await payload.findByID({
+      id: en.id,
+      collection,
+      locale: 'en',
+      fallbackLocale: false,
+    })
+    expect(unchangedEnglish.storageMarker).toBe(english.storageMarker)
+    const removed = await payload.update({
+      id: en.id,
+      collection,
+      data: { filename: null },
+      locale: 'fr',
+      fallbackLocale: false,
+    })
+    expect(removed.storageMarker).toBeFalsy()
+    const storedAfterRemoval = new Map(versionedCloudFiles)
+    const versions = () =>
+      payload.findVersions({ collection, where: { parent: { equals: en.id } } })
+    const retained = (await versions()).docs.map(({ id }) => id)
+    const retry = await payload.update({
+      id: en.id,
+      collection,
+      data: { filename: null },
+      locale: 'fr',
+    })
+    expect(retry.updatedAt).toBe(removed.updatedAt)
+    expect((await versions()).docs.map(({ id }) => id)).toEqual(retained)
+    expect(versionedCloudFiles).toEqual(storedAfterRemoval)
+    expect(versionedCloudFiles.get(english.storageMarker!)).toEqual(await readFile(firstFile))
+    await payload.delete({ id: en.id, collection })
+    for (const key of before) {
+      expect(versionedCloudFiles.has(key)).toBe(false)
+      expect(versionedCloudCalls.deletes.filter((deleted) => deleted === key)).toHaveLength(1)
+    }
+  })
+
+  test('requires a configured locale when issuing client and session instructions', async ({
+    restClient,
+  }) => {
+    for (const locale of ['invalid', 'all', '*']) {
+      const direct = await restClient.POST(`/upload-instructions?locale=${locale}`, {
+        body: JSON.stringify({
+          collectionSlug: 'localized-cloud',
+          filename: 'upload.png',
+          filesize: 10,
+          mimeType: 'image/png',
+        }),
+      })
+      expect(direct.status).toBe(400)
+      const session = await restClient.POST(`/${uploadSessionsCollectionSlug}?locale=${locale}`, {
+        body: JSON.stringify({
+          collectionSlug: 'localized-cloud',
+          file: { filename: 'upload.png', size: 10, mimeType: 'image/png' },
+          operation: 'create',
+        }),
+      })
+      expect(session.status).toBe(400)
+    }
+  })
+
+  test('requires fresh managed instructions after enabling file localization', async ({
+    payload,
+    restClient,
+  }) => {
+    const collectionSlug = 'localized-cloud'
+    const upload = payload.collections[collectionSlug].config.upload
+    const bytes = await readFile(firstFile)
+    const initialLocalized = upload.localized
+    onTestFinished(() => {
+      upload.localized = initialLocalized
+    })
+    upload.localized = false
+    const issued = await restClient.POST('/upload-instructions', {
+      body: JSON.stringify({
+        collectionSlug,
+        filename: 'old.png',
+        filesize: bytes.length,
+        mimeType: 'image/png',
+      }),
+    })
+    expect(issued.status).toBe(200)
+    const instructions: UploadInstructions = await issued.json()
+    upload.localized = initialLocalized
+    versionedCloudFiles.set(
+      `${String(instructions.file.uploadReference._objectKey)}/old.png`,
+      bytes,
+    )
+    const form = new FormData()
+    form.set('_payload', '{}')
+    form.set('file', JSON.stringify(instructions.file))
+    const saved = await restClient.POST(`/${collectionSlug}?locale=fr`, { body: form })
+    expect(saved.status).toBe(400)
+    expect((await payload.count({ collection: collectionSlug })).totalDocs).toBe(0)
+  })
+
+  for (const collectionSlug of ['localized-cloud', 'localized-staging'] as const) {
+    test(`binds ${collectionSlug} upload instructions to the issuance locale`, async ({
+      payload,
+      restClient,
+    }) => {
+      const bytes = await readFile(firstFile)
+      const issued = await restClient.POST('/upload-instructions?locale=fr', {
+        body: JSON.stringify({
+          collectionSlug,
+          filename: 'french.png',
+          filesize: bytes.length,
+          mimeType: 'image/png',
+        }),
+      })
+      expect(issued.status).toBe(200)
+      const instructions: UploadInstructions = await issued.json()
+      if (instructions.type === 'http') {
+        const uploadPath = new URL(instructions.request.url, restClient.serverURL).pathname.slice(
+          payload.config.routes.api.length,
+        ) as `/${string}`
+        const response = await restClient.PUT(uploadPath, {
+          body: bytes,
+          headers: instructions.request.headers,
+        })
+        // eslint-disable-next-line @vitest/no-conditional-expect -- Only the staged-file fixture uses HTTP to transfer the bytes.
+        expect(response.status).toBe(204)
+      } else {
+        versionedCloudFiles.set(
+          `${String(instructions.file.uploadReference._objectKey)}/${instructions.file.filename}`,
+          bytes,
+        )
+      }
+
+      const form = new FormData()
+      form.set('_payload', '{}')
+      form.set('file', JSON.stringify(instructions.file))
+      const wrongLocale = await restClient.POST(`/${collectionSlug}?locale=en`, { body: form })
+      expect(wrongLocale.status).toBe(400)
+      expect((await wrongLocale.json()).errors[0].message).toMatch(/upload reference/i)
+      expect((await payload.count({ collection: collectionSlug })).totalDocs).toBe(0)
+      expect((await restClient.POST(`/${collectionSlug}?locale=fr`, { body: form })).status).toBe(
+        201,
+      )
+    })
+  }
+
+  test('rejects another edit to a document with an unfinished localized upload session and allows a retry', async ({
+    payload,
+    restClient,
+  }) => {
+    const collection = 'localized-cloud'
+
+    const first = await payload.create({ collection, data: {}, filePath: firstFile })
+    const other = await payload.create({ collection, data: {}, filePath: secondFile })
+    const bytes = await readFile(secondFile)
+    const start = (locale: string, targetID = String(first.id)) =>
+      startLocalizedUpload({
+        filename: `replacement-${locale}.png`,
+        locale,
+        restClient,
+        size: bytes.length,
+        targetID,
+      })
+    let targetID = String(first.id)
+    if (typeof first.id === 'number') {
+      targetID = `0${targetID}`
+    } else if (payload.db.name === 'mongoose' || payload.db.name === 'postgres') {
+      // MongoDB ObjectIDs and PostgreSQL UUIDs also accept uppercase hex digits.
+      targetID = targetID.toUpperCase()
+    }
+    const created = await start('fr', targetID)
+    expect(created.status).toBe(201)
+    const session: ClientUploadSession = await created.json()
+    const competing = await start('en')
+    expect(competing.status).toBe(409)
+    const { errors } = await competing.json()
+    expect(errors[0].message).toMatch(/finish or cancel.*try again/i)
+    const config = payload.collections[collection].config
+    const updateAccess = config.access.update
+    onTestFinished(() => {
+      config.access.update = updateAccess
+    })
+    config.access.update = () => ({ id: { equals: other.id } })
+    await expect(
+      payload.update({ collection, id: first.id, data: {}, overrideAccess: false }),
+    ).rejects.toMatchObject({ status: 403 })
+    config.access.update = updateAccess
+    const edit = (id: typeof first.id) =>
+      payload.update({
+        id,
+        collection,
+        data: {},
+        filePath: firstFile,
+        locale: 'en',
+      })
+    await expect(edit(first.id)).rejects.toMatchObject({ status: 409, message: errors[0].message })
+    expect((await edit(other.id)).id).toBe(other.id)
+    expect((await restClient.DELETE(`${sessionsPath}/${session.id}`)).status).toBe(200)
+    expect((await edit(first.id)).id).toBe(first.id)
+
+    const retried = await start('en')
+    expect(retried.status).toBe(201)
+    const retrySession: ClientUploadSession = await retried.json()
+    await storeSessionFile({ bytes, payload, session: retrySession })
+    const saved = await restClient.POST(`${sessionsPath}/${retrySession.id}/complete`, {
+      body: JSON.stringify({ data: {} }),
+    })
+    expect(saved.status).toBe(200)
+    expect((await saved.json()).doc.id).toBe(first.id)
+    expect((await edit(first.id)).id).toBe(first.id)
+  })
+
+  test('keeps a localized upload session active until its document save finishes', async ({
+    payload,
+    restClient,
+  }) => {
+    const collection = 'localized-cloud'
+    const doc = await payload.create({ collection, data: {}, filePath: firstFile })
+    const bytes = await readFile(secondFile)
+
+    const create = () =>
+      startLocalizedUpload({
+        filename: 'slow.png',
+        restClient,
+        size: bytes.length,
+        targetID: doc.id,
+      })
+    const response = await create()
+    expect(response.status).toBe(201)
+    const session: ClientUploadSession = await response.json()
+    await storeSessionFile({ bytes, payload, session })
+
+    const gate = new EventEmitter()
+    const reachedHook = once(gate, 'afterChange')
+    const released = once(gate, 'release')
+    const hooks = payload.collections[collection].config.hooks
+    const original = hooks.afterChange
+    onTestFinished(() => {
+      hooks.afterChange = original
+    })
+    hooks.afterChange = [
+      ...original,
+      async () => {
+        gate.emit('afterChange')
+        await released
+      },
+    ]
+    const finishing = restClient.POST(`${sessionsPath}/${session.id}/complete`, {
+      body: JSON.stringify({ data: {} }),
+    })
+    finishPendingSave = () => {
+      gate.emit('release')
+      return finishing
+    }
+    await Promise.race([
+      reachedHook,
+      finishing.then(() => {
+        throw new Error('The save did not reach afterChange')
+      }),
+    ])
+    const observed = await restClient.GET(`${sessionsPath}/${session.id}`)
+    expect(observed.status).toBe(200)
+    expect((await observed.json()).status).toBe('active')
+    expect((await create()).status).toBe(409)
+    gate.emit('release')
+    expect((await finishing).status).toBe(200)
+    expect((await create()).status).toBe(201)
+  })
+
+  for (const [recovery, outcome] of [
+    ['none', 'saves its version'],
+    ['form', 'retries a failed version through the form without transactions'],
+    ['session', 'retries a failed version through the session without transactions'],
+    ['cancel', 'cancels after a version fails'],
+  ] as const) {
+    const retriesPartialWrite = recovery === 'form' || recovery === 'session'
+    test.options(
+      `keeps the upload session until a form update ${outcome}`,
+      {
+        db: (adapter) => !retriesPartialWrite || !databaseAdapterSupportsTransactions({ adapter }),
+      },
+      async ({ payload, restClient }) => {
+        const collection = 'localized-cloud'
+        const doc = await payload.create({ collection, data: {}, filePath: firstFile })
+        const bytes = await readFile(secondFile)
+
+        const start = (locale: string) =>
+          startLocalizedUpload({
+            filename: 'replacement.png',
+            locale,
+            restClient,
+            size: bytes.length,
+            targetID: doc.id,
+          })
+        const created = await start('fr')
+        expect(created.status).toBe(201)
+        const session: ClientUploadSession = await created.json()
+        const sessionPath = `${sessionsPath}/${session.id}` as const
+        const uploadedKey = await storeSessionFile({ bytes, payload, session })
+        const storage = await restClient.POST(`${sessionPath}/storage`)
+        expect(storage.status).toBe(200)
+        const { file } = await storage.json()
+        const form = new FormData()
+        form.set('_payload', '{}')
+        form.set('file', JSON.stringify(file))
+        const complete = () =>
+          restClient.POST(`${sessionPath}/complete`, { body: JSON.stringify({ data: {} }) })
+
+        const gate = new EventEmitter()
+        const entered = once(gate, 'version')
+        const released = once(gate, 'release')
+        const submit = () => restClient.PATCH(`/${collection}/${doc.id}?locale=fr`, { body: form })
+        // No collection hook runs between storing the document and inserting its version.
+        const writeVersion = payload.db.createVersion.bind(payload.db)
+        const firstVersionWrite = vi
+          .spyOn(payload.db, 'createVersion')
+          .mockImplementationOnce(async (args) => {
+            gate.emit('version')
+            await released
+            if (recovery !== 'none') {
+              throw new Error('Test version write failure')
+            }
+            return writeVersion(args)
+          })
+        onTestFinished(() => {
+          firstVersionWrite.mockRestore()
+        })
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+        onTestFinished(() => {
+          vi.useRealTimers()
+        })
+        const saving = submit()
+        finishPendingSave = () => {
+          gate.emit('release')
+          return saving
+        }
+        await Promise.race([
+          entered,
+          saving.then((response) => {
+            throw new Error(`Form returned ${response.status} before writing its version`)
+          }),
+        ])
+        const listed = await restClient.GET(sessionsPath)
+        expect((await listed.json()).docs).toContainEqual(
+          expect.objectContaining({ id: session.id, status: 'active' }),
+        )
+        // Advance beyond the original lease while the write is still pending.
+        const readLeaseExpiry = async () => {
+          const stored = await payload.db.findOne<{ finalizingUntil: string; id: number | string }>(
+            {
+              collection: uploadSessionsCollectionSlug,
+              where: { id: { equals: session.id } },
+            },
+          )
+          return Date.parse(stored!.finalizingUntil)
+        }
+        const expires = await readLeaseExpiry()
+        await vi.advanceTimersByTimeAsync(4 * 60 * 1000)
+        await expect.poll(readLeaseExpiry).toBeGreaterThan(expires)
+        vi.setSystemTime(expires + 1)
+        expect((await start('en')).status).toBe(409)
+        expect((await submit()).status).toBe(409)
+        expect((await complete()).status).toBe(409)
+        expect((await restClient.DELETE(sessionPath)).status).toBe(409)
+        gate.emit('release')
+
+        expect((await saving).status).toBe(recovery === 'none' ? 200 : 500)
+        vi.useRealTimers()
+        if (recovery !== 'none') {
+          const observed = await restClient.GET(sessionPath)
+          expect((await observed.json()).status).toBe('pending')
+        }
+        if (recovery === 'cancel') {
+          await restClient.DELETE(sessionPath)
+          const cancelled = await restClient.GET(sessionPath)
+          expect((await cancelled.json()).status).toBe('cancelled')
+          return
+        }
+        if (retriesPartialWrite) {
+          // The document is already stored, but its version still needs to be written on retry.
+          const partial = await payload.findByID({
+            id: doc.id,
+            collection,
+            fallbackLocale: false,
+            locale: 'fr',
+          })
+          expect(partial.filename).toBe('replacement.png')
+        }
+        expect(versionedCloudFiles.get(uploadedKey)).toEqual(bytes)
+        const recovered = recovery === 'form' ? await submit() : await complete()
+        expect(recovered.status).toBe(200)
+        const versions = await payload.findVersions({
+          collection,
+          locale: 'fr',
+          where: {
+            and: [
+              { parent: { equals: doc.id } },
+              { 'version.filename': { equals: 'replacement.png' } },
+            ],
+          },
+        })
+        expect(versions.totalDocs).toBe(1)
+        expect((await start('en')).status).toBe(201)
+      },
+    )
+  }
+
+  test('a finished form cannot release a lease renewed by another request', async ({
+    onTestFinished,
+    payload,
+    restClient,
+  }) => {
+    const { collection, path, session, submit } = await prepareLocalizedFormUpload({
+      payload,
+      restClient,
+    })
+    const hooks = payload.collections[collection].config.hooks
+    const previous = hooks.afterChange
+    onTestFinished(() => {
+      hooks.afterChange = previous
+    })
+    const renewedUntil = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    hooks.afterChange = [
+      ...previous,
+      async () => {
+        await payload.update({
+          id: session.id,
+          collection: uploadSessionsCollectionSlug,
+          data: { finalizingUntil: renewedUntil },
+          overrideAccess: true,
+        })
+      },
+    ]
+    expect((await submit()).status).toBe(409)
+    expect(await (await restClient.GET(path)).json()).toMatchObject({ status: 'active' })
+    const stored = await payload.findByID({
+      id: session.id,
+      collection: uploadSessionsCollectionSlug,
+      overrideAccess: true,
+      showHiddenFields: true,
+    })
+    expect(stored.finalizingUntil).toBe(renewedUntil)
+  })
+
+  for (const retry of ['form', 'session'] as const) {
+    test.options(
+      `retains the uploaded file for a ${retry} retry after transaction rollback`,
+      { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+      async ({ onTestFinished, payload, restClient }) => {
+        const { bytes, collection, key, path, submit } = await prepareLocalizedFormUpload({
+          payload,
+          restClient,
+        })
+        // No collection hook runs between writing the document and inserting its version.
+        const versionWrite = vi
+          .spyOn(payload.db, 'createVersion')
+          .mockRejectedValueOnce(new Error('Version insert failed'))
+        onTestFinished(() => {
+          versionWrite.mockRestore()
+        })
+        expect((await submit()).status).toBe(500)
+        expect(await (await restClient.GET(path)).json()).toMatchObject({ status: 'pending' })
+        expect(versionedCloudFiles.get(key)).toEqual(bytes)
+
+        const saved =
+          retry === 'form'
+            ? await submit()
+            : await restClient.POST(`${path}/complete`, { body: JSON.stringify({ data: {} }) })
+        expect(saved.status).toBe(200)
+        expect(await (await restClient.GET(path)).json()).toMatchObject({ status: 'completed' })
+        const download = await restClient.GET(`/${collection}/file/retry.png?locale=fr`)
+        expect(download.status).toBe(200)
+        expect(Buffer.from(await download.arrayBuffer())).toEqual(bytes)
+      },
+    )
+  }
+
+  for (const nameSetting of ['with', 'without']) {
+    test(`preserves the stored file of a custom segmented upload ${nameSetting} an adapter name`, async ({
+      payload,
+      restClient,
+    }) => {
+      const collection = 'localized-cloud'
+      const doc = await payload.create({ collection, data: {}, filePath: firstFile })
+
+      const upload = payload.collections[collection].config.upload
+      const adapterName = upload.adapter
+      onTestFinished(() => {
+        upload.adapter = adapterName
+      })
+      if (nameSetting === 'without') {
+        delete upload.adapter
+      }
+      const bytes = await readFile(secondFile)
+      const created = await startLocalizedUpload({
+        filename: 'custom.png',
+        restClient,
+        size: bytes.length,
+        targetID: doc.id,
+      })
+      expect(created.status).toBe(201)
+      const session: ClientUploadSession = await created.json()
+      const uploadedKey = await storeSessionFile({ bytes, payload, session })
+      const saved = await restClient.POST(`${sessionsPath}/${session.id}/complete`, {
+        body: JSON.stringify({ data: {} }),
+      })
+      expect(saved.status).toBe(200)
+      const { doc: completed } = await saved.json()
+      expect(completed.id).toBe(doc.id)
+      const stored = await payload.findByID({
+        collection,
+        id: completed.id,
+        showHiddenFields: true,
+      })
+      expect(stored.original).toBeDefined()
+      for (const role of [stored, stored.original!]) {
+        const url = new URL(role.url!, restClient.serverURL)
+        const download = await restClient.GET(`/${url.pathname.slice('/api/'.length)}${url.search}`)
+        expect(download.status).toBe(200)
+        expect(Buffer.from(await download.arrayBuffer())).toEqual(bytes)
+        expect(role.filename).toBe('custom.png')
+        expect(path.posix.join(role.prefix ?? '', role._objectKey ?? '', role.filename!)).toBe(
+          uploadedKey,
+        )
+      }
+    })
+  }
+
+  test('allows a new localized session after an abandoned upload expires', async ({
+    payload,
+    restClient,
+  }) => {
+    const collection = 'localized-cloud'
+    const doc = await payload.create({ collection, data: {}, filePath: firstFile })
+
+    const create = () =>
+      startLocalizedUpload({ filename: 'expired.png', restClient, size: 10, targetID: doc.id })
+    const response = await create()
+    expect(response.status).toBe(201)
+    const session: ClientUploadSession = await response.json()
+    await payload.db.updateOne({
+      collection: uploadSessionsCollectionSlug,
+      id: session.id,
+      data: { expiresAt: new Date(0).toISOString() },
+    })
+    await expect(
+      payload.update({ collection, id: doc.id, data: {}, filePath: secondFile }),
+    ).resolves.toMatchObject({ id: doc.id })
+    expect((await create()).status).toBe(201)
+  })
+
+  test('resumes a session in its original locale and rejects an intent for a different locale', async ({
+    payload,
+    restClient,
+  }) => {
+    const bytes = await readFile(firstFile)
+
+    const created = await restClient.POST(`${sessionsPath}?locale=fr`, {
+      body: JSON.stringify({
+        collectionSlug: 'localized-cloud',
+        file: { filename: 'session-fr.png', size: bytes.length, mimeType: 'image/png' },
+        operation: 'create',
+      }),
+    })
+    expect(created.status).toBe(201)
+    const session: ClientUploadSession = await created.json()
+    expect(session.locale).toBe('fr')
+    const wrongIntent = await restClient.POST(`${sessionsPath}/${session.id}/intent`, {
+      body: JSON.stringify({ data: {}, options: { locale: 'en' } }),
+    })
+    expect(wrongIntent.status).toBe(400)
+    const savedIntent = await restClient.POST(`${sessionsPath}/${session.id}/intent`, {
+      body: JSON.stringify({ data: {}, options: { locale: 'fr' } }),
+    })
+    expect(savedIntent.status).toBe(200)
+    await storeSessionFile({ bytes, payload, session })
+    const wrongSave = await restClient.POST(`${sessionsPath}/${session.id}/complete`, {
+      body: JSON.stringify({ data: {}, options: { locale: 'en' } }),
+    })
+    expect(wrongSave.status).toBe(400)
+    const completed = await restClient.POST(`${sessionsPath}/${session.id}/complete?locale=en`)
+    expect(completed.status).toBe(200)
+    const { doc } = await completed.json()
+    expect(doc.filename).toBe('session-fr.png')
+    const repeated = await restClient.POST(`${sessionsPath}/${session.id}/complete?locale=en`)
+    expect((await repeated.json()).doc.id).toBe(doc.id)
+    const english = await restClient.GET(`/localized-cloud/${doc.id}`, {
+      query: { locale: 'en', fallbackLocale: 'none' },
+    })
+    expect((await english.json()).filename).toBeFalsy()
   })
 
   for (const operation of ['create', 'update'] as const) {

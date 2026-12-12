@@ -172,6 +172,7 @@ export type UploadSessionError = {
 
 /** The shape stored in the internal upload-sessions collection. */
 export type UploadSessionDoc = {
+  activeTarget?: null | string
   cancelledAt?: null | string
   cancelReason?: null | UploadSessionCancelReason
   cleanupCompletedAt?: null | string
@@ -213,6 +214,10 @@ export type UploadSessionDoc = {
   storage: {
     /** Only needed until the provider upload is initiated. */
     docPrefix?: string
+    /** The form started a document update. A visible file alone cannot prove the update finished. */
+    documentSavePending?: boolean
+    /** Destination of a localized file, fixed when the upload starts. */
+    locale?: string
     object: null | ReservedObject
     providerState: null | ProviderState
   }
@@ -257,6 +262,7 @@ export type ClientUploadSession = {
   /** Whether submitted document data is waiting for the upload to finish. */
   hasIntent: boolean
   isStorageComplete: boolean
+  locale?: string
 } & Pick<
   UploadSessionDoc,
   | 'cancelReason'

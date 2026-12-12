@@ -3,6 +3,13 @@ import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 import type { Payload } from '../index.js'
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 
+import {
+  collectStoredFiles,
+  scheduleUnreferencedFileCleanup,
+} from '../uploads/fileVersioning/cleanup.js'
+import { getStoredFileIdentity } from '../uploads/fileVersioning/storedFiles.js'
+import { hasActiveTransaction } from '../utilities/initTransaction.js'
+
 type Args<TData extends JsonObject> = {
   collection?: SanitizedCollectionConfig
   global?: SanitizedGlobalConfig
@@ -76,28 +83,54 @@ export async function updateLatestVersion<TData extends JsonObject>({
     },
   }
 
+  let updated: JsonObject | undefined
   let versionUpdateFailed: boolean | undefined = undefined
 
   try {
     if (collection) {
-      return await payload.db.updateVersion<TData>({
+      updated = await payload.db.updateVersion<TData>({
         ...updateVersionArgs,
         collection: collection.slug,
         req,
       })
+    } else {
+      return await payload.db.updateGlobalVersion<TData>({
+        ...updateVersionArgs,
+        global: global!.slug,
+        req,
+      })
     }
-
-    return await payload.db.updateGlobalVersion<TData>({
-      ...updateVersionArgs,
-      global: global!.slug,
-      req,
-    })
   } catch (err) {
     versionUpdateFailed = true
     payload.logger.warn({
       err,
       msg: `Failed to update latest version — checking if a concurrent write already succeeded.`,
     })
+  }
+
+  if (updated) {
+    // Autosave and unpublish replace a snapshot in place, outside normal version pruning.
+    if (collection?.upload?.localized && req) {
+      try {
+        const previous = await collectStoredFiles({ collection, doc: latestVersion.version, req })
+        const next = await collectStoredFiles({ collection, doc: versionData, req })
+        const retained = new Set(next.map(getStoredFileIdentity))
+        await scheduleUnreferencedFileCleanup({
+          candidates: previous.filter((file) => !retained.has(getStoredFileIdentity(file))),
+          collection,
+          req,
+        })
+      } catch (err) {
+        if (await hasActiveTransaction({ req })) {
+          throw err
+        }
+        payload.logger.error({
+          err,
+          msg: `Saved version ${latestVersion.id} in ${collection.slug}, but could not check its previous files for cleanup.`,
+        })
+      }
+    }
+    return updated
   }
 
   if (versionUpdateFailed) {

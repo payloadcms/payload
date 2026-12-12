@@ -13,6 +13,7 @@ import { useForm } from '../../forms/Form/index.js'
 import { useField } from '../../forms/useField/index.js'
 import { useDocumentInfo } from '../../providers/DocumentInfo/index.js'
 import { EditDepthProvider } from '../../providers/EditDepth/index.js'
+import { useLocale } from '../../providers/Locale/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { useUploadControls } from '../../providers/UploadControls/index.js'
 import { useUploadEdits } from '../../providers/UploadEdits/index.js'
@@ -75,7 +76,8 @@ export const FileManager: React.FC<FileManagerProps> = ({
 }) => {
   const { openModal } = useModal()
   const { t } = useTranslation()
-  const { setModified } = useForm()
+  const locale = useLocale()
+  const { dispatchFields, setModified } = useForm()
   const { data } = useDocumentInfo()
   const validate = useCallback(
     (file: File | null | undefined) => {
@@ -167,6 +169,9 @@ export const FileManager: React.FC<FileManagerProps> = ({
           setFileSrc(URL.createObjectURL(file))
         }
       }
+      if (uploadConfig.localized && file) {
+        dispatchFields({ type: 'UPDATE', path: 'filename', value: undefined })
+      }
       onSessionFileChange({ file })
       setValue(file)
       setUploadControlFileUrl('')
@@ -174,7 +179,9 @@ export const FileManager: React.FC<FileManagerProps> = ({
       setUploadControlFile(null)
     },
     [
+      dispatchFields,
       onSessionFileChange,
+      uploadConfig.localized,
       setValue,
       setUploadControlFile,
       setUploadControlFileName,
@@ -250,7 +257,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
     setSelectedSize(null)
     setRemovedFile(false)
     setFileSrc('')
-  }, [data?.url, data?.filename])
+  }, [data?.url, data?.filename, locale?.code])
 
   useEffect(() => {
     if (initialState?.file?.value instanceof File) {
@@ -406,7 +413,13 @@ export const FileManager: React.FC<FileManagerProps> = ({
                   buttonStyle="secondary"
                   className={`${baseClass}__remove`}
                   icon="x"
-                  onClick={() => setRemovedFile(false)}
+                  onClick={() => {
+                    if (uploadConfig.localized) {
+                      dispatchFields({ type: 'UPDATE', path: 'filename', value: data.filename })
+                      setValue(undefined)
+                    }
+                    setRemovedFile(false)
+                  }}
                   round
                   tooltip={t('general:cancel')}
                 />

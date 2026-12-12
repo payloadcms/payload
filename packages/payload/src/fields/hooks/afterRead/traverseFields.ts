@@ -37,6 +37,7 @@ type Args = {
    */
   fieldPromises: Promise<void>[]
   fields: (Field | TabAsField)[]
+  fileView?: { names: ReadonlySet<string>; req: PayloadRequest; source: JsonObject }
   findMany: boolean
   flattenLocales: boolean
   global: null | SanitizedGlobalConfig
@@ -72,6 +73,7 @@ export const traverseFields = ({
   fieldDepth = 0,
   fieldPromises,
   fields,
+  fileView,
   findMany,
   flattenLocales,
   global,
@@ -92,6 +94,10 @@ export const traverseFields = ({
   triggerHooks = true,
 }: Args): void => {
   fields.forEach((field, fieldIndex) => {
+    const file =
+      fileView && 'name' in field && field.name && fileView.names.has(field.name)
+        ? fileView
+        : undefined
     fieldPromises.push(
       promise({
         blockData,
@@ -99,7 +105,7 @@ export const traverseFields = ({
         context,
         currentDepth,
         depth,
-        doc,
+        doc: file?.source ?? doc,
         draft,
         fallbackLocale,
         field,
@@ -109,15 +115,15 @@ export const traverseFields = ({
         findMany,
         flattenLocales,
         global,
-        locale,
+        locale: file?.req.locale ?? locale,
         overrideAccess,
         parentIndexPath,
-        parentIsLocalized,
+        parentIsLocalized: parentIsLocalized || Boolean(file),
         parentPath,
         parentSchemaPath,
         populate,
         populationPromises,
-        req,
+        req: file?.req ?? req,
         select,
         selectMode,
         showHiddenFields,

@@ -26,6 +26,7 @@ const baseClass = 'view-version'
 export const DefaultVersionView: React.FC<DefaultVersionsViewProps> = ({
   canUpdate,
   FileComparison,
+  fileLocale,
   modifiedOnly: modifiedOnlyProp,
   RenderedDiff,
   selectedLocales: selectedLocalesFromProps,
@@ -219,6 +220,17 @@ export const DefaultVersionView: React.FC<DefaultVersionsViewProps> = ({
             </div>
             <div className={`${baseClass}__version-to-version`}>
               {VersionToCreatedAtLabel}
+              {canUpdate && !isTrashed && fileLocale && (
+                <Restore
+                  className={`${baseClass}__restore`}
+                  collectionConfig={collectionConfig}
+                  fileLocale={fileLocale}
+                  label={collectionConfig.labels.singular}
+                  originalDocID={originalDocID}
+                  versionDateFormatted={versionToCreatedAtFormatted}
+                  versionID={versionToID}
+                />
+              )}
               {canUpdate && !isTrashed && (
                 <Restore
                   className={`${baseClass}__restore`}

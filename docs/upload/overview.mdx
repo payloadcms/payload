@@ -102,6 +102,72 @@ _An asterisk denotes that an option is required._
   Transformers](./transformers#payloadcmstransformer-sharp).
 </Banner>
 
+### Localized files
+
+Set `upload.localized` on an upload collection to store one file per locale under the same document ID. Configure the locales in your Payload Config first. An upload or relationship field on another collection can continue pointing to that ID.
+
+```ts
+import type { CollectionConfig } from 'payload'
+
+export const Media: CollectionConfig = {
+  slug: 'media',
+  fields: [{ name: 'caption', type: 'text' }],
+  upload: { localized: true },
+  versions: { maxPerDoc: 5 },
+}
+```
+
+Supply `locale` when creating, replacing, renaming, or removing a file. Send `data: { filename: null }` to remove the file in that locale. A caption-only update preserves the files. Use `localized: true` on the caption field itself if it needs translations.
+
+If the selected locale already has no file, repeating a removal by itself preserves the document timestamp and its version history. Updates that also change another field or publish a draft still save normally.
+
+In the Admin Panel, the upload field shows only the file saved in the selected locale. If that locale has no file, the field is empty. An upload field that references this document still shows the linked document ID and the label `No file`.
+
+API reads select the first file in the configured fallback order. Its original, variants, dimensions, focal point, and transform settings all come from that file. For example, if German falls back to a French PDF before an English image, the German response contains the PDF and has no English thumbnail. Use `fallbackLocale: false` to read only the requested locale, or `locale: 'all'` to read the exact locale maps. A copy to another locale creates independent stored files.
+
+In GraphQL, set `locale` on each file mutation. When a query field overrides the request locale, pass its fallback explicitly, for example `locale: de, fallbackLocale: fr`, or use `fallbackLocale: none` for an exact read.
+
+Private Payload file routes check access in the locale that owns the requested file and send `Cache-Control: private, no-store`. Public storage provider URLs follow the provider's access and cache settings. File and archive names use the existing storage naming rules. Use the URL returned by Payload to request a file.
+
+#### Concurrent edits to localized uploads
+
+Use a resumable upload session when multiple editors can upload files to the same document. While a session is active, competing edits receive HTTP `409`, including edits to a different locale. Finish or cancel the active upload, then retry. Sessions use the existing recovery and expiry rules.
+
+Direct saves such as `payload.update()` can run without an upload session. Run these saves one at a time for each document, even on a single server. Overlapping direct saves can overwrite changes to another locale. If a hook needs to update another locale, use `afterChange` and pass `req`. Requests on separate servers can also compete for the same file URL, and a read replica can briefly miss a newly created session.
+
+When a collection uses localized files, drafts, and segmented uploads together, restoring a file or a full version requires a database transaction that protects the document until the restore finishes. PostgreSQL, SQLite, and MongoDB replica sets support this with a transaction-capable configuration. Standalone MongoDB, Cloudflare D1, and custom adapters without this support return a 409 error for the restore, even if no other editor is saving. If an upload changes the draft during a restore, reload the document and retry.
+
+#### Enabling localization on an existing collection
+
+Finish or cancel all segmented upload sessions for the collection before enabling file localization. Sessions started with shared files have no destination locale and cannot resume after the switch.
+
+Choose the locale that owns the existing files before changing the schema. Back up the database and retain the stored files. Migrate the current documents **and** their version rows, including drafts. Transfer all generated upload fields and any file-specific adapter fields together. Preserve each filename, object key, original, variant, and transform value. Keep the document's shared storage prefix in place.
+
+For MongoDB, wrap each existing scalar file field or group once in an object keyed by the chosen locale. For SQL, generate a migration for your collection, create the locale tables and columns, and copy the existing file columns into the chosen locale's row for each document and version **before** dropping the old columns. Preserve existing locale rows for other localized fields. Projects that acquire per-locale publication status must also migrate their status values. [Localized publication status](../configuration/localization#status-localization)
+
+On MongoDB, pause writes to the collection while migrating. After converting its scalar filenames to locale maps, call `await migrateLocalizedFilenameIndex({ collection: 'media', payload })` from `@payloadcms/db-mongodb/migration-utils`. This populates the cross-locale filename index for existing documents and installs its validator. If two documents own the same route, resolve the duplicate and run the migration again before resuming writes. The index applies to the default unique filename and to a filename indexed with a shared prefix. When switching away from this index, drop the indexes on `_localizedFilenames` and remove its rule from the MongoDB collection validator.
+
+For MongoDB, the default unique filename index for each locale covers string values. If an earlier migration created a sparse index on the same locale path, replace it with the generated partial index.
+
+On PostgreSQL and libSQL, a `filenameCompoundIndex` can combine localized fields with shared text fields or the document ID. For each shared text field, populate the locales table's `_filename_index_N` column from the matching column on its parent row (`_parent_id = id`). Use the column names in your generated migration. Populate these values and resolve duplicate entries before applying the not-null, foreign key, and unique constraints. A shared prefix and filename must identify one public file across all locales. Cloudflare D1 supports filename indexes whose fields are all shared or all localized.
+
+For an adapter migration that reads raw document-shaped records, `localizeUploadFields` builds the patch for one record. Apply the patch to the current document or to the `version` property of a version row. An already localized record returns an empty patch.
+
+```ts
+import { localizeUploadFields } from 'payload/migrations'
+
+const fieldsToUpdate = localizeUploadFields({
+  collection: 'media',
+  document: rawRecord,
+  locale: 'fr',
+  payload,
+})
+```
+
+Verify the migrated current and historical files with fallback disabled and compare their bytes before removing the old columns or indexes. To move back to shared files after editors have added translations, choose which locale to retain and what to do with the other files.
+
+Written with AI
+
 ### Payload-wide Upload Options
 
 Upload options are specifiable on a Collection by Collection basis, you can also control app wide options by passing your base Payload Config an `upload` property containing an object supportive of all `Busboy` configuration options.

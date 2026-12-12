@@ -7,6 +7,7 @@ import type { MongoSchemaBuildContext } from './schemaBuildContext.js'
 
 import { getBuildQueryPlugin } from '../queries/getBuildQueryPlugin.js'
 import { buildSchema } from './buildSchema.js'
+import { addLocalizedFilenameIndex } from './localizedFilenameIndex.js'
 
 export const buildCollectionSchema = ({
   collection,
@@ -39,17 +40,46 @@ export const buildCollectionSchema = ({
     schemaPath: `collection:${collection.slug}`,
   })
 
-  if (Array.isArray(collection.upload.filenameCompoundIndex)) {
-    const indexDefinition = collection.upload.filenameCompoundIndex.reduce<Record<string, 1>>(
-      (acc, index) => {
-        acc[index] = 1
-        return acc
-      },
-      {},
-    )
-
-    schema.index(indexDefinition, { unique: true })
+  if (
+    collection.upload.localized &&
+    payload.config.localization &&
+    !collection.upload.filenameCompoundIndex
+  ) {
+    // Removing a locale's file writes null. Only a populated filename needs to be unique.
+    for (const locale of payload.config.localization.localeCodes) {
+      const path = `filename.${locale}`
+      const filename = schema.path(path)
+      if (filename?.options.unique) {
+        filename.index({ partialFilterExpression: { [path]: { $type: 'string' } }, unique: true })
+      }
+    }
   }
+
+  if (Array.isArray(collection.upload.filenameCompoundIndex)) {
+    const fields = collection.upload.filenameCompoundIndex
+    const locales =
+      collection.upload.localized &&
+      payload.config.localization &&
+      collection.flattenedFields.some((field) => field.localized && fields.includes(field.name))
+        ? payload.config.localization.localeCodes
+        : [undefined]
+    for (const locale of locales) {
+      const indexDefinition = Object.fromEntries(
+        fields.map((name) => {
+          const localized =
+            locale &&
+            collection.flattenedFields.some((field) => field.name === name && field.localized)
+          return [localized ? `${name}.${locale}` : name, 1 as const]
+        }),
+      )
+      schema.index(indexDefinition, {
+        ...(locale && { partialFilterExpression: { [`filename.${locale}`]: { $type: 'string' } } }),
+        unique: true,
+      })
+    }
+  }
+
+  addLocalizedFilenameIndex({ collection, schema })
 
   schema
     .plugin<any, PaginateOptions>(paginate, { useEstimatedCount: true })

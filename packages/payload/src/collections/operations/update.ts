@@ -1,6 +1,7 @@
 import type { DeepPartial } from 'ts-essentials'
 
 import fs from 'node:fs/promises'
+import { isDeepStrictEqual } from 'node:util'
 
 import type { AccessResult } from '../../config/types.js'
 import type { PayloadRequest, PopulateType, SelectType, Sort, Where } from '../../types/index.js'
@@ -19,6 +20,7 @@ import { validateQueryPaths } from '../../database/queryValidation/validateQuery
 import { validateSortQuery } from '../../database/queryValidation/validateSortQuery.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError } from '../../errors/index.js'
+import { NotFound } from '../../errors/NotFound.js'
 import { type CollectionSlug, type FindOptions } from '../../index.js'
 import { copyTempFileForDocument } from '../../uploads/copyTempFileForDocument.js'
 import { createSharedClientUploadDownload } from '../../uploads/createSharedClientUploadDownload.js'
@@ -37,6 +39,7 @@ import {
   mergeUploadDataWithDocument,
   sanitizeUploadData,
 } from '../../uploads/sanitizeUploadData.js'
+import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { unlinkTempFiles } from '../../uploads/unlinkTempFiles.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
@@ -114,7 +117,9 @@ export const updateOperation = async <
 
     if (args.collection.config.upload && !args.overrideAccess) {
       const { objectKey, prefix } = getUploadDestination({ data: args.data, file: args.req.file })
-      const data = sanitizeUploadData(args.data, 'update')
+      const data = sanitizeUploadData(args.data, 'update', {
+        localized: args.collection.config.upload.localized,
+      })
 
       args = {
         ...args,
@@ -290,9 +295,13 @@ export const updateOperation = async <
     })
 
     let docs
+    let versionIDsByDocument: undefined | WeakMap<object, number | string>
 
     if (hasDraftsEnabled(collectionConfig) && (shouldSaveDraft || isTrashAttempt)) {
       const versionsWhere = appendVersionToQueryKey(fullWhere)
+      if (collectionConfig.upload?.localized) {
+        versionIDsByDocument = new WeakMap()
+      }
 
       const query = await payload.db.queryDrafts<DataFromCollectionSlug<TSlug>>({
         collection: collectionConfig.slug,
@@ -301,6 +310,7 @@ export const updateOperation = async <
         pagination: false,
         req,
         sort: getQueryDraftsSort({ collectionConfig, sort }),
+        versionIDsByDocument,
         where: versionsWhere,
       })
 
@@ -365,6 +375,45 @@ export const updateOperation = async <
           documentReq.file = documentFile
           documentReq.payloadUploadSizes = {}
         }
+        if (collectionConfig.upload?.localized) {
+          const where = combineQueries(fullWhere, { id: { equals: id } })
+          const versionID = versionIDsByDocument?.get(incomingDoc)
+          const query = {
+            collection: collectionConfig.slug,
+            locale: locale!,
+            req: documentReq,
+            where,
+          }
+          const latest =
+            hasDraftsEnabled(collectionConfig) && (shouldSaveDraft || isTrashAttempt)
+              ? (
+                  await payload.db.queryDrafts<DataFromCollectionSlug<TSlug>>({
+                    ...query,
+                    limit: 1,
+                    pagination: false,
+                    sort: getQueryDraftsSort({ collectionConfig, sort }),
+                    where: combineQueries(
+                      appendVersionToQueryKey(where),
+                      versionID === undefined || { id: { equals: versionID } },
+                    ),
+                  })
+                ).docs[0]
+              : await payload.db.findOne<DataFromCollectionSlug<TSlug>>(query)
+          if (!latest) {
+            throw new NotFound(req.t)
+          }
+          // Autosave updates the selected version in place and can keep its ID.
+          if (versionIDsByDocument && !isDeepStrictEqual(incomingDoc, latest)) {
+            throw new APIError(req.t('general:documentOutOfDate'), 409)
+          }
+          await assertNoCompetingUploadSession({
+            id: latest.id,
+            collection: collectionConfig,
+            req: documentReq,
+          })
+          docWithLocales = latest
+        }
+        const storedDoc = docWithLocales
         if (collectionConfig.upload?.fileOperations) {
           docWithLocales = await withLegacyCloudUploadFileData({
             collection: collectionConfig,
@@ -389,8 +438,10 @@ export const updateOperation = async <
             fetchFullClientUpload: sharedClientUploadDownload.fetchFullClientUpload,
             operation: 'update',
             originalDoc: docWithLocales,
+            overrideAccess,
             overwriteExistingFiles,
             req: documentReq,
+            submittedUpdate: bulkUpdateData,
             throwOnMissingFile: false,
           }))
 
@@ -422,6 +473,7 @@ export const updateOperation = async <
           depth: depth!,
           docWithLocales,
           draftArg,
+          emptyFileData: generatedFileData.emptyFileData,
           fallbackLocale: fallbackLocale!,
           filesToUpload: generatedFileData.files,
           locale: locale!,
@@ -441,7 +493,7 @@ export const updateOperation = async <
           ? await runCloudFileUpdate({
               id,
               collection: collectionConfig,
-              current: incomingDoc,
+              current: storedDoc,
               data: updateArgs.data,
               files: generatedFileData.files,
               req: documentReq,

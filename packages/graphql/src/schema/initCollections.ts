@@ -37,6 +37,7 @@ import { findByIDResolver } from '../resolvers/collections/findByID.js'
 import { findVersionByIDResolver } from '../resolvers/collections/findVersionByID.js'
 import { findVersionsResolver } from '../resolvers/collections/findVersions.js'
 import { renameFileResolver } from '../resolvers/collections/renameFile.js'
+import { restoreFileVersionResolver } from '../resolvers/collections/restoreFileVersion.js'
 import { restoreVersionResolver } from '../resolvers/collections/restoreVersion.js'
 import { updateResolver } from '../resolvers/collections/update.js'
 import { validateResolver } from '../resolvers/collections/validate.js'
@@ -432,6 +433,16 @@ export function initCollections({ config, graphqlResult }: InitCollectionsGraphQ
       }
 
       if (mutationsEnabled) {
+        if (collectionConfig.upload?.localized && graphqlResult.types.localeInputType) {
+          graphqlResult.Mutation.fields[`restoreFileVersion${formatName(singularName)}`] = {
+            type: collection.graphQL.type,
+            args: {
+              id: { type: new GraphQLNonNull(versionIDType) },
+              locale: { type: new GraphQLNonNull(graphqlResult.types.localeInputType) },
+            },
+            resolve: restoreFileVersionResolver(collection),
+          }
+        }
         graphqlResult.Mutation.fields[`restoreVersion${formatName(singularName)}`] = {
           type: collection.graphQL.type,
           args: {
@@ -450,6 +461,10 @@ export function initCollections({ config, graphqlResult }: InitCollectionsGraphQ
           id: { type: new GraphQLNonNull(idType) },
           draft: { type: GraphQLBoolean },
           filename: { type: new GraphQLNonNull(GraphQLString) },
+          ...(collectionConfig.upload.localized &&
+            graphqlResult.types.localeInputType && {
+              locale: { type: graphqlResult.types.localeInputType },
+            }),
         },
         resolve: renameFileResolver(collection),
       }

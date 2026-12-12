@@ -82,6 +82,10 @@ export const addDataAndFileToRequest: AddDataAndFileToRequest = async (req) => {
           collectionSlug,
           file: uploadedFile,
           req,
+          targetID:
+            method === 'PATCH' && typeof req.routeParams?.id === 'string'
+              ? req.routeParams.id
+              : undefined,
         })
       }
     }

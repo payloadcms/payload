@@ -200,6 +200,11 @@ export const myTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'ဖိုင်ကို ပြန်လည့် သိမ်းဆည်းခြင်းမှာ ပြဿနာရှိနေသည်။',
     unspecific: 'Error တက်နေပါသည်။',
     unverifiedEmail: 'ထည့်သွင်းမည်မဆိုမီ သင့်အီးမေးလ်ကို အတည်ပြုပါ။',
+    uploadFilenameBusy: 'ဤဖိုင်အမည်ကို အသုံးပြုထားပြီးဖြစ်သည်။ အခြားအမည်တစ်ခုကို ရွေးချယ်ပြီး ထပ်မံကြိုးစားပါ။',
+    uploadRestoreRequiresTransactions:
+      'ဤဖိုင်ဗားရှင်းကို ပြန်လည်ရယူရန် ဒေတာဘေ့စ် transaction တစ်ခု လိုအပ်သည်။ transaction အတွင်း ပြန်လည်ရယူမှုကို ပံ့ပိုးသည့် ဒေတာဘေ့စ်ဖွဲ့စည်းပုံကို အသုံးပြုပြီး ထပ်မံကြိုးစားပါ။',
+    uploadSessionBusy:
+      'ဤစာတမ်းအတွက် ဖိုင်တင်ခြင်း မပြီးဆုံးသေးပါ။ ဖိုင်တင်ခြင်းကို အပြီးသတ်ပါ သို့မဟုတ် ပယ်ဖျက်ပြီး ထပ်မံကြိုးစားပါ။',
     urlNotAllowed: 'ပေးထားသော URL သည် ခွင့်ပြုထားခြင်း မရှိပါ။',
     userEmailAlreadyRegistered: 'ပေးထားသော အီးမေးလ်ဖြင့် အသုံးပြုသူ တစ်ဦး ရှိပြီးဖြစ်သည်။',
     userLocked: 'အကောင့်ထဲကို ဝင်ရန် အရမ်းအရမ်းကို ကြိုးပမ်းနေသောကြောင့် အကောင့်အား လော့ခ်ချလိုက်ပါသည်။',
@@ -791,6 +796,8 @@ export const myTranslations: DefaultTranslationsObject = {
     publishing: 'ထုတ်ဝေခြင်း',
     restoreAsDraft: 'မူကြမ်းအဖြစ် ပြန်လည်ရယူပါ',
     restoredSuccessfully: 'အောင်မြင်စွာ ပြန်လည်ရယူခဲ့သည်။',
+    restoreLocaleFile: '{{locale}} ဘာသာစကားအတွက် ဖိုင်ကို ပြန်လည်ရယူရန်',
+    restoreLocaleFileMessage: 'ဤဗားရှင်းမှ {{locale}} ဘာသာစကားအတွက် ဖိုင်ကိုသာ ပြန်လည်ရယူပါမည်။',
     restoreThisVersion: 'ဤဗားရှင်းကိုကို ပြန်ယူမည်။',
     restoring: 'ပြန်ယူနေဆဲ...',
     reverting: 'ပြန်ပြောင်းနေဆဲ...',

@@ -1,5 +1,7 @@
 import type { DeepPartial } from 'ts-essentials'
 
+import { isDeepStrictEqual } from 'node:util'
+
 import type { UserSession } from '../../../auth/types.js'
 import type { Args } from '../../../fields/hooks/beforeChange/index.js'
 import type {
@@ -37,6 +39,7 @@ import { deleteAssociatedFiles } from '../../../uploads/deleteAssociatedFiles.js
 import { runLocalFileUpdate } from '../../../uploads/fileVersioning/archive.js'
 import { uploadFiles } from '../../../uploads/uploadFiles.js'
 import { checkDocumentLockStatus } from '../../../utilities/checkDocumentLockStatus.js'
+import { flattenDataByLocale } from '../../../utilities/flattenDataByLocale.js'
 import { getTopLevelFieldNames } from '../../../utilities/getTopLevelFieldNames.js'
 import {
   hasDraftsEnabled,
@@ -62,6 +65,7 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   depth: number
   docWithLocales: JsonObject & TypeWithID
   draftArg: boolean
+  emptyFileData?: JsonObject
   fallbackLocale: TypedFallbackLocale
   filesToUpload: FileToSave[]
   id: number | string
@@ -71,7 +75,7 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   populate?: PopulateType
   publishAllLocales?: boolean
   req: PayloadRequest
-  select: SelectType
+  select: SelectType | undefined
   shouldManageLocalFiles: boolean
   showHiddenFields: boolean
   unpublishAllLocales?: boolean
@@ -102,6 +106,7 @@ export const updateDocument = async <
   depth,
   docWithLocales,
   draftArg,
+  emptyFileData,
   fallbackLocale,
   filesToUpload,
   locale,
@@ -174,6 +179,28 @@ export const updateDocument = async <
     req,
     showHiddenFields: true,
   })
+  const flattenRemovalData = (doc: JsonObject) =>
+    flattenDataByLocale({
+      configBlockReferences: config.blocks,
+      docWithLocales: doc,
+      fallbackLocale: false,
+      fields: collectionConfig.fields,
+      locale,
+    })
+  const unchangedRemovalData: JsonObject | undefined =
+    emptyFileData &&
+    !publishAllLocalesArg &&
+    !unpublishAllLocales &&
+    (!hasDraftsEnabled(collectionConfig) ||
+      originalDoc._status === (isSavingDraft ? 'draft' : 'published'))
+      ? {
+          ...flattenRemovalData(docWithLocales),
+          ...emptyFileData,
+          ...(collectionConfig.authorship.updatedBy && req.user
+            ? { updatedBy: { relationTo: req.user.collection, value: req.user.id } }
+            : {}),
+        }
+      : undefined
   const isRestoringDraftFromTrash = Boolean(originalDoc?.deletedAt) && data?._status !== 'published'
   const shouldLimitValidationToSubmittedFields =
     (collectionConfig.trash && (Boolean(data?.deletedAt) || isRestoringDraftFromTrash)) ||
@@ -321,13 +348,21 @@ export const updateDocument = async <
   // /////////////////////////////////////
 
   let statusFieldValue: unknown
-
   let result: JsonObject = await beforeChange({
     ...beforeChangeArgs,
     onDataProcessed: (processedData) => {
       statusFieldValue = processedData._status
     },
   })
+
+  let unchangedFileRemoval = false
+  if (unchangedRemovalData) {
+    // Compare the same locale and field representations after write hooks and storage transforms.
+    const processedData = flattenRemovalData(result)
+    unchangedFileRemoval = Object.keys(result).every((key) =>
+      isDeepStrictEqual(processedData[key] ?? null, unchangedRemovalData[key] ?? null),
+    )
+  }
 
   const shouldApplyAllLocalesStatusChange = canApplyAllLocalesStatusChange({
     canUpdateStatus: statusFieldAccess,
@@ -489,9 +524,11 @@ export const updateDocument = async <
     // Update
     // /////////////////////////////////////
 
-    let resultWithLocales: JsonObject = result
+    let resultWithLocales: JsonObject = unchangedFileRemoval
+      ? deepCopyObjectSimple(docWithLocales)
+      : result
 
-    if (!isSavingDraft) {
+    if (!isSavingDraft && !unchangedFileRemoval) {
       // Ensure updatedAt date is always updated
       dataToUpdate.updatedAt = new Date().toISOString()
       if (localizedPublishData) {
@@ -520,7 +557,7 @@ export const updateDocument = async <
     // Create version
     // /////////////////////////////////////
 
-    if (collectionConfig.versions) {
+    if (collectionConfig.versions && !unchangedFileRemoval) {
       resultWithLocales = await saveVersion({
         id,
         autosave,

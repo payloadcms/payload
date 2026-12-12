@@ -6,12 +6,13 @@ import {
 import { hasDraftsEnabled } from 'payload/shared'
 import toSnakeCase from 'to-snake-case'
 
-import type { DrizzleAdapter, RawIndex, SetColumnID } from '../types.js'
+import type { DrizzleAdapter, SetColumnID } from '../types.js'
 
 import { createTableName } from '../createTableName.js'
 import { buildIndexName } from '../utilities/buildIndexName.js'
 import { maxIdentifierLength } from '../utilities/validateIdentifierLength.js'
 import { buildTable } from './build.js'
+import { buildFilenameIndex } from './buildFilenameIndex.js'
 
 type Args = {
   adapter: DrizzleAdapter
@@ -151,21 +152,8 @@ const buildTables = ({ adapter, setColumnID }: Args) => {
     const tableName = adapter.tableNameMap.get(toSnakeCase(collection.slug))
     const config = adapter.payload.config
 
-    const baseIndexes: Record<string, RawIndex> = {}
-
-    if (collection.upload.filenameCompoundIndex) {
-      const indexName = buildIndexName({ name: `${tableName}_filename_compound`, adapter })
-
-      baseIndexes.filename_compound_index = {
-        name: indexName,
-        on: collection.upload.filenameCompoundIndex.map((f) => f),
-        unique: true,
-      }
-    }
-
     buildTable({
       adapter,
-      baseIndexes,
       blocksTableNameMap: {},
       compoundIndexes: collection.sanitizedIndexes,
       disableNotNull: !!collection?.versions?.drafts,
@@ -177,6 +165,10 @@ const buildTables = ({ adapter, setColumnID }: Args) => {
       timestamps: collection.timestamps,
       versions: false,
     })
+
+    if (collection.upload.filenameCompoundIndex?.length) {
+      buildFilenameIndex({ adapter, collection, tableName })
+    }
 
     if (collection.versions) {
       const versionsTableName = adapter.tableNameMap.get(

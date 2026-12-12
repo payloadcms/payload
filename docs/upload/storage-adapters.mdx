@@ -478,6 +478,8 @@ export interface GeneratedAdapter {
    * collection and image sizes
    */
   fields?: Field[]
+  /** Names of root fields whose values belong to a localized file. */
+  fileSpecificFields?: string[]
   /**
    * Generates the public URL for a file
    */
@@ -491,6 +493,8 @@ export interface GeneratedAdapter {
   uploadInstructions?: UploadInstructionsCapability
 }
 ```
+
+On a collection with `upload.localized: true`, declare extra file metadata by its root field name in `fileSpecificFields`. For example, `fileSpecificFields: ['extraction']` makes the entire `extraction` group follow the file when it is read, copied, replaced, restored or removed. Declare stored scalar fields, JSON fields, or named groups of these types directly in the collection’s fields array. Each scalar holds one value. Use a JSON field for structured metadata such as a list. Arrays, blocks, relationships, uploads, virtual fields, and fields inside layout wrappers are unsupported. Use separate root fields for shared data. The document's `prefix` stays shared. An upload cannot change it while another locale has a file. Each locale keeps its own `_objectKey`.
 
 `from` and `to` are complete storage keys, including prefixes. `copyFile` must leave the source in place, reject an occupied destination, and resolve only after the destination can be read. The optional `moveFile` method remains available to adapters, but core file rename always copies first and defers source deletion until the document update and its database transaction succeed. The key-based contract applies to path-addressed storage; an adapter using provider-assigned IDs needs a compatible mapping before it can support file versioning.
 
@@ -623,7 +627,7 @@ const adapter: GeneratedAdapter = {
 }
 ```
 
-The receipt binds the upload to the user, collection, filename, and storage key, and expires after six hours. Upload the file to the returned `storageFilePath`; Payload rejects a receipt whose key does not end with `<prefix>/<_objectKey>/<original filename>`.
+The receipt binds the upload to the user, collection, filename, and storage key, and expires after six hours. On a collection with localized files it also binds the concrete locale. Request instructions with the same locale used for the document save. Upload the file to the returned `storageFilePath`; Payload rejects a receipt whose key does not end with `<prefix>/<_objectKey>/<original filename>`.
 
 Payload rebuilds `uploadReference` from the verified receipt before calling your upload handlers. Handlers receive `_objectKey`, `prefix`, `signedReceipt`, `adapterData`, and `clientData`:
 
@@ -663,7 +667,9 @@ const signedReceipt = resignClientUploadReceipt({
 })
 ```
 
-Client uploads keep an [original and file history](./overview#file-versioning) only when a receipt is verified. Without `requiresUploadReceipt`, Payload does not verify `_objectKey`, `prefix`, or `signedReceipt`, and the upload has no original or file history.
+Client uploads keep an [original and file history](./overview#file-versioning) only when a receipt is verified. On collections with shared files, without `requiresUploadReceipt`, Payload does not verify `_objectKey`, `prefix`, or `signedReceipt`, and the upload has no original or file history.
+
+For localized uploads, set `uploadInstructions.requiresUploadReceipt: true` on custom client upload adapters. Payload rejects a configuration that omits this setting. For HTTP uploads, return the signed receipt in the instructions. A dispatch handler can supply it during transfer. Existing receipts issued before file localization was enabled require fresh instructions. Resumable uploads retain their original locale when an editor returns to finish saving.
 
 ## Plugin options
 
@@ -752,3 +758,5 @@ cloudStoragePlugin({
   },
 }),
 ```
+
+Written with AI

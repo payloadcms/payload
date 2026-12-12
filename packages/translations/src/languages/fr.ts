@@ -212,6 +212,11 @@ export const frTranslations: DefaultTranslationsObject = {
       'Un problème est survenu lors de l’annulation de la publication de ce document.',
     unspecific: 'Une erreur est survenue.',
     unverifiedEmail: 'Veuillez vérifier votre e-mail avant de vous connecter.',
+    uploadFilenameBusy: 'Ce nom de fichier est déjà utilisé. Choisissez un autre nom et réessayez.',
+    uploadRestoreRequiresTransactions:
+      'La restauration de cette version du fichier nécessite une transaction de base de données. Utilisez une configuration de base de données qui permet la restauration dans une transaction, puis réessayez.',
+    uploadSessionBusy:
+      'Un téléversement est en attente pour ce document. Terminez ou annulez le téléversement, puis réessayez.',
     urlNotAllowed: 'L’URL fournie n’est pas autorisée.',
     userEmailAlreadyRegistered: "Un utilisateur avec l'email donné est déjà enregistré.",
     userLocked:
@@ -833,6 +838,9 @@ export const frTranslations: DefaultTranslationsObject = {
     publishing: 'Publication',
     restoreAsDraft: 'Restaurer comme brouillon',
     restoredSuccessfully: 'Restauré(e) avec succès.',
+    restoreLocaleFile: 'Restaurer le fichier pour {{locale}}',
+    restoreLocaleFileMessage:
+      'Seul le fichier pour {{locale}} sera restauré à partir de cette version.',
     restoreThisVersion: 'Restaurer cette version',
     restoring: 'Restauration en cours...',
     reverting: 'Republication en cours...',

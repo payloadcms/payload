@@ -210,6 +210,12 @@ export const roTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'A existat o problemă în timpul nepublicării acestui document.',
     unspecific: 'S-a produs o eroare.',
     unverifiedEmail: 'Vă rugăm să vă verificați e-mailul înainte de a vă autentifica.',
+    uploadFilenameBusy:
+      'Acest nume de fișier este deja utilizat. Alegeți alt nume și încercați din nou.',
+    uploadRestoreRequiresTransactions:
+      'Restaurarea acestei versiuni a fișierului necesită o tranzacție a bazei de date. Folosiți o configurație a bazei de date care permite restaurarea în cadrul unei tranzacții și încercați din nou.',
+    uploadSessionBusy:
+      'O încărcare pentru acest document nu a fost finalizată. Finalizați sau anulați încărcarea și încercați din nou.',
     urlNotAllowed: 'URL-ul furnizat nu este permis.',
     userEmailAlreadyRegistered: 'Un utilizator cu emailul dat este deja înregistrat.',
     userLocked:
@@ -825,6 +831,9 @@ export const roTranslations: DefaultTranslationsObject = {
     publishing: 'Editare',
     restoreAsDraft: 'Restaurează ca proiect',
     restoredSuccessfully: 'Restaurat cu succes.',
+    restoreLocaleFile: 'Restaurează fișierul pentru {{locale}}',
+    restoreLocaleFileMessage:
+      'Se va restaura doar fișierul pentru {{locale}} din această versiune.',
     restoreThisVersion: 'Restaurați această versiune',
     restoring: 'Restaurare...',
     reverting: 'Revenire...',

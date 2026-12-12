@@ -10,6 +10,7 @@ import { executeAccess } from '../../auth/executeAccess.js'
 import { hasWhereAccessResult } from '../../auth/types.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { APIError, Forbidden, NotFound } from '../../errors/index.js'
+import { assertCanWriteLocalizedFile } from '../../uploads/assertFileFieldAccess.js'
 import { replaceStoredFileReferences } from '../../uploads/fileVersioning/archive.js'
 import {
   removeUnreferencedStagedObjects,
@@ -30,7 +31,9 @@ import {
   getUploadFileObject,
   withLegacyCloudUploadFileData,
 } from '../../uploads/fileVersioning/storedFiles.js'
-import { getUnplannedSafeFileName } from '../../uploads/getSafeFilename.js'
+import { getSafeFileName, getUnplannedSafeFileName } from '../../uploads/getSafeFilename.js'
+import { getExactFileDocument, requireFileLocale } from '../../uploads/localizedFile.js'
+import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
 import { killTransaction } from '../../utilities/killTransaction.js'
@@ -81,7 +84,10 @@ export const renameFileOperation = async (
           collection.config.access.update,
         )
     const where = combineQueries({ id: { equals: id } }, access)
-    const query = { collection: collection.config.slug, locale: 'all' as const, req, where }
+    const fileLocale = collection.config.upload.localized
+      ? requireFileLocale({ collection: collection.config, req })
+      : undefined
+    const query = { collection: collection.config.slug, locale: fileLocale ?? 'all', req, where }
     const current = draft
       ? await getLatestCollectionVersion({
           id,
@@ -95,9 +101,26 @@ export const renameFileOperation = async (
     if (!current) {
       throw hasWhereAccessResult(access) ? new Forbidden(req.t) : new NotFound(req.t)
     }
+    await assertNoCompetingUploadSession({ id: current.id, collection: collection.config, req })
+    const fileDocument = fileLocale
+      ? getExactFileDocument({
+          collection: collection.config,
+          doc: current,
+          locale: fileLocale,
+        })
+      : current
+    if (collection.config.upload.localized && !overrideAccess) {
+      await assertCanWriteLocalizedFile({
+        collection: collection.config,
+        data: { ...fileDocument, filename },
+        doc: fileDocument,
+        operation: 'update',
+        req,
+      })
+    }
     const stored = await withLegacyCloudUploadFileData({
       collection: collection.config,
-      doc: current as JsonObject,
+      doc: fileDocument as JsonObject,
       req,
     })
     const operations = collection.config.upload.fileOperations
@@ -169,6 +192,21 @@ export const renameFileOperation = async (
       }
     }
 
+    if (collection.config.upload.localized) {
+      for (const filename of new Set(
+        [...replacements.values()].map((key) => path.posix.basename(key)),
+      )) {
+        await getSafeFileName({
+          collectionSlug: collection.config.slug,
+          desiredFilename: filename,
+          prefix: typeof stored.prefix === 'string' ? stored.prefix : undefined,
+          req,
+          requireExactName: true,
+          reserve: true,
+        })
+      }
+    }
+
     const renamed = replaceStoredFileReferences({
       files: storedFiles,
       replacements,
@@ -220,6 +258,7 @@ export const renameFileOperation = async (
         excludeDocumentID: id,
         prefix: variant.prefix ?? undefined,
         req,
+        reserve: collection.config.upload.localized,
         staticPath: operations ? undefined : collection.config.upload.staticDir,
       })
       usedNames.add(variant.filename)
@@ -227,7 +266,7 @@ export const renameFileOperation = async (
 
     const staticDir = collection.config.upload.staticDir
     const result = await runFileOperationPlan({
-      cleanupStagedAfterWriteFailure: (objects) =>
+      cleanupStagedAfterWriteFailure: ({ objects, req }) =>
         removeUnreferencedStagedObjects({ collection: collection.config, objects, req }),
       req,
       stage: async ({ trackStagedObject }) => {
@@ -274,7 +313,7 @@ export const renameFileOperation = async (
             await saveVersion({
               id,
               collection: collection.config,
-              docWithLocales: stored,
+              docWithLocales: collection.config.upload.localized ? current : stored,
               draft: false,
               operation: 'update',
               payload: req.payload,
@@ -297,7 +336,7 @@ export const renameFileOperation = async (
           config: req.payload.config,
           data,
           depth: args.depth ?? 0,
-          docWithLocales: stored as never,
+          docWithLocales: (collection.config.upload.localized ? current : stored) as never,
           draftArg: draft,
           fallbackLocale: req.fallbackLocale!,
           filesToUpload: [],

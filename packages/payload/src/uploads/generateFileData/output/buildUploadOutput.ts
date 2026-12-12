@@ -139,20 +139,38 @@ export async function buildUploadOutput({
     fileData.height = main.dimensions.height
   }
 
-  const filename = reusedOriginal
-    ? reusedOriginal.filename
-    : !shouldOverwriteExistingFiles ||
-        !disableLocalStorage ||
-        (shouldStageCloudFiles && retainedOriginal)
+  const localizedProviderOriginal = collection.upload.localized ? providerOriginal : undefined
+  if (localizedProviderOriginal) {
+    await getSafeFileName({
+      collectionSlug: collection.slug,
+      desiredFilename: localizedProviderOriginal.filename,
+      prefix: localizedProviderOriginal.prefix,
+      req,
+      requireExactName: true,
+      reserve: true,
+      sessionRetry: localizedProviderOriginal.sessionRetry,
+      uploadSessionID: localizedProviderOriginal.uploadSessionID,
+    })
+  }
+  const existingFilename =
+    reusedOriginal?.filename ??
+    (!transformedMainFile ? localizedProviderOriginal?.filename : undefined)
+  const filename =
+    existingFilename ??
+    (collection.upload.localized ||
+    !shouldOverwriteExistingFiles ||
+    !disableLocalStorage ||
+    (shouldStageCloudFiles && retainedOriginal)
       ? await getSafeFileName({
           collectionSlug: collection.slug,
           desiredFilename: main.filename,
           excludeDocumentID: ownDocumentID,
           prefix,
           req,
+          reserve: collection.upload.localized,
           staticPath: staticDir!,
         })
-      : main.filename
+      : main.filename)
 
   fileData.filename = filename
 
@@ -531,6 +549,7 @@ async function buildOriginalOutput({
           excludeDocumentID,
           prefix,
           req,
+          reserve: collection.upload.localized,
           staticPath: staticPath!,
         })
       : mainFilename)

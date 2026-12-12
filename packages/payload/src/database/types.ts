@@ -101,6 +101,17 @@ export interface BaseDatabaseAdapter {
   init?: Init
 
   /**
+   * Lock the document through commit before a localized restore or upload session saves a version.
+   * Return true when the caller must commit, false when using the caller's transaction, or
+   * undefined when the database cannot take the lock.
+   */
+  lockUploadVersionParent?: (args: {
+    collection: CollectionSlug
+    id: number | string
+    req: PayloadRequest
+  }) => Promise<boolean | undefined>
+
+  /**
    * Run any migration up functions that have not yet been performed and update the status
    */
   migrate: (args?: {
@@ -310,6 +321,8 @@ export type QueryDraftsArgs = {
   req?: Partial<PayloadRequest>
   select?: SelectType
   sort?: Sort
+  /** Records the version behind each returned document for operations that recheck it before writing. */
+  versionIDsByDocument?: WeakMap<object, number | string>
   where?: Where
 }
 
