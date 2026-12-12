@@ -140,6 +140,14 @@
   padding-inline: var(--spacer-2);
 }
 
+/* An action that opens a page is a link, styled like the buttons beside it. */
+.payload-toast-container .payload-toast-item a.payload-toast-action-button {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+
 .payload-toast-container .payload-toast-item .payload-toast-cancel-button,
 .payload-toast-container
   .payload-toast-item:not(:has(.payload-toast-cancel-button))
