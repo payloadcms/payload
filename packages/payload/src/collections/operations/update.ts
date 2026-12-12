@@ -257,6 +257,7 @@ export const updateOperation = async <
       bulkUpdateData !== null &&
       'deletedAt' in bulkUpdateData &&
       bulkUpdateData.deletedAt != null
+    const isHierarchyTrashAttempt = Boolean(isHierarchyCollection && isTrashAttempt)
 
     // Enforce delete access if performing a soft-delete (trash)
     if (isTrashAttempt && !overrideAccess) {
@@ -385,7 +386,7 @@ export const updateOperation = async <
         rollbackHierarchyTracking = hierarchyScope?.createTrackingRollback()
 
         // Earlier selected ancestors can trash this document before its own turn.
-        if (isHierarchyCollection && isTrashAttempt) {
+        if (isHierarchyTrashAttempt) {
           const latestDoc = await getLatestCollectionVersion<DataFromCollectionSlug<TSlug>>({
             id,
             config: collectionConfig,
@@ -526,11 +527,7 @@ export const updateOperation = async <
         }
         return updatedDoc
       } catch (error) {
-        if (
-          isHierarchyCollection &&
-          isTrashAttempt &&
-          !req.payload.db.bulkOperationsSingleTransaction
-        ) {
+        if (isHierarchyTrashAttempt && !req.payload.db.bulkOperationsSingleTransaction) {
           throw error
         }
 
@@ -570,7 +567,7 @@ export const updateOperation = async <
     const processSequentially =
       req.payload.db.bulkOperationsSingleTransaction ||
       Boolean(collectionConfig.upload && req.file) ||
-      Boolean(isHierarchyCollection && isTrashAttempt)
+      isHierarchyTrashAttempt
     let awaitedDocs: (DataFromCollectionSlug<TSlug> | null)[]
     try {
       if (processSequentially) {
