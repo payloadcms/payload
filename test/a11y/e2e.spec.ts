@@ -198,7 +198,7 @@ test.describe('A11y', () => {
     )
 
     test('Mobile nav close button - should be named and have a visible focus indicator', async () => {
-      await page.setViewportSize({ width: 400, height: 800 })
+      await page.setViewportSize({ height: 800, width: 400 })
       await page.goto(postsUrl.admin)
       await expect(page.locator('.dashboard')).toBeVisible()
 
