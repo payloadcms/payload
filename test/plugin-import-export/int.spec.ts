@@ -6859,6 +6859,149 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
         expect(completedImport.summary?.issues).toBe(1)
       })
     })
+
+    test.describe('allowIDOnCreate imports', () => {
+      let originalAllowIDOnCreate: boolean | undefined
+
+      test.beforeEach(async ({ payload }) => {
+        originalAllowIDOnCreate = payload.db.allowIDOnCreate
+        payload.db.allowIDOnCreate = true
+      })
+
+      test.afterEach(async ({ payload }) => {
+        payload.db.allowIDOnCreate = originalAllowIDOnCreate
+        await payload.delete({
+          collection: 'posts',
+          overrideAccess: true,
+          where: { title: { contains: 'Keep ID ' } },
+        })
+      })
+
+      // Get an ID the adapter would have assigned itself, then free it again
+      const getReleasedPostID = async (payload: Payload) => {
+        const post = await payload.create({
+          collection: 'posts',
+          data: { title: 'Keep ID placeholder' },
+          overrideAccess: true,
+        })
+        await payload.delete({ id: post.id, collection: 'posts', overrideAccess: true })
+        return post.id
+      }
+
+      const runImport = async (
+        payload: Payload,
+        args: {
+          collectionSlug: CollectionSlug
+          docs: Record<string, unknown>[]
+          importMode: 'create' | 'upsert'
+        },
+      ) => {
+        const jsonBuffer = Buffer.from(JSON.stringify(args.docs))
+        const importDoc = await payload.create({
+          collection: 'imports',
+          data: {
+            collectionSlug: args.collectionSlug,
+            importMode: args.importMode,
+            matchField: 'id',
+          },
+          file: {
+            name: `keep-id-${args.collectionSlug}.json`,
+            data: jsonBuffer,
+            mimetype: 'application/json',
+            size: jsonBuffer.length,
+          },
+          overrideAccess: true,
+          user,
+        })
+        await payload.jobs.run({ overrideAccess: true })
+        return payload.findByID({ id: importDoc.id, collection: 'imports', overrideAccess: true })
+      }
+
+      test('should keep document IDs in create mode', async ({ payload }) => {
+        const id = await getReleasedPostID(payload)
+
+        const result = await runImport(payload, {
+          collectionSlug: 'posts',
+          docs: [{ id, title: 'Keep ID create' }],
+          importMode: 'create',
+        })
+
+        expect(result.status).toBe('completed')
+        expect(result.summary?.imported).toBe(1)
+
+        const post = await payload.findByID({ id, collection: 'posts', overrideAccess: true })
+        expect(post.title).toBe('Keep ID create')
+      })
+
+      test('should keep document IDs in upsert mode when creating new documents', async ({
+        payload,
+      }) => {
+        const id = await getReleasedPostID(payload)
+
+        const result = await runImport(payload, {
+          collectionSlug: 'posts',
+          docs: [{ id, title: 'Keep ID upsert' }],
+          importMode: 'upsert',
+        })
+
+        expect(result.status).toBe('completed')
+        expect(result.summary?.imported).toBe(1)
+
+        const post = await payload.findByID({ id, collection: 'posts', overrideAccess: true })
+        expect(post.title).toBe('Keep ID upsert')
+      })
+
+      test('should restore relationships between imported documents', async ({ payload }) => {
+        const postID = await getReleasedPostID(payload)
+
+        await runImport(payload, {
+          collectionSlug: 'posts',
+          docs: [{ id: postID, title: 'Keep ID related post' }],
+          importMode: 'create',
+        })
+
+        const result = await runImport(payload, {
+          collectionSlug: 'pages',
+          docs: [{ title: 'Keep ID page', hasManyMonomorphic: [postID] }],
+          importMode: 'create',
+        })
+
+        expect(result.status).toBe('completed')
+
+        const { docs } = await payload.find({
+          collection: 'pages',
+          depth: 1,
+          overrideAccess: true,
+          where: { title: { equals: 'Keep ID page' } },
+        })
+
+        expect(docs).toHaveLength(1)
+        const related = docs[0]?.hasManyMonomorphic?.[0]
+        expect(typeof related === 'object' ? related?.title : related).toBe('Keep ID related post')
+      })
+
+      test('should assign new IDs when allowIDOnCreate is disabled', async ({ payload }) => {
+        payload.db.allowIDOnCreate = false
+        const id = await getReleasedPostID(payload)
+
+        const result = await runImport(payload, {
+          collectionSlug: 'posts',
+          docs: [{ id, title: 'Keep ID disabled' }],
+          importMode: 'create',
+        })
+
+        expect(result.status).toBe('completed')
+
+        const { docs } = await payload.find({
+          collection: 'posts',
+          overrideAccess: true,
+          where: { title: { equals: 'Keep ID disabled' } },
+        })
+
+        expect(docs).toHaveLength(1)
+        expect(docs[0]?.id).not.toEqual(id)
+      })
+    })
   })
 
   test.describe('collection configuration', () => {
