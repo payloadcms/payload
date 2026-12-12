@@ -27,7 +27,6 @@ import {
   useOperation,
   useServerFunctions,
   useTranslation,
-  XIcon,
 } from '@payloadcms/ui'
 import { abortAndIgnore } from '@payloadcms/ui/shared'
 import { $getNodeByKey, $getRoot, SKIP_DOM_SELECTION_TAG } from 'lexical'
@@ -591,7 +590,6 @@ export const BlockComponent: React.FC<BlockComponentProps> = (props) => {
                                   close()
                                 }}
                               >
-                                <XIcon />
                                 {t('general:remove')}
                               </PopupList.Button>
                             )}
