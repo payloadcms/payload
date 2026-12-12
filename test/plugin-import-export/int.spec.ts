@@ -6863,7 +6863,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
     test.describe('allowIDOnCreate imports', () => {
       let originalAllowIDOnCreate: boolean | undefined
 
-      test.beforeEach(async ({ payload }) => {
+      test.beforeEach(({ payload }) => {
         originalAllowIDOnCreate = payload.db.allowIDOnCreate
         payload.db.allowIDOnCreate = true
       })
