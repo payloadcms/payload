@@ -135,21 +135,13 @@ async function resizeFromSource({
   ).rotate()
   const originalImageMeta = await sharpBase.metadata()
 
-  let adjustedDimensions = { ...originalDimensions }
-
-  if ([5, 6, 7, 8].includes(originalImageMeta.orientation!)) {
-    adjustedDimensions = {
-      height: originalDimensions.width,
-      width: originalDimensions.height,
-    }
-  }
-
   let resized = sharpBase.clone()
 
   if (focalPoint) {
     let { height: resizeHeight, width: resizeWidth } = imageResizeConfig
 
-    const originalAspectRatio = adjustedDimensions.width / adjustedDimensions.height
+    // `originalDimensions` is the size after the EXIF orientation, like the `rotate()` above
+    const originalAspectRatio = originalDimensions.width / originalDimensions.height
 
     if (resizeHeight && !resizeWidth) {
       resizeWidth = Math.round(resizeHeight * originalAspectRatio)

@@ -6,7 +6,7 @@ import type { SharpCollectionConfig, SharpDependency } from './types.js'
 import { ANIMATED_MIME_TYPES } from './animatedMimeTypes.js'
 import { createSharpFromFile } from './createSharpFromFile.js'
 import { optionallyAppendMetadata } from './optionallyAppendMetadata.js'
-import { probeImageFile } from './probeImage.js'
+import { probeImageFile, usesOrientation } from './probeImage.js'
 import { getSavedCrop } from './readSavedTransforms.js'
 
 /**
@@ -103,9 +103,13 @@ async function transformCrop({
   withMetadata: SharpCollectionConfig['withMetadata']
 }): Promise<TransformFileResult> {
   const sharpOptions: SharpOptions = fileIsAnimatedType ? { animated: true } : {}
+  // Matches `originalDimensions`, which `probeImageFile` measured the same way
+  const appliesOrientation = usesOrientation({ mimeType: file.type })
 
-  const newWidth = crop.width
-  const newHeight = crop.height
+  // Kept inside the original. A document saved before sizes followed the EXIF orientation has its
+  // crop in the unturned pixels.
+  const newWidth = Math.min(crop.width, originalDimensions.width)
+  const newHeight = Math.min(crop.height, originalDimensions.height)
   const dimensionsChanged =
     originalDimensions.width !== newWidth || originalDimensions.height !== newHeight
 
@@ -115,21 +119,29 @@ async function transformCrop({
     const formattedCropData = {
       height: newHeight,
       // Core keeps a saved crop inside the original. This only guards a probe that differs.
-      left: Math.min(crop.x, originalDimensions.width - newWidth),
-      top: Math.min(crop.y, originalDimensions.height - newHeight),
+      left: Math.max(0, Math.min(crop.x, originalDimensions.width - newWidth)),
+      top: Math.max(0, Math.min(crop.y, originalDimensions.height - newHeight)),
       width: newWidth,
     }
 
-    let cropped = (
-      await createSharpFromFile({ file, options: sharpOptions, sharpDependency })
-    ).extract(formattedCropData)
+    // The crop is in the pixels of the image as it is shown, so apply the EXIF orientation first
+    let cropped = await createSharpFromFile({ file, options: sharpOptions, sharpDependency })
+    if (appliesOrientation) {
+      cropped = cropped.rotate()
+    }
+    cropped = cropped.extract(formattedCropData)
     cropped = await optionallyAppendMetadata({ req, sharpFile: cropped, withMetadata })
     const { data } = await cropped.toBuffer({ resolveWithObject: true })
     croppedFile = new File([data], file.name, { type: file.type })
   }
 
   if (resizeOptions && !resizeOptions.withoutEnlargement) {
-    const sharpFile = await createSharpFromFile({ file: croppedFile, sharpDependency })
+    // Without an extract above, the file still has its EXIF orientation. On a turned file this
+    // does nothing.
+    let sharpFile = await createSharpFromFile({ file: croppedFile, sharpDependency })
+    if (appliesOrientation) {
+      sharpFile = sharpFile.rotate()
+    }
     const { data: resizedBuffer } = await sharpFile
       .resize({
         fit: resizeOptions.fit || 'cover',

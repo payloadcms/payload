@@ -6,6 +6,7 @@ import { getFileSourceFile } from 'payload/internal'
 import type { SharpDependency } from './types.js'
 
 import { createSharpFromFile } from './createSharpFromFile.js'
+import { getShownSize } from './probeImage.js'
 
 /** One full read of a source with no `File` behind it, shared by every open of that source. */
 const streamedSourceBuffers = new WeakMap<FileSource, Promise<Buffer>>()
@@ -35,7 +36,10 @@ export async function createSharpFromSource({
   return sharpDependency(await getStreamedSourceBuffer({ source }), options)
 }
 
-/** The source image's size, probed once for each source. `undefined` when Sharp cannot read it. */
+/**
+ * The source image's size as it is shown, after its EXIF orientation, probed once for each source.
+ * `undefined` when Sharp cannot read it.
+ */
 export function probeSource({
   sharpDependency,
   source,
@@ -51,7 +55,7 @@ export function probeSource({
 
   const probe = createSharpFromSource({ sharpDependency, source })
     .then((sharpFile) => sharpFile.metadata())
-    .then(({ height, width }) => (height && width ? { height, width } : undefined))
+    .then(getShownSize)
     .catch(() => undefined)
   sourceProbes.set(source, probe)
 
