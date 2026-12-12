@@ -354,10 +354,10 @@ export const updateOperation = async <
         !autosave &&
         !publishAllLocalesArg &&
         !unpublishAllLocalesArg
-      const canSkipRepeatedTrash =
+      const shouldSkipUpdate =
         isTrashOnlyUpdate && hierarchyScope?.hasCompleted({ action: 'trash', docKey })
 
-      if (canSkipRepeatedTrash) {
+      if (shouldSkipUpdate) {
         return readPreviouslyUpdatedDocument<TSlug, TSelect>({
           id,
           collection: collectionConfig,
