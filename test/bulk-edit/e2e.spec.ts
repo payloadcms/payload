@@ -190,6 +190,66 @@ test.describe('Bulk Edit', () => {
     )
   })
 
+  test('should unpublish individually selected documents from a draft-filtered list', async () => {
+    await deleteAllPosts()
+
+    const publishedTitle1 = 'Post to unpublish 1'
+    const publishedTitle2 = 'Post to unpublish 2'
+    const draftTitle1 = 'Draft post to unpublish 1'
+    const draftTitle2 = 'Draft post to unpublish 2'
+
+    const post1 = await createPost({ title: publishedTitle1 })
+    const post2 = await createPost({ title: publishedTitle2 })
+
+    // Save a newer draft for each published post. The draft title only exists
+    // in the draft, so the published documents no longer match a filter on it.
+    await payload.update({
+      collection: postsSlug,
+      data: { title: draftTitle1 },
+      draft: true,
+      id: post1.id,
+      overrideAccess: true,
+    })
+    await payload.update({
+      collection: postsSlug,
+      data: { title: draftTitle2 },
+      draft: true,
+      id: post2.id,
+      overrideAccess: true,
+    })
+
+    await page.goto(postsUrl.list)
+    // Wait until page has limit in the url, to ensure it is fully loaded
+    await expect.poll(() => page.url(), { timeout: POLL_TOPASS_TIMEOUT }).toContain('limit=')
+
+    await addListFilter({
+      fieldLabel: 'Title',
+      operatorLabel: 'contains',
+      page,
+      value: 'Draft',
+    })
+
+    await expect(page.locator(`tbody tr:has-text("${draftTitle1}")`)).toBeVisible()
+    await expect(page.locator(`tbody tr:has-text("${draftTitle2}")`)).toBeVisible()
+
+    await selectTableRow(page, draftTitle1)
+    await selectTableRow(page, draftTitle2)
+
+    await page.locator('.list-selection__button[aria-label="Unpublish"]').click()
+    await page.locator('#unpublish-posts [data-dialog-action="confirm"]').click()
+
+    await expect(page.locator('.payload-toast-container .toast-success')).toContainText(
+      'Updated 2 Posts successfully.',
+    )
+
+    // Clear the filter and confirm both documents are now drafts
+    await page.goto(postsUrl.list)
+    await expect.poll(() => page.url(), { timeout: POLL_TOPASS_TIMEOUT }).toContain('limit=')
+
+    await expect(await findTableCell(page, '_status', draftTitle1)).toContainText('Draft')
+    await expect(await findTableCell(page, '_status', draftTitle2)).toContainText('Draft')
+  })
+
   test('should update many', async () => {
     await deleteAllPosts()
 
