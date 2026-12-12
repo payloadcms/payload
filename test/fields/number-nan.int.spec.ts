@@ -9,6 +9,7 @@ test.suite('Number field validation', { config: './config.ts' }, () => {
       payload.create({
         collection: numberFieldsSlug,
         data: {
+          // @ts-expect-error intentionally passes a non-numeric value to test runtime validation
           number: 'nope',
         },
         overrideAccess: true,
@@ -23,6 +24,14 @@ test.suite('Number field validation', { config: './config.ts' }, () => {
       overrideAccess: true,
     })
 
-    expect(created.number).toBe(0)
+    try {
+      expect(created.number).toBe(0)
+    } finally {
+      await payload.delete({
+        id: created.id,
+        collection: numberFieldsSlug,
+        overrideAccess: true,
+      })
+    }
   })
 })
