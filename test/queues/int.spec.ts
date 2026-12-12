@@ -2403,6 +2403,43 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     expect(runResponse.jobStatus).toBeUndefined()
   })
 
+  test('should not claim a job that was cancelled after it was selected as a candidate', async ({
+    payload,
+  }) => {
+    if (!('drizzle' in payload.db)) {
+      return
+    }
+    _internal_jobSystemGlobals.shouldAutoRun = false
+
+    const job = await payload.jobs.queue({
+      workflow: 'longRunning',
+      input: {},
+      overrideAccess: true,
+    })
+    await payload.jobs.cancelByID({ id: job.id, overrideAccess: true })
+
+    // Matching only by id makes the candidate read return the cancelled job,
+    // like a worker that read it just before it was cancelled.
+    const claimed = await payload.db.updateJobs({
+      data: {
+        processingToken: 'stale-worker',
+        processingUntil: new Date(Date.now() + 60_000).toISOString(),
+      },
+      where: { id: { equals: job.id } },
+    })
+
+    const jobAfterClaim = await payload.findByID({
+      collection: 'payload-jobs',
+      id: job.id,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    expect(claimed).toHaveLength(0)
+    expect(jobAfterClaim.processingToken).toBeFalsy()
+    expect(jobAfterClaim.processingUntil).toBeFalsy()
+  })
+
   test('ensure jobs can be cancelled using payload.jobs.cancel', async ({ payload }) => {
     payload.config.jobs.deleteJobOnComplete = false
 

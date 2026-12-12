@@ -1,7 +1,7 @@
 import type { LibSQLDatabase } from 'drizzle-orm/libsql'
 import type { UpdateJobs, Where } from 'payload'
 
-import { and, isNull, lte, or } from 'drizzle-orm'
+import { and, eq, isNull, lte, or } from 'drizzle-orm'
 import toSnakeCase from 'to-snake-case'
 
 import type { DrizzleAdapter } from './types.js'
@@ -107,6 +107,9 @@ export const updateJobs: UpdateJobs = async function updateMany(
         and(
           this.operators.in(table.id, jobIDs),
           or(isNull(table.processingUntil), lte(table.processingUntil, now)),
+          // The job may have been cancelled or finished since it was read above
+          isNull(table.completedAt),
+          or(isNull(table.hasError), eq(table.hasError, false)),
         ),
       )
       .returning({ id: table.id })
