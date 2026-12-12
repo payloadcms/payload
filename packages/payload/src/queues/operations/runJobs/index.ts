@@ -7,6 +7,7 @@ import type { WorkflowConfig, WorkflowHandler } from '../../config/types/workflo
 import type { RunJobsSilent } from '../../localAPI.js'
 import type { RunJobResult } from './runJob/index.js'
 
+import { getDataLoader } from '../../../collections/dataloader.js'
 import { Forbidden } from '../../../errors/Forbidden.js'
 import { isolateObjectProperty } from '../../../utilities/isolateObjectProperty.js'
 import { jobsCollectionSlug } from '../../config/collection.js'
@@ -357,7 +358,24 @@ export const runJobs = async (args: RunJobsArgs): Promise<RunJobsResult> => {
     if (!job.workflowSlug && !job.taskSlug) {
       throw new Error('Job must have either a workflowSlug or a taskSlug')
     }
-    const jobReq = isolateObjectProperty(req, 'transactionID')
+    const jobReq = isolateObjectProperty(req, [
+      'context',
+      'fallbackLocale',
+      'file',
+      'files',
+      'locale',
+      'payloadDataLoader',
+      'payloadUploadSizes',
+      'query',
+      'transactionID',
+      'user',
+    ])
+    jobReq.context = req.context ? { ...req.context } : {}
+    jobReq.file = undefined
+    jobReq.files = undefined
+    jobReq.payloadDataLoader = getDataLoader(jobReq)
+    jobReq.payloadUploadSizes = undefined
+    jobReq.query = req.query ? { ...req.query } : {}
 
     let workflowConfig: undefined | WorkflowConfig = undefined
 
