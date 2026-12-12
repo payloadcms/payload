@@ -31,6 +31,7 @@ export type DeleteManyProps = {
    * A callback function to be called after the delete request is completed.
    */
   afterDelete?: (result: AfterDeleteResult) => void
+  confirmationClassName?: string
   /**
    * Whether the user has permission to permanently delete documents.
    * When false, the "delete permanently" checkbox will be hidden.
@@ -45,6 +46,13 @@ export type DeleteManyProps = {
    * When multiple DeleteMany components are rendered on the page, this will differentiate them.
    */
   modalPrefix?: string
+  renderConfirmationContent?: (args: {
+    deletePermanently: boolean
+    isOpen: boolean
+    modalSlug: string
+    onReadyChange: (ready: boolean) => void
+    permanentDeleteCheckbox: React.ReactNode
+  }) => React.ReactNode
   /**
    * Optionally pass a search string to filter the documents to be deleted.
    *
@@ -84,9 +92,11 @@ export type DeleteManyProps = {
  */
 export function DeleteMany({
   afterDelete,
+  confirmationClassName,
   hasDeletePermission = false,
   hasTrashPermission = false,
   modalPrefix,
+  renderConfirmationContent,
   search,
   selections,
   trash,
@@ -105,10 +115,12 @@ export function DeleteMany({
   const currentLocale = useLocale()
   const locale = currentLocale?.code
   const { i18n } = useTranslation()
-  const { openModal } = useModal()
+  const { isModalOpen, openModal } = useModal()
 
   const [deletePermanently, setDeletePermanently] = React.useState(false)
+  const [previewReady, setPreviewReady] = React.useState(false)
   const confirmManyDeleteDrawerSlug = `${modalPrefix ? `${modalPrefix}-` : ''}confirm-delete-many-docs`
+  const descriptionID = `${confirmManyDeleteDrawerSlug}-description`
 
   const handleDelete = React.useCallback(async () => {
     const deletingOneCollection = Object.keys(selections).length === 1
@@ -307,23 +319,45 @@ export function DeleteMany({
     },
   )
 
+  const permanentlyDeleteSelection = shouldPermanentlyDelete({
+    deletePermanently,
+    hasDeletePermission,
+    hasTrashPermission: Boolean(trash) && hasTrashPermission,
+    isTrashView: viewType === 'trash',
+  })
+  const permanentDeleteCheckbox =
+    trash && hasTrashPermission && hasDeletePermission && viewType !== 'trash' ? (
+      <CheckboxInput
+        checked={deletePermanently}
+        id="delete-forever"
+        label={t('general:deletePermanently')}
+        name="delete-forever"
+        onToggle={(e) => {
+          setPreviewReady(false)
+          setDeletePermanently(e.target.checked)
+        }}
+      />
+    ) : null
+
   return (
     <React.Fragment>
       <ListSelectionButton
         aria-label={t('general:delete')}
         className="delete-documents__toggle"
         onClick={() => {
+          setPreviewReady(false)
           openModal(confirmManyDeleteDrawerSlug)
         }}
       >
         {t('general:delete')}
       </ListSelectionButton>
       <ConfirmationModal
+        aria-describedby={renderConfirmationContent ? undefined : descriptionID}
         body={
           <React.Fragment>
-            <p>
-              {trash && hasTrashPermission ? (
-                viewType === 'trash' ? (
+            {!renderConfirmationContent && (
+              <p id={descriptionID}>
+                {viewType === 'trash' && trash && hasTrashPermission ? (
                   <Translation
                     elements={{
                       '0': ({ children }) => <strong>{children}</strong>,
@@ -336,24 +370,25 @@ export function DeleteMany({
                       label: labelString,
                     }}
                   />
-                ) : (
+                ) : !permanentlyDeleteSelection ? (
                   t('general:aboutToTrashCount', { count: labelCount, label: labelString })
-                )
-              ) : (
-                t('general:aboutToDeleteCount', { count: labelCount, label: labelString })
-              )}
-            </p>
-            {trash && hasTrashPermission && hasDeletePermission && viewType !== 'trash' && (
-              <CheckboxInput
-                checked={deletePermanently}
-                id="delete-forever"
-                label={t('general:deletePermanently')}
-                name="delete-forever"
-                onToggle={(e) => setDeletePermanently(e.target.checked)}
-              />
+                ) : (
+                  t('general:aboutToDeleteCount', { count: labelCount, label: labelString })
+                )}
+              </p>
             )}
+            {renderConfirmationContent?.({
+              deletePermanently,
+              isOpen: isModalOpen(confirmManyDeleteDrawerSlug),
+              modalSlug: confirmManyDeleteDrawerSlug,
+              onReadyChange: setPreviewReady,
+              permanentDeleteCheckbox,
+            })}
+            {!renderConfirmationContent && permanentDeleteCheckbox}
           </React.Fragment>
         }
+        className={confirmationClassName}
+        confirmDisabled={Boolean(renderConfirmationContent) && !previewReady}
         confirmingLabel={t('general:deleting')}
         heading={t('general:confirmDeletion')}
         modalSlug={confirmManyDeleteDrawerSlug}

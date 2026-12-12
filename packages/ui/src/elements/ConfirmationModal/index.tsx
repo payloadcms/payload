@@ -21,6 +21,7 @@ export type ConfirmationModalProps = {
   cancelLabel?: string
   className?: string
   closeOnEsc?: boolean
+  confirmDisabled?: boolean
   confirmingLabel?: string
   confirmLabel?: string
   focusTrapOptions?: ComponentProps<typeof DialogModal>['focusTrapOptions']
@@ -38,6 +39,7 @@ export function ConfirmationModal(props: ConfirmationModalProps) {
     cancelLabel,
     className,
     closeOnEsc,
+    confirmDisabled,
     confirmingLabel,
     confirmLabel,
     focusTrapOptions,
@@ -65,7 +67,12 @@ export function ConfirmationModal(props: ConfirmationModalProps) {
       </DialogBody>
       <DialogFooter>
         <DialogCancel label={cancelLabel} onClick={onCancel} />
-        <DialogConfirm label={confirmLabel} loadingLabel={confirmingLabel} onClick={onConfirm} />
+        <DialogConfirm
+          disabled={confirmDisabled}
+          label={confirmLabel}
+          loadingLabel={confirmingLabel}
+          onClick={onConfirm}
+        />
       </DialogFooter>
     </DialogModal>
   )

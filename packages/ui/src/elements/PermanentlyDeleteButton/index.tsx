@@ -6,7 +6,7 @@ import { useModal } from '@faceless-ui/modal'
 import { getTranslation } from '@payloadcms/translations'
 import { formatAdminURL } from 'payload/shared'
 import * as qs from 'qs-esm'
-import React, { Fragment, useCallback } from 'react'
+import React, { Fragment, useCallback, useState } from 'react'
 import { toast } from 'sonner'
 
 import type { DocumentDrawerContextType } from '../DocumentDrawer/Provider.js'
@@ -19,6 +19,7 @@ import { useTranslation } from '../../providers/Translation/index.js'
 import { requests } from '../../utilities/api.js'
 import { Button } from '../Button/index.js'
 import { ConfirmationModal } from '../ConfirmationModal/index.js'
+import { HierarchyDeletionWarning } from '../HierarchyDeletionWarning/index.js'
 import { Translation } from '../Translation/index.js'
 
 export type Props = {
@@ -55,9 +56,12 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
   const { i18n, t } = useTranslation()
   const { title } = useDocumentTitle()
   const { startRouteTransition } = useRouteTransition()
-  const { openModal } = useModal()
+  const { isModalOpen, openModal } = useModal()
+  const [previewReady, setPreviewReady] = useState(false)
 
   const modalSlug = `perma-delete-${id}`
+  const descriptionID = `${modalSlug}-description`
+  const warningID = `${modalSlug}-hierarchy-warning`
 
   const addDefaultError = useCallback(() => {
     toast.error(t('error:deletingTitle', { title }))
@@ -149,25 +153,48 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
           buttonStyle="secondary"
           id={buttonId}
           onClick={() => {
+            setPreviewReady(false)
             openModal(modalSlug)
           }}
         >
           {t('general:permanentlyDelete')}
         </Button>
         <ConfirmationModal
+          aria-describedby={collectionConfig.hierarchy ? warningID : descriptionID}
           body={
-            <Translation
-              elements={{
-                '1': ({ children }) => <strong>{children}</strong>,
-              }}
-              i18nKey="general:aboutToPermanentlyDelete"
-              t={t}
-              variables={{
-                label: getTranslation(singularLabel, i18n),
-                title: titleFromProps || title || id,
-              }}
-            />
+            <Fragment>
+              {!collectionConfig.hierarchy && (
+                <span id={descriptionID}>
+                  <Translation
+                    elements={{
+                      '1': ({ children }) => <strong>{children}</strong>,
+                    }}
+                    i18nKey="general:aboutToPermanentlyDelete"
+                    t={t}
+                    variables={{
+                      label: getTranslation(singularLabel, i18n),
+                      title: titleFromProps || title || id,
+                    }}
+                  />
+                </span>
+              )}
+              <HierarchyDeletionWarning
+                bulk
+                collections={[collectionConfig]}
+                hasDeletePermission
+                hasTrashPermission
+                id={warningID}
+                isOpen={isModalOpen(modalSlug)}
+                modalSlug={modalSlug}
+                onReadyChange={setPreviewReady}
+                permanentlyDelete
+                selections={{ [collectionSlug]: { ids: [id] } }}
+                viewType="trash"
+              />
+            </Fragment>
           }
+          className={collectionConfig.hierarchy ? 'hierarchy-deletion-dialog' : undefined}
+          confirmDisabled={Boolean(collectionConfig.hierarchy) && !previewReady}
           confirmingLabel={t('general:deleting')}
           heading={t('general:confirmDeletion')}
           modalSlug={modalSlug}

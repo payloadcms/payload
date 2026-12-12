@@ -1,16 +1,453 @@
-import { expect } from 'vitest'
+import { createPayloadRequest } from 'payload'
+import { getHierarchyDeletionPreview, getHierarchyDeletionPreviews } from 'payload/internal'
+import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { devUser } from '../credentials.js'
 import {
+  articlesSlug,
   contentSlug,
   folderFieldName,
   foldersSlug,
   localizedPagesSlug,
   tagFieldName,
   tagsSlug,
+  usersSlug,
 } from './shared.js'
 
 test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () => {
+  test('limits each preview branch and marks folders with more affected documents', async ({
+    payload,
+  }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Projects' } })
+
+    for (let index = 0; index < 26; index++) {
+      await payload.create({
+        collection: foldersSlug,
+        data: { [folderFieldName]: folder.id, title: `Folder ${index}` },
+      })
+    }
+
+    const selection = { [foldersSlug]: { ids: [folder.id] } }
+    const find = vi.spyOn(payload, 'find')
+    const previews = await getHierarchyDeletionPreviews({
+      req,
+      requestsByMode: {
+        trash: { permanentlyDelete: false, selections: selection },
+        permanent: { permanentlyDelete: true, selections: selection },
+      },
+    })
+
+    for (const mode of [previews.trash, previews.permanent]) {
+      expect(mode.status).toBe('ready')
+      expect(mode.items[0]?.children).toHaveLength(25)
+      expect(mode.items[0]?.hasMoreChildren).toBe(true)
+    }
+    const childQueries = find.mock.calls
+      .map(([args]) => args)
+      .filter(
+        (args) =>
+          args.collection === foldersSlug && Boolean(args.where && folderFieldName in args.where),
+      )
+    expect(childQueries.length).toBeGreaterThan(0)
+    expect(childQueries.every(({ limit }) => limit === 26)).toBe(true)
+    find.mockRestore()
+  })
+
+  test('limits the total preview size for deeply nested folders', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const root = await payload.create({ collection: foldersSlug, data: { title: 'Root' } })
+    let parentID = root.id
+
+    for (let index = 0; index < 100; index++) {
+      const child = await payload.create({
+        collection: foldersSlug,
+        data: { [folderFieldName]: parentID, title: `Level ${index}` },
+      })
+      parentID = child.id
+    }
+    await payload.create({
+      collection: foldersSlug,
+      data: { [folderFieldName]: root.id, title: 'Sibling' },
+    })
+
+    const previews = await getHierarchyDeletionPreviews({
+      req,
+      requestsByMode: {
+        trash: { permanentlyDelete: false, selections: { [foldersSlug]: { ids: [root.id] } } },
+        permanent: { permanentlyDelete: true, selections: { [foldersSlug]: { ids: [root.id] } } },
+      },
+    })
+
+    const itemsToVisit = [...previews.trash.items]
+    let visibleCount = 0
+    while (itemsToVisit.length) {
+      const item = itemsToVisit.pop()
+      if (!item) {
+        break
+      }
+      visibleCount++
+      itemsToVisit.push(...item.children)
+    }
+    expect(visibleCount).toBe(100)
+    expect(previews.trash.items[0]?.hasMoreChildren).toBe(false)
+    expect(previews.trash.hitTotalLimit).toBe(true)
+  })
+
+  test('limits assigned documents in the database query', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Projects' } })
+
+    for (let index = 0; index < 26; index++) {
+      await payload.create({
+        collection: contentSlug,
+        data: { [folderFieldName]: folder.id, title: `Document ${index}` },
+      })
+    }
+
+    const find = vi.spyOn(payload.db, 'find')
+    const previews = await getHierarchyDeletionPreviews({
+      req,
+      requestsByMode: {
+        trash: { permanentlyDelete: false, selections: { [foldersSlug]: { ids: [folder.id] } } },
+        permanent: { permanentlyDelete: true, selections: { [foldersSlug]: { ids: [folder.id] } } },
+      },
+    })
+
+    expect(previews.trash.items[0]?.children).toHaveLength(25)
+    expect(previews.trash.items[0]?.hasMoreChildren).toBe(true)
+    const assignedQueries = find.mock.calls
+      .map(([args]) => args)
+      .filter(
+        (args) =>
+          args.collection === contentSlug && Boolean(args.where && folderFieldName in args.where),
+      )
+    expect(assignedQueries.length).toBeGreaterThan(0)
+    expect(assignedQueries.every(({ limit }) => limit === 26)).toBe(true)
+    find.mockRestore()
+  })
+
+  test('shares document reads across the trash and permanent previews', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Projects' } })
+    await payload.create({
+      collection: foldersSlug,
+      data: { [folderFieldName]: folder.id, title: 'Website' },
+    })
+    const findByID = vi.spyOn(payload, 'findByID')
+    const selection = { [foldersSlug]: { ids: [folder.id] } }
+
+    try {
+      const previews = await getHierarchyDeletionPreviews({
+        req,
+        requestsByMode: {
+          trash: { permanentlyDelete: false, selections: selection },
+          permanent: { permanentlyDelete: true, selections: selection },
+        },
+      })
+
+      expect(previews).toMatchObject({
+        trash: {
+          status: 'ready',
+          items: [
+            {
+              action: 'trash',
+              title: 'Projects',
+              children: [{ action: 'trash', title: 'Website' }],
+            },
+          ],
+        },
+        permanent: {
+          status: 'ready',
+          items: [
+            {
+              action: 'delete',
+              title: 'Projects',
+              children: [{ action: 'delete', title: 'Website' }],
+            },
+          ],
+        },
+      })
+      expect(findByID).toHaveBeenCalledTimes(2)
+    } finally {
+      findByID.mockRestore()
+    }
+  })
+
+  test('previews unrelated documents selected alongside a hierarchy item', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Website' } })
+    const content = await payload.create({ collection: contentSlug, data: { title: 'Notes' } })
+
+    const preview = await getHierarchyDeletionPreview({
+      permanentlyDelete: true,
+      req,
+      selections: {
+        [foldersSlug]: { ids: [folder.id] },
+        [contentSlug]: { ids: [content.id] },
+      },
+    })
+
+    expect(preview).toMatchObject([
+      { action: 'delete', collectionSlug: foldersSlug, title: 'Website' },
+      { action: 'delete', collectionSlug: contentSlug, title: 'Notes' },
+    ])
+  })
+
+  test('previews trash when delete access permits only trash updates', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const article = await payload.create({ collection: articlesSlug, data: { title: 'Article' } })
+    req.context.allowTrashOnly = true
+
+    const preview = await getHierarchyDeletionPreview({
+      permanentlyDelete: false,
+      req,
+      selections: { [articlesSlug]: { ids: [article.id] } },
+    })
+
+    expect(preview).toMatchObject([{ action: 'trash', title: 'Article' }])
+    await expect(
+      payload.update({
+        id: article.id,
+        collection: articlesSlug,
+        data: { deletedAt: new Date().toISOString() },
+        overrideAccess: false,
+        req,
+        user: req.user,
+      }),
+    ).resolves.toMatchObject({ id: article.id })
+  })
+
+  test('checks bulk deletion access without an individual document ID', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const article = await payload.create({ collection: articlesSlug, data: { title: 'Article' } })
+    req.context.denyDeleteID = article.id
+
+    const preview = await getHierarchyDeletionPreview({
+      bulk: true,
+      permanentlyDelete: true,
+      req,
+      selections: { [articlesSlug]: { ids: [article.id] } },
+    })
+
+    expect(preview).toMatchObject([{ action: 'delete', title: 'Article' }])
+    await expect(
+      payload.delete({
+        collection: articlesSlug,
+        overrideAccess: false,
+        req,
+        user: req.user,
+        where: { id: { equals: article.id } },
+      }),
+    ).resolves.toMatchObject({ docs: [{ id: article.id }] })
+  })
+
+  test('previews the actual nested and assigned documents', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    // Give the selected child a lower ID so it is discovered before its parent.
+    const child = await payload.create({
+      collection: foldersSlug,
+      data: { title: 'Spring launch' },
+    })
+    const parent = await payload.create({ collection: foldersSlug, data: { title: 'Campaigns' } })
+    await payload.update({
+      id: child.id,
+      collection: foldersSlug,
+      data: { [folderFieldName]: parent.id },
+    })
+    await payload.create({
+      collection: contentSlug,
+      data: { [folderFieldName]: child.id, title: 'Launch notes' },
+    })
+    const landingPage = await payload.create({
+      collection: localizedPagesSlug,
+      data: { [folderFieldName]: parent.id, title: 'Landing page' },
+    })
+    await payload.create({
+      collection: localizedPagesSlug,
+      data: { parent: landingPage.id, title: 'Nested page' },
+    })
+
+    const selections = { [foldersSlug]: { ids: [parent.id, child.id] } }
+    const trashed = await getHierarchyDeletionPreview({
+      permanentlyDelete: false,
+      req,
+      selections,
+    })
+    expect(trashed).toMatchObject([
+      {
+        action: 'trash',
+        title: 'Campaigns',
+        children: [
+          {
+            action: 'trash',
+            title: 'Spring launch',
+            children: [{ action: 'delete', title: 'Launch notes' }],
+          },
+          {
+            action: 'trash',
+            title: 'Landing page',
+            children: [{ action: 'trash', title: 'Nested page' }],
+          },
+        ],
+      },
+    ])
+
+    const deleted = await getHierarchyDeletionPreview({
+      permanentlyDelete: true,
+      req,
+      selections,
+    })
+    expect(deleted[0]?.action).toBe('delete')
+    expect(deleted[0]?.children[0]?.action).toBe('delete')
+    expect(deleted[0]?.children[1]?.action).toBe('delete')
+  })
+
+  test('previews a document assigned only in its latest draft', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const publishedFolder = await payload.create({
+      collection: foldersSlug,
+      data: { title: 'Published folder' },
+    })
+    const draftFolder = await payload.create({
+      collection: foldersSlug,
+      data: { title: 'Draft folder' },
+    })
+    const page = await payload.create({
+      collection: localizedPagesSlug,
+      data: { [folderFieldName]: publishedFolder.id, title: 'Published page' },
+    })
+    await payload.update({
+      id: page.id,
+      collection: localizedPagesSlug,
+      data: { [folderFieldName]: draftFolder.id, title: 'Pending page' },
+      draft: true,
+    })
+
+    const preview = await getHierarchyDeletionPreview({
+      permanentlyDelete: false,
+      req,
+      selections: { [foldersSlug]: { ids: [draftFolder.id] } },
+    })
+    expect(preview[0]?.children).toMatchObject([{ action: 'trash', title: 'Pending page' }])
+  })
+
+  test('omits already-trashed assigned pages until deleting permanently', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Folder' } })
+    const page = await payload.create({
+      collection: localizedPagesSlug,
+      data: { [folderFieldName]: folder.id, title: 'About page' },
+    })
+    await payload.create({
+      collection: localizedPagesSlug,
+      data: { parent: page.id, title: 'Nested page' },
+    })
+    await payload.update({
+      id: page.id,
+      collection: localizedPagesSlug,
+      data: { deletedAt: new Date().toISOString() },
+    })
+
+    const selections = { [foldersSlug]: { ids: [folder.id] } }
+    const trashPreview = await getHierarchyDeletionPreview({
+      permanentlyDelete: false,
+      req,
+      selections,
+    })
+    expect(trashPreview).toMatchObject([{ title: 'Folder', children: [] }])
+
+    const deletePreview = await getHierarchyDeletionPreview({
+      permanentlyDelete: true,
+      req,
+      selections,
+    })
+    expect(deletePreview).toMatchObject([
+      {
+        title: 'Folder',
+        children: [
+          {
+            title: 'About page',
+            isTrashed: true,
+            children: [{ title: 'Nested page', isTrashed: true }],
+          },
+        ],
+      },
+    ])
+  })
+
+  test('does not preview content assigned through a many-value tag field', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const tag = await payload.create({ collection: tagsSlug, data: { title: 'Tag' } })
+    await payload.create({
+      collection: contentSlug,
+      data: { [tagFieldName]: [tag.id], title: 'Tagged content' },
+    })
+
+    const preview = await getHierarchyDeletionPreview({
+      permanentlyDelete: false,
+      req,
+      selections: { [tagsSlug]: { ids: [tag.id] } },
+    })
+    expect(preview).toMatchObject([{ title: 'Tag', children: [] }])
+  })
+
   for (const collection of [foldersSlug, tagsSlug]) {
     for (const operation of ['delete', 'trash'] as const) {
       const action = operation === 'delete' ? 'deleting' : 'trashing'
