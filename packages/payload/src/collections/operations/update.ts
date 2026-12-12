@@ -371,6 +371,7 @@ export const updateOperation = async <
           showHiddenFields: showHiddenFields!,
         })
       }
+
       let documentTempFilePath: string | undefined
       let documentReq = req
       let rollbackHierarchyTracking: (() => void) | undefined
