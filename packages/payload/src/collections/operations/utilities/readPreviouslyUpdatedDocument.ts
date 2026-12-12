@@ -29,7 +29,7 @@ type Args = {
   showHiddenFields: boolean
 }
 
-export async function readUpdateResult<
+export async function readPreviouslyUpdatedDocument<
   TSlug extends CollectionSlug,
   TSelect extends SelectFromCollectionSlug<TSlug>,
 >({
