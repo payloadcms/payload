@@ -258,19 +258,6 @@ export function addDatabaseAdapter({
     description: `Added import: { ${config.adapterName} } from '${config.packageName}'`,
   })
 
-  // Add special imports for specific adapters
-  if (adapter === 'd1-sqlite') {
-    debug('[AST] Adding special import: ./db/migrations')
-    addImportDeclaration({
-      defaultImport: 'migrations',
-      moduleSpecifier: './db/migrations',
-      sourceFile,
-    })
-    modifications.push({
-      type: 'import-added',
-      description: `Added import: migrations from './db/migrations'`,
-    })
-  }
 
   // Get config object
   const configObject = buildConfigCall.getArguments()[0]
