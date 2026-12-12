@@ -177,7 +177,16 @@ export const getFieldToJSONSchema: (args: {
           variant,
         })
         siblingSuffix = nodeUnionName
-        namedUnions.push({ name: nodeUnionName, interfaceName, variant })
+        if (
+          !namedUnions.some(
+            (union) =>
+              union.name === nodeUnionName &&
+              union.interfaceName === interfaceName &&
+              union.variant === variant,
+          )
+        ) {
+          namedUnions.push({ name: nodeUnionName, interfaceName, variant })
+        }
       }
     } else {
       const hashInput = JSON.stringify(
