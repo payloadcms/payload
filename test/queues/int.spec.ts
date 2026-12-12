@@ -3507,6 +3507,35 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
         expect(jobCAfter.concurrencyKey).toBe('supersedes:supersedes-test')
       })
 
+      test('should not delete cancelled jobs when supersedes is enabled', async ({ payload }) => {
+        payload.config.jobs.deleteJobOnComplete = false
+
+        const cancelledJob = await payload.jobs.queue({
+          workflow: 'supersedesConcurrency',
+          input: { resourceId: 'supersedes-cancelled-test', delayMs: 10 },
+          overrideAccess: true,
+        })
+
+        await payload.jobs.cancelByID({ id: cancelledJob.id, overrideAccess: true })
+
+        await payload.jobs.queue({
+          workflow: 'supersedesConcurrency',
+          input: { resourceId: 'supersedes-cancelled-test', delayMs: 10 },
+          overrideAccess: true,
+        })
+
+        const cancelledJobAfter = await payload
+          .findByID({
+            collection: 'payload-jobs',
+            id: cancelledJob.id,
+            overrideAccess: true,
+          })
+          .catch(() => null)
+
+        expect(cancelledJobAfter).not.toBeNull()
+        expect(cancelledJobAfter?.hasError).toBe(true)
+      })
+
       test('should not delete running jobs when supersedes is enabled', async ({ payload }) => {
         payload.config.jobs.deleteJobOnComplete = false
 
