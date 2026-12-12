@@ -138,6 +138,7 @@ export interface PayloadKv {
  */
 export interface User {
   id: string;
+  password?: string | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -155,7 +156,6 @@ export interface User {
         expiresAt: string;
       }[]
     | null;
-  password?: string | null;
   collection: 'users';
 }
 /**
@@ -223,6 +223,7 @@ export interface PayloadKvSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  password?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
