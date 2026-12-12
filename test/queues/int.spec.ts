@@ -1416,6 +1416,37 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     expect(jobAfterRun.processingUntil).toBeFalsy()
   })
 
+  test('should apply step retries and log failures when a JSON workflow step throws', async ({
+    payload,
+  }) => {
+    payload.config.jobs.deleteJobOnComplete = false
+
+    const job = await payload.jobs.queue({
+      workflow: 'jsonStepThrowsRetries2',
+      input: {},
+      overrideAccess: true,
+    })
+
+    let hasJobsRemaining = true
+    while (hasJobsRemaining) {
+      const response = await payload.jobs.run({ silent: true, overrideAccess: true })
+      if (response.noJobsRemaining) {
+        hasJobsRemaining = false
+      }
+    }
+
+    const jobAfterRun = await payload.findByID({
+      collection: 'payload-jobs',
+      id: job.id,
+      overrideAccess: true,
+    })
+
+    // Initial attempt + 2 step retries = 3
+    expect(jobAfterRun.totalTried).toBe(3)
+    expect(jobAfterRun.hasError).toBe(true)
+    expect(jobAfterRun.log?.filter((entry) => entry.state === 'failed')).toHaveLength(3)
+  })
+
   test.describe('worker recovery', () => {
     // The child process can share the file-backed SQLite test database.
     test.options(

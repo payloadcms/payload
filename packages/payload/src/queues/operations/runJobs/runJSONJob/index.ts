@@ -6,8 +6,14 @@ import type { RunJobsSilent } from '../../../localAPI.js'
 import type { UpdateJobFunction } from '../runJob/getUpdateJobFunction.js'
 import type { JobRunStatus } from '../runJob/index.js'
 
+import { handleTaskError } from '../../../errors/handleTaskError.js'
 import { handleWorkflowError } from '../../../errors/handleWorkflowError.js'
-import { JobCancelledError, JobRunAbortedError, WorkflowError } from '../../../errors/index.js'
+import {
+  JobCancelledError,
+  JobRunAbortedError,
+  TaskError,
+  WorkflowError,
+} from '../../../errors/index.js'
 import { getCurrentDate } from '../../../utilities/getCurrentDate.js'
 import { getRunTaskFunction } from '../runJob/getRunTaskFunction.js'
 
@@ -81,6 +87,18 @@ export const runJSONJob = async ({
   } catch (error) {
     if (error instanceof JobCancelledError || error instanceof JobRunAbortedError) {
       throw error
+    }
+    if (error instanceof TaskError) {
+      const { hasFinalError } = await handleTaskError({
+        error,
+        req,
+        silent,
+        updateJob,
+      })
+
+      return {
+        status: hasFinalError ? 'error-reached-max-retries' : 'error',
+      }
     }
 
     const { hasFinalError } = await handleWorkflowError({

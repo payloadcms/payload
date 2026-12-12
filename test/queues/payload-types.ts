@@ -199,6 +199,7 @@ export interface Config {
       supersedesConcurrency: WorkflowSupersedesConcurrency;
       throwsInHandlerNoRetries: WorkflowThrowsInHandlerNoRetries;
       throwsInHandlerRetries1: WorkflowThrowsInHandlerRetries1;
+      jsonStepThrowsRetries2: WorkflowJsonStepThrowsRetries2;
     };
   };
 }
@@ -469,6 +470,7 @@ export interface PayloadJob {
         | 'supersedesConcurrency'
         | 'throwsInHandlerNoRetries'
         | 'throwsInHandlerRetries1'
+        | 'jsonStepThrowsRetries2'
       )
     | null;
   taskSlug?:
@@ -1170,6 +1172,13 @@ export interface WorkflowThrowsInHandlerNoRetries {
  * via the `definition` "WorkflowThrowsInHandlerRetries1".
  */
 export interface WorkflowThrowsInHandlerRetries1 {
+  input?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "WorkflowJsonStepThrowsRetries2".
+ */
+export interface WorkflowJsonStepThrowsRetries2 {
   input?: unknown;
 }
 /**
