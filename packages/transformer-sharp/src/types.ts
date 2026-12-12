@@ -1,5 +1,22 @@
-import type { ImageSize, PayloadRequest, UploadCollectionSlug } from 'payload'
+import type { ImageSize, PayloadRequest, ProbedImageSize, UploadCollectionSlug } from 'payload'
 import type { FitEnum, ResizeOptions, Sharp, Metadata as SharpMetadata, SharpOptions } from 'sharp'
+
+/**
+ * Default cap on the decoded source pixels (`width × height × frame count`) an
+ * upload or dynamic resize may have. Sharp's own default is 268,435,456 pixels; a flat-colour
+ * AVIF of a few kilobytes can decode to gigabytes at that size, so the default
+ * here is far lower while still accepting 48 MP phone sensors.
+ */
+export const DEFAULT_MAX_INPUT_PIXELS = 50_000_000
+
+/**
+ * The size from a header-only probe, with the frame count an animated source decodes. A still
+ * image has one frame; `metadata()` without `animated: true` already reports the single-frame
+ * height, so `width × height × pages` is the decoded pixel count for both.
+ */
+export type ProbedSourceDimensions = {
+  pages: number
+} & ProbedImageSize
 
 /**
  * Params sent to the sharp `toFormat()` function
@@ -62,6 +79,14 @@ export type SharpCollectionConfig = {
   crop?: boolean
   focalPoint?: boolean
   formatOptions?: ImageUploadFormatOptions
+  /**
+   * Maximum decoded source pixels (`width × height × frame count`) accepted for
+   * this collection's uploads and dynamic resizes. A source above it is refused with a 400 before
+   * any pixel is decoded, and Sharp is also told via `limitInputPixels`, so a
+   * decode can never exceed it. Overrides the transformer's `maxInputPixels`.
+   * @default 50_000_000
+   */
+  maxInputPixels?: number
   resizeOptions?: ResizeOptions
   trimOptions?: ImageUploadTrimOptions
   /** Image sizes generated for each upload, stored under the document's `variants`. */
@@ -149,6 +174,14 @@ export type SharpTransformerOptions = {
    * @default false
    */
   dynamic?: boolean | SharpDynamicOptions
+  /**
+   * Maximum decoded source pixels (`width × height × frame count`) accepted for
+   * uploads and dynamic resizes. A source above it is refused with a 400 before
+   * any pixel is decoded, and Sharp is also told via `limitInputPixels`, so a
+   * decode can never exceed it. A collection's own `maxInputPixels` overrides it.
+   * @default 50_000_000
+   */
+  maxInputPixels?: number
   /** Inject a compatible custom Sharp build or version. Defaults to the bundled dependency. */
   sharp?: SharpDependency
   /** @default 'sharp' */
