@@ -58,5 +58,26 @@ test.suite('Related hidden field queries', { config: './config.ts' }, () => {
 
     expect(result.docs).toHaveLength(1)
     expect(result.docs[0]?.id).toBe(doc.id)
+
+    const missing = await payload.find({
+      collection: relationshipFieldsSlug,
+      overrideAccess: true,
+      where: {
+        and: [
+          {
+            id: {
+              equals: doc.id,
+            },
+          },
+          {
+            'relationWithDynamicDefault.hash': {
+              exists: false,
+            },
+          },
+        ],
+      },
+    })
+
+    expect(missing.docs).toHaveLength(0)
   })
 })
