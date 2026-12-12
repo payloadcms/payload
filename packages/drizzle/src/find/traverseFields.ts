@@ -313,7 +313,7 @@ export const traverseFields = ({
               depth,
               draftsEnabled,
               fields: block.flattenedFields,
-              forceWithFields: blockSelect === true,
+              forceWithFields: forceWithFields || blockSelect === true,
               joinQuery,
               locale,
               parentIsLocalized: parentIsLocalized || field.localized,
