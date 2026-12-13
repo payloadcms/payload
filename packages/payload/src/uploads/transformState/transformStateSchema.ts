@@ -263,16 +263,32 @@ export function getTransformStateSchema({
   return {
     anyOf: [
       {
-        ...objectSchema,
-        additionalProperties: jsonValueRef,
-        properties: {
-          ...properties,
-          encoding: {
-            type: 'object',
-            additionalProperties: jsonValueRef,
-            description: 'Encoding settings for the output format. Does not select the format.',
+        // Split into an `allOf` so the generated type is an intersection —
+        // `{ clip?: ... } & { [k: string]: JsonValue }` — instead of one
+        // object type carrying both the optional built-in properties and the
+        // `JsonValue` index signature. In a single object type, TypeScript
+        // checks every optional property against the index signature, and an
+        // optional property's type includes `undefined` (unless
+        // `exactOptionalPropertyTypes` is on), which `JsonValue` excludes —
+        // so `tsc` reported TS2411 for every built-in key and the template
+        // builds failed. The intersection keeps the precise built-in shapes,
+        // still types transformer-owned keys as `JsonValue`, and compiles
+        // clean under `strict`.
+        allOf: [
+          {
+            ...objectSchema,
+            additionalProperties: false,
+            properties: {
+              ...properties,
+              encoding: {
+                type: 'object',
+                additionalProperties: jsonValueRef,
+                description: 'Encoding settings for the output format. Does not select the format.',
+              },
+            },
           },
-        },
+          { type: 'object', additionalProperties: jsonValueRef },
+        ],
       },
       { type: 'null' },
     ],

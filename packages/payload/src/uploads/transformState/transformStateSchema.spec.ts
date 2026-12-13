@@ -1,5 +1,6 @@
 import type { JSONSchema4 } from 'json-schema'
 import { compile } from 'json-schema-to-typescript'
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 import type { Config } from '../../config/types.js'
@@ -26,15 +27,24 @@ describe('transformStateSchema', () => {
     const config: Config = { collections: [{ slug: 'media', fields: [], upload: true }] }
 
     const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
-    const objectSchema = (jsonSchema.$defs?.UploadTransforms?.anyOf as JSONSchema4[])[0]!
+    const branches = (jsonSchema.$defs?.UploadTransforms?.anyOf as JSONSchema4[])[0]!
+      .allOf as JSONSchema4[]
+    const objectSchema = branches[0]!
+    const indexSchema = branches[1]!
 
     expect(Object.keys(objectSchema.properties!).sort()).toEqual(builtInKeys)
     for (const key of builtInKeys) {
       expect(objectSchema.properties![key]!.description).toBeTruthy()
     }
     // Other (transformer-owned) keys are allowed, typed as JSON values so the
-    // generated `_transforms` type stays serialisable (fixes #19783).
-    expect(objectSchema.additionalProperties).toStrictEqual({
+    // generated `_transforms` type stays serialisable (fixes #19783). The
+    // index signature lives in its own `allOf` branch so the generated type
+    // is an intersection: putting it on the same object type as the optional
+    // built-in properties made `tsc` report TS2411 for every built-in key,
+    // because an optional property's type includes `undefined`, which
+    // `JsonValue` excludes.
+    expect(objectSchema.additionalProperties).toBe(false)
+    expect(indexSchema.additionalProperties).toStrictEqual({
       $ref: '#/$defs/payload.JsonValue',
     })
   })
@@ -44,7 +54,9 @@ describe('transformStateSchema', () => {
     const config: Config = { collections: [{ slug: 'media', fields: [], upload: true }] }
 
     const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
-    const objectSchema = (jsonSchema.$defs?.UploadTransforms?.anyOf as JSONSchema4[])[0]!
+    const objectSchema = (
+      (jsonSchema.$defs?.UploadTransforms?.anyOf as JSONSchema4[])[0]!.allOf as JSONSchema4[]
+    )[0]!
     const encoding = objectSchema.properties!.encoding as JSONSchema4
 
     // Was `{ type: 'object' }`, which compiled to `{ [k: string]: unknown }`
@@ -76,7 +88,9 @@ describe('transformStateSchema', () => {
     }
 
     const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
-    const objectSchema = (jsonSchema.$defs?.UploadTransforms?.anyOf as JSONSchema4[])[0]!
+    const objectSchema = (
+      (jsonSchema.$defs?.UploadTransforms?.anyOf as JSONSchema4[])[0]!.allOf as JSONSchema4[]
+    )[0]!
 
     // A custom definition with an untyped object schema compiled to
     // `{ [k: string]: unknown }`, which is not assignable to the `_transforms`
@@ -142,7 +156,9 @@ describe('transformStateSchema', () => {
     }
 
     const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
-    const objectSchema = (jsonSchema.$defs?.UploadTransforms?.anyOf as JSONSchema4[])[0]!
+    const objectSchema = (
+      (jsonSchema.$defs?.UploadTransforms?.anyOf as JSONSchema4[])[0]!.allOf as JSONSchema4[]
+    )[0]!
     const props = objectSchema.properties!
 
     // A `false` property schema prohibits the key at runtime, so the
@@ -181,5 +197,72 @@ describe('transformStateSchema', () => {
     expect(compiled).toMatch(/blocked\?: never/)
     expect(compiled).toMatch(/itemsTrue\?: JsonValue\[\]/)
     expect(compiled).toMatch(/itemsFalse\?: never\[\]/)
+  })
+
+  it('should compile under strict tsc without exactOptionalPropertyTypes (no TS2411)', async () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [{ slug: 'media', fields: [], upload: true }],
+      upload: {
+        transformers: [
+          {
+            slug: 'test-transformer',
+            mimeTypes: ['image/*'],
+            transformDefinitions: [
+              {
+                key: 'watermark',
+                schema: {
+                  type: 'object',
+                  properties: { opacity: { type: 'number' }, text: { type: 'string' } },
+                  required: ['text'],
+                  additionalProperties: false,
+                },
+              },
+            ],
+          },
+        ],
+      },
+    }
+
+    const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
+    const compiled = await compile(jsonSchema, 'Config', {
+      bannerComment: '',
+      style: { singleQuote: true },
+      unreachableDefinitions: true,
+      cwd: process.cwd(),
+    })
+
+    // Matching compiler-output strings does not establish that the generated
+    // types are valid: with the `JsonValue` index signature on the same
+    // object type as the optional built-in properties, `tsc` reported TS2411
+    // for every built-in key under `strict` (an optional property's type
+    // includes `undefined`, which `JsonValue` excludes), and the template
+    // builds failed type-checking their regenerated `payload-types.ts`.
+    const fileName = 'payload-types.ts'
+    const options: ts.CompilerOptions = {
+      exactOptionalPropertyTypes: false,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      noEmit: true,
+      skipLibCheck: true,
+      strict: true,
+      target: ts.ScriptTarget.ES2022,
+    }
+    const host = ts.createCompilerHost(options)
+    const getSourceFile = host.getSourceFile.bind(host)
+    host.getSourceFile = (name, languageVersion, onError, shouldCreateNewSourceFile) =>
+      name === fileName
+        ? ts.createSourceFile(name, compiled, languageVersion, true)
+        : getSourceFile(name, languageVersion, onError, shouldCreateNewSourceFile)
+    host.fileExists = (name) => name === fileName || ts.sys.fileExists(name)
+    host.readFile = (name) => (name === fileName ? compiled : ts.sys.readFile(name))
+
+    const program = ts.createProgram([fileName], options, host)
+    const ts2411 = ts
+      .getPreEmitDiagnostics(program)
+      .filter((diagnostic) => diagnostic.code === 2411)
+      .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
+
+    expect(ts2411).toEqual([])
   })
 })
