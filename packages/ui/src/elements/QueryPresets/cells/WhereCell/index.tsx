@@ -3,15 +3,34 @@ import type { DefaultCellComponentProps, Where } from 'payload'
 import { toWords } from 'payload/shared'
 import React from 'react'
 
+const isNumericString = (val: string): boolean => /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(val.trim())
+
 const formatFilterValue = (val: unknown): string => {
   if (typeof val === 'number') {
     return String(val)
   }
   if (typeof val === 'string') {
-    return toWords(val)
+    return isNumericString(val) ? val : toWords(val)
   }
   if (val === null || val === undefined) {
     return ''
+  }
+  if (typeof val === 'object') {
+    const rel = val as { relationTo?: unknown; value?: unknown }
+    if (typeof rel.relationTo === 'string' && 'value' in rel) {
+      const relID =
+        typeof rel.value === 'object' && rel.value !== null && 'id' in rel.value
+          ? (rel.value as { id: unknown }).id
+          : rel.value
+      const formattedID =
+        typeof relID === 'string' || typeof relID === 'number' ? String(relID) : formatFilterValue(relID)
+      return formattedID ? `${rel.relationTo}: ${formattedID}` : rel.relationTo
+    }
+    try {
+      return JSON.stringify(val)
+    } catch {
+      return String(val)
+    }
   }
   return toWords(String(val))
 }
@@ -35,14 +54,17 @@ const transformWhereToNaturalLanguage = (where: Where): string => {
     const operator = Object.keys(andQuery[key])[0]
     const value = andQuery[key][operator]
 
-    if (typeof value === 'string') {
-      return `${toWords(key)} ${operator} ${toWords(value)}`
-    } else if (typeof value === 'number') {
-      return `${toWords(key)} ${operator} ${String(value)}`
-    } else if (typeof value === 'boolean') {
-      return `${toWords(key)} ${operator} ${toWords(String(value))}`
-    } else if (Array.isArray(value)) {
+    if (Array.isArray(value)) {
       return `${toWords(key)} ${operator} ${value.map(formatFilterValue).join(' or ')}`
+    }
+
+    if (
+      typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean' ||
+      (typeof value === 'object' && value !== null)
+    ) {
+      return `${toWords(key)} ${operator} ${formatFilterValue(value)}`
     }
   }
 
