@@ -14,6 +14,7 @@ import type {
   RichTextField,
   RowField,
   SelectField,
+  SlugField,
   TabsField,
   TextareaField,
   TextField,
@@ -35,6 +36,9 @@ type Args = {
 }
 
 export const fieldToSchemaMap = ({ nestedFieldName, parentName }: Args): any => ({
+  slug: (field: SlugField) => ({
+    type: withOperators(field, parentName),
+  }),
   array: (field: ArrayField) =>
     recursivelyBuildNestedPaths({
       field,
