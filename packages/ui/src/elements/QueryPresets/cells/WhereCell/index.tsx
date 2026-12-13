@@ -3,7 +3,7 @@ import type { DefaultCellComponentProps, Where } from 'payload'
 import { toWords } from 'payload/shared'
 import React from 'react'
 
-const isNumericString = (val: string): boolean => /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(val.trim())
+const isNumericString = (val: string): boolean => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(val.trim())
 
 const formatFilterValue = (val: unknown): string => {
   if (typeof val === 'number') {
