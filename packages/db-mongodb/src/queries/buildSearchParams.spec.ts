@@ -40,4 +40,142 @@ describe('buildSearchParam', () => {
       }),
     ).rejects.toThrow('Invalid value for "like"')
   })
+
+  it('keeps custom text and number IDs when a join exists query follows the relationship', async () => {
+    const objectID = { _bsontype: 'ObjectId', toHexString: () => 'aa'.repeat(12) }
+    const found = await queryJoinParents({
+      customIDType: 'text',
+      parents: ['p1', ['p1', 'p2'], objectID],
+    })
+
+    expect(found).toEqual(['p1', 'p1', 'p2', objectID])
+
+    const numbers = await queryJoinParents({
+      customIDType: 'number',
+      parents: [7, Number.NaN, '7'],
+    })
+
+    expect(numbers).toEqual([7])
+  })
+
+  it('matches nested exists through an array relationship with $in', async () => {
+    const authorQueries: unknown[] = []
+    const result = await buildSearchParam({
+      collectionSlug: 'articles',
+      fields: [{ name: 'author', type: 'relationship', relationTo: 'authors' }] as FlattenedField[],
+      incomingPath: 'author.tags.title',
+      operator: 'exists',
+      parentIsLocalized: false,
+      payload: payloadWithModels({
+        authors: {
+          fields: [
+            { name: 'tags', type: 'relationship', relationTo: 'tags', hasMany: true },
+          ] as FlattenedField[],
+          model: {
+            buildQuery: async ({ where }: { where: unknown }) => where,
+            find: (query: unknown) => {
+              authorQueries.push(query)
+              return [{ _id: 'author-1' }]
+            },
+          },
+        },
+        tags: {
+          fields: [{ name: 'title', type: 'text' }] as FlattenedField[],
+          model: {
+            buildQuery: async ({ where }: { where: unknown }) => where,
+            find: () => ({
+              lean: () => ({
+                select: async () => [{ _id: 'tag-1' }, { _id: 'tag-2' }],
+              }),
+            }),
+          },
+        },
+      }),
+      val: true,
+    })
+
+    expect(authorQueries).toEqual([{ tags: { $in: ['tag-1', 'tag-2'] } }])
+    expect(result).toMatchObject({ value: { $in: ['author-1'] } })
+  })
 })
+
+const queryJoinParents = async ({
+  customIDType,
+  parents,
+}: {
+  customIDType: 'number' | 'text'
+  parents: unknown[]
+}) => {
+  const result = await buildSearchParam({
+    collectionSlug: 'books',
+    fields: [
+      { name: 'chapters', type: 'join', collection: 'chapters', on: 'book' },
+    ] as FlattenedField[],
+    incomingPath: 'chapters.title',
+    operator: 'exists',
+    parentIsLocalized: false,
+    payload: payloadWithModels({
+      books: { customIDType, fields: [] },
+      chapters: {
+        fields: [
+          { name: 'title', type: 'text' },
+          { name: 'book', type: 'relationship', relationTo: 'books' },
+        ] as FlattenedField[],
+        model: {
+          buildQuery: async ({ where }: { where: unknown }) => where,
+          find: () => ({
+            lean: () => ({
+              select: async () => parents.map((book) => ({ _id: 'chapter', book })),
+            }),
+          }),
+        },
+      },
+    }),
+    val: true,
+  })
+
+  return (result?.value as { $in?: unknown[] } | undefined)?.$in
+}
+
+const payloadWithModels = (
+  collections: Record<
+    string,
+    {
+      customIDType?: 'number' | 'text'
+      fields: FlattenedField[]
+      model?: {
+        buildQuery: (args: { where: unknown }) => Promise<unknown>
+        find: (...args: unknown[]) => unknown
+      }
+    }
+  >,
+): Payload => {
+  const payload = {
+    blocks: {},
+    collections: {},
+    config: {},
+    db: {
+      collections: {},
+      payload: undefined as unknown as Payload,
+      useBigIntForNumberIDs: false,
+    },
+  } as Payload
+
+  payload.db.payload = payload
+
+  for (const [slug, collection] of Object.entries(collections)) {
+    payload.collections[slug] = {
+      config: {
+        slug,
+        flattenedFields: collection.fields,
+      },
+      customIDType: collection.customIDType,
+    } as Payload['collections'][string]
+
+    if (collection.model) {
+      ;(payload.db.collections as Record<string, unknown>)[slug] = collection.model
+    }
+  }
+
+  return payload
+}
