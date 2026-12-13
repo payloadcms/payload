@@ -3,6 +3,19 @@ import type { DefaultCellComponentProps, Where } from 'payload'
 import { toWords } from 'payload/shared'
 import React from 'react'
 
+const formatFilterValue = (val: unknown): string => {
+  if (typeof val === 'number') {
+    return String(val)
+  }
+  if (typeof val === 'string') {
+    return toWords(val)
+  }
+  if (val === null || val === undefined) {
+    return ''
+  }
+  return toWords(String(val))
+}
+
 /** @todo: improve this */
 const transformWhereToNaturalLanguage = (where: Where): string => {
   if (where.or && where.or.length > 0 && where.or[0].and && where.or[0].and.length > 0) {
@@ -24,12 +37,12 @@ const transformWhereToNaturalLanguage = (where: Where): string => {
 
     if (typeof value === 'string') {
       return `${toWords(key)} ${operator} ${toWords(value)}`
-    } else if (typeof value === 'number' || typeof value === 'boolean') {
+    } else if (typeof value === 'number') {
+      return `${toWords(key)} ${operator} ${String(value)}`
+    } else if (typeof value === 'boolean') {
       return `${toWords(key)} ${operator} ${toWords(String(value))}`
     } else if (Array.isArray(value)) {
-      return `${toWords(key)} ${operator} ${value
-        .map((val) => toWords(typeof val === 'string' ? val : String(val ?? '')))
-        .join(' or ')}`
+      return `${toWords(key)} ${operator} ${value.map(formatFilterValue).join(' or ')}`
     }
   }
 
