@@ -107,12 +107,14 @@ export const handleEndpoints = async ({
       data = await request.json()
 
       // createPayloadRequestFromWebRequest reads locale and fallbackLocale from searchParams.
+      const urlWithLocale = new URL(request.url)
       if (data?.locale) {
-        url += `?locale=${data.locale}`
+        urlWithLocale.searchParams.set('locale', data.locale)
       }
       if (data?.fallbackLocale) {
-        url += `&fallbackLocale=${data.depth}`
+        urlWithLocale.searchParams.set('fallbackLocale', data.fallbackLocale)
       }
+      url = urlWithLocale.href
     }
 
     const req = new Request(url, {
