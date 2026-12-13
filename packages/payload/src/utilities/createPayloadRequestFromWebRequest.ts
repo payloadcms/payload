@@ -80,6 +80,11 @@ export const createPayloadRequestFromWebRequest = async ({
         arrayLimit: 1000,
         depth: 10,
         ignoreQueryPrefix: true,
+        // Each id in a `where[id][in][n]` list is its own parameter, so the qs
+        // default of 1000 parameters silently drops every id past the 1000th
+        // key=value pair and hasMany relationship fields render `Untitled - ID`
+        // for the rest (#20472). Keep the parameter cap well above arrayLimit.
+        parameterLimit: 10000,
       })
     : {}
 
