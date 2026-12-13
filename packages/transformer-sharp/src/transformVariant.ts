@@ -79,11 +79,13 @@ export function createTransformVariant({
     // header only, so the pixel count is known before any pixel is decoded. The budget
     // counts the frames Sharp decodes for the size, not every page in the file.
     // Throwing fails the upload; a skip would save the upload with the size as null.
-    // When the decode selects a page, the count uses that page's size; the resize
-    // geometry below keeps the first page's size.
+    // When the decode selects a page, that page's size drives the count, the resize
+    // admission, and the focal-point geometry: Sharp decodes the selected page, so
+    // cutting from the first page's aspect ratio can extract outside the frame. The
+    // file's total page count stays separate, for frame accounting only.
     const maxInputPixels = collectionUpload.maxInputPixels ?? globalMaxInputPixels
     const selection = selectedPageOptions({ options: collectionUpload.constructorOptions })
-    const checkDimensions = selection
+    const selectedDimensions = selection
       ? ((await probeSource({
           options: selection,
           sharpDependency,
@@ -97,7 +99,7 @@ export function createTransformVariant({
       },
       totalPages: originalDimensions.pages,
     })
-    const sourcePixels = checkDimensions.width * checkDimensions.height * frameCount
+    const sourcePixels = selectedDimensions.width * selectedDimensions.height * frameCount
 
     if (sourcePixels > maxInputPixels) {
       const frameDescription = frameCount > 1 ? ` across ${frameCount} frames` : ''
@@ -105,7 +107,7 @@ export function createTransformVariant({
       throw new ValidationError({
         errors: [
           {
-            message: `Uploaded image is ${checkDimensions.width}x${checkDimensions.height}${frameDescription} (${sourcePixels} pixels), which exceeds the maximum input size of ${maxInputPixels} pixels.`,
+            message: `Uploaded image is ${selectedDimensions.width}x${selectedDimensions.height}${frameDescription} (${sourcePixels} pixels), which exceeds the maximum input size of ${maxInputPixels} pixels.`,
             path: 'file',
           },
         ],
@@ -118,7 +120,7 @@ export function createTransformVariant({
       (collectionUpload.focalPoint ??
         req.payload.collections[collectionSlug]?.config.upload?.focalPoint) !== false
     const resizeAction = getImageResizeAction({
-      dimensions: originalDimensions,
+      dimensions: selectedDimensions,
       // Whether a size may use a focal point. It is used only when one is saved.
       hasFocalPoint: isFocalPointEnabled,
       imageResizeConfig,
@@ -134,7 +136,7 @@ export function createTransformVariant({
       doc,
       imageResizeConfig,
       maxInputPixels,
-      originalDimensions,
+      originalDimensions: selectedDimensions,
       req,
       sharpDependency,
       signal,

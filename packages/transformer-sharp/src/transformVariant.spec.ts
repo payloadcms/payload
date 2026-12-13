@@ -509,6 +509,28 @@ describe('createTransformVariant', () => {
       )
     })
 
+    it('should cut the focal-point region from the selected page dimensions', async () => {
+      // The first page is 100x100 but `page: 1` decodes the 1000x500 second
+      // page. A width-only 50 variant is 50x25 from the selected page's
+      // aspect ratio; geometry from the first page would cut 50x50 and
+      // extraction would fall outside the resized frame.
+      const result = await makeVariant({
+        doc: { _transforms: { focalPoint: { x: 50, y: 80 } } },
+        image: mixedSizeThreePageTiff,
+        mimeType: 'image/tiff',
+        sharpConfig: {
+          constructorOptions: { page: 1 },
+          variants: [{ name: 'thumb', width: 50 }],
+        },
+      })
+
+      expect(result.status).toBe('complete')
+      if (result.status === 'complete') {
+        expect(result.width).toBe(50)
+        expect(result.height).toBe(25)
+      }
+    })
+
     it('should make a variant within the cap', async () => {
       const result = await makeVariant({
         image: await makeTwoColorImage({ height: 100, splitAxis: 'x', width: 200 }),
