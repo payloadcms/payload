@@ -64,32 +64,33 @@ export async function checkVersionFileAccess({
   select?: SelectType
 }) {
   const filename = row.version?.filename
-  if (!collection.config.upload.localized || typeof filename === 'string') {
+  const localized = collection.config.upload.localized
+  if (!localized || typeof filename === 'string') {
     await checkFileAccess({
       collection,
       documentID: row.parent,
       filename: typeof filename === 'string' ? filename : '',
       req,
     })
-    return
+  } else {
+    const available = getFileLocales({ collection: collection.config, doc: row.version ?? {} })
+    const fallback = Array.isArray(req.fallbackLocale) ? req.fallbackLocale : [req.fallbackLocale]
+    const first = [req.locale, ...fallback].find(
+      (code) => typeof code === 'string' && available.includes(code),
+    )
+    const locales = req.locale === 'all' && available.length ? available : [first || req.locale]
+    for (const locale of locales) {
+      const owner = isolateObjectProperty(req, 'locale')
+      owner.locale = locale
+      await checkFileAccess({
+        collection,
+        documentID: row.parent,
+        filename: (locale && filename?.[locale]) || '',
+        req: owner,
+      })
+    }
   }
-  const available = getFileLocales({ collection: collection.config, doc: row.version ?? {} })
-  const fallback = Array.isArray(req.fallbackLocale) ? req.fallbackLocale : [req.fallbackLocale]
-  const first = [req.locale, ...fallback].find(
-    (code) => typeof code === 'string' && available.includes(code),
-  )
-  const locales = req.locale === 'all' && available.length ? available : [first || req.locale]
-  for (const locale of locales) {
-    const owner = isolateObjectProperty(req, 'locale')
-    owner.locale = locale
-    await checkFileAccess({
-      collection,
-      documentID: row.parent,
-      filename: (locale && filename?.[locale]) || '',
-      req: owner,
-    })
-  }
-  if (select) {
+  if (localized && select) {
     const include = getSelectMode(select) === 'include'
     if (include ? !select.parent : select.parent === false) {
       delete (row as Partial<typeof row>).parent

@@ -938,6 +938,47 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     expect(operations).toEqual(['before:fr', 'before:fr', 'after:fr'])
   })
 
+  test.options(
+    'honors version field selection for legacy scalar MongoDB filenames',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const doc = await payload.create({
+        collection,
+        data: {},
+        file: await imageFile({ name: 'legacy-projection', red: 20 }),
+        locale: 'en',
+      })
+      const where = { parent: { equals: doc.id } }
+      const {
+        docs: [version],
+      } = await payload.findVersions({ collection, where })
+      const model = payload.db.versions[collection]!
+      const stored = await model.findById(version!.id).orFail()
+      await model.collection.updateOne(
+        { _id: stored._id },
+        { $set: { 'version.filename': doc.filename } },
+      )
+
+      const options = { collection, locale: 'en', overrideAccess: false } as const
+      const selected = { ...options, select: { updatedAt: true } } as const
+      const {
+        docs: [listed],
+      } = await payload.findVersions({ ...selected, where })
+      const byID = await payload.findVersionByID({ ...selected, id: String(version!.id) })
+      for (const row of [listed, byID]) {
+        expect(row).toHaveProperty('updatedAt')
+        expect(row).not.toHaveProperty('parent')
+        expect(row?.version).not.toHaveProperty('filename')
+      }
+      const withParent = await payload.findVersionByID({
+        ...options,
+        id: String(version!.id),
+        select: { parent: true },
+      })
+      expect(withParent.parent).toBe(doc.id)
+    },
+  )
+
   test('authorizes historical file reads for the owning locale, including projections and fallback', async ({
     payload,
   }) => {
