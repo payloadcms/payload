@@ -1,4 +1,4 @@
-import { fileTypeFromFile } from 'file-type'
+import { fileTypeFromBuffer } from 'file-type'
 import fs from 'fs/promises'
 import path from 'path'
 
@@ -16,16 +16,13 @@ export const getFileByPath = async (filePath: string): Promise<PayloadRequest['f
   const name = path.basename(filePath)
   const ext = path.extname(filePath).slice(1)
 
-  const [data, stat, type] = await Promise.all([
-    fs.readFile(filePath),
-    fs.stat(filePath),
-    fileTypeFromFile(filePath),
-  ])
+  const data = await fs.readFile(filePath)
+  const type = await fileTypeFromBuffer(data)
 
   return {
     name,
     data,
     mimetype: type?.mime || mimeTypeEstimate[ext]!,
-    size: stat.size,
+    size: data.length,
   }
 }

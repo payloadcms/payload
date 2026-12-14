@@ -1,6 +1,5 @@
 import type { Stats } from 'fs'
 
-import { fileTypeFromFile } from 'file-type'
 import fsPromises from 'fs/promises'
 import path from 'path'
 
@@ -19,6 +18,7 @@ import { streamFile } from '../fetchAPI-stream-file/index.js'
 import { fileSelectionParams } from '../fileSelectionParams.js'
 import { resolveHistoricalFile } from '../fileVersioning/resolveHistoricalFile.js'
 import { getFileTypeFallback } from '../getFileTypeFallback.js'
+import { getFileTypeFromPath } from '../getFileTypeFromPath.js'
 import { getFileExtension, isXmlMimeType } from '../getFileTypeIdentity.js'
 import { parseRangeHeader } from '../parseRangeHeader.js'
 import { handleDynamicFileRequest } from '../transformers/handleDynamicFileRequest.js'
@@ -197,7 +197,8 @@ export async function retrieveFileResponse({
     throw err
   }
 
-  const fileTypeResult = (await fileTypeFromFile(filePath)) || getFileTypeFallback(filePath)
+  const fileTypeResult =
+    (await getFileTypeFromPath({ filePath, stats })) || getFileTypeFallback(filePath)
   let mimeType = fileTypeResult.mime
 
   if (

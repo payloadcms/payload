@@ -206,15 +206,13 @@ variables on deployment, like `PAYLOAD_SECRET`, `PAYLOAD_CONFIG_PATH`, and `DATA
 
 ### Next.js
 
-Set `output` to `'standalone'` and wrap your Next.js config with `withPayload`. This includes the dependencies Payload uses to detect file types for uploads stored on disk.
+In your Next.js config, set the `output` property `standalone`.
 
 ```js
 // next.config.js
-import { withPayload } from '@payloadcms/next/withPayload'
-
-export default withPayload({
+const nextConfig = {
   output: 'standalone',
-})
+}
 ```
 
 Dockerfile

@@ -5,6 +5,7 @@ import type { CollectionSlug, PayloadRequest, UploadInstructions } from 'payload
 import { randomUUID } from 'crypto'
 import fs from 'fs'
 import { createServer } from 'http'
+import { registerHooks } from 'node:module'
 import os from 'os'
 import path from 'path'
 import {
@@ -4382,7 +4383,7 @@ test.suite('Collections - Uploads', suiteOptions, () => {
    */
   test.describe('temp file copy to local storage', () => {
     const createdDocuments: {
-      collection: typeof fileAccessMediaSlug | typeof mediaSlug
+      collection: typeof fileAccessMediaSlug | typeof mediaSlug | typeof restrictedMimeTypesSlug
       id: number | string
     }[] = []
     const tempFilesToClean: string[] = []
@@ -4397,6 +4398,51 @@ test.suite('Collections - Uploads', suiteOptions, () => {
         await fs.promises.rm(tempFilePath, { force: true })
       }
       tempFilesToClean.length = 0
+    })
+
+    test('detects uploads on disk without the Node entry of strtok3', async ({
+      payload,
+      restClient,
+    }) => {
+      const tempFilePath = path.join(os.tmpdir(), `payload-test-${randomUUID()}`)
+      tempFilesToClean.push(tempFilePath)
+      await fs.promises.copyFile(path.join(dirname, 'small.png'), tempFilePath)
+
+      // Standalone builds include strtok3/core but miss file-type's dynamic import of strtok3.
+      const hooks = registerHooks({
+        resolve(specifier, context, nextResolve) {
+          if (specifier === 'strtok3') {
+            throw new Error('Cannot find module strtok3')
+          }
+          return nextResolve(specifier, context)
+        },
+      })
+
+      try {
+        const doc = await payload.create({
+          collection: restrictedMimeTypesSlug,
+          data: {},
+          file: {
+            data: Buffer.alloc(0),
+            mimetype: 'image/png',
+            name: `${randomUUID()}.png`,
+            size: (await fs.promises.stat(tempFilePath)).size,
+            tempFilePath,
+          },
+          overrideAccess: true,
+        })
+
+        createdDocuments.push({ id: doc.id, collection: restrictedMimeTypesSlug })
+
+        const response = await restClient.GET(`/${restrictedMimeTypesSlug}/file/${doc.filename}`)
+        expect(response.status).toBe(200)
+        expect(response.headers.get('content-type')).toBe('image/png')
+        const file = await getFileByPath(tempFilePath)
+        expect(file?.mimetype).toBe('image/png')
+        expect(Buffer.from(await response.arrayBuffer())).toEqual(file?.data)
+      } finally {
+        hooks.deregister()
+      }
     })
 
     test('copies the temp file to its destination instead of reading it into memory', async ({

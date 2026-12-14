@@ -5,8 +5,6 @@
  * user projects regardless of their TypeScript setup.
  */
 
-import { createRequire } from 'node:module'
-import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   devServerExternalPackages as devServerExternalPayloadPackages,
@@ -16,25 +14,6 @@ import {
 const poweredByHeader = {
   key: 'X-Powered-By',
   value: 'Next.js, Payload',
-}
-
-// Next.js cannot trace the dynamic import of strtok3 in file-type v22's fileTypeFromFile.
-// Resolve each dependency from its parent so this also works with non-hoisted installs.
-const getUploadTracingIncludes = () => {
-  try {
-    const payloadEntry =
-      typeof import.meta?.resolve === 'function'
-        ? import.meta.resolve('payload')
-        : require.resolve('payload')
-    const fileTypeEntry = createRequire(payloadEntry).resolve('file-type')
-    const strtok3Entry = createRequire(fileTypeEntry).resolve('strtok3')
-    const libDir = path.relative(process.cwd(), path.dirname(strtok3Entry))
-
-    return [`${libDir.split(path.sep).join('/')}/**/*.js`]
-  } catch {
-    // Keep the config usable if file-type changes its dependencies.
-    return []
-  }
 }
 
 /**
@@ -113,13 +92,6 @@ export const withPayload = (nextConfig = {}, options = {}) => {
         ...(nextConfig.outputFileTracingExcludes?.['**/*'] || []),
         'drizzle-kit',
         'drizzle-kit/api',
-      ],
-    },
-    outputFileTracingIncludes: {
-      ...nextConfig.outputFileTracingIncludes,
-      '**/*': [
-        ...(nextConfig.outputFileTracingIncludes?.['**/*'] || []),
-        ...getUploadTracingIncludes(),
       ],
     },
     turbopack: {
