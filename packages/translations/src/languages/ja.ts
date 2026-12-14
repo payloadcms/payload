@@ -287,6 +287,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'あなたはまもなく{{count}} {{label}}をゴミ箱に移動しようとしています。',
     accepts: '受け入れます',
     access: 'アクセス',
+    accessibilitySettings: 'アクセシビリティ設定',
     addBelow: '下に追加',
     addFilter: '絞り込みを追加',
     adminTheme: '管理画面のテーマ',
@@ -297,6 +298,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     and: 'かつ',
     anotherUser: '別のユーザー',
     anotherUserTakenOver: '別のユーザーがこのドキュメントの編集を引き継ぎました。',
+    apiResponse: 'API レスポンス, 読み取り専用',
     applyChanges: '変更を適用する',
     ascending: '昇順',
     auto: '自動',
@@ -368,6 +370,13 @@ export const jaTranslations: DefaultTranslationsObject = {
     documentOutOfDate:
       'このドキュメントは最近別のユーザーによって更新されました。あなたのビューは古いものです。',
     documents: 'ドキュメント',
+    dragCancelled: '{{label}}のドラッグをキャンセルしました。',
+    dragDropped: '{{label}}をドロップしました。 {{count}}項目中{{position}}番目。',
+    dragInstructions:
+      'SpaceまたはEnterで行を持ち上げます。矢印キーで移動します。VoiceOverではQuick Navをオフにして、Command + 矢印キーを使用してください。SpaceまたはEnterでドロップ、Escapeでキャンセルします。',
+    dragMoved: '{{label}}: {{direction}}. {{count}}項目中{{position}}番目。',
+    dragPickedUp: '{{label}}を持ち上げました。 {{count}}項目中{{position}}番目。',
+    dragToMove: 'ドラッグして移動',
     dragToReorder: 'ドラッグして並べ替え',
     duplicate: '複製',
     duplicateWithoutSaving: '変更を保存せずに複製',
@@ -481,6 +490,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     reindexingAll: 'すべての{{collections}}を再インデックスしています。',
     reloadDocument: 'ドキュメントを再読み込みする',
     remove: '削除',
+    removeFilter: 'フィルターを削除',
     rename: '名前を変更する',
     replaceRow: '行を置換',
     requiredFields: '* が付いた項目は必須です。',
@@ -514,6 +524,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     selectValue: '値を選択',
     settings: '設定',
     showAllLabel: 'すべての{{label}}を表示する',
+    showHelpTooltips: '操作のヒントを表示',
     shownInTable: '表に表示',
     showSidebar: 'サイドバーを表示',
     skipToContent: 'コンテンツへスキップ',
@@ -571,7 +582,9 @@ export const jaTranslations: DefaultTranslationsObject = {
     yes: 'はい',
   },
   hierarchy: {
+    folderLocation: 'フォルダーの場所',
     goTo: '「{{name}}」へ移動してください。',
+    invalidParent: '別の親ドキュメントを選択してください。この選択では循環が発生します。',
     itemsMovedTo: '{{title}}は{{destination}}に移動しました',
     itemsMovedToRoot: '{{title}}がルートに移動されました',
     moveTo: '移動先...',
@@ -631,12 +644,20 @@ export const jaTranslations: DefaultTranslationsObject = {
     addFile: 'ファイルを追加',
     addFiles: 'ファイルを追加する',
     bulkUpload: '一括アップロード',
+    bulkUploadFailed: '{{count}} 件の{{label}}をアップロードできませんでした。',
+    bulkUploadPartiallySucceeded:
+      '{{total}} 件中 {{count}} 件の{{label}}をアップロードしました。残りを修正して再度保存してください。',
+    bulkUploadPosition: '{{total}} 件中 {{current}} 件目',
+    bulkUploadSucceeded: '{{count}} 件の{{label}}をアップロードしました。',
+    cancelUpload: 'アップロードをキャンセル',
     copyLinkToFile: 'ファイルへのリンクをコピー',
     copyURL: 'URLをコピー',
     crop: 'クロップ',
     cropBottom: '下の切り抜きハンドル',
     cropBottomLeft: '左下の切り抜きハンドル',
     cropBottomRight: '右下の切り抜きハンドル',
+    cropLargerThanImage:
+      '切り抜き範囲が画像より大きくなっています。切り抜き範囲は {{cropWidth}} × {{cropHeight}} ピクセル、画像は {{imageWidth}} × {{imageHeight}} ピクセルです。',
     cropLeft: '左の切り抜きハンドル',
     cropRight: '右の切り抜きハンドル',
     cropToolDescription:
@@ -648,10 +669,12 @@ export const jaTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'ファイルをドラッグ & ドロップする',
     dragAndDropHere: 'または、このエリアにファイルをドラッグ & ドロップ',
     editImage: '画像を編集する',
+    file: 'ファイル',
     fileName: 'ファイル名',
     fileSize: 'ファイル容量',
     filesToUpload: 'アップロードするファイル',
     fileToUpload: 'アップロードするファイル',
+    finishSaving: '保存を完了',
     focalPoint: '焦点',
     focalPointDescription: 'プレビュー上で焦点を直接ドラッグするか、下の値を調整してください。',
     fromURL: 'URLからファイルをアップロード',
@@ -663,14 +686,40 @@ export const jaTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'クリップボードから貼り付け',
     pasteURL: 'URLを貼り付け',
     previewSizes: 'プレビューサイズ',
+    processingAndSavingFile: '{{filename}} を処理して保存中…',
     renameFile: 'ファイル名を変更',
     replaceFile: 'ファイルを差し替える',
+    resumingFile: '{{filename}} を再開しています',
+    savingInBackground:
+      'アップロードはバックグラウンドで完了し、その時点でドキュメントが保存されます。',
     selectCollectionToBrowse: '閲覧するコレクションを選択',
     selectFile: 'ファイルを選択',
     setCropArea: 'クロップエリアを設定する',
     setFocalPoint: '焦点を設定する',
     sizes: '容量',
     sizesFor: '{{label}}のサイズ',
+    transformKeyNeedsStoredOriginal_one:
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成し、元のファイルは保存されません。',
+    transformKeyNeedsStoredOriginal_other:
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成し、元のファイルは保存されません。',
+    transformKeyNotAppliedAtRequest_one:
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成しますが、リクエスト時にこのキーを適用しません。',
+    transformKeyNotAppliedAtRequest_other:
+      'アップロード時にこのキーを適用する設定済みのトランスフォーマーはありません。{{owners}} は "{{collection}}" の {{mimeType}} バリアントをリクエスト時に生成しますが、リクエスト時にこのキーを適用しません。',
+    transformKeySkippedByCompleteStage:
+      'トランスフォーマー "{{completedTransformer}}" が complete を返したため、このキーを適用するトランスフォーマー "{{skippedTransformer}}" は実行されませんでした。',
+    uploadFileMismatch: '選択したファイルは中断されたアップロードと一致しません。',
+    uploadingFile: '{{filename}} をアップロード中',
+    uploadingFileProgress: '{{filename}} をアップロード中: {{percent}}%',
+    uploadInProgressLeaveWarning: 'アップロードはまだ進行中です。今ページを離れると中断されます。',
+    uploadInterrupted: '{{filename}} のアップロードが中断されました。',
+    uploadInterruptedWillSave:
+      '{{filename}} のアップロードが中断されました。完了するとドキュメントが保存されます。',
+    uploadReadyToFinishSaving:
+      '{{filename}} のアップロードが完了しました。フォームを開いて保存を完了してください。',
+    uploadSavedInBackground: 'アップロードが完了し、ドキュメントが保存されました。',
+    uploadStorageRejectedSegments:
+      'ストレージがアップロードのパートを受け付けませんでした。バケットの CORS ポリシーを確認してください。',
     width: '横幅',
   },
   validation: {
@@ -705,6 +754,10 @@ export const jaTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: '選択中のすべての{{label}}を公開しようとしています。よろしいですか？',
     aboutToRestore:
       'この {{label}} データを {{versionDate}} 時点のバージョンに復元しようとしています。',
+    aboutToRestoreAsDraft:
+      '{{versionDate}} のコンテンツを下書きとして復元します。エディターから公開するまで、公開済みのコンテンツは変更されません。',
+    aboutToRestoreAsDraftAllLocales:
+      '{{versionDate}} のコンテンツをすべてのロケールで下書きとして復元します。エディターから公開するまで、公開済みのコンテンツは変更されません。',
     aboutToRestoreGlobal:
       'グローバルな {{label}} データを {{versionDate}} 時点のバージョンに復元しようとしています。',
     aboutToRevertToPublished:
@@ -732,9 +785,13 @@ export const jaTranslations: DefaultTranslationsObject = {
     currentlyPublished: '現在公開中',
     currentlyViewing: '現在表示中',
     currentPublishedVersion: '現在公開されているバージョン',
+    deletedText: '削除されたテキスト',
     draft: 'ドラフト',
     draftHasPublishedVersion: 'ドラフト（公開版が存在する）',
     draftSavedSuccessfully: '下書きは正常に保存されました。',
+    duplicateScheduledEvent:
+      'このイベントはすでにこの日時に予定されています。別の日時を選択するか、既存のイベントを削除してください。',
+    endDeletedText: '削除されたテキストの終わり',
     lastSavedAgo: '{{distance}}前に保存されました',
     modifiedOnly: '変更済みのみ',
     moreVersions: 'さらに多くのバージョン...',
@@ -762,6 +819,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       '元に戻すことができませんでした。以前に公開されたバージョンが見つかりませんでした。',
     saveDraft: 'ドラフトを保存',
+    scheduleAs: '予約実行後のステータス',
     scheduledSuccessfully: '正常にスケジュールされました。',
     schedulePublish: 'スケジュール公開',
     selectLocales: '表示するロケールを選択',
@@ -783,6 +841,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}}バージョンが見つかりました',
     versionID: 'バージョンID',
     versions: 'バージョン',
+    versionsCount: '{{label}}、合計{{count}}件',
     viewingVersion: '表示バージョン: {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: '表示バージョン: グローバルな {{entityLabel}}',
     viewingVersions: '表示バージョン: {{entityLabel}} {{documentTitle}}',

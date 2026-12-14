@@ -6,6 +6,8 @@ import type { FieldOperation, JsonObject, PayloadRequest } from '../../../types/
 
 import { ValidationError } from '../../../errors/index.js'
 import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
+import { sanitizeUpdateData } from '../../../utilities/sanitizeUpdateData.js'
+import { recordNewDoc } from '../../baseFields/authorship/index.js'
 import { traverseFields } from './traverseFields.js'
 
 export type Args<T extends JsonObject> = {
@@ -14,6 +16,7 @@ export type Args<T extends JsonObject> = {
   data: T
   doc: T
   docWithLocales: JsonObject
+  draft: boolean | undefined
   /**
    * Names of the top-level fields submitted by the caller. When present, validation skips other
    * top-level fields and validates all nested fields below each submitted field.
@@ -46,6 +49,7 @@ export const beforeChange = async <T extends JsonObject>({
   data: incomingData,
   doc,
   docWithLocales,
+  draft,
   fieldsToValidate: submittedTopLevelFieldNames,
   global,
   isValidationOperation,
@@ -60,6 +64,10 @@ export const beforeChange = async <T extends JsonObject>({
   const mergeLocaleActions: (() => Promise<void> | void)[] = []
   const errors: ValidationFieldError[] = []
 
+  // Record the first-write flag before traversal mutates `docWithLocales`, so `createdBy` is
+  // stamped reliably.
+  recordNewDoc(context, !docWithLocales || Object.keys(docWithLocales).length === 0)
+
   await traverseFields({
     id,
     collection,
@@ -67,6 +75,7 @@ export const beforeChange = async <T extends JsonObject>({
     data,
     doc,
     docWithLocales,
+    draft,
     errors,
     fieldLabelPath: '',
     fields: (collection?.fields || global?.fields)!,
@@ -105,6 +114,10 @@ export const beforeChange = async <T extends JsonObject>({
 
   for (const action of mergeLocaleActions) {
     await action()
+  }
+
+  if (operation === 'update') {
+    sanitizeUpdateData({ data })
   }
 
   return data

@@ -907,7 +907,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
 
       const exportDoc = await payload.findByID({
         id: doc.id,
-        collection: 'exports' as CollectionSlug,
+        collection: 'exports',
         overrideAccess: true,
       })
 
@@ -2669,6 +2669,52 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
         await payload.delete({ id: page.id, collection: 'pages', overrideAccess: true })
       })
 
+      test('should preserve formula-prefixed values as text in CSV files', async ({ payload }) => {
+        const page = await payload.create({
+          collection: 'pages',
+          data: {
+            title: '=Quarterly total',
+            excerpt: '+Projected increase',
+            localized: '-Adjustment',
+            group: {
+              value: '@Owner',
+            },
+            _status: 'published',
+          },
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        let doc = await payload.create({
+          collection: 'exports',
+          overrideAccess: true,
+          user,
+          data: {
+            collectionSlug: 'pages',
+            fields: ['title', 'excerpt', 'localized', 'group.value'],
+            format: 'csv',
+            locale: 'en',
+            where: { id: { equals: page.id } },
+          },
+        })
+
+        await payload.jobs.run({ overrideAccess: true })
+
+        doc = await payload.findByID({ collection: 'exports', id: doc.id, overrideAccess: true })
+        const csvPath = path.join(dirname, './uploads', doc.filename as string)
+        const data = await readCSV(csvPath)
+
+        expect(data[0]).toMatchObject({
+          title: "'=Quarterly total",
+          excerpt: "'+Projected increase",
+          localized: "'-Adjustment",
+          group_value: "'@Owner",
+        })
+
+        await payload.delete({ collection: 'exports', id: doc.id, overrideAccess: true })
+        await payload.delete({ collection: 'pages', id: page.id, overrideAccess: true })
+      })
+
       test('should preserve Hebrew characters in CSV download via streaming endpoint', async ({
         payload,
         restClient,
@@ -3081,7 +3127,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
           try {
             await payload.delete({
               id,
-              collection: customIdPagesSlug as CollectionSlug,
+              collection: customIdPagesSlug,
               overrideAccess: true,
             })
           } catch {
@@ -4721,7 +4767,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
       })
 
       const { docs: jobs } = await payload.find({
-        collection: 'payload-jobs' as CollectionSlug,
+        collection: 'payload-jobs',
         overrideAccess: true,
         where: {
           taskSlug: { equals: 'createCollectionImport' },
@@ -4750,7 +4796,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
 
       const importDoc = await payload.findByID({
         id: doc.id,
-        collection: 'imports' as CollectionSlug,
+        collection: 'imports',
         overrideAccess: true,
       })
 
@@ -6503,7 +6549,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
           try {
             await payload.delete({
               id,
-              collection: customIdPagesSlug as CollectionSlug,
+              collection: customIdPagesSlug,
               overrideAccess: true,
             })
           } catch {
@@ -6551,7 +6597,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
         expect(completedImport.summary?.issues).toBe(0)
 
         const importedPages = await payload.find({
-          collection: customIdPagesSlug as CollectionSlug,
+          collection: customIdPagesSlug,
           overrideAccess: true,
           sort: 'id',
         })
@@ -6597,7 +6643,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
         expect(completedImport.summary?.imported).toBe(2)
 
         const importedPages = await payload.find({
-          collection: customIdPagesSlug as CollectionSlug,
+          collection: customIdPagesSlug,
           overrideAccess: true,
           sort: 'id',
           where: {
@@ -6651,7 +6697,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
         expect(completedImport.summary?.imported).toBe(2)
 
         const importedPages = await payload.find({
-          collection: customIdPagesSlug as CollectionSlug,
+          collection: customIdPagesSlug,
           overrideAccess: true,
           sort: 'id',
           where: {
@@ -6714,7 +6760,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
 
         const updatedPage = await payload.findByID({
           id: 'existing-custom-1',
-          collection: customIdPagesSlug as CollectionSlug,
+          collection: customIdPagesSlug,
           overrideAccess: true,
         })
 
@@ -6769,7 +6815,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
 
         const updatedPage = await payload.findByID({
           id: 'update-mode-custom-1',
-          collection: customIdPagesSlug as CollectionSlug,
+          collection: customIdPagesSlug,
           overrideAccess: true,
         })
 
@@ -9602,7 +9648,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
         await payloadInstance.update({
           id: devUserId,
           collection: 'users',
-          data: { limit: null as unknown as number },
+          data: { limit: null },
           overrideAccess: true,
         })
 
@@ -9923,7 +9969,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
         try {
           await payload.delete({
             id,
-            collection: postsWithS3Slug as CollectionSlug,
+            collection: postsWithS3Slug,
             overrideAccess: true,
           })
         } catch {
@@ -9959,7 +10005,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
       expect((importDoc as any).summary?.issues).toBe(0)
 
       const posts = await payload.find({
-        collection: postsWithS3Slug as CollectionSlug,
+        collection: postsWithS3Slug,
         overrideAccess: true,
         where: {
           title: { contains: 'S3 Import Test' },
@@ -10066,7 +10112,7 @@ test.suite('@payloadcms/plugin-import-export', suiteOptions, () => {
       expect((importDoc as any).summary?.imported).toBe(2)
 
       const posts = await payload.find({
-        collection: postsWithS3Slug as CollectionSlug,
+        collection: postsWithS3Slug,
         overrideAccess: true,
         where: {
           title: { contains: 'S3 JSON Import' },

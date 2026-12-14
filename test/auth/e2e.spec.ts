@@ -242,7 +242,11 @@ describe('Auth', () => {
         const emailBeforeSave = await page.locator('#field-email').inputValue()
         await expect(page.locator('#force-unlock')).toBeVisible()
 
-        await page.locator('#change-password').click()
+        const changePasswordButton = page.getByRole('button', { name: /^change password$/i })
+
+        await changePasswordButton.focus()
+        await expect(changePasswordButton).toBeFocused()
+        await changePasswordButton.press('Enter')
         await page.locator('#field-password').fill('password')
 
         await expect(page.locator('#change-password')).toBeHidden()
@@ -290,8 +294,11 @@ describe('Auth', () => {
     })
 
     describe('authenticated users', () => {
-      beforeAll(() => {
+      beforeAll(async () => {
         url = new AdminUrlUtil(serverURL, slug)
+
+        // Password cleanup invalidates the session used by the previous tests.
+        await login({ page, serverURL })
       })
 
       test('should have up-to-date user in `useAuth` hook', async () => {
@@ -495,7 +502,9 @@ describe('Auth', () => {
       await page.fill('#field-serverFunctionPassword', 'invalid-password')
       await page.getByText('Custom Login', { exact: true }).click()
 
-      await expect(page.getByRole('alert')).toBeVisible()
+      await expect(
+        page.getByRole('alert').filter({ has: page.locator('.banner--type-danger') }),
+      ).toBeVisible()
       await expect(page).toHaveURL(
         formatAdminURL({ adminRoute, path: serverFunctionsPath, serverURL }),
       )

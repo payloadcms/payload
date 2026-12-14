@@ -35,6 +35,7 @@ export type ServerOnlyRootProperties = keyof Pick<
   | 'jobs'
   | 'kv'
   | 'llmInstructions'
+  | 'localAPI'
   | 'logger'
   | 'onInit'
   | 'plugins'
@@ -73,6 +74,7 @@ export type UnauthenticatedClientConfig = {
       slug: string
     },
   ]
+  cookiePrefix: ClientConfig['cookiePrefix']
   globals: []
   routes: ClientConfig['routes']
   serverURL: ClientConfig['serverURL']
@@ -102,6 +104,7 @@ export const serverOnlyConfigProperties: readonly Partial<ServerOnlyRootProperti
   'logger',
   'kv',
   'llmInstructions',
+  'localAPI',
   'queryPresets',
   'storage',
   'upload',
@@ -150,6 +153,7 @@ export const createUnauthenticatedClientConfig = ({
         auth: adminUserCollection.auth,
       },
     ],
+    cookiePrefix: clientConfig.cookiePrefix,
     globals: [],
     routes: clientConfig.routes,
     serverURL: clientConfig.serverURL,
@@ -175,6 +179,7 @@ export const createClientConfig = ({
           autoLogin: config.admin.autoLogin,
           autoRefresh: config.admin.autoRefresh,
           avatar: config.admin.avatar,
+          constrainWidth: config.admin.constrainWidth,
           custom: config.admin.custom,
           dateFormat: config.admin.dateFormat,
           importMap: config.admin.importMap,

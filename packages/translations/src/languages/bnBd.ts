@@ -124,8 +124,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     widgetInvalidCollection: 'Collection "{{collection}}" বিদ্যমান নেই।',
     widgetInvalidFilterField:
       'ফিল্টার Field "{{field}}" সংশ্লিষ্ট Collection "{{collection}}" -এ বিদ্যমান নয়।',
-    widgetInvalidSortField:
-      'সংগ্রহ "{{collection}}" এ "{{field}}" নামক কোন sort field বিদ্যমান নেই।',
+    widgetInvalidSortField: 'সংগ্রহ "{{collection}}" এ "{{field}}" নামক কোন sort field বিদ্যমান নেই।',
     widgetLimitLabel: 'সীমা',
     widgetNonSortableSortField:
       'Collection "{{collection}}"-এ "{{field}}" fieldটি সাজানো (sortable) নয়।',
@@ -158,8 +157,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     autosaving: 'এই ডকুমেন্টটি স্বয়ংক্রিয়ভাবে সংরক্ষণ করার সময় একটি সমস্যা হয়েছে।',
     correctInvalidFields: 'অবৈধ ক্ষেত্রগুলি সংশোধন করুন।',
     deletingFile: 'ফাইল মুছতে একটি ত্রুটি হয়েছে।',
-    deletingTitle:
-      '{{title}} মুছতে একটি ত্রুটি হয়েছে। আপনার সংযোগ পরীক্ষা করুন এবং আবার চেষ্টা করুন।',
+    deletingTitle: '{{title}} মুছতে একটি ত্রুটি হয়েছে। আপনার সংযোগ পরীক্ষা করুন এবং আবার চেষ্টা করুন।',
     documentNotFound:
       'আইডি {{id}} এর সাথে সম্পর্কিত ডকুমেন্টটি পাওয়া যাচ্ছে না। এটি মোছা হয়েছে বা কখনই না থাকতে পারে, অথবা আপনার এর প্রবেশাধিকার না থ',
     emailOrPasswordIncorrect: 'প্রদত্ত ইমেইল বা পাসওয়ার্ড ভুল।',
@@ -212,8 +210,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     urlNotAllowed: 'প্রদত্ত URL অনুমোদিত নয়।',
     userEmailAlreadyRegistered: 'প্রদত্ত ইমেইল সহ একটি ব্যবহারকারী ইতিমধ্যে নিবন্ধিত হয়েছে।',
     userLocked: 'অনেকগুলি ব্যর্থ লগইন প্রচেষ্টার কারণে এই ব্যবহারকারী লক করা হয়েছে।',
-    usernameAlreadyRegistered:
-      'প্রদত্ত ব্যবহারকারীর নাম সহ একটি ব্যবহারকারী ইতিমধ্যে নিবন্ধিত হয়েছে।',
+    usernameAlreadyRegistered: 'প্রদত্ত ব্যবহারকারীর নাম সহ একটি ব্যবহারকারী ইতিমধ্যে নিবন্ধিত হয়েছে।',
     usernameOrPasswordIncorrect: 'প্রদত্ত ব্যবহারকারীর নাম বা পাসওয়ার্ড ভুল।',
     valueMustBeUnique: 'মানটি অনন্য হতে হবে',
     verificationTokenInvalid: 'যাচাইকরণ টোকেন অবৈধ।',
@@ -229,8 +226,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     blockName: 'ব্লক নাম',
     blocks: 'ব্লকগুলি',
     blockType: 'ব্লক প্রকার',
-    chooseBetweenCustomTextOrDocument:
-      'একটি কাস্টম টেক্সট URL লিখুন বা অন্য একটি ডকুমেন্টে লিঙ্ক করুন।',
+    chooseBetweenCustomTextOrDocument: 'একটি কাস্টম টেক্সট URL লিখুন বা অন্য একটি ডকুমেন্টে লিঙ্ক করুন।',
     chooseDocumentToLink: 'লিঙ্ক করার জন্য একটি ডকুমেন্ট নির্বাচন করুন',
     chooseFromExisting: 'বিদ্যমান থেকে নির্বাচন করুন',
     chooseLabel: '{{label}} নির্বাচন করুন',
@@ -281,14 +277,14 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     aboutToRestore: 'আপনি কি নিশ্চিত যে আপনি {{label}} <1>{{title}}</1> পুনরুদ্ধার করতে চান?',
     aboutToRestoreAsDraft:
       'আপনি কি নিশ্চিত যে, আপনি {{label}} <1>{{title}}</1> একটি খসড়া হিসাবে পুনরুদ্ধার করতে চলেছেন?',
-    aboutToRestoreAsDraftCount:
-      'আপনি সম্প্রদায়ে {{count}} {{label}} খসড়া হিসাবে পুনরুদ্ধার করতে যাচ্ছেন',
+    aboutToRestoreAsDraftCount: 'আপনি সম্প্রদায়ে {{count}} {{label}} খসড়া হিসাবে পুনরুদ্ধার করতে যাচ্ছেন',
     aboutToRestoreCount: 'আপনি এখন প্রস্তুত {{count}} {{label}} পুনরুদ্ধার করতে',
     aboutToTrash:
       'আপনি প্রথমরা {{label}} <1>{{title}}</1> কে আবর্জনায় স্থানান্তর করতে যাচ্ছেন। আপনি কি নিশ্চিত?',
     aboutToTrashCount: 'আপনি সম্পর্কে {{count}} {{label}} মুছে ফেলার জন্য সরিয়ে ফেলাতে যাচ্ছেন',
     accepts: 'গ্রহণ করে',
     access: 'এক্সেস',
+    accessibilitySettings: 'অ্যাক্সেসিবিলিটি সেটিংস',
     addBelow: 'নিচে যোগ করুন',
     addFilter: 'ফিল্টার যোগ করুন',
     adminTheme: 'অ্যাডমিন থিম',
@@ -299,6 +295,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     and: 'এবং',
     anotherUser: 'অন্য ব্যবহারকারী',
     anotherUserTakenOver: 'অন্য একজন ব্যবহারকারী এই ডকুমেন্ট সম্পাদনার দায়িত্ব নিয়েছেন।',
+    apiResponse: 'API প্রতিক্রিয়া, শুধু পড়ার জন্য',
     applyChanges: 'পরিবর্তনগুলি প্রয়োগ করুন',
     ascending: 'আরোহী',
     auto: 'স্বয়ংক্রিয়',
@@ -369,9 +366,15 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     documentIsTrashed: 'এই {{label}} ট্র্যাশ করা হয়েছে এবং এটি শুধুমাত্র পাঠনীয়।',
     documentLocked: 'ডকুমেন্ট লক করা হয়েছে',
     documentModified: 'নথি পরিবর্তিত হয়েছে',
-    documentOutOfDate:
-      'এই নথিটি সাম্প্রতিকভাবে অন্য ব্যবহারকারীর দ্বারা আপডেট করা হয়েছে। আপনার দর্শন আপতিত।',
+    documentOutOfDate: 'এই নথিটি সাম্প্রতিকভাবে অন্য ব্যবহারকারীর দ্বারা আপডেট করা হয়েছে। আপনার দর্শন আপতিত।',
     documents: 'ডকুমেন্টগুলি',
+    dragCancelled: '{{label}} টেনে সরানো বাতিল হয়েছে।',
+    dragDropped: '{{label}} ছেড়ে দেওয়া হয়েছে। {{count}}টির মধ্যে অবস্থান {{position}}।',
+    dragInstructions:
+      'একটি সারি তুলতে Space বা Enter চাপুন। সরাতে তীর চিহ্নের কী ব্যবহার করুন। VoiceOver ব্যবহার করলে Quick Nav বন্ধ করে Command + তীর চিহ্নের কী ব্যবহার করুন। ছেড়ে দিতে Space বা Enter, অথবা বাতিল করতে Escape চাপুন।',
+    dragMoved: '{{label}}: {{direction}}. {{count}}টির মধ্যে অবস্থান {{position}}।',
+    dragPickedUp: '{{label}} তুলে নেওয়া হয়েছে। {{count}}টির মধ্যে অবস্থান {{position}}।',
+    dragToMove: 'সরাতে টেনে আনুন',
     dragToReorder: 'টেনে এনে পুনঃক্রমবিন্যাস করুন',
     duplicate: 'ডুপ্লিকেট করুন',
     duplicateWithoutSaving: 'পরিবর্তনগুলি সংরক্ষণ না করে ডুপ্লিকেট করুন',
@@ -476,8 +479,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     pasteRow: 'সারি পেস্ট করুন',
     payloadSettings: 'পেলোড সেটিংস',
     permanentlyDelete: 'চিরতরে মুছে ফেলুন',
-    permanentlyDeletedCountSuccessfully:
-      'স্থায়ীভাবে {{count}} {{label}} সফলভাবে মুছে ফেলা হয়েছে।',
+    permanentlyDeletedCountSuccessfully: 'স্থায়ীভাবে {{count}} {{label}} সফলভাবে মুছে ফেলা হয়েছে।',
     perPage: 'প্রতি পৃষ্ঠায়: {{limit}}',
     perPageLabel: 'প্রতি পৃষ্ঠা:',
     presets: 'প্রিসেটসমূহ',
@@ -487,6 +489,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     reindexingAll: 'সমস্ত {{collections}} পুনরায় সূচিবদ্ধ করা হচ্ছে।',
     reloadDocument: 'নথি পুনরায় লোড করুন',
     remove: 'অপসারণ করুন',
+    removeFilter: 'ফিল্টার সরান',
     rename: 'নাম পরিবর্তন করুন',
     replaceRow: 'সারি প্রতিস্থাপন করুন',
     requiredFields: '* চিহ্নিত ঘরগুলো পূরণ করা আবশ্যক।',
@@ -521,6 +524,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     selectValue: 'একটি মান নির্বাচন করুন',
     settings: 'সেটিংস',
     showAllLabel: 'সমস্ত {{label}} দেখান',
+    showHelpTooltips: 'নির্দেশনামূলক পরামর্শ দেখান',
     shownInTable: 'টেবিলে প্রদর্শিত',
     showSidebar: 'সাইডবার দেখান',
     skipToContent: 'বিষয়বস্তুতে যান',
@@ -554,8 +558,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     unauthorized: 'অননুমোদিত',
     unchecked: 'অচিহ্নিত',
     unlock: 'আনলক করুন',
-    unsavedChanges:
-      'আপনার কাছে সংরক্ষণ না করা পরিবর্তনগুলি রয়েছে। চালিয়ে যাওয়ার আগে সংরক্ষণ করুন বা বাতিল করুন।',
+    unsavedChanges: 'আপনার কাছে সংরক্ষণ না করা পরিবর্তনগুলি রয়েছে। চালিয়ে যাওয়ার আগে সংরক্ষণ করুন বা বাতিল করুন।',
     unsavedChangesDuplicate:
       'আপনার কাছে সংরক্ষণ না করা পরিবর্তনগুলি রয়েছে। আপনি কি ডুপ্লিকেট করতে চালিয়ে যেতে চান?',
     untitled: 'শিরোনামহীন',
@@ -581,7 +584,9 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     yes: 'হ্যাঁ',
   },
   hierarchy: {
+    folderLocation: 'ফোল্ডারের অবস্থান',
     goTo: '"{{name}}" এ যান',
+    invalidParent: 'অন্য একটি মূল নথি বেছে নিন। এই নির্বাচন একটি চক্র তৈরি করবে।',
     itemsMovedTo: '{{title}} এখন {{destination}} এ স্থানান্তরিত হয়েছে',
     itemsMovedToRoot: '{{title}} মূলে সরানো হয়েছে',
     moveTo: 'সরান...',
@@ -641,16 +646,23 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     addFile: 'ফাইল যোগ করুন',
     addFiles: 'ফাইলগুলি যোগ করুন',
     bulkUpload: 'বাল্ক আপলোড',
+    bulkUploadFailed: '{{count}}টি {{label}} আপলোড করা যায়নি।',
+    bulkUploadPartiallySucceeded:
+      '{{total}}টির মধ্যে {{count}}টি {{label}} আপলোড হয়েছে। বাকিগুলো ঠিক করে আবার সংরক্ষণ করুন।',
+    bulkUploadPosition: '{{total}}টির মধ্যে {{current}}টি',
+    bulkUploadSucceeded: '{{count}}টি {{label}} আপলোড হয়েছে।',
+    cancelUpload: 'আপলোড বাতিল করুন',
     copyLinkToFile: 'ফাইলের লিঙ্ক কপি করুন',
     copyURL: 'URL কপি করুন',
     crop: 'ক্রপ করুন',
     cropBottom: 'ছাঁটাইয়ের নিচের হ্যান্ডেল',
     cropBottomLeft: 'ছাঁটাইয়ের নিচের বাঁ হ্যান্ডেল',
     cropBottomRight: 'ছাঁটাইয়ের নিচের ডান হ্যান্ডেল',
+    cropLargerThanImage:
+      'ছাঁটাই অংশটি ছবির চেয়ে বড়। ছাঁটাই অংশটি {{cropWidth}} × {{cropHeight}} পিক্সেল, এবং ছবিটি {{imageWidth}} × {{imageHeight}} পিক্সেল।',
     cropLeft: 'ছাঁটাইয়ের বাঁ হ্যান্ডেল',
     cropRight: 'ছাঁটাইয়ের ডান হ্যান্ডেল',
-    cropToolDescription:
-      'নির্বাচিত অঞ্চলের কোণগুলি টানুন, একটি নতুন অঞ্চল আঁকুন বা নিচের মানগুলি সামঞ্জস্য করুন।',
+    cropToolDescription: 'নির্বাচিত অঞ্চলের কোণগুলি টানুন, একটি নতুন অঞ্চল আঁকুন বা নিচের মানগুলি সামঞ্জস্য করুন।',
     cropTop: 'ছাঁটাইয়ের উপরের হ্যান্ডেল',
     cropTopLeft: 'ছাঁটাইয়ের উপরের বাঁ হ্যান্ডেল',
     cropTopRight: 'ছাঁটাইয়ের উপরের ডান হ্যান্ডেল',
@@ -658,10 +670,12 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'একটি ফাইল টেনে এনে ছেড়ে দিন',
     dragAndDropHere: 'অথবা একটি ফাইল টেনে এনে এখানে ছেড়ে দিন',
     editImage: 'ছবি সম্পাদনা করুন',
+    file: 'ফাইল',
     fileName: 'ফাইলের নাম',
     fileSize: 'ফাইলের আকার',
     filesToUpload: 'আপলোড করার ফাইলগুলি',
     fileToUpload: 'আপলোড করার ফাইল',
+    finishSaving: 'সংরক্ষণ সম্পন্ন করুন',
     focalPoint: 'ফোকাল পয়েন্ট',
     focalPointDescription: 'প্রিভিউতে সরাসরি ফোকাল পয়েন্ট টানুন বা নিচের মানগুলি সামঞ্জস্য করুন।',
     fromURL: 'URL থেকে ফাইল আপলোড করুন',
@@ -673,14 +687,37 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'ক্লিপবোর্ড থেকে পেস্ট করুন',
     pasteURL: 'URL পেস্ট করুন',
     previewSizes: 'প্রিভিউ আকারগুলি',
+    processingAndSavingFile: '{{filename}} প্রক্রিয়া ও সংরক্ষণ করা হচ্ছে…',
     renameFile: 'ফাইলের নাম পরিবর্তন করুন',
     replaceFile: 'ফাইল পরিবর্তন করুন',
+    resumingFile: '{{filename}} পুনরায় শুরু হচ্ছে',
+    savingInBackground: 'আপলোডটি ব্যাকগ্রাউন্ডে শেষ হবে এবং তখন ডকুমেন্টটি সংরক্ষিত হবে।',
     selectCollectionToBrowse: 'ব্রাউজ করার জন্য একটি সংগ্রহ নির্বাচন করুন',
     selectFile: 'একটি ফাইল নির্বাচন করুন',
     setCropArea: 'ক্রপ অঞ্চল সেট করুন',
     setFocalPoint: 'ফোকাল পয়েন্ট সেট করুন',
     sizes: 'আকারগুলি',
     sizesFor: '{{label}} এর জন্য আকারগুলি',
+    transformKeyNeedsStoredOriginal_one:
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}" এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, এবং মূল ফাইলটি সংরক্ষণ করা হয় না।',
+    transformKeyNeedsStoredOriginal_other:
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}" এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, এবং মূল ফাইলটি সংরক্ষণ করা হয় না।',
+    transformKeyNotAppliedAtRequest_one:
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}" এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, কিন্তু অনুরোধের সময় এই কী প্রয়োগ করে না।',
+    transformKeyNotAppliedAtRequest_other:
+      'আপলোডের সময় কনফিগার করা কোনো ট্রান্সফর্মার এই কী প্রয়োগ করে না। {{owners}} অনুরোধের সময় "{{collection}}" এর {{mimeType}} ভ্যারিয়েন্টগুলি তৈরি করে, কিন্তু অনুরোধের সময় এই কী প্রয়োগ করে না।',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" ট্রান্সফর্মার complete ফেরত দিয়েছে, তাই এই কী প্রয়োগকারী "{{skippedTransformer}}" ট্রান্সফর্মারটি চালানো হয়নি।',
+    uploadFileMismatch: 'নির্বাচিত ফাইলটি বাধাপ্রাপ্ত আপলোডের সাথে মেলে না।',
+    uploadingFile: '{{filename}} আপলোড হচ্ছে',
+    uploadingFileProgress: '{{filename}} আপলোড হচ্ছে: {{percent}}%',
+    uploadInProgressLeaveWarning: 'একটি আপলোড এখনও চলছে। এখন চলে গেলে এটি বাধাপ্রাপ্ত হবে।',
+    uploadInterrupted: '{{filename}} এর আপলোড বাধাপ্রাপ্ত হয়েছে।',
+    uploadInterruptedWillSave:
+      '{{filename}} এর আপলোড বাধাপ্রাপ্ত হয়েছে। এটি শেষ হলে ডকুমেন্টটি সংরক্ষিত হবে।',
+    uploadReadyToFinishSaving: '{{filename}} আপলোড সম্পন্ন হয়েছে। সংরক্ষণ শেষ করতে ফর্মটি খুলুন।',
+    uploadSavedInBackground: 'আপলোড সম্পন্ন হয়েছে এবং ডকুমেন্টটি সংরক্ষিত হয়েছে।',
+    uploadStorageRejectedSegments: 'স্টোরেজ কোনো আপলোড অংশ গ্রহণ করেনি। বাকেটের CORS নীতি পরীক্ষা করুন।',
     width: 'প্রস্থ',
   },
   validation: {
@@ -706,8 +743,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     shorterThanMax: 'এই মানটি সর্বাধিক {{maxLength}} অক্ষরের চেয়ে ছোট হতে হবে।',
     timezoneRequired: 'একটি টাইমজোন প্রয়োজন।',
     trueOrFalse: 'এই ক্ষেত্রটি শুধুমাত্র সত্য বা মিথ্যা হতে পারে।',
-    username:
-      'একটি বৈধ ব্যবহারকারীর নাম লিখুন। এতে অক্ষর, সংখ্যা, হাইফেন, পিরিয়ড এবং আন্ডারস্কোর থাকতে পারে।',
+    username: 'একটি বৈধ ব্যবহারকারীর নাম লিখুন। এতে অক্ষর, সংখ্যা, হাইফেন, পিরিয়ড এবং আন্ডারস্কোর থাকতে পারে।',
     validUploadID: 'এই ক্ষেত্রটি একটি বৈধ আপলোড আইডি নয়।',
   },
   version: {
@@ -715,14 +751,17 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'আপনি নির্বাচনে সমস্ত {{label}} প্রকাশ করতে চলেছেন। আপনি কি নিশ্চিত?',
     aboutToRestore:
       'আপনি এই {{label}} ডকুমেন্টটি {{versionDate}} তারিখে যে অবস্থায় ছিল সেই অবস্থায় পুনরুদ্ধার করতে চলেছেন।',
+    aboutToRestoreAsDraft:
+      '{{versionDate}} তারিখের বিষয়বস্তু খসড়া হিসেবে পুনরুদ্ধার করুন। সম্পাদক থেকে প্রকাশ না করা পর্যন্ত প্রকাশিত বিষয়বস্তু অপরিবর্তিত থাকবে।',
+    aboutToRestoreAsDraftAllLocales:
+      '{{versionDate}} তারিখের বিষয়বস্তু সব ভাষায় খসড়া হিসেবে পুনরুদ্ধার করুন। সম্পাদক থেকে প্রকাশ না করা পর্যন্ত প্রকাশিত বিষয়বস্তু অপরিবর্তিত থাকবে।',
     aboutToRestoreGlobal:
       'আপনি গ্লোবাল {{label}} কে {{versionDate}} তারিখে যে অবস্থায় ছিল সেই অবস্থায় পুনরুদ্ধার করতে চলেছেন।',
     aboutToRevertToPublished:
       'আপনি এই ডকুমেন্টের পরিবর্তনগুলি তার প্রকাশিত অবস্থায় ফিরিয়ে আনতে চলেছেন। আপনি কি নিশ্চিত?',
     aboutToUnpublish: 'আপনি এই ডকুমেন্টটি আনপাবলিশ করতে চলেছেন। আপনি কি নিশ্চিত?',
     aboutToUnpublishIn: 'আপনি এই ডকুমেন্টটি {{locale}} এ অপ্রকাশ্য করতে যাচ্ছেন। আপনি কি নিশ্চিত?',
-    aboutToUnpublishSelection:
-      'আপনি নির্বাচনে সমস্ত {{label}} আনপাবলিশ করতে চলেছেন। আপনি কি নিশ্চিত?',
+    aboutToUnpublishSelection: 'আপনি নির্বাচনে সমস্ত {{label}} আনপাবলিশ করতে চলেছেন। আপনি কি নিশ্চিত?',
     autosave: 'স্বয়ংক্রিয় সংরক্ষণ',
     autosavedSuccessfully: 'স্বয়ংক্রিয়ভাবে সংরক্ষণ করা হয়েছে।',
     autosavedVersion: 'স্বয়ংক্রিয়ভাবে সংরক্ষণ করা সংস্করণ',
@@ -741,15 +780,18 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'বর্তমানে প্রকাশিত',
     currentlyViewing: 'বর্তমানে দেখছেন',
     currentPublishedVersion: 'বর্তমান প্রকাশিত সংস্করণ',
+    deletedText: 'মুছে ফেলা পাঠ্য',
     draft: 'খসড়া',
     draftHasPublishedVersion: 'খসড়া (প্রকাশিত সংস্করণ রয়েছে)',
     draftSavedSuccessfully: 'খসড়া সফলভাবে সংরক্ষিত হয়েছে।',
+    duplicateScheduledEvent:
+      'এই ইভেন্টটি ইতিমধ্যে এই সময়ের জন্য নির্ধারিত আছে। অন্য সময় বেছে নিন অথবা বিদ্যমান ইভেন্টটি মুছে দিন।',
+    endDeletedText: 'মুছে ফেলা পাঠ্যের শেষ',
     lastSavedAgo: '{{distance}} আগে সংরক্ষণ করা হয়েছে',
     modifiedOnly: 'শুধুমাত্র পরিবর্তিত',
     moreVersions: 'আরও সংস্করণ...',
     noFurtherVersionsFound: 'আর কোনো সংস্করণ পাওয়া যায়নি',
-    noLabelGroup:
-      'মূল বাক্যের অর্থ প্রেিত্ষ্যে সম্মান রাখুন। নিম্নে পেলোডের কিছু সাধারণ শর্তাবলীর তালিকা প্রদান করেছে যা খুব নির্দিষ্ট অর্থ বহন করে:',
+    noLabelGroup: 'নামহীন গ্রুপ',
     noRowsFound: 'কোনো {{label}} পাওয়া যায়নি',
     noRowsSelected: 'কোনো {{label}} নির্বাচিত হয়নি',
     preview: 'প্রাকদর্শন',
@@ -769,9 +811,9 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     restoring: 'পুনরুদ্ধার করা হচ্ছে...',
     reverting: 'পূর্বাবস্থায় ফেরানো হচ্ছে...',
     revertToPublished: 'প্রকাশিত সংস্করণে ফিরে যান',
-    revertUnsuccessful:
-      'পূর্বাবস্থায় ফেরার ব্যর্থ হয়েছে। কোনও পূর্বে প্রকাশিত সংস্করণ পাওয়া যায়নি।',
+    revertUnsuccessful: 'পূর্বাবস্থায় ফেরার ব্যর্থ হয়েছে। কোনও পূর্বে প্রকাশিত সংস্করণ পাওয়া যায়নি।',
     saveDraft: 'খসড়া সংরক্ষণ করুন',
+    scheduleAs: 'হিসেবে নির্ধারণ করুন',
     scheduledSuccessfully: 'সফলভাবে নির্ধারিত হয়েছে।',
     schedulePublish: 'প্রকাশের সময়সূচী নির্ধারণ করুন',
     selectLocales: 'প্রদর্শনের জন্য লোকেল নির্বাচন করুন',
@@ -793,6 +835,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}}টি সংস্করণ পাওয়া গেছে',
     versionID: 'সংস্করণ আইডি',
     versions: 'সংস্করণসমূহ',
+    versionsCount: '{{label}}, মোট {{count}}',
     viewingVersion: '{{entityLabel}} {{documentTitle}}-এর সংস্করণ দেখানো হচ্ছে',
     viewingVersionGlobal: 'গ্লোবাল {{entityLabel}}-এর সংস্করণ দেখানো হচ্ছে',
     viewingVersions: '{{entityLabel}} {{documentTitle}}-এর সংস্করণসমূহ দেখানো হচ্ছে',

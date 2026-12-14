@@ -6,7 +6,7 @@ import type { FeatureProviderServer, ResolvedServerFeatureMap } from './features
 import type { SanitizedServerEditorConfig } from './lexical/config/types.js'
 import type {
   AdapterProps,
-  LexicalEditorProps,
+  LexicalEditorArgs,
   LexicalRichTextAdapterProvider,
 } from './types/index.js'
 
@@ -26,9 +26,9 @@ import { richTextValidateHOC } from './validate/index.js'
 
 let checkedDependencies = false
 
-export const lexicalTargetVersion = '0.52.0'
+export const lexicalTargetVersion = '0.53.0'
 
-export function lexicalEditor(args?: LexicalEditorProps): LexicalRichTextAdapterProvider {
+export function lexicalEditor(args?: LexicalEditorArgs): LexicalRichTextAdapterProvider {
   if (
     process.env.NODE_ENV !== 'production' &&
     process.env.PAYLOAD_DISABLE_DEPENDENCY_CHECKER !== 'true' &&
@@ -169,7 +169,10 @@ export function lexicalEditor(args?: LexicalEditorProps): LexicalRichTextAdapter
       hooks: getLexicalHooks({
         editorConfig: finalSanitizedEditorConfig,
       }),
-      jsonSchema: getFieldToJSONSchema({ editorConfig: finalSanitizedEditorConfig }),
+      jsonSchema: getFieldToJSONSchema({
+        editorConfig: finalSanitizedEditorConfig,
+        interfaceName: args?.interfaceName,
+      }),
       presets: {
         llmInstructions: (presetArgs) =>
           lexicalEditor({ features: getLLMInstructionsFeatures })(presetArgs),
@@ -359,8 +362,8 @@ export { defaultRichTextValue } from './populateGraphQL/defaultValue.js'
 export { populate } from './populateGraphQL/populate.js'
 export type {
   ClientFeaturesMap,
+  LexicalEditorArgs,
   LexicalEditorNodeMap,
-  LexicalEditorProps,
   LexicalEditorViewMap,
   LexicalFieldAdminProps,
   LexicalRichTextAdapter,

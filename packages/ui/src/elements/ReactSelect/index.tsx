@@ -27,6 +27,7 @@ import { generateMultiValueDraggableID, MultiValue } from './MultiValue/index.js
 import { MultiValueLabel } from './MultiValueLabel/index.js'
 import { MultiValueRemove } from './MultiValueRemove/index.js'
 import { Option as SelectOption } from './Option/index.js'
+import { Placeholder } from './Placeholder/index.js'
 import { SingleValue } from './SingleValue/index.js'
 import { ValueContainer } from './ValueContainer/index.js'
 import './index.css'
@@ -129,12 +130,23 @@ const SelectAdapter: React.FC<ReactSelectAdapterProps> = (props) => {
       MultiValueLabel,
       MultiValueRemove,
       Option: SelectOption,
+      Placeholder,
       SingleValue,
       ValueContainer,
       ...components,
     }),
     [components],
   )
+
+  const handleMenuKeyDown: KeyboardEventHandler<HTMLDivElement> = (event) => {
+    if (
+      event.key === 'Escape' &&
+      event.currentTarget.querySelector('[role="combobox"][aria-expanded="true"]')
+    ) {
+      // Let react-select close its menu without also closing a surrounding dialog.
+      event.stopPropagation()
+    }
+  }
 
   const sharedSelectProps = {
     captureMenuScroll,
@@ -158,6 +170,7 @@ const SelectAdapter: React.FC<ReactSelectAdapterProps> = (props) => {
     menuShouldBlockScroll: false,
     noOptionsMessage,
     onChange,
+    onKeyDown: handleMenuKeyDown,
     onMenuClose,
     onMenuOpen,
     options,
@@ -182,6 +195,11 @@ const SelectAdapter: React.FC<ReactSelectAdapterProps> = (props) => {
         ...rsStyles,
         minHeight: undefined,
         ...externalStyles?.control?.(rsStyles, state),
+      }),
+      input: (rsStyles, state) => ({
+        ...rsStyles,
+        gridTemplateColumns: undefined,
+        ...externalStyles?.input?.(rsStyles, state),
       }),
       // Allow external option styles to override emotion defaults
       option: (rsStyles, state) => ({
@@ -212,7 +230,9 @@ const SelectAdapter: React.FC<ReactSelectAdapterProps> = (props) => {
     )
   }
 
-  const handleKeyDown: KeyboardEventHandler = (event) => {
+  const handleKeyDown: KeyboardEventHandler<HTMLDivElement> = (event) => {
+    handleMenuKeyDown(event)
+
     if (numberOnly === true) {
       const acceptableKeys = [
         'Tab',

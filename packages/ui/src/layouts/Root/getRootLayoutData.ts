@@ -10,8 +10,8 @@ import type {
 
 import { applyLocaleFiltering } from 'payload/shared'
 
-import type { Theme } from '../../providers/Theme/shared.js'
-import type { RequestThemeSource } from '../../utilities/getRequestTheme.js'
+import type { RequestHighContrastResult } from '../../utilities/getRequestHighContrast.js'
+import type { RequestThemeResult } from '../../utilities/getRequestTheme.js'
 
 import { getNavPrefs } from '../../elements/Nav/getNavPrefs.js'
 import { getClientConfig } from '../../utilities/getClientConfig.js'
@@ -25,20 +25,18 @@ export type RootLayoutData = {
   dateFNSKey: I18nClient['dateFNSKey']
   dir: 'ltr' | 'rtl'
   fallbackLang: AcceptedLanguages
-  highContrastMode: boolean
   isEmbedded: boolean
   isNavOpen: boolean
   languageCode: string
   languageOptions: LanguageOptions
   locale?: string
   permissions: null | SanitizedPermissions
+  shouldShowHelpTooltips: boolean
   suppressHydrationWarning: boolean
-  theme: Theme
-  /** The request input used to resolve the theme. */
-  themeSource: RequestThemeSource
   translations: I18nClient['translations']
   user: null | User
-}
+} & RequestHighContrastResult &
+  RequestThemeResult
 
 type Args = {
   importMap: ImportMap
@@ -59,6 +57,12 @@ export async function getRootLayoutData({
 
   const { theme, themeSource } = getRequestTheme({ config, cookies, headers })
 
+  const { highContrastMode, highContrastModeSource } = getRequestHighContrast({
+    config,
+    cookies,
+    headers,
+  })
+
   const languageOptions: LanguageOptions = Object.entries(config.i18n.supportedLanguages || {}).map(
     ([language, languageConfig]) => ({
       label: languageConfig.translations.general.thisLanguage,
@@ -67,6 +71,16 @@ export async function getRootLayoutData({
   )
 
   const navPrefs = await getNavPrefs(req)
+  const helpPreferences = user
+    ? await req.payload.findOne({
+        collection: 'payload-preferences',
+        depth: 0,
+        overrideAccess: false,
+        req: { ...req, transactionID: undefined },
+        user,
+        where: { key: { equals: 'showHelpTooltips' } },
+      })
+    : null
 
   const clientConfig = getClientConfig({
     config,
@@ -82,13 +96,15 @@ export async function getRootLayoutData({
     dateFNSKey: req.i18n.dateFNSKey,
     dir: getLanguageDir({ languageCode }),
     fallbackLang: config.i18n.fallbackLanguage,
-    highContrastMode: getRequestHighContrast({ config, cookies, headers }),
+    highContrastMode,
+    highContrastModeSource,
     isEmbedded: getRequestEmbed({ config, cookies }),
     isNavOpen: navPrefs?.open ?? true,
     languageCode,
     languageOptions,
     locale: req.locale ?? undefined,
     permissions: user ? permissions : null,
+    shouldShowHelpTooltips: helpPreferences?.value?.showHelpTooltips !== false,
     suppressHydrationWarning:
       config.admin.theme === 'all' || Boolean(config.admin.suppressHydrationWarning),
     theme,

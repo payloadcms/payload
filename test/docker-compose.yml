@@ -207,16 +207,17 @@ services:
     profiles: [all, storage]
     image: ghcr.io/payloadcms/fake-gcs-server:1.54.0
     restart: always
-    command:
-      [
+    command: [
         '-scheme',
         'http',
         '-port',
         '4443',
+        # A bare host: path-style signed URLs (`localhost:4443/<bucket>/<object>`) only route to the
+        # bucket when the request host matches it.
         '-public-host',
-        '${GCS_PUBLIC_HOST:-http://localhost:4443}',
+        '${GCS_PUBLIC_HOST:-localhost:4443}',
         '-external-url',
-        '${GCS_PUBLIC_HOST:-http://localhost:4443}',
+        '${GCS_EXTERNAL_URL:-http://localhost:4443}',
         '-backend',
         'memory',
       ]
@@ -228,7 +229,7 @@ services:
   # ── Vercel Blob (vercel-blob-emulator) ──────────────────────
   vercel-blob:
     profiles: [all, storage]
-    image: ghcr.io/payloadcms/vercel-blob-emulator:latest
+    image: ghcr.io/payloadcms/vercel-blob-emulator:1.0.2
     container_name: vercel-blob-payload-test
     restart: always
     ports:

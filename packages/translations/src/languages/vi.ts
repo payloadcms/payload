@@ -286,6 +286,7 @@ export const viTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Bạn đang chuẩn bị chuyển {{count}} {{label}} vào thùng rác',
     accepts: 'Chấp nhận',
     access: 'Truy cập',
+    accessibilitySettings: 'Cài đặt trợ năng',
     addBelow: 'Thêm bên dưới',
     addFilter: 'Thêm bộ lọc',
     adminTheme: 'Giao diện bảng điều khiển',
@@ -296,6 +297,7 @@ export const viTranslations: DefaultTranslationsObject = {
     and: 'Và',
     anotherUser: 'Người dùng khác',
     anotherUserTakenOver: 'Người dùng khác đã tiếp quản việc chỉnh sửa tài liệu này.',
+    apiResponse: 'Phản hồi API, chỉ đọc',
     applyChanges: 'Áp dụng thay đổi',
     ascending: 'Tăng dần',
     auto: 'Tự động',
@@ -367,6 +369,13 @@ export const viTranslations: DefaultTranslationsObject = {
     documentOutOfDate:
       'Tài liệu này đã được cập nhật gần đây bởi một người dùng khác. Chế độ xem của bạn đã lỗi thời.',
     documents: 'Tài liệu',
+    dragCancelled: 'Đã hủy kéo {{label}}.',
+    dragDropped: 'Đã thả {{label}}. Vị trí {{position}} trong {{count}}.',
+    dragInstructions:
+      'Nhấn Space hoặc Enter để nhấc một hàng. Dùng các phím mũi tên để di chuyển. Với VoiceOver, tắt Quick Nav và dùng Command + các phím mũi tên. Nhấn Space hoặc Enter để thả, hoặc Escape để hủy.',
+    dragMoved: '{{label}}: {{direction}}. Vị trí {{position}} trong {{count}}.',
+    dragPickedUp: 'Đã nhấc {{label}}. Vị trí {{position}} trong {{count}}.',
+    dragToMove: 'Kéo để di chuyển',
     dragToReorder: 'Kéo để sắp xếp lại',
     duplicate: 'Tạo bản sao',
     duplicateWithoutSaving: 'Không lưu dữ liệu và tạo bản sao',
@@ -481,6 +490,7 @@ export const viTranslations: DefaultTranslationsObject = {
     reindexingAll: 'Đang tái lập chỉ mục tất cả {{collections}}.',
     reloadDocument: 'Tải lại tài liệu',
     remove: 'Xóa',
+    removeFilter: 'Xóa bộ lọc',
     rename: 'Đổi tên',
     replaceRow: 'Thay thế hàng',
     requiredFields: 'Các trường được đánh dấu * là bắt buộc.',
@@ -514,6 +524,7 @@ export const viTranslations: DefaultTranslationsObject = {
     selectValue: 'Chọn một giá trị',
     settings: 'Cài đặt',
     showAllLabel: 'Hiển thị tất cả {{label}}',
+    showHelpTooltips: 'Hiển thị mẹo hướng dẫn',
     shownInTable: 'Hiển thị trong bảng',
     showSidebar: 'Hiển thị thanh bên',
     skipToContent: 'Chuyển đến nội dung',
@@ -572,7 +583,9 @@ export const viTranslations: DefaultTranslationsObject = {
     yes: 'Có',
   },
   hierarchy: {
+    folderLocation: 'Vị trí thư mục',
     goTo: 'Đi đến "{{name}}"',
+    invalidParent: 'Chọn tài liệu cha khác. Lựa chọn này sẽ tạo ra vòng lặp.',
     itemsMovedTo: '{{title}} đã di chuyển đến {{destination}}',
     itemsMovedToRoot: '{{title}} đã được chuyển đến gốc',
     moveTo: 'Chuyển đến...',
@@ -632,12 +645,20 @@ export const viTranslations: DefaultTranslationsObject = {
     addFile: 'Thêm tập tin',
     addFiles: 'Thêm tệp',
     bulkUpload: 'Tải lên số lượng lớn',
+    bulkUploadFailed: 'Không thể tải lên {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Đã tải lên {{count}}/{{total}} {{label}}. Hãy sửa các mục còn lại và lưu lại.',
+    bulkUploadPosition: '{{current}}/{{total}}',
+    bulkUploadSucceeded: 'Đã tải lên {{count}} {{label}}.',
+    cancelUpload: 'Hủy tải lên',
     copyLinkToFile: 'Sao chép liên kết đến tệp',
     copyURL: 'Sao chép URL',
     crop: 'Cắt xén',
     cropBottom: 'Tay nắm cắt phía dưới',
     cropBottomLeft: 'Tay nắm cắt góc dưới bên trái',
     cropBottomRight: 'Tay nắm cắt góc dưới bên phải',
+    cropLargerThanImage:
+      'Vùng cắt lớn hơn hình ảnh. Vùng cắt có kích thước {{cropWidth}} × {{cropHeight}} pixel, còn hình ảnh có kích thước {{imageWidth}} × {{imageHeight}} pixel.',
     cropLeft: 'Tay nắm cắt bên trái',
     cropRight: 'Tay nắm cắt bên phải',
     cropToolDescription:
@@ -649,10 +670,12 @@ export const viTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Kéo và thả một tập tin',
     dragAndDropHere: 'hoặc kéo và thả file vào đây',
     editImage: 'Chỉnh sửa hình ảnh',
+    file: 'File',
     fileName: 'Tên file',
     fileSize: 'Dung lượng file',
     filesToUpload: 'Tệp để Tải lên',
     fileToUpload: 'Tệp để Tải lên',
+    finishSaving: 'Hoàn tất lưu',
     focalPoint: 'Điểm trọng tâm',
     focalPointDescription:
       'Kéo điểm tiêu điểm trực tiếp trên ảnh xem trước hoặc điều chỉnh giá trị bên dưới.',
@@ -665,14 +688,40 @@ export const viTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Dán từ khay nhớ tạm',
     pasteURL: 'Dán URL',
     previewSizes: 'Kích cỡ xem trước',
+    processingAndSavingFile: 'Đang xử lý và lưu {{filename}}…',
     renameFile: 'Đổi tên tệp',
     replaceFile: 'Thay thế tệp',
+    resumingFile: 'Đang tiếp tục {{filename}}',
+    savingInBackground:
+      'Quá trình tải lên sẽ hoàn tất ở chế độ nền và tài liệu sẽ được lưu khi đó.',
     selectCollectionToBrowse: 'Chọn một Collection để tìm',
     selectFile: 'Chọn một file',
     setCropArea: 'Đặt khu vực cắt',
     setFocalPoint: 'Đặt điểm tiêu điểm',
     sizes: 'Các độ phân giải',
     sizesFor: 'Kích thước cho {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Không có bộ chuyển đổi nào được cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" khi có yêu cầu, và tệp gốc không được lưu trữ.',
+    transformKeyNeedsStoredOriginal_other:
+      'Không có bộ chuyển đổi nào được cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" khi có yêu cầu, và tệp gốc không được lưu trữ.',
+    transformKeyNotAppliedAtRequest_one:
+      'Không có bộ chuyển đổi nào được cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" khi có yêu cầu, nhưng không áp dụng khóa này tại thời điểm yêu cầu.',
+    transformKeyNotAppliedAtRequest_other:
+      'Không có bộ chuyển đổi nào được cấu hình áp dụng khóa này khi tải lên. {{owners}} tạo các biến thể {{mimeType}} của "{{collection}}" khi có yêu cầu, nhưng không áp dụng khóa này tại thời điểm yêu cầu.',
+    transformKeySkippedByCompleteStage:
+      'Bộ chuyển đổi "{{completedTransformer}}" đã trả về complete, vì vậy bộ chuyển đổi "{{skippedTransformer}}", vốn áp dụng khóa này, đã không được chạy.',
+    uploadFileMismatch: 'Tệp đã chọn không khớp với lần tải lên bị gián đoạn.',
+    uploadingFile: 'Đang tải lên {{filename}}',
+    uploadingFileProgress: 'Đang tải lên {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'Một lượt tải lên vẫn đang diễn ra. Rời đi bây giờ sẽ làm gián đoạn nó.',
+    uploadInterrupted: 'Quá trình tải lên {{filename}} đã bị gián đoạn.',
+    uploadInterruptedWillSave:
+      'Quá trình tải lên {{filename}} đã bị gián đoạn. Tài liệu sẽ được lưu khi hoàn tất.',
+    uploadReadyToFinishSaving: '{{filename}} đã tải lên xong. Mở biểu mẫu để hoàn tất lưu.',
+    uploadSavedInBackground: 'Tải lên đã hoàn tất và tài liệu đã được lưu.',
+    uploadStorageRejectedSegments:
+      'Bộ lưu trữ không chấp nhận phần tải lên nào. Hãy kiểm tra chính sách CORS của bucket.',
     width: 'Chiều rộng',
   },
   validation: {
@@ -706,6 +755,10 @@ export const viTranslations: DefaultTranslationsObject = {
     type: 'Loại',
     aboutToPublishSelection: 'Bạn có muốn xuất bản tất cả {{label}} không?',
     aboutToRestore: 'Bạn chuẩn bị khôi phục lại {{label}} về phiên bản {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Khôi phục nội dung từ {{versionDate}} dưới dạng bản nháp. Nội dung đã xuất bản sẽ không thay đổi cho đến khi bạn xuất bản từ trình chỉnh sửa.',
+    aboutToRestoreAsDraftAllLocales:
+      'Khôi phục nội dung từ {{versionDate}} dưới dạng bản nháp cho tất cả ngôn ngữ. Nội dung đã xuất bản sẽ không thay đổi cho đến khi bạn xuất bản từ trình chỉnh sửa.',
     aboutToRestoreGlobal:
       'Bạn chuẩn bị khôi phục cấu hình chung của {{label}} về phiên bản {{versionDate}}.',
     aboutToRevertToPublished: 'Bạn có muốn tái xuất bản bản nháp này không?',
@@ -731,9 +784,13 @@ export const viTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Hiện đã xuất bản',
     currentlyViewing: 'Đang xem',
     currentPublishedVersion: 'Phiên bản Đã Xuất bản Hiện tại',
+    deletedText: 'Văn bản đã xóa',
     draft: 'Bản nháp',
     draftHasPublishedVersion: 'Bản nháp (có phiên bản đã xuất bản)',
     draftSavedSuccessfully: 'Bản nháp đã được lưu thành công.',
+    duplicateScheduledEvent:
+      'Sự kiện này đã được lên lịch vào thời điểm này. Hãy chọn thời điểm khác hoặc xóa sự kiện hiện có.',
+    endDeletedText: 'Kết thúc văn bản đã xóa',
     lastSavedAgo: 'Đã lưu {{distance}} trước',
     modifiedOnly: 'Chỉ được sửa đổi',
     moreVersions: 'Thêm phiên bản...',
@@ -761,6 +818,7 @@ export const viTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Khôi phục không thành công. Không tìm thấy phiên bản đã xuất bản trước đó.',
     saveDraft: 'Lưu bản nháp',
+    scheduleAs: 'Lên lịch dưới dạng',
     scheduledSuccessfully: 'Đã lên lịch thành công.',
     schedulePublish: 'Lịch xuất bản',
     selectLocales: 'Chọn ngôn ngữ để hiện thị',
@@ -782,6 +840,7 @@ export const viTranslations: DefaultTranslationsObject = {
     versionCount_other: 'Đã tìm thấy {{count}} phiên bản',
     versionID: 'ID của phiên bản',
     versions: 'Danh sách phiên bản',
+    versionsCount: '{{label}}, tổng cộng {{count}}',
     viewingVersion: 'Xem phiên bản của {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Xem phiên bản cấu hình chung của {{entityLabel}}',
     viewingVersions: 'Xem những phiên bản của {{entityLabel}} {{documentTitle}}',

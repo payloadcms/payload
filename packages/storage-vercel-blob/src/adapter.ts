@@ -10,8 +10,11 @@ import {
   resolveSignedURLKey,
 } from '@payloadcms/plugin-cloud-storage/utilities'
 import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client'
-import { Forbidden } from 'payload'
-import { assertClientUploadAllowed, createClientUploadReceipt } from 'payload/internal'
+import {
+  assertClientUploadAllowed,
+  assertUploadInstructionsAccess,
+  createClientUploadReceipt,
+} from 'payload/internal'
 
 import type { VercelBlobCollectionSource } from './authorizeFileOverwrite.js'
 
@@ -20,6 +23,7 @@ import { copyVercelBlobFile } from './copyFile.js'
 import { deleteFile } from './deleteFile.js'
 import { generateURL } from './generateURL.js'
 import { getFile } from './getFile.js'
+import { createSegmentedUpload } from './segmentedUpload.js'
 import { uploadFile } from './uploadFile.js'
 
 interface CreateVercelBlobAdapterArgs {
@@ -68,11 +72,8 @@ export function createVercelBlobAdapter({
         overrideAccess,
         req,
       }) => {
-        if (
-          !overrideAccess &&
-          (clientUploadsAccess ? !(await clientUploadsAccess({ collectionSlug, req })) : !req.user)
-        ) {
-          throw new Forbidden(req.t)
+        if (!overrideAccess) {
+          await assertUploadInstructionsAccess({ access: clientUploadsAccess, collectionSlug, req })
         }
 
         assertClientUploadAllowed({ collection, filename, mimeType })
@@ -142,6 +143,18 @@ export function createVercelBlobAdapter({
         }
       },
       requiresUploadReceipt: true,
+      // Sessions upload straight to Vercel Blob, so they follow the `clientUploads` setting.
+      segmented: clientUploads
+        ? createSegmentedUpload({
+            access: clientUploadsAccess,
+            baseUrl,
+            blobAccess: access,
+            cacheControlMaxAge,
+            collectionPrefix: prefix,
+            token,
+            useCompositePrefixes,
+          })
+        : undefined,
       useInAdmin: true,
     },
 
@@ -174,7 +187,10 @@ export function createVercelBlobAdapter({
       return data
     },
 
-    staticHandler: (req, { doc, headers, params: { filename, operation, uploadReference } }) =>
+    staticHandler: (
+      req,
+      { doc, headers, params: { filename, isOriginal, operation, uploadReference } },
+    ) =>
       getFile({
         baseUrl,
         cacheControlMaxAge,
@@ -183,6 +199,7 @@ export function createVercelBlobAdapter({
         doc,
         filename,
         incomingHeaders: headers,
+        isOriginal,
         operation,
         req,
         token,

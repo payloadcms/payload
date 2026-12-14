@@ -288,6 +288,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Jūs ketinate perkelti {{count}} {{label}} į šiukšlinę',
     accepts: 'Priima',
     access: 'Prieiga',
+    accessibilitySettings: 'Prieinamumo nustatymai',
     addBelow: 'Pridėti žemiau',
     addFilter: 'Pridėti filtrą',
     adminTheme: 'Admin temos',
@@ -298,6 +299,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     and: 'Ir',
     anotherUser: 'Kitas vartotojas',
     anotherUserTakenOver: 'Kitas naudotojas perėmė šio dokumento redagavimą.',
+    apiResponse: 'API atsakymas, tik skaitomas',
     applyChanges: 'Taikyti pakeitimus',
     ascending: 'Kylantis',
     auto: 'Automatinis',
@@ -370,6 +372,13 @@ export const ltTranslations: DefaultTranslationsObject = {
     documentOutOfDate:
       'Šis dokumentas neseniai buvo atnaujintas kitos naudotojo. Jūsų vaizdas yra pasenusi.',
     documents: 'Dokumentai',
+    dragCancelled: '{{label}} vilkimas atšauktas.',
+    dragDropped: '{{label}} padėta. Pozicija {{position}} iš {{count}}.',
+    dragInstructions:
+      'Paspauskite Space arba Enter, kad paimtumėte eilutę. Perkelkite ją rodyklių klavišais. Naudodami VoiceOver išjunkite Quick Nav ir naudokite Command + rodyklių klavišus. Paspauskite Space arba Enter, kad padėtumėte, arba Escape, kad atšauktumėte.',
+    dragMoved: '{{label}}: {{direction}}. Pozicija {{position}} iš {{count}}.',
+    dragPickedUp: '{{label}} paimta. Pozicija {{position}} iš {{count}}.',
+    dragToMove: 'Vilkite norėdami perkelti',
     dragToReorder: 'Vilkite, kad pakeistumėte eilės tvarką',
     duplicate: 'Dublikatas',
     duplicateWithoutSaving: 'Dubliuoti be įrašytų pakeitimų',
@@ -484,6 +493,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     reindexingAll: 'Perindeksuojamos visos {{collections}}.',
     reloadDocument: 'Perkrauti dokumentą',
     remove: 'Pašalinti',
+    removeFilter: 'Pašalinti filtrą',
     rename: 'Pervadinti',
     replaceRow: 'Pakeisti eilutę',
     requiredFields: '* pažymėti laukai yra privalomi.',
@@ -518,6 +528,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     selectValue: 'Pasirinkite reikšmę',
     settings: 'Nustatymai',
     showAllLabel: 'Rodyti visus {{label}}',
+    showHelpTooltips: 'Rodyti naudojimo patarimus',
     shownInTable: 'Rodoma lentelėje',
     showSidebar: 'Rodyti šoninę juostą',
     skipToContent: 'Pereiti prie turinio',
@@ -576,7 +587,9 @@ export const ltTranslations: DefaultTranslationsObject = {
     yes: 'Taip',
   },
   hierarchy: {
+    folderLocation: 'Aplanko vieta',
     goTo: 'Eikite į "{{name}}"',
+    invalidParent: 'Pasirinkite kitą pirminį dokumentą. Šis pasirinkimas sukurtų ciklą.',
     itemsMovedTo: '{{title}} perkeltas į {{destination}}',
     itemsMovedToRoot: '{{title}} perkeltas į šaknį',
     moveTo: 'Perkelti į...',
@@ -636,12 +649,20 @@ export const ltTranslations: DefaultTranslationsObject = {
     addFile: 'Pridėti failą',
     addFiles: 'Pridėti failus',
     bulkUpload: 'Masinis įkėlimas',
+    bulkUploadFailed: 'Nepavyko įkelti {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Įkelta {{count}} iš {{total}} {{label}}. Pataisykite likusius ir išsaugokite dar kartą.',
+    bulkUploadPosition: '{{current}} iš {{total}}',
+    bulkUploadSucceeded: 'Įkelta {{count}} {{label}}.',
+    cancelUpload: 'Atšaukti įkėlimą',
     copyLinkToFile: 'Kopijuoti nuorodą į failą',
     copyURL: 'Kopijuoti URL',
     crop: 'Pasėlis',
     cropBottom: 'Apatinė apkirpimo rankenėlė',
     cropBottomLeft: 'Apatinė kairioji apkirpimo rankenėlė',
     cropBottomRight: 'Apatinė dešinioji apkirpimo rankenėlė',
+    cropLargerThanImage:
+      'Apkirpimo sritis didesnė už vaizdą. Apkirpimo sritis yra {{cropWidth}} × {{cropHeight}} pikselių, o vaizdas – {{imageWidth}} × {{imageHeight}} pikselių.',
     cropLeft: 'Kairioji apkirpimo rankenėlė',
     cropRight: 'Dešinioji apkirpimo rankenėlė',
     cropToolDescription:
@@ -653,10 +674,12 @@ export const ltTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Temkite ir numeskite failą',
     dragAndDropHere: 'arba nuvilkite failą čia',
     editImage: 'Redaguoti vaizdą',
+    file: 'Failas',
     fileName: 'Failo pavadinimas',
     fileSize: 'Failo dydis',
     filesToUpload: 'Įkelti failai',
     fileToUpload: 'Įkelti failą',
+    finishSaving: 'Užbaigti išsaugojimą',
     focalPoint: 'Fokuso Taškas',
     focalPointDescription:
       'Temkite fokusavimo tašką tiesiogiai peržiūroje arba reguliuokite žemiau esančias reikšmes.',
@@ -669,14 +692,39 @@ export const ltTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Įklijuokite iš iškarpinės',
     pasteURL: 'Įklijuokite URL',
     previewSizes: 'Peržiūros dydžiai',
+    processingAndSavingFile: 'Apdorojamas ir išsaugomas {{filename}}…',
     renameFile: 'Pervadinti failą',
     replaceFile: 'Pakeisti failą',
+    resumingFile: 'Tęsiamas {{filename}}',
+    savingInBackground: 'Įkėlimas bus užbaigtas fone, o tada dokumentas bus išsaugotas.',
     selectCollectionToBrowse: 'Pasirinkite kolekciją, kurią norėtumėte naršyti',
     selectFile: 'Pasirinkite failą',
     setCropArea: 'Nustatykite pjovimo plotą',
     setFocalPoint: 'Nustatyti fokuso tašką',
     sizes: 'Dydžiai',
     sizesFor: 'Dydžiai skirti {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Joks sukonfigūruotas transformatorius netaiko šio rakto įkėlimo metu. {{owners}} sukuria kolekcijos "{{collection}}" {{mimeType}} variantus pagal užklausą, o originalus failas nesaugomas.',
+    transformKeyNeedsStoredOriginal_other:
+      'Joks sukonfigūruotas transformatorius netaiko šio rakto įkėlimo metu. {{owners}} sukuria kolekcijos "{{collection}}" {{mimeType}} variantus pagal užklausą, o originalus failas nesaugomas.',
+    transformKeyNotAppliedAtRequest_one:
+      'Joks sukonfigūruotas transformatorius netaiko šio rakto įkėlimo metu. {{owners}} sukuria kolekcijos "{{collection}}" {{mimeType}} variantus pagal užklausą, bet netaiko šio rakto užklausos metu.',
+    transformKeyNotAppliedAtRequest_other:
+      'Joks sukonfigūruotas transformatorius netaiko šio rakto įkėlimo metu. {{owners}} sukuria kolekcijos "{{collection}}" {{mimeType}} variantus pagal užklausą, bet netaiko šio rakto užklausos metu.',
+    transformKeySkippedByCompleteStage:
+      'Transformatorius "{{completedTransformer}}" grąžino complete, todėl transformatorius "{{skippedTransformer}}", kuris taiko šį raktą, nebuvo paleistas.',
+    uploadFileMismatch: 'Pasirinktas failas neatitinka nutraukto įkėlimo.',
+    uploadingFile: 'Įkeliamas {{filename}}',
+    uploadingFileProgress: 'Įkeliamas {{filename}}: {{percent}} %',
+    uploadInProgressLeaveWarning: 'Įkėlimas vis dar vyksta. Išėjus dabar jis bus nutrauktas.',
+    uploadInterrupted: '{{filename}} įkėlimas buvo nutrauktas.',
+    uploadInterruptedWillSave:
+      '{{filename}} įkėlimas buvo nutrauktas. Dokumentas bus išsaugotas, kai jis bus baigtas.',
+    uploadReadyToFinishSaving:
+      '{{filename}} įkeltas. Atidarykite formą, kad užbaigtumėte išsaugojimą.',
+    uploadSavedInBackground: 'Įkėlimas baigtas, dokumentas išsaugotas.',
+    uploadStorageRejectedSegments:
+      'Saugykla nepriėmė nė vienos įkėlimo dalies. Patikrinkite „bucket“ CORS politiką.',
     width: 'Plotis',
   },
   validation: {
@@ -714,6 +762,10 @@ export const ltTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'Jūs ketinate išleisti visus {{label}} išrinktame. Ar esate tikri?',
     aboutToRestore:
       'Jūs ketinate atkurti šį {{label}} dokumentą į būklę, kurioje jis buvo {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Atkurkite {{versionDate}} turinį kaip juodraštį. Paskelbtas turinys liks nepakitęs, kol jo nepaskelbsite iš redaktoriaus.',
+    aboutToRestoreAsDraftAllLocales:
+      'Atkurkite {{versionDate}} turinį kaip juodraštį visomis kalbomis. Paskelbtas turinys liks nepakitęs, kol jo nepaskelbsite iš redaktoriaus.',
     aboutToRestoreGlobal:
       'Jūs ketinate atkurti visuotinę {{label}} būklę, kokia ji buvo {{versionDate}}.',
     aboutToRevertToPublished:
@@ -740,9 +792,13 @@ export const ltTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Šiuo metu publikuojama',
     currentlyViewing: 'Šiuo metu peržiūrima',
     currentPublishedVersion: 'Dabartinė publikuota versija',
+    deletedText: 'Ištrintas tekstas',
     draft: 'Projektas',
     draftHasPublishedVersion: 'Juodraštis (turi publikuotą versiją)',
     draftSavedSuccessfully: 'Juosmuo sėkmingai išsaugotas.',
+    duplicateScheduledEvent:
+      'Šis įvykis jau suplanuotas šiam laikui. Pasirinkite kitą laiką arba ištrinkite esamą įvykį.',
+    endDeletedText: 'Ištrinto teksto pabaiga',
     lastSavedAgo: 'Išsaugota prieš {{distance}}',
     modifiedOnly: 'Tik modifikuotas',
     moreVersions: 'Daugiau versijų...',
@@ -769,6 +825,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Grįžti prie publikuotojo',
     revertUnsuccessful: 'Grįžtama nepavyko. Ankstesnės publikuotos versijos nerasta.',
     saveDraft: 'Išsaugoti juodraštį',
+    scheduleAs: 'Suplanuoti kaip',
     scheduledSuccessfully: 'Sėkmingai suplanuota.',
     schedulePublish: 'Suplanuokite publikaciją',
     selectLocales: 'Pasirinkite lokales, kurias norėtumėte rodyti',
@@ -790,6 +847,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     versionCount_other: 'Rasta {{count}} versijų',
     versionID: 'Versijos ID',
     versions: 'Versijos',
+    versionsCount: '{{label}}, iš viso {{count}}',
     viewingVersion: 'Peržiūrėkite versiją {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Peržiūrint visuotinę {{entityLabel}} versiją',
     viewingVersions: 'Peržiūrint versijas {{entityLabel}} {{documentTitle}}',

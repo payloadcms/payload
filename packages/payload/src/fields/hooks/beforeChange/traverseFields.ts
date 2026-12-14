@@ -12,6 +12,7 @@ type Args = {
    * Data of the nearest parent block. If no parent block exists, this will be the `undefined`
    */
   blockData?: JsonObject
+  blockFields?: Field[]
   collection: null | SanitizedCollectionConfig
   context: RequestContext
   data: JsonObject
@@ -23,6 +24,7 @@ type Args = {
    * The original data with locales (not modified by any hooks)
    */
   docWithLocales: JsonObject
+  draft: boolean | undefined
   errors: ValidationFieldError[]
   /**
    * Built up labels of parent fields
@@ -70,11 +72,13 @@ type Args = {
 export const traverseFields = async ({
   id,
   blockData,
+  blockFields,
   collection,
   context,
   data,
   doc,
   docWithLocales,
+  draft,
   errors,
   fieldLabelPath,
   fields,
@@ -102,11 +106,13 @@ export const traverseFields = async ({
       promise({
         id,
         blockData,
+        blockFields,
         collection,
         context,
         data,
         doc,
         docWithLocales,
+        draft,
         errors,
         field,
         fieldIndex,

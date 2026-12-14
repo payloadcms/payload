@@ -6,6 +6,7 @@ import React from 'react'
 
 import { CardGrid } from '../../../elements/CardGrid/index.js'
 import { DocumentCard } from '../../../elements/DocumentCard/index.js'
+import { useTableID } from '../../../elements/Table/TableIdentity.js'
 import { DocumentIcon } from '../../../icons/Document/index.js'
 import { useSelection } from '../../../providers/Selection/index.js'
 import { getDocumentThumbnail } from '../../../utilities/getDocumentThumbnail.js'
@@ -18,7 +19,9 @@ type DocumentGridProps = {
   readonly docs: Record<string, unknown>[]
   readonly documentURLs?: Record<string, null | string>
   readonly enableRowSelections?: boolean
+  readonly GridIcon?: React.ReactNode
   readonly hierarchyParentFieldName?: string
+  readonly id?: string
   readonly useAsThumbnail?: string
   readonly useAsTitle?: string
   readonly viewType?: ViewTypes
@@ -43,18 +46,21 @@ const getDocumentTitle = ({
 }
 
 export const DocumentGrid: React.FC<DocumentGridProps> = ({
+  id,
   adminRoute,
   collectionLabel,
   collectionSlug,
   docs,
   documentURLs,
   enableRowSelections = true,
+  GridIcon,
   hierarchyParentFieldName,
   useAsThumbnail,
   useAsTitle,
   viewType,
 }) => {
   const { selected, setSelection } = useSelection()
+  const gridID = useTableID(id ?? `payload-table-${collectionSlug}`)
 
   return (
     <CardGrid
@@ -67,6 +73,7 @@ export const DocumentGrid: React.FC<DocumentGridProps> = ({
           : undefined
       }}
       getKey={getDocumentID}
+      id={gridID}
       items={docs}
       renderItem={(doc) => {
         const id = doc.id
@@ -95,7 +102,7 @@ export const DocumentGrid: React.FC<DocumentGridProps> = ({
                 ? () => setSelection(id)
                 : undefined
             }
-            placeholder={<DocumentIcon />}
+            placeholder={GridIcon ?? <DocumentIcon />}
             thumbnail={thumbnailSrc ? { alt: title, src: thumbnailSrc } : undefined}
             title={title}
           />

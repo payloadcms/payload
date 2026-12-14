@@ -285,6 +285,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Предстои да преместите {{count}} {{label}} в кошчето',
     accepts: 'Приема',
     access: 'Достъп',
+    accessibilitySettings: 'Настройки за достъпност',
     addBelow: 'Добави отдолу',
     addFilter: 'Добави филтър',
     adminTheme: 'Цветова тема',
@@ -295,6 +296,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     and: 'И',
     anotherUser: 'Друг потребител',
     anotherUserTakenOver: 'Друг потребител пое редактирането на този документ.',
+    apiResponse: 'API отговор, само за четене',
     applyChanges: 'Приложи промените',
     ascending: 'Възходящ',
     auto: 'Автоматично',
@@ -366,6 +368,13 @@ export const bgTranslations: DefaultTranslationsObject = {
     documentOutOfDate:
       'Този документ беше наскоро обновен от друг потребител. Вашият изглед е неактуален.',
     documents: 'Документи',
+    dragCancelled: 'Плъзгането на {{label}} е отменено.',
+    dragDropped: '{{label}} е пуснат. Позиция {{position}} от {{count}}.',
+    dragInstructions:
+      'Натиснете Space или Enter, за да вдигнете ред. Използвайте стрелките, за да го преместите. С VoiceOver изключете Quick Nav и използвайте Command + стрелките. Натиснете Space или Enter, за да пуснете, или Escape, за да отмените.',
+    dragMoved: '{{label}}: {{direction}}. Позиция {{position}} от {{count}}.',
+    dragPickedUp: '{{label}} е вдигнат. Позиция {{position}} от {{count}}.',
+    dragToMove: 'Плъзнете за преместване',
     dragToReorder: 'Плъзнете, за да пренаредите',
     duplicate: 'Дупликирай',
     duplicateWithoutSaving: 'Дупликирай без да запазваш промените',
@@ -480,6 +489,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     reindexingAll: 'Преиндексиране на всички {{collections}}.',
     reloadDocument: 'Презареди документ',
     remove: 'Премахни',
+    removeFilter: 'Премахване на филтъра',
     rename: 'Преименувайте',
     replaceRow: 'Заменете ред',
     requiredFields: 'Полетата, отбелязани с *, са задължителни.',
@@ -514,6 +524,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     selectValue: 'Избери стойност',
     settings: 'Настройки',
     showAllLabel: 'Покажи всички {{label}}',
+    showHelpTooltips: 'Показване на насочващи съвети',
     shownInTable: 'Показано в таблица',
     showSidebar: 'Показване на страничната лента',
     skipToContent: 'Към съдържанието',
@@ -572,7 +583,9 @@ export const bgTranslations: DefaultTranslationsObject = {
     yes: 'Да',
   },
   hierarchy: {
+    folderLocation: 'Местоположение на папката',
     goTo: 'Отидете на "{{name}}"',
+    invalidParent: 'Изберете друг родителски документ. Този избор би създал цикъл.',
     itemsMovedTo: '{{title}} беше преместен в {{destination}}',
     itemsMovedToRoot: '{{title}} преместен към корена',
     moveTo: 'Преместване към...',
@@ -632,12 +645,20 @@ export const bgTranslations: DefaultTranslationsObject = {
     addFile: 'Добавяне на файл',
     addFiles: 'Добави файлове',
     bulkUpload: 'Масово Качване',
+    bulkUploadFailed: 'Неуспешно качване на {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Качени {{count}} от {{total}} {{label}}. Коригирайте останалите и запазете отново.',
+    bulkUploadPosition: '{{current}} от {{total}}',
+    bulkUploadSucceeded: 'Качени {{count}} {{label}}.',
+    cancelUpload: 'Отказ на качването',
     copyLinkToFile: 'Копиране на връзка към файла',
     copyURL: 'Копиране на URL',
     crop: 'Изрязване',
     cropBottom: 'Долен манипулатор за изрязване',
     cropBottomLeft: 'Долен ляв манипулатор за изрязване',
     cropBottomRight: 'Долен десен манипулатор за изрязване',
+    cropLargerThanImage:
+      'Областта на изрязване е по-голяма от изображението. Областта на изрязване е {{cropWidth}} × {{cropHeight}} пиксела, а изображението е {{imageWidth}} × {{imageHeight}} пиксела.',
     cropLeft: 'Ляв манипулатор за изрязване',
     cropRight: 'Десен манипулатор за изрязване',
     cropToolDescription:
@@ -649,10 +670,12 @@ export const bgTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Дръпни и пусни файл',
     dragAndDropHere: 'или дръпни и пусни файла тук',
     editImage: 'Редактирай изображение',
+    file: 'Файл',
     fileName: 'Име на файла',
     fileSize: 'Големина на файла',
     filesToUpload: 'Файлове за качване',
     fileToUpload: 'Файл за качване',
+    finishSaving: 'Довършване на запазването',
     focalPoint: 'Фокусна точка',
     focalPointDescription:
       'Премести фокусната точка директно върху визуализацията или регулирай стойностите по-долу.',
@@ -665,14 +688,40 @@ export const bgTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Поставяне от клипборда',
     pasteURL: 'Поставяне на URL',
     previewSizes: 'Преглед на размери',
+    processingAndSavingFile: 'Обработване и запазване на {{filename}}…',
     renameFile: 'Преименувайте файл',
     replaceFile: 'Заменете файл',
+    resumingFile: 'Възобновяване на {{filename}}',
+    savingInBackground: 'Качването ще завърши във фонов режим и тогава документът ще бъде запазен.',
     selectCollectionToBrowse: 'Избери колекция, която да разгледаш',
     selectFile: 'Избери файл',
     setCropArea: 'Задай област за изрязване',
     setFocalPoint: 'Задай фокусна точка',
     sizes: 'Големини',
     sizesFor: 'Размери за {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Нито един конфигуриран преобразувател не прилага този ключ при качване. {{owners}} създава вариантите {{mimeType}} на "{{collection}}" при заявка, а оригиналният файл не се съхранява.',
+    transformKeyNeedsStoredOriginal_other:
+      'Нито един конфигуриран преобразувател не прилага този ключ при качване. {{owners}} създават вариантите {{mimeType}} на "{{collection}}" при заявка, а оригиналният файл не се съхранява.',
+    transformKeyNotAppliedAtRequest_one:
+      'Нито един конфигуриран преобразувател не прилага този ключ при качване. {{owners}} създава вариантите {{mimeType}} на "{{collection}}" при заявка, но не прилага този ключ по време на заявката.',
+    transformKeyNotAppliedAtRequest_other:
+      'Нито един конфигуриран преобразувател не прилага този ключ при качване. {{owners}} създават вариантите {{mimeType}} на "{{collection}}" при заявка, но не прилагат този ключ по време на заявката.',
+    transformKeySkippedByCompleteStage:
+      'Преобразувателят "{{completedTransformer}}" върна complete, затова преобразувателят "{{skippedTransformer}}", който прилага този ключ, не беше изпълнен.',
+    uploadFileMismatch: 'Избраният файл не съвпада с прекъснатото качване.',
+    uploadingFile: 'Качване на {{filename}}',
+    uploadingFileProgress: 'Качване на {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning:
+      'Все още има качване в процес. Ако напуснете сега, то ще бъде прекъснато.',
+    uploadInterrupted: 'Качването на {{filename}} беше прекъснато.',
+    uploadInterruptedWillSave:
+      'Качването на {{filename}} беше прекъснато. Документът ще бъде запазен, когато завърши.',
+    uploadReadyToFinishSaving:
+      '{{filename}} е качен. Отворете формуляра, за да довършите запазването.',
+    uploadSavedInBackground: 'Качването завърши и документът беше запазен.',
+    uploadStorageRejectedSegments:
+      'Хранилището не прие нито една част от качването. Проверете CORS политиката на bucket-а.',
     width: 'Ширина',
   },
   validation: {
@@ -709,6 +758,10 @@ export const bgTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'На път си да публикуваш всички избрани {{label}}. Сигурен ли си?',
     aboutToRestore:
       'На път си да възстановиш този {{label}} документ до състоянието му от {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Възстановете съдържанието от {{versionDate}} като чернова. Публикуваното съдържание ще остане непроменено, докато не публикувате от редактора.',
+    aboutToRestoreAsDraftAllLocales:
+      'Възстановете съдържанието от {{versionDate}} като чернова за всички езици. Публикуваното съдържание ще остане непроменено, докато не публикувате от редактора.',
     aboutToRestoreGlobal:
       'На път си да възстановиш глобалния документ {{label}} до състоянието му от {{versionDate}}.',
     aboutToRevertToPublished:
@@ -735,9 +788,13 @@ export const bgTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'В момента публикуван',
     currentlyViewing: 'В момента преглеждате',
     currentPublishedVersion: 'Текуща публикувана версия',
+    deletedText: 'Изтрит текст',
     draft: 'Чернова',
     draftHasPublishedVersion: 'Чернова (има публикувана версия)',
     draftSavedSuccessfully: 'Чернова запазена успешно.',
+    duplicateScheduledEvent:
+      'Това събитие вече е насрочено за този час. Изберете друг час или изтрийте съществуващото събитие.',
+    endDeletedText: 'Край на изтрития текст',
     lastSavedAgo: 'Запazeno преди {{distance}}',
     modifiedOnly: 'Само променени',
     moreVersions: 'Още версии...',
@@ -764,6 +821,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Върни се до публикуваното',
     revertUnsuccessful: 'Връщане неуспешно. Не е намерена предишно публикувана версия.',
     saveDraft: 'Запази чернова',
+    scheduleAs: 'Насрочи като',
     scheduledSuccessfully: 'Успешно насрочено.',
     schedulePublish: 'Планирано публикуване',
     selectLocales: 'Избери локализации за показване',
@@ -785,6 +843,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} открити версии',
     versionID: 'Идентификатор на версията',
     versions: 'Версии',
+    versionsCount: '{{label}}, общо {{count}}',
     viewingVersion: 'Гледане на версия за {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Гледане на версия за глобалния документ {{entityLabel}}',
     viewingVersions: 'Гледане на версии за {{entityLabel}} {{documentTitle}}',

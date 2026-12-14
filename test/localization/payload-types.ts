@@ -62,31 +62,35 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_BEFF7149".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_BEFF7149 =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_BEFF7149>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | {
       type: 'upload';
       /**
+       * @deprecated
        * Lexical's internal serialization version for this node type.
        */
-      version: number;
+      version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_BEFF7149>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'richText'
       | 'blocks-fields'
       | 'nested-arrays'
       | 'nested-field-tables'
       | 'localized-drafts'
+      | 'localized-query-targets'
+      | 'localized-query-references'
       | 'localized-date-fields'
       | 'all-fields-localized'
+      | 'locale-validation'
       | 'users'
       | 'localized-posts'
       | 'no-localized-fields'
@@ -113,25 +117,42 @@ export type LexicalNodes_BEFF7149 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_BEFF7149, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_BEFF7149, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_BEFF7149>
-  | SerializedListItemNode<LexicalNodes_BEFF7149>
-  | SerializedHeadingNode<LexicalNodes_BEFF7149>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_3DE324E4".
+ */
+export type LexicalNodes_3DE324E4 =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<LexicalNodes_3DE324E4>
+  | SerializedListNode<LexicalNodes_3DE324E4>
+  | SerializedListItemNode<LexicalNodes_3DE324E4>
+  | SerializedHeadingNode<LexicalNodes_3DE324E4, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
     users: UserAuthOperations;
   };
-  blocks: {};
+  blocks: {
+    'locale-validation-block': LocaleValidationBlock;
+  };
   collections: {
     richText: RichText;
     'blocks-fields': BlocksField;
     'nested-arrays': NestedArray;
     'nested-field-tables': NestedFieldTable;
     'localized-drafts': LocalizedDraft;
+    'localized-query-targets': LocalizedQueryTarget;
+    'localized-query-references': LocalizedQueryReference;
     'localized-date-fields': LocalizedDateField;
     'all-fields-localized': AllFieldsLocalized;
+    'locale-validation': LocaleValidation;
     users: User;
     'localized-posts': LocalizedPost;
     'no-localized-fields': NoLocalizedField;
@@ -157,6 +178,7 @@ export interface Config {
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
+    'payload-llm-instructions': PayloadLlmInstruction;
   };
   collectionsJoins: {};
   collectionsSelect: {
@@ -165,8 +187,11 @@ export interface Config {
     'nested-arrays': NestedArraysSelect<false> | NestedArraysSelect<true>;
     'nested-field-tables': NestedFieldTablesSelect<false> | NestedFieldTablesSelect<true>;
     'localized-drafts': LocalizedDraftsSelect<false> | LocalizedDraftsSelect<true>;
+    'localized-query-targets': LocalizedQueryTargetsSelect<false> | LocalizedQueryTargetsSelect<true>;
+    'localized-query-references': LocalizedQueryReferencesSelect<false> | LocalizedQueryReferencesSelect<true>;
     'localized-date-fields': LocalizedDateFieldsSelect<false> | LocalizedDateFieldsSelect<true>;
     'all-fields-localized': AllFieldsLocalizedSelect<false> | AllFieldsLocalizedSelect<true>;
+    'locale-validation': LocaleValidationSelect<false> | LocaleValidationSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'localized-posts': LocalizedPostsSelect<false> | LocalizedPostsSelect<true>;
     'no-localized-fields': NoLocalizedFieldsSelect<false> | NoLocalizedFieldsSelect<true>;
@@ -192,6 +217,7 @@ export interface Config {
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
+    'payload-llm-instructions': PayloadLlmInstructionsSelect<false> | PayloadLlmInstructionsSelect<true>;
   };
   db: {
     defaultIDType: string;
@@ -203,6 +229,8 @@ export interface Config {
     | ('xx' | 'en' | 'es' | 'pt' | 'ar' | 'hu')
     | ('xx' | 'en' | 'es' | 'pt' | 'ar' | 'hu')[];
   globals: {
+    'localized-status-shared-global': LocalizedStatusSharedGlobal;
+    'locale-validation-global': LocaleValidationGlobal;
     'global-array': GlobalArray;
     'global-text': GlobalText;
     'global-drafts': GlobalDraft;
@@ -213,6 +241,8 @@ export interface Config {
     'publication-hook-global': PublicationHookGlobal;
   };
   globalsSelect: {
+    'localized-status-shared-global': LocalizedStatusSharedGlobalSelect<false> | LocalizedStatusSharedGlobalSelect<true>;
+    'locale-validation-global': LocaleValidationGlobalSelect<false> | LocaleValidationGlobalSelect<true>;
     'global-array': GlobalArraySelect<false> | GlobalArraySelect<true>;
     'global-text': GlobalTextSelect<false> | GlobalTextSelect<true>;
     'global-drafts': GlobalDraftsSelect<false> | GlobalDraftsSelect<true>;
@@ -224,6 +254,7 @@ export interface Config {
   };
   locale: 'xx' | 'en' | 'es' | 'pt' | 'ar' | 'hu';
   widgets: {
+    welcome: WelcomeWidget;
     collections: CollectionsWidget;
     'collection-query': CollectionQueryWidget;
     activity: ActivityWidget;
@@ -254,11 +285,25 @@ export interface UserAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LocaleValidationBlock".
+ */
+export interface LocaleValidationBlock {
+  confirmation?: string | null;
+  nested?: {
+    confirmation?: string | null;
+    matchingText?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'locale-validation-block';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "richText".
  */
 export interface RichText {
   id: string;
-  lexical?: LexicalRichText<LexicalNodes_BEFF7149> | null;
+  lexical?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -301,6 +346,13 @@ export interface User {
         id: string;
         createdAt?: string | null;
         expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -525,6 +577,44 @@ export interface LocalizedDraft {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-query-targets".
+ */
+export interface LocalizedQueryTarget {
+  id: string;
+  title?: string | null;
+  category?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-query-references".
+ */
+export interface LocalizedQueryReference {
+  id: string;
+  target?: (string | null) | LocalizedQueryTarget;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "localized-date-fields".
  */
 export interface LocalizedDateField {
@@ -647,6 +737,54 @@ export interface NestedBlock {
   id?: string | null;
   blockName?: string | null;
   blockType: 'nestedBlock';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "locale-validation".
+ */
+export interface LocaleValidation {
+  id: string;
+  confirmation?: string | null;
+  matchingText?: string | null;
+  sharedJSON?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  localizedJSON?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  jsonText?: string | null;
+  arrayText?: string | null;
+  settings?: {
+    rows?:
+      | {
+          confirmation?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  layout?: LocaleValidationBlock[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1185,6 +1323,7 @@ export interface PublicationAccess {
 export interface PublicationFieldAccess {
   id: string;
   title?: string | null;
+  sharedText?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1299,12 +1438,24 @@ export interface PayloadLockedDocument {
         value: string | LocalizedDraft;
       } | null)
     | ({
+        relationTo: 'localized-query-targets';
+        value: string | LocalizedQueryTarget;
+      } | null)
+    | ({
+        relationTo: 'localized-query-references';
+        value: string | LocalizedQueryReference;
+      } | null)
+    | ({
         relationTo: 'localized-date-fields';
         value: string | LocalizedDateField;
       } | null)
     | ({
         relationTo: 'all-fields-localized';
         value: string | AllFieldsLocalized;
+      } | null)
+    | ({
+        relationTo: 'locale-validation';
+        value: string | LocaleValidation;
       } | null)
     | ({
         relationTo: 'users';
@@ -1429,6 +1580,28 @@ export interface PayloadMigration {
   id: string;
   name?: string | null;
   batch?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-llm-instructions".
+ */
+export interface PayloadLlmInstruction {
+  id: string;
+  entitySlug: string;
+  title?: string | null;
+  entityType: 'collection' | 'global';
+  additionalInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1598,6 +1771,30 @@ export interface LocalizedDraftsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-query-targets_select".
+ */
+export interface LocalizedQueryTargetsSelect<T extends boolean = true> {
+  title?: T;
+  category?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-query-references_select".
+ */
+export interface LocalizedQueryReferencesSelect<T extends boolean = true> {
+  target?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "localized-date-fields_select".
  */
 export interface LocalizedDateFieldsSelect<T extends boolean = true> {
@@ -1714,6 +1911,33 @@ export interface AllFieldsLocalizedSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "locale-validation_select".
+ */
+export interface LocaleValidationSelect<T extends boolean = true> {
+  confirmation?: T;
+  matchingText?: T;
+  sharedJSON?: T;
+  localizedJSON?: T;
+  jsonText?: T;
+  arrayText?: T;
+  settings?:
+    | T
+    | {
+        rows?:
+          | T
+          | {
+              confirmation?: T;
+              id?: T;
+            };
+      };
+  layout?: T | {};
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
@@ -1737,6 +1961,11 @@ export interface UsersSelect<T extends boolean = true> {
         id?: T;
         createdAt?: T;
         expiresAt?: T;
+        refreshCount?: T;
+        refreshedAt?: T;
+        label?: T;
+        type?: T;
+        metadata?: T;
       };
 }
 /**
@@ -2187,6 +2416,7 @@ export interface PublicationAccessSelect<T extends boolean = true> {
  */
 export interface PublicationFieldAccessSelect<T extends boolean = true> {
   title?: T;
+  sharedText?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2271,6 +2501,110 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-llm-instructions_select".
+ */
+export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
+  id?: T;
+  entitySlug?: T;
+  title?: T;
+  entityType?: T;
+  additionalInstructions?: T;
+  systemInstructions?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-status-shared-global".
+ */
+export interface LocalizedStatusSharedGlobal {
+  id: string;
+  localizedText?: string | null;
+  sharedText?: string | null;
+  hiddenSharedText?: string | null;
+  sharedRows?:
+    | {
+        localizedText?: string | null;
+        sharedText?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  sharedBlocks?: SharedTextBlock[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "SharedTextBlock".
+ */
+export interface SharedTextBlock {
+  localizedText?: string | null;
+  sharedText?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sharedTextBlock';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "locale-validation-global".
+ */
+export interface LocaleValidationGlobal {
+  id: string;
+  confirmation?: string | null;
+  matchingText?: string | null;
+  sharedJSON?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  localizedJSON?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  jsonText?: string | null;
+  arrayText?: string | null;
+  settings?: {
+    rows?:
+      | {
+          confirmation?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  layout?: LocaleValidationBlock[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "global-array".
  */
 export interface GlobalArray {
@@ -2299,6 +2633,7 @@ export interface GlobalArray {
 export interface GlobalText {
   id: string;
   text?: string | null;
+  localizedTextWithLength?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -2393,6 +2728,7 @@ export interface PublicationSanitizeGlobal {
 export interface PublicationFieldAccessGlobal {
   id: string;
   title?: string | null;
+  sharedText?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -2426,6 +2762,68 @@ export interface PublicationHookGlobal {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-status-shared-global_select".
+ */
+export interface LocalizedStatusSharedGlobalSelect<T extends boolean = true> {
+  localizedText?: T;
+  sharedText?: T;
+  hiddenSharedText?: T;
+  sharedRows?:
+    | T
+    | {
+        localizedText?: T;
+        sharedText?: T;
+        id?: T;
+      };
+  sharedBlocks?:
+    | T
+    | {
+        sharedTextBlock?:
+          | T
+          | {
+              localizedText?: T;
+              sharedText?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "locale-validation-global_select".
+ */
+export interface LocaleValidationGlobalSelect<T extends boolean = true> {
+  confirmation?: T;
+  matchingText?: T;
+  sharedJSON?: T;
+  localizedJSON?: T;
+  jsonText?: T;
+  arrayText?: T;
+  settings?:
+    | T
+    | {
+        rows?:
+          | T
+          | {
+              confirmation?: T;
+              id?: T;
+            };
+      };
+  layout?: T | {};
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "global-array_select".
  */
 export interface GlobalArraySelect<T extends boolean = true> {
@@ -2447,6 +2845,7 @@ export interface GlobalArraySelect<T extends boolean = true> {
  */
 export interface GlobalTextSelect<T extends boolean = true> {
   text?: T;
+  localizedTextWithLength?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2511,6 +2910,7 @@ export interface PublicationSanitizeGlobalSelect<T extends boolean = true> {
  */
 export interface PublicationFieldAccessGlobalSelect<T extends boolean = true> {
   title?: T;
+  sharedText?: T;
   createdBy?: T;
   updatedBy?: T;
   _status?: T;
@@ -2530,6 +2930,16 @@ export interface PublicationHookGlobalSelect<T extends boolean = true> {
   createdAt?: T;
   _status?: T;
   globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "welcome_widget".
+ */
+export interface WelcomeWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2554,8 +2964,11 @@ export interface CollectionQueryWidget {
       | 'nested-arrays'
       | 'nested-field-tables'
       | 'localized-drafts'
+      | 'localized-query-targets'
+      | 'localized-query-references'
       | 'localized-date-fields'
       | 'all-fields-localized'
+      | 'locale-validation'
       | 'users'
       | 'localized-posts'
       | 'no-localized-fields'
@@ -2605,8 +3018,11 @@ export interface ActivityWidget {
           | 'nested-arrays'
           | 'nested-field-tables'
           | 'localized-drafts'
+          | 'localized-query-targets'
+          | 'localized-query-references'
           | 'localized-date-fields'
           | 'all-fields-localized'
+          | 'locale-validation'
           | 'users'
           | 'localized-posts'
           | 'no-localized-fields'
@@ -2631,7 +3047,7 @@ export interface ActivityWidget {
         )[]
       | null;
   };
-  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+  width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2652,6 +3068,7 @@ export interface SerializedLexicalElementBase<TChildren> {
   indent: number;
   textFormat?: number;
   textStyle?: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
@@ -2664,6 +3081,7 @@ export interface SerializedTextNode {
   mode: LexicalTextMode;
   style: string;
   text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
@@ -2674,11 +3092,13 @@ export interface SerializedTabNode {
   mode: LexicalTextMode;
   style: string;
   text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
 export interface SerializedLineBreakNode {
   type: 'linebreak';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
@@ -2690,6 +3110,7 @@ export interface SerializedParagraphNode<TChildren> extends SerializedLexicalEle
 
 export interface SerializedHorizontalRuleNode {
   type: 'horizontalrule';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
@@ -2697,6 +3118,7 @@ export type SerializedUploadNode<TSlugs extends keyof Config['collections'], TFi
   type: 'upload';
   format: LexicalElementFormat;
   id: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
   fields: TFields;
 } & {
@@ -2713,6 +3135,7 @@ export interface SerializedQuoteNode<TChildren> extends SerializedLexicalElement
 export type SerializedRelationshipNode<TSlugs extends keyof Config['collections']> = {
   type: 'relationship';
   format: LexicalElementFormat;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 } & {
   [TSlug in TSlugs]: {
@@ -2771,6 +3194,7 @@ export interface LexicalRichText<TNode> {
     format: LexicalElementFormat;
     indent: number;
     type: 'root';
+    /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
     version: number;
   };
 }

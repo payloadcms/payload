@@ -288,6 +288,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Вы собираетесь переместить {{count}} {{label}} в корзину',
     accepts: 'Принимает',
     access: 'Доступ',
+    accessibilitySettings: 'Настройки доступности',
     addBelow: 'Добавить ниже',
     addFilter: 'Добавить фильтр',
     adminTheme: 'Тема Панели',
@@ -298,6 +299,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     and: 'А также',
     anotherUser: 'Другой пользователь',
     anotherUserTakenOver: 'Другой пользователь взял на себя редактирование этого документа.',
+    apiResponse: 'Ответ API, только для чтения',
     applyChanges: 'Применить изменения',
     ascending: 'Восходящий',
     auto: 'Автоматически',
@@ -370,6 +372,13 @@ export const ruTranslations: DefaultTranslationsObject = {
     documentOutOfDate:
       'Этот документ недавно был обновлен другим пользователем. Ваш просмотр устарел.',
     documents: 'Документы',
+    dragCancelled: 'Перетаскивание {{label}} отменено.',
+    dragDropped: '{{label}} отпущен. Позиция {{position}} из {{count}}.',
+    dragInstructions:
+      'Нажмите Space или Enter, чтобы захватить строку. Используйте стрелки для перемещения. С VoiceOver отключите Quick Nav и используйте Command + стрелки. Нажмите Space или Enter, чтобы отпустить, или Escape, чтобы отменить.',
+    dragMoved: '{{label}}: {{direction}}. Позиция {{position}} из {{count}}.',
+    dragPickedUp: '{{label}} захвачен. Позиция {{position}} из {{count}}.',
+    dragToMove: 'Перетащите для перемещения',
     dragToReorder: 'Перетащите для изменения порядка',
     duplicate: 'Дублировать',
     duplicateWithoutSaving: 'Дублирование без сохранения изменений',
@@ -484,6 +493,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     reindexingAll: 'Переиндексирование всех {{collections}}.',
     reloadDocument: 'Перезагрузить документ',
     remove: 'Удалить',
+    removeFilter: 'Удалить фильтр',
     rename: 'Переименовать',
     replaceRow: 'Заменить строку',
     requiredFields: 'Поля, отмеченные *, обязательны для заполнения.',
@@ -517,6 +527,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     selectValue: 'Выбрать значение',
     settings: 'Настройки',
     showAllLabel: 'Показать все {{label}}',
+    showHelpTooltips: 'Показывать советы по использованию',
     shownInTable: 'Показано в таблице',
     showSidebar: 'Показать боковую панель',
     skipToContent: 'Перейти к содержимому',
@@ -577,7 +588,9 @@ export const ruTranslations: DefaultTranslationsObject = {
     yes: 'Да',
   },
   hierarchy: {
+    folderLocation: 'Расположение папки',
     goTo: 'Перейти к "{{name}}"',
+    invalidParent: 'Выберите другой родительский документ. Этот выбор создаст цикл.',
     itemsMovedTo: '{{title}} перемещен в {{destination}}',
     itemsMovedToRoot: '{{title}} перемещен в корень',
     moveTo: 'Переместить в...',
@@ -637,12 +650,20 @@ export const ruTranslations: DefaultTranslationsObject = {
     addFile: 'Добавить файл',
     addFiles: 'Добавить файлы',
     bulkUpload: 'Массовая загрузка',
+    bulkUploadFailed: 'Не удалось загрузить {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Загружено {{count}} из {{total}} {{label}}. Исправьте остальные и сохраните снова.',
+    bulkUploadPosition: '{{current}} из {{total}}',
+    bulkUploadSucceeded: 'Загружено {{count}} {{label}}.',
+    cancelUpload: 'Отменить загрузку',
     copyLinkToFile: 'Скопировать ссылку на файл',
     copyURL: 'Скопировать URL',
     crop: 'Обрезать',
     cropBottom: 'Нижний маркер обрезки',
     cropBottomLeft: 'Нижний левый маркер обрезки',
     cropBottomRight: 'Нижний правый маркер обрезки',
+    cropLargerThanImage:
+      'Область обрезки больше изображения. Область обрезки составляет {{cropWidth}} × {{cropHeight}} пикселей, а изображение — {{imageWidth}} × {{imageHeight}} пикселей.',
     cropLeft: 'Левый маркер обрезки',
     cropRight: 'Правый маркер обрезки',
     cropToolDescription:
@@ -654,10 +675,12 @@ export const ruTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Перетащите файл',
     dragAndDropHere: 'или перетащите файл сюда',
     editImage: 'Редактировать изображение',
+    file: 'Файл',
     fileName: 'Имя файла',
     fileSize: 'Размер файла',
     filesToUpload: 'Файлы для загрузки',
     fileToUpload: 'Файл для загрузки',
+    finishSaving: 'Завершить сохранение',
     focalPoint: 'Центральная точка',
     focalPointDescription:
       'Перетащите фокусное расстояние прямо на предварительный просмотр или отрегулируйте значения ниже.',
@@ -670,14 +693,38 @@ export const ruTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Вставить из буфера обмена',
     pasteURL: 'Вставить URL',
     previewSizes: 'Предварительный просмотр размеров',
+    processingAndSavingFile: 'Обработка и сохранение {{filename}}…',
     renameFile: 'Переименовать файл',
     replaceFile: 'Заменить файл',
+    resumingFile: 'Возобновление {{filename}}',
+    savingInBackground: 'Загрузка завершится в фоновом режиме, и тогда документ будет сохранён.',
     selectCollectionToBrowse: 'Выберите Коллекцию для просмотра',
     selectFile: 'Выберите файл',
     setCropArea: 'Установите область обрезки',
     setFocalPoint: 'Установить фокусное расстояние',
     sizes: 'Размеры',
     sizesFor: 'Размеры для {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Ни один настроенный преобразователь не применяет этот ключ при загрузке. {{owners}} создаёт варианты {{mimeType}} коллекции "{{collection}}" по запросу, а исходный файл не сохраняется.',
+    transformKeyNeedsStoredOriginal_other:
+      'Ни один настроенный преобразователь не применяет этот ключ при загрузке. {{owners}} создают варианты {{mimeType}} коллекции "{{collection}}" по запросу, а исходный файл не сохраняется.',
+    transformKeyNotAppliedAtRequest_one:
+      'Ни один настроенный преобразователь не применяет этот ключ при загрузке. {{owners}} создаёт варианты {{mimeType}} коллекции "{{collection}}" по запросу, но не применяет этот ключ во время запроса.',
+    transformKeyNotAppliedAtRequest_other:
+      'Ни один настроенный преобразователь не применяет этот ключ при загрузке. {{owners}} создают варианты {{mimeType}} коллекции "{{collection}}" по запросу, но не применяют этот ключ во время запроса.',
+    transformKeySkippedByCompleteStage:
+      'Преобразователь "{{completedTransformer}}" вернул complete, поэтому преобразователь "{{skippedTransformer}}", который применяет этот ключ, не был запущен.',
+    uploadFileMismatch: 'Выбранный файл не соответствует прерванной загрузке.',
+    uploadingFile: 'Загрузка {{filename}}',
+    uploadingFileProgress: 'Загрузка {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning: 'Загрузка ещё выполняется. Если уйти сейчас, она будет прервана.',
+    uploadInterrupted: 'Загрузка {{filename}} была прервана.',
+    uploadInterruptedWillSave:
+      'Загрузка {{filename}} была прервана. Документ будет сохранён после её завершения.',
+    uploadReadyToFinishSaving: '{{filename}} загружен. Откройте форму, чтобы завершить сохранение.',
+    uploadSavedInBackground: 'Загрузка завершена, документ сохранён.',
+    uploadStorageRejectedSegments:
+      'Хранилище не приняло ни одной части загрузки. Проверьте политику CORS бакета.',
     width: 'Ширина',
   },
   validation: {
@@ -712,6 +759,10 @@ export const ruTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'Вы собираетесь опубликовать все {{label}} в выборе. Вы уверены?',
     aboutToRestore:
       'Вы собираетесь восстановить этот документ {{label}} в состояние, в котором он находился {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Восстановите содержимое от {{versionDate}} как черновик. Опубликованное содержимое останется неизменным, пока вы не опубликуете его из редактора.',
+    aboutToRestoreAsDraftAllLocales:
+      'Восстановите содержимое от {{versionDate}} как черновик для всех языковых версий. Опубликованное содержимое останется неизменным, пока вы не опубликуете его из редактора.',
     aboutToRestoreGlobal:
       'Вы собираетесь восстановить глобальную запись {{label}} в состояние, в котором она находилась {{versionDate}}.',
     aboutToRevertToPublished:
@@ -739,9 +790,13 @@ export const ruTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'В настоящее время опубликовано',
     currentlyViewing: 'В настоящее время просматривается',
     currentPublishedVersion: 'Текущая опубликованная версия',
+    deletedText: 'Удалённый текст',
     draft: 'Черновик',
     draftHasPublishedVersion: 'Черновик (имеет опубликованную версию)',
     draftSavedSuccessfully: 'Черновик успешно сохранен.',
+    duplicateScheduledEvent:
+      'Это событие уже запланировано на это время. Выберите другое время или удалите существующее событие.',
+    endDeletedText: 'Конец удалённого текста',
     lastSavedAgo: 'Сохранено {{distance}} назад',
     modifiedOnly: 'Модифицирован только',
     moreVersions: 'Больше версий...',
@@ -768,6 +823,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Вернуться к опубликованному',
     revertUnsuccessful: 'Откат не удался. Ранее опубликованная версия не найдена.',
     saveDraft: 'Сохранить черновик',
+    scheduleAs: 'Запланировать как',
     scheduledSuccessfully: 'Успешно запланировано.',
     schedulePublish: 'Планирование публикации',
     selectLocales: 'Выберите локали для отображения',
@@ -789,6 +845,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     versionCount_other: 'Найдено {{count}} версий',
     versionID: 'ID версии',
     versions: 'Версии',
+    versionsCount: '{{label}}, всего {{count}}',
     viewingVersion: 'Просмотр версии для {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: '`Просмотр версии для глобальной Коллекции {{entityLabel}}',
     viewingVersions: 'Просмотр версий для {{entityLabel}} {{documentTitle}}',

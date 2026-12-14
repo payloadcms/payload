@@ -26,7 +26,6 @@ import { getSelectMenu } from '../../../../../__helpers/e2e/selectInput.js'
 import { AdminUrlUtil } from '../../../../../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../../../../../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../../../../../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../../../../../__helpers/shared/rest.js'
 import { initPage } from '../../../../../__setup/e2e/initPage.js'
 import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../../../../../playwright.config.js'
 import { lexicalCustomCellSlug, lexicalFieldsSlug, richTextFieldsSlug } from '../../../../slugs.js'
@@ -39,7 +38,6 @@ const dirname = path.resolve(currentFolder, '../../../../')
 const { beforeAll, beforeEach, describe } = test
 
 let payload: PayloadTestSDK<Config>
-let client: RESTClient
 let page: Page
 let context: BrowserContext
 let serverURL: string
@@ -91,12 +89,6 @@ describe('lexicalMain', () => {
     await reInitializeDB({
       serverURL,
     })
-
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: 'rich-text-fields', serverURL })
-    await client.login()
   })
 
   test('should not warn about unsaved changes when navigating to lexical editor with blocks node and then leaving the page without actually changing anything', async () => {
@@ -584,7 +576,7 @@ describe('lexicalMain', () => {
     await secondUploadNode.click()
 
     await expect(secondUploadNode.locator('.LexicalEditorTheme__upload__filename')).toHaveText(
-      'payload-original-1.jpg',
+      'payload-1.jpg',
     )
     await expect(
       secondUploadNode.locator('.LexicalEditorTheme__upload__collectionLabel'),
@@ -629,7 +621,7 @@ describe('lexicalMain', () => {
     await expect(uploadListDrawer).toBeVisible()
     await wait(500)
 
-    await uploadListDrawer.locator('button').getByText('payload-original.jpg').first().click()
+    await uploadListDrawer.locator('button').getByText('payload.jpg').first().click()
     await expect(uploadListDrawer).toBeHidden()
 
     const newUploadNode = richTextField.locator('.LexicalEditorTheme__upload').nth(1)
@@ -639,7 +631,7 @@ describe('lexicalMain', () => {
     await newUploadNode.hover()
 
     await expect(newUploadNode.locator('.LexicalEditorTheme__upload__filename')).toContainText(
-      'payload-original.jpg',
+      'payload.jpg',
     )
 
     // Click on button with class LexicalEditorTheme__upload__upload-drawer-toggler
@@ -1046,7 +1038,7 @@ describe('lexicalMain', () => {
     await expect(linkDrawer).toBeVisible()
     await wait(500)
 
-    const urlInput = linkDrawer.locator('#field-url').first()
+    const urlInput = linkDrawer.locator('input[name="url"]').first()
     // Click on the input to focus it
     await urlInput.click()
     // should be https:// value
@@ -1281,7 +1273,7 @@ describe('lexicalMain', () => {
     const linkDrawer = page.locator('dialog[id^=drawer_1_lexical-rich-text-link-]').first() // IDs starting with drawer_1_lexical-rich-text-link- (there's some other symbol after the underscore)
     await expect(linkDrawer).toBeVisible()
 
-    const urlInput = linkDrawer.locator('#field-url').first()
+    const urlInput = linkDrawer.locator('input[name="url"]').first()
 
     await expect(urlInput).toBeVisible()
   })
@@ -1306,7 +1298,7 @@ describe('lexicalMain', () => {
     const linkDrawer = page.locator('dialog[id^=drawer_1_lexical-rich-text-link-]').first()
     await expect(linkDrawer).toBeVisible()
 
-    const blockTextInput = linkDrawer.locator('#field-blocks__0__text').first()
+    const blockTextInput = linkDrawer.locator('input[name="blocks.0.text"]').first()
 
     await expect(blockTextInput).toBeVisible()
     await expect(blockTextInput).toBeEditable()
@@ -1354,7 +1346,7 @@ describe('lexicalMain', () => {
     await expect(uploadListDrawer).toBeVisible()
     await wait(1000)
 
-    await uploadListDrawer.locator('button').getByText('payload-original.png').first().click()
+    await uploadListDrawer.locator('button').getByText('payload.png').first().click()
     await expect(uploadListDrawer).toBeHidden()
 
     const newUploadNode = richTextField.locator('.LexicalEditorTheme__upload').first()
@@ -1366,7 +1358,7 @@ describe('lexicalMain', () => {
     await newUploadNode.hover()
 
     await expect(newUploadNode.locator('.LexicalEditorTheme__upload__filename')).toHaveText(
-      'payload-original.png',
+      'payload.png',
     )
 
     await page.keyboard.press('Enter') // floating toolbar needs to appear with enough distance to the upload node, otherwise clicking may fail
@@ -1393,8 +1385,8 @@ describe('lexicalMain', () => {
     // Click anywhere in the drawer to make sure the cursor position is preserved
     await uploadSwapDrawer.locator('.drawer__content').first().click()
 
-    // click button with text content "payload-original.jpg"
-    await uploadSwapDrawer.locator('button').getByText('payload-original.jpg').first().click()
+    // click button with text content "payload.jpg"
+    await uploadSwapDrawer.locator('button').getByText('payload.jpg').first().click()
 
     await expect(uploadSwapDrawer).toBeHidden()
     await wait(500)
@@ -1462,7 +1454,7 @@ describe('lexicalMain', () => {
     await page.getByLabel('Title*').click()
     const docTitle = 'Indent and Text-align'
     await page.getByLabel('Title*').fill(docTitle)
-    await page.getByRole('paragraph').nth(1).click()
+    await page.locator('[data-field-path="lexicalCustomFields"] [contenteditable="true"]').click()
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     const pastedHTML = `<p style='text-align: center;'>paragraph centered</p><h1 style='text-align: right;'>Heading right</h1><p>paragraph without indent</p><p style='padding-inline-start: 40px;'>paragraph indent 1</p><h2 style='padding-inline-start: 80px;'>heading indent 2</h2><blockquote style='padding-inline-start: 120px;'>quote indent 3</blockquote>`
     await page.evaluate(
@@ -1568,7 +1560,7 @@ describe('lexicalMain', () => {
     await richTextField.locator('.slash-menu-popup button').getByText('My Block').click()
 
     await expect(richTextField.locator('.LexicalEditorTheme__block')).toHaveCount(1)
-    await richTextField.locator('#field-someTextRequired').first().fill('test')
+    await richTextField.locator('input[name="someTextRequired"]').first().fill('test')
 
     await saveDocAndAssert(page)
 
@@ -1743,17 +1735,19 @@ describe('lexicalMain', () => {
     // test
     await navigateToLexicalFields()
     const uploadNode = page
-      .locator('.LexicalEditorTheme__upload__contents[data-filename="payload-original.jpg"]')
+      .locator('.LexicalEditorTheme__upload__contents[data-filename="payload.jpg"]')
       .first()
     await uploadNode.click()
     await expectInsideSelectedDecorator(uploadNode)
+    await page.keyboard.press('Backspace')
+    await expect(uploadNode).toBeHidden()
 
     const textNode = page.getByText('Upload Node:', { exact: true })
     await textNode.click()
     await expect(decoratorLocator).toBeHidden()
 
     const closeTagInMultiSelect = page.getByRole('button', {
-      name: /^Remove payload-original\.jpg/,
+      name: /^Remove payload\.jpg/,
     })
     await closeTagInMultiSelect.click()
     await expect(decoratorLocator).toBeHidden()
@@ -1771,11 +1765,8 @@ describe('lexicalMain', () => {
 
     const labelInsideCollapsableBody2 = page.getByText('Text2')
     await labelInsideCollapsableBody2.click()
-    await expectInsideSelectedDecorator(labelInsideCollapsableBody2)
-
-    // TEST DELETE!
-    await page.keyboard.press('Backspace')
-    await expect(labelInsideCollapsableBody2).toBeHidden()
+    await expect(page.getByRole('textbox', { name: 'Text2', exact: true })).toBeFocused()
+    await expect(decoratorLocator).toBeHidden()
 
     const monacoLabel = page.locator('.field-label').getByText('Code', { exact: true })
     await monacoLabel.click()

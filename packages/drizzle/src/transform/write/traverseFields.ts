@@ -13,8 +13,8 @@ import type {
 } from './types.js'
 
 import { isArrayOfRows } from '../../utilities/isArrayOfRows.js'
-import { resolveBlockTableName } from '../../utilities/validateExistingBlockIsIdentical.js'
-import { transformArray } from './array.js'
+import { addBlockTablesToDelete } from './addBlockTablesToDelete.js'
+import { transformArray, transformArrayAppend } from './array.js'
 import { transformBlocks } from './blocks.js'
 import { transformNumbers } from './numbers.js'
 import { transformRelationship } from './relationships.js'
@@ -68,6 +68,7 @@ type Args = {
    */
   parentTableName: string
   path: string
+  pathPrefixesToDelete: RowToInsert['pathPrefixesToDelete']
   relationships: Record<string, unknown>[]
   relationshipsToAppend: RelationshipToAppend[]
   relationshipsToDelete: RelationshipToDelete[]
@@ -105,6 +106,7 @@ export const traverseFields = ({
   parentIsLocalized,
   parentTableName,
   path,
+  pathPrefixesToDelete,
   relationships,
   relationshipsToAppend,
   relationshipsToDelete,
@@ -115,10 +117,6 @@ export const traverseFields = ({
   withinArrayOrBlockLocale,
 }: Args) => {
   let fieldsMatched = false
-
-  if (row._uuid) {
-    data._uuid = row._uuid
-  }
 
   fields.forEach((field) => {
     let columnName = ''
@@ -141,123 +139,89 @@ export const traverseFields = ({
     const isLocalized = fieldShouldBeLocalized({ field, parentIsLocalized })
 
     if (field.type === 'array') {
-      const arrayTableName = adapter.tableNameMap.get(`${parentTableName}_${columnName}`)
+      if (fieldData === undefined) {
+        return
+      }
 
+      const arrayTableName = adapter.tableNameMap.get(`${parentTableName}_${columnName}`)!
+      const arrayPathPrefix = `${path || ''}${field.name}.`
+
+      let valuesByLocale: [locale: string | undefined, value: unknown][]
       if (isLocalized) {
-        const value = data[field.name]
-
-        if (typeof value === 'object' && value !== null) {
-          Object.entries(value).forEach(([localeKey, localeValue]) => {
-            let localeData = localeValue
-            let push = false
-
-            if (localeValue && typeof localeValue === 'object' && '$push' in localeValue) {
-              localeData = localeValue.$push
-              push = true
-              if (!Array.isArray(localeData)) {
-                localeData = [localeData]
-              }
-            }
-
-            if (Array.isArray(localeData)) {
-              const newRows = transformArray({
-                adapter,
-                arrayTableName,
-                baseTableName,
-                blocks,
-                blocksToDelete,
-                data: localeData,
-                field,
-                locale: localeKey,
-                numbers,
-                numbersToDelete,
-                parentIsLocalized: parentIsLocalized || field.localized,
-                path,
-                relationships,
-                relationshipsToDelete,
-                selects,
-                texts,
-                textsToDelete,
-                withinArrayOrBlockLocale: localeKey,
-              })
-
-              if (push) {
-                if (!arraysToPush[arrayTableName]) {
-                  arraysToPush[arrayTableName] = []
-                }
-                arraysToPush[arrayTableName] = arraysToPush[arrayTableName].concat(newRows)
-              } else {
-                if (!arrays[arrayTableName]) {
-                  arrays[arrayTableName] = []
-                }
-                arrays[arrayTableName] = arrays[arrayTableName].concat(newRows)
-              }
-            }
-          })
+        if (fieldData === null || typeof fieldData !== 'object') {
+          return
         }
+        valuesByLocale = Object.entries(fieldData)
       } else {
-        let value = data[field.name]
-        let push = false
-        if (typeof value === 'object' && '$push' in value) {
-          value = Array.isArray(value.$push) ? value.$push : [value.$push]
-          push = true
-        }
+        valuesByLocale = [[undefined, fieldData]]
+      }
 
-        const newRows = transformArray({
+      for (const [locale, value] of valuesByLocale) {
+        const args = {
           adapter,
+          arrayPath: arrayPathPrefix,
           arrayTableName,
           baseTableName,
-          blocks,
-          blocksToDelete,
-          data: value,
           field,
-          numbers,
-          numbersToDelete,
-          parentIsLocalized: parentIsLocalized || field.localized,
-          path,
-          relationships,
-          relationshipsToDelete,
-          selects,
-          texts,
-          textsToDelete,
-          withinArrayOrBlockLocale,
-        })
-
-        if (push) {
-          if (!arraysToPush[arrayTableName]) {
-            arraysToPush[arrayTableName] = []
-          }
-          arraysToPush[arrayTableName] = arraysToPush[arrayTableName].concat(newRows)
-        } else {
-          if (!arrays[arrayTableName]) {
-            arrays[arrayTableName] = []
-          }
-          arrays[arrayTableName] = arrays[arrayTableName].concat(newRows)
+          locale,
+          parentIsLocalized: parentIsLocalized || isLocalized,
+          withinArrayOrBlockLocale: locale ?? withinArrayOrBlockLocale,
+          writes: {
+            blocks,
+            blocksToDelete,
+            numbers,
+            numbersToDelete,
+            pathPrefixesToDelete,
+            relationships,
+            relationshipsToDelete,
+            texts,
+            textsToDelete,
+          },
         }
+
+        if (value !== null && typeof value === 'object' && '$push' in value) {
+          const append = (arraysToPush[arrayTableName] ??= {
+            locales: [],
+            path: arrayPathPrefix,
+            rows: [],
+          })
+          if (locale !== undefined) {
+            append.locales.push(locale)
+          }
+          const data = Array.isArray(value.$push) ? value.$push : [value.$push]
+          append.rows = append.rows.concat(transformArrayAppend({ ...args, data }))
+          continue
+        }
+
+        if (isLocalized && !Array.isArray(value)) {
+          continue
+        }
+        if (!insideArrayOrBlock) {
+          pathPrefixesToDelete.add(arrayPathPrefix)
+        }
+        const newRows = transformArray({ ...args, data: value })
+        arrays[arrayTableName] = (arrays[arrayTableName] ?? []).concat(newRows)
       }
 
       return
     }
 
     if (field.type === 'blocks' && !adapter.blocksAsJSON) {
-      field.blocks.forEach((block) => {
-        const matchedBlock =
-          typeof block === 'string'
-            ? adapter.payload.config.blocks.find((each) => each.slug === block)
-            : block
+      addBlockTablesToDelete({ adapter, baseTableName, blocksToDelete, field })
 
-        blocksToDelete.add(
-          resolveBlockTableName(
-            matchedBlock,
-            adapter.tableNameMap.get(`${baseTableName}_blocks_${toSnakeCase(matchedBlock.slug)}`),
-          ),
-        )
-      })
+      // Block rows are replaced in full like array rows, so their path-keyed rows are cleared by
+      // prefix too. Only the outermost array or blocks field registers one, as it covers every
+      // nested path.
+      const blocksPathPrefix = `${path || ''}${field.name}.`
 
       if (isLocalized) {
         if (typeof data[field.name] === 'object' && data[field.name] !== null) {
           Object.entries(data[field.name]).forEach(([localeKey, localeData]) => {
             if (Array.isArray(localeData)) {
+              if (!insideArrayOrBlock) {
+                pathPrefixesToDelete.add(blocksPathPrefix)
+              }
+
               transformBlocks({
                 adapter,
                 baseTableName,
@@ -270,9 +234,9 @@ export const traverseFields = ({
                 numbersToDelete,
                 parentIsLocalized: parentIsLocalized || field.localized,
                 path,
+                pathPrefixesToDelete,
                 relationships,
                 relationshipsToDelete,
-                selects,
                 texts,
                 textsToDelete,
                 withinArrayOrBlockLocale: localeKey,
@@ -281,6 +245,10 @@ export const traverseFields = ({
           })
         }
       } else if (isArrayOfRows(fieldData)) {
+        if (!insideArrayOrBlock) {
+          pathPrefixesToDelete.add(blocksPathPrefix)
+        }
+
         transformBlocks({
           adapter,
           baseTableName,
@@ -292,9 +260,9 @@ export const traverseFields = ({
           numbersToDelete,
           parentIsLocalized: parentIsLocalized || field.localized,
           path,
+          pathPrefixesToDelete,
           relationships,
           relationshipsToDelete,
-          selects,
           texts,
           textsToDelete,
           withinArrayOrBlockLocale,
@@ -308,9 +276,6 @@ export const traverseFields = ({
       if (typeof data[field.name] === 'object' && data[field.name] !== null) {
         if (isLocalized) {
           Object.entries(data[field.name]).forEach(([localeKey, localeData]) => {
-            // preserve array ID if there is
-            localeData._uuid = data.id || data._uuid
-
             traverseFields({
               adapter,
               arrays,
@@ -332,6 +297,7 @@ export const traverseFields = ({
               parentIsLocalized: parentIsLocalized || field.localized,
               parentTableName,
               path: `${path || ''}${field.name}.`,
+              pathPrefixesToDelete,
               relationships,
               relationshipsToAppend,
               relationshipsToDelete,
@@ -343,9 +309,7 @@ export const traverseFields = ({
             })
           })
         } else {
-          // preserve array ID if there is
           const groupData = data[field.name] as Record<string, unknown>
-          groupData._uuid = data.id || data._uuid
 
           traverseFields({
             adapter,
@@ -368,6 +332,7 @@ export const traverseFields = ({
             parentIsLocalized: parentIsLocalized || field.localized,
             parentTableName,
             path: `${path || ''}${field.name}.`,
+            pathPrefixesToDelete,
             relationships,
             relationshipsToAppend,
             relationshipsToDelete,
@@ -710,7 +675,6 @@ export const traverseFields = ({
           Object.entries(data[field.name]).forEach(([localeKey, localeData]) => {
             if (Array.isArray(localeData)) {
               const newRows = transformSelects({
-                id: insideArrayOrBlock ? data._uuid || data.id : undefined,
                 data: localeData,
                 locale: localeKey,
               })
@@ -721,7 +685,6 @@ export const traverseFields = ({
         }
       } else if (Array.isArray(data[field.name])) {
         const newRows = transformSelects({
-          id: insideArrayOrBlock ? data._uuid || data.id : undefined,
           data: data[field.name],
           locale: withinArrayOrBlockLocale,
         })
@@ -844,6 +807,7 @@ export const traverseFields = ({
           parentIsLocalized,
           parentTableName,
           path,
+          pathPrefixesToDelete,
           relationships,
           relationshipsToAppend,
           relationshipsToDelete,

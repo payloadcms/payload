@@ -122,6 +122,8 @@ const deleteDocumentsInputShape = {
   depth: depthSchema,
   fallbackLocale: fallbackLocaleSchema,
   locale: localeSchema,
+  overrideLock: overrideLockSchema,
+  trash: trashSchema,
   where: whereSchema,
 }
 

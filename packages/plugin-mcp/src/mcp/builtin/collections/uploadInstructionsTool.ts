@@ -4,12 +4,21 @@ import { getUploadInstructions as getPayloadUploadInstructions } from 'payload/i
 import { defaultAccess } from '../../../defaultAccess.js'
 import { defineCollectionTool } from '../../../defineTool.js'
 
+// Storage adapters generate these instructions and may add their own fields, so the objects
+// below allow additional properties.
+const uploadFileSchema = z.looseObject({
+  filename: z.string(),
+  mimeType: z.string(),
+  size: z.number(),
+  uploadReference: z.record(z.string(), z.unknown()),
+})
+
 export const getUploadInstructionsTool = defineCollectionTool({
   access: (args) =>
     defaultAccess(args) &&
     Boolean(
       args.permissions?.collections?.[args.slug]?.create ||
-        args.permissions?.collections?.[args.slug]?.update,
+      args.permissions?.collections?.[args.slug]?.update,
     ),
   annotations: {
     destructiveHint: false,
@@ -25,6 +34,25 @@ export const getUploadInstructionsTool = defineCollectionTool({
     filename: z.string().check(z.describe('The original file name.')),
     filesize: z.int().check(z.nonnegative(), z.describe('The file size in bytes.')),
     mimeType: z.string().check(z.describe('The file MIME type.')),
+  }),
+  output: strictObject({
+    instructions: z.union([
+      z.looseObject({
+        type: z.literal('http'),
+        file: uploadFileSchema,
+        request: z.looseObject({
+          headers: z.optional(z.record(z.string(), z.string())),
+          method: z.enum(['POST', 'PUT']),
+          url: z.string(),
+        }),
+      }),
+      z.looseObject({
+        name: z.string(),
+        type: z.literal('dispatch'),
+        data: z.optional(z.unknown()),
+        file: uploadFileSchema,
+      }),
+    ]),
   }),
 }).handler(async ({ slug, authorizedMCP, input, req }) => {
   try {

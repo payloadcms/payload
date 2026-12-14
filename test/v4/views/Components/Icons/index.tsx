@@ -1,6 +1,42 @@
 'use client'
 
-import { AlignJustifiedIcon, ArrowIcon, CalendarIcon, CheckIcon, ChevronIcon, CircledXIcon, CirclePlusIcon, ClipboardIcon, CloseMenuIcon, CodeBlockIcon, CopyIcon, DocumentIcon, Dots, DuplicateIcon, EditIcon, EyeIcon, FolderIcon, GearIcon, GridViewIcon, LineIcon, LinkIcon, LockIcon, LogOutIcon, MinimizeMaximizeIcon, MoreIcon, MoveFolderIcon, NewTabIcon, PeopleIcon, PlusIcon, SearchIcon, SortDownIcon, SortUpIcon, SwapIcon, ThreeDotsIcon, TrashIcon, WriteIcon, XIcon } from '@payloadcms/ui'
+import {
+  AlignJustifiedIcon,
+  ArrowIcon,
+  CalendarIcon,
+  CheckIcon,
+  ChevronIcon,
+  CircledXIcon,
+  CirclePlusIcon,
+  ClipboardIcon,
+  CloseMenuIcon,
+  CodeBlockIcon,
+  CopyIcon,
+  DocumentIcon,
+  DuplicateIcon,
+  EditIcon,
+  EyeIcon,
+  FolderIcon,
+  GearIcon,
+  GridViewIcon,
+  LineIcon,
+  LinkIcon,
+  LockIcon,
+  LogOutIcon,
+  MinimizeMaximizeIcon,
+  MoreIcon,
+  MoveFolderIcon,
+  NewTabIcon,
+  PeopleIcon,
+  PlusIcon,
+  SearchIcon,
+  SortDownIcon,
+  SortUpIcon,
+  SwapIcon,
+  TrashIcon,
+  WriteIcon,
+  XIcon,
+} from '@payloadcms/ui'
 import Link from 'next/link'
 
 import './index.css'
@@ -124,15 +160,6 @@ const icons: IconEntry[] = [
 
   // Special icons
   { name: 'CheckIcon', render: () => <CheckIcon /> },
-  {
-    name: 'Dots (vertical)',
-    render: () => <Dots orientation="vertical" />,
-  },
-  {
-    name: 'Dots (horizontal)',
-    render: () => <Dots orientation="horizontal" />,
-  },
-  { name: 'ThreeDotsIcon', render: () => <ThreeDotsIcon /> },
 ]
 
 export const IconsView: React.FC = () => {

@@ -17,6 +17,7 @@ import type {
   StaticDescription,
   UnpublishButtonServerPropsOnly,
   UploadFilePreviewClientProps,
+  UploadToolbarActionsServerPropsOnly,
   ViewDescriptionClientProps,
   ViewDescriptionServerPropsOnly,
 } from 'payload'
@@ -52,7 +53,7 @@ export const renderDocumentSlots: (args: {
     user,
   } = args
 
-  const components: DocumentSlots = {} as DocumentSlots
+  const components: DocumentSlots = {}
 
   const unsavedDraftWithValidations = undefined
 
@@ -245,6 +246,15 @@ export const renderDocumentSlots: (args: {
     })
   }
 
+  const toolbarActions = collectionConfig?.upload?.admin?.components?.toolbarActions
+  if (id && toolbarActions?.length) {
+    components.UploadToolbarActions = RenderServerComponent({
+      Component: toolbarActions,
+      importMap: req.payload.importMap,
+      serverProps: serverProps satisfies UploadToolbarActionsServerPropsOnly,
+    })
+  }
+
   const filePreviewConfig = collectionConfig?.upload?.admin?.components?.filePreview
   if (collectionConfig?.upload && filePreviewConfig) {
     const mimeType = (doc?.mimeType as string) ?? ''
@@ -271,7 +281,7 @@ export const renderDocumentSlots: (args: {
           height: doc?.height,
           mimeType,
           width: doc?.width,
-        } as UploadFilePreviewClientProps,
+        },
         Component: filePreviewComponent,
         importMap: req.payload.importMap,
         serverProps,
@@ -318,7 +328,7 @@ export const renderDocumentSlotsHandler: ServerFunction<{
         width: true,
       },
     })
-    doc = result as Record<string, unknown>
+    doc = result
   }
 
   return renderDocumentSlots({

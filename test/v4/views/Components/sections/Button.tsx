@@ -1,11 +1,13 @@
 'use client'
 
-import type { Props as ButtonProps } from '@payloadcms/ui/elements/Button'
+import type { ComponentProps } from 'react'
 
-import { Button, PlusIcon } from '@payloadcms/ui'
+import { Button, MoreButton, PlusIcon, Popup, PopupList, useTranslation } from '@payloadcms/ui'
 import React from 'react'
 
 import { Section } from '../shared.js'
+
+type ButtonProps = ComponentProps<typeof Button>
 
 const styles: Array<ButtonProps['buttonStyle']> = [
   'primary',
@@ -48,6 +50,29 @@ const StyleRow: React.FC<{
   </div>
 )
 
+function MoreButtonExample() {
+  const { t } = useTranslation()
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+      <strong>MoreButton</strong>
+      <div style={{ display: 'flex', gap: '1rem' }}>
+        <Popup
+          button={<MoreButton aria-label={t('general:moreOptions')} />}
+          buttonType="custom"
+          popupType="menu"
+          render={({ close }) => (
+            <PopupList.ButtonGroup>
+              <PopupList.Button onClick={() => close()}>{t('general:close')}</PopupList.Button>
+            </PopupList.ButtonGroup>
+          )}
+        />
+        <MoreButton aria-label={t('general:moreOptions')} disabled />
+      </div>
+    </div>
+  )
+}
+
 export const ButtonSection: React.FC<{ selectedComponent: string }> = ({ selectedComponent }) => (
   <Section columns={1} id="button" selectedComponent={selectedComponent} title="Button">
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
@@ -70,6 +95,8 @@ export const ButtonSection: React.FC<{ selectedComponent: string }> = ({ selecte
           </div>
         </div>
       ))}
+
+      <MoreButtonExample />
 
       {/* SubMenu (Split Button) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

@@ -166,6 +166,10 @@ export const SingleRelationshipDiff: React.FC<{
     const toHTML = ToComponent ? ReactDOMServer.renderToStaticMarkup(ToComponent) : '<p></p>'
 
     const diff = getHTMLDiffComponents({
+      deletionLabels: {
+        end: i18n.t('version:endDeletedText'),
+        start: i18n.t('version:deletedText'),
+      },
       fromHTML,
       toHTML,
       tokenizeByCharacter: false,
@@ -281,6 +285,10 @@ const ManyRelationshipDiff: React.FC<{
     const toHTML = hasTo ? ReactDOMServer.renderToStaticMarkup(<>{toNodes}</>) : ''
 
     const diff = getHTMLDiffComponents({
+      deletionLabels: {
+        end: i18n.t('version:endDeletedText'),
+        start: i18n.t('version:deletedText'),
+      },
       fromHTML,
       toHTML,
       tokenizeByCharacter: false,

@@ -22,6 +22,7 @@ import type {
 
 import { createTableName } from '../createTableName.js'
 import { buildIndexName } from '../utilities/buildIndexName.js'
+import { fitIdentifierLength } from '../utilities/fitIdentifierLength.js'
 import { getArrayRelationName } from '../utilities/getArrayRelationName.js'
 import { hasLocalesTable } from '../utilities/hasLocalesTable.js'
 import { isUUIDType } from '../utilities/isUUIDType.js'
@@ -31,6 +32,7 @@ import {
   validateExistingBlockIsIdentical,
 } from '../utilities/validateExistingBlockIsIdentical.js'
 import { buildTable } from './build.js'
+import { getArrayRowIDIndexName } from './getArrayRowIDIndexName.js'
 import { idToUUID } from './idToUUID.js'
 import { withDefault } from './withDefault.js'
 
@@ -202,18 +204,26 @@ export const traverseFields = ({
 
         const baseIndexes: Record<string, RawIndex> = {
           _orderIdx: {
-            name: `${arrayTableName}_order_idx`,
+            name: fitIdentifierLength({ name: `${arrayTableName}_order`, adapter, suffix: '_idx' }),
             on: ['_order'],
           },
           _parentIDIdx: {
-            name: `${arrayTableName}_parent_id_idx`,
+            name: fitIdentifierLength({
+              name: `${arrayTableName}_parent_id`,
+              adapter,
+              suffix: '_idx',
+            }),
             on: '_parentID',
           },
         }
 
         const baseForeignKeys: Record<string, RawForeignKey> = {
           _parentIDFk: {
-            name: `${arrayTableName}_parent_id_fk`,
+            name: fitIdentifierLength({
+              name: `${arrayTableName}_parent_id`,
+              adapter,
+              suffix: '_fk',
+            }),
             columns: ['_parentID'],
             foreignColumns: [
               {
@@ -230,6 +240,14 @@ export const traverseFields = ({
           withinLocalizedArrayOrBlock ||
           forceLocalized
 
+        if (!versions && field.flattenedFields.some(({ name }) => name === 'id')) {
+          baseIndexes._parentUUIDIdx = {
+            name: getArrayRowIDIndexName({ adapter, tableName: arrayTableName }),
+            on: isLocalized ? ['_parentID', '_locale', '_uuid'] : ['_parentID', '_uuid'],
+            unique: true,
+          }
+        }
+
         if (isLocalized) {
           baseColumns._locale = {
             name: '_locale',
@@ -239,7 +257,11 @@ export const traverseFields = ({
           }
 
           baseIndexes._localeIdx = {
-            name: `${arrayTableName}_locale_idx`,
+            name: fitIdentifierLength({
+              name: `${arrayTableName}_locale`,
+              adapter,
+              suffix: '_idx',
+            }),
             on: '_locale',
           }
         }
@@ -260,7 +282,7 @@ export const traverseFields = ({
           disableNotNull: disableNotNullFromHere,
           disableRelsTableUnique: true,
           disableUnique,
-          fields: disableUnique ? idToUUID(field.flattenedFields) : field.flattenedFields,
+          fields: idToUUID(field.flattenedFields),
           parentIsLocalized: parentIsLocalized || field.localized,
           rootRelationships: relationships,
           rootRelationsToBuild,
@@ -443,22 +465,38 @@ export const traverseFields = ({
 
             const baseIndexes: Record<string, RawIndex> = {
               _orderIdx: {
-                name: `${blockTableName}_order_idx`,
+                name: fitIdentifierLength({
+                  name: `${blockTableName}_order`,
+                  adapter,
+                  suffix: '_idx',
+                }),
                 on: '_order',
               },
               _parentIDIdx: {
-                name: `${blockTableName}_parent_id_idx`,
+                name: fitIdentifierLength({
+                  name: `${blockTableName}_parent_id`,
+                  adapter,
+                  suffix: '_idx',
+                }),
                 on: ['_parentID'],
               },
               _pathIdx: {
-                name: `${blockTableName}_path_idx`,
+                name: fitIdentifierLength({
+                  name: `${blockTableName}_path`,
+                  adapter,
+                  suffix: '_idx',
+                }),
                 on: '_path',
               },
             }
 
             const baseForeignKeys: Record<string, RawForeignKey> = {
               _parentIdFk: {
-                name: `${blockTableName}_parent_id_fk`,
+                name: fitIdentifierLength({
+                  name: `${blockTableName}_parent_id`,
+                  adapter,
+                  suffix: '_fk',
+                }),
                 columns: ['_parentID'],
                 foreignColumns: [
                   {
@@ -479,7 +517,11 @@ export const traverseFields = ({
               }
 
               baseIndexes._localeIdx = {
-                name: `${blockTableName}_locale_idx`,
+                name: fitIdentifierLength({
+                  name: `${blockTableName}_locale`,
+                  adapter,
+                  suffix: '_idx',
+                }),
                 on: '_locale',
               }
             }
@@ -500,7 +542,7 @@ export const traverseFields = ({
               disableNotNull: disableNotNullFromHere,
               disableRelsTableUnique: true,
               disableUnique,
-              fields: disableUnique ? idToUUID(block.flattenedFields) : block.flattenedFields,
+              fields: idToUUID(block.flattenedFields),
               parentIsLocalized: parentIsLocalized || field.localized,
               rootRelationships: relationships,
               rootRelationsToBuild,
@@ -798,6 +840,25 @@ export const traverseFields = ({
             versionsCustomName: versions,
           })
 
+          let selectEnumName = createTableName({
+            adapter,
+            config: field,
+            parentTableName: newTableName,
+            prefix: `enum_${newTableName}_`,
+            target: 'enumName',
+            throwValidationError,
+          })
+
+          // Without an `enumName`, the enum would take the `dbName` of the select table. Postgres
+          // enums share the namespace with tables, so the enum needs a name of its own.
+          if (!field.enumName && field.dbName) {
+            selectEnumName = fitIdentifierLength({
+              name: `enum_${selectTableName}`,
+              adapter,
+              suffix: '',
+            })
+          }
+
           const baseColumns: Record<string, RawColumn> = {
             order: {
               name: 'order',
@@ -812,32 +873,37 @@ export const traverseFields = ({
             value: {
               name: 'value',
               type: 'enum',
-              enumName: createTableName({
-                adapter,
-                config: field,
-                parentTableName: newTableName,
-                prefix: `enum_${newTableName}_`,
-                target: 'enumName',
-                throwValidationError,
-              }),
+              enumName: selectEnumName,
               options,
             },
           }
 
           const baseIndexes: Record<string, RawIndex> = {
             orderIdx: {
-              name: `${selectTableName}_order_idx`,
+              name: fitIdentifierLength({
+                name: `${selectTableName}_order`,
+                adapter,
+                suffix: '_idx',
+              }),
               on: 'order',
             },
             parentIdx: {
-              name: `${selectTableName}_parent_idx`,
+              name: fitIdentifierLength({
+                name: `${selectTableName}_parent`,
+                adapter,
+                suffix: '_idx',
+              }),
               on: 'parent',
             },
           }
 
           const baseForeignKeys: Record<string, RawForeignKey> = {
             parentFk: {
-              name: `${selectTableName}_parent_fk`,
+              name: fitIdentifierLength({
+                name: `${selectTableName}_parent`,
+                adapter,
+                suffix: '_fk',
+              }),
               columns: ['parent'],
               foreignColumns: [
                 {
@@ -863,14 +929,22 @@ export const traverseFields = ({
             }
 
             baseIndexes.localeIdx = {
-              name: `${selectTableName}_locale_idx`,
+              name: fitIdentifierLength({
+                name: `${selectTableName}_locale`,
+                adapter,
+                suffix: '_idx',
+              }),
               on: 'locale',
             }
           }
 
           if (field.index) {
             baseIndexes.value = {
-              name: `${selectTableName}_value_idx`,
+              name: fitIdentifierLength({
+                name: `${selectTableName}_value`,
+                adapter,
+                suffix: '_idx',
+              }),
               on: 'value',
             }
           }

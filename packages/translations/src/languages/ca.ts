@@ -288,6 +288,7 @@ export const caTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Estàs a punt de moure {{count}} {{label}} a la paperera',
     accepts: 'Accepta',
     access: 'Accés',
+    accessibilitySettings: 'Configuració d’accessibilitat',
     addBelow: 'Afegeix a sota',
     addFilter: 'Afegeix filtre',
     adminTheme: "Tema d'administració",
@@ -298,6 +299,7 @@ export const caTranslations: DefaultTranslationsObject = {
     and: 'i',
     anotherUser: 'Altre usuari',
     anotherUserTakenOver: "Un altre usuari ha pres la edició d'aquest document.",
+    apiResponse: 'Resposta de l’API, només lectura',
     applyChanges: 'Apica els canvis',
     ascending: 'Ascendent',
     auto: 'Automàtic',
@@ -369,6 +371,13 @@ export const caTranslations: DefaultTranslationsObject = {
     documentOutOfDate:
       'Aquest document ha estat actualitzat recentment per un altre usuari. La seva vista està desactualitzada.',
     documents: 'Documents',
+    dragCancelled: 'S’ha cancel·lat l’arrossegament de {{label}}.',
+    dragDropped: 'S’ha deixat anar {{label}}. Posició {{position}} de {{count}}.',
+    dragInstructions:
+      'Premeu Space o Enter per agafar una fila. Utilitzeu les fletxes per moure-la. Amb VoiceOver, desactiveu Quick Nav i utilitzeu Command + les fletxes. Premeu Space o Enter per deixar-la anar, o Escape per cancel·lar.',
+    dragMoved: '{{label}}: {{direction}}. Posició {{position}} de {{count}}.',
+    dragPickedUp: 'S’ha agafat {{label}}. Posició {{position}} de {{count}}.',
+    dragToMove: 'Arrossegueu per moure',
     dragToReorder: 'Arrossegueu per reordenar',
     duplicate: 'Duplicar',
     duplicateWithoutSaving: 'Duplica sense desar',
@@ -484,6 +493,7 @@ export const caTranslations: DefaultTranslationsObject = {
     reindexingAll: 'Reindexa tots el {{collections}}.',
     reloadDocument: 'Recarrega el document',
     remove: 'Elimina',
+    removeFilter: 'Elimina el filtre',
     rename: 'Canvia el nom',
     replaceRow: 'Reemplaça fila',
     requiredFields: 'Els camps marcats amb * són obligatoris.',
@@ -518,6 +528,7 @@ export const caTranslations: DefaultTranslationsObject = {
     selectValue: 'Selecciona un valor',
     settings: 'Configuració',
     showAllLabel: 'Mostra totes {{label}}',
+    showHelpTooltips: 'Mostra els consells d’orientació',
     shownInTable: 'Mostrat en taula',
     showSidebar: 'Mostra la barra lateral',
     skipToContent: 'Salta al contingut',
@@ -576,7 +587,9 @@ export const caTranslations: DefaultTranslationsObject = {
     yes: 'Sí',
   },
   hierarchy: {
+    folderLocation: 'Ubicació de la carpeta',
     goTo: 'Vés a "{{name}}"',
+    invalidParent: 'Trieu un altre document pare. Aquesta selecció crearia un cicle.',
     itemsMovedTo: "{{title}} s'ha traslladat a {{destination}}",
     itemsMovedToRoot: "{{title}} s'ha traslladat a l'arrel",
     moveTo: 'Mou a...',
@@ -636,12 +649,20 @@ export const caTranslations: DefaultTranslationsObject = {
     addFile: 'Afegir fitxer',
     addFiles: 'Afegir fitxers',
     bulkUpload: 'Carregar arxius massius',
+    bulkUploadFailed: "No s'han pogut carregar {{count}} {{label}}.",
+    bulkUploadPartiallySucceeded:
+      "S'han carregat {{count}} de {{total}} {{label}}. Corregiu la resta i torneu a desar.",
+    bulkUploadPosition: '{{current}} de {{total}}',
+    bulkUploadSucceeded: "S'han carregat {{count}} {{label}}.",
+    cancelUpload: 'Cancel·la la càrrega',
     copyLinkToFile: "Copia l'enllaç al fitxer",
     copyURL: 'Copia l’URL',
     crop: 'Retallar',
     cropBottom: 'Tirador inferior de retall',
     cropBottomLeft: 'Tirador inferior esquerre de retall',
     cropBottomRight: 'Tirador inferior dret de retall',
+    cropLargerThanImage:
+      "L'àrea de retall és més gran que la imatge. L'àrea de retall fa {{cropWidth}} × {{cropHeight}} píxels i la imatge fa {{imageWidth}} × {{imageHeight}} píxels.",
     cropLeft: 'Tirador esquerre de retall',
     cropRight: 'Tirador dret de retall',
     cropToolDescription:
@@ -653,10 +674,12 @@ export const caTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Arrossega i deixa anar un fitxer',
     dragAndDropHere: 'o arrossega i deixa anar un fitxer aquí',
     editImage: 'Editar imatge',
+    file: 'Fitxer',
     fileName: 'Nom del fitxer',
     fileSize: 'Mida del fitxer',
     filesToUpload: 'Fitxers a carregar',
     fileToUpload: 'Fitxer a carregar',
+    finishSaving: 'Acaba de desar',
     focalPoint: 'Punt focal',
     focalPointDescription:
       'Arrossega el punt focal directament sobre la vista prèvia o ajusta els valors a continuació.',
@@ -669,14 +692,39 @@ export const caTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Enganxa des del porta-retalls',
     pasteURL: "Enganxa l'URL",
     previewSizes: 'Mides de la vista prèvia',
+    processingAndSavingFile: 'Processant i desant {{filename}}…',
     renameFile: 'Canviar el nom del fitxer',
     replaceFile: 'Reemplaça fitxer',
+    resumingFile: 'Reprenent {{filename}}',
+    savingInBackground: 'La càrrega acabarà en segon pla i llavors es desarà el document.',
     selectCollectionToBrowse: 'Selecciona una col·lecció per explorar',
     selectFile: 'Selecciona un fitxer',
     setCropArea: "Estableix l'àrea de retall",
     setFocalPoint: 'Estableix el punt focal',
     sizes: 'Mides',
     sizesFor: 'Mides per a {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Cap transformador configurat no aplica aquesta clau durant la càrrega. {{owners}} genera les variants {{mimeType}} de "{{collection}}" a petició, i el fitxer original no s\'emmagatzema.',
+    transformKeyNeedsStoredOriginal_other:
+      'Cap transformador configurat no aplica aquesta clau durant la càrrega. {{owners}} generen les variants {{mimeType}} de "{{collection}}" a petició, i el fitxer original no s\'emmagatzema.',
+    transformKeyNotAppliedAtRequest_one:
+      'Cap transformador configurat no aplica aquesta clau durant la càrrega. {{owners}} genera les variants {{mimeType}} de "{{collection}}" a petició, però no aplica aquesta clau en el moment de la petició.',
+    transformKeyNotAppliedAtRequest_other:
+      'Cap transformador configurat no aplica aquesta clau durant la càrrega. {{owners}} generen les variants {{mimeType}} de "{{collection}}" a petició, però no apliquen aquesta clau en el moment de la petició.',
+    transformKeySkippedByCompleteStage:
+      'El transformador "{{completedTransformer}}" ha retornat complete, de manera que el transformador "{{skippedTransformer}}", que aplica aquesta clau, no s\'ha executat.',
+    uploadFileMismatch: 'El fitxer seleccionat no coincideix amb la càrrega interrompuda.',
+    uploadingFile: 'Carregant {{filename}}',
+    uploadingFileProgress: 'Carregant {{filename}}: {{percent}}%',
+    uploadInProgressLeaveWarning: "Encara hi ha una càrrega en curs. Si surts ara, s'interromprà.",
+    uploadInterrupted: "S'ha interromput la càrrega de {{filename}}.",
+    uploadInterruptedWillSave:
+      "S'ha interromput la càrrega de {{filename}}. El document es desarà quan acabi.",
+    uploadReadyToFinishSaving:
+      "{{filename}} s'ha acabat de carregar. Obre el formulari per acabar de desar.",
+    uploadSavedInBackground: "La càrrega ha acabat i s'ha desat el document.",
+    uploadStorageRejectedSegments:
+      "L'emmagatzematge no ha acceptat cap segment de la càrrega. Comprova la política CORS del bucket.",
     width: 'Amplada',
   },
   validation: {
@@ -714,6 +762,10 @@ export const caTranslations: DefaultTranslationsObject = {
       'Estàs a punt de publicar tots els {{label}} de la selecció. Estàs segur?',
     aboutToRestore:
       "Estàs a punt de restaurar aquest document {{label}} a l'estat en què es trobava el {{versionDate}}.",
+    aboutToRestoreAsDraft:
+      'Restaureu el contingut de {{versionDate}} com a esborrany. El contingut publicat no canviarà fins que publiqueu des de l’editor.',
+    aboutToRestoreAsDraftAllLocales:
+      'Restaureu el contingut de {{versionDate}} com a esborrany en totes les configuracions regionals. El contingut publicat no canviarà fins que publiqueu des de l’editor.',
     aboutToRestoreGlobal:
       "Estàs a punt de restaurar el {{label}} global a l'estat en què es trobava el {{versionDate}}.",
     aboutToRevertToPublished:
@@ -740,9 +792,13 @@ export const caTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Actualment publicat',
     currentlyViewing: 'Actualment veient',
     currentPublishedVersion: 'Versió publicada actual',
+    deletedText: 'Text suprimit',
     draft: 'Borrador',
     draftHasPublishedVersion: 'Esborrany (té versió publicada)',
     draftSavedSuccessfully: 'Borrador desat amb èxit.',
+    duplicateScheduledEvent:
+      'Aquest esdeveniment ja està programat per a aquesta hora. Trieu una altra hora o suprimiu l’esdeveniment existent.',
+    endDeletedText: 'Fi del text suprimit',
     lastSavedAgo: 'Desat fa {{distance}}',
     modifiedOnly: 'Només modificat',
     moreVersions: 'Més versions...',
@@ -769,6 +825,7 @@ export const caTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Revertir a publicat',
     revertUnsuccessful: "No s'ha pogut revertir. No s'ha trobat cap versió publicada anteriorment.",
     saveDraft: 'Desar borrador',
+    scheduleAs: 'Programa com a',
     scheduledSuccessfully: 'Programat amb èxit.',
     schedulePublish: 'Programar publicació',
     selectLocales: 'Selecciona els idiomes per mostrar',
@@ -790,6 +847,7 @@ export const caTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} versions trobades',
     versionID: 'ID de versió',
     versions: 'Versions',
+    versionsCount: '{{label}}, {{count}} en total',
     viewingVersion: 'Veient versió per al {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Veient versió per al {{entityLabel}} global',
     viewingVersions: 'Veient versions per al {{entityLabel}} {{documentTitle}}',

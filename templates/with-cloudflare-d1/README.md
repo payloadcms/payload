@@ -2,7 +2,7 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/payloadcms/payload/tree/3.x/templates/with-cloudflare-d1)
 
-**This can only be deployed on Paid Workers right now due to size limits.** This template comes configured with the bare minimum to get started on anything you need.
+This template comes configured with the bare minimum to get started on anything you need. See [Worker limits](#worker-limits) for deployment limits.
 
 ## Quick start
 
@@ -62,6 +62,8 @@ This will take you to Cloudflare to login and then you can use the Wrangler CLI 
 
 Wrangler is pretty smart so it will automatically bind your services for local development just by running `pnpm dev`.
 
+`pnpm dev`, `pnpm build` and Payload CLI commands like `pnpm payload migrate` use local copies of your D1 database and R2 bucket in `.wrangler/state`, even though `wrangler.jsonc` marks them `remote`. Set `PAYLOAD_CLOUDFLARE_REMOTE=true` to run a Payload CLI command against the deployed ones instead. `pnpm preview` runs the built Worker with wrangler, which uses the remote bindings, so it needs `pnpm wrangler login` and your real database and bucket.
+
 ## Deployments
 
 When you're ready to deploy, first make sure you have created your migrations:
@@ -76,7 +78,7 @@ Then run the following command:
 pnpm run deploy
 ```
 
-This will spin up Wrangler in `production` mode, run any created migrations, build the app and then deploy the bundle up to Cloudflare.
+This runs your migrations against the deployed D1 database (`PAYLOAD_CLOUDFLARE_REMOTE=true payload migrate`), builds the app and then deploys the bundle up to Cloudflare.
 
 That's it! You can if you wish move these steps into your CI pipeline as well.
 
@@ -108,11 +110,11 @@ Cloudflare Workers runs in an [isolated environment that cannot access private I
 
 We are currently waiting on some issues with GraphQL to be [fixed upstream in Workers](https://github.com/cloudflare/workerd/issues/5175) so full support for GraphQL is not currently guaranteed when deployed.
 
-### Worker size limits
+### Worker limits
 
-We currently recommend deploying this template to the Paid Workers plan due to bundle [size limits](https://developers.cloudflare.com/workers/platform/limits/#worker-size) of 3mb. We're actively trying to reduce our bundle footprint over time to better meet this metric.
+Workers Free and Workers Paid both have a [Worker size limit](https://developers.cloudflare.com/workers/platform/limits/#worker-size) of **64 MiB uncompressed**, with no compressed size limit. This includes your application code and its dependencies.
 
-This also applies to your own code, in the case of importing a lot of libraries you may find yourself limited by the bundle.
+The Workers Free plan has a [CPU time limit of 10 ms per HTTP request](https://developers.cloudflare.com/workers/platform/limits/#cpu-time), which authentication and server-side rendering workloads can exceed.
 
 ## Questions
 

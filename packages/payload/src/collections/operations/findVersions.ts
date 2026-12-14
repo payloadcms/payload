@@ -6,14 +6,17 @@ import type { Collection } from '../config/types.js'
 import type { FindOptions } from './local/find.js'
 
 import { executeAccess } from '../../auth/executeAccess.js'
+import { cloneWhere } from '../../database/cloneWhere.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { validateQueryPaths } from '../../database/queryValidation/validateQueryPaths.js'
 import { validateSortQuery } from '../../database/queryValidation/validateSortQuery.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
+import { NotFound } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { checkFileAccess } from '../../uploads/checkFileAccess.js'
 import { markHistoricalFileURLs } from '../../uploads/fileVersioning/markHistoricalFileURLs.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
+import { hasVersionsEnabled } from '../../utilities/getVersionsConfig.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
 import { sanitizeInternalFields } from '../../utilities/sanitizeInternalFields.js'
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
@@ -62,11 +65,17 @@ export const findVersionsOperation = async <TData extends TypeWithVersion<TData>
     showHiddenFields,
     sort,
     trash = false,
-    where,
+    where: incomingWhere,
   } = args
+
+  const where = cloneWhere(incomingWhere)
 
   const req = args.req!
   const { fallbackLocale, locale, payload } = req
+
+  if (!hasVersionsEnabled(collectionConfig)) {
+    throw new NotFound(req.t)
+  }
 
   // /////////////////////////////////////
   // Access
@@ -82,14 +91,6 @@ export const findVersionsOperation = async <TData extends TypeWithVersion<TData>
   }
 
   const versionFields = buildVersionCollectionFields(payload.config, collectionConfig, true)
-
-  await validateQueryPaths({
-    collectionConfig,
-    overrideAccess: overrideAccess!,
-    req,
-    versionFields,
-    where: where!,
-  })
 
   await validateSortQuery({
     collectionConfig,
@@ -110,6 +111,14 @@ export const findVersionsOperation = async <TData extends TypeWithVersion<TData>
   })
 
   sanitizeWhereQuery({ fields: versionFields, payload, where: fullWhere })
+
+  await validateQueryPaths({
+    collectionConfig,
+    overrideAccess: overrideAccess!,
+    req,
+    versionFields,
+    where: where!,
+  })
 
   const select = sanitizeSelect({
     fields: versionFields,
@@ -243,10 +252,10 @@ export const findVersionsOperation = async <TData extends TypeWithVersion<TData>
       ...row,
       version: markHistoricalFileURLs({
         collectionSlug: collectionConfig.slug,
-        doc: row.version as Record<string, unknown>,
+        doc: row.version,
         req,
         versionID: row.id,
-      }) as TData,
+      }),
     }))
   }
 

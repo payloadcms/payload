@@ -21,6 +21,8 @@ import {
   listDrawerSlug,
   placeholderCollectionSlug,
   postsCollectionSlug,
+  uploadCollectionSlug,
+  uploadTwoCollectionSlug,
   virtualsSlug,
   with300DocumentsSlug,
 } from '../../slugs.js'
@@ -33,8 +35,9 @@ const description = 'Description'
 
 let payload: PayloadTestSDK<Config>
 
+import { readFile } from 'node:fs/promises'
 import path from 'path'
-import { wait } from 'payload/shared'
+import { formatAdminURL, wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
 import type { PayloadTestSDK } from '../../../__helpers/shared/sdk/index.js'
@@ -53,7 +56,7 @@ import { addListFilter, openListFilters } from '../../../__helpers/e2e/filters/i
 import { getRowByCellValueAndAssert } from '../../../__helpers/e2e/getRowByCellValueAndAssert.js'
 import { goToNextPage, goToPreviousPage } from '../../../__helpers/e2e/goToNextPage.js'
 import { goToFirstCell } from '../../../__helpers/e2e/navigateToDoc.js'
-import { deletePreferences } from '../../../__helpers/e2e/preferences.js'
+import { deletePreferences, upsertPreferences } from '../../../__helpers/e2e/preferences.js'
 import { getSelectMenu } from '../../../__helpers/e2e/selectInput.js'
 import { expectPerPageLimits, setPerPageLimit } from '../../../__helpers/e2e/setPerPageLimit.js'
 import { openDocDrawer } from '../../../__helpers/e2e/toggleDocDrawer.js'
@@ -63,7 +66,7 @@ import { reInitializeDB } from '../../../__helpers/shared/clearAndSeed/reInitial
 import { listViewSelectAPISlug } from '../../../admin/collections/ListViewSelectAPI/index.js'
 import { noTimestampsSlug } from '../../../admin/collections/NoTimestamps.js'
 import { devUser } from '../../../credentials.js'
-import { TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
+import { EXPECT_TIMEOUT, TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
 
 const filename = fileURLToPath(import.meta.url)
 const currentFolder = path.dirname(filename)
@@ -633,6 +636,132 @@ describe('List View', () => {
 
       await page.waitForURL(new RegExp(encodedQueryString))
       expect(true).toBe(true)
+    })
+
+    test('should retain the selected relationship filter label throughout the filtered load', async () => {
+      const targetTitle = 'post1'
+      const { docs } = await payload.find({
+        collection: postsCollectionSlug,
+        where: { title: { equals: targetTitle } },
+      })
+      const target = docs[0]
+
+      await payload.update({
+        collection: postsCollectionSlug,
+        data: { relationship: target.id },
+        where: { title: { equals: 'post2' } },
+      })
+      await page.reload()
+
+      const { condition } = await addListFilter({
+        fieldLabel: 'Relationship',
+        operatorLabel: 'equals',
+        page,
+      })
+
+      await condition.locator('.condition-value-relationship').getByRole('combobox').click()
+      const option = getSelectMenu({ page }).getByRole('option', {
+        exact: true,
+        name: targetTitle,
+      })
+
+      await expect(option).toBeVisible()
+      // Observe the document, including replacement of the filter itself. Polling only the
+      // final label would miss the selected → placeholder → selected transition.
+      const selectionHistory = await page.evaluateHandle(
+        ({ targetTitle }) => {
+          const values: string[] = []
+          const observer = new MutationObserver(() => {
+            const value =
+              document.querySelector('.condition-value-relationship .react-select--single-value')
+                ?.textContent ?? ''
+
+            if (values.length === 0 && value !== targetTitle) {
+              return
+            }
+
+            if (values.at(-1) !== value) {
+              values.push(value)
+            }
+          })
+
+          observer.observe(document.body, { childList: true, characterData: true, subtree: true })
+
+          return { observer, values }
+        },
+        { targetTitle },
+      )
+
+      try {
+        await option.click()
+        await page.waitForURL(
+          (url) =>
+            url.searchParams.get('where[or][0][and][0][relationship][equals]') ===
+            String(target.id),
+        )
+        await expect(page.locator('tbody tr')).toHaveCount(1)
+        await expect(page.locator('tbody tr .cell-title')).toHaveText('post2')
+        // eslint-disable-next-line playwright/no-networkidle -- Keep observing through debounced navigation and relationship option reloads.
+        await page.waitForLoadState('networkidle')
+
+        // eslint-disable-next-line payload/no-flaky-assertions -- Check the complete history without retrying away a transient reset.
+        expect(await selectionHistory.evaluate(({ values }) => values)).toEqual([targetTitle])
+      } finally {
+        await selectionHistory.evaluate(({ observer }) => observer.disconnect())
+        await selectionHistory.dispose()
+      }
+    })
+
+    test('should reload relationship filter options when the content locale changes', async () => {
+      await page.goto(`${postsUrl.list}${qs.stringify({ locale: 'en' }, { addQueryPrefix: true })}`)
+      const { condition } = await addListFilter({
+        fieldLabel: 'Relationship',
+        operatorLabel: 'equals',
+        page,
+      })
+      const valueInput = condition.locator('.condition-value-relationship').getByRole('combobox')
+      const postsAPI = formatAdminURL({
+        apiRoute: adminRoutes.routes.api,
+        path: `/${postsCollectionSlug}`,
+        serverURL,
+      })
+
+      try {
+        await valueInput.click()
+        await expect(
+          getSelectMenu({ page }).getByRole('option', { exact: true, name: 'post1' }),
+        ).toBeVisible()
+        await valueInput.press('Escape')
+        await page.getByRole('button', { exact: true, name: 'Locale: English (en)' }).click()
+        const localizedOptionsResponse = page.waitForResponse(
+          (response) => {
+            const url = new URL(response.url())
+
+            return (
+              response.ok() &&
+              url.pathname === new URL(postsAPI).pathname &&
+              url.searchParams.get('locale') === 'es' &&
+              url.searchParams.get('select[title]') === 'true'
+            )
+          },
+          { timeout: EXPECT_TIMEOUT },
+        )
+
+        await page.getByRole('menuitemradio', { exact: true, name: 'Spanish (es)' }).click()
+        await localizedOptionsResponse
+        await expect(page).toHaveURL(/locale=es/)
+        await valueInput.click()
+        await expect(
+          getSelectMenu({ page }).getByRole('option', { exact: true, name: 'post1' }),
+        ).toBeVisible()
+      } finally {
+        await page.goto(
+          `${postsUrl.list}${qs.stringify({ locale: 'en' }, { addQueryPrefix: true })}`,
+        )
+        await expect(
+          page.getByRole('button', { exact: true, name: 'Locale: English (en)' }),
+        ).toBeVisible()
+      }
     })
 
     test('should refresh relationship values when a different field is selected', async () => {
@@ -1740,8 +1869,8 @@ describe('List View', () => {
         targetState: 'asc',
       })
 
-      await expect(page.locator('.row-1 .cell-namedGroup__someTextField')).toHaveText(
-        '<No Some Text Field>',
+      await expect(page.locator('.row-1 .cell-namedGroup__someTextField')).toHaveAccessibleName(
+        'No Some Text Field',
       )
 
       await expect(page.locator('.row-2 .cell-namedGroup__someTextField')).toHaveText(
@@ -1757,8 +1886,8 @@ describe('List View', () => {
         'nested group text field',
       )
 
-      await expect(page.locator('.row-2 .cell-namedGroup__someTextField')).toHaveText(
-        '<No Some Text Field>',
+      await expect(page.locator('.row-2 .cell-namedGroup__someTextField')).toHaveAccessibleName(
+        'No Some Text Field',
       )
     })
 
@@ -1775,9 +1904,9 @@ describe('List View', () => {
         targetState: 'asc',
       })
 
-      await expect(page.locator('.row-1 .cell-namedTab__nestedTextFieldInNamedTab')).toHaveText(
-        '<No Nested Text Field In Named Tab>',
-      )
+      await expect(
+        page.locator('.row-1 .cell-namedTab__nestedTextFieldInNamedTab'),
+      ).toHaveAccessibleName('No Nested Text Field In Named Tab')
 
       await expect(page.locator('.row-2 .cell-namedTab__nestedTextFieldInNamedTab')).toHaveText(
         'nested text in named tab',
@@ -1792,9 +1921,9 @@ describe('List View', () => {
         'nested text in named tab',
       )
 
-      await expect(page.locator('.row-2 .cell-namedTab__nestedTextFieldInNamedTab')).toHaveText(
-        '<No Nested Text Field In Named Tab>',
-      )
+      await expect(
+        page.locator('.row-2 .cell-namedTab__nestedTextFieldInNamedTab'),
+      ).toHaveAccessibleName('No Nested Text Field In Named Tab')
     })
 
     test('should sort with existing filters', async () => {
@@ -2231,6 +2360,13 @@ describe('List View', () => {
         })
 
         await expect(noLinkCard).toBeVisible()
+        const iconPlaceholder = noLinkCard.locator('.document-card__thumbnail--empty')
+
+        await expect(iconPlaceholder).toHaveAttribute('aria-hidden', 'true')
+        await expect(iconPlaceholder.getByTestId('custom-collection-icon')).toHaveAttribute(
+          'width',
+          '24',
+        )
         await expect(noLinkCard.locator('a')).toHaveCount(0)
         await expect(
           page.getByRole('link', { name: String(customLinkDoc.id), exact: true }),
@@ -2325,6 +2461,92 @@ describe('List View', () => {
       await expect(linkableRow.locator('button.default-cell__first-cell')).toHaveCount(1)
     })
   })
+
+  describe('default layout', () => {
+    test('should default upload collections to grid layout', async () => {
+      await page.goto(new AdminUrlUtil(serverURL, uploadCollectionSlug).list)
+
+      await expect(page.getByRole('radio', { name: 'Grid' })).toBeChecked()
+      await expect(page.locator('.table')).toBeHidden()
+    })
+
+    test('should use the collection defaultDocumentLayout instead of the upload default', async () => {
+      await page.goto(new AdminUrlUtil(serverURL, uploadTwoCollectionSlug).list)
+
+      await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
+    })
+
+    test('should use the media icon for upload cards without a thumbnail', async () => {
+      const createUpload = ({
+        data,
+        mimetype,
+        name,
+      }: {
+        data: Buffer
+        mimetype: string
+        name: string
+      }) =>
+        payload.create({
+          collection: uploadTwoCollectionSlug,
+          data: {},
+          file: { data, mimetype, name, size: data.length },
+          overrideAccess: true,
+        })
+
+      const image = await createUpload({
+        data: await readFile(path.resolve(dirname, 'placeholder.png')),
+        mimetype: 'image/png',
+        name: 'grid-cover.png',
+      })
+      const textFile = await createUpload({
+        data: Buffer.from('Editorial notes'),
+        mimetype: 'text/plain',
+        name: 'editorial-notes.txt',
+      })
+
+      try {
+        await page.goto(new AdminUrlUtil(serverURL, uploadTwoCollectionSlug).list)
+        await page.getByRole('radio', { name: 'Grid' }).check()
+
+        const imageCard = page.locator('.document-card', {
+          has: page.getByRole('link', { name: image.filename ?? '', exact: true }),
+        })
+        const textFileCard = page.locator('.document-card', {
+          has: page.getByRole('link', { name: textFile.filename ?? '', exact: true }),
+        })
+
+        await expect(imageCard.locator('img')).toBeVisible()
+        await expect(imageCard.locator('.icon--media')).toHaveCount(0)
+        await expect(textFileCard.locator('.document-card__thumbnail--empty')).toHaveAttribute(
+          'aria-hidden',
+          'true',
+        )
+        await expect(textFileCard.locator('.icon--media')).toBeVisible()
+      } finally {
+        await payload.delete({ collection: uploadTwoCollectionSlug, id: textFile.id })
+        await payload.delete({ collection: uploadTwoCollectionSlug, id: image.id })
+      }
+    })
+
+    test('should default other collections to table layout', async () => {
+      await page.goto(postsUrl.list)
+
+      await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
+    })
+
+    test('should keep a saved table layout for upload collections', async () => {
+      await upsertPreferences({
+        key: `collection-${uploadCollectionSlug}`,
+        payload,
+        user,
+        value: { documentLayout: 'table' },
+      })
+
+      await page.goto(new AdminUrlUtil(serverURL, uploadCollectionSlug).list)
+
+      await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
+    })
+  })
 })
 
 async function createPost(overrides?: Partial<Post>): Promise<Post> {
@@ -2337,7 +2559,7 @@ async function createPost(overrides?: Partial<Post>): Promise<Post> {
     },
     disableTransaction: true,
     overrideAccess: true,
-  }) as unknown as Promise<Post>
+  })
 }
 
 async function deleteAllPosts() {
@@ -2357,7 +2579,7 @@ async function createGeo(overrides?: Partial<Geo>): Promise<Geo> {
     },
     disableTransaction: true,
     overrideAccess: true,
-  }) as unknown as Promise<Geo>
+  })
 }
 
 async function createNoTimestampPost(overrides?: Partial<Post>): Promise<Post> {
@@ -2392,5 +2614,5 @@ async function createVirtualDoc(overrides?: Partial<Virtual>): Promise<Virtual> 
     },
     disableTransaction: true,
     overrideAccess: true,
-  }) as unknown as Promise<Virtual>
+  })
 }

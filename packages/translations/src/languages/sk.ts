@@ -285,6 +285,7 @@ export const skTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Chystáte sa presunúť {{count}} {{label}} do koša',
     accepts: 'Akceptuje',
     access: 'Prístup',
+    accessibilitySettings: 'Nastavenia prístupnosti',
     addBelow: 'Pridať pod',
     addFilter: 'Pridať filter',
     adminTheme: 'Motív administračného rozhrania',
@@ -295,6 +296,7 @@ export const skTranslations: DefaultTranslationsObject = {
     and: 'a',
     anotherUser: 'Iný používateľ',
     anotherUserTakenOver: 'Iný používateľ prevzal úpravy tohto dokumentu.',
+    apiResponse: 'Odpoveď API, iba na čítanie',
     applyChanges: 'Použiť zmeny',
     ascending: 'Vzostupne',
     auto: 'Automaticky',
@@ -365,6 +367,13 @@ export const skTranslations: DefaultTranslationsObject = {
     documentOutOfDate:
       'Tento dokument bol nedávno aktualizovaný iným používateľom. Váš pohľad je zastaraný.',
     documents: 'Dokumenty',
+    dragCancelled: 'Presúvanie {{label}} bolo zrušené.',
+    dragDropped: '{{label}} bol pustený. Pozícia {{position}} z {{count}}.',
+    dragInstructions:
+      'Stlačením Space alebo Enter uchopíte riadok. Pomocou šípok ho presuniete. S VoiceOver vypnite Quick Nav a použite Command + šípky. Stlačením Space alebo Enter ho pustíte, Escape akciu zruší.',
+    dragMoved: '{{label}}: {{direction}}. Pozícia {{position}} z {{count}}.',
+    dragPickedUp: '{{label}} bol uchopený. Pozícia {{position}} z {{count}}.',
+    dragToMove: 'Presunutím premiestniť',
     dragToReorder: 'Potiahnite pre zmenu poradia',
     duplicate: 'Duplikovať',
     duplicateWithoutSaving: 'Duplikovať bez uloženia zmien',
@@ -477,6 +486,7 @@ export const skTranslations: DefaultTranslationsObject = {
     reindexingAll: 'Znova sa indexujú všetky {{collections}}.',
     reloadDocument: 'Obnoviť dokument',
     remove: 'Odstrániť',
+    removeFilter: 'Odstrániť filter',
     rename: 'Premenovať',
     replaceRow: 'Nahradiť riadok',
     requiredFields: 'Polia označené * sú povinné.',
@@ -510,6 +520,7 @@ export const skTranslations: DefaultTranslationsObject = {
     selectValue: 'Vybrať hodnotu',
     settings: 'Nastavenia',
     showAllLabel: 'Zobraziť všetky {{label}}',
+    showHelpTooltips: 'Zobrazovať tipy a rady',
     shownInTable: 'Zobrazené v tabuľke',
     showSidebar: 'Zobraziť bočný panel',
     skipToContent: 'Prejsť na obsah',
@@ -568,7 +579,9 @@ export const skTranslations: DefaultTranslationsObject = {
     yes: 'Áno',
   },
   hierarchy: {
+    folderLocation: 'Umiestnenie priečinka',
     goTo: 'Prejdite na "{{name}}"',
+    invalidParent: 'Vyberte iný nadradený dokument. Tento výber by vytvoril cyklus.',
     itemsMovedTo: '{{title}} presunuté do {{destination}}',
     itemsMovedToRoot: '{{title}} presunutý do koreňa',
     moveTo: 'Presunúť do...',
@@ -628,12 +641,20 @@ export const skTranslations: DefaultTranslationsObject = {
     addFile: 'Pridať súbor',
     addFiles: 'Pridať súbory',
     bulkUpload: 'Hromadné nahranie',
+    bulkUploadFailed: 'Nepodarilo sa nahrať {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      'Nahraných {{count}} z {{total}} {{label}}. Opravte zvyšné a uložte znova.',
+    bulkUploadPosition: '{{current}} z {{total}}',
+    bulkUploadSucceeded: 'Nahraných {{count}} {{label}}.',
+    cancelUpload: 'Zrušiť nahrávanie',
     copyLinkToFile: 'Kopírovať odkaz na súbor',
     copyURL: 'Kopírovať URL',
     crop: 'Orezať',
     cropBottom: 'Dolná rukoväť orezania',
     cropBottomLeft: 'Ľavá dolná rukoväť orezania',
     cropBottomRight: 'Pravá dolná rukoväť orezania',
+    cropLargerThanImage:
+      'Oblasť orezania je väčšia ako obrázok. Oblasť orezania má {{cropWidth}} × {{cropHeight}} pixelov a obrázok má {{imageWidth}} × {{imageHeight}} pixelov.',
     cropLeft: 'Ľavá rukoväť orezania',
     cropRight: 'Pravá rukoväť orezania',
     cropToolDescription:
@@ -645,10 +666,12 @@ export const skTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Potiahnite a pusťte súbor',
     dragAndDropHere: 'alebo sem potiahnite a pusťte súbor',
     editImage: 'Upraviť obrázok',
+    file: 'Súbor',
     fileName: 'Názov súboru',
     fileSize: 'Veľkosť súboru',
     filesToUpload: 'Súbory na nahranie',
     fileToUpload: 'Súbor na nahranie',
+    finishSaving: 'Dokončiť ukladanie',
     focalPoint: 'Stredobod',
     focalPointDescription:
       'Potiahnite bod stredobodu priamo na náhľad alebo upravte hodnoty nižšie.',
@@ -661,14 +684,38 @@ export const skTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Vložiť zo schránky',
     pasteURL: 'Vložiť URL',
     previewSizes: 'Náhľady veľkostí',
+    processingAndSavingFile: 'Spracúva sa a ukladá {{filename}}…',
     renameFile: 'Premenovať súbor',
     replaceFile: 'Nahradiť súbor',
+    resumingFile: 'Obnovuje sa {{filename}}',
+    savingInBackground: 'Nahrávanie sa dokončí na pozadí a dokument sa potom uloží.',
     selectCollectionToBrowse: 'Vyberte kolekciu na prezeranie',
     selectFile: 'Vyberte súbor',
     setCropArea: 'Nastaviť oblasť orezania',
     setFocalPoint: 'Nastaviť stredobod',
     sizes: 'Veľkosti',
     sizesFor: 'Veľkosti pre {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužíva. {{owners}} vytvára varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie a pôvodný súbor sa neukladá.',
+    transformKeyNeedsStoredOriginal_other:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužíva. {{owners}} vytvárajú varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie a pôvodný súbor sa neukladá.',
+    transformKeyNotAppliedAtRequest_one:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužíva. {{owners}} vytvára varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie, ale tento kľúč v čase požiadavky nepoužíva.',
+    transformKeyNotAppliedAtRequest_other:
+      'Žiadny nakonfigurovaný transformátor tento kľúč pri nahrávaní nepoužíva. {{owners}} vytvárajú varianty {{mimeType}} kolekcie "{{collection}}" na požiadanie, ale tento kľúč v čase požiadavky nepoužívajú.',
+    transformKeySkippedByCompleteStage:
+      'Transformátor "{{completedTransformer}}" vrátil complete, takže transformátor "{{skippedTransformer}}", ktorý tento kľúč používa, nebol spustený.',
+    uploadFileMismatch: 'Vybraný súbor nezodpovedá prerušenému nahrávaniu.',
+    uploadingFile: 'Nahráva sa {{filename}}',
+    uploadingFileProgress: 'Nahráva sa {{filename}}: {{percent}} %',
+    uploadInProgressLeaveWarning: 'Nahrávanie stále prebieha. Ak teraz odídete, preruší sa.',
+    uploadInterrupted: 'Nahrávanie {{filename}} bolo prerušené.',
+    uploadInterruptedWillSave:
+      'Nahrávanie {{filename}} bolo prerušené. Dokument sa uloží, keď sa dokončí.',
+    uploadReadyToFinishSaving: '{{filename}} bol nahraný. Otvorte formulár a dokončite ukladanie.',
+    uploadSavedInBackground: 'Nahrávanie sa dokončilo a dokument bol uložený.',
+    uploadStorageRejectedSegments:
+      'Úložisko neprijalo žiadnu časť nahrávania. Skontrolujte pravidlá CORS bucketu.',
     width: 'Šírka',
   },
   validation: {
@@ -703,6 +750,10 @@ export const skTranslations: DefaultTranslationsObject = {
     aboutToPublishSelection: 'Chystáte sa publikovať všetky {{label}} vo výbere. Ste si istý?',
     aboutToRestore:
       'Chystáte sa obnoviť tento {{label}} dokument do stavu, v akom bol {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Obnovte obsah z {{versionDate}} ako koncept. Publikovaný obsah zostane nezmenený, kým ho nepublikujete z editora.',
+    aboutToRestoreAsDraftAllLocales:
+      'Obnovte obsah z {{versionDate}} ako koncept vo všetkých jazykových verziách. Publikovaný obsah zostane nezmenený, kým ho nepublikujete z editora.',
     aboutToRestoreGlobal:
       'Chystáte sa obnoviť globálne {{label}} do stavu, v akom bol {{versionDate}}.',
     aboutToRevertToPublished:
@@ -730,9 +781,13 @@ export const skTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Aktuálne publikované',
     currentlyViewing: 'Práve prezeráte',
     currentPublishedVersion: 'Aktuálne publikovaná verzia',
+    deletedText: 'Odstránený text',
     draft: 'Návrh',
     draftHasPublishedVersion: 'Koncept (má publikovanú verziu)',
     draftSavedSuccessfully: 'Návrh úspešne uložený.',
+    duplicateScheduledEvent:
+      'Táto udalosť je už naplánovaná na tento čas. Vyberte iný čas alebo odstráňte existujúcu udalosť.',
+    endDeletedText: 'Koniec odstráneného textu',
     lastSavedAgo: 'Uložené pred {{distance}}',
     modifiedOnly: 'Iba upravené',
     moreVersions: 'Viac verzií...',
@@ -760,6 +815,7 @@ export const skTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Vrátenie neúspešné. Nebola nájdená žiadna predchádzajúca publikovaná verzia.',
     saveDraft: 'Uložiť návrh',
+    scheduleAs: 'Naplánovať ako',
     scheduledSuccessfully: 'Úspešne naplánované.',
     schedulePublish: 'Naplánovať publikovanie',
     selectLocales: 'Vybrať lokálne verzie na zobrazenie',
@@ -781,6 +837,7 @@ export const skTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} verzií nájdených',
     versionID: 'ID verzie',
     versions: 'Verzie',
+    versionsCount: '{{label}}, celkom {{count}}',
     viewingVersion: 'Zobrazujem verziu pre {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Zobrazujem verziu pre globálne {{entityLabel}}',
     viewingVersions: 'Zobrazujem verzie pre {{entityLabel}} {{documentTitle}}',

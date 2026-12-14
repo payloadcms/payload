@@ -621,7 +621,7 @@ test.suite('CLI', { config: './config.ts' }, () => {
       success: true,
     })
     expect(createdMedia).toMatchObject({
-      filename: 'image-original.png',
+      filename: 'image.png',
       filesize: image.length,
       mimeType: 'image/png',
       title: 'External URL upload',
@@ -925,10 +925,10 @@ test.suite('CLI', { config: './config.ts' }, () => {
   })
 
   test(
-    `updateDocument --slug pages --where '{"title":{"equals":"Seeded page"}}' --data '{"title":"Updated page"}' --no-override-lock --json`,
+    `updateDocument --slug pages --where '{"title":{"equals":"Seeded page"}}' --data '{"title":"Updated page"}' --json`,
     async ({ cli, payload }) => {
       const output = await cli(
-        'updateDocument --slug pages --where \'{"title":{"equals":"Seeded page"}}\' --data \'{"title":"Updated page"}\' --no-override-lock --json',
+        'updateDocument --slug pages --where \'{"title":{"equals":"Seeded page"}}\' --data \'{"title":"Updated page"}\' --json',
       )
       const updated = await payload.find({
         collection: 'pages',
@@ -943,6 +943,94 @@ test.suite('CLI', { config: './config.ts' }, () => {
         result: { docs: [{ id: expect.anything() }], errors: [] },
         success: true,
       })
+    },
+    CLI_COMMAND_TEST_TIMEOUT,
+  )
+
+  test(
+    'updateDocument refuses a page locked by another user unless --override-lock is passed',
+    async ({ cli, payload }) => {
+      const {
+        docs: [page],
+      } = await payload.find({
+        collection: 'pages',
+        overrideAccess: true,
+        where: { title: { equals: 'Seeded page' } },
+      })
+      const lockHolder = await payload.create({
+        collection: 'users',
+        data: { email: 'lock-holder@payloadcms.com', password: 'test' },
+        overrideAccess: true,
+      })
+      // Another user has the page open in the Admin Panel
+      await payload.create({
+        collection: 'payload-locked-documents',
+        data: {
+          document: { relationTo: 'pages', value: page!.id },
+          user: { relationTo: 'users', value: lockHolder.id },
+        },
+        overrideAccess: true,
+      })
+
+      const lockedOutput = await cli({
+        command: `updateDocument --slug pages --id ${page!.id} --data '{"title":"Updated through lock"}' --json`,
+        reject: false,
+      })
+      expect(lockedOutput.exitCode).toBe(1)
+      expect(JSON.parse(lockedOutput.stdout).error.message).toContain('currently locked')
+
+      await cli(
+        `updateDocument --slug pages --id ${page!.id} --data '{"title":"Updated through lock"}' --override-lock --json`,
+      )
+      const updatedPage = await payload.findByID({
+        id: page!.id,
+        collection: 'pages',
+        overrideAccess: true,
+      })
+      expect(updatedPage.title).toBe('Updated through lock')
+    },
+    CLI_COMMAND_TEST_TIMEOUT,
+  )
+
+  test(
+    'deleteDocuments refuses a page locked by another user unless --override-lock is passed',
+    async ({ cli, payload }) => {
+      const {
+        docs: [page],
+      } = await payload.find({
+        collection: 'pages',
+        overrideAccess: true,
+        where: { title: { equals: 'Seeded page' } },
+      })
+      const lockHolder = await payload.create({
+        collection: 'users',
+        data: { email: 'lock-holder@payloadcms.com', password: 'test' },
+        overrideAccess: true,
+      })
+      // Another user has the page open in the Admin Panel
+      await payload.create({
+        collection: 'payload-locked-documents',
+        data: {
+          document: { relationTo: 'pages', value: page!.id },
+          user: { relationTo: 'users', value: lockHolder.id },
+        },
+        overrideAccess: true,
+      })
+
+      const lockedOutput = await cli({
+        command: `deleteDocuments --slug pages --id ${page!.id} --json`,
+        reject: false,
+      })
+      expect(lockedOutput.exitCode).toBe(1)
+      expect(JSON.parse(lockedOutput.stdout).error.message).toContain('currently locked')
+
+      await cli(`deleteDocuments --slug pages --id ${page!.id} --override-lock --json`)
+      const { totalDocs } = await payload.count({
+        collection: 'pages',
+        overrideAccess: true,
+        where: { id: { equals: page!.id } },
+      })
+      expect(totalDocs).toBe(0)
     },
     CLI_COMMAND_TEST_TIMEOUT,
   )
@@ -967,7 +1055,7 @@ test.suite('CLI', { config: './config.ts' }, () => {
     })
 
     expect(output.stdout).toContain('"title": "Updated media"')
-    expect(updatedMedia).toMatchObject({ filename: 'image-original.png', title: 'Updated media' })
+    expect(updatedMedia).toMatchObject({ filename: 'image.png', title: 'Updated media' })
   })
 
   test(`updateDocument --slug media --id <seeded-media-id> --data '{"title":"External media"}' --file <external-url-json>`, async ({
@@ -1001,7 +1089,7 @@ test.suite('CLI', { config: './config.ts' }, () => {
     })
 
     expect(updatedMedia).toMatchObject({
-      filename: 'external-update-original.png',
+      filename: 'external-update.png',
       filesize: image.length,
       mimeType: 'image/png',
       title: 'External media',

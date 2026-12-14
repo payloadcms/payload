@@ -132,9 +132,7 @@ type PayloadRequestData = {
   files?: Record<string, File | File[]>
 }
 export interface PayloadRequest
-  extends CustomPayloadRequestProperties,
-    Partial<Request>,
-    PayloadRequestData {
+  extends CustomPayloadRequestProperties, Partial<Request>, PayloadRequestData {
   headers: Request['headers']
   /** The active Payload operation. */
   operation?: Operation
@@ -280,6 +278,22 @@ export type WithSelectFn<TSelect extends SelectType = SelectType> = {
   select?: SelectFn<TSelect>
 }
 
+export type WithGenerateFrontendURL<TGenerateFrontendURL> = {
+  /**
+   * Returns the frontend URL of a document or global. Payload uses it for rich text links, previews
+   * and plugins, and you can call it yourself with `payload.generateFrontendURL`.
+   *
+   * Return a path such as `/posts/hello` when the frontend shares a domain with Payload, or a full URL
+   * such as `https://my-website.com/posts/hello` when it doesn't. Where Payload needs a full URL, it
+   * resolves paths against `serverURL`, or the origin of the request when `serverURL` isn't set and the
+   * origin is listed in `cors` or `csrf`.
+   *
+   * Return `null` or `undefined` when there is no frontend page.
+   * @see https://payloadcms.com/docs/configuration/collections#frontend-url
+   */
+  generateFrontendURL?: TGenerateFrontendURL
+}
+
 export type ApplyDisableErrors<T, DisableErrors = false> = false extends DisableErrors
   ? T
   : null | T
@@ -306,22 +320,26 @@ export type TransformDataWithSelect<
         // Handle include mode
         Select extends SelectIncludeType
         ? {
-            [K in keyof Data as K extends keyof Select
-              ? Select[K] extends object | true
-                ? K
-                : never
-              : // select 'id' always
-                K extends 'id'
-                ? K
-                : never]: Data[K]
+            [
+              K in keyof Data as K extends keyof Select
+                ? Select[K] extends object | true
+                  ? K
+                  : never
+                : // select 'id' always
+                  K extends 'id'
+                  ? K
+                  : never
+            ]: Data[K]
           }
         : // Handle exclude mode
           {
-            [K in keyof Data as K extends keyof Select
-              ? Select[K] extends object | undefined
-                ? K
-                : never
-              : K]: Data[K]
+            [
+              K in keyof Data as K extends keyof Select
+                ? Select[K] extends object | undefined
+                  ? K
+                  : never
+                : K
+            ]: Data[K]
           }
 
 export type TransformCollectionWithSelect<

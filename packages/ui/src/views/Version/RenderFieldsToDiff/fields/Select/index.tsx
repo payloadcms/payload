@@ -64,7 +64,6 @@ const getTranslatedOptions = (options: Option | Option[], i18n: I18nClient): str
 }
 
 export const Select: React.FC<SelectFieldDiffClientProps> = ({
-  diffMethod,
   field,
   locale,
   nestingLevel,
@@ -100,6 +99,10 @@ export const Select: React.FC<SelectFieldDiffClientProps> = ({
       : ''
 
   const { From, To } = getHTMLDiffComponents({
+    deletionLabels: {
+      end: i18n.t('version:endDeletedText'),
+      start: i18n.t('version:deletedText'),
+    },
     fromHTML: '<p>' + escapeDiffHTML(renderedValueFrom) + '</p>',
     postProcess: unescapeDiffHTML,
     toHTML: '<p>' + escapeDiffHTML(renderedValueTo) + '</p>',

@@ -8,9 +8,8 @@ describe('resolveDefaultTag', () => {
     expect(resolveDefaultTag('4.0.0-canary.20')).toBe('canary')
   })
 
-  it('falls back to canary for stable or unparseable versions', () => {
-    expect(resolveDefaultTag('4.1.0')).toBe('canary')
-    expect(resolveDefaultTag('not-a-version')).toBe('canary')
-    expect(resolveDefaultTag(undefined)).toBe('canary')
+  it('falls back to latest for stable or unparseable versions', () => {
+    expect(resolveDefaultTag('4.1.0')).toBe('latest')
+    expect(resolveDefaultTag('not-a-version')).toBe('latest')
   })
 })

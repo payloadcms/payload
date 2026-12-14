@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { azureStorage } from '@payloadcms/storage-azure'
 import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import dotenv from 'dotenv'
+import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
 
@@ -14,13 +15,21 @@ import { Users } from '../collections/Users.js'
 import { mediaSlug, mediaWithPrefixSlug, prefix } from '../shared.js'
 import { MediaHeaderOnly, mediaHeaderOnlySlug } from './collections/MediaHeaderOnly.js'
 import {
+  MediaHeaderOnlyVideo,
+  mediaHeaderOnlyVideoSlug,
+  MediaVideoAllowList,
+  mediaVideoAllowListSlug,
+} from './collections/MediaHeaderOnlyVideo.js'
+import {
   MediaHeaderOnlyWithSizes,
   mediaHeaderOnlyWithSizesSlug,
 } from './collections/MediaHeaderOnlyWithSizes.js'
 import { MediaWithDocPrefix, mediaWithDocPrefixSlug } from './collections/MediaWithDocPrefix.js'
+import { rangedPosterTransformer } from './rangedPosterTransformer.js'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+const smallPNGPath = path.resolve(dirname, '../../uploads/small.png')
 
 const enableAzureClientUploads = (collection: CollectionConfig): CollectionConfig => ({
   ...collection,
@@ -48,6 +57,8 @@ export default buildConfigWithDefaults({
       enableAzureClientUploads(MediaWithDocPrefix),
       enableAzureClientUploads(MediaHeaderOnly),
       enableAzureClientUploads(MediaHeaderOnlyWithSizes),
+      enableAzureClientUploads(MediaHeaderOnlyVideo),
+      enableAzureClientUploads(MediaVideoAllowList),
       Users,
     ],
     storage: [
@@ -57,7 +68,9 @@ export default buildConfigWithDefaults({
         clientUploads: true,
         collections: {
           [mediaHeaderOnlySlug]: true,
+          [mediaHeaderOnlyVideoSlug]: true,
           [mediaHeaderOnlyWithSizesSlug]: true,
+          [mediaVideoAllowListSlug]: true,
           [mediaSlug]: true,
           // Configure a collection-level prefix on this slug to test that
           // a custom `prefix.defaultValue` is contained beneath the static prefix
@@ -106,6 +119,18 @@ export default buildConfigWithDefaults({
             status: 'complete',
           }),
         },
+        // Replaces a PNG, for a client upload whose type is found only after the full download.
+        {
+          slug: 'replace-png',
+          canTransform: ({ collectionSlug }) => collectionSlug === mediaHeaderOnlySlug,
+          mimeTypes: ['image/png'],
+          transformFile: async ({ file }) => ({
+            file: new File([await readFile(smallPNGPath)], file.name, { type: 'image/png' }),
+            status: 'complete',
+          }),
+        },
+        // Makes a video poster from byte ranges of a client upload.
+        rangedPosterTransformer,
       ],
     },
   },

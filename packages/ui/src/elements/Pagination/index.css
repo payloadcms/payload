@@ -40,6 +40,14 @@
     &:disabled {
       cursor: not-allowed;
       opacity: 0.5;
+
+      html[data-enhanced-contrast] &,
+      :host([data-enhanced-contrast]) & {
+        background: var(--field-color-bg-disabled);
+        border-color: var(--field-color-border-disabled);
+        color: color-mix(in srgb, var(--color-text-secondary) 92%, transparent);
+        opacity: 1;
+      }
     }
   }
 

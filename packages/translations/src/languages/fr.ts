@@ -295,6 +295,7 @@ export const frTranslations: DefaultTranslationsObject = {
     aboutToTrashCount: 'Vous êtes sur le point de déplacer {{count}} {{label}} à la corbeille',
     accepts: 'Accepte',
     access: 'Accès',
+    accessibilitySettings: 'Paramètres d’accessibilité',
     addBelow: 'Ajoutez ci-dessous',
     addFilter: 'Ajouter un filtre',
     adminTheme: 'Thème d’administration',
@@ -305,6 +306,7 @@ export const frTranslations: DefaultTranslationsObject = {
     and: 'Et',
     anotherUser: 'Un autre utilisateur',
     anotherUserTakenOver: 'Un autre utilisateur a pris en charge la modification de ce document.',
+    apiResponse: 'Réponse de l’API, lecture seule',
     applyChanges: 'Appliquer les modifications',
     ascending: 'Ascendant',
     auto: 'Automatique',
@@ -377,6 +379,13 @@ export const frTranslations: DefaultTranslationsObject = {
     documentOutOfDate:
       'Ce document a récemment été mis à jour par un autre utilisateur. Votre vue est obsolète.',
     documents: 'Documents',
+    dragCancelled: 'Déplacement de {{label}} annulé.',
+    dragDropped: '{{label}} déposé. Position {{position}} sur {{count}}.',
+    dragInstructions:
+      'Appuyez sur Space ou Enter pour saisir une ligne. Utilisez les flèches pour la déplacer. Avec VoiceOver, désactivez Quick Nav et utilisez Command + les flèches. Appuyez sur Space ou Enter pour déposer, ou sur Escape pour annuler.',
+    dragMoved: '{{label}}: {{direction}}. Position {{position}} sur {{count}}.',
+    dragPickedUp: '{{label}} saisi. Position {{position}} sur {{count}}.',
+    dragToMove: 'Faire glisser pour déplacer',
     dragToReorder: 'Faites glisser pour réorganiser',
     duplicate: 'Dupliquer',
     duplicateWithoutSaving: 'Dupliquer sans enregistrer les modifications',
@@ -492,6 +501,7 @@ export const frTranslations: DefaultTranslationsObject = {
     reindexingAll: 'Réindexation de toutes les {{collections}}.',
     reloadDocument: 'Recharger le document',
     remove: 'Retirer',
+    removeFilter: 'Supprimer le filtre',
     rename: 'Renommer',
     replaceRow: 'Remplacer la ligne',
     requiredFields: 'Les champs marqués d’un * sont obligatoires.',
@@ -526,6 +536,7 @@ export const frTranslations: DefaultTranslationsObject = {
     selectValue: 'Sélectionnez une valeur',
     settings: 'Paramètres',
     showAllLabel: 'Afficher tous les {{label}}',
+    showHelpTooltips: 'Afficher les conseils d’utilisation',
     shownInTable: 'Affiché dans un tableau',
     showSidebar: 'Afficher la barre latérale',
     skipToContent: 'Aller au contenu',
@@ -586,7 +597,9 @@ export const frTranslations: DefaultTranslationsObject = {
     yes: 'Oui',
   },
   hierarchy: {
+    folderLocation: 'Emplacement du dossier',
     goTo: 'Aller à « {{name}} »',
+    invalidParent: 'Choisissez un autre document parent. Ce choix créerait une boucle.',
     itemsMovedTo: '{{title}} déplacé vers {{destination}}',
     itemsMovedToRoot: '{{title}} déplacé à la racine',
     moveTo: 'Déplacer vers...',
@@ -646,12 +659,20 @@ export const frTranslations: DefaultTranslationsObject = {
     addFile: 'Ajouter un fichier',
     addFiles: 'Ajouter des fichiers',
     bulkUpload: 'Téléchargement en masse',
+    bulkUploadFailed: 'Échec du téléversement de {{count}} {{label}}.',
+    bulkUploadPartiallySucceeded:
+      '{{count}} {{label}} sur {{total}} téléversés. Corrigez les autres et enregistrez à nouveau.',
+    bulkUploadPosition: '{{current}} sur {{total}}',
+    bulkUploadSucceeded: '{{count}} {{label}} téléversés.',
+    cancelUpload: 'Annuler le téléversement',
     copyLinkToFile: 'Copier le lien vers le fichier',
     copyURL: 'Copier l’URL',
     crop: 'Recadrer',
     cropBottom: 'Poignée de recadrage inférieure',
     cropBottomLeft: 'Poignée de recadrage inférieure gauche',
     cropBottomRight: 'Poignée de recadrage inférieure droite',
+    cropLargerThanImage:
+      "La zone de recadrage est plus grande que l'image. La zone de recadrage mesure {{cropWidth}} × {{cropHeight}} pixels et l'image mesure {{imageWidth}} × {{imageHeight}} pixels.",
     cropLeft: 'Poignée de recadrage gauche',
     cropRight: 'Poignée de recadrage droite',
     cropToolDescription:
@@ -663,10 +684,12 @@ export const frTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Glisser-déposer un fichier',
     dragAndDropHere: 'ou glissez-déposez un fichier ici',
     editImage: 'Modifier l’image',
+    file: 'Fichier',
     fileName: 'Nom du fichier',
     fileSize: 'Taille du fichier',
     filesToUpload: 'Fichiers à télécharger',
     fileToUpload: 'Fichier à télécharger',
+    finishSaving: "Terminer l'enregistrement",
     focalPoint: 'Point focal',
     focalPointDescription:
       'Faites glisser le point focal directement sur l’aperçu ou ajustez les valeurs ci-dessous.',
@@ -679,14 +702,41 @@ export const frTranslations: DefaultTranslationsObject = {
     pasteFromClipboard: 'Coller depuis le presse-papiers',
     pasteURL: "Coller l'URL",
     previewSizes: 'Tailles d’aperçu',
+    processingAndSavingFile: 'Traitement et enregistrement de {{filename}}…',
     renameFile: 'Renommer le fichier',
     replaceFile: 'Remplacer le fichier',
+    resumingFile: 'Reprise de {{filename}}',
+    savingInBackground:
+      'Le téléversement se terminera en arrière-plan et le document sera alors enregistré.',
     selectCollectionToBrowse: 'Sélectionnez une collection à parcourir',
     selectFile: 'Sélectionnez un fichier',
     setCropArea: 'Définir la zone de recadrage',
     setFocalPoint: 'Définir le point focal',
     sizes: 'Tailles',
     sizesFor: 'Tailles pour {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Aucun transformateur configuré n\'applique cette clé lors du téléversement. {{owners}} génère les variantes {{mimeType}} de "{{collection}}" à la demande, et le fichier original n\'est pas stocké.',
+    transformKeyNeedsStoredOriginal_other:
+      'Aucun transformateur configuré n\'applique cette clé lors du téléversement. {{owners}} génèrent les variantes {{mimeType}} de "{{collection}}" à la demande, et le fichier original n\'est pas stocké.',
+    transformKeyNotAppliedAtRequest_one:
+      'Aucun transformateur configuré n\'applique cette clé lors du téléversement. {{owners}} génère les variantes {{mimeType}} de "{{collection}}" à la demande, mais n\'applique pas cette clé au moment de la requête.',
+    transformKeyNotAppliedAtRequest_other:
+      'Aucun transformateur configuré n\'applique cette clé lors du téléversement. {{owners}} génèrent les variantes {{mimeType}} de "{{collection}}" à la demande, mais n\'appliquent pas cette clé au moment de la requête.',
+    transformKeySkippedByCompleteStage:
+      'Le transformateur "{{completedTransformer}}" a renvoyé complete ; le transformateur "{{skippedTransformer}}", qui applique cette clé, n\'a donc pas été exécuté.',
+    uploadFileMismatch: 'Le fichier sélectionné ne correspond pas au téléversement interrompu.',
+    uploadingFile: 'Téléversement de {{filename}}',
+    uploadingFileProgress: 'Téléversement de {{filename}} : {{percent}} %',
+    uploadInProgressLeaveWarning:
+      "Un téléversement est toujours en cours. Quitter maintenant l'interrompra.",
+    uploadInterrupted: 'Le téléversement de {{filename}} a été interrompu.',
+    uploadInterruptedWillSave:
+      'Le téléversement de {{filename}} a été interrompu. Le document sera enregistré une fois terminé.',
+    uploadReadyToFinishSaving:
+      "{{filename}} a été téléversé. Ouvrez le formulaire pour terminer l'enregistrement.",
+    uploadSavedInBackground: 'Le téléversement est terminé et le document a été enregistré.',
+    uploadStorageRejectedSegments:
+      "Le stockage n'a accepté aucun segment du téléversement. Vérifiez la politique CORS du bucket.",
     width: 'Largeur',
   },
   validation: {
@@ -724,6 +774,10 @@ export const frTranslations: DefaultTranslationsObject = {
       'Vous êtes sur le point de publier tous les {{label}} de la sélection. Êtes-vous sûr ?',
     aboutToRestore:
       'Vous êtes sur le point de restaurer le document {{label}} à l’état où il se trouvait le {{versionDate}}.',
+    aboutToRestoreAsDraft:
+      'Restaurez le contenu du {{versionDate}} en tant que brouillon. Le contenu publié restera inchangé jusqu’à ce que vous le publiiez depuis l’éditeur.',
+    aboutToRestoreAsDraftAllLocales:
+      'Restaurez le contenu du {{versionDate}} en tant que brouillon dans toutes les langues. Le contenu publié restera inchangé jusqu’à ce que vous le publiiez depuis l’éditeur.',
     aboutToRestoreGlobal:
       'Vous êtes sur le point de restaurer le ou la {{label}} global(e) à l’état où il ou elle se trouvait le {{versionDate}}.',
     aboutToRevertToPublished:
@@ -752,9 +806,13 @@ export const frTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Actuellement publié',
     currentlyViewing: 'Actuellement en train de regarder',
     currentPublishedVersion: 'Version Publiée Actuelle',
+    deletedText: 'Texte supprimé',
     draft: 'Brouillon',
     draftHasPublishedVersion: 'Brouillon (a une version publiée)',
     draftSavedSuccessfully: 'Brouillon enregistré avec succès.',
+    duplicateScheduledEvent:
+      'Cet événement est déjà programmé à cette heure. Choisissez une autre heure ou supprimez l’événement existant.',
+    endDeletedText: 'Fin du texte supprimé',
     lastSavedAgo: 'Sauvegardé il y a {{distance}}',
     modifiedOnly: 'Modifié uniquement',
     moreVersions: 'Plus de versions...',
@@ -782,6 +840,7 @@ export const frTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       "Annulation infructueuse. Aucune version précédemment publiée n'a été trouvée.",
     saveDraft: 'Enregistrer le brouillon',
+    scheduleAs: 'Programmer comme',
     scheduledSuccessfully: 'Programmé avec succès.',
     schedulePublish: 'Programmer la publication',
     selectLocales: 'Sélectionnez les paramètres régionaux à afficher',
@@ -803,6 +862,7 @@ export const frTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} versions trouvées',
     versionID: 'Identifiant de la version',
     versions: 'Versions',
+    versionsCount: '{{label}}, {{count}} au total',
     viewingVersion: 'Affichage de la version de ou du {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Affichage de la version globale de ou du {{entityLabel}}',
     viewingVersions: 'Affichage des versions de ou du {{entityLabel}} {{documentTitle}}',

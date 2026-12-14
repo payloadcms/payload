@@ -11,6 +11,7 @@ import { expect } from 'vitest'
 
 import type { DatabaseAdapterType } from '../../dbAdapters.js'
 
+import { handleVercelBlobUpload } from '../../../packages/storage-vercel-blob/src/client/handleVercelBlobUpload.js'
 import { test } from '../../__helpers/int/vitest.js'
 import { prefix } from '../shared.js'
 
@@ -78,7 +79,7 @@ test.suite('@payloadcms/storage-vercel-blob clientUploads', { config: './config.
         })
         expect(instructions.file.filename).toBe('image.png')
         expect(instructions.data.pathname).toBe(
-          `${(instructions.file.uploadReference as { _objectKey: string })._objectKey}/image-original.png`,
+          `${(instructions.file.uploadReference as { _objectKey: string })._objectKey}/image.png`,
         )
 
         const result = await put(
@@ -92,7 +93,7 @@ test.suite('@payloadcms/storage-vercel-blob clientUploads', { config: './config.
         )
 
         expect(result.url).toBeDefined()
-        expect(result.url).toContain('image-original.png')
+        expect(result.url).toContain('image.png')
 
         const { blobs } = await list()
         const uploaded = blobs.find((b) => b.pathname === instructions.data.pathname)
@@ -132,7 +133,9 @@ test.suite('@payloadcms/storage-vercel-blob clientUploads', { config: './config.
           const { blobs: remaining } = await list()
 
           if (shouldFail) {
-            expect(createdResponse.status).toBe(500)
+            // The first document already uses the receipt's filename, so the second claim on the
+            // same object is rejected before the document write.
+            expect(createdResponse.status).toBe(outcome === 'retain shared source' ? 400 : 500)
             expect(remaining.map(({ pathname }) => pathname)).toEqual(
               outcome === 'retain shared source' ? [instructions.data.pathname] : [],
             )
@@ -143,8 +146,8 @@ test.suite('@payloadcms/storage-vercel-blob clientUploads', { config: './config.
             expect(createdResponse.status).toBe(201)
             const { doc } = await createdResponse.json()
 
-            expect(doc.filename).toBe('image-original.png')
-            expect(doc.original.filename).toBe('image-original.png')
+            expect(doc.filename).toBe('image.png')
+            expect(doc.original.filename).toBe('image.png')
             expect(remaining.map(({ pathname }) => pathname)).toEqual([instructions.data.pathname])
             const storedResponse = await restClient.GET(`/media/file/${doc.filename}`)
 
@@ -198,10 +201,37 @@ test.suite('@payloadcms/storage-vercel-blob clientUploads', { config: './config.
 
     expect(result.url).toBeDefined()
     expect(result.url).toContain(prefix)
-    expect(result.url).toContain('image-original.png')
+    expect(result.url).toContain('image.png')
 
     const { blobs } = await list()
     const uploaded = blobs.find((b) => b.pathname === instructions.data.pathname)
     expect(uploaded).toBeDefined()
+  })
+
+  test('should send a file to its pathname with the client handler', async ({ restClient }) => {
+    const bytes = readFileSync(path.resolve(dirname, '../../uploads/image.png'))
+    const instructionsResponse = await restClient.POST(uploadInstructionsPath, {
+      body: JSON.stringify(uploadMetadata('media-with-prefix', bytes.length)),
+    })
+    const instructions = (await instructionsResponse.json()) as VercelBlobUploadInstructions
+    const progress: { loadedBytes: number; totalBytes: number }[] = []
+
+    await handleVercelBlobUpload({
+      data: instructions.data,
+      file: new File([bytes], 'image.png', { type: 'image/png' }),
+      onProgress: (value) => progress.push(value),
+    })
+
+    const loaded = progress.map(({ loadedBytes }) => loadedBytes)
+    const { blobs } = await list()
+
+    expect(blobs.find((blob) => blob.pathname === instructions.data.pathname)?.size).toBe(
+      bytes.length,
+    )
+    // In Node the SDK reports only the start of the upload; browsers report every chunk.
+    expect(progress.length).toBeGreaterThan(0)
+    expect(loaded).toEqual([...loaded].sort((a, b) => a - b))
+    expect(loaded.every((value) => value >= 0 && value <= bytes.length)).toBe(true)
+    expect(progress.every(({ totalBytes }) => totalBytes === bytes.length)).toBe(true)
   })
 })

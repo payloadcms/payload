@@ -54,6 +54,7 @@ import type {
   TransformGlobalWithSelect,
 } from './types/index.js'
 import type { ValidationResult } from './types/validation.js'
+import type { GenerateFrontendURLOptions } from './utilities/generateFrontendURL.js'
 import type { TraverseFieldsCallback } from './utilities/traverseFields.js'
 
 import { countLocal, type CountOptions } from './collections/operations/local/count.js'
@@ -81,6 +82,12 @@ import {
   findDistinct as findDistinctLocal,
   type Options as FindDistinctOptions,
 } from './collections/operations/local/findDistinct.js'
+import {
+  findOneLocal,
+  type FindOneOptions,
+  type FindOneResult,
+} from './collections/operations/local/findOne.js'
+export type { FindOneOptions, FindOneResult }
 import {
   findVersionByIDLocal,
   type Options as FindVersionByIDOptions,
@@ -167,7 +174,9 @@ import { fieldAffectsData, type FlattenedBlock } from './fields/config/types.js'
 import { getJobsLocalAPI } from './queues/localAPI.js'
 import { _internal_jobSystemGlobals } from './queues/utilities/getCurrentDate.js'
 import { formatAdminURL } from './utilities/formatAdminURL.js'
+import { generateFrontendURLLocal } from './utilities/generateFrontendURL.js'
 import { isNextBuild } from './utilities/isNextBuild.js'
+import { isWorkerdRuntime } from './utilities/isWorkerdRuntime.js'
 import { getLogger } from './utilities/logger.js'
 import { defaultNextJsDevReloadStrategy } from './utilities/nextJsDevReloadStrategy.js'
 import { serverInit as serverInitTelemetry } from './utilities/telemetry/events/serverInit.js'
@@ -185,6 +194,7 @@ export { sessionsFieldConfig as baseSessionsField } from './auth/baseFields/sess
 export { usernameFieldConfig as baseUsernameField } from './auth/baseFields/username.js'
 export { verificationFields as baseVerificationFields } from './auth/baseFields/verification.js'
 
+export { createAuthToken } from './auth/createAuthToken.js'
 export { defaultUserCollection } from './auth/defaultUser.js'
 export { executeAccess } from './auth/executeAccess.js'
 export { executeAuthStrategies } from './auth/executeAuthStrategies.js'
@@ -679,6 +689,21 @@ export class BasePayload {
   }
 
   /**
+   * @description Find the first document matching criteria
+   * @param options
+   * @returns the first document satisfying query, or `null` if none matches
+   */
+  findOne = async <
+    TSlug extends CollectionSlug,
+    TSelect extends SelectFromCollectionSlug<TSlug>,
+    TDraft extends boolean = false,
+  >(
+    options: { draft?: TDraft } & FindOneOptions<TSlug, TSelect>,
+  ): Promise<FindOneResult<TSlug, TSelect, TDraft>> => {
+    return findOneLocal<TSlug, TSelect, TDraft>(this, options)
+  }
+
+  /**
    * @description Find version by ID
    * @param options
    * @returns version with specified ID
@@ -704,6 +729,16 @@ export class BasePayload {
     options: ForgotPasswordOptions<TSlug>,
   ): Promise<ForgotPasswordResult> => {
     return forgotPasswordLocal<TSlug>(this, options)
+  }
+
+  /**
+   * @description Returns the frontend URL of a document or global using its `generateFrontendURL` config
+   * @returns the path or full URL, or `null` when there is no frontend page.
+   */
+  generateFrontendURL = async <TSlug extends CollectionSlug, TGlobalSlug extends GlobalSlug>(
+    options: GenerateFrontendURLOptions<TSlug, TGlobalSlug>,
+  ): Promise<null | string> => {
+    return generateFrontendURLLocal(this, options)
   }
 
   getAdminURL = (): string =>
@@ -920,6 +955,11 @@ export class BasePayload {
     cwd?: string
     log?: boolean
   }): Promise<{ code: number }> {
+    // workerd can't spawn processes. Framework adapters run these tasks from Node there.
+    if (isWorkerdRuntime()) {
+      return { code: 0 }
+    }
+
     return new Promise((resolve, reject) => {
       const spawned = spawn('node', [path.resolve(dirname, '../bin.js'), ...args], {
         cwd,
@@ -1033,6 +1073,10 @@ export class BasePayload {
       {} as Record<string, FlattenedBlock>,
     )
 
+    for (const register of this.config.localAPI ?? []) {
+      await register({ payload: this })
+    }
+
     // Generate types on startup
     if (process.env.NODE_ENV !== 'production' && this.config.typescript.autoGenerate !== false) {
       // We cannot run it directly here, as generate-types imports json-schema-to-typescript, which breaks on turbopack.
@@ -1131,6 +1175,9 @@ export class BasePayload {
         if (typeof this.config.onInit === 'function') {
           await this.config.onInit(this)
         }
+        for (const hook of this.config.hooks.afterInit ?? []) {
+          await hook({ payload: this })
+        }
       }
     } catch (error) {
       this.logger.error({ err: error }, 'Error running onInit function')
@@ -1204,6 +1251,10 @@ export const reload = async (
     config: config.globals,
   }
 
+  for (const register of config.localAPI ?? []) {
+    await register({ payload })
+  }
+
   // TODO: support HMR for other props in the future (see payload/src/index init()) that may change on Payload singleton
 
   // Generate types
@@ -1241,6 +1292,10 @@ export const reload = async (
   ;(global as any)._payload_doNotCacheClientConfig = true // This will help refreshing the client config cache more reliably. If you remove this, please test HMR + client config refreshing (do new fields appear in the document?)
   ;(global as any)._payload_doNotCacheSchemaMap = true
   ;(global as any)._payload_doNotCacheClientSchemaMap = true
+
+  for (const hook of config.hooks.afterHotReload ?? []) {
+    await hook({ payload })
+  }
 }
 
 type CachedPayload = {
@@ -1355,9 +1410,12 @@ export const getPayload = async (
     throw new Error('Error: the payload config is required for getPayload to work.')
   }
 
+  options = { ...options }
+
+  const cacheKey = options.key ?? 'default'
   let alreadyCachedSameConfig = false
 
-  let cached = _cached.get(options.key ?? 'default')
+  let cached = _cached.get(cacheKey)
   if (!cached) {
     cached = {
       devReloadCleanup: null,
@@ -1367,7 +1425,7 @@ export const getPayload = async (
       promise: null,
       reload: false,
     }
-    _cached.set(options.key ?? 'default', cached)
+    _cached.set(cacheKey, cached)
   } else {
     alreadyCachedSameConfig = true
   }
@@ -1394,7 +1452,6 @@ export const getPayload = async (
       // we can ensure that all subsequent calls will wait for the first reload to finish. So if we set it here, the 2nd call of getPayload
       // will reach `if (cached.reload instanceof Promise) {` which then waits for the first reload to finish.
       cached.reload = new Promise((res) => (resolve = res))
-      const config = await options.config
 
       // Reload the payload instance after a config change (triggered by HMR in development).
       // The second parameter (false) forces import map regeneration rather than deciding based on options.importMap.
@@ -1406,10 +1463,13 @@ export const getPayload = async (
       // Example scenario: If the frontend calls getPayload() without importMap first, followed by the admin
       // panel calling it with importMap, we'd incorrectly skip generation for the admin panel's needs.
       // By always regenerating on reload, we ensure the import map stays in sync with the updated config.
-      await reload(config, cached.payload, false, options)
-
-      resolve()
-      cached.reload = false
+      try {
+        await reload(await options.config, cached.payload, false, options)
+      } finally {
+        // Release waiting callers even if the reload fails, so the next config change can retry it.
+        resolve()
+        cached.reload = false
+      }
     }
 
     if (cached.reload instanceof Promise) {
@@ -1432,6 +1492,12 @@ export const getPayload = async (
     connectDevReload({ cached, strategyFromOptions: options.devReloadStrategy })
   } catch (e) {
     cached.promise = null
+
+    // A failed attempt must not cause the next initialization to skip onInit.
+    if (_cached.get(cacheKey) === cached) {
+      _cached.delete(cacheKey)
+    }
+
     // add identifier to error object, so that our error logger in routeError.ts does not attempt to re-initialize getPayload
     ;(e as { payloadInitError?: boolean }).payloadInitError = true
     throw e
@@ -1471,6 +1537,7 @@ export { registerFirstUserOperation } from './auth/operations/registerFirstUser.
 export { resetPasswordOperation } from './auth/operations/resetPassword.js'
 export { unlockOperation } from './auth/operations/unlock.js'
 export { verifyEmailOperation } from './auth/operations/verifyEmail.js'
+export { redeemRefreshToken } from './auth/redeemRefreshToken.js'
 export { rotateSecret } from './auth/rotateSecret.js'
 export type { RotateSecretArgs, RotateSecretResult } from './auth/rotateSecret.js'
 export { JWTAuthentication } from './auth/strategies/jwt.js'
@@ -1498,6 +1565,8 @@ export { generateImportMap } from './cli/commands/generateImportMap/generateImpo
 export type { ImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
 
 export { genImportMapIterateFields } from './cli/commands/generateImportMap/iterateFields.js'
+export { registerCLIExitCodeHandler } from './cli/runtime/exitCodeHandlers.js'
+export type { CLIExitCodeHandler } from './cli/runtime/exitCodeHandlers.js'
 export {
   type ClientCollectionConfig,
   createClientCollectionConfig,
@@ -1533,7 +1602,9 @@ export type {
   CollectionAccess,
   CollectionAdminOptions,
   CollectionConfig,
+  CollectionIconProps,
   DataFromCollectionSlug,
+  GenerateCollectionFrontendURL,
   HookOperationType,
   IDTypeForCollectionSlug,
   MeHook as CollectionMeHook,
@@ -1949,6 +2020,7 @@ export type {
   BeforeReadHook as GlobalBeforeReadHook,
   BeforeValidateHook as GlobalBeforeValidateHook,
   DataFromGlobalSlug,
+  GenerateGlobalFrontendURL,
   GlobalAccess,
   GlobalAdminOptions,
   GlobalConfig,
@@ -2063,7 +2135,9 @@ export * from './types/index.js'
 export type { ValidationResult } from './types/validation.js'
 export { generatePayloadFileURL } from './uploads/generatePayloadFileURL.js'
 export { getFileByPath } from './uploads/getFileByPath.js'
+export { registerUploadVariants } from './uploads/registerUploadVariants.js'
 export { _internal_safeFetchGlobal } from './uploads/safeFetch.js'
+export type * from './uploads/sessions/types.js'
 export type * from './uploads/transformers/types.js'
 export type * from './uploads/types.js'
 export { addDataAndFileToRequest } from './utilities/addDataAndFileToRequest.js'
@@ -2081,7 +2155,9 @@ export {
   entityToStandaloneJSONSchema,
   fieldsToJSONSchema,
   type FieldsToJSONSchemaArgs,
+  isSameShape,
   registerBlockInterface,
+  registerExplicitInterface,
   type SchemaVariant,
   withNullableJSONSchemaType,
 } from './utilities/configToJSONSchema.js'
@@ -2128,11 +2204,13 @@ export { flattenAllFields } from './utilities/flattenAllFields.js'
 export { flattenTopLevelFields } from './utilities/flattenTopLevelFields.js'
 export { formatErrors } from './utilities/formatErrors.js'
 export { formatLabels, formatNames, toWords } from './utilities/formatLabels.js'
+export type { GenerateFrontendURLOptions } from './utilities/generateFrontendURL.js'
 export { getBlockSelect } from './utilities/getBlockSelect.js'
 export { getCollectionIDFieldTypes } from './utilities/getCollectionIDFieldTypes.js'
 export { getFieldByPath } from './utilities/getFieldByPath.js'
 export { getObjectDotNotation } from './utilities/getObjectDotNotation.js'
 export { getRequestLanguage } from './utilities/getRequestLanguage.js'
+export { getRequestOrigin } from './utilities/getRequestOrigin.js'
 export { getUniqueFieldValue } from './utilities/getUniqueFieldValue.js'
 export { hasDraftsEnabled, hasDraftValidationEnabled } from './utilities/getVersionsConfig.js'
 export {
@@ -2147,6 +2225,7 @@ export { isEntityHidden } from './utilities/isEntityHidden.js'
 export { isolateObjectProperty } from './utilities/isolateObjectProperty.js'
 export { isPlainObject } from './utilities/isPlainObject.js'
 export { isValidID } from './utilities/isValidID.js'
+export { isWorkerdRuntime } from './utilities/isWorkerdRuntime.js'
 export { killTransaction } from './utilities/killTransaction.js'
 export { logError } from './utilities/logError.js'
 export { defaultLoggerOptions } from './utilities/logger.js'
@@ -2154,6 +2233,8 @@ export type { PayloadLogger } from './utilities/logger.js'
 export { mapAsync } from './utilities/mapAsync.js'
 export { mergeHeaders } from './utilities/mergeHeaders.js'
 export { parseDocumentID } from './utilities/parseDocumentID.js'
+export { parseErrorResponse } from './utilities/parseErrorResponse.js'
+export type { ParsedErrorResponse, ParsedNonFieldError } from './utilities/parseErrorResponse.js'
 export { parseParams } from './utilities/parseParams/index.js'
 export type { ParsedParams, RawParams } from './utilities/parseParams/index.js'
 export { sanitizeFallbackLocale } from './utilities/sanitizeFallbackLocale.js'
@@ -2177,8 +2258,6 @@ export { deleteCollectionVersions } from './versions/deleteCollectionVersions.js
 export { appendVersionToQueryKey } from './versions/drafts/appendVersionToQueryKey.js'
 export { getQueryDraftsSort } from './versions/drafts/getQueryDraftsSort.js'
 export { enforceMaxVersions } from './versions/enforceMaxVersions.js'
-export { getLatestCollectionVersion } from './versions/getLatestCollectionVersion.js'
-export { getLatestGlobalVersion } from './versions/getLatestGlobalVersion.js'
 
 export { saveVersion } from './versions/saveVersion.js'
 export type { SchedulePublishTaskInput } from './versions/schedule/types.js'

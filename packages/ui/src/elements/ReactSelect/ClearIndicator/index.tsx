@@ -33,9 +33,12 @@ export const ClearIndicator: React.FC<ClearIndicatorProps<OptionType, true>> = (
         }
       }}
       onMouseDown={(event) => event.stopPropagation()}
+      onTouchEnd={(event) => event.stopPropagation()}
       type="button"
     >
-      <CircledXIcon className={`${baseClass}__icon`} size={24} />
+      <span aria-hidden="true">
+        <CircledXIcon className={`${baseClass}__icon`} size={24} />
+      </span>
     </button>
   )
 }

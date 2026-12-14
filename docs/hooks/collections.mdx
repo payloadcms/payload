@@ -29,7 +29,7 @@ export const CollectionWithHooks: CollectionConfig = {
 
 ## Config Options
 
-All Collection Hooks accept an array of [synchronous or asynchronous functions](./overview#async-vs-synchronous). Each Collection Hook receives specific arguments based on its own type, and has the ability to modify specific outputs.
+All Collection Hooks accept an array of [synchronous or asynchronous functions](./overview#awaited-vs-non-blocking-hooks). Each Collection Hook receives specific arguments based on its own type, and has the ability to modify specific outputs.
 
 ```ts
 import type { CollectionConfig } from 'payload';
@@ -89,6 +89,8 @@ The following arguments are provided to the `beforeOperation` hook:
 | **`req`**        | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations. |
 
 ### beforeValidate
+
+Collection `beforeValidate`, `beforeChange`, and `afterChange` hooks receive `draft`, which indicates whether the operation saves a draft version. It is `undefined` during on-demand validation, which does not save. For updates, `draft: false` with `_status: 'draft'` writes the main document and passes `false` to these hooks. A draft create still inserts an initial main document.
 
 Runs during the `create`, `update`, and `validate` operations. This hook allows you to add or format data before the incoming data is validated server-side.
 
@@ -161,14 +163,15 @@ export const requireTitleOnUpdate: CollectionBeforeChangeHook = async ({
 
 The following arguments are provided to the `beforeChange` hook:
 
-| Option            | Description                                                                                                                                           |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`collection`**  | The [Collection](../configuration/collections) in which this Hook is running against.                                                                 |
-| **`context`**     | Custom context passed between hooks. [More details](./context).                                                                                       |
-| **`data`**        | The incoming data passed through the operation.                                                                                                       |
-| **`operation`**   | The name of the operation that this hook is running within.                                                                                           |
-| **`originalDoc`** | The full document before changes are applied. Present on updates; undefined on creates. Use this to read the document id and any unchanged fields.    |
-| **`req`**         | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations. |
+| Option               | Description                                                                                                                                           |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`collection`**     | The [Collection](../configuration/collections) in which this Hook is running against.                                                                 |
+| **`context`**        | Custom context passed between hooks. [More details](./context).                                                                                       |
+| **`data`**           | The incoming data passed through the operation.                                                                                                       |
+| **`operation`**      | The name of the operation that this hook is running within.                                                                                           |
+| **`originalDoc`**    | The full document before changes are applied. Present on updates; undefined on creates. Use this to read the document id and any unchanged fields.    |
+| **`overrideAccess`** | Whether access control is bypassed for this operation.                                                                                                |
+| **`req`**            | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations. |
 
 **Why isn’t id in data?**
 
@@ -274,12 +277,13 @@ const beforeDeleteHook: CollectionBeforeDeleteHook = async ({
 
 The following arguments are provided to the `beforeDelete` hook:
 
-| Option           | Description                                                                                                                                           |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`collection`** | The [Collection](../configuration/collections) in which this Hook is running against.                                                                 |
-| **`context`**    | Custom context passed between hooks. [More details](./context).                                                                                       |
-| **`id`**         | The ID of the Document being deleted.                                                                                                                 |
-| **`req`**        | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations. |
+| Option               | Description                                                                                                                                           |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`collection`**     | The [Collection](../configuration/collections) in which this Hook is running against.                                                                 |
+| **`context`**        | Custom context passed between hooks. [More details](./context).                                                                                       |
+| **`id`**             | The ID of the Document being deleted.                                                                                                                 |
+| **`overrideAccess`** | Whether access control is bypassed for this operation.                                                                                                |
+| **`req`**            | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations. |
 
 ### afterDelete
 

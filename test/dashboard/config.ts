@@ -45,17 +45,14 @@ export default buildConfigWithDefaults({
               widgetSlug: 'collections',
               width: 'full',
             },
-            ...Array.from(
-              { length: 4 },
-              (_value, index): WidgetInstance<'count'> => ({
-                data: {
-                  collection: index % 2 === 0 ? 'tickets' : 'events',
-                  title: index % 2 === 0 ? 'Tickets' : 'Events',
-                },
-                widgetSlug: 'count',
-                width: 'x-small',
-              }),
-            ),
+            ...Array.from({ length: 4 }, (_value, index): WidgetInstance<'count'> => ({
+              data: {
+                collection: index % 2 === 0 ? 'tickets' : 'events',
+                title: index % 2 === 0 ? 'Tickets' : 'Events',
+              },
+              widgetSlug: 'count',
+              width: 'x-small',
+            })),
             {
               data: {
                 timeframe: 'monthly',
@@ -239,19 +236,30 @@ export default buildConfigWithDefaults({
                 required: true,
               },
               {
-                name: 'description',
-                type: 'textarea',
-                validate: (value) => {
-                  if (value && value.length < 10) {
-                    return 'Description must be at least 10 characters'
-                  }
-                  return true
-                },
-              },
-              {
-                name: 'relatedTicket',
-                type: 'relationship',
-                relationTo: 'tickets',
+                type: 'tabs',
+                tabs: [
+                  {
+                    label: 'Ticket',
+                    fields: [
+                      { name: 'relatedTicket', type: 'relationship', relationTo: 'tickets' },
+                    ],
+                  },
+                  {
+                    label: 'Details',
+                    fields: [
+                      {
+                        name: 'description',
+                        type: 'textarea',
+                        validate: (value) => {
+                          if (value && value.length < 10) {
+                            return 'Description must be at least 10 characters'
+                          }
+                          return true
+                        },
+                      },
+                    ],
+                  },
+                ],
               },
               {
                 name: 'nestedGroup',

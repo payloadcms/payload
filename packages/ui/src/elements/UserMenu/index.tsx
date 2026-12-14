@@ -12,6 +12,7 @@ import { useAuth } from '../../providers/Auth/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { Button } from '../Button/index.js'
+import { Link } from '../Link/index.js'
 import { MenuSeparator } from '../MenuSeparator/index.js'
 import { Popup, PopupList } from '../Popup/index.js'
 import { RenderCustomComponent } from '../RenderCustomComponent/index.js'
@@ -106,7 +107,12 @@ export const UserMenu: React.FC<UserMenuProps> = ({
       renderButton={({ active, ...ariaProps }) => (
         <Button
           {...ariaProps}
-          aria-label={t('authentication:account')}
+          aria-label={[
+            t('authentication:account'),
+            showTitle ? titleString || identifier : undefined,
+          ]
+            .filter(Boolean)
+            .join(': ')}
           buttonStyle="ghost"
           className={`${baseClass}__trigger${showTitle ? ` ${baseClass}__trigger--with-title` : ''}`}
           icon={<ChevronIcon direction="down" size={16} />}
@@ -156,7 +162,15 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         // Normal menu content (desktop always; mobile when no active submenu)
         <>
           {/* Profile header */}
-          <a className={`${baseClass}__profile`} href={accountHref} role="menuitem" tabIndex={-1}>
+          <Link
+            aria-label={[t('authentication:account'), titleString, identifier]
+              .filter(Boolean)
+              .join(': ')}
+            className={`${baseClass}__profile`}
+            href={accountHref}
+            role="menuitem"
+            tabIndex={-1}
+          >
             <div className={`${baseClass}__avatar`}>
               <RenderCustomComponent CustomComponent={CustomAvatar} Fallback={<Account />} />
             </div>
@@ -164,7 +178,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
               {titleString && <p className={`${baseClass}__name`}>{titleString}</p>}
               {identifier && <p className={`${baseClass}__identifier`}>{identifier}</p>}
             </div>
-          </a>
+          </Link>
 
           {/* Preferences group: Theme + Language */}
           {showPreferencesGroup && (

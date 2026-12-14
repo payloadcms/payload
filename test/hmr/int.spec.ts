@@ -49,7 +49,10 @@ test.suite('Dev config reload', { db: (adapter) => adapter === 'mongodb' }, () =
         readyPath: '/api/config-marker',
         suite: suiteName,
         timeout: DEV_SERVER_START_TIMEOUT - 30000,
-        warmupPaths: ['/admin'],
+        // Next.js only tells HMR clients about server changes in compiled app pages, not route
+        // handlers, so Payload can't hear a config edit until the admin has compiled. TanStack
+        // Start reloads from API requests alone, so it runs without the warmup.
+        warmupPaths: framework === 'next' ? ['/admin'] : [],
       })
     }, DEV_SERVER_START_TIMEOUT)
 
@@ -74,6 +77,30 @@ test.suite('Dev config reload', { db: (adapter) => adapter === 'mongodb' }, () =
             timeout: CONFIG_RELOAD_TIMEOUT,
           })
           .toBe(nextConfigMarker)
+      },
+      CONFIG_RELOAD_TIMEOUT * 2,
+    )
+
+    test(
+      'should run afterHotReload hooks before serving the reloaded config',
+      async () => {
+        const nextConfigMarker = `after-hot-reload-${Date.now()}`
+
+        writeConfigMarker(nextConfigMarker)
+
+        await expect
+          .poll(() => fetchConfigMarker({ serverURL: devServer.serverURL }), {
+            interval: 500,
+            timeout: CONFIG_RELOAD_TIMEOUT,
+          })
+          .toBe(nextConfigMarker)
+
+        const response = await fetch(`${devServer.serverURL}/api/config-marker`)
+        const { afterHotReloadConfigMarker } = (await response.json()) as {
+          afterHotReloadConfigMarker: string
+        }
+
+        expect(afterHotReloadConfigMarker).toBe(nextConfigMarker)
       },
       CONFIG_RELOAD_TIMEOUT * 2,
     )

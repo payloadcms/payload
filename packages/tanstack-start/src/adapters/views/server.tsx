@@ -1,8 +1,9 @@
-import type { RenderableServerComponent } from '@tanstack/react-start/rsc'
+import type { RenderableServerComponentBuilder } from '@tanstack/react-start/rsc'
 import type { ImportMap, SanitizedConfig } from 'payload'
 
 import { getViewportContent } from '@payloadcms/ui/shared'
 import { renderServerComponent } from '@tanstack/react-start/rsc'
+import { getRequest } from '@tanstack/react-start/server'
 
 import type { AdminPageMetadata } from '../metadata.js'
 
@@ -18,7 +19,29 @@ export type LoadAdminPageArgs = {
   splat?: string
 }
 
-type RSCPayload = RenderableServerComponent<React.ReactElement>
+/**
+ * `dynamic` Open Graph images point at an `/og` endpoint that only `@payloadcms/next` registers.
+ * Without one, use the bundled static image instead of advertising a URL that 404s.
+ */
+const withOGImageFallback = (config: SanitizedConfig): SanitizedConfig => {
+  const hasOGImageEndpoint = config.endpoints?.some(
+    (endpoint) => endpoint.path === '/og' && endpoint.method === 'get',
+  )
+
+  if (config.admin.meta.defaultOGImageType !== 'dynamic' || hasOGImageEndpoint) {
+    return config
+  }
+
+  return {
+    ...config,
+    admin: { ...config.admin, meta: { ...config.admin.meta, defaultOGImageType: 'static' } },
+  }
+}
+
+type RSCPayload = RenderableServerComponentBuilder<{
+  page: React.ReactElement
+  routeKey: string
+}>
 
 export type LoadAdminPageResult =
   | { _notFound: true; routeKey?: string; rscPayload?: RSCPayload }
@@ -129,7 +152,10 @@ export async function loadAdminPage({
       searchParams: Promise.resolve(searchParams),
     })
 
-    const rscPayload = await renderServerComponent(notFoundNode as React.ReactElement)
+    const rscPayload = await renderServerComponent({
+      page: notFoundNode as React.ReactElement,
+      routeKey: splat ?? '',
+    })
 
     return { _notFound: true, routeKey: splat ?? '', rscPayload }
   }
@@ -149,7 +175,10 @@ export async function loadAdminPage({
       searchParams: Promise.resolve(searchParams),
     })
 
-    const rscPayload = await renderServerComponent(node as React.ReactElement)
+    const rscPayload = await renderServerComponent({
+      page: node as React.ReactElement,
+      routeKey: splat ?? '',
+    })
 
     // The server-function (client-nav RPC) path returns the flight stream unread —
     // unlike the router/SSR path, which awaits a decode that drives the render to
@@ -165,7 +194,11 @@ export async function loadAdminPage({
         >
       )[Symbol.for('tanstack.rsc.stream')]
       if (typeof wrapper?.createReplayStream === 'function') {
-        const buffer = await new Response(wrapper.createReplayStream()).arrayBuffer()
+        const buffer = await new Response(
+          wrapper.createReplayStream().pipeThrough(new TransformStream(), {
+            signal: getRequest().signal,
+          }),
+        ).arrayBuffer()
         wrapper.createReplayStream = () => new Response(buffer).body as ReadableStream<Uint8Array>
       }
     }
@@ -187,7 +220,7 @@ export async function loadAdminPage({
     const i18n = await getRequestI18n({ config })
     const meta = await generatePageMetadata({
       adminViews: defaultAdminViews as Parameters<typeof generatePageMetadata>[0]['adminViews'],
-      config,
+      config: withOGImageFallback(config),
       i18n,
       params: { segments },
     })
