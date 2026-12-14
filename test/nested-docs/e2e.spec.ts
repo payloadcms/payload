@@ -614,6 +614,66 @@ test.describe('Nested document tree', () => {
     ).toBeVisible()
   })
 
+  test('should only offer Move for a single selected page', async ({ page }) => {
+    const about = page.getByRole('checkbox', { name: /^Select About us/ })
+    const contact = page.getByRole('checkbox', { name: /^Select Contact/ })
+    const move = page.getByRole('button', { exact: true, name: 'Move' })
+
+    await expect(move).toHaveCount(0)
+    await about.check()
+    await expect(move).toBeVisible()
+
+    await contact.check()
+    await expect(move).toHaveCount(0)
+
+    await about.uncheck()
+    await expect(move).toBeVisible()
+  })
+
+  test('should exclude Parent from bulk Edit', async ({ page }) => {
+    await page.getByRole('checkbox', { name: /^Select About us/ }).check()
+    await page.getByRole('checkbox', { name: /^Select Contact/ }).check()
+    await page.getByRole('button', { exact: true, name: 'Edit' }).click()
+
+    const drawer = page.locator(`#edit-${pagesSlug}`)
+    await drawer.getByRole('combobox').click()
+    await expect(page.getByRole('option', { exact: true, name: 'Title' })).toBeVisible()
+    await expect(page.getByRole('option', { exact: true, name: 'Parent document' })).toHaveCount(0)
+  })
+
+  test('should move a selected parent in the draft tree and keep its child attached', async ({
+    page,
+  }) => {
+    await page.getByRole('checkbox', { name: /^Select About us/ }).check()
+    await page.getByRole('button', { exact: true, name: 'Move' }).press('Enter')
+
+    const dialog = page.getByRole('dialog')
+    const ownDestination = dialog.getByRole('button', { exact: true, name: 'About us' })
+
+    await expect(ownDestination).toBeDisabled()
+    await dialog.getByRole('checkbox', { exact: true, name: 'Contact' }).check()
+    const saveDraft = dialog.getByRole('button', { exact: true, name: 'Save Draft' })
+
+    try {
+      await saveDraft.click()
+      await expect(dialog).toBeHidden()
+      await expect(page.getByRole('link', { exact: true, name: 'About us' })).toHaveCount(0)
+      await page.getByRole('button', { exact: true, name: 'Expand: Contact' }).click()
+      await page.getByRole('button', { exact: true, name: 'Expand: About us' }).click()
+      await expect(page.getByRole('link', { exact: true, name: 'Our team' })).toBeVisible()
+
+      const publishedAbout = await payload.findByID({ collection: pagesSlug, id: aboutID })
+      expect(publishedAbout.parent).toBeFalsy()
+    } finally {
+      await payload.update({
+        collection: pagesSlug,
+        data: { parent: null },
+        draft: true,
+        id: aboutID,
+      })
+    }
+  })
+
   test('should clear a hidden child selection when its branch closes', async ({ page }) => {
     await page.getByRole('button', { name: 'Expand: About us', exact: true }).click()
     await page.getByRole('checkbox', { name: /^Select Department 12/ }).check()

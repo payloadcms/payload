@@ -1,7 +1,11 @@
 'use client'
 import type { ClientCollectionConfig, ViewTypes, Where } from 'payload'
 
-import { combineWhereConstraints } from 'payload/shared'
+import {
+  combineWhereConstraints,
+  fieldIsHiddenOrDisabled,
+  getFieldPermissions,
+} from 'payload/shared'
 import * as qs from 'qs-esm'
 import React, { Fragment, useCallback, useMemo } from 'react'
 
@@ -13,11 +17,13 @@ import { RestoreMany } from '../../../elements/RestoreMany/index.js'
 import { UnpublishMany } from '../../../elements/UnpublishMany/index.js'
 import { useAuth } from '../../../providers/Auth/index.js'
 import { useListQuery } from '../../../providers/ListQuery/index.js'
+import { useNestedDocsTree } from '../../../providers/NestedDocs/index.js'
 import { useRouteCache } from '../../../providers/RouteCache/index.js'
 import { useRouter, useSearchParams } from '../../../providers/RouterAdapter/index.js'
 import { SelectAllStatus, useSelection } from '../../../providers/Selection/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { parseSearchParams } from '../../../utilities/parseSearchParams.js'
+import { NestedDocMove } from '../NestedDocMove/index.js'
 
 export type ListSelectionProps = {
   collectionConfig?: ClientCollectionConfig
@@ -46,6 +52,7 @@ export const ListSelection: React.FC<ListSelectionProps> = ({
 }) => {
   const { count, selectAll, selectedIDs, toggleAll, totalDocs } = useSelection()
   const { t } = useTranslation()
+  const tree = useNestedDocsTree()
   const { permissions } = useAuth()
   const { baseFilter, query } = useListQuery()
   const router = useRouter()
@@ -77,6 +84,38 @@ export const ListSelection: React.FC<ListSelectionProps> = ({
 
   const selectingAll = selectAll === SelectAllStatus.AllAvailable
   const deleteIDs = selectingAll ? [] : selectedIDs
+  const [selectedID] = selectedIDs
+  const selectedRow = selectedID == null ? undefined : tree?.rows[String(selectedID)]
+  const parentFieldName =
+    collectionConfig?.nestedDocs && collectionConfig.hierarchy
+      ? collectionConfig.hierarchy.parentFieldName
+      : undefined
+  const parentField = collectionConfig?.fields.find(
+    (field) => field.type === 'relationship' && field.name === parentFieldName,
+  )
+  const parentPermissions =
+    parentField && collectionPermissions
+      ? getFieldPermissions({
+          collectionPermissions,
+          field: parentField,
+          operation: 'update',
+          parentName: '',
+          permissions: collectionPermissions.fields,
+        })
+      : undefined
+  const canMove =
+    !selectingAll &&
+    !isTrashView &&
+    count === 1 &&
+    selectedIDs.length === 1 &&
+    selectedRow &&
+    parentField?.type === 'relationship' &&
+    !parentField.admin?.hidden &&
+    !parentField.admin?.readOnly &&
+    !fieldIsHiddenOrDisabled(parentField) &&
+    collectionPermissions?.update &&
+    parentPermissions?.operation &&
+    parentPermissions.read
 
   return (
     <ListSelection_v4
@@ -96,6 +135,16 @@ export const ListSelection: React.FC<ListSelectionProps> = ({
         ) : null,
       ].filter(Boolean)}
       SelectionActions={[
+        canMove && (
+          <NestedDocMove
+            collection={collectionConfig}
+            id={selectedID}
+            key={selectedID}
+            onSuccess={onActionSuccess}
+            parentFieldName={parentField.name}
+            parentID={selectedRow.parentID}
+          />
+        ),
         !disableBulkEdit && !isTrashView && (
           <Fragment key="bulk-actions">
             <EditMany
