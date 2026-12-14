@@ -178,6 +178,34 @@ test.suite('Localized filename database indexes', { config: './config.ts' }, () 
   )
 
   test.options(
+    'requires the filename conversion to commit before the MongoDB index migration',
+    { db: (db) => db === 'mongodb' || db === 'mongodb-atlas' },
+    async ({ payload }) => {
+      const collection = 'localized-unversioned'
+      const model = payload.db.collections[collection]!
+      const raw = model.collection
+      const { insertedId } = await raw.insertOne(
+        { filename: 'before.txt' },
+        { bypassDocumentValidation: true },
+      )
+      await model.db.transaction(async (session) => {
+        await raw.updateOne(
+          { _id: insertedId },
+          { $set: { filename: { en: 'before.txt' } } },
+          { bypassDocumentValidation: true, session },
+        )
+        await expect(migrateLocalizedFilenameIndex({ collection, payload })).rejects.toThrow(
+          /separate migration/,
+        )
+      })
+      await migrateLocalizedFilenameIndex({ collection, payload })
+      await expect(
+        payload.db.create({ collection, data: { filename: { fr: 'before.txt' } } }),
+      ).rejects.toMatchObject({ data: { errors: [{ path: 'filename' }] } })
+    },
+  )
+
+  test.options(
     'backfills existing MongoDB filenames before enforcing their public routes',
     { db: 'mongo' },
     async ({ payload }) => {

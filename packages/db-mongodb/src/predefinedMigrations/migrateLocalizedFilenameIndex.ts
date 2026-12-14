@@ -9,7 +9,7 @@ import {
   indexedFilenameSchemas,
 } from '../models/localizedFilenameIndex.js'
 
-/** Run after migrating scalar filenames to locale maps and before resuming uploads. */
+/** Run in a separate migration after the filename conversion has committed. */
 export async function migrateLocalizedFilenameIndex({
   collection,
   payload,
@@ -21,8 +21,19 @@ export async function migrateLocalizedFilenameIndex({
   if (!model || !indexedFilenameSchemas.has(model.schema)) {
     return
   }
-  await model.createCollection()
   const raw = model.collection
+  // Index and validator changes must see the committed conversion, outside its transaction.
+  if (
+    await raw.findOne(
+      { filename: { $type: 'string' } },
+      { projection: { _id: 1 }, readPreference: 'primary' },
+    )
+  ) {
+    throw new Error(
+      `Convert scalar filenames in "${collection}" and commit that conversion in a separate migration before building its localized filename index.`,
+    )
+  }
+  await model.createCollection()
   const db = model.db.db!
   await raw.updateMany({ filename: { $type: 'object' } }, [
     { $set: { [filenameIndexPath]: filenameIndexValues } },
