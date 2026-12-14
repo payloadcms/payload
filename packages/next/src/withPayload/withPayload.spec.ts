@@ -1,8 +1,33 @@
+import { globSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { withPayload } from './withPayload.js'
 
 describe('withPayload', () => {
+  it('should include the Node entry of strtok3 for standalone temp-file uploads', () => {
+    const config = withPayload({ output: 'standalone' })
+    const fromPayload = createRequire(import.meta.resolve('payload'))
+    const fromFileType = createRequire(fromPayload.resolve('file-type'))
+    const entry = path.relative(process.cwd(), fromFileType.resolve('strtok3'))
+    const files = globSync(config.outputFileTracingIncludes?.['**/*'] ?? [])
+
+    expect(files).toContain(entry)
+    expect(files).toContain(path.join(path.dirname(entry), 'FileTokenizer.js'))
+  })
+
+  it('should append upload files without replacing existing tracing includes', () => {
+    const includes = { '**/*': ['./shared/**'], '/api/*': ['./api/**'] }
+    const config = withPayload({ output: 'standalone', outputFileTracingIncludes: includes })
+
+    expect(config.outputFileTracingIncludes).toEqual({
+      '**/*': ['./shared/**', expect.any(String)],
+      '/api/*': ['./api/**'],
+    })
+    expect(includes['**/*']).toEqual(['./shared/**'])
+  })
+
   it('should install the admin route transform only when Cache Components is enabled', () => {
     const env = { CUSTOM: 'value' }
     const enabled = withPayload({ cacheComponents: true, env })
