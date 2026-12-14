@@ -5,7 +5,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 import type { PayloadTestSDK } from '../__helpers/shared/sdk/index.js'
-import type { Config, Organization } from './payload-types.js'
+import type { Config, Organization, Product } from './payload-types.js'
 
 import { getSelectMenu } from '../__helpers/e2e/selectInput.js'
 import { openNav } from '../__helpers/e2e/toggleNav.js'
@@ -1482,6 +1482,55 @@ test.describe('Hierarchy Sidebar', () => {
       }
     })
 
+    test('should show localized product names in the hierarchy picker', async () => {
+      const parent = await payload.create({
+        collection: 'products',
+        data: { _status: 'published', name: 'Garden supplies' },
+        locale: 'en',
+      })
+      const child = await payload.create({
+        collection: 'products',
+        data: { _status: 'published', name: 'Bandejas de semillero', parent: parent.id },
+        locale: 'es',
+      })
+
+      try {
+        await payload.update({
+          collection: 'products',
+          data: { _status: 'published', name: 'Material de jardinería' },
+          id: parent.id,
+          locale: 'es',
+        })
+
+        const list = new URL(productsURL.hierarchy)
+        list.searchParams.set('parent', String(parent.id))
+        list.searchParams.set('locale', 'es')
+        await page.goto(list.href)
+        const childRow = page.getByRole('row').filter({
+          has: page.getByRole('link', { exact: true, name: 'Bandejas de semillero' }),
+        })
+        await childRow.getByRole('checkbox').check()
+        await openMoveModalFromAssignedHierarchy({
+          button: page.getByRole('button', { exact: true, name: 'Move' }),
+          page,
+        })
+
+        const picker = page.getByRole('dialog')
+        const parentName = 'Material de jardinería'
+        await expect(picker.getByRole('checkbox', { exact: true, name: parentName })).toBeChecked()
+        await expect(picker.locator('.dialog__footer')).toContainText(parentName)
+      } finally {
+        const restoredPreference = await page.request.post(
+          `${serverURL}/api/payload-preferences/locale`,
+          { data: { value: 'en' } },
+        )
+
+        await payload.delete({ collection: 'products', id: child.id })
+        await payload.delete({ collection: 'products', id: parent.id })
+        await expect(restoredPreference).toBeOK()
+      }
+    })
+
     test('should expand column modal to show currently selected folder', async () => {
       // Navigate to the product edit page
       await page.goto(productsURL.edit(String(productWithFolder.id)))
@@ -2039,7 +2088,7 @@ test.describe('Hierarchy Sidebar', () => {
   test.describe('Move destination restrictions', () => {
     let allTypesFolder: { id: number | string }
     let foldersURL: AdminUrlUtil
-    let product: { id: number | string }
+    let product: Product
     let productsOnlyFolder: { id: number | string }
     let productsOnlyFolderName: string
     let productsURL: AdminUrlUtil
@@ -2157,7 +2206,9 @@ test.describe('Hierarchy Sidebar', () => {
     test('should restrict folder destinations from the list cell', async () => {
       await page.goto(productsURL.list)
 
-      const productRow = page.locator('tr', { hasText: 'List Cell Product' })
+      const productRow = page.getByRole('row').filter({
+        has: page.getByRole('link', { exact: true, name: product.name }),
+      })
       const hierarchyButton = productRow.locator('.hierarchy-cell__button')
 
       await expect(hierarchyButton).toBeVisible()
@@ -2194,7 +2245,9 @@ test.describe('Hierarchy Sidebar', () => {
 
       await page.goto(productsURL.list)
 
-      const productRow = page.locator('tr', { hasText: 'List Cell Product' })
+      const productRow = page.getByRole('row').filter({
+        has: page.getByRole('link', { exact: true, name: product.name }),
+      })
 
       await productRow.locator('.hierarchy-cell__button').click()
 
