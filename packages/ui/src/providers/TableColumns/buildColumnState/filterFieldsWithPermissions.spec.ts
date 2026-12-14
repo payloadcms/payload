@@ -39,4 +39,28 @@ describe('filterFieldsWithPermissions', () => {
 
     expect(namesOf(filtered)).toEqual(['title'])
   })
+
+  it('should not throw when a disabled group contains a named tab and permissions are undefined', () => {
+    const fields = [
+      {
+        name: 'meta',
+        type: 'group',
+        admin: { disabled: { field: true } },
+        fields: [
+          {
+            type: 'tabs',
+            tabs: [
+              {
+                name: 'seo',
+                fields: [{ name: 'title', type: 'text' }],
+              },
+            ],
+          },
+        ],
+      },
+    ] as ClientField[]
+
+    expect(() => filterFieldsWithPermissions({ fields })).not.toThrow()
+    expect(namesOf(filterFieldsWithPermissions({ fields }))).toEqual(['meta'])
+  })
 })

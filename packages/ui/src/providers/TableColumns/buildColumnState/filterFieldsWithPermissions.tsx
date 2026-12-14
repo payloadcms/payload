@@ -39,7 +39,7 @@ export const filterFieldsWithPermissions = <T extends ClientField | Field = Clie
               typeof fieldPermissions === 'boolean'
                 ? fieldPermissions
                 : 'name' in tab && tab.name
-                  ? fieldPermissions[tab.name]?.fields || fieldPermissions[tab.name]
+                  ? fieldPermissions?.[tab.name]?.fields || fieldPermissions?.[tab.name]
                   : fieldPermissions,
             fields: tab.fields,
           }),
