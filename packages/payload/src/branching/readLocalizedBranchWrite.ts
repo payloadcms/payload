@@ -37,7 +37,9 @@ export const readLocalizedBranchWrite = async ({
 
   let storedDocument: null | Record<string, unknown> = null
 
-  if (hasDraftsEnabled(collectionConfig)) {
+  // A publish has already written the shadow row. Read it directly, including
+  // when two sequential publications have the same version timestamp.
+  if (draft && hasDraftsEnabled(collectionConfig)) {
     const branchRowID = await resolveBranchRowID({
       id: docID,
       branch,
@@ -56,7 +58,7 @@ export const readLocalizedBranchWrite = async ({
         and: [
           { parent: { equals: branchRowID } },
           { [branchField]: { equals: branch } },
-          draft ? { latest: { equals: true } } : { 'version._status': { equals: 'published' } },
+          { latest: { equals: true } },
         ],
       },
     })
@@ -75,6 +77,13 @@ export const readLocalizedBranchWrite = async ({
   })) as null | Record<string, unknown>
 
   if (!storedDocument) {
+    return null
+  }
+
+  // Inspect the stored locale map before afterRead flattens it. Reading a
+  // missing translation otherwise produces a document containing shared fields.
+  const status = storedDocument._status
+  if (status && typeof status === 'object' && !Object.hasOwn(status, locale)) {
     return null
   }
 
