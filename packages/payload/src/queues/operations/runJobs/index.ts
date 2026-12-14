@@ -286,27 +286,53 @@ export const runJobs = async (args: RunJobsArgs): Promise<RunJobsResult> => {
     ]
     const concurrencyKeysLeasedElsewhere = new Set<string>()
     if (claimedConcurrencyKeys.length > 0) {
-      const leasedElsewhere = await payload.db.find({
-        collection: jobsCollectionSlug,
-        limit: 0,
-        pagination: false,
-        req: { transactionID: undefined },
-        select: {
-          concurrencyKey: true,
-        },
-        where: {
-          and: [
-            { concurrencyKey: { in: claimedConcurrencyKeys } },
-            { processingUntil: { greater_than: getCurrentDate().toISOString() } },
-            {
-              or: [
-                { processingToken: { exists: false } },
-                { processingToken: { not_equals: processingToken } },
+      let leasedElsewhere: Awaited<ReturnType<typeof payload.db.find>>
+      try {
+        leasedElsewhere = await payload.db.find({
+          collection: jobsCollectionSlug,
+          limit: 0,
+          pagination: false,
+          req: { transactionID: undefined },
+          select: {
+            concurrencyKey: true,
+          },
+          where: {
+            and: [
+              { concurrencyKey: { in: claimedConcurrencyKeys } },
+              { processingUntil: { greater_than: getCurrentDate().toISOString() } },
+              {
+                or: [
+                  { processingToken: { exists: false } },
+                  { processingToken: { not_equals: processingToken } },
+                ],
+              },
+            ],
+          },
+        })
+      } catch (error) {
+        // Release the claimed jobs so they do not stay locked until the lease expires
+        try {
+          await updateJobs({
+            data: { processingUntil: null },
+            req,
+            returning: false,
+            where: {
+              and: [
+                { id: { in: jobs.map((job) => job.id) } },
+                { processingToken: { equals: processingToken } },
               ],
             },
-          ],
-        },
-      })
+          })
+        } catch (releaseError) {
+          if (!silent || (typeof silent === 'object' && !silent.error)) {
+            payload.logger.error({
+              err: releaseError,
+              msg: 'Failed to release claimed jobs after the concurrency lease lookup failed',
+            })
+          }
+        }
+        throw error
+      }
       for (const doc of leasedElsewhere?.docs ?? []) {
         const concurrencyKey = (doc as Job).concurrencyKey
         if (concurrencyKey) {
