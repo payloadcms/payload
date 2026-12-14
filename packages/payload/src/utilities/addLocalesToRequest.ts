@@ -77,7 +77,12 @@ export const sanitizeLocales = ({
 
   if (['*', 'all'].includes(locale)) {
     locale = 'all'
-  } else if (localization && !localization.localeCodes.includes(locale) && localization.fallback) {
+  } else if (
+    localization &&
+    // No locale in the request always means the default locale. `fallback` only decides what
+    // happens to an unknown locale, otherwise `req.locale` stays null when `fallback: false`.
+    (!locale || (!localization.localeCodes.includes(locale) && localization.fallback))
+  ) {
     locale = localization.defaultLocale
   }
 
