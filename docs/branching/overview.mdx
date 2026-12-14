@@ -399,6 +399,16 @@ Content Branching and `@payloadcms/plugin-multi-tenant` are not supported togeth
 
 Do not enable both features in a production system that depends on tenant boundaries.
 
+## Search plugin limitation
+
+The [Search plugin](/docs/plugins/search) does not support branch-specific search results during the beta. It excludes its generated collection from Content Branching. All branches share one search index. Edits to a search entry, including its priority and custom fields, take effect immediately and do not appear in the merge preview.
+
+Search hooks still run when you edit or delete an indexed document on a branch. For example, deleting a post on a branch can remove its search result from `main` before you merge. On MongoDB, merging a post created on a branch can also fail when the plugin tries to index it during the merge.
+
+If search results must show only merged content, use the plugin only with source collections that you exclude from Content Branching.
+
+Written with AI
+
 ## Current scope
 
 The current implementation does not include:
@@ -411,4 +421,5 @@ The current implementation does not include:
 - import/export migration to branch-aware batch processing
 - collections with custom IDs
 - multi-tenant plugin compatibility
+- branch-specific search results
 - a native Figma integration
