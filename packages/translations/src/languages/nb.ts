@@ -590,8 +590,6 @@ export const nbTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Undersidene følger med. Den nye plasseringen trer i kraft når du publiserer denne siden.',
     folderLocation: 'Mappeplassering',
     goTo: 'Gå til "{{name}}"',
     invalidParent: 'Velg et annet overordnet dokument. Dette valget vil lage en løkke.',
@@ -602,7 +600,6 @@ export const nbTranslations: DefaultTranslationsObject = {
     noParent: 'Ingen forelder',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Fjern fra {{label}}',
-    saveMoveAsDraft: 'Lagre flyttingen som utkast',
     searchLabel: 'Søk {{label}}',
     searchResults: 'Fant {{count}}',
   },

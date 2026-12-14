@@ -584,8 +584,6 @@ export const skTranslations: DefaultTranslationsObject = {
     yes: 'Áno',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Podradené stránky zostanú pripojené. Nové umiestnenie sa prejaví po zverejnení tejto stránky.',
     folderLocation: 'Umiestnenie priečinka',
     goTo: 'Prejdite na "{{name}}"',
     invalidParent: 'Vyberte iný nadradený dokument. Tento výber by vytvoril cyklus.',
@@ -596,7 +594,6 @@ export const skTranslations: DefaultTranslationsObject = {
     noParent: 'Žiadny rodič',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Odstrániť z {{label}}',
-    saveMoveAsDraft: 'Uložiť presun ako koncept',
     searchLabel: 'Vyhľadávanie {{label}}',
     searchResults: 'Nájdené: {{count}}',
   },

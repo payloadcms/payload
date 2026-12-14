@@ -583,8 +583,6 @@ export const ukTranslations: DefaultTranslationsObject = {
     yes: 'Так',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Дочірні сторінки залишаються прив’язаними. Нове розташування набуде чинності після публікації цієї сторінки.',
     folderLocation: 'Розташування папки',
     goTo: 'Перейти до "{{name}}"',
     invalidParent: 'Виберіть інший батьківський документ. Цей вибір створить цикл.',
@@ -595,7 +593,6 @@ export const ukTranslations: DefaultTranslationsObject = {
     noParent: 'Без батьківського елемента',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Видалити з {{label}}',
-    saveMoveAsDraft: 'Зберегти переміщення як чернетку',
     searchLabel: 'Пошук {{label}}',
     searchResults: 'Знайдено: {{count}}',
   },

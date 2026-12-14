@@ -592,8 +592,6 @@ export const hyTranslations: DefaultTranslationsObject = {
     yes: 'Այո',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Ենթաէջերը մնում են կապված։ Նոր տեղադրությունը կգործի այս էջը հրապարակելուց հետո։',
     folderLocation: 'Պանակի տեղադրություն',
     goTo: 'Անցեք "{{name}}"',
     invalidParent: 'Ընտրեք մեկ այլ ծնող փաստաթուղթ։ Այս ընտրությունը կստեղծի փակ շղթա։',
@@ -604,7 +602,6 @@ export const hyTranslations: DefaultTranslationsObject = {
     noParent: 'Ոչ ծնող',
     noResults: '«{{query}}»-ի համար արդյունքներ չկան',
     removeFrom: 'Հեռացնել {{label}}-ից',
-    saveMoveAsDraft: 'Պահել տեղափոխումը որպես սևագիր',
     searchLabel: 'Որոնել {{label}}',
     searchResults: 'Գտնվել է {{count}}',
   },

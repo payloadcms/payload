@@ -596,8 +596,6 @@ export const huTranslations: DefaultTranslationsObject = {
     yes: 'Igen',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Az aloldalak kapcsolata megmarad. Az új hely az oldal közzétételekor lép érvénybe.',
     folderLocation: 'Mappa helye',
     goTo: 'Ugrás ide: "{{name}}"',
     invalidParent: 'Válasszon másik szülődokumentumot. Ez a választás hurkot hozna létre.',
@@ -608,7 +606,6 @@ export const huTranslations: DefaultTranslationsObject = {
     noParent: 'Nincs Szülő',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Eltávolítás innen: {{label}}',
-    saveMoveAsDraft: 'Áthelyezés mentése piszkozatként',
     searchLabel: 'Keresés {{label}}',
     searchResults: 'Találatok száma: {{count}}',
   },

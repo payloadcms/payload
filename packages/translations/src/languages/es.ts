@@ -596,8 +596,6 @@ export const esTranslations: DefaultTranslationsObject = {
     yes: 'Sí',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Las páginas hijas siguen vinculadas. La nueva ubicación se aplica al publicar esta página.',
     folderLocation: 'Ubicación de la carpeta',
     goTo: 'Ir a "{{name}}"',
     invalidParent: 'Elija otro documento principal. Esta selección crearía un ciclo.',
@@ -608,7 +606,6 @@ export const esTranslations: DefaultTranslationsObject = {
     noParent: 'Sin Padre',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Eliminar de {{label}}',
-    saveMoveAsDraft: 'Guardar el traslado como borrador',
     searchLabel: 'Buscar {{label}}',
     searchResults: 'Se encontraron {{count}}',
   },

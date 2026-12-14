@@ -592,8 +592,6 @@ export const caTranslations: DefaultTranslationsObject = {
     yes: 'Sí',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Les pàgines filles es mantenen vinculades. La nova ubicació serà efectiva quan publiquis aquesta pàgina.',
     folderLocation: 'Ubicació de la carpeta',
     goTo: 'Vés a "{{name}}"',
     invalidParent: 'Trieu un altre document pare. Aquesta selecció crearia un cicle.',
@@ -604,7 +602,6 @@ export const caTranslations: DefaultTranslationsObject = {
     noParent: 'Sense Pare',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Elimina de {{label}}',
-    saveMoveAsDraft: 'Desa el trasllat com a esborrany',
     searchLabel: 'Cerca {{label}}',
     searchResults: 'S’han trobat {{count}}',
   },

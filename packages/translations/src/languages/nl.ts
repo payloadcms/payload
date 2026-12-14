@@ -596,8 +596,6 @@ export const nlTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Onderliggende pagina’s blijven gekoppeld. De nieuwe locatie wordt actief wanneer je deze pagina publiceert.',
     folderLocation: 'Maplocatie',
     goTo: 'Ga naar "{{name}}"',
     invalidParent: 'Kies een ander bovenliggend document. Deze keuze zou een lus veroorzaken.',
@@ -608,7 +606,6 @@ export const nlTranslations: DefaultTranslationsObject = {
     noParent: 'Geen Ouder',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Verwijderen uit {{label}}',
-    saveMoveAsDraft: 'Verplaatsing opslaan als concept',
     searchLabel: 'Zoek {{label}}',
     searchResults: '{{count}} gevonden',
   },

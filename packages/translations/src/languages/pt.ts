@@ -592,8 +592,6 @@ export const ptTranslations: DefaultTranslationsObject = {
     yes: 'Sim',
   },
   hierarchy: {
-    draftMoveDescription:
-      'As páginas filhas permanecem vinculadas. O novo local entra em vigor quando você publica esta página.',
     folderLocation: 'Localização da pasta',
     goTo: 'Ir para "{{name}}"',
     invalidParent: 'Escolha outro documento pai. Esta seleção criaria um ciclo.',
@@ -604,7 +602,6 @@ export const ptTranslations: DefaultTranslationsObject = {
     noParent: 'Sem Parentesco',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Remover de {{label}}',
-    saveMoveAsDraft: 'Salvar a mudança de local como rascunho',
     searchLabel: 'Pesquisar {{label}}',
     searchResults: 'Encontrados: {{count}}',
   },

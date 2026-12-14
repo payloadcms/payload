@@ -587,8 +587,6 @@ export const plTranslations: DefaultTranslationsObject = {
     yes: 'Tak',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Strony podrzędne pozostaną powiązane. Nowa lokalizacja zostanie zastosowana po opublikowaniu tej strony.',
     folderLocation: 'Lokalizacja folderu',
     goTo: 'Przejdź do "{{name}}"',
     invalidParent: 'Wybierz inny dokument nadrzędny. Ten wybór utworzyłby cykl.',
@@ -599,7 +597,6 @@ export const plTranslations: DefaultTranslationsObject = {
     noParent: 'Brak rodzica',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Usuń z {{label}}',
-    saveMoveAsDraft: 'Zapisz przeniesienie jako wersję roboczą',
     searchLabel: 'Szukaj {{label}}',
     searchResults: 'Znaleziono: {{count}}',
   },

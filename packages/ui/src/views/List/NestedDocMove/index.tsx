@@ -102,9 +102,8 @@ export function NestedDocMove({
     <>
       <ListSelectionButton onClick={openModal}>{t('general:move')}</ListSelectionButton>
       <HierarchyModal
-        confirmLabel={t(saveAsDraft ? 'hierarchy:saveMoveAsDraft' : 'general:move')}
+        confirmLabel={t(saveAsDraft ? 'version:saveDraft' : 'general:move')}
         confirmMoveToRoot
-        description={saveAsDraft ? t('hierarchy:draftMoveDescription') : undefined}
         initialSelections={parentID === null ? undefined : [parentID]}
         isBusy={isBusy}
         onMoveToRoot={() => void moveDocument({ destination: null })}

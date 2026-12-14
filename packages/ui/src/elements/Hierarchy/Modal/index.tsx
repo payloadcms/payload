@@ -45,7 +45,6 @@ export const HierarchyModalContent = function HierarchyModalContent({
   columnBrowserRef,
   confirmLabel,
   confirmMoveToRoot = false,
-  description,
   disabledIds,
   filterByCollection,
   hasMany = false,
@@ -53,7 +52,6 @@ export const HierarchyModalContent = function HierarchyModalContent({
   Icon,
   initialSelections,
   isBusy,
-  modalSlug,
   onCreateNew,
   onMoveToRoot,
   onSave,
@@ -217,11 +215,6 @@ export const HierarchyModalContent = function HierarchyModalContent({
         title={title || t('general:selectValue', { label: collectionLabel })}
       />
       <DialogBody>
-        {description && (
-          <p className={`${baseClass}__description`} id={`${modalSlug}-description`}>
-            {description}
-          </p>
-        )}
         <div className={`${baseClass}__columns`}>
           <HierarchyColumnBrowser
             ancestorsWithSelections={ancestorsWithSelections}
@@ -376,13 +369,7 @@ export const HierarchyModal: React.FC<HierarchyModalInternalProps> = (props) => 
 
   return (
     <>
-      <DialogModal
-        aria-describedby={props.description ? `${modalSlug}-description` : undefined}
-        className={baseClass}
-        closeOnBlur
-        size="large"
-        slug={modalSlug}
-      >
+      <DialogModal className={baseClass} closeOnBlur size="large" slug={modalSlug}>
         {modalContent}
       </DialogModal>
       <DrawerDepthProvider>

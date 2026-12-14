@@ -583,7 +583,6 @@ export const etTranslations: DefaultTranslationsObject = {
     yes: 'Jah',
   },
   hierarchy: {
-    draftMoveDescription: 'Alamlehed jäävad seotuks. Uus asukoht jõustub selle lehe avaldamisel.',
     folderLocation: 'Kausta asukoht',
     goTo: 'Mine "{{name}}" juurde',
     invalidParent: 'Valige teine ülemdokument. See valik tekitaks tsükli.',
@@ -594,7 +593,6 @@ export const etTranslations: DefaultTranslationsObject = {
     noParent: 'Ei Vanem',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Eemalda {{label}}-st',
-    saveMoveAsDraft: 'Salvesta teisaldamine mustandina',
     searchLabel: 'Otsi {{label}}',
     searchResults: 'Leitud: {{count}}',
   },

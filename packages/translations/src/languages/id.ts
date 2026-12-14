@@ -592,8 +592,6 @@ export const idTranslations: DefaultTranslationsObject = {
     yes: 'Ya',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Halaman turunan tetap terhubung. Lokasi baru berlaku saat halaman ini diterbitkan.',
     folderLocation: 'Lokasi folder',
     goTo: 'Buka "{{name}}"',
     invalidParent: 'Pilih dokumen induk lain. Pilihan ini akan membuat siklus.',
@@ -604,7 +602,6 @@ export const idTranslations: DefaultTranslationsObject = {
     noParent: 'Tanpa Orang Tua',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Hapus dari {{label}}',
-    saveMoveAsDraft: 'Simpan pemindahan sebagai draf',
     searchLabel: 'Cari {{label}}',
     searchResults: 'Ditemukan {{count}}',
   },

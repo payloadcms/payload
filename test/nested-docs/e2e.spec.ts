@@ -652,7 +652,7 @@ test.describe('Nested document tree', () => {
 
     await expect(ownDestination).toBeDisabled()
     await dialog.getByRole('checkbox', { exact: true, name: 'Contact' }).check()
-    const saveDraft = dialog.getByRole('button', { exact: true, name: 'Save move as draft' })
+    const saveDraft = dialog.getByRole('button', { exact: true, name: 'Save Draft' })
 
     try {
       await saveDraft.click()
@@ -687,10 +687,9 @@ test.describe('Nested document tree', () => {
     const move = page.getByRole('button', { exact: true, name: 'Move' })
     const dialog = page.getByRole('dialog')
     const root = dialog.getByRole('button', { exact: true, name: 'Move to Root' })
-    const confirm = dialog.getByRole('button', { exact: true, name: 'Save move as draft' })
+    const confirm = dialog.getByRole('button', { exact: true, name: 'Save Draft' })
 
     await move.press('Enter')
-    await expect(dialog).toHaveAccessibleDescription(/Child pages stay attached/)
     await expect(confirm).toBeDisabled()
     await root.press('Enter')
     await expect(root).toHaveAttribute('aria-pressed', 'true')

@@ -561,7 +561,6 @@ export const zhTranslations: DefaultTranslationsObject = {
     yes: '是的',
   },
   hierarchy: {
-    draftMoveDescription: '子页面仍保持关联。发布此页面后，新位置将生效。',
     folderLocation: '文件夹位置',
     goTo: '前往“{{name}}”',
     invalidParent: '请选择其他父文档。此选择会形成循环。',
@@ -572,7 +571,6 @@ export const zhTranslations: DefaultTranslationsObject = {
     noParent: '无父项',
     noResults: 'No results for "{{query}}"',
     removeFrom: '从 {{label}} 中移除',
-    saveMoveAsDraft: '将移动保存为草稿',
     searchLabel: '搜索 {{label}}',
     searchResults: '找到 {{count}} 项',
   },

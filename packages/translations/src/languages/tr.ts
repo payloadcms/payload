@@ -594,8 +594,6 @@ export const trTranslations: DefaultTranslationsObject = {
     yes: 'Evet',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Alt sayfalar bağlı kalır. Yeni konum, bu sayfayı yayımladığınızda geçerli olur.',
     folderLocation: 'Klasör konumu',
     goTo: '"{{name}}" öğesine gidin',
     invalidParent: 'Başka bir üst belge seçin. Bu seçim bir döngü oluşturur.',
@@ -606,7 +604,6 @@ export const trTranslations: DefaultTranslationsObject = {
     noParent: 'Üst Yok',
     noResults: 'No results for "{{query}}"',
     removeFrom: '{{label}} öğesinden kaldır',
-    saveMoveAsDraft: 'Taşımayı taslak olarak kaydet',
     searchLabel: '{{label}} Ara',
     searchResults: '{{count}} bulundu',
   },

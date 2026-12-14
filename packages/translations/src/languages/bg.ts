@@ -588,8 +588,6 @@ export const bgTranslations: DefaultTranslationsObject = {
     yes: 'Да',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Дъщерните страници остават свързани. Новото местоположение влиза в сила, когато публикувате тази страница.',
     folderLocation: 'Местоположение на папката',
     goTo: 'Отидете на "{{name}}"',
     invalidParent: 'Изберете друг родителски документ. Този избор би създал цикъл.',
@@ -600,7 +598,6 @@ export const bgTranslations: DefaultTranslationsObject = {
     noParent: 'Без родител',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Премахване от {{label}}',
-    saveMoveAsDraft: 'Запази преместването като чернова',
     searchLabel: 'Търсене {{label}}',
     searchResults: 'Намерени: {{count}}',
   },

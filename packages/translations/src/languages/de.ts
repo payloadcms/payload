@@ -603,8 +603,6 @@ export const deTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Unterseiten bleiben zugeordnet. Die neue Position wird beim Veröffentlichen dieser Seite wirksam.',
     folderLocation: 'Ordnerpfad',
     goTo: 'Gehen Sie zu "{{name}}"',
     invalidParent:
@@ -616,7 +614,6 @@ export const deTranslations: DefaultTranslationsObject = {
     noParent: 'Kein Elternteil',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Aus {{label}} entfernen',
-    saveMoveAsDraft: 'Verschiebung als Entwurf speichern',
     searchLabel: 'Suche {{label}}',
     searchResults: '{{count}} gefunden',
   },

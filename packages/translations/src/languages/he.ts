@@ -571,7 +571,6 @@ export const heTranslations: DefaultTranslationsObject = {
     yes: 'כן',
   },
   hierarchy: {
-    draftMoveDescription: 'דפי המשנה נשארים מקושרים. המיקום החדש ייכנס לתוקף בעת פרסום הדף הזה.',
     folderLocation: 'מיקום התיקייה',
     goTo: 'עבור אל "{{name}}"',
     invalidParent: 'יש לבחור מסמך אב אחר. בחירה זו תיצור לולאה.',
@@ -582,7 +581,6 @@ export const heTranslations: DefaultTranslationsObject = {
     noParent: 'אין הורה',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'הסר מ-{{label}}',
-    saveMoveAsDraft: 'שמירת ההעברה כטיוטה',
     searchLabel: 'חפש {{label}}',
     searchResults: 'נמצאו {{count}}',
   },

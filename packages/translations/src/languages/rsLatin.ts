@@ -587,8 +587,6 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     yes: 'Da',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Podređene stranice ostaju povezane. Nova lokacija stupa na snagu kada objavite ovu stranicu.',
     folderLocation: 'Lokacija fascikle',
     goTo: 'Idite na "{{name}}"',
     invalidParent: 'Izaberite drugi nadređeni dokument. Ovaj izbor bi stvorio petlju.',
@@ -599,7 +597,6 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     noParent: 'Bez roditelja',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Ukloni iz {{label}}',
-    saveMoveAsDraft: 'Sačuvaj premeštanje kao nacrt',
     searchLabel: 'Pretraga {{label}}',
     searchResults: 'Pronađeno: {{count}}',
   },

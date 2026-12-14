@@ -595,8 +595,6 @@ export const itTranslations: DefaultTranslationsObject = {
     yes: 'Sì',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Le pagine figlie restano collegate. La nuova posizione diventa effettiva quando pubblichi questa pagina.',
     folderLocation: 'Posizione della cartella',
     goTo: 'Vai a "{{name}}"',
     invalidParent: 'Scegli un altro documento padre. Questa selezione creerebbe un ciclo.',
@@ -607,7 +605,6 @@ export const itTranslations: DefaultTranslationsObject = {
     noParent: 'Nessun Genitore',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Rimuovi da {{label}}',
-    saveMoveAsDraft: 'Salva lo spostamento come bozza',
     searchLabel: 'Cerca {{label}}',
     searchResults: 'Trovati: {{count}}',
   },

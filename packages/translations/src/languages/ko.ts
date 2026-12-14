@@ -584,8 +584,6 @@ export const koTranslations: DefaultTranslationsObject = {
     yes: '네',
   },
   hierarchy: {
-    draftMoveDescription:
-      '하위 페이지는 연결된 상태로 유지됩니다. 이 페이지를 게시하면 새 위치가 적용됩니다.',
     folderLocation: '폴더 위치',
     goTo: '"{{name}}"로 이동하십시오.',
     invalidParent: '다른 상위 문서를 선택하세요. 이 항목을 선택하면 순환이 발생합니다.',
@@ -596,7 +594,6 @@ export const koTranslations: DefaultTranslationsObject = {
     noParent: '부모 없음',
     noResults: 'No results for "{{query}}"',
     removeFrom: '{{label}}에서 제거',
-    saveMoveAsDraft: '이동을 초안으로 저장',
     searchLabel: '{{label}} 검색',
     searchResults: '{{count}}개 찾음',
   },

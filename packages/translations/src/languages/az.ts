@@ -593,8 +593,6 @@ export const azTranslations: DefaultTranslationsObject = {
     yes: 'Bəli',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Alt səhifələr bağlı qalır. Yeni yerləşmə bu səhifəni dərc etdikdə qüvvəyə minir.',
     folderLocation: 'Qovluğun yeri',
     goTo: '"{{name}}" -a keçin',
     invalidParent: 'Başqa üst sənəd seçin. Bu seçim dövrə yaradacaq.',
@@ -605,7 +603,6 @@ export const azTranslations: DefaultTranslationsObject = {
     noParent: 'Heç bir Valideyn',
     noResults: 'No results for "{{query}}"',
     removeFrom: '{{label}}-dan silin',
-    saveMoveAsDraft: 'Köçürməni qaralama kimi saxla',
     searchLabel: 'Axtar {{label}}',
     searchResults: '{{count}} tapıldı',
   },

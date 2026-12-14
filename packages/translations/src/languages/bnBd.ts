@@ -589,7 +589,6 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     yes: 'হ্যাঁ',
   },
   hierarchy: {
-    draftMoveDescription: 'অধীনস্থ পৃষ্ঠাগুলো সংযুক্ত থাকবে। এই পৃষ্ঠা প্রকাশ করলে নতুন অবস্থান কার্যকর হবে।',
     folderLocation: 'ফোল্ডারের অবস্থান',
     goTo: '"{{name}}" এ যান',
     invalidParent: 'অন্য একটি মূল নথি বেছে নিন। এই নির্বাচন একটি চক্র তৈরি করবে।',
@@ -600,7 +599,6 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     noParent: 'কোন অভিভাবক নেই',
     noResults: 'No results for "{{query}}"',
     removeFrom: '{{label}} থেকে সরান',
-    saveMoveAsDraft: 'স্থানান্তরটি খসড়া হিসেবে সংরক্ষণ করুন',
     searchLabel: 'অনুসন্ধান করুন {{label}}',
     searchResults: '{{count}}টি পাওয়া গেছে',
   },

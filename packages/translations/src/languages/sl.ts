@@ -586,8 +586,6 @@ export const slTranslations: DefaultTranslationsObject = {
     yes: 'Da',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Podstrani ostanejo povezane. Nova lokacija začne veljati, ko objavite to stran.',
     folderLocation: 'Lokacija mape',
     goTo: 'Pojdite na "{{name}}"',
     invalidParent: 'Izberite drug nadrejeni dokument. Ta izbira bi ustvarila zanko.',
@@ -598,7 +596,6 @@ export const slTranslations: DefaultTranslationsObject = {
     noParent: 'Brez nadrejenega',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Odstrani iz {{label}}',
-    saveMoveAsDraft: 'Shrani premik kot osnutek',
     searchLabel: 'Iskanje {{label}}',
     searchResults: 'Najdeno: {{count}}',
   },

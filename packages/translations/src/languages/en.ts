@@ -587,8 +587,6 @@ export const enTranslations = {
     yes: 'Yes',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Child pages stay attached. The new location goes live when you publish this page.',
     folderLocation: 'Folder location',
     goTo: 'Go to "{{name}}"',
     invalidParent: 'Choose a different parent. This selection would create a loop.',
@@ -599,7 +597,6 @@ export const enTranslations = {
     noParent: 'No Parent',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Remove from {{label}}',
-    saveMoveAsDraft: 'Save move as draft',
     searchLabel: 'Search {{label}}',
     searchResults: 'Found {{count}}',
   },

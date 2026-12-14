@@ -575,8 +575,6 @@ export const arTranslations: DefaultTranslationsObject = {
     yes: 'نعم',
   },
   hierarchy: {
-    draftMoveDescription:
-      'تبقى الصفحات الفرعية مرتبطة بهذه الصفحة. يصبح الموقع الجديد ساريًا عند نشر هذه الصفحة.',
     folderLocation: 'موقع المجلد',
     goTo: 'اذهب إلى "{{name}}"',
     invalidParent: 'اختر عنصرًا أبًا آخر. سيؤدي هذا الاختيار إلى إنشاء حلقة.',
@@ -587,7 +585,6 @@ export const arTranslations: DefaultTranslationsObject = {
     noParent: 'لا والدين',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'إزالة من {{label}}',
-    saveMoveAsDraft: 'حفظ النقل كمسودة',
     searchLabel: 'البحث {{label}}',
     searchResults: 'تم العثور على {{count}}',
   },

@@ -22,7 +22,6 @@ export type UseHierarchyModalArgs = {
 export type HierarchyModalProps = {
   readonly confirmLabel?: string
   readonly confirmMoveToRoot?: boolean
-  readonly description?: string
   readonly hasMany?: boolean
   readonly initialSelections?: (number | string)[]
   /** Disables the confirm and move to root actions while a save is running */

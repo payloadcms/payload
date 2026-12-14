@@ -588,8 +588,6 @@ export const viTranslations: DefaultTranslationsObject = {
     yes: 'Có',
   },
   hierarchy: {
-    draftMoveDescription:
-      'Các trang con vẫn được liên kết. Vị trí mới có hiệu lực khi bạn xuất bản trang này.',
     folderLocation: 'Vị trí thư mục',
     goTo: 'Đi đến "{{name}}"',
     invalidParent: 'Chọn tài liệu cha khác. Lựa chọn này sẽ tạo ra vòng lặp.',
@@ -600,7 +598,6 @@ export const viTranslations: DefaultTranslationsObject = {
     noParent: 'Không có bố mẹ',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Xóa khỏi {{label}}',
-    saveMoveAsDraft: 'Lưu việc di chuyển dưới dạng bản nháp',
     searchLabel: 'Tìm kiếm {{label}}',
     searchResults: 'Tìm thấy {{count}}',
   },
