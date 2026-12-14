@@ -1139,8 +1139,8 @@ importers:
   packages/plugin-mcp:
     dependencies:
       '@modelcontextprotocol/server':
-        specifier: 2.4.0
-        version: 2.4.0
+        specifier: 2.5.0
+        version: 2.5.0
       tsx:
         specifier: 4.23.15
         version: 4.23.15
@@ -2313,106 +2313,6 @@ importers:
         specifier: 5.0.1
         version: 5.0.1(@opentelemetry/api@1.10.0)(@types/node@24.12.3)(@vitest/browser-playwright@5.0.1)(@vitest/ui@5.0.1)(happy-dom@21.0.4(bufferutil@4.2.0))(jsdom@28.0.0(@noble/hashes@1.8.0)(supports-color@10.2.2))(vite@8.3.0(@types/node@24.12.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
 
-  templates/with-cloudflare-d1-tanstack:
-    dependencies:
-      '@payloadcms/db-d1-sqlite':
-        specifier: workspace:*
-        version: link:../../packages/db-d1-sqlite
-      '@payloadcms/richtext-lexical':
-        specifier: workspace:*
-        version: link:../../packages/richtext-lexical
-      '@payloadcms/storage-r2':
-        specifier: workspace:*
-        version: link:../../packages/storage-r2
-      '@payloadcms/tanstack-start':
-        specifier: workspace:*
-        version: link:../../packages/tanstack-start
-      '@payloadcms/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
-      '@tanstack/react-router':
-        specifier: 1.170.44
-        version: 1.170.44(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tanstack/react-start':
-        specifier: 1.169.2
-        version: 1.169.2(@types/react@19.3.3)(@vitejs/plugin-rsc@0.5.41(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.0(@types/node@24.12.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(rollup@4.59.0)(supports-color@10.2.2)(vite@8.3.0(@types/node@24.12.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.113.0(@swc/core@1.15.3(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(sharp@0.35.5(@types/node@24.12.3)))
-      cross-env:
-        specifier: 10.1.0
-        version: 10.1.0
-      dotenv:
-        specifier: 16.4.7
-        version: 16.4.7
-      graphql:
-        specifier: 16.8.1
-        version: 16.8.1
-      payload:
-        specifier: workspace:*
-        version: link:../../packages/payload
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: 19.3.1
-        version: 19.3.1(react@19.3.1)
-      vite:
-        specifier: 8.3.0
-        version: 8.3.0(@types/node@24.12.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
-    devDependencies:
-      '@cloudflare/vite-plugin':
-        specifier: 1.70.2
-        version: 1.70.2(@types/node@24.12.3)(bufferutil@4.2.0)(vite@8.3.0(@types/node@24.12.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(workerd@1.20261123.1)(wrangler@4.168.0(@types/node@24.12.3)(bufferutil@4.2.0)(vitest@5.0.1))
-      '@eslint/js':
-        specifier: 9.39.2
-        version: 9.39.2
-      '@playwright/test':
-        specifier: 1.63.0
-        version: 1.63.0
-      '@testing-library/react':
-        specifier: 16.3.0
-        version: 16.3.0(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@types/node':
-        specifier: 24.12.3
-        version: 24.12.3
-      '@types/react':
-        specifier: 19.3.3
-        version: 19.3.3
-      '@types/react-dom':
-        specifier: 19.3.0
-        version: 19.3.0(@types/react@19.3.3)
-      '@vitejs/plugin-react':
-        specifier: 6.0.3
-        version: 6.0.3(babel-plugin-react-compiler@1.0.0)(vite@8.3.0(@types/node@24.12.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-      '@vitejs/plugin-rsc':
-        specifier: ^0.5.38
-        version: 0.5.41(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.0(@types/node@24.12.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-      eslint:
-        specifier: ^9.16.0
-        version: 9.39.2(jiti@2.7.0)(supports-color@10.2.2)
-      jsdom:
-        specifier: 28.0.0
-        version: 28.0.0(@noble/hashes@1.8.0)(supports-color@10.2.2)
-      oxfmt:
-        specifier: ^0.73.0
-        version: 0.73.0
-      tsx:
-        specifier: 4.23.15
-        version: 4.23.15
-      typescript:
-        specifier: npm:@typescript/typescript6@6.0.2
-        version: '@typescript/typescript6@6.0.2'
-      typescript-eslint:
-        specifier: 8.26.1
-        version: 8.26.1(@typescript/typescript6@6.0.2)(eslint@9.39.2(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)
-      vite-tsconfig-paths:
-        specifier: 6.0.5
-        version: 6.0.5(@typescript/typescript6@6.0.2)(supports-color@10.2.2)(vite@8.3.0(@types/node@24.12.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-      vitest:
-        specifier: 5.0.1
-        version: 5.0.1(@opentelemetry/api@1.10.0)(@types/node@24.12.3)(@vitest/browser-playwright@5.0.1)(@vitest/ui@5.0.1)(happy-dom@21.0.4(bufferutil@4.2.0))(jsdom@28.0.0(@noble/hashes@1.8.0)(supports-color@10.2.2))(vite@8.3.0(@types/node@24.12.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-      wrangler:
-        specifier: ~4.168.0
-        version: 4.168.0(@cloudflare/workers-types@4.20260218.0)(@types/node@24.12.3)(bufferutil@4.2.0)(vitest@5.0.1)
-
   test:
     dependencies:
       recharts:
@@ -2441,11 +2341,11 @@ importers:
         specifier: 2.14.4
         version: 2.14.4
       '@modelcontextprotocol/client':
-        specifier: 2.4.0
-        version: 2.4.0
+        specifier: 2.5.0
+        version: 2.5.0
       '@modelcontextprotocol/server':
-        specifier: 2.4.0
-        version: 2.4.0
+        specifier: 2.5.0
+        version: 2.5.0
       '@next/env':
         specifier: 16.5.0
         version: 16.5.0
@@ -2481,7 +2381,7 @@ importers:
         version: link:../packages/email-resend
       '@payloadcms/figma':
         specifier: latest
-        version: 1.0.0-beta.6(@payloadcms/plugin-cloud-storage@packages+plugin-cloud-storage)(@payloadcms/richtext-lexical@packages+richtext-lexical)(@payloadcms/translations@packages+translations)(@payloadcms/ui@packages+ui)(bare-buffer@3.7.4)(payload@packages+payload)(react@19.3.1)
+        version: 1.0.0-beta.7(@payloadcms/plugin-cloud-storage@packages+plugin-cloud-storage)(@payloadcms/richtext-lexical@packages+richtext-lexical)(@payloadcms/translations@packages+translations)(@payloadcms/ui@packages+ui)(bare-buffer@3.7.4)(payload@packages+payload)(react@19.3.1)
       '@payloadcms/graphql':
         specifier: workspace:*
         version: link:../packages/graphql
@@ -3848,12 +3748,6 @@ packages:
     peerDependenciesMeta:
       workerd:
         optional: true
-
-  '@cloudflare/vite-plugin@1.70.2':
-    resolution: {integrity: sha512-8bxssxmIrhB2279SyOY6BsmgR5BDVy58qcIeOzxJxPPyMXxm0VNPvh43SgNDM81DZtJQ7gDOoVssdbY4uojYSg==}
-    peerDependencies:
-      vite: ^6.1.0 || ^7.0.0 || ^8.0.0
-      wrangler: ^4.168.0
 
   '@cloudflare/workerd-darwin-64@1.20261123.1':
     resolution: {integrity: sha512-eHJEySbW8swWiAYYaOn4LdtHQEPfug9oetPATkaXbsYxjsMX+nfyJ16//2ghXws8npxA+ZJkt5RYpimFfVdgkQ==}
@@ -5562,16 +5456,16 @@ packages:
     engines: {node: '>=16.13'}
     deprecated: Miniflare v2 is no longer supported. Please upgrade to Miniflare v4
 
-  '@modelcontextprotocol/client@2.4.0':
-    resolution: {integrity: sha512-LgrD2OphHuG12vfKFKz6SOnq7bKHQmhGJIAYdD+MZBn2npHEyry6uD8zvktodtl5CQM85MO0anUyD9JwmUmxww==}
+  '@modelcontextprotocol/client@2.5.0':
+    resolution: {integrity: sha512-timRBD/kfCcYsLoo8IVonaNJmMx5HHBe74gpdCqShZwykkW9XyhUXbvO6M6Fq1KYrs3bOnJ8VKw36hji8lSscQ==}
     engines: {node: '>=20'}
 
-  '@modelcontextprotocol/core@2.4.0':
-    resolution: {integrity: sha512-z8QBKqdfXLPzkLQuG4xp8hrVEMm1PZ1IgxMN2sMbJiFiAKOWXnAzogXn2W4aqIBlP1ea6U5yiqVquvUNM1Cj6Q==}
+  '@modelcontextprotocol/core@2.5.0':
+    resolution: {integrity: sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A==}
     engines: {node: '>=20'}
 
-  '@modelcontextprotocol/server@2.4.0':
-    resolution: {integrity: sha512-rgR9yxSaAJ+bcsi/XroT/S2AfPiIWloXAnrdfYSCms9ivVju0ishu/wW0J21Ho6+ZOR1r7RyeRbjiRuF87ix5Q==}
+  '@modelcontextprotocol/server@2.5.0':
+    resolution: {integrity: sha512-+dFfxiExDbgLF9rvHgEHbgXUwtl2aGjHNcnPZpnlakm8CSqGj6a47tOJhHAvyk2dwiwZurvtszEtmfrfn3iI5g==}
     engines: {node: '>=20'}
 
   '@monaco-editor/loader@1.7.0':
@@ -6747,8 +6641,8 @@ packages:
     resolution: {integrity: sha512-7FNeNl8NCE7aINx7WXiKQrPYZWC/hvrTsmk6zmxbI7LTXE7hVek/n8AfVgpe2y82zl3w0HvCHN0bVKMBoJcC0w==}
     engines: {node: '>= 10.0.0'}
 
-  '@payloadcms/figma@1.0.0-beta.6':
-    resolution: {integrity: sha512-YNFakk0KjEicTRhIvg9vIPj7Niq44Lw7AY6zYmQsu3jQw194KElEc4exm0MPmL9WQC0ED7BKA99PIUkRJI2x9Q==}
+  '@payloadcms/figma@1.0.0-beta.7':
+    resolution: {integrity: sha512-h2GXVqpg1mBuKTcWnodARaeKtL4w6Aiuf1L1p9enzgB6wYiEQMdhM18eOtkLaMAHdYZsbS7yrgykZODDHVMlng==}
     hasBin: true
     peerDependencies:
       '@payloadcms/plugin-cloud-storage': '>=4.0.0-beta.9 <4.0.0-internal'
@@ -10100,10 +9994,6 @@ packages:
     resolution: {integrity: sha512-GsYosgnACZTADcmEyJctkJIoqAhHjttw7RsFrVoJNXbsWWqaq6Ym+7kZjq6mS45O0jij6vtiReppKQEtqWy6Dw==}
     engines: {node: '>=20'}
     hasBin: true
-
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
-    engines: {node: '>= 8'}
 
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
@@ -15362,18 +15252,6 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.22.0:
-    resolution: {integrity: sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
   ws@8.23.1:
     resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
@@ -17204,21 +17082,6 @@ snapshots:
     optionalDependencies:
       workerd: 1.20261123.1
 
-  '@cloudflare/vite-plugin@1.70.2(@types/node@24.12.3)(bufferutil@4.2.0)(vite@8.3.0(@types/node@24.12.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(workerd@1.20261123.1)(wrangler@4.168.0(@types/node@24.12.3)(bufferutil@4.2.0)(vitest@5.0.1))':
-    dependencies:
-      '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261123.1)
-      miniflare: 5.20261123.1-beta(@types/node@24.12.3)(bufferutil@4.2.0)
-      unenv: 2.0.0-rc.24
-      vite: 8.3.0(@types/node@24.12.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
-      wrangler: 4.168.0(@cloudflare/workers-types@4.20260218.0)(@types/node@24.12.3)(bufferutil@4.2.0)(vitest@5.0.1)
-      ws: 8.22.0(bufferutil@4.2.0)
-    transitivePeerDependencies:
-      - '@types/node'
-      - bufferutil
-      - kerberos
-      - utf-8-validate
-      - workerd
-
   '@cloudflare/workerd-darwin-64@1.20261123.1':
     optional: true
 
@@ -18691,9 +18554,10 @@ snapshots:
     dependencies:
       '@miniflare/shared': 2.14.4
 
-  '@modelcontextprotocol/client@2.4.0':
+  '@modelcontextprotocol/client@2.5.0':
     dependencies:
-      '@modelcontextprotocol/core': 2.4.0
+      '@modelcontextprotocol/core': 2.5.0
+      '@opentelemetry/api': 1.9.1
       cross-spawn: 7.1.2
       eventsource: 3.0.7
       eventsource-parser: 3.1.1
@@ -18701,13 +18565,14 @@ snapshots:
       pkce-challenge: 5.0.2
       zod: 4.6.7
 
-  '@modelcontextprotocol/core@2.4.0':
+  '@modelcontextprotocol/core@2.5.0':
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/server@2.4.0':
+  '@modelcontextprotocol/server@2.5.0':
     dependencies:
-      '@modelcontextprotocol/core': 2.4.0
+      '@modelcontextprotocol/core': 2.5.0
+      '@opentelemetry/api': 1.9.1
       zod: 4.6.7
 
   '@monaco-editor/loader@1.7.0':
@@ -19768,7 +19633,7 @@ snapshots:
       '@parcel/watcher-win32-x64': 2.6.0
     optional: true
 
-  '@payloadcms/figma@1.0.0-beta.6(@payloadcms/plugin-cloud-storage@packages+plugin-cloud-storage)(@payloadcms/richtext-lexical@packages+richtext-lexical)(@payloadcms/translations@packages+translations)(@payloadcms/ui@packages+ui)(bare-buffer@3.7.4)(payload@packages+payload)(react@19.3.1)':
+  '@payloadcms/figma@1.0.0-beta.7(@payloadcms/plugin-cloud-storage@packages+plugin-cloud-storage)(@payloadcms/richtext-lexical@packages+richtext-lexical)(@payloadcms/translations@packages+translations)(@payloadcms/ui@packages+ui)(bare-buffer@3.7.4)(payload@packages+payload)(react@19.3.1)':
     dependencies:
       '@clack/prompts': 0.11.0
       '@cloudflare/workers-types': 5.20261205.1
@@ -19778,7 +19643,7 @@ snapshots:
       archiver: 7.0.1(bare-buffer@3.7.4)
       arg: 5.0.2
       conf: 13.1.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       dotenv: 16.4.7
       env-paths: 3.0.0
       jose: 6.2.12
@@ -23815,12 +23680,6 @@ snapshots:
     dependencies:
       '@epic-web/invariant': 1.0.0
       cross-spawn: 7.1.2
-
-  cross-spawn@7.0.6:
-    dependencies:
-      path-key: 3.1.1
-      shebang-command: 2.0.0
-      which: 2.0.2
 
   cross-spawn@7.1.2:
     dependencies:
@@ -29958,10 +29817,6 @@ snapshots:
       signal-exit: 4.1.0
 
   ws@8.21.0(bufferutil@4.2.0):
-    optionalDependencies:
-      bufferutil: 4.2.0
-
-  ws@8.22.0(bufferutil@4.2.0):
     optionalDependencies:
       bufferutil: 4.2.0
 

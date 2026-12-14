@@ -1605,6 +1605,8 @@ export type Config = {
         editor?: Config['editor']
       }
     | false
+  /** Attach methods to the Payload instance before database initialization and again on config reload. */
+  localAPI?: Array<(args: { payload: Payload }) => Promise<void> | void>
   /**
    * Translate your content to different languages/locales.
    *
