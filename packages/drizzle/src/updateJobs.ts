@@ -14,6 +14,10 @@ import { getPrimaryDb } from './utilities/getPrimaryDb.js'
 import { getTransaction } from './utilities/getTransaction.js'
 import { markWrite } from './utilities/readAfterWrite.js'
 
+const isJobRelease = (data: Record<string, unknown>): boolean =>
+  data.processingUntil === null &&
+  Object.keys(data).every((field) => field === 'processingUntil' || field === 'updatedAt')
+
 const isInitialJobClaim = (data: Record<string, unknown>): boolean =>
   typeof data.processingToken === 'string' &&
   typeof data.processingUntil === 'string' &&
@@ -127,6 +131,8 @@ export const updateJobs: UpdateJobs = async function updateMany(
   }
 
   const results = []
+  const table = this.tables[tableName]
+  const releaseOnly = useOptimizedUpsertRow && isJobRelease(data)
 
   // TODO: We need to batch this to reduce the amount of db calls. This can get very slow if we are updating a lot of rows.
   for (const job of jobs.docs) {
@@ -148,6 +154,13 @@ export const updateJobs: UpdateJobs = async function updateMany(
       operation: 'update',
       req,
       tableName,
+      // Only release the lease that was read above. If another worker claimed the job in the
+      // meantime, it holds a new processingToken and its lease must stay in place.
+      where: releaseOnly
+        ? job.processingToken
+          ? eq(table.processingToken, job.processingToken as string)
+          : isNull(table.processingToken)
+        : undefined,
     })
 
     results.push(result)
