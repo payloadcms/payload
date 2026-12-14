@@ -292,6 +292,31 @@ test.suite('Localized filename database indexes', { config: './config.ts' }, () 
   )
 
   test.options(
+    'uses the cast filename from a MongoDB upsert equality filter',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const collection = 'localized-unversioned'
+      const doc = await payload.db.upsert({
+        collection,
+        data: { $set: { 'filename.fr': 'french.txt' } },
+        locale: 'en',
+        where: { filename: { equals: 123 } },
+      })
+      expect(doc.filename).toEqual({ en: '123', fr: 'french.txt' })
+      await expect(
+        payload.db.create({ collection, data: { filename: { de: '123' } } }),
+      ).rejects.toMatchObject({ data: { errors: [{ path: 'filename' }] } })
+      const same = await payload.db.upsert({
+        collection,
+        data: { $set: { 'filename.fr': 'updated.txt' } },
+        locale: 'en',
+        where: { filename: { equals: '123' } },
+      })
+      expect(same).toMatchObject({ id: doc.id, filename: { en: '123', fr: 'updated.txt' } })
+    },
+  )
+
+  test.options(
     'indexes filenames from a MongoDB upsert filter and preserves unrelated locale changes',
     { db: 'mongo' },
     async ({ payload }) => {

@@ -95,7 +95,9 @@ export async function updateLocalizedFilenames({
       readChanges({ fields, operator })
     }
   }
-  const insertFilenames = options.upsert ? getInsertFilenames({ filter: query }) : {}
+  const insertFilenames = options.upsert
+    ? getInsertFilenames({ filter: Model.findOne(query, null, options).cast() })
+    : {}
   if (!changes.length && !Object.keys(insertFilenames).length) {
     return { update }
   }
