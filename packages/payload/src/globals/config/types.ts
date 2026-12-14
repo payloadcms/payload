@@ -288,15 +288,15 @@ export type GlobalConfig<TSlug extends GlobalSlug = any> = {
     interface?: string
   }
   versions?: boolean | IncomingGlobalVersions
-} & WithGenerateFrontendURL<GenerateGlobalFrontendURL<TSlug>> &
-  Pick<
-    WithSelectFn<
-      IsAny<SelectFromGlobalSlug<TSlug>> extends true
-        ? SelectIncludeType
-        : SelectFromGlobalSlug<TSlug>
-    >,
-    'select'
-  >
+} & Pick<
+  WithSelectFn<
+    IsAny<SelectFromGlobalSlug<TSlug>> extends true
+      ? SelectIncludeType
+      : SelectFromGlobalSlug<TSlug>
+  >,
+  'select'
+> &
+  WithGenerateFrontendURL<GenerateGlobalFrontendURL<TSlug>>
 
 export interface SanitizedGlobalConfig
   extends

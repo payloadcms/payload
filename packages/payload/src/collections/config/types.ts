@@ -797,15 +797,15 @@ export type CollectionConfig<TSlug extends CollectionSlug = any> = {
    * @default false // disable versioning
    */
   versions?: boolean | IncomingCollectionVersions
-} & WithGenerateFrontendURL<GenerateCollectionFrontendURL<TSlug>> &
-  Pick<
-    WithSelectFn<
-      IsAny<SelectFromCollectionSlug<TSlug>> extends true
-        ? SelectIncludeType
-        : SelectFromCollectionSlug<TSlug>
-    >,
-    'select'
-  >
+} & Pick<
+  WithSelectFn<
+    IsAny<SelectFromCollectionSlug<TSlug>> extends true
+      ? SelectIncludeType
+      : SelectFromCollectionSlug<TSlug>
+  >,
+  'select'
+> &
+  WithGenerateFrontendURL<GenerateCollectionFrontendURL<TSlug>>
 
 export type SanitizedJoin = {
   /**
