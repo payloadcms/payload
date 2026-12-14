@@ -229,7 +229,7 @@ export const toAdminPageHead = (
       'og:locale': og.locale,
       'og:site_name': og.siteName,
       'og:title': getTitleString(og.title),
-      'og:type': og.type,
+      'og:type': 'type' in og ? og.type : undefined,
       'og:url': ogURL ? toPageRelativeURL(ogURL) : undefined,
     })
   }
@@ -239,8 +239,9 @@ export const toAdminPageHead = (
   if (og || twitter) {
     const image = twitter?.images ? asList(twitter.images)[0] : ogImage
     const imageURL = urlOf(image)
+    const card = twitter && 'card' in twitter ? twitter.card : undefined
     addMeta(head, 'name', {
-      'twitter:card': twitter?.card ?? (imageURL ? 'summary_large_image' : 'summary'),
+      'twitter:card': card ?? (imageURL ? 'summary_large_image' : 'summary'),
       'twitter:creator': twitter?.creator,
       'twitter:creator:id': twitter?.creatorId,
       'twitter:description': twitter?.description ?? og?.description,

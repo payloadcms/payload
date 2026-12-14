@@ -142,8 +142,6 @@ export type {
   MetadataIcon,
   MetadataIconDescriptor,
   MetadataIcons,
-  MetadataImage,
-  MetadataImageDescriptor,
   MetadataOpenGraph,
   MetadataRobots,
   MetadataTemplateString,

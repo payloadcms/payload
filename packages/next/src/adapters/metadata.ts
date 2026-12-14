@@ -26,6 +26,5 @@ export const generatePageMetadata = async ({
 
   const metadata = await generateMetadata({ adminViews, config, i18n, params })
 
-  // The `Promise<Metadata>` return type fails to compile if `PayloadMetadata` drifts from Next's.
   return metadata
 }

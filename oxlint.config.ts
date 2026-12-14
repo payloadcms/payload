@@ -42,6 +42,7 @@ export default defineConfig({
     'src/**/*.spec.*',
     'tools/**/*.spec.*',
     'packages/payload/rollup.dts.config.mjs',
+    'packages/payload/src/admin/metadata.generated.ts',
     'scripts/**/*.js',
     'packages/plugin-mcp/bin.js',
     'packages/translations/bundleDateFNSLocales.js',
