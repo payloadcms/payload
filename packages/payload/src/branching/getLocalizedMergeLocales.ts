@@ -34,6 +34,10 @@ export function getLocalizedMergeLocales({
 
   // A create carries the entire stored row. Its secondary locales still need validation.
   if (operation === 'create') {
+    const status = data._status
+    if (status && typeof status === 'object') {
+      return localization.localeCodes.filter((locale) => Object.hasOwn(status, locale))
+    }
     return localization.localeCodes
   }
 

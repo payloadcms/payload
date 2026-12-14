@@ -97,10 +97,15 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         delete row.updatedAt
       }
 
-      const hasDataToUpdate = row && Object.keys(row)?.length
+      const localeTableName = `${tableName}${adapter.localesSuffix}`
+      const updatesLocaleBranch =
+        typeof row[branchField] === 'string' &&
+        adapter.rawTables[localeTableName]?.columns[branchField]
+
+      const hasDataToUpdate = Object.keys(row).length > 0
 
       // Then, handle regular row update
-      if (ignoreResult) {
+      if (ignoreResult && !updatesLocaleBranch) {
         if (hasDataToUpdate) {
           // Only update row if there is something to update.
           // A single $push can complete without updating the document row.
@@ -141,7 +146,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         })
       }
 
-      if (findManyKeysLength === 0 || hasOnlyColumns) {
+      if (!updatesLocaleBranch && (findManyKeysLength === 0 || hasOnlyColumns)) {
         // Optimization - No need for joins => can simply use returning(). This is optimal for very simple collections
         // without complex fields that live in separate tables like blocks, arrays, relationships, etc.
 
@@ -185,6 +190,30 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
       }
 
       insertedRow = docs[0]
+
+      // Localized unique indexes include the branch on each locale row.
+      // Promoting only the parent would leave its slugs indexed on the source branch.
+      if (updatesLocaleBranch) {
+        const localeTable = adapter.tables[localeTableName]
+        await drizzle
+          .update(localeTable)
+          .set({ [branchField]: row[branchField] })
+          .where(eq(localeTable._parentID, insertedRow.id))
+          .catch((error: unknown) =>
+            handleUpsertError({
+              id,
+              adapter,
+              collectionSlug,
+              error,
+              globalSlug,
+              req,
+              tableName: localeTableName,
+            }),
+          )
+        if (ignoreResult) {
+          return ignoreResult === 'idOnly' ? ({ id } as T) : null
+        }
+      }
 
       findManyArgs.where = eq(adapter.tables[tableName].id, insertedRow.id)
 
