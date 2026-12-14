@@ -1019,8 +1019,6 @@ export type SidebarTab = {
   }
   /** Disable this tab */
   disabled?: boolean
-  /** Make this tab active by default */
-  isDefaultActive?: boolean
   /**
    * Label for accessibility and tab display.
    * Supports i18n by passing an object with locale keys, or a function with `t` for translations.
@@ -1139,7 +1137,16 @@ type RootAdminConfig = {
     /** Sidebar configuration */
     sidebar?: {
       /** Extensible tab system */
-      tabs?: SidebarTab[]
+      tabs?: {
+        /** Tabs to add to the sidebar. Hierarchy collections add their tabs here. */
+        items?: SidebarTab[]
+        /**
+         * Tab slugs in the order to show them. The built-in Collections tab has the slug `collections`.
+         * Tabs that are not listed come after the listed ones, in their default order.
+         * The first tab is active until the user selects another one.
+         */
+        order?: string[]
+      }
     }
     /**
      * Add custom items to the user menu popup in the admin panel header.

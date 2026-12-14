@@ -1,1 +1,1 @@
-export const DEFAULT_NAV_TAB_SLUG = 'nav'
+export const COLLECTIONS_TAB_SLUG = 'collections'

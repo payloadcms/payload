@@ -451,13 +451,14 @@ function injectSidebarTab({
   config.admin = config.admin || {}
   config.admin.components = config.admin.components || {}
   config.admin.components.sidebar = config.admin.components.sidebar || {}
-  config.admin.components.sidebar.tabs = config.admin.components.sidebar.tabs || []
+  config.admin.components.sidebar.tabs = config.admin.components.sidebar.tabs || {}
+  config.admin.components.sidebar.tabs.items = config.admin.components.sidebar.tabs.items || []
 
   // Check if tab already exists
-  const hasTab = config.admin.components.sidebar.tabs.some((tab) => tab.slug === tabSlug)
+  const hasTab = config.admin.components.sidebar.tabs.items.some((tab) => tab.slug === tabSlug)
 
   if (!hasTab) {
-    config.admin.components.sidebar.tabs.push({
+    config.admin.components.sidebar.tabs.items.push({
       slug: tabSlug,
       components: {
         Content: {

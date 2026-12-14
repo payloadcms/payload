@@ -18,7 +18,9 @@ import {
 import { AlignJustifiedIcon } from '../../icons/AlignJustified/index.js'
 import { groupNavItems } from '../../utilities/groupNavItems.js'
 import { RenderServerComponent } from '../RenderServerComponent/index.js'
+import { COLLECTIONS_TAB_SLUG } from './SidebarTabs/constants.js'
 import { SidebarTabs } from './SidebarTabs/index.js'
+import { sortSidebarTabs } from './SidebarTabs/sortSidebarTabs.js'
 import './index.css'
 
 const baseClass = 'nav'
@@ -187,25 +189,29 @@ export const DefaultNav: React.FC<NavProps> = async (props) => {
     },
   })
 
-  // Build the full tabs array, starting with the default nav tab
-  const allTabs = [
-    {
-      slug: 'nav',
-      components: {
-        Content: (
-          <>
-            {RenderedBeforeNavLinks}
-            <DefaultNavClient groups={groups} navPreferences={navPreferences} />
-            {RenderedAfterNavLinks}
-          </>
-        ),
-        Icon: <AlignJustifiedIcon size={24} />,
+  const sidebarTabsConfig = payload.config.admin?.components?.sidebar?.tabs
+
+  // The built-in Collections tab comes first, unless `order` says otherwise
+  const allTabs = sortSidebarTabs({
+    order: sidebarTabsConfig?.order,
+    tabs: [
+      {
+        slug: COLLECTIONS_TAB_SLUG,
+        components: {
+          Content: (
+            <>
+              {RenderedBeforeNavLinks}
+              <DefaultNavClient groups={groups} navPreferences={navPreferences} />
+              {RenderedAfterNavLinks}
+            </>
+          ),
+          Icon: <AlignJustifiedIcon size={24} />,
+        },
+        label: i18n.t('general:collections'),
       },
-      isDefaultActive: true,
-      label: i18n.t('general:collections'),
-    },
-    ...(payload.config.admin?.components?.sidebar?.tabs?.filter((tab) => !tab.disabled) || []),
-  ]
+      ...(sidebarTabsConfig?.items?.filter((tab) => !tab.disabled) || []),
+    ],
+  })
 
   return (
     <NavWrapper
