@@ -71,8 +71,11 @@ test.suite('Branching: unique fields in drafts', { config: './config.ts' }, () =
   }
 
   for (const indexPath of ['slug', 'slug.en']) {
+    const isCustomIndex = indexPath === 'slug'
     test.options(
-      `should replace a stale unique index on ${indexPath} before autosaving a published page on a branch`,
+      isCustomIndex
+        ? 'should preserve a custom whole-slug constraint until the owner removes it'
+        : 'should replace the generated localized slug index before autosaving on a branch',
       { db: 'mongo' },
       async ({ payload }) => {
         const doc = await payload.create({
@@ -83,7 +86,7 @@ test.suite('Branching: unique fields in drafts', { config: './config.ts' }, () =
         })
         const adapter = payload.db as MongooseAdapter
         const model = adapter.collections[slugDraftsSlug]!
-        const indexName = 'legacy_slug_unique'
+        const indexName = isCustomIndex ? 'legacy_slug_unique' : `${indexPath}_1`
         const originalMigrationDir = adapter.migrationDir
         const migrationDir = await mkdtemp(
           path.resolve(process.cwd(), 'packages/db-mongodb/.tmp-branching-migration-'),
@@ -102,6 +105,10 @@ test.suite('Branching: unique fields in drafts', { config: './config.ts' }, () =
           })
 
         try {
+          // The new non-unique lookup reuses the pre-branch unique index's name.
+          if (!isCustomIndex) {
+            await model.collection.dropIndex(indexName)
+          }
           await model.collection.createIndex(
             { [indexPath]: 1 },
             { name: indexName, sparse: true, unique: true },
@@ -123,9 +130,16 @@ test.suite('Branching: unique fields in drafts', { config: './config.ts' }, () =
           })
           await adapter.migrate()
 
-          expect((await model.collection.indexes()).some(({ name }) => name === indexName)).toBe(
-            false,
-          )
+          const index = (await model.collection.indexes()).find(({ name }) => name === indexName)
+          expect(index).toBeDefined()
+          expect(Boolean(index?.unique)).toBe(isCustomIndex)
+
+          if (isCustomIndex) {
+            await expect(autosave()).rejects.toMatchObject({
+              data: { errors: [{ path: 'slug' }] },
+            })
+            await model.collection.dropIndex(indexName)
+          }
 
           const updated = await autosave()
 
@@ -150,8 +164,11 @@ test.suite('Branching: unique fields in drafts', { config: './config.ts' }, () =
 
           const indexes = await model.collection.indexes()
 
-          if (indexes.some(({ name }) => name === indexName)) {
+          if (indexes.some(({ name, unique }) => name === indexName && unique)) {
             await model.collection.dropIndex(indexName)
+          }
+          if (!isCustomIndex) {
+            await model.createIndexes()
           }
         }
       },

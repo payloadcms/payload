@@ -371,7 +371,7 @@ pnpm payload migrate:create enable-branching --file @payloadcms/db-mongodb/branc
 pnpm payload migrate
 ```
 
-The migration preserves existing content, assigning documents without a branch to `main`. It creates branch-aware indexes before replacing corresponding existing unique indexes, including manually created ones. Unrelated indexes are preserved.
+The migration assigns documents without a branch to `main` and creates branch-aware indexes before removing old unique indexes. It removes an index only when its keys, name, and options match a generated constraint. This includes manually created indexes that match exactly. Indexes with custom names or options and unrelated indexes are preserved.
 
 Review warnings about retained custom indexes, which may still block branch copies. If the migration fails, resolve the error and rerun it; completed changes may persist.
 

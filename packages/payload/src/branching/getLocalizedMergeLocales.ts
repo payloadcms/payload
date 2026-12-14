@@ -162,9 +162,13 @@ function hasLocalizedStoredFields({
         return
       }
       if ('localized' in field && field.localized && 'name' in field) {
-        hasLocalizedFields =
-          locale === undefined ||
-          getLocaleValue({ locale, value: (ref as JsonObject)[field.name] }) != null
+        if (locale === undefined) {
+          hasLocalizedFields = true
+          return true
+        }
+        const value = getLocaleValue({ locale, value: (ref as JsonObject)[field.name] })
+        // MongoDB can default _status to draft even when a locale has no translated content.
+        hasLocalizedFields = value != null && !(field.name === '_status' && value === 'draft')
       } else if (
         field.type === 'richText' &&
         typeof field.editor === 'object' &&

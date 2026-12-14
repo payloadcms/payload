@@ -66,9 +66,9 @@ test.suite(
           { 'version.heroTitle': 'legacy global' },
           { $set: { _branch: null } },
         )
-        await adapter.collections[uniqueSlug].collection.createIndex(
+        const legacyIndex = await adapter.collections[uniqueSlug].collection.createIndex(
           { slug: 1 },
-          { name: 'legacy_slug_unique', sparse: true, unique: true },
+          { sparse: true, unique: true },
         )
 
         await expect(
@@ -102,7 +102,7 @@ test.suite(
 
         const indexes = await adapter.collections[uniqueSlug].collection.indexes()
 
-        expect(indexes.some((index) => index.name === 'legacy_slug_unique')).toBe(false)
+        expect(indexes.some((index) => index.name === legacyIndex)).toBe(false)
 
         const onBranch = await payload.create({
           user: editor,
