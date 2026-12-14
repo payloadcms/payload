@@ -31,6 +31,7 @@ export type RootLayoutData = {
   languageOptions: LanguageOptions
   locale?: string
   permissions: null | SanitizedPermissions
+  shouldShowHelpTooltips: boolean
   suppressHydrationWarning: boolean
   translations: I18nClient['translations']
   user: null | User
@@ -70,6 +71,16 @@ export async function getRootLayoutData({
   )
 
   const navPrefs = await getNavPrefs(req)
+  const helpPreferences = user
+    ? await req.payload.findOne({
+        collection: 'payload-preferences',
+        depth: 0,
+        overrideAccess: false,
+        req: { ...req, transactionID: undefined },
+        user,
+        where: { key: { equals: 'showHelpTooltips' } },
+      })
+    : null
 
   const clientConfig = getClientConfig({
     config,
@@ -93,6 +104,7 @@ export async function getRootLayoutData({
     languageOptions,
     locale: req.locale ?? undefined,
     permissions: user ? permissions : null,
+    shouldShowHelpTooltips: helpPreferences?.value?.showHelpTooltips !== false,
     suppressHydrationWarning:
       config.admin.theme === 'all' || Boolean(config.admin.suppressHydrationWarning),
     theme,

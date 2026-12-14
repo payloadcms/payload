@@ -75,9 +75,12 @@ export const FilePreview: React.FC<Props> = ({
   }
 
   const metaString = (() => {
-    const w = (selectedSizeData?.width ?? data?.width) as number | undefined
-    const h = (selectedSizeData?.height ?? data?.height) as number | undefined
-    const filesize = selectedSizeData?.filesize ?? data?.filesize
+    // Describe only the selected size. A size can leave out values it does not record, such as the
+    // file size of one built when it is requested, and the original's values would be wrong for it.
+    const describedFile = selectedSizeData ?? data
+    const w = describedFile?.width as number | undefined
+    const h = describedFile?.height as number | undefined
+    const filesize = describedFile?.filesize
     const parts: string[] = []
     if (typeof w === 'number' && typeof h === 'number') {
       parts.push(`${w} × ${h}`)
@@ -85,8 +88,8 @@ export const FilePreview: React.FC<Props> = ({
     if (typeof filesize === 'number') {
       parts.push(formatFilesize(filesize))
     }
-    if (data?.mimeType) {
-      parts.push(data.mimeType as string)
+    if (describedFile?.mimeType) {
+      parts.push(describedFile.mimeType as string)
     }
     return parts.join(' – ')
   })()

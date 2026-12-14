@@ -2,13 +2,13 @@ import type { SidebarTabServerProps, Where } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import { DEFAULT_HIERARCHY_TREE_LIMIT, getInitialTreeData } from 'payload'
-import { PREFERENCE_KEYS } from 'payload/shared'
+import { HIERARCHY_CONTENTS_FIELD, PREFERENCE_KEYS } from 'payload/shared'
 import React from 'react'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary
 import { HierarchySidebarTab } from '../../../exports/client/index.js'
-import { TagIcon } from '../../../icons/Tag/index.js'
-import { RenderServerComponent } from '../../RenderServerComponent/index.js'
+import { DiagramIcon } from '../../../icons/Diagram/index.js'
+import { renderCollectionIcon } from '../../CollectionIcon/index.server.js'
 
 export type HierarchySidebarTabServerProps = {
   hierarchyCollectionSlug: string
@@ -44,16 +44,15 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
       ? collectionConfig.hierarchy
       : undefined
 
-  const IconComponent = hierarchyConfig?.admin?.components?.SmallIcon
-  const icon = IconComponent ? (
-    RenderServerComponent({
-      clientProps: { size: 16 },
-      Component: IconComponent,
+  const Icon = collectionConfig?.hierarchy ? (
+    renderCollectionIcon({
+      collectionConfig,
       importMap: payload.importMap,
-      key: `hierarchy-sidebar-icon-${hierarchyCollectionSlug}`,
+      placement: 'sidebar-tree',
+      sizeVariant: 'small',
     })
   ) : (
-    <TagIcon size={16} />
+    <DiagramIcon size={16} />
   )
 
   try {
@@ -67,9 +66,8 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
     // STEP 1: Load user's expanded node preferences
     const preferenceKey = `${PREFERENCE_KEYS.HIERARCHY_TREE}-${hierarchyCollectionSlug}`
 
-    const { docs: preferenceDocs } = await payload.find({
+    const preferences = await payload.findOne({
       collection: 'payload-preferences',
-      limit: 1,
       overrideAccess: false,
       user,
       where: {
@@ -80,8 +78,6 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
         ],
       },
     })
-
-    const preferences = preferenceDocs[0]
 
     if (preferences?.value?.expandedNodes) {
       initialExpandedNodes = preferences.value.expandedNodes
@@ -130,6 +126,7 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
             id: currentNodeId,
             collection: hierarchyCollectionSlug,
             depth: 0,
+            joins: { [HIERARCHY_CONTENTS_FIELD]: false },
             overrideAccess: false,
             user,
           })
@@ -194,7 +191,7 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
       baseFilter={baseFilter}
       collectionSpecificOptions={collectionSpecificOptions}
       hierarchyCollectionSlug={hierarchyCollectionSlug}
-      icon={icon}
+      icon={Icon}
       initialData={initialData}
       initialExpandedNodes={initialExpandedNodes}
       initialSelectedFilters={initialSelectedFilters}

@@ -1,24 +1,27 @@
-import type { TransactionPg } from '../types.js'
-import type { Insert } from './types.js'
+import type { PgTable } from 'drizzle-orm/pg-core'
 
-export const insert: Insert = async function insert({
-  db,
-  onConflictDoUpdate,
-  tableName,
-  values,
-}): Promise<Record<string, unknown>[]> {
-  const table = this.tables[tableName]
-  let result
+import type { BasePostgresAdapter, Insert } from './types.js'
 
-  if (onConflictDoUpdate) {
-    result = await (db as TransactionPg)
-      .insert(table)
-      .values(values)
-      .onConflictDoUpdate(onConflictDoUpdate)
-      .returning()
-  } else {
-    result = await (db as TransactionPg).insert(table).values(values).returning()
+export const insert: Insert = async function insert(
+  this: BasePostgresAdapter,
+  { db, onConflictDoUpdate, returningInOrder, tableName, values },
+): Promise<Record<string, unknown>[]> {
+  const table: PgTable = this.tables[tableName]
+  const insertRows = (connection: typeof db, rows: typeof values) => {
+    const query = connection.insert(table).values(rows)
+    return onConflictDoUpdate
+      ? query.onConflictDoUpdate(onConflictDoUpdate).returning()
+      : query.returning()
   }
 
-  return result
+  if (returningInOrder && Array.isArray(values)) {
+    return db.transaction(async (transaction) => {
+      const inserted = []
+      for (const row of values) {
+        inserted.push(...(await insertRows(transaction, row)))
+      }
+      return inserted
+    })
+  }
+  return insertRows(db, values)
 }

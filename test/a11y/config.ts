@@ -29,11 +29,7 @@ const FolderCollection = {
       required: true,
     },
   ],
-  folders: {
-    joinField: {
-      name: 'documentsAndFolders',
-    },
-  },
+  folders: true,
 } satisfies CollectionConfig
 
 const MediaAltCollection = {
@@ -128,6 +124,10 @@ export default buildConfigWithDefaults({
         {
           code: 'es',
           label: 'Spanish',
+        },
+        {
+          code: 'fr',
+          label: 'French',
         },
       ],
     },

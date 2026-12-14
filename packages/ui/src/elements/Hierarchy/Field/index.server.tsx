@@ -4,29 +4,34 @@ import React from 'react'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary
 import { HierarchyFieldClient } from '../../../exports/client/index.js'
-import { RenderServerComponent } from '../../RenderServerComponent/index.js'
+import { renderCollectionIcon } from '../../CollectionIcon/index.server.js'
 
 export const HierarchyField: React.FC<RelationshipFieldServerProps> = (props) => {
   const { clientField, field, payload } = props
 
   const hierarchySlug = Array.isArray(field.relationTo) ? field.relationTo[0] : field.relationTo
   const hierarchyCollectionConfig = payload.config.collections.find((c) => c.slug === hierarchySlug)
-  const hierarchyConfig =
-    hierarchyCollectionConfig?.hierarchy && typeof hierarchyCollectionConfig.hierarchy === 'object'
-      ? hierarchyCollectionConfig.hierarchy
-      : undefined
-  const Icon = hierarchyConfig?.admin.components.Icon
+  const Icon = hierarchyCollectionConfig?.hierarchy
+    ? renderCollectionIcon({
+        collectionConfig: hierarchyCollectionConfig,
+        importMap: payload.importMap,
+        placement: 'hierarchy-field',
+      })
+    : undefined
 
-  const renderedIcon = RenderServerComponent({
-    Component: Icon,
-    importMap: payload.importMap,
-    key: `hierarchy-field-icon-${hierarchySlug}`,
-  })
+  const MoveDrawerIcon = hierarchyCollectionConfig?.hierarchy
+    ? renderCollectionIcon({
+        collectionConfig: hierarchyCollectionConfig,
+        importMap: payload.importMap,
+        placement: 'move-drawer',
+      })
+    : undefined
 
   return (
     <HierarchyFieldClient
       field={clientField}
-      Icon={renderedIcon}
+      Icon={Icon}
+      MoveDrawerIcon={MoveDrawerIcon}
       path={props.path}
       permissions={props.permissions}
       readOnly={props.readOnly}

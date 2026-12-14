@@ -15,7 +15,7 @@ import type {
 } from '../types.js'
 
 import { getLogger } from '../utils/getLogger.js'
-import { toStandardSchema } from '../utils/toStandardSchema.js'
+import { toOutputSchema, toStandardSchema } from '../utils/toStandardSchema.js'
 
 /**
  * Serving-entry-agnostic core: registers every authorized MCP item onto a fresh
@@ -38,13 +38,21 @@ export const buildMcpServer = ({
 }): McpServer => {
   z.config(z.locales.en())
 
+  const logger = getLogger({ payload: req.payload })
+
   const serverOptions = pluginConfig.mcp?.serverOptions || {}
   const server = new McpServer(
     { name: 'Payload MCP Server', version: '1.0.0', ...serverOptions.serverInfo },
-    serverOptions.options,
+    {
+      // Send SDK diagnostics, such as tool name warnings, to Payload's logger. The SDK default is
+      // `console`, whose `debug` writes to stdout and would corrupt the stdio transport.
+      logger: {
+        debug: (...args) => logger.debug(args.join(' ')),
+        warn: (...args) => logger.warn(args.join(' ')),
+      },
+      ...serverOptions.options,
+    },
   )
-
-  const logger = getLogger({ payload: req.payload })
 
   /**
    * Wrap a tool handler's response with the tool's `overrideResponse`, then
@@ -159,6 +167,9 @@ export const buildMcpServer = ({
               annotations: item.tool.annotations,
               description: item.tool.description,
               inputSchema: toStandardSchema(inputSchema),
+              outputSchema: item.tool.output
+                ? toOutputSchema({ schema: item.tool.output })
+                : undefined,
             },
             async (input: unknown, ctx: ServerContext) =>
               callEntityTool({ input, item, serverContext: ctx }),
@@ -216,6 +227,7 @@ export const buildMcpServer = ({
               annotations: tool.annotations,
               description: tool.description,
               inputSchema: tool.input ? toStandardSchema(tool.input) : undefined,
+              outputSchema: tool.output ? toOutputSchema({ schema: tool.output }) : undefined,
             },
             async (input: unknown, ctx: ServerContext) => {
               const toolInput = (input ?? {}) as Record<string, unknown>

@@ -75,20 +75,6 @@ export const planSegments = ({
   return { concurrency, segments, segmentSize }
 }
 
-export const shouldUseSegmentedUpload = ({
-  collectionTransfer,
-  globalTransfer,
-  size,
-}: {
-  collectionTransfer?: UploadSessionTransferConfig
-  globalTransfer?: UploadSessionTransferConfig
-  size: number
-}): boolean =>
-  size >=
-  (collectionTransfer?.multipartThreshold ??
-    globalTransfer?.multipartThreshold ??
-    defaultTransferConfig.multipartThreshold)
-
 const roundUpToGranularity = ({ granularity, value }: { granularity: number; value: number }) =>
   granularity > 1 ? Math.ceil(value / granularity) * granularity : value
 

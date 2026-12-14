@@ -765,6 +765,34 @@ const CustomComponent: React.FC = () => {
 }
 ```
 
+## useTabsField
+
+The `useTabsField` hook reads or sets which tab a `tabs` field shows. Pass the `path` of the `tabs` field. Call it from any component inside the same form, even before the `tabs` field mounts, for example right before opening a drawer that renders it.
+
+| Property           | Description                                                                                                                                                                                                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`activeTab`**    | The tab that was last set, as a tab name or index. Starts from the user's saved preference, `undefined` if none.                                                                                                                                                                                          |
+| **`setActiveTab`** | Sets the active tab by tab `name` (named tabs) or by index, and saves it to the user's preferences for the document, like clicking a tab. Pass `{ saveToPreferences: false }` as the second argument to change it for this form only. Outside a document, such as in dashboard widgets, nothing is saved. |
+
+**Example:**
+
+```tsx
+'use client'
+import React from 'react'
+
+import { useTabsField } from '@payloadcms/ui'
+
+const CustomComponent: React.FC = () => {
+  const { setActiveTab } = useTabsField({ path: 'content.blocks.0._index-1' })
+
+  return (
+    <button onClick={() => setActiveTab('rule')} type="button">
+      Edit rule
+    </button>
+  )
+}
+```
+
 ## useDocumentInfo
 
 The `useDocumentInfo` hook provides information about the current document being edited, including the following:
@@ -800,6 +828,7 @@ The `useDocumentInfo` hook provides information about the current document being
 | **`unpublishedVersionCount`**      | The number of unpublished versions of the document.                                                                                              |
 | **`updateDocumentEditor`**         | Method to update who is currently editing the document. [More details](./locked-documents).                                                      |
 | **`setData`**                      | Method to update the saved document data.                                                                                                        |
+| **`uploadProgress`**               | Experimental. Bytes sent for the file of the current save, with its status. [More details](../upload/overview#upload-progress).                  |
 | **`uploadStatus`**                 | Status of any uploads in progress ('idle', 'uploading', or 'failed').                                                                            |
 | **`versionCount`**                 | The current version count of the document.                                                                                                       |
 

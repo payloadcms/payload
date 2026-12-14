@@ -13,13 +13,12 @@ import type {
 import { MissingEditorProp } from 'payload'
 import React from 'react'
 
+import { renderCollectionIcon } from '../../../elements/CollectionIcon/index.server.js'
 import { RenderCustomComponent } from '../../../elements/RenderCustomComponent/index.js'
 import { RenderServerComponent } from '../../../elements/RenderServerComponent/index.js'
 import {
   DefaultCell,
-  FolderIcon,
   RenderDefaultCell,
-  TagIcon,
   // eslint-disable-next-line payload/no-imports-from-exports-dir -- MUST reference the exports dir: https://github.com/payloadcms/payload/issues/12002#issuecomment-2791493587
 } from '../../../exports/client/index.js'
 import { hasOptionLabelJSXElement } from '../../../utilities/hasOptionLabelJSXElement.js'
@@ -120,42 +119,23 @@ export function renderCell({
   }
 
   // Check if this is a hierarchy relationship field and pre-render the icon
-  let hierarchyIcon: React.ReactNode = undefined
-  let hierarchySmallIcon: React.ReactNode = undefined
+  let HierarchyIcon: React.ReactNode = undefined
+  let MoveDrawerIcon: React.ReactNode
   if (clientField.type === 'relationship' && 'relationTo' in clientField) {
     const relationTo = clientField.relationTo
     if (typeof relationTo === 'string') {
       const relatedCollectionConfig = payload.collections[relationTo]?.config
-      const hierarchyConfig = relatedCollectionConfig?.hierarchy
-      if (hierarchyConfig && typeof hierarchyConfig === 'object') {
-        const iconComponent = hierarchyConfig.admin?.components?.Icon
-        const smallIconComponent = hierarchyConfig.admin?.components?.SmallIcon
-        if (iconComponent) {
-          // Pre-render the custom icon
-          hierarchyIcon = RenderServerComponent({
-            Component: iconComponent,
-            importMap: payload.importMap,
-            key: `hierarchy-icon-${relationTo}`,
-          })
-        } else {
-          // Use default icon based on allowHasMany
-          hierarchyIcon =
-            hierarchyConfig.allowHasMany === false ? (
-              <FolderIcon key={`hierarchy-icon-${relationTo}`} />
-            ) : (
-              <TagIcon key={`hierarchy-icon-${relationTo}`} />
-            )
-        }
-        // Pre-render the small icon (used in compact display contexts)
-        if (smallIconComponent && smallIconComponent !== iconComponent) {
-          hierarchySmallIcon = RenderServerComponent({
-            Component: smallIconComponent,
-            importMap: payload.importMap,
-            key: `hierarchy-small-icon-${relationTo}`,
-          })
-        } else {
-          hierarchySmallIcon = hierarchyIcon
-        }
+      if (relatedCollectionConfig?.hierarchy) {
+        HierarchyIcon = renderCollectionIcon({
+          collectionConfig: relatedCollectionConfig,
+          importMap: payload.importMap,
+          placement: 'table-cell',
+        })
+        MoveDrawerIcon = renderCollectionIcon({
+          collectionConfig: relatedCollectionConfig,
+          importMap: payload.importMap,
+          placement: 'move-drawer',
+        })
       }
     }
   }
@@ -165,8 +145,8 @@ export function renderCell({
     cellData,
     customCellProps: {
       ...baseCellClientProps.customCellProps,
-      ...(hierarchyIcon ? { hierarchyIcon } : {}),
-      ...(hierarchySmallIcon ? { hierarchySmallIcon } : {}),
+      HierarchyIcon,
+      MoveDrawerIcon,
     },
     field: enrichedClientField,
     link: shouldLink,

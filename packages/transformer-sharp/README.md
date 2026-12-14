@@ -49,6 +49,8 @@ sharpTransformer({
 
 `variants`, `crop`, and `focalPoint` are also written back onto the collection's own sanitized `upload` config at startup (name/`admin`/`generateImageName` only, for `variants`), so the Admin Panel and generated types pick them up. Generated files are stored under each document's `variants` field.
 
+Sharp makes each variant from the retained original with Payload's `transformVariant` hook. Other transformers that accept the variant's file type then run on it, in `upload.transformers` order. See [Main file and variants](https://payloadcms.com/docs/upload/transformers#main-file-and-variants).
+
 ### Dynamic (request-time) resizing
 
 Dynamic resizing is **disabled by default** — resize query parameters are ignored and the original file is served. Enable it for every upload collection, or only the ones that need it:

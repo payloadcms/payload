@@ -22,6 +22,12 @@ export const mediaSlug = 'media'
 export const Tags: CollectionConfig = {
   slug: tagsSlug,
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#FF10F0' }, // Tags - neon pink
+        path: '/components/ColoredTagIcon.tsx#ColoredTagIcon',
+      },
+    },
     useAsTitle: 'name',
   },
   fields: [
@@ -36,16 +42,7 @@ export const Tags: CollectionConfig = {
     },
   ],
   labels: { plural: 'Tags', singular: 'Tag' },
-  tags: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#FF10F0' }, // Tags - neon pink
-          path: '/components/ColoredTagIcon.tsx#ColoredTagIcon',
-        },
-      },
-    },
-  },
+  tags: true,
   versions: false,
 }
 
@@ -53,6 +50,12 @@ export const Tags: CollectionConfig = {
 export const Categories: CollectionConfig = {
   slug: categoriesSlug,
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#DFFF00' }, // Categories - neon yellow
+        path: '/components/ColoredTagIcon.tsx#ColoredTagIcon',
+      },
+    },
     useAsTitle: 'name',
   },
   fields: [
@@ -63,16 +66,7 @@ export const Categories: CollectionConfig = {
     },
   ],
   labels: { plural: 'Categories', singular: 'Category' },
-  tags: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#DFFF00' }, // Categories - neon yellow
-          path: '/components/ColoredTagIcon.tsx#ColoredTagIcon',
-        },
-      },
-    },
-  },
+  tags: true,
   versions: false,
 }
 
