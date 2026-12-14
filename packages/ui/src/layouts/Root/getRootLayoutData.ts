@@ -82,14 +82,16 @@ export async function getRootLayoutData({
       })
     : null
 
-  const clientConfig = getClientConfig({
+  const clientConfig = await applyLocaleFiltering({
+    clientConfig: getClientConfig({
+      config,
+      i18n: req.i18n,
+      importMap,
+      user,
+    }),
     config,
-    i18n: req.i18n,
-    importMap,
-    user,
+    req,
   })
-
-  await applyLocaleFiltering({ clientConfig, config, req })
 
   return {
     clientConfig,

@@ -51,13 +51,16 @@ export const renderListHandler: ServerFunction<
     throw new NotFound(req.t)
   }
 
-  const clientConfig = getClientConfig({
+  const clientConfig = await applyLocaleFiltering({
+    clientConfig: getClientConfig({
+      config,
+      i18n,
+      importMap: payload.importMap,
+      user,
+    }),
     config,
-    i18n,
-    importMap: payload.importMap,
-    user,
+    req,
   })
-  await applyLocaleFiltering({ clientConfig, config, req })
 
   const preferencesKey = `collection-${collectionSlug}`
 
