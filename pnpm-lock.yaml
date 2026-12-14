@@ -145,8 +145,8 @@ importers:
         specifier: 1.2.8
         version: 1.2.8
       mongoose:
-        specifier: 8.22.1
-        version: 8.22.1(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
+        specifier: 8.24.13
+        version: 8.24.13(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
       next:
         specifier: 16.4.6
         version: 16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@22.15.30)(babel-plugin-macros@3.1.0)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)(sass@1.100.0)
@@ -349,11 +349,11 @@ importers:
   packages/db-mongodb:
     dependencies:
       mongoose:
-        specifier: 8.24.10
-        version: 8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
+        specifier: 8.24.13
+        version: 8.24.13(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
       mongoose-paginate-v2:
         specifier: 1.9.5
-        version: 1.9.5(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2))
+        version: 1.9.5(mongoose@8.24.13(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2))
       prompts:
         specifier: 2.4.2
         version: 2.4.2
@@ -12888,8 +12888,8 @@ packages:
     resolution: {integrity: sha512-c0bzt7ElI1CwWiyFSgg9bfhlFcblAoPwr+gmDcLCryClyKaeixWhP9KDGnr13kRPE8KPAuUN3ZZ3jSDxSPvoTg==}
     engines: {node: '>=16.20.1'}
 
-  mongoose@8.24.10:
-    resolution: {integrity: sha512-mvIBeudAZjSXteYMl66KA/2SJoTPAYqkkFLiZK5mzrquNDbDwmtvnK9azSRXKz0TWcCcc5ATG6WiOU0qsp2xNw==}
+  mongoose@8.24.13:
+    resolution: {integrity: sha512-+GST5kx+Lo6Tr0FzdYRbeziqra371I/Nq4IqsZqc7m6pghIzQc8cXLvzWdzT9D6rVdMt5fdzih9qDiZ/5H8QlA==}
     engines: {node: '>=16.20.1'}
 
   mpath@0.8.4:
@@ -22316,7 +22316,7 @@ snapshots:
   '@types/mongoose-aggregate-paginate-v2@1.0.12(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)':
     dependencies:
       '@types/node': 22.19.9
-      mongoose: 8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
+      mongoose: 8.24.13(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@mongodb-js/zstd'
@@ -27200,14 +27200,14 @@ snapshots:
       '@aws-sdk/credential-providers': 3.1059.0
       socks: 2.8.9
 
-  mongoose-lean-virtuals@1.1.1(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)):
+  mongoose-lean-virtuals@1.1.1(mongoose@8.24.13(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)):
     dependencies:
-      mongoose: 8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
+      mongoose: 8.24.13(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)
       mpath: 0.8.4
 
-  mongoose-paginate-v2@1.9.5(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)):
+  mongoose-paginate-v2@1.9.5(mongoose@8.24.13(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2)):
     dependencies:
-      mongoose-lean-virtuals: 1.1.1(mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2))
+      mongoose-lean-virtuals: 1.1.1(mongoose@8.24.13(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2))
     transitivePeerDependencies:
       - mongoose
 
@@ -27230,7 +27230,7 @@ snapshots:
       - socks
       - supports-color
 
-  mongoose@8.24.10(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2):
+  mongoose@8.24.13(@aws-sdk/credential-providers@3.1059.0)(socks@2.8.9)(supports-color@10.2.2):
     dependencies:
       bson: 6.10.4
       kareem: 2.6.3
