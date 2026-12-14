@@ -7,7 +7,6 @@ import { getDataFromFormState } from 'payload/shared'
 import React from 'react'
 
 import { FieldRendererContext } from '../../../forms/RenderFields/context.js'
-import { FolderIcon } from '../../../icons/Folder/index.js'
 import { PlusIcon } from '../../../icons/Plus/index.js'
 import { useAuth } from '../../../providers/Auth/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
@@ -30,8 +29,6 @@ import { FileSidebar } from '../FileSidebar/index.js'
 import { useFormsManager } from '../FormsManager/index.js'
 import { useBulkUpload } from '../index.js'
 import './index.css'
-
-const folderIcon = <FolderIcon />
 
 const baseClass = 'bulk-upload--file-manager'
 
@@ -84,36 +81,38 @@ export function AddingFilesView({ modalSlug }: Props) {
 
   const collectionConfig = getEntityConfig({ collectionSlug })
 
-  const renderFolderField = React.useCallback<ContextType<typeof FieldRendererContext>>(
+  const { HierarchyPickerIcons } = documentSlots
+  const renderHierarchyField = React.useCallback<ContextType<typeof FieldRendererContext>>(
     ({ field, path, permissions, readOnly }) => {
-      if (
-        field.type !== 'relationship' ||
-        typeof field.relationTo !== 'string' ||
-        !field.admin?.custom?.useFolderPickerInBulkUpload
-      ) {
+      if (field.type !== 'relationship' || typeof field.relationTo !== 'string') {
         return
       }
 
       const hierarchy = getEntityConfig({ collectionSlug: field.relationTo })?.hierarchy
-      if (!hierarchy || hierarchy.relatedCollections[collectionSlug]?.fieldName !== path) {
+      const relatedCollection = hierarchy ? hierarchy.relatedCollections[collectionSlug] : undefined
+
+      if (!relatedCollection?.usesHeaderPicker || relatedCollection.fieldName !== path) {
         return
       }
+
+      const icons = HierarchyPickerIcons?.[field.relationTo]
 
       return (
         <HierarchyFieldClient
           field={field}
-          Icon={folderIcon}
+          Icon={icons?.FieldIcon}
+          MoveDrawerIcon={icons?.MoveDrawerIcon}
           path={path}
           permissions={permissions}
           readOnly={readOnly}
         />
       )
     },
-    [collectionSlug, getEntityConfig],
+    [collectionSlug, getEntityConfig, HierarchyPickerIcons],
   )
 
   return (
-    <FieldRendererContext value={renderFolderField}>
+    <FieldRendererContext value={renderHierarchyField}>
       <DialogModal className={baseClass} size="large" slug={modalSlug}>
         <Dropzone
           className={`${baseClass}__dropzone`}

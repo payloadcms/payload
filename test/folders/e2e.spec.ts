@@ -138,7 +138,11 @@ test('should set folders for queued Media in bulk Upload', async ({ page }) => {
       .setInputFiles(filenames.map((name) => ({ buffer, mimeType: 'image/png', name })))
 
     const upload = page.getByRole('dialog', { name: 'Bulk Upload' })
-    await expect(upload.getByRole('button', { exact: true, name: 'Select Folder' })).toBeEnabled()
+    const selectFolder = upload.getByRole('button', { exact: true, name: 'Select Folder' })
+    await expect(selectFolder.locator('.colored-folder-icon')).toHaveAttribute(
+      'data-placement',
+      'hierarchy-field',
+    )
     await upload.getByRole('button', { exact: true, name: 'Edit all' }).click()
 
     const editAll = page.getByRole('dialog', { name: 'Editing 2 Media' })
@@ -149,6 +153,10 @@ test('should set folders for queued Media in bulk Upload', async ({ page }) => {
     const picker = page.getByRole('dialog', { name: 'Select a value' })
     await picker.getByRole('button', { exact: true, name: 'Marketing' }).click()
     await picker.getByRole('checkbox', { exact: true, name: 'Landing Pages' }).check()
+    await expect(picker.locator('.colored-folder-icon').first()).toHaveAttribute(
+      'data-placement',
+      'move-drawer',
+    )
     await picker.getByRole('button', { exact: true, name: 'Confirm' }).click()
     await editAll.getByRole('button', { exact: true, name: 'Apply Changes' }).click()
     await expect(editAll).toBeHidden()
@@ -156,7 +164,6 @@ test('should set folders for queued Media in bulk Upload', async ({ page }) => {
 
     await upload.getByRole('button', { name: /^editorial-thumbnail\.png/ }).click()
     await expect(upload.getByText('Landing Pages', { exact: true })).toBeVisible()
-    const selectFolder = upload.getByRole('button', { exact: true, name: 'Select Folder' })
     await expect(selectFolder).toBeEnabled()
     await selectFolder.press('Enter')
     await picker.getByRole('checkbox', { exact: true, name: 'Brand Assets' }).check()

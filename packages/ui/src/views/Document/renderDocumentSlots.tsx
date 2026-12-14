@@ -24,6 +24,7 @@ import type {
 
 import { hasDraftsEnabled, matchMimeType } from 'payload/shared'
 
+import { renderCollectionIcon } from '../../elements/CollectionIcon/index.server.js'
 import { RenderServerComponent } from '../../elements/RenderServerComponent/index.js'
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports/client bundle for proper client boundary in prod builds
 import { ViewDescription } from '../../exports/client/index.js'
@@ -331,7 +332,7 @@ export const renderDocumentSlotsHandler: ServerFunction<{
     doc = result
   }
 
-  return renderDocumentSlots({
+  const slots = await renderDocumentSlots({
     id,
     collectionConfig,
     doc,
@@ -341,4 +342,29 @@ export const renderDocumentSlotsHandler: ServerFunction<{
     req,
     user,
   })
+
+  if (collectionConfig.upload && id == null) {
+    for (const targetCollection of req.payload.config.collections) {
+      const hierarchy = targetCollection.hierarchy
+      if (!hierarchy || !hierarchy.relatedCollections[collectionSlug]?.usesHeaderPicker) {
+        continue
+      }
+
+      slots.HierarchyPickerIcons ??= {}
+      slots.HierarchyPickerIcons[targetCollection.slug] = {
+        FieldIcon: renderCollectionIcon({
+          collectionConfig: targetCollection,
+          importMap: req.payload.importMap,
+          placement: 'hierarchy-field',
+        }),
+        MoveDrawerIcon: renderCollectionIcon({
+          collectionConfig: targetCollection,
+          importMap: req.payload.importMap,
+          placement: 'move-drawer',
+        }),
+      }
+    }
+  }
+
+  return slots
 }
