@@ -3706,6 +3706,58 @@ describe('Collections - Uploads', () => {
     })
   })
 
+  describe('failed update with a replacement file', () => {
+    it('keeps the existing file when a beforeChange hook throws during update', async () => {
+      const pngData = await fs.promises.readFile(path.resolve(dirname, './image.png'))
+      const originalName = `failed-update-original-${randomUUID()}.png`
+      const replacementName = `failed-update-replacement-${randomUUID()}.png`
+
+      const doc = await payload.create({
+        collection: bulkUploadsHookErrorSlug as CollectionSlug,
+        data: { shouldFail: false },
+        file: {
+          data: pngData,
+          mimetype: 'image/png',
+          name: originalName,
+          size: pngData.length,
+        },
+      })
+
+      try {
+        const originalPath = path.resolve(dirname, './media', doc.filename as string)
+        expect(await fileExists(originalPath)).toBe(true)
+
+        await expect(
+          payload.update({
+            collection: bulkUploadsHookErrorSlug as CollectionSlug,
+            id: doc.id,
+            data: { shouldFail: true },
+            file: {
+              data: pngData,
+              mimetype: 'image/png',
+              name: replacementName,
+              size: pngData.length,
+            },
+          }),
+        ).rejects.toThrow()
+
+        // The update rolled back, so the document still references the original
+        // file: it must not have been deleted, and the replacement must not
+        // have been written.
+        expect(await fileExists(originalPath)).toBe(true)
+        expect(await fileExists(path.resolve(dirname, './media', replacementName))).toBe(false)
+
+        const unchanged = await payload.findByID({
+          collection: bulkUploadsHookErrorSlug as CollectionSlug,
+          id: doc.id,
+        })
+        expect(unchanged.filename).toBe(doc.filename)
+      } finally {
+        await payload.delete({ collection: bulkUploadsHookErrorSlug as CollectionSlug, id: doc.id })
+      }
+    })
+  })
+
   /**
    * A bulk update runs `generateFileData` once and hands the resulting `filesToUpload` to the
    * per-document promises, so the temp file it copies from has to outlive those writes.
