@@ -3,7 +3,7 @@ import type { MetaConfig, MetadataIconDescriptor } from 'payload'
 import * as qs from 'qs-esm'
 
 import { payloadFaviconDark, payloadFaviconLight, staticOGImage } from '../assets/index.js'
-import { getTitleString } from './getTitleString.js'
+import { getMetaTitleText } from './getMetaTitleText.js'
 
 const appendTitleSuffix = (
   title: MetaConfig['title'],
@@ -70,7 +70,7 @@ export const formatMetadata = async (
   const titleStringForOg: string | undefined =
     typeof incomingMetadata.openGraph?.title === 'string'
       ? incomingMetadata.openGraph.title
-      : getTitleString(incomingMetadata.title)
+      : getMetaTitleText(incomingMetadata.title)
 
   const ogTitle = [titleStringForOg, titleSuffix].filter(Boolean).join(' ')
 

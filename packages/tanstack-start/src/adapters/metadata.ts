@@ -1,7 +1,7 @@
 import type { AnyRouteMatch } from '@tanstack/react-router'
 import type { MetaConfig, MetadataIcon, MetadataIcons, MetadataRobots } from 'payload'
 
-import { getTitleString, getViewportContent } from '@payloadcms/ui/shared'
+import { getMetaTitleText, getViewportContent } from '@payloadcms/ui/shared'
 
 type RouterLink = NonNullable<NonNullable<AnyRouteMatch['links']>[number]>
 type RouterMeta = NonNullable<NonNullable<AnyRouteMatch['meta']>[number]>
@@ -198,7 +198,7 @@ export const toAdminPageHead = (
     return toAbsoluteURL(`${resolvedPathname}${resolved.search}${resolved.hash}`)
   }
 
-  const title = getTitleString(meta.title)
+  const title = getMetaTitleText(meta.title)
   if (title) {
     head.meta.push({ title })
   }
@@ -228,7 +228,7 @@ export const toAdminPageHead = (
       'og:image:width': ogImageDescriptor?.width,
       'og:locale': og.locale,
       'og:site_name': og.siteName,
-      'og:title': getTitleString(og.title),
+      'og:title': getMetaTitleText(og.title),
       'og:type': 'type' in og ? og.type : undefined,
       'og:url': ogURL ? toPageRelativeURL(ogURL) : undefined,
     })
@@ -249,7 +249,7 @@ export const toAdminPageHead = (
       'twitter:image:alt': descriptorOf(image)?.alt,
       'twitter:site': twitter?.site,
       'twitter:site:id': twitter?.siteId,
-      'twitter:title': getTitleString(twitter?.title) ?? getTitleString(og?.title),
+      'twitter:title': getMetaTitleText(twitter?.title) ?? getMetaTitleText(og?.title),
     })
   }
 
