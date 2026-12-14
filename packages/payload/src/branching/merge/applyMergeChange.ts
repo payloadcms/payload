@@ -22,6 +22,7 @@ import {
   readBranchGlobalWrite,
   resolveGlobalMergeWrites,
 } from '../globalMergeWrites.js'
+import { branchMergeCreatedDocumentKey } from '../mergeWriteGuard.js'
 import { readLocalizedBranchWrite } from '../readLocalizedBranchWrite.js'
 import { isolateBranchState, withoutBranch } from '../resolveBranch.js'
 import { stripBranchMergeData, stripBranchMergeGlobalData } from '../stripBranchMergeData.js'
@@ -440,6 +441,10 @@ export const applyChange = async ({
   const fields = payload.collections[collectionSlug]!.config.fields
 
   if (change.operation === 'create') {
+    mainWriteReq.context = {
+      ...mainWriteReq.context,
+      [branchMergeCreatedDocumentKey]: { id: shadowID, collectionSlug },
+    }
     const actionableWrites = writes.filter((write) => write.trashState !== 'access')
     const [rowWrite, ...laterWrites] = actionableWrites
     const localization = payload.config.localization
