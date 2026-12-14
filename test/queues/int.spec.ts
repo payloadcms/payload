@@ -2496,9 +2496,12 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
 
     const db = payload.db as unknown as {
       drizzle: { query: Record<string, unknown> }
+      primaryDrizzle?: { query: Record<string, unknown> }
       tableNameMap: Map<string, string>
     }
-    const queryBuilder = db.drizzle.query[db.tableNameMap.get('payload_jobs') as string] as {
+    // With read replicas, reads right after a write go to the primary
+    const readDb = db.primaryDrizzle ?? db.drizzle
+    const queryBuilder = readDb.query[db.tableNameMap.get('payload_jobs') as string] as {
       findMany: (...args: unknown[]) => Promise<unknown>
     }
     const originalFindMany = queryBuilder.findMany.bind(queryBuilder)
