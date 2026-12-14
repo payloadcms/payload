@@ -1,6 +1,6 @@
 {
   "name": "@payloadcms/plugin-mcp",
-  "version": "4.0.0-beta.13",
+  "version": "4.0.0-beta.14",
   "description": "MCP (Model Context Protocol) capabilities with Payload",
   "keywords": [
     "mcp",
@@ -100,7 +100,7 @@
     "pack:plugin": "pnpm build && pnpm pack"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/server": "2.5.0",
     "tsx": "4.23.15"
   },
   "devDependencies": {

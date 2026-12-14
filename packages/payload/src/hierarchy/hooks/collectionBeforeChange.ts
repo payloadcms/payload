@@ -1,107 +1,117 @@
-/**
- * beforeChange Hook Responsibilities:
- * - Validate circular references when parent changes
- * - Prevent moving a folder into its own subfolder
- *
- * Does NOT handle:
- * - Tree structure (no stored tree anymore)
- * - Path computation (done in afterRead)
- */
-
 import type {
   CollectionBeforeChangeHook,
   CollectionConfig,
   JsonObject,
   PayloadRequest,
+  TypeWithID,
 } from '../../index.js'
 
+import { NotFound } from '../../errors/NotFound.js'
+import { ValidationError } from '../../errors/ValidationError.js'
+import { extractID } from '../../utilities/extractID.js'
+import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
+
 type Args = {
-  /**
-   * The name of the field that contains the parent document ID
-   */
   parentFieldName: string
 }
 
 export const hierarchyCollectionBeforeChange =
   ({ parentFieldName }: Args): CollectionBeforeChangeHook =>
-  async ({ collection, data, operation, originalDoc, req }) => {
-    // Determine the new parent ID
-    const newParentID =
-      data[parentFieldName] !== undefined ? data[parentFieldName] : originalDoc?.[parentFieldName]
-    const parentChanged =
-      (operation === 'update' || operation === 'validate') &&
-      data[parentFieldName] !== undefined &&
-      data[parentFieldName] !== originalDoc?.[parentFieldName]
+  async ({ collection, data, draft, operation, originalDoc, req }) => {
+    const originalParent = originalDoc?.[parentFieldName]
+    const submittedParent = data[parentFieldName]
+    const parent = submittedParent !== undefined ? submittedParent : originalParent
 
-    // Validate circular references when parent is changing
-    if (parentChanged && newParentID) {
-      // Extract parent ID (could be plain ID or populated object with id)
-      const parentId =
-        typeof newParentID === 'object' && 'id' in newParentID ? newParentID.id : newParentID
+    if (parent == null) {
+      return data
+    }
 
-      // Prevent self-referential parent
-      if (parentId === (originalDoc?.id || data.id)) {
-        throw new Error('Document cannot be its own parent')
+    const documentId = originalDoc?.id ?? data.id
+    const parentId = extractID(parent)
+
+    const hasParentChanged =
+      (operation === 'create' || operation === 'update' || operation === 'validate') &&
+      submittedParent !== undefined &&
+      submittedParent !== originalParent
+
+    const hasDrafts = hasDraftsEnabled(collection)
+    const isPublishing = hasDrafts && data._status === 'published'
+
+    if (!hasParentChanged && !isPublishing) {
+      if (
+        draft !== false ||
+        operation !== 'update' ||
+        !hasDrafts ||
+        submittedParent === undefined ||
+        documentId == null
+      ) {
+        return data
       }
 
-      // Check for true circular references (loops in the chain), but allow
-      // moving into a child - that will be handled by afterChange reparenting
-      await validateNoCircularReference({
-        collection,
-        currentDocId: originalDoc?.id,
-        parentId,
+      // For draft-enabled collections, originalDoc can be the latest draft.
+      const storedDoc = await req.payload.db.findOne<JsonObject & TypeWithID>({
+        collection: collection.slug,
+        joins: false,
         req,
+        select: { [parentFieldName]: true },
+        where: { id: { equals: documentId } },
       })
+
+      if (storedDoc?.[parentFieldName] === parentId) {
+        return data
+      }
     }
+
+    if (parentId === documentId) {
+      throw invalidParentError({ collection, parentFieldName, req })
+    }
+
+    await validateNoCircularReference({
+      collection,
+      currentDocId: documentId,
+      parentFieldName,
+      parentId,
+      req,
+      shouldValidatePublished: draft === undefined ? data._status !== 'draft' : !draft,
+    })
 
     return data
   }
 
-/**
- * Walks up the parent chain to detect true circular references (loops).
- * Does NOT throw when moving into a child - that case is handled by afterChange
- * which will automatically reparent the child.
- */
 async function validateNoCircularReference({
   collection,
   currentDocId,
+  parentFieldName,
   parentId,
   req,
+  shouldValidatePublished,
 }: {
   collection: CollectionConfig
-  currentDocId: number | string
+  currentDocId?: number | string
+  parentFieldName: string
   parentId: number | string
   req: PayloadRequest
+  shouldValidatePublished: boolean
 }) {
-  const parentFieldName =
-    collection.hierarchy && collection.hierarchy !== true
-      ? collection.hierarchy.parentFieldName
-      : undefined
-
-  if (!parentFieldName) {
-    return
-  }
-
-  const fieldName = parentFieldName
-
-  async function checkAncestor(
-    ancestorId: number | string,
-    visitedNodes: Set<string> = new Set(),
-  ): Promise<void> {
-    // Create unique key for this node
+  async function checkAncestor({
+    ancestorId,
+    draft,
+    visitedNodes = new Set(),
+  }: {
+    ancestorId: number | string
+    draft: boolean
+    visitedNodes?: Set<string>
+  }): Promise<void> {
     const nodeKey = `${collection.slug}:${ancestorId}`
 
-    // Check if we've visited this node before (true loop in the chain)
     if (visitedNodes.has(nodeKey)) {
-      throw new Error(`Circular reference detected: the parent chain contains a loop`)
+      throw invalidParentError({ collection, parentFieldName, req })
     }
 
-    // If we've reached the current document, this means we're trying to move into a child
     if (ancestorId === currentDocId) {
-      throw new Error('Cannot move folder into its own subfolder')
+      throw invalidParentError({ collection, parentFieldName, req })
     }
 
-    // Add this node to visited set
     visitedNodes.add(nodeKey)
 
     try {
@@ -109,42 +119,58 @@ async function validateNoCircularReference({
         id: ancestorId,
         collection: collection.slug,
         depth: 0,
+        draft,
         overrideAccess: true,
         req,
-        select: {
-          [fieldName]: true,
-        },
+        select: { [parentFieldName]: true },
+        showHiddenFields: true,
       })) as JsonObject
+      const nextParent = ancestor?.[parentFieldName]
 
-      const nextParent = ancestor?.[fieldName]
-
-      if (!nextParent) {
-        return // No parent, end of chain
+      if (nextParent === null || nextParent === undefined) {
+        return
       }
 
-      // Extract next parent ID (could be plain ID or populated object)
-      let nextParentId = nextParent
-      if (typeof nextParent === 'object' && 'id' in nextParent) {
-        nextParentId = nextParent.id
-      }
+      const nextParentId = extractID(nextParent)
 
-      // Continue traversal if parent exists
-      if (
-        nextParentId !== null &&
-        nextParentId !== undefined &&
-        (typeof nextParentId === 'string' || typeof nextParentId === 'number')
-      ) {
-        return checkAncestor(nextParentId, visitedNodes)
+      if (typeof nextParentId === 'string' || typeof nextParentId === 'number') {
+        return checkAncestor({ ancestorId: nextParentId, draft, visitedNodes })
       }
     } catch (error) {
-      // If it's our validation error, re-throw it
-      if (error instanceof Error && error.message?.includes('Circular reference detected')) {
-        throw error
+      if (error instanceof NotFound) {
+        return
       }
-      // Non-existent parent can't create a circular reference
-      return
+
+      throw error
     }
   }
 
-  await checkAncestor(parentId)
+  if (shouldValidatePublished || !hasDraftsEnabled(collection)) {
+    await checkAncestor({ ancestorId: parentId, draft: false })
+  }
+  if (hasDraftsEnabled(collection)) {
+    await checkAncestor({ ancestorId: parentId, draft: true })
+  }
+}
+
+function invalidParentError({
+  collection,
+  parentFieldName,
+  req,
+}: {
+  collection: CollectionConfig
+  parentFieldName: string
+  req: PayloadRequest
+}): ValidationError {
+  const message = req.t('hierarchy:invalidParent')
+  const error = new ValidationError(
+    {
+      collection: collection.slug,
+      errors: [{ message, path: parentFieldName }],
+    },
+    req.t,
+  )
+
+  error.message = message
+  return error
 }

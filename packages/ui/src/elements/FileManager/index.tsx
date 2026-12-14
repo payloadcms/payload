@@ -65,6 +65,7 @@ export type FileManagerProps = {
   readonly UploadControls?: React.ReactNode
   readonly uploadEdits?: UploadEdits
   readonly UploadFilePreview?: React.ReactNode
+  readonly UploadToolbarActions?: React.ReactNode
 }
 
 export const FileManager: React.FC<FileManagerProps> = ({
@@ -78,6 +79,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
   UploadControls,
   uploadEdits: uploadEditsFromProps,
   UploadFilePreview,
+  UploadToolbarActions,
 }) => {
   const { openModal } = useModal()
   const { t } = useTranslation()
@@ -385,6 +387,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
       <div className={`${baseClass}__panel`}>
         {data?.filename && !removedFile && (
           <FileToolbar
+            actions={UploadToolbarActions}
             filename={data.filename as string}
             fileSrc={downloadSrc}
             fileUrl={data?.url as string}

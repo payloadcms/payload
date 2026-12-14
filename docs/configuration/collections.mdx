@@ -230,7 +230,7 @@ The following options are available:
 | `group`                      | Text or localization object used to group Collection and Global links in the admin navigation. Set to `false` to hide it from the sidebar, command palette, Collection Cards, pin picker, and Pinned and Recently viewed tabs (including existing pins), while keeping its routes accessible.          |
 | `hidden`                     | Set to true or a function, called with the current user, returning true to exclude this Collection from navigation and admin routing.                                                                                                                                                                  |
 | `useAsTitle`                 | Specify a top-level field to use for a document title throughout the Admin Panel. If no field is defined, the ID of the document is used as the title. Computed virtual fields (`virtual: true`) cannot be used — only relationship-path virtual fields (e.g. `virtual: 'author.name'`) are supported. |
-| `useAsThumbnail`             | Upload field for document thumbnails in grid views and the Recents and Pinned dashboard widget. Defaults to the first upload field. Explicit values must name a top-level upload field; a document icon is shown when no thumbnail is available.                                                       |
+| `useAsThumbnail`             | Upload field for document thumbnails in grid views and the Recents and Pinned dashboard widget. Defaults to the first upload field. Explicit values must name a top-level upload field; Grid cards show the collection icon when no thumbnail is available.                                            |
 | `description`                | Text to display below the Collection label in the List View to give editors more information. Alternatively, you can use the `admin.components.Description` to render a React component. [More details](#custom-components).                                                                           |
 | `defaultColumns`             | Array of field names that correspond to which columns to show by default in this Collection's List View.                                                                                                                                                                                               |
 | `defaultDocumentLayout`      | Layout to show in the List View when the user has not picked one: `'grid'` or `'table'`. Defaults to `'grid'` for upload Collections and `'table'` for other Collections. A layout the user picks is saved and takes priority.                                                                         |
@@ -286,8 +286,19 @@ The following options are available:
 | `beforeListTable` | An array of components to inject _before_ the built-in List View's table. [More details](../custom-components/list-view#beforelisttable).                                          |
 | `listMenuItems`   | An array of components to render within a menu next to the List Controls (after the Columns and Filters options)                                                                   |
 | `Description`     | A component to render below the Collection label in the List View. An alternative to the `admin.description` property. [More details](../custom-components/list-view#description). |
+| `Icon`            | A custom icon for the hierarchy UI and for Grid cards without thumbnails. [More details](#collection-icons).                                                                       |
 | `edit`            | Override specific components within the Edit View. [More details](#edit-view-options).                                                                                             |
 | `views`           | Override or create new views within the Admin Panel. [More details](../custom-components/custom-views).                                                                            |
+
+#### Collection Icons
+
+Set `admin.components.Icon` to a [custom component path](../custom-components/overview). Folders, tags, and custom hierarchies use the Folder, Tag, and Diagram icons by default. Other collections use the Media icon for uploads and the Document icon for regular documents on Grid cards without thumbnails.
+
+The component receives a `sizeVariant` prop of `'default'` or `'small'`. Grid cards request `'default'`. Import `CollectionIconProps` from `payload` to type the component.
+
+Use the optional `placement` prop to adapt the icon to where it appears. Payload passes `'grid-card'`, `'table-cell'`, `'document-header'`, `'hierarchy-field'`, `'move-drawer'`, `'sidebar-tab'`, or `'sidebar-tree'`.
+
+Icons that use `currentColor` inherit the card's muted icon color. To reuse that color in custom styles, reference `--document-card-icon-color` and provide a fallback for anywhere outside a card.
 
 #### Edit View Options
 

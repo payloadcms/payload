@@ -13,6 +13,7 @@ import type {
 import { MissingEditorProp } from 'payload'
 import React from 'react'
 
+import { renderCollectionIcon } from '../../../elements/CollectionIcon/index.server.js'
 import { RenderCustomComponent } from '../../../elements/RenderCustomComponent/index.js'
 import { RenderServerComponent } from '../../../elements/RenderServerComponent/index.js'
 import {
@@ -118,21 +119,23 @@ export function renderCell({
   }
 
   // Check if this is a hierarchy relationship field and pre-render the icon
-  let hierarchyIcon: React.ReactNode = undefined
+  let HierarchyIcon: React.ReactNode = undefined
+  let MoveDrawerIcon: React.ReactNode
   if (clientField.type === 'relationship' && 'relationTo' in clientField) {
     const relationTo = clientField.relationTo
     if (typeof relationTo === 'string') {
       const relatedCollectionConfig = payload.collections[relationTo]?.config
-      const hierarchyConfig = relatedCollectionConfig?.hierarchy
-      if (hierarchyConfig && typeof hierarchyConfig === 'object') {
-        const iconComponent = hierarchyConfig.admin?.components?.Icon
-        if (iconComponent) {
-          hierarchyIcon = RenderServerComponent({
-            Component: iconComponent,
-            importMap: payload.importMap,
-            key: `hierarchy-icon-${relationTo}`,
-          })
-        }
+      if (relatedCollectionConfig?.hierarchy) {
+        HierarchyIcon = renderCollectionIcon({
+          collectionConfig: relatedCollectionConfig,
+          importMap: payload.importMap,
+          placement: 'table-cell',
+        })
+        MoveDrawerIcon = renderCollectionIcon({
+          collectionConfig: relatedCollectionConfig,
+          importMap: payload.importMap,
+          placement: 'move-drawer',
+        })
       }
     }
   }
@@ -142,7 +145,8 @@ export function renderCell({
     cellData,
     customCellProps: {
       ...baseCellClientProps.customCellProps,
-      ...(hierarchyIcon ? { hierarchyIcon } : {}),
+      HierarchyIcon,
+      MoveDrawerIcon,
     },
     field: enrichedClientField,
     link: shouldLink,

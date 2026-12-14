@@ -116,6 +116,11 @@ export const mergeServerFormState = ({
       ...sanitizedIncomingField,
     }
 
+    // A tab switch can happen while an autosave or validation request is in flight.
+    if (currentState[path]?.activeTab !== undefined) {
+      newState[path].activeTab = currentState[path].activeTab
+    }
+
     if (acceptsValueAt(path) && incomingField.passesCondition === false) {
       delete newState[path].customComponents
       delete newState[path].lastRenderedPath
