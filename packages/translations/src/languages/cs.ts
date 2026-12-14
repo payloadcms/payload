@@ -628,6 +628,7 @@ export const csTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Vrátit se k publikovanému',
     revertUnsuccessful: 'Vrácení neúspěšné. Nebyla nalezena žádná dříve publikovaná verze.',
     saveDraft: 'Uložit koncept',
+    scheduleAs: 'Naplánovat jako',
     scheduledSuccessfully: 'Úspěšně naplánováno.',
     schedulePublish: 'Naplánovat publikaci',
     selectLocales: 'Vyberte místní verze pro zobrazení',

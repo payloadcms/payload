@@ -174,6 +174,7 @@ export interface FieldsRelationship {
       )[]
     | null;
   relationshipRestricted?: (string | null) | RelationRestricted;
+  relationshipRestrictedFiltered?: (string | null) | RelationRestricted;
   relationshipWithTitle?: (string | null) | RelationWithTitle;
   /**
    * This will filter the relationship options based on id, which is the same as the relationship field in this document
@@ -417,6 +418,7 @@ export interface User {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -549,6 +551,7 @@ export interface FieldsRelationshipSelect<T extends boolean = true> {
   relationshipMultiple?: T;
   relationshipHasManyMultiple?: T;
   relationshipRestricted?: T;
+  relationshipRestrictedFiltered?: T;
   relationshipWithTitle?: T;
   relationshipFilteredByID?: T;
   relationshipFilteredByField?: T;
@@ -715,6 +718,7 @@ export interface UsersSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:

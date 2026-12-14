@@ -628,6 +628,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Vrati na objavljeno',
     revertUnsuccessful: 'Povratak neuspješan. Nije pronađena prethodno objavljena verzija.',
     saveDraft: 'Sačuvaj nacrt',
+    scheduleAs: 'Zakaži kao',
     scheduledSuccessfully: 'Uspješno zakazano.',
     schedulePublish: 'Raspored objavljivanja',
     selectLocales: 'Odaberite jezike',

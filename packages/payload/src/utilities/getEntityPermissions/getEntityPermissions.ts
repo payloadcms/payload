@@ -13,7 +13,7 @@ import type { BlockSlug, DefaultDocumentIDType } from '../../index.js'
 import type { AllOperations, JsonObject, PayloadRequest, Where } from '../../types/index.js'
 
 import { entityDocExists } from './entityDocExists.js'
-import { populateFieldPermissions } from './populateFieldPermissions.js'
+import { createBlockPermissionCache, populateFieldPermissions } from './populateFieldPermissions.js'
 
 type WhereQueryCache = { result: Promise<boolean>; where: Where }[]
 
@@ -133,7 +133,7 @@ export async function getEntityPermissions<TEntityType extends 'collection' | 'g
   const fieldsPermissions: FieldsPermissions = {}
   // A permission tree is reusable only within this entity calculation. The caller's
   // cache can be shared across collections and globals with different access rules.
-  const blockPermissionCache = new WeakMap<object, Map<string, BlockPermissions>>()
+  const blockPermissionCache = createBlockPermissionCache()
 
   const entityPermissions: ReturnType<TEntityType> = {
     fields: fieldsPermissions,

@@ -63,19 +63,25 @@ export type SupportedTimezones =
 
 export interface Config {
   auth: {
+    'session-users': SessionUserAuthOperations;
     users: UserAuthOperations;
     'partial-disable-local-strategies': PartialDisableLocalStrategyAuthOperations;
     'disable-local-strategy-password': DisableLocalStrategyPasswordAuthOperations;
     'api-keys': ApiKeyAuthOperations;
+    'password-min-length': PasswordMinLengthAuthOperations;
+    'password-custom-validate': PasswordCustomValidateAuthOperations;
     'public-users': PublicUserAuthOperations;
     'api-keys-with-field-read-access': ApiKeysWithFieldReadAccessAuthOperations;
   };
   blocks: {};
   collections: {
+    'session-users': SessionUser;
     users: User;
     'partial-disable-local-strategies': PartialDisableLocalStrategy;
     'disable-local-strategy-password': DisableLocalStrategyPassword;
     'api-keys': ApiKey;
+    'password-min-length': PasswordMinLength;
+    'password-custom-validate': PasswordCustomValidate;
     'public-users': PublicUser;
     relationsCollection: RelationsCollection;
     'api-keys-with-field-read-access': ApiKeysWithFieldReadAccess;
@@ -86,10 +92,13 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
+    'session-users': SessionUsersSelect<false> | SessionUsersSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'partial-disable-local-strategies': PartialDisableLocalStrategiesSelect<false> | PartialDisableLocalStrategiesSelect<true>;
     'disable-local-strategy-password': DisableLocalStrategyPasswordSelect<false> | DisableLocalStrategyPasswordSelect<true>;
     'api-keys': ApiKeysSelect<false> | ApiKeysSelect<true>;
+    'password-min-length': PasswordMinLengthSelect<false> | PasswordMinLengthSelect<true>;
+    'password-custom-validate': PasswordCustomValidateSelect<false> | PasswordCustomValidateSelect<true>;
     'public-users': PublicUsersSelect<false> | PublicUsersSelect<true>;
     relationsCollection: RelationsCollectionSelect<false> | RelationsCollectionSelect<true>;
     'api-keys-with-field-read-access': ApiKeysWithFieldReadAccessSelect<false> | ApiKeysWithFieldReadAccessSelect<true>;
@@ -105,16 +114,40 @@ export interface Config {
   globals: {};
   globalsSelect: {};
   locale: null;
+  widgets: {
+    collections: CollectionsWidget;
+  };
   user:
+    | SessionUser
     | User
     | PartialDisableLocalStrategy
     | DisableLocalStrategyPassword
     | ApiKey
+    | PasswordMinLength
+    | PasswordCustomValidate
     | PublicUser
     | ApiKeysWithFieldReadAccess;
   jobs: {
     tasks: unknown;
     workflows: unknown;
+  };
+}
+export interface SessionUserAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
   };
 }
 export interface UserAuthOperations {
@@ -189,6 +222,42 @@ export interface ApiKeyAuthOperations {
     password: string;
   };
 }
+export interface PasswordMinLengthAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
+export interface PasswordCustomValidateAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
 export interface PublicUserAuthOperations {
   forgotPassword: {
     email: string;
@@ -227,11 +296,39 @@ export interface ApiKeysWithFieldReadAccessAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "session-users".
+ */
+export interface SessionUser {
+  id: string;
+  restrictedField?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'session-users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
   id: string;
   adminOnlyField?: string | null;
+  restrictedField?: string | null;
   roles: ('admin' | 'editor' | 'moderator' | 'user' | 'viewer')[];
   loginMetadata?:
     | {
@@ -278,12 +375,13 @@ export interface User {
   enableAPIKey?: boolean | null;
   apiKey?: string | null;
   apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
   email: string;
   resetPasswordToken?: string | null;
   resetPasswordExpiration?: string | null;
-  resetPasswordRequestedAt?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -309,6 +407,7 @@ export interface PartialDisableLocalStrategy {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -343,7 +442,60 @@ export interface ApiKey {
   enableAPIKey?: boolean | null;
   apiKey?: string | null;
   apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
   collection: 'api-keys';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "password-min-length".
+ */
+export interface PasswordMinLength {
+  id: string;
+  password?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  collection: 'password-min-length';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "password-custom-validate".
+ */
+export interface PasswordCustomValidate {
+  id: string;
+  password?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  collection: 'password-custom-validate';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -358,17 +510,11 @@ export interface PublicUser {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   _verified?: boolean | null;
   _verificationToken?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
   password?: string | null;
   collection: 'public-users';
 }
@@ -394,6 +540,7 @@ export interface ApiKeysWithFieldReadAccess {
   enableAPIKey?: boolean | null;
   apiKey?: string | null;
   apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
   collection: 'api-keys-with-field-read-access';
 }
 /**
@@ -421,6 +568,10 @@ export interface PayloadLockedDocument {
   id: string;
   document?:
     | ({
+        relationTo: 'session-users';
+        value: string | SessionUser;
+      } | null)
+    | ({
         relationTo: 'users';
         value: string | User;
       } | null)
@@ -435,6 +586,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'api-keys';
         value: string | ApiKey;
+      } | null)
+    | ({
+        relationTo: 'password-min-length';
+        value: string | PasswordMinLength;
+      } | null)
+    | ({
+        relationTo: 'password-custom-validate';
+        value: string | PasswordCustomValidate;
       } | null)
     | ({
         relationTo: 'public-users';
@@ -451,6 +610,10 @@ export interface PayloadLockedDocument {
   globalSlug?: string | null;
   user:
     | {
+        relationTo: 'session-users';
+        value: string | SessionUser;
+      }
+    | {
         relationTo: 'users';
         value: string | User;
       }
@@ -465,6 +628,14 @@ export interface PayloadLockedDocument {
     | {
         relationTo: 'api-keys';
         value: string | ApiKey;
+      }
+    | {
+        relationTo: 'password-min-length';
+        value: string | PasswordMinLength;
+      }
+    | {
+        relationTo: 'password-custom-validate';
+        value: string | PasswordCustomValidate;
       }
     | {
         relationTo: 'public-users';
@@ -485,6 +656,10 @@ export interface PayloadPreference {
   id: string;
   user:
     | {
+        relationTo: 'session-users';
+        value: string | SessionUser;
+      }
+    | {
         relationTo: 'users';
         value: string | User;
       }
@@ -499,6 +674,14 @@ export interface PayloadPreference {
     | {
         relationTo: 'api-keys';
         value: string | ApiKey;
+      }
+    | {
+        relationTo: 'password-min-length';
+        value: string | PasswordMinLength;
+      }
+    | {
+        relationTo: 'password-custom-validate';
+        value: string | PasswordCustomValidate;
       }
     | {
         relationTo: 'public-users';
@@ -534,10 +717,35 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "session-users_select".
+ */
+export interface SessionUsersSelect<T extends boolean = true> {
+  restrictedField?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
   adminOnlyField?: T;
+  restrictedField?: T;
   roles?: T;
   loginMetadata?:
     | T
@@ -578,12 +786,13 @@ export interface UsersSelect<T extends boolean = true> {
   enableAPIKey?: T;
   apiKey?: T;
   apiKeyIndex?: T;
+  hasAPIKey?: T;
   email?: T;
   resetPasswordToken?: T;
   resetPasswordExpiration?: T;
-  resetPasswordRequestedAt?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:
@@ -606,6 +815,7 @@ export interface PartialDisableLocalStrategiesSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:
@@ -635,6 +845,55 @@ export interface ApiKeysSelect<T extends boolean = true> {
   enableAPIKey?: T;
   apiKey?: T;
   apiKeyIndex?: T;
+  hasAPIKey?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "password-min-length_select".
+ */
+export interface PasswordMinLengthSelect<T extends boolean = true> {
+  password?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "password-custom-validate_select".
+ */
+export interface PasswordCustomValidateSelect<T extends boolean = true> {
+  password?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -648,17 +907,11 @@ export interface PublicUsersSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   _verified?: T;
   _verificationToken?: T;
   loginAttempts?: T;
   lockUntil?: T;
-  sessions?:
-    | T
-    | {
-        id?: T;
-        createdAt?: T;
-        expiresAt?: T;
-      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -680,6 +933,7 @@ export interface ApiKeysWithFieldReadAccessSelect<T extends boolean = true> {
   enableAPIKey?: T;
   apiKey?: T;
   apiKeyIndex?: T;
+  hasAPIKey?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -723,6 +977,16 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "collections_widget".
+ */
+export interface CollectionsWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "auth".
  */
 export interface Auth {
@@ -731,6 +995,6 @@ export interface Auth {
 
 
 declare module 'payload' {
-  // @ts-ignore
+  // @ts-ignore 
   export interface GeneratedTypes extends Config {}
 }

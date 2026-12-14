@@ -229,6 +229,55 @@ describe('Form State', () => {
     })
   })
 
+  it('should seed tabs `activeTab` from previous form state, then preferences', async () => {
+    const req = await createLocalReq({ user }, payload)
+
+    const postData = await payload.create({
+      collection: postsSlug,
+      data: { title: 'Test Post' },
+      overrideAccess: true,
+    })
+
+    const { state } = await buildFormState({
+      id: postData.id,
+      collectionSlug: postsSlug,
+      data: postData,
+      docPermissions: undefined,
+      docPreferences: {
+        fields: {
+          // `activeTab` takes precedence over the legacy `tabIndex`
+          '_index-7': { activeTab: 0, collapsed: [], tabIndex: 5 },
+          '_index-7-0-0': { collapsed: [], tabIndex: 0 },
+        },
+      },
+      documentFormState: undefined,
+      formState: {
+        '_index-7-0-0': { activeTab: 'namedTab', disableFormData: true },
+      },
+      mockRSCs: true,
+      operation: 'update',
+      renderAllFields: false,
+      req,
+      schemaPath: postsSlug,
+    })
+
+    expect(state['_index-7']?.activeTab).toBe(0)
+    expect(state['_index-7-0-0']?.activeTab).toBe('namedTab')
+  })
+
+  it.each([false, true, { overrideLocalChanges: false }])(
+    'should keep the client activeTab with acceptValues=%s',
+    (acceptValues) => {
+      const state = mergeServerFormState({
+        acceptValues,
+        currentState: { '_index-0': { activeTab: 'second', disableFormData: true } },
+        incomingState: { '_index-0': { activeTab: 'first', disableFormData: true } },
+      })
+
+      expect(state['_index-0']?.activeTab).toBe('second')
+    },
+  )
+
   it('should not render custom components when `lastRenderedPath` exists', async () => {
     const req = await createLocalReq({ user }, payload)
 

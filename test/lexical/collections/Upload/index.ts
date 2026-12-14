@@ -38,6 +38,12 @@ export const Uploads2: CollectionConfig = {
   ...Uploads,
   slug: uploads2Slug,
   fields: [
+    // Rich text list cells are async server components, so the list drawer suspends while
+    // they stream in. The upload-in-array e2e test in LexicalAutosaveBlock relies on this.
+    {
+      name: 'caption',
+      type: 'richText',
+    },
     ...Uploads.fields,
     {
       name: 'altText',

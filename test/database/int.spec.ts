@@ -3,7 +3,9 @@ import type { MongooseAdapter } from '@payloadcms/db-mongodb'
 import type { PostgresAdapter } from '@payloadcms/db-postgres'
 import type { Table } from 'drizzle-orm'
 import type {
+  CollectionSlug,
   DataFromCollectionSlug,
+  PaginatedDocs,
   Payload,
   PayloadRequest,
   TypeWithID,
@@ -2606,6 +2608,131 @@ describe('database', () => {
   })
 
   describe('transactions', () => {
+    describe('pagination', { db: 'mongo' }, () => {
+      const createdDocs: { collection: CollectionSlug; id: number | string }[] = []
+
+      const trackCreatedDoc = (collection: CollectionSlug, id: number | string) => {
+        createdDocs.push({ collection, id })
+      }
+
+      afterEach(async () => {
+        for (const { collection, id } of [...createdDocs].reverse()) {
+          await payload.delete({ collection, id, overrideAccess: true })
+        }
+
+        createdDocs.length = 0
+      })
+
+      it('should run paginated find operations inside a transaction session', async () => {
+        const uniqueTitle = `transaction pagination ${randomUUID()}`
+        const simpleOne = await payload.create({
+          collection: 'simple',
+          data: { text: `${uniqueTitle} simple one` },
+          overrideAccess: true,
+        })
+        trackCreatedDoc('simple', simpleOne.id)
+
+        const simpleTwo = await payload.create({
+          collection: 'simple',
+          data: { text: `${uniqueTitle} simple two` },
+          overrideAccess: true,
+        })
+        trackCreatedDoc('simple', simpleTwo.id)
+
+        const categoryOne = await payload.create({
+          collection: 'categories',
+          data: { title: `${uniqueTitle} category one` },
+          overrideAccess: true,
+        })
+        trackCreatedDoc('categories', categoryOne.id)
+
+        const categoryTwo = await payload.create({
+          collection: 'categories',
+          data: { title: `${uniqueTitle} category two` },
+          overrideAccess: true,
+        })
+        trackCreatedDoc('categories', categoryTwo.id)
+
+        const postOne = await payload.create({
+          collection: postsSlug,
+          data: {
+            category: categoryOne.id,
+            title: `${uniqueTitle} post one`,
+          },
+          overrideAccess: true,
+        })
+        trackCreatedDoc(postsSlug, postOne.id)
+
+        const postTwo = await payload.create({
+          collection: postsSlug,
+          data: {
+            category: categoryTwo.id,
+            title: `${uniqueTitle} post two`,
+          },
+          overrideAccess: true,
+        })
+        trackCreatedDoc(postsSlug, postTwo.id)
+
+        // Each find starts its own transaction, so both pagination paths run as its first command
+        const findInNewTransaction = async (
+          find: (req: PayloadRequest) => Promise<PaginatedDocs<unknown>>,
+        ) => {
+          const req = {
+            payload,
+            user,
+          } as unknown as PayloadRequest
+
+          await initTransaction(req)
+
+          try {
+            const result = await find(req)
+            await commitTransaction(req)
+            return result
+          } catch (error) {
+            await killTransaction(req)
+            throw error
+          }
+        }
+
+        const modelPaginatedResult = await findInNewTransaction((req) =>
+          payload.find({
+            collection: 'simple',
+            limit: 1,
+            page: 1,
+            req,
+            where: {
+              text: {
+                contains: uniqueTitle,
+              },
+            },
+          }),
+        )
+
+        const aggregatePaginatedResult = await findInNewTransaction((req) =>
+          payload.find({
+            collection: postsSlug,
+            limit: 1,
+            page: 1,
+            req,
+            sort: 'category.title',
+            where: {
+              title: {
+                contains: uniqueTitle,
+              },
+            },
+          }),
+        )
+
+        expect(modelPaginatedResult.totalDocs).toBe(2)
+        expect(modelPaginatedResult.docs).toHaveLength(1)
+        expect(modelPaginatedResult.hasNextPage).toBe(true)
+
+        expect(aggregatePaginatedResult.totalDocs).toBe(2)
+        expect(aggregatePaginatedResult.docs).toHaveLength(1)
+        expect(aggregatePaginatedResult.hasNextPage).toBe(true)
+      })
+    })
+
     describe('local api', () => {
       // sqlite cannot handle concurrent write transactions
       if (
@@ -4617,6 +4744,143 @@ describe('database', () => {
         expect(totalDocs).toBe(1)
       } finally {
         await payload.delete({ collection: 'noTimeStamps', overrideAccess: true, where: {} })
+      }
+    },
+  )
+
+  it('should set createdAt when upsert inserts and keep it on later upserts', async () => {
+    const upsertTitle = `upsert-created-at-${randomUUID()}`
+
+    const inserted = await payload.db.upsert({
+      collection: postsSlug,
+      data: { title: upsertTitle },
+      req: {},
+      where: { title: { equals: upsertTitle } },
+    })
+
+    expect(inserted.createdAt).toBeTruthy()
+
+    // Make sure a second write would get a different timestamp
+    await new Promise((resolve) => setTimeout(resolve, 2))
+
+    const updated = await payload.db.upsert({
+      collection: postsSlug,
+      data: { title: upsertTitle },
+      req: {},
+      where: { title: { equals: upsertTitle } },
+    })
+
+    expect(updated.id).toBe(inserted.id)
+    expect(updated.createdAt).toBe(inserted.createdAt)
+    expect(updated.updatedAt).not.toBe(inserted.updatedAt)
+
+    const insertedWithoutReturning = `upsert-created-at-no-returning-${randomUUID()}`
+
+    await payload.db.upsert({
+      collection: postsSlug,
+      data: { title: insertedWithoutReturning },
+      req: {},
+      returning: false,
+      where: { title: { equals: insertedWithoutReturning } },
+    })
+
+    const found = await payload.db.findOne<Post>({
+      collection: postsSlug,
+      req: {},
+      where: { title: { equals: insertedWithoutReturning } },
+    })
+
+    expect(found?.createdAt).toBeTruthy()
+  })
+
+  it(
+    'should keep raw update operators when upsert matches a document',
+    { db: 'mongo' },
+    async () => {
+      const upsertTitle = `upsert-raw-operators-${randomUUID()}`
+
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { number: 1, title: upsertTitle },
+      })
+
+      for (const returning of [false, true]) {
+        await payload.db.upsert({
+          collection: postsSlug,
+          data: { $inc: { number: 1 } },
+          req: {},
+          returning,
+          where: { title: { equals: upsertTitle } },
+        })
+      }
+
+      const found = await payload.findByID({ id: post.id, collection: postsSlug })
+
+      expect(found.number).toBe(3)
+    },
+  )
+
+  it('should keep a createdAt written by a raw operator on upsert', { db: 'mongo' }, async () => {
+    const upsertTitle = `upsert-raw-created-at-${randomUUID()}`
+    const createdAt = '2020-01-01T00:00:00.000Z'
+
+    // The first upsert inserts the document and the second one matches it
+    for (const returning of [false, true]) {
+      await payload.db.upsert({
+        collection: postsSlug,
+        data: { $set: { createdAt, title: upsertTitle } },
+        req: {},
+        returning,
+        where: { title: { equals: upsertTitle } },
+      })
+    }
+
+    const { docs } = await payload.find({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { title: { equals: upsertTitle } },
+    })
+
+    expect(docs).toHaveLength(1)
+    expect(docs[0]?.createdAt).toBe(createdAt)
+  })
+
+  it(
+    'should generate createdAt when a raw operator sets it to undefined',
+    { db: 'mongo' },
+    async () => {
+      const titles: string[] = []
+
+      try {
+        for (const operator of ['$set', '$setOnInsert'] as const) {
+          for (const returning of [false, true]) {
+            const title = `upsert-undefined-created-at-${randomUUID()}`
+            titles.push(title)
+
+            await payload.db.upsert({
+              collection: postsSlug,
+              data: { [operator]: { createdAt: undefined }, title },
+              req: {},
+              returning,
+              where: { title: { equals: title } },
+            })
+
+            const found = await payload.db.findOne<Post>({
+              collection: postsSlug,
+              req: {},
+              where: { title: { equals: title } },
+            })
+
+            expect(found?.createdAt).toBeTruthy()
+            expect(found?.createdAt).toBe(found?.updatedAt)
+          }
+        }
+      } finally {
+        await payload.delete({
+          collection: postsSlug,
+          overrideAccess: true,
+          where: { title: { in: titles } },
+        })
       }
     },
   )
