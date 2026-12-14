@@ -1,4 +1,4 @@
-import { fileTypeFromBuffer } from 'file-type'
+import { fileTypeFromBuffer, fileTypeFromFile } from 'file-type'
 import fs from 'fs/promises'
 
 import type { checkFileRestrictionsParams, FileAllowList } from './types.js'
@@ -7,7 +7,6 @@ import { ValidationError } from '../errors/index.js'
 import { validateMimeType } from '../utilities/validateMimeType.js'
 import { validatePDF } from '../utilities/validatePDF.js'
 import { getFileTypeFallback } from './getFileTypeFallback.js'
-import { getFileTypeFromPath } from './getFileTypeFromPath.js'
 import {
   getFileExtension,
   getMimeTypeEssence,
@@ -119,6 +118,9 @@ export const checkFileRestrictions = async ({
     return
   }
 
+  // For temp files, use fileTypeFromFile so large files (e.g. video) are never loaded into memory
+  // just for detection. Content validation streams SVG/XML temp files and only loads a full
+  // temp-file buffer for PDF integrity checks.
   const { tempFilePath } = file
   const isTempFile = !!tempFilePath && (!file.data || file.data.length === 0)
 
@@ -154,7 +156,7 @@ export const checkFileRestrictions = async ({
   try {
     detected =
       isTempFile && tempFilePath
-        ? await getFileTypeFromPath({ filePath: tempFilePath })
+        ? await fileTypeFromFile(tempFilePath)
         : await fileTypeFromBuffer(file.data)
   } catch {
     if (configMimeTypes.length > 0) {
