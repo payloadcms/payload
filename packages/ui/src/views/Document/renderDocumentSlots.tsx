@@ -17,6 +17,7 @@ import type {
   StaticDescription,
   UnpublishButtonServerPropsOnly,
   UploadFilePreviewClientProps,
+  UploadToolbarActionsServerPropsOnly,
   ViewDescriptionClientProps,
   ViewDescriptionServerPropsOnly,
 } from 'payload'
@@ -242,6 +243,15 @@ export const renderDocumentSlots: (args: {
       Component: collectionConfig.upload.admin.components.controls,
       importMap: req.payload.importMap,
       serverProps,
+    })
+  }
+
+  const toolbarActions = collectionConfig?.upload?.admin?.components?.toolbarActions
+  if (id && toolbarActions?.length) {
+    components.UploadToolbarActions = RenderServerComponent({
+      Component: toolbarActions,
+      importMap: req.payload.importMap,
+      serverProps: serverProps satisfies UploadToolbarActionsServerPropsOnly,
     })
   }
 
