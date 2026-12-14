@@ -8,6 +8,7 @@ import { mediaSharpTransformer } from '../__helpers/shared/mediaSharpTransformer
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { Folders, OrganizedDocs, Tags } from './collections/Hierarchy.js'
+import { Redirects } from './collections/Redirects.js'
 import { SlugDrafts } from './collections/SlugDrafts.js'
 import { hookSpy } from './hookSpy.js'
 import {
@@ -112,6 +113,7 @@ export default buildConfigWithDefaults({
       Tags,
       OrganizedDocs,
       SlugDrafts,
+      Redirects,
       {
         slug: postsSlug,
         access: {
@@ -250,6 +252,15 @@ export default buildConfigWithDefaults({
             on: 'category',
           },
         ],
+        hooks: {
+          afterRead: [
+            ({ req }) => {
+              if (typeof req.context.onCategoryRead === 'function') {
+                req.context.onCategoryRead(req.context.disableRevalidate)
+              }
+            },
+          ],
+        },
         versions: false,
       },
       {
@@ -650,6 +661,18 @@ export default buildConfigWithDefaults({
         versions: false,
       },
     ],
+    jobs: {
+      tasks: [
+        {
+          slug: 'readPosts',
+          handler: async ({ req }) => {
+            await req.payload.find({ collection: postsSlug, depth: 1, overrideAccess: true, req })
+
+            return { output: {} }
+          },
+        },
+      ],
+    },
     localization: {
       defaultLocale: 'en',
       fallback: true,

@@ -191,7 +191,13 @@ export async function BranchChangesView(props: DocumentViewServerProps) {
         },
         sort: '-mergedAt',
         user: req.user,
-        where: { branch: { equals: name } },
+        // The ledger also records failed attempts and writes awaiting commit.
+        // Filter before pagination. A cleanup failure still committed to main.
+        where: {
+          branch: { equals: name },
+          mergedAt: { exists: true },
+          status: { in: ['succeeded', 'cleanupFailed'] },
+        },
       })
     : null
 
