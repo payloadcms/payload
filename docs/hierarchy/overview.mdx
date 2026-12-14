@@ -49,6 +49,72 @@ This automatically:
 - Sets up hooks to validate circular references and clean up tree on deletion
 - Computes breadcrumb paths based on `admin.useAsTitle` when requested
 
+## Folder and Tag Presets
+
+Use `hierarchy.preset` to apply folder or tag defaults to a hierarchy collection:
+
+```ts
+import type { CollectionConfig } from 'payload'
+
+export const Folders: CollectionConfig = {
+  slug: 'folders',
+  fields: [{ name: 'name', type: 'text', required: true }],
+  admin: { useAsTitle: 'name' },
+  hierarchy: { preset: 'folders' },
+}
+
+export const Tags: CollectionConfig = {
+  slug: 'tags',
+  fields: [{ name: 'name', type: 'text', required: true }],
+  admin: { useAsTitle: 'name' },
+  hierarchy: { preset: 'tags' },
+}
+```
+
+Both presets default `parentFieldName` to `_h_${collectionSlug}` and supply labels and an icon. The `folders` preset enforces `allowHasMany: false` and defaults `admin.useHeaderButton` to `true`. The `tags` preset defaults `allowHasMany` to `true`, which you can override.
+
+Put custom options alongside `preset`:
+
+```ts
+hierarchy: {
+  preset: 'tags',
+  allowHasMany: false,
+  parentFieldName: 'parentCategory',
+  collectionSpecific: { fieldName: 'allowedCollections' },
+  admin: { treeLimit: 50 },
+}
+```
+
+Set collection `labels`, `admin.group`, or `hierarchy.admin.components` to override the preset defaults. Both presets hide the collection from the normal navigation by default. For folders, setting `hierarchy.admin.injectSidebarTab: false` keeps the normal navigation entry unless you explicitly set `admin.group`.
+
+### Migrating Collection Presets
+
+Replace the collection-level `folders` or `tags` property with `hierarchy.preset`. Move any options into the same hierarchy object:
+
+```diff
+- folders: true,
++ hierarchy: { preset: 'folders' },
+```
+
+```diff
+- tags: {
++ hierarchy: {
++   preset: 'tags',
+    parentFieldName: 'parent',
+    allowHasMany: false,
+  },
+```
+
+Use `HierarchyConfig` instead of the previous `FoldersConfig` and `TagsConfig` types. Preset selection does not change the generated field names or stored documents when you keep the same options.
+
+To migrate the v4 prerelease hierarchy presets automatically, run:
+
+```bash
+npx @payloadcms/codemod --transform migrate-hierarchy-presets
+```
+
+The codemod handles typed collection configs and inline collections in `buildConfig`, preserves inline options, removes disabled flags, and updates the removed config type imports. This migration requires explicit invocation and is excluded from automatic v3 upgrades because v3 used `folders` for a different feature. Review its notes for dynamic or type-wrapped values and conflicting configuration, migrate untyped standalone collections manually, and run your formatter afterward.
+
 ## Auto-Generated Fields
 
 When hierarchy is enabled, virtual path fields are automatically added to your collection. These fields are computed on-demand when requested and are not stored in the database.
@@ -289,13 +355,14 @@ Define the parent field yourself for custom validation or UI:
 
 ## Config Options
 
-| Option               | Type                 | Required | Description                                                                                                                                                             |
-| -------------------- | -------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `parentFieldName`    | `string`             | Yes      | Name of the parent relationship field. Will be auto-created if it doesn't exist.                                                                                        |
-| `relationTo`         | `string \| string[]` | No       | Collection(s) that can be used as parents. Single string for monomorphic (same collection), array for polymorphic (multiple collections). Defaults to self-referential. |
-| `slugify`            | `function`           | No       | Custom function to slugify text for path generation. Default uses basic slugify.                                                                                        |
-| `slugPathFieldName`  | `string`             | No       | Name for the virtual slugified path field. Default: `'_h_slugPath'`                                                                                                     |
-| `titlePathFieldName` | `string`             | No       | Name for the virtual title path field. Default: `'_h_titlePath'`                                                                                                        |
+| Option               | Type                  | Required | Description                                                                                                                                                             |
+| -------------------- | --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preset`             | `'folders' \| 'tags'` | No       | Apply folder or tag defaults. Options in the same hierarchy object customize the preset.                                                                                |
+| `parentFieldName`    | `string`              | No       | Name of the parent relationship field. Defaults to `_h_${collectionSlug}` and is auto-created if it does not exist.                                                     |
+| `relationTo`         | `string \| string[]`  | No       | Collection(s) that can be used as parents. Single string for monomorphic (same collection), array for polymorphic (multiple collections). Defaults to self-referential. |
+| `slugify`            | `function`            | No       | Custom function to slugify text for path generation. Default uses basic slugify.                                                                                        |
+| `slugPathFieldName`  | `string`              | No       | Name for the virtual slugified path field. Default: `'_h_slugPath'`                                                                                                     |
+| `titlePathFieldName` | `string`              | No       | Name for the virtual title path field. Default: `'_h_titlePath'`                                                                                                        |
 
 ## Polymorphic Hierarchies
 

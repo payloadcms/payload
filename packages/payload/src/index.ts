@@ -1604,7 +1604,7 @@ export type {
   TypeWithTimestamps,
 } from './collections/config/types.js'
 
-export type { CompoundIndex, FoldersConfig, TagsConfig } from './collections/config/types.js'
+export type { CompoundIndex } from './collections/config/types.js'
 
 export type { SanitizedCompoundIndex } from './collections/config/types.js'
 

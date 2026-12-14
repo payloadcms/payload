@@ -6,113 +6,85 @@ desc: Folders allow you to group documents across collections, and are a great w
 keywords: folders, folder, content organization
 ---
 
-Folders allow you to group documents across collections, and are a great way to organize your content. Folders are built on top of relationship fields, when you enable folders on a collection, Payload adds a hidden relationship field `folders`, that relates to a folder — or no folder. Folders also have the `folder` field, allowing folders to be nested within other folders.
-
-The configuration for folders is done in two places, the collection config and the Payload config. The collection config is where you enable folders, and the Payload config is where you configure the global folder settings.
+Folders organize documents across collections through a [hierarchy](../hierarchy/overview). Define a folder collection with `hierarchy: { preset: 'folders' }`, then add a folder relationship to each collection whose documents can be organized into folders.
 
 <Banner type="warning">
-  **Note:** The Folders feature is currently in beta and may be subject to
-  change in minor versions updates prior to being stable.
+  The Folders feature is currently in beta and may change before it becomes
+  stable.
 </Banner>
 
-## Folder Configuration
-
-On the payload config, you can configure the following settings under the `folders` property:
+## Folder Collection
 
 ```ts
-// Type definition
+import type { CollectionConfig } from 'payload'
 
-type RootFoldersConfiguration = {
-  /**
-   * If true, the browse by folder view will be enabled
-   *
-   * @default true
-   */
-  browseByFolder?: boolean
-  /**
-   * An array of functions to be ran when the folder collection is initialized
-   * This allows plugins to modify the collection configuration
-   */
-  collectionOverrides?: (({
-    collection,
-  }: {
-    collection: CollectionConfig
-  }) => CollectionConfig | Promise<CollectionConfig>)[]
-  /**
-   * Ability to view hidden fields and collections related to folders
-   *
-   * @default false
-   */
-  debug?: boolean
-  /**
-   * The Folder field name
-   *
-   * @default "folder"
-   */
-  fieldName?: string
-  /**
-   * Slug for the folder collection
-   *
-   * @default "payload-folders"
-   */
-  slug?: string
+export const Folders: CollectionConfig = {
+  slug: 'folders',
+  admin: { useAsTitle: 'name' },
+  fields: [{ name: 'name', type: 'text', required: true }],
+  hierarchy: {
+    preset: 'folders',
+  },
 }
 ```
 
+The preset supplies folder labels, a folder icon, and a header button for parent selection. It sets `allowHasMany: false` for the hierarchy. Use `createFolderField` below to add a single-folder relationship to a related collection. The parent relationship field defaults to `_h_folders` for this collection.
+
+Put hierarchy options next to `preset`:
+
 ```ts
-// Example usage
-
-import { buildConfig } from 'payload'
-
-const config = buildConfig({
-  // ...
-  folders: {
-    // highlight-start
-    debug: true, // optional
-    collectionOverrides: [
-      async ({ collection }) => {
-        return collection
-      },
-    ], // optional
-    fieldName: 'folder', // optional
-    slug: 'payload-folders', // optional
-    // highlight-end
+hierarchy: {
+  preset: 'folders',
+  parentFieldName: 'parentFolder',
+  collectionSpecific: { fieldName: 'allowedCollections' },
+  admin: {
+    treeLimit: 50,
+    useHeaderButton: true,
   },
-})
+}
 ```
 
-## Collection Configuration
+`collectionSpecific` lets folders restrict which collections they accept. `hierarchy.admin.injectSidebarTab` defaults to `true`; setting it to `false` keeps the normal collection navigation entry unless `admin.group` is explicitly configured. Collection `labels`, `admin.group`, and `hierarchy.admin.components` override the preset defaults.
 
-To enable folders on a collection, you need to set the `folders` property to `true` on the collection config. This will add a hidden relationship field to the collection that relates to a folder — or no folder.
+See [Folder and Tag Presets](../hierarchy/overview#folder-and-tag-presets) for shared options and overrides.
 
-```ts
-// Type definition
+## Related Collections
 
-type CollectionFoldersConfiguration =
-  | boolean
-  | {
-      /**
-       * If true, the collection will be included in the browse by folder view
-       *
-       * @default true
-       */
-      browseByFolder?: boolean
-    }
-```
+Use `createFolderField` to add a single-folder relationship to a collection:
 
 ```ts
-// Example usage
+import type { CollectionConfig } from 'payload'
 
-import { buildConfig } from 'payload'
+import { createFolderField } from 'payload'
 
-const config = buildConfig({
-  collections: [
-    {
-      slug: 'pages',
-      // highlight-start
-      folders: true, // defaults to false
-      // highlight-end
-    },
+export const Pages: CollectionConfig = {
+  slug: 'pages',
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    createFolderField({ relationTo: 'folders' }),
   ],
-})
+}
+```
+
+Register both collections in your Payload config. Payload adds a folder selector to the related collection and automatically exposes its documents in the folder's contents.
+
+## Migrating Collection Configuration
+
+Replace `folders: true` on the folder collection with `hierarchy: { preset: 'folders' }`. For an object configuration, move its options into `hierarchy` alongside `preset`:
+
+```diff
+- folders: {
++ hierarchy: {
++   preset: 'folders',
+    parentFieldName: 'parentFolder',
+    collectionSpecific: true,
+  },
+```
+
+Replace the `FoldersConfig` type with `HierarchyConfig`. Keep the same collection slug and field options to preserve generated field names and stored documents. See [Folder and Tag Presets](../hierarchy/overview#folder-and-tag-presets) for the tag preset and migration examples.
+
+To migrate v4 prerelease hierarchy presets in typed collections and inline collections in `buildConfig`, run the codemod and review its notes for any manual changes:
+
+```bash
+npx @payloadcms/codemod --transform migrate-hierarchy-presets
 ```

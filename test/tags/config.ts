@@ -42,7 +42,9 @@ export const Tags: CollectionConfig = {
     },
   ],
   labels: { plural: 'Tags', singular: 'Tag' },
-  tags: true,
+  hierarchy: {
+    preset: 'tags',
+  },
   versions: false,
 }
 
@@ -66,7 +68,9 @@ export const Categories: CollectionConfig = {
     },
   ],
   labels: { plural: 'Categories', singular: 'Category' },
-  tags: true,
+  hierarchy: {
+    preset: 'tags',
+  },
   versions: false,
 }
 

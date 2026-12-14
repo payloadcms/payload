@@ -51,7 +51,12 @@ export type HierarchyConfig = {
    * Will automatically create this field if it does not exist
    * @default '_h_${collectionSlug}' (e.g., '_h_folders' for a collection with slug 'folders')
    */
-  parentFieldName: string
+  parentFieldName?: string
+  /**
+   * Apply folder or tag defaults. Other hierarchy options customize the preset.
+   * Folders enforce allowHasMany: false; tags default to allowHasMany: true.
+   */
+  preset?: 'folders' | 'tags'
   /**
    * Name of the field to use for slug path generation.
    * When set, uses this field's value directly instead of slugifying the title.

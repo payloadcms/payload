@@ -5,7 +5,7 @@ export const Folders: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
   },
-  folders: true,
+  hierarchy: { preset: 'folders' },
   fields: [
     {
       name: 'name',

@@ -14,7 +14,8 @@ export const Folders: CollectionConfig = {
       required: true,
     },
   ],
-  folders: {
+  hierarchy: {
+    preset: 'folders',
     admin: {
       treeLimit: 4,
     },

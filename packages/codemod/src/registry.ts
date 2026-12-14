@@ -17,6 +17,7 @@ import { migrateDocumentTitleContext } from './transforms/migrate-document-title
 import { migrateFieldComponentTypes } from './transforms/migrate-field-component-types/index.js'
 import { migrateForceSelect } from './transforms/migrate-force-select/index.js'
 import { migrateHideAPIURL } from './transforms/migrate-hide-api-url/index.js'
+import { migrateHierarchyPresets } from './transforms/migrate-hierarchy-presets/index.js'
 import { migrateImportExportHooks } from './transforms/migrate-import-export-hooks/index.js'
 import { migrateListViewSelectAPI } from './transforms/migrate-list-view-select-api/index.js'
 import { migrateNextGenerateViewportExport } from './transforms/migrate-next-generate-viewport-export/index.js'
@@ -75,3 +76,7 @@ export const transforms: Transform[] = [
   renameTypescriptSchemaToJsonSchema,
   renameExperimentalTableFeature,
 ]
+
+// v3 used `folders` for a different feature. Only run this prerelease migration
+// when explicitly requested, including after upgrade run has installed v4.
+export const optInTransforms: Transform[] = [migrateHierarchyPresets]
