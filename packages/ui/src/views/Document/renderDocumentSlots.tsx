@@ -296,13 +296,20 @@ export const renderDocumentSlots: (args: {
 export const renderDocumentSlotsHandler: ServerFunction<{
   collectionSlug: string
   id?: number | string
+  only?: 'hierarchy-picker-icons'
 }> = async (args) => {
-  const { id, collectionSlug, locale, permissions, req, user } = args
+  const { id, collectionSlug, locale, only, permissions, req, user } = args
 
   const collectionConfig = req.payload.collections[collectionSlug]?.config
 
   if (!collectionConfig) {
     throw new Error(req.t('error:incorrectCollection'))
+  }
+
+  if (only === 'hierarchy-picker-icons') {
+    return permissions.collections?.[collectionSlug]?.update
+      ? { HierarchyPickerIcons: renderHierarchyPickerIcons({ collectionSlug, req }) }
+      : {}
   }
 
   const { hasSavePermission } = await getDocumentPermissions({
@@ -344,27 +351,47 @@ export const renderDocumentSlotsHandler: ServerFunction<{
   })
 
   if (collectionConfig.upload && id == null) {
-    for (const targetCollection of req.payload.config.collections) {
-      const hierarchy = targetCollection.hierarchy
-      if (!hierarchy || !hierarchy.relatedCollections[collectionSlug]?.usesHeaderPicker) {
-        continue
-      }
-
-      slots.HierarchyPickerIcons ??= {}
-      slots.HierarchyPickerIcons[targetCollection.slug] = {
-        FieldIcon: renderCollectionIcon({
-          collectionConfig: targetCollection,
-          importMap: req.payload.importMap,
-          placement: 'hierarchy-field',
-        }),
-        MoveDrawerIcon: renderCollectionIcon({
-          collectionConfig: targetCollection,
-          importMap: req.payload.importMap,
-          placement: 'move-drawer',
-        }),
-      }
-    }
+    slots.HierarchyPickerIcons = renderHierarchyPickerIcons({
+      collectionSlug,
+      headerOnly: true,
+      req,
+    })
   }
 
   return slots
+}
+
+function renderHierarchyPickerIcons({
+  collectionSlug,
+  headerOnly,
+  req,
+}: {
+  collectionSlug: string
+  headerOnly?: boolean
+  req: PayloadRequest
+}): NonNullable<DocumentSlots['HierarchyPickerIcons']> {
+  const icons: NonNullable<DocumentSlots['HierarchyPickerIcons']> = {}
+
+  for (const targetCollection of req.payload.config.collections) {
+    const hierarchy = targetCollection.hierarchy
+    const relatedCollection = hierarchy ? hierarchy.relatedCollections[collectionSlug] : undefined
+    if (!relatedCollection || (headerOnly && !relatedCollection.usesHeaderPicker)) {
+      continue
+    }
+
+    icons[targetCollection.slug] = {
+      FieldIcon: renderCollectionIcon({
+        collectionConfig: targetCollection,
+        importMap: req.payload.importMap,
+        placement: 'hierarchy-field',
+      }),
+      MoveDrawerIcon: renderCollectionIcon({
+        collectionConfig: targetCollection,
+        importMap: req.payload.importMap,
+        placement: 'move-drawer',
+      }),
+    }
+  }
+
+  return icons
 }

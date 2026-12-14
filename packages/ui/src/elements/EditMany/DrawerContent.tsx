@@ -1,6 +1,6 @@
 'use client'
 
-import type { SelectType, Where } from 'payload'
+import type { DocumentSlots, SelectType, Where } from 'payload'
 
 import { useModal } from '@faceless-ui/modal'
 import { getTranslation } from '@payloadcms/translations'
@@ -11,7 +11,7 @@ import {
   unflatten,
 } from 'payload/shared'
 import * as qs from 'qs-esm'
-import React, { useCallback, useMemo } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
 import type { FieldOption } from '../FieldSelect/reduceFieldOptions.js'
 import type { EditManyProps } from './index.js'
@@ -21,13 +21,13 @@ import { Form } from '../../forms/Form/index.js'
 import { RenderField } from '../../forms/RenderFields/RenderField.js'
 import { FormSubmit } from '../../forms/Submit/index.js'
 import { ChevronIcon } from '../../icons/Chevron/index.js'
-import { FolderIcon } from '../../icons/Folder/index.js'
 import { useAuth } from '../../providers/Auth/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { DocumentInfoProvider } from '../../providers/DocumentInfo/index.js'
 import { useLocale } from '../../providers/Locale/index.js'
 import { OperationContext } from '../../providers/Operation/index.js'
 import { useRouter, useSearchParams } from '../../providers/RouterAdapter/index.js'
+import { useServerFunctions } from '../../providers/ServerFunctions/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { parseSearchParams } from '../../utilities/parseSearchParams.js'
 import { Button } from '../Button/index.js'
@@ -37,8 +37,6 @@ import { HierarchyFieldClient } from '../Hierarchy/Field/index.client.js'
 import { baseClass } from './index.js'
 import './index.css'
 import '../../forms/RenderFields/index.css'
-
-const folderIcon = <FolderIcon />
 
 const Submit: React.FC<{
   readonly action: string
@@ -177,6 +175,7 @@ export const EditManyDrawerContent: React.FC<EditManyDrawerContentProps> = (prop
 
   const {
     config: {
+      collections,
       routes: { api: apiRoute },
     },
     getEntityConfig,
@@ -187,6 +186,38 @@ export const EditManyDrawerContent: React.FC<EditManyDrawerContentProps> = (prop
   const router = useRouter()
   const collectionPermissions = permissions?.collections?.[collection.slug]
   const searchParams = useSearchParams()
+
+  const { getDocumentSlots } = useServerFunctions()
+  const [hierarchyPickerIcons, setHierarchyPickerIcons] =
+    useState<DocumentSlots['HierarchyPickerIcons']>()
+  const hasHierarchyFields = collections.some(
+    ({ hierarchy }) => hierarchy && hierarchy.relatedCollections[collection.slug],
+  )
+
+  useEffect(() => {
+    if (!hasHierarchyFields) {
+      return
+    }
+
+    let isActive = true
+
+    void getDocumentSlots({ collectionSlug: collection.slug, only: 'hierarchy-picker-icons' }).then(
+      ({ HierarchyPickerIcons }) => {
+        if (isActive) {
+          setHierarchyPickerIcons(HierarchyPickerIcons ?? {})
+        }
+      },
+      () => {
+        if (isActive) {
+          setHierarchyPickerIcons({})
+        }
+      },
+    )
+
+    return () => {
+      isActive = false
+    }
+  }, [collection.slug, getDocumentSlots, hasHierarchyFields])
 
   const select = useMemo<SelectType>(() => {
     return unflatten(
@@ -351,13 +382,17 @@ export const EditManyDrawerContent: React.FC<EditManyDrawerContentProps> = (prop
                         hierarchy &&
                         hierarchy.relatedCollections[collection.slug]?.fieldName === path
                       ) {
+                        const icons = hierarchyPickerIcons?.[field.relationTo]
+
                         return (
                           <HierarchyFieldClient
                             field={field}
-                            Icon={hierarchy.allowHasMany ? undefined : folderIcon}
+                            Icon={icons?.FieldIcon}
                             key={path}
+                            MoveDrawerIcon={icons?.MoveDrawerIcon}
                             path={path}
                             permissions={fieldPermissions}
+                            readOnly={hierarchyPickerIcons === undefined}
                           />
                         )
                       }

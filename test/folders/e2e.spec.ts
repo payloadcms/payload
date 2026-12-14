@@ -70,6 +70,10 @@ test('should assign selected Media to a folder chosen in bulk Edit', async ({ pa
       await page.getByRole('option', { exact: true, name: 'Folder' }).click()
 
       const selectFolder = drawer.getByRole('button', { exact: true, name: 'Select Folder' })
+      await expect(selectFolder.locator('.colored-folder-icon')).toHaveAttribute(
+        'data-placement',
+        'hierarchy-field',
+      )
       await expect(selectFolder).toBeEnabled()
       await selectFolder.press('Enter')
 
@@ -80,6 +84,10 @@ test('should assign selected Media to a folder chosen in bulk Edit', async ({ pa
       ).toBeDisabled()
       await picker.getByRole('button', { exact: true, name: 'Marketing' }).click()
       await picker.getByRole('checkbox', { exact: true, name: 'Landing Pages' }).check()
+      await expect(picker.locator('.colored-folder-icon').first()).toHaveAttribute(
+        'data-placement',
+        'move-drawer',
+      )
       await picker.getByRole('button', { exact: true, name: 'Confirm' }).click()
       await expect(picker).toBeHidden()
 
@@ -148,7 +156,12 @@ test('should set folders for queued Media in bulk Upload', async ({ page }) => {
     const editAll = page.getByRole('dialog', { name: 'Editing 2 Media' })
     await editAll.getByRole('combobox', { name: 'Select fields to edit' }).click()
     await page.getByRole('option', { exact: true, name: 'Folder' }).click()
-    await editAll.getByRole('button', { exact: true, name: 'Select Folder' }).click()
+    const editAllPicker = editAll.getByRole('button', { exact: true, name: 'Select Folder' })
+    await expect(editAllPicker.locator('.colored-folder-icon')).toHaveAttribute(
+      'data-placement',
+      'hierarchy-field',
+    )
+    await editAllPicker.click()
 
     const picker = page.getByRole('dialog', { name: 'Select a value' })
     await picker.getByRole('button', { exact: true, name: 'Marketing' }).click()
@@ -167,6 +180,10 @@ test('should set folders for queued Media in bulk Upload', async ({ page }) => {
     await expect(selectFolder).toBeEnabled()
     await selectFolder.press('Enter')
     await picker.getByRole('checkbox', { exact: true, name: 'Brand Assets' }).check()
+    await expect(picker.locator('.colored-folder-icon').first()).toHaveAttribute(
+      'data-placement',
+      'move-drawer',
+    )
     await picker.getByRole('button', { exact: true, name: 'Confirm' }).click()
     await upload.getByRole('button', { exact: true, name: 'Save' }).click()
 
