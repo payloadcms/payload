@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { globSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+
+import { describe, expect, it, vi } from 'vitest'
 
 import { withPayload } from './withPayload.js'
 
@@ -26,10 +30,22 @@ describe('withPayload', () => {
     }
   })
 
-  it('should trace strtok3 lib so a standalone build can resolve file-type 22', () => {
-    const result = withPayload({})
+  it('should trace the Node entry of strtok3 when dependencies are hoisted above the app', () => {
+    const appDir = import.meta.dirname
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(appDir)
 
-    expect(result.outputFileTracingIncludes?.['**/*']).toContain('./node_modules/strtok3/lib/**/*')
+    try {
+      const result = withPayload({})
+      const patterns = result.outputFileTracingIncludes?.['**/*'] ?? []
+      const requireFromFileType = createRequire(import.meta.resolve('file-type'))
+
+      const tracedFiles = globSync(patterns, { cwd: appDir }).map((file) =>
+        path.resolve(appDir, file),
+      )
+      expect(tracedFiles).toContain(requireFromFileType.resolve('strtok3'))
+    } finally {
+      cwd.mockRestore()
+    }
   })
 
   it('should keep user-provided outputFileTracingIncludes', () => {
@@ -40,8 +56,10 @@ describe('withPayload', () => {
       },
     })
 
-    expect(result.outputFileTracingIncludes?.['**/*']).toContain('./node_modules/sharp/**/*')
-    expect(result.outputFileTracingIncludes?.['**/*']).toContain('./node_modules/strtok3/lib/**/*')
+    expect(result.outputFileTracingIncludes?.['**/*']).toEqual([
+      './node_modules/sharp/**/*',
+      ...(withPayload({}).outputFileTracingIncludes?.['**/*'] ?? []),
+    ])
     expect(result.outputFileTracingIncludes?.['/api/custom']).toEqual(['./data/**/*'])
   })
 
