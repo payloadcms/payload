@@ -1592,6 +1592,8 @@ export type {
   CollectionConfig,
   CollectionIconProps,
   DataFromCollectionSlug,
+  DraftDataFromCollection,
+  DraftDataFromCollectionSlug,
   HookOperationType,
   IDTypeForCollectionSlug,
   MeHook as CollectionMeHook,
