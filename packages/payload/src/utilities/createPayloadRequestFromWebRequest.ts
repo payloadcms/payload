@@ -76,14 +76,15 @@ export const createPayloadRequestFromWebRequest = async ({
 
   const query = queryToParse
     ? qs.parse(queryToParse, {
-        allowEmptyArrays: true,
-        arrayLimit: 1000,
-        depth: 10,
-        ignoreQueryPrefix: true,
         // Each id in a `where[id][in][n]` list is its own parameter, so the qs
         // default of 1000 parameters silently drops every id past the 1000th
-        // key=value pair and hasMany relationship fields render `Untitled - ID`
-        // for the rest (#20472). Keep the parameter cap well above arrayLimit.
+        // key=value pair, and hasMany relationship fields render `Untitled - ID`
+        // for the rest (#20472). arrayLimit must stay in step with
+        // parameterLimit: qs stores an index >= arrayLimit as an object key, so
+        // a lower arrayLimit would turn a long id list into an object.
+        arrayLimit: 10000,
+        depth: 10,
+        ignoreQueryPrefix: true,
         parameterLimit: 10000,
       })
     : {}
