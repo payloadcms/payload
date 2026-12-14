@@ -405,8 +405,6 @@ The [Search plugin](/docs/plugins/search) does not support branch-specific searc
 
 The plugin skips indexing when you create, edit, or delete a source document on a content branch. When you merge a new document, Search reads it from `main` and indexes it according to the plugin’s draft settings. Merging an edit or deletion to an existing document also updates Search. If you run a manual reindex for a branchable collection, run it from `main`.
 
-For existing documents with a separate publication status per locale, merging an edit while another locale is unpublished can remove the shared search entry, including its published translations.
-
 ## Current scope
 
 The current implementation does not include:
