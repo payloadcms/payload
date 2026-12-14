@@ -1,4 +1,4 @@
-import type { BranchMergeValidate, PayloadRequest } from 'payload'
+import type { BranchMergeValidate, CollectionAfterChangeHook, PayloadRequest } from 'payload'
 
 /**
  * Mutable hook sink, so tests can observe which document hooks merge fires
@@ -35,6 +35,7 @@ export const hookSpy: {
   postBeforeRead?: () => void
   postDefaultValueCount?: number
   postTitleAfterReadCount?: number
+  redirectAfterChange?: CollectionAfterChangeHook
   restrictedCreateAccessResults?: boolean[]
   restrictLedgerSnapshotEntityRead?: boolean
   restrictLedgerSnapshotGlobalRead?: boolean
