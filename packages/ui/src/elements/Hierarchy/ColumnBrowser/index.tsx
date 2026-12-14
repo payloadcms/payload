@@ -20,7 +20,6 @@ import type {
 import { useEffectEvent } from '../../../hooks/useEffectEvent.js'
 import { useAuth } from '../../../providers/Auth/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
-import { useLocale } from '../../../providers/Locale/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { Spinner } from '../../Spinner/index.js'
 import { Column } from './Column/index.js'
@@ -44,7 +43,6 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
   useAsTitle = 'id',
 }: { ref?: React.RefObject<HierarchyColumnBrowserRef | null> } & HierarchyColumnBrowserProps) {
   const { i18n } = useTranslation()
-  const locale = useLocale()
   const { permissions } = useAuth()
   const {
     config: {
@@ -57,7 +55,6 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
   const collectionConfig = getEntityConfig({ collectionSlug: hierarchyCollectionSlug })
   const draft =
     collectionConfig?.nestedDocs && hasDraftsEnabled(collectionConfig) ? true : undefined
-  const localeCode = collectionConfig?.nestedDocs ? locale?.code : undefined
   const hierarchyConfig =
     collectionConfig?.hierarchy && typeof collectionConfig.hierarchy === 'object'
       ? collectionConfig.hierarchy
@@ -100,7 +97,6 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
           draft,
           joins: { [HIERARCHY_CONTENTS_FIELD]: false },
           limit: treeLimit,
-          locale: localeCode,
           page,
           sort: useAsTitle,
           where: whereWithBaseFilter,
@@ -150,7 +146,6 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
       baseFilter,
       draft,
       hierarchyConfig,
-      localeCode,
       parentFieldName,
       serverURL,
       hierarchyCollectionSlug,

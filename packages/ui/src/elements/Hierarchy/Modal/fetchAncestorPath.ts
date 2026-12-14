@@ -8,7 +8,6 @@ type FetchAncestorPathArgs = {
   collectionSlug: string
   draft?: boolean
   itemId: number | string
-  locale?: string
   parentFieldName: string
   serverURL: string
   useAsTitle: string
@@ -30,7 +29,6 @@ export async function fetchAncestorPath({
   collectionSlug,
   draft,
   itemId,
-  locale,
   parentFieldName,
   serverURL,
   useAsTitle,
@@ -41,7 +39,6 @@ export async function fetchAncestorPath({
       draft,
       joins: { [HIERARCHY_CONTENTS_FIELD]: false },
       limit: 1,
-      locale,
       select: { [parentFieldName]: true, [useAsTitle]: true },
       where: { id: { equals: itemId } },
     },
