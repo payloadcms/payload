@@ -60,4 +60,16 @@ export async function migrateLocalizedFilenameIndex({
           : filenameIndexValidator,
     })
   }
+
+  // Only drop the scalar constraint after the localized indexes and validator are in place.
+  for (const index of await raw.indexes()) {
+    if (
+      index.name &&
+      index.unique &&
+      !index.partialFilterExpression &&
+      isDeepStrictEqual(index.key, { filename: 1 })
+    ) {
+      await raw.dropIndex(index.name)
+    }
+  }
 }

@@ -257,6 +257,41 @@ test.suite('Localized filename database indexes', { config: './config.ts' }, () 
   )
 
   test.options(
+    'allows two documents to remove their last file after migrating a legacy unique filename index',
+    { db: 'mongo' },
+    async ({ onTestFinished, payload }) => {
+      const collection = 'localized-unversioned'
+      const raw = payload.db.collections[collection]!.collection
+      const legacyIndex = await raw.createIndex({ filename: 1 }, { sparse: true, unique: true })
+      onTestFinished(async () => {
+        if (await raw.indexExists(legacyIndex)) {
+          await raw.dropIndex(legacyIndex)
+        }
+      })
+      await migrateLocalizedFilenameIndex({ collection, payload })
+      await migrateLocalizedFilenameIndex({ collection, payload })
+      for (const name of ['one.txt', 'two.txt']) {
+        const doc = await payload.create({
+          collection,
+          data: {},
+          file: { name, data: Buffer.from(name), mimetype: 'text/plain', size: name.length },
+          locale: 'en',
+        })
+        await expect(
+          payload.db.create({ collection, data: { filename: { fr: doc.filename } } }),
+        ).rejects.toMatchObject({ data: { errors: [{ path: 'filename' }] } })
+        const cleared = await payload.update({
+          collection,
+          id: doc.id,
+          data: { filename: null },
+          locale: 'en',
+        })
+        expect(cleared.filename ?? null).toBeNull()
+      }
+    },
+  )
+
+  test.options(
     'indexes filenames from a MongoDB upsert filter and preserves unrelated locale changes',
     { db: 'mongo' },
     async ({ payload }) => {
