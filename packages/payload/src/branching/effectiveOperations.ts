@@ -3,6 +3,7 @@ import type { Payload, PayloadRequest, Where } from '../types/index.js'
 import { APIError } from '../errors/index.js'
 import { batchProcessing } from '../utilities/batchProcessing.js'
 import { extractRelationshipID } from '../utilities/extractRelationshipID.js'
+import { getCollectionMergeLocales } from './getLocalizedMergeLocales.js'
 import { branchDocIDField, branchField, MAIN_BRANCH } from './types.js'
 
 const effectiveOperationReadBatchSize = 400
@@ -21,6 +22,8 @@ export type EffectiveWrite = {
   data: Record<string, unknown>
   /** Whether the write is a draft save rather than a publish. */
   draft: boolean
+  /** Locales for the target writes, shared by access checks, validation, and execution. */
+  locales?: string[]
   operation: EffectiveOperation
   /**
    * A row-level Trash transition that accompanies versioned content.
@@ -81,12 +84,33 @@ export const resolveEffectiveOperations = async ({
       )
     }
 
+    const writes = await resolveWrites({
+      branch,
+      change,
+      collectionSlug,
+      docID,
+      payload,
+      req,
+      shadow,
+    })
+    const collection = payload.collections[collectionSlug]!.config
+    for (const write of writes) {
+      if (collection.hasLocalizedFields && write.trashState !== 'apply') {
+        write.locales = await getCollectionMergeLocales({
+          collection,
+          docID,
+          req,
+          write,
+        })
+      }
+    }
+
     resolved.push({
       change: change as ResolvedChange['change'],
       collectionSlug,
       docID,
       shadow,
-      writes: await resolveWrites({ branch, change, collectionSlug, docID, payload, req, shadow }),
+      writes,
     })
   }
 
