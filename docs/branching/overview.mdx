@@ -403,11 +403,9 @@ Do not enable both features in a production system that depends on tenant bounda
 
 The [Search plugin](/docs/plugins/search) does not support branch-specific search results during the beta. It excludes its generated collection from Content Branching. All branches share one search index. Edits to a search entry, including its priority and custom fields, take effect immediately and do not appear in the merge preview.
 
-Search hooks still run when you edit or delete an indexed document on a branch. For example, deleting a post on a branch can remove its search result from `main` before you merge. On MongoDB, merging a post created on a branch can also fail when the plugin tries to index it during the merge.
+The plugin skips indexing when you create, edit, or delete a source document on a content branch. If the document already exists on `main`, merging an edit or deletion updates its search result. Run a manual reindex from `main` when the source collection uses branching.
 
-If search results must show only merged content, use the plugin only with source collections that you exclude from Content Branching.
-
-Written with AI
+Merging a document created on a branch has a separate limitation. On MongoDB, indexing can interrupt the merge. On SQLite, the document can reach `main` without a search entry. Reindex its collection from `main` to include the merged document.
 
 ## Current scope
 

@@ -12,7 +12,12 @@ export default buildConfigWithDefaults({
       { slug: postsSlug, fields: [{ name: 'title', type: 'text' }] },
       { slug: excludedSlug, fields: [] },
     ],
-    plugins: [searchPlugin({ collections: [postsSlug], searchOverrides: { slug: searchSlug } })],
+    plugins: [
+      searchPlugin({
+        collections: [postsSlug, excludedSlug],
+        searchOverrides: { slug: searchSlug },
+      }),
+    ],
   },
   suite: 'branching',
 })
