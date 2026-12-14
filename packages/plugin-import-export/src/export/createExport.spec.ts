@@ -475,4 +475,62 @@ describe('createExport streamed CSV columns', () => {
     expect(rows[0]?.metadata).toBe(JSON.stringify({ note: 'x' }))
     expect(rows[0]?.author).toBe('a1')
   })
+
+  it('should drop discovery json columns replaced by a custom beforeExport hook', async () => {
+    const fields = [
+      { name: 'id', type: 'text' },
+      {
+        name: 'metadata',
+        type: 'json',
+        custom: {
+          'plugin-import-export': {
+            hooks: {
+              beforeExport: ({ value }: { value: unknown }) => value,
+            },
+          },
+        },
+      },
+    ]
+    const pagesWithMetadata = [
+      {
+        docs: [
+          { id: '1', metadata: { note: 'x' } },
+          { id: '2', metadata: { note: 'y' } },
+        ],
+        hasNextPage: true,
+      },
+      {
+        docs: [{ id: '3', metadata: { note: 'z' } }],
+        hasNextPage: false,
+      },
+    ]
+
+    const { req } = createReq({
+      flattenedFields: fields as typeof flattenedFields,
+      pages: pagesWithMetadata,
+    })
+
+    const response = await createExport({
+      id: 'export-1',
+      name: 'pages',
+      batchSize: 2,
+      collectionSlug: 'pages',
+      download: true,
+      exportCollection: 'exports',
+      exportDoc: { name: 'pages' },
+      fields: ['id', 'metadata'],
+      format: 'csv',
+      req,
+    })
+
+    const csv = await response.text()
+    const rows = parse(csv, { bom: true, columns: true }) as Record<string, string>[]
+    const header = Object.keys(rows[0] ?? {})
+
+    expect(header).toContain('metadata_note')
+    expect(header).not.toContain('metadata')
+    expect(rows[0]?.metadata_note).toBe('x')
+    expect(rows[1]?.metadata_note).toBe('y')
+    expect(rows[2]?.metadata_note).toBe('z')
+  })
 })

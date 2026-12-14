@@ -11,12 +11,16 @@ import { applyFieldHooks } from '../utilities/applyFieldHooks.js'
 import { buildDisabledFieldRegex } from '../utilities/buildDisabledFieldRegex.js'
 import { escapeCSVFormulaString } from '../utilities/escapeCSVFormulaString.js'
 import { flattenObject } from '../utilities/flattenObject.js'
-import { getExportFieldFunctions } from '../utilities/getExportFieldFunctions.js'
+import {
+  getCustomBeforeExportFieldPaths,
+  getExportFieldFunctions,
+} from '../utilities/getExportFieldFunctions.js'
 import { getFilename } from '../utilities/getFilename.js'
 import { getSchemaColumns, mergeColumns } from '../utilities/getSchemaColumns.js'
 import { getSelect } from '../utilities/getSelect.js'
 import { validateLimitValue } from '../utilities/validateLimitValue.js'
 import { createExportBatchProcessor, type ExportFindArgs } from './batchProcessor.js'
+import { filterDiscoveryColumnsReplacedByCustomHooks } from './filterDiscoveryColumnsReplacedByCustomHooks.js'
 import { resolveStreamedCSVColumns } from './resolveStreamedCSVColumns.js'
 
 export type Export = {
@@ -214,6 +218,10 @@ export const createExport = async (args: CreateExportArgs) => {
   const discoveryFieldHooks = getExportFieldFunctions({
     fields: collectionConfig.flattenedFields,
     includeCustom: false,
+  })
+
+  const customBeforeExportFieldPaths = getCustomBeforeExportFieldPaths({
+    fields: collectionConfig.flattenedFields,
   })
 
   const exportHooks = collectionConfig.custom?.['plugin-import-export']?.exportHooks
@@ -454,12 +462,20 @@ export const createExport = async (args: CreateExportArgs) => {
             }
 
             const rawColumns = firstBatchRawColumns ?? []
+            // Discovery may record built-in keys (e.g. serialized `metadata`) for
+            // fields whose custom beforeExport later expands or renames them.
+            // Drop those discovery keys once the first post-field-hook rows are known.
+            const filteredScannedColumns = filterDiscoveryColumnsReplacedByCustomHooks({
+              customFieldPaths: customBeforeExportFieldPaths,
+              scannedColumns,
+              streamedColumns: rawColumns.length > 0 ? rawColumns : hookColumns,
+            })
 
             if (Boolean(exportHooks?.before) && batchRowsToWrite.length > 0) {
               allColumns = resolveStreamedCSVColumns({
                 hookColumns,
                 rawColumns,
-                scannedColumns,
+                scannedColumns: filteredScannedColumns,
                 schemaColumns,
               })
             } else {
@@ -467,8 +483,8 @@ export const createExport = async (args: CreateExportArgs) => {
               // hook-derived columns and any keys that appeared after the
               // pre-scan are present before rows are padded.
               const firstBatchColumns = rawColumns.length > 0 ? rawColumns : hookColumns
-              const mergedScannedColumns = [...scannedColumns]
-              const seenScannedColumns = new Set(scannedColumns)
+              const mergedScannedColumns = [...filteredScannedColumns]
+              const seenScannedColumns = new Set(filteredScannedColumns)
 
               for (const key of firstBatchColumns) {
                 if (!seenScannedColumns.has(key)) {

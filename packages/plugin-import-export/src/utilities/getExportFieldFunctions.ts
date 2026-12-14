@@ -15,6 +15,29 @@ type Args = {
 }
 
 /**
+ * Logical field paths (underscore notation) that define a custom `beforeExport`
+ * hook. Used so column discovery can mark keys that may be replaced when those
+ * hooks run once during streaming.
+ */
+export const getCustomBeforeExportFieldPaths = ({
+  fields,
+}: {
+  fields: FlattenedField[]
+}): string[] => {
+  const paths: string[] = []
+
+  registerFieldHooks(fields, '', {}, (field, fullKey) => {
+    const beforeExport = field.custom?.['plugin-import-export']?.hooks?.beforeExport
+
+    if (typeof beforeExport === 'function') {
+      paths.push(fullKey)
+    }
+  })
+
+  return paths
+}
+
+/**
  * Builds a map from logical field path (e.g. `content_textBlock_body`) to
  * the export hook entry. Paths include block slugs but never array indices.
  */

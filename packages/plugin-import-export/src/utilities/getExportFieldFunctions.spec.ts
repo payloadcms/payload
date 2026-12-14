@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { applyFieldHooks } from './applyFieldHooks.js'
 import { flattenObject } from './flattenObject.js'
-import { getExportFieldFunctions } from './getExportFieldFunctions.js'
+import {
+  getCustomBeforeExportFieldPaths,
+  getExportFieldFunctions,
+} from './getExportFieldFunctions.js'
 
 const mockReq = {
   payload: {
@@ -79,6 +82,26 @@ describe('getExportFieldFunctions registration', () => {
 
     expect(serialized).toBe(JSON.stringify({ note: 'x' }))
     expect(customHook).not.toHaveBeenCalled()
+  })
+
+  it('should list only fields that define a custom beforeExport hook', () => {
+    const fields: FlattenedField[] = [
+      {
+        name: 'metadata',
+        type: 'json',
+        custom: {
+          'plugin-import-export': {
+            hooks: {
+              beforeExport: ({ value }: { value: unknown }) => value,
+            },
+          },
+        },
+      } as unknown as FlattenedField,
+      { name: 'author', type: 'relationship', relationTo: 'users' } as FlattenedField,
+      { name: 'title', type: 'text' } as FlattenedField,
+    ]
+
+    expect(getCustomBeforeExportFieldPaths({ fields })).toEqual(['metadata'])
   })
 
   it('should register no entry for a text field that only has a custom hook when includeCustom is false', () => {
