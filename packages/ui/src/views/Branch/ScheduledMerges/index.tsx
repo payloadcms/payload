@@ -43,9 +43,8 @@ const formatWhen = (value: string) =>
  *
  * A banner says it in one line, because it changes what everything below it means: the
  * pending changes are no longer only a proposal, they are a proposal with a date on it.
- * Below that each schedule lists the documents it will apply, expandable to the same
- * diff the review list shows — the diff is against main either way, so it is the same
- * question asked about a future moment.
+ * Only explicit selections need a separate list. A schedule for everything pending
+ * always matches the current changes shown immediately below.
  *
  * Several schedules can coexist: schedule a merge, keep working, schedule another. The
  * banner names the soonest and the modal holds the rest, which is why actions live
@@ -130,14 +129,11 @@ export const ScheduledMerges: React.FC<{
               </span>
             </header>
 
-            {schedule.changes.length > 0 ? (
-              // Read-only: what merges is decided, and the checkboxes on the review
-              // list below are for a different, immediate decision.
-              <ChangedDocuments branch={branchName} changes={schedule.changes} selectable={false} />
-            ) : (
-              // A selection whose changes were all discarded since. The job will still
-              // fire and find nothing, which is harmless but worth saying.
+            {schedule.changes.length === 0 && (
               <p className={`${baseClass}__empty`}>{t('branching:scheduleHasNothingLeft')}</p>
+            )}
+            {!schedule.isEverything && schedule.changes.length > 0 && (
+              <ChangedDocuments branch={branchName} changes={schedule.changes} selectable={false} />
             )}
           </section>
         ))}

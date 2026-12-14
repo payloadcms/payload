@@ -13,6 +13,7 @@ import { moveRow } from '../__helpers/e2e/sort/moveRow.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../__setup/e2e/initPage.js'
+import { devUser } from '../credentials.js'
 import { TEST_TIMEOUT_LONG } from '../playwright.config.js'
 import {
   autosaveSlug,
@@ -1583,13 +1584,20 @@ test.describe('Branching', () => {
       }
     }
 
-    test('should announce a scheduled merge and list what it will apply', async () => {
-      await payload.create({
+    async function createPendingPost({ title }: { title: string }) {
+      const options = {
         branch: branchName,
         collection: postsSlug,
-        data: { title: 'Scheduled Exclusive' },
-      })
+        // The branch is assigned by Payload, but the generated post type requires it.
+        data: { title } as Pick<Config['collections']['posts'], '_branch' | 'title'>,
+        overrideAccess: true,
+      } as const
 
+      await payload.create(options)
+    }
+
+    test('should announce a scheduled merge of all changes without repeating the current list', async () => {
+      await createPendingPost({ title: 'Scheduled Exclusive' })
       await gotoBranchView()
       await openMergeModal()
       await scheduleFromModal('12/31/2030 9:00 AM')
@@ -1599,13 +1607,21 @@ test.describe('Branching', () => {
         'This branch is scheduled to merge on',
       )
 
-      // Below it, each schedule lists the documents it will apply.
       const scheduled = page.locator('.scheduled-merges__schedule')
 
       await expect(scheduled).toHaveCount(1)
-      await expect(scheduled).toContainText('Scheduled Exclusive')
-      // Read-only: what merges is already decided here.
-      await expect(scheduled.locator('input[type="checkbox"]')).toHaveCount(0)
+      await expect(scheduled).toContainText('Will apply everything pending (1)')
+      await expect(scheduled.locator('.changed-docs')).toHaveCount(0)
+      await expect(
+        page.locator('.changed-docs__title', { hasText: 'Scheduled Exclusive' }),
+      ).toHaveCount(1)
+      await expect(page.getByRole('checkbox', { name: 'Select Scheduled Exclusive' })).toBeChecked()
+
+      const toggle = page.getByRole('button', { exact: true, name: 'Scheduled Exclusive' })
+
+      await toggle.press('Enter')
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await expect(toggle).toBeFocused()
 
       // And the switcher says so too, without having to open the branch.
       await page.locator('.branch-selector__trigger').click()
@@ -1613,6 +1629,21 @@ test.describe('Branching', () => {
       await page.keyboard.press('Escape')
 
       await deleteScheduledJobs()
+    })
+
+    test('should preview only the selected documents for a scheduled merge', async () => {
+      await createPendingPost({ title: 'Immediate' })
+      await createPendingPost({ title: 'Scheduled' })
+
+      await gotoBranchView()
+      await page.getByRole('checkbox', { name: 'Select Immediate' }).press('Space')
+      await openMergeModal()
+      await scheduleFromModal('12/31/2030 9:00 AM')
+
+      const scheduled = page.locator('.scheduled-merges__schedule')
+
+      await expect(scheduled.locator('.changed-docs__title')).toHaveText(['Scheduled'])
+      await expect(scheduled.getByRole('checkbox')).toHaveCount(0)
     })
 
     test('should render every schedule on a branch', async () => {
@@ -1675,6 +1706,35 @@ test.describe('Branching', () => {
       })
 
       expect(jobs.docs).toHaveLength(0)
+    })
+
+    test('should exclude failed and uncommitted attempts from merge history', async () => {
+      const { docs } = await payload.find({
+        collection: 'users',
+        overrideAccess: true,
+        where: { email: { equals: devUser.email } },
+      })
+
+      for (const status of ['failed', 'awaitingCommit', 'cleanupFailed'] as const) {
+        await payload.create({
+          collection: branchMergesSlug,
+          data: {
+            branch: branchName,
+            changes: [
+              { collectionSlug: postsSlug, docID: '4', docTitle: status, operation: 'create' },
+            ],
+            mergedAt: status === 'failed' ? null : new Date().toISOString(),
+            mergedByCollection: 'users',
+            mergedByID: String(docs[0]!.id),
+            status,
+          },
+          overrideAccess: true,
+        })
+      }
+
+      await gotoBranchView()
+
+      await expect(page.locator('.merge-ledger__title')).toHaveText(['cleanupFailed'])
     })
 
     test('should show current changes and the merge history together', async () => {

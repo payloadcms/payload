@@ -138,12 +138,22 @@ export const getScheduleMergeTask = ({
     let result: MergeResult
 
     try {
+      // Local workers can inherit an Admin render's async context. Next.js rejects
+      // revalidation there. Use the website hooks' opt-out only for this merge,
+      // leaving HTTP runners and other jobs sharing the request untouched.
+      let mergeReq = req
+
+      if (req.payloadAPI === 'local' && req.context.disableRevalidate === undefined) {
+        mergeReq = isolateObjectProperty(req, 'context')
+        mergeReq.context = { ...req.context, disableRevalidate: true }
+      }
+
       result = await mergeBranch(req.payload, {
         branch: input.branch,
         changes: input.changes?.length ? input.changes : undefined,
         closeBranch: Boolean(input.closeBranch),
         overrideAccess: false,
-        req,
+        req: mergeReq,
         user,
       })
 
