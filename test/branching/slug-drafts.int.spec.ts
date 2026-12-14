@@ -288,7 +288,7 @@ test.suite('Branching: unique fields in drafts', { config: './config.ts' }, () =
           errors: expect.arrayContaining([
             expect.objectContaining({
               message: 'Value must be unique',
-              path: expect.stringMatching(/^slug\b/),
+              path: 'slug',
             }),
           ]),
         },

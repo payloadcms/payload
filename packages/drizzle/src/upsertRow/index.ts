@@ -205,6 +205,17 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
           .update(localeTable)
           .set({ [branchField]: row[branchField] })
           .where(eq(localeTable._parentID, insertedRow.id))
+          .catch((error: unknown) =>
+            handleUpsertError({
+              id,
+              adapter,
+              collectionSlug,
+              error,
+              globalSlug,
+              req,
+              tableName: localeTableName,
+            }),
+          )
         if (ignoreResult) {
           return ignoreResult === 'idOnly' ? ({ id } as T) : null
         }
