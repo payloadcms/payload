@@ -614,31 +614,79 @@ test.describe('Nested document tree', () => {
     ).toBeVisible()
   })
 
-  test('should only offer Move for a single selected page', async ({ page }) => {
-    const about = page.getByRole('checkbox', { name: /^Select About us/ })
-    const contact = page.getByRole('checkbox', { name: /^Select Contact/ })
+  test('should move a selected parent and child directly under the same destination', async ({
+    page,
+  }) => {
+    const {
+      docs: [team],
+    } = await payload.find({
+      collection: pagesSlug,
+      where: { title: { equals: 'Our team' } },
+    })
+    const {
+      docs: [contact],
+    } = await payload.find({
+      collection: pagesSlug,
+      where: { title: { equals: 'Contact' } },
+    })
     const move = page.getByRole('button', { exact: true, name: 'Move' })
 
     await expect(move).toHaveCount(0)
-    await about.check()
-    await expect(move).toBeVisible()
+    await page.getByRole('button', { exact: true, name: 'Expand: About us' }).click()
+    await page.getByRole('checkbox', { name: /^Select About us/ }).check()
+    await page.getByRole('checkbox', { name: /^Select Our team/ }).check()
+    await move.press('Enter')
 
-    await contact.check()
-    await expect(move).toHaveCount(0)
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('Move 2 Nested Pages', { exact: true })).toBeVisible()
+    await expect(dialog.getByRole('button', { exact: true, name: 'About us' })).toBeDisabled()
+    await dialog.getByRole('checkbox', { exact: true, name: 'Contact' }).check()
 
-    await about.uncheck()
-    await expect(move).toBeVisible()
+    try {
+      await dialog.getByRole('button', { exact: true, name: 'Save Draft' }).click()
+      await expect(dialog).toBeHidden()
+      await page.getByRole('button', { exact: true, name: 'Expand: Contact' }).click()
+      await expect(page.getByRole('link', { exact: true, name: 'About us' })).toBeVisible()
+      await page.getByRole('button', { exact: true, name: 'Expand: Our team' }).click()
+      await expect(page.getByRole('link', { exact: true, name: 'Careers' })).toBeVisible()
+
+      const movedTeam = await payload.findByID({
+        collection: pagesSlug,
+        depth: 0,
+        draft: true,
+        id: team.id,
+      })
+      expect(movedTeam.parent).toBe(contact.id)
+      const publishedTeam = await payload.findByID({
+        collection: pagesSlug,
+        depth: 0,
+        id: team.id,
+      })
+      expect(publishedTeam.parent).toBe(aboutID)
+    } finally {
+      await payload.update({
+        collection: pagesSlug,
+        data: { parent: null },
+        draft: true,
+        id: aboutID,
+      })
+      await payload.update({
+        collection: pagesSlug,
+        data: { parent: aboutID },
+        draft: true,
+        id: team.id,
+      })
+    }
   })
 
-  test('should exclude Parent from bulk Edit', async ({ page }) => {
+  test('should include Parent in bulk Edit', async ({ page }) => {
     await page.getByRole('checkbox', { name: /^Select About us/ }).check()
     await page.getByRole('checkbox', { name: /^Select Contact/ }).check()
     await page.getByRole('button', { exact: true, name: 'Edit' }).click()
 
     const drawer = page.locator(`#edit-${pagesSlug}`)
     await drawer.getByRole('combobox').click()
-    await expect(page.getByRole('option', { exact: true, name: 'Title' })).toBeVisible()
-    await expect(page.getByRole('option', { exact: true, name: 'Parent document' })).toHaveCount(0)
+    await expect(page.getByRole('option', { exact: true, name: 'Parent document' })).toBeVisible()
   })
 
   test('should move a selected parent in the draft tree and keep its child attached', async ({

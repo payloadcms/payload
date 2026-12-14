@@ -1,6 +1,6 @@
 'use client'
 
-import type { ClientCollectionConfig } from 'payload'
+import type { ClientCollectionConfig, JsonObject, TypeWithID } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import { extractID, formatAdminURL, hasDraftsEnabled } from 'payload/shared'
@@ -20,17 +20,17 @@ import { useTranslation } from '../../../providers/Translation/index.js'
 import { requests } from '../../../utilities/api.js'
 
 export function NestedDocMove({
-  id,
   collection,
+  ids,
   onSuccess,
   parentFieldName,
   parentID,
 }: {
   collection: ClientCollectionConfig
-  id: number | string
+  ids: (number | string)[]
   onSuccess: () => void
   parentFieldName: string
-  parentID: null | number | string
+  parentID?: null | number | string
 }) {
   const { i18n, t } = useTranslation()
   const { config } = useConfig()
@@ -39,14 +39,19 @@ export function NestedDocMove({
   const { clearRouteCache } = useRouteCache()
   const isMoving = useRef(false)
   const [isBusy, setIsBusy] = useState(false)
-  const disabledIds = useMemo(() => new Set([id]), [id])
+  const disabledIds = useMemo(() => new Set(ids), [ids])
   const [HierarchyModal, , { closeModal, openModal }] = useHierarchyModal({
     disabledIds,
     hierarchyCollectionSlug: collection.slug,
   })
   const saveAsDraft = hasDraftsEnabled(collection)
+  const count = ids.length
+  const label = getTranslation(
+    count === 1 ? collection.labels.singular : collection.labels.plural,
+    i18n,
+  )
 
-  async function moveDocument({ destination }: { destination: null | number | string }) {
+  async function moveDocuments({ destination }: { destination: null | number | string }) {
     if (isMoving.current) {
       return
     }
@@ -54,14 +59,21 @@ export function NestedDocMove({
     setIsBusy(true)
 
     try {
+      const isBulkMove = count > 1
       const query = qs.stringify(
-        { draft: saveAsDraft ? true : undefined, locale: locale?.code },
+        {
+          depth: 0,
+          draft: saveAsDraft ? true : undefined,
+          locale: locale?.code,
+          where: isBulkMove ? { id: { in: ids } } : undefined,
+        },
         { addQueryPrefix: true },
       )
+      const documentPath = isBulkMove ? '' : `/${encodeURIComponent(ids[0])}`
       const response = await requests.patch(
         formatAdminURL({
           apiRoute: config.routes.api,
-          path: `/${collection.slug}/${encodeURIComponent(id)}${query}`,
+          path: `/${collection.slug}${documentPath}${query}`,
           serverURL: config.serverURL,
         }),
         {
@@ -70,18 +82,32 @@ export function NestedDocMove({
           headers: { 'Accept-Language': i18n.language, 'Content-Type': 'application/json' },
         },
       )
-      const { doc, errors } = await response.json()
-      if (!response.ok || !doc || (extractID(doc[parentFieldName]) ?? null) !== destination) {
-        const message = errors?.[0]?.data?.errors?.[0]?.message ?? errors?.[0]?.message
-        toast.error(message || t('error:unknown'))
-        return
+      const { doc, docs, errors } = (await response.json()) as {
+        doc?: JsonObject & TypeWithID
+        docs?: (JsonObject & TypeWithID)[]
+        errors?: { data?: { errors?: { message: string }[] }; message?: string }[]
+      }
+      const movedCount = (docs ?? (doc ? [doc] : [])).filter(
+        (moved) =>
+          disabledIds.has(moved.id) && (extractID(moved[parentFieldName]) ?? null) === destination,
+      ).length
+
+      if (movedCount > 0) {
+        closeModal()
+        clearRouteCache()
+        router.refresh()
       }
 
-      closeModal()
-      toast.success(t('general:updatedSuccessfully'))
-      clearRouteCache()
-      router.refresh()
-      onSuccess()
+      if (response.ok && movedCount === count) {
+        toast.success(t('general:updatedSuccessfully'))
+        onSuccess()
+      } else {
+        const errorMessage = errors?.[0]?.data?.errors?.[0]?.message ?? errors?.[0]?.message
+        toast.error(
+          t('error:unableToUpdateCount', { count: count - movedCount, label, total: count }),
+          { description: errorMessage },
+        )
+      }
     } catch {
       toast.error(t('error:unknown'))
     } finally {
@@ -94,7 +120,7 @@ export function NestedDocMove({
     const destination = selections.values().next().value
 
     if (destination) {
-      void moveDocument({ destination: destination.id })
+      void moveDocuments({ destination: destination.id })
     }
   }
 
@@ -104,15 +130,12 @@ export function NestedDocMove({
       <HierarchyModal
         confirmLabel={t(saveAsDraft ? 'version:saveDraft' : 'general:move')}
         confirmMoveToRoot
-        initialSelections={parentID === null ? undefined : [parentID]}
+        initialSelections={parentID == null ? undefined : [parentID]}
         isBusy={isBusy}
-        onMoveToRoot={() => void moveDocument({ destination: null })}
+        onMoveToRoot={() => void moveDocuments({ destination: null })}
         onSave={onSave}
         showMoveToRoot={parentID !== null}
-        title={t('general:moveCount', {
-          count: 1,
-          label: getTranslation(collection.labels.singular, i18n),
-        })}
+        title={t('general:moveCount', { count, label })}
       />
     </>
   )

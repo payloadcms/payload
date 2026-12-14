@@ -84,8 +84,11 @@ export const ListSelection: React.FC<ListSelectionProps> = ({
 
   const selectingAll = selectAll === SelectAllStatus.AllAvailable
   const deleteIDs = selectingAll ? [] : selectedIDs
-  const [selectedID] = selectedIDs
-  const selectedRow = selectedID == null ? undefined : tree?.rows[String(selectedID)]
+  const selectedParentIDs = selectedIDs.map((id) => tree?.rows[String(id)]?.parentID)
+  const [firstParentID] = selectedParentIDs
+  const sharedParentID = selectedParentIDs.every((id) => id === firstParentID)
+    ? firstParentID
+    : undefined
   const parentFieldName =
     collectionConfig?.nestedDocs && collectionConfig.hierarchy
       ? collectionConfig.hierarchy.parentFieldName
@@ -106,9 +109,9 @@ export const ListSelection: React.FC<ListSelectionProps> = ({
   const canMove =
     !selectingAll &&
     !isTrashView &&
-    count === 1 &&
-    selectedIDs.length === 1 &&
-    selectedRow &&
+    selectedIDs.length > 0 &&
+    (!disableBulkEdit || selectedIDs.length === 1) &&
+    selectedParentIDs.every((id) => id !== undefined) &&
     parentField?.type === 'relationship' &&
     !parentField.admin?.hidden &&
     !parentField.admin?.readOnly &&
@@ -138,11 +141,11 @@ export const ListSelection: React.FC<ListSelectionProps> = ({
         canMove && (
           <NestedDocMove
             collection={collectionConfig}
-            id={selectedID}
-            key={selectedID}
+            ids={selectedIDs}
+            key={JSON.stringify(selectedIDs)}
             onSuccess={onActionSuccess}
             parentFieldName={parentField.name}
-            parentID={selectedRow.parentID}
+            parentID={sharedParentID}
           />
         ),
         !disableBulkEdit && !isTrashView && (

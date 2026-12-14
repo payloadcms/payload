@@ -46,31 +46,31 @@ export const sanitizeHierarchyCollection = (
   const parentFieldName = collectionConfig.hierarchy.parentFieldName ?? defaultParentFieldName
 
   // Check if parent field already exists
-  let parentField = collectionConfig.fields.find(
+  const existingParentField = collectionConfig.fields.find(
     (field) => fieldAffectsData(field) && field.name === parentFieldName,
   )
 
-  if (parentField) {
+  if (existingParentField) {
     // Validate existing parent field configuration
-    if (parentField.type !== 'relationship') {
+    if (existingParentField.type !== 'relationship') {
       throw new Error(
         `Hierarchy parent field "${parentFieldName}" in collection "${collectionConfig.slug}" must be a relationship field`,
       )
     }
 
-    if (parentField.relationTo !== collectionConfig.slug) {
+    if (existingParentField.relationTo !== collectionConfig.slug) {
       throw new Error(
         `Hierarchy parent field "${parentFieldName}" in collection "${collectionConfig.slug}" must use relationTo: "${collectionConfig.slug}"`,
       )
     }
 
-    if (parentField.hasMany === true) {
+    if (existingParentField.hasMany === true) {
       throw new Error(
         `Hierarchy parent field "${parentFieldName}" in collection "${collectionConfig.slug}" must have hasMany set to false`,
       )
     }
 
-    if (parentField.localized === true) {
+    if (existingParentField.localized === true) {
       throw new Error(
         `Hierarchy parent field "${parentFieldName}" in collection "${collectionConfig.slug}" cannot be localized. The parent relationship must be consistent across all locales.`,
       )
@@ -80,7 +80,7 @@ export const sanitizeHierarchyCollection = (
     // useHeaderButton defaults to true - parent selection via header button with miller columns
     const useHeaderButton = collectionConfig.hierarchy.admin?.useHeaderButton ?? true
 
-    parentField = buildParentField({
+    const parentField = buildParentField({
       collectionSlug: collectionConfig.slug,
       injectHeaderButton: useHeaderButton,
       parentFieldName,
@@ -92,16 +92,6 @@ export const sanitizeHierarchyCollection = (
     }
 
     collectionConfig.fields.unshift(parentField)
-  }
-
-  if (collectionConfig.nestedDocs && parentField.admin?.disabled !== true) {
-    parentField.admin = {
-      ...parentField.admin,
-      disabled: {
-        ...(typeof parentField.admin?.disabled === 'object' ? parentField.admin.disabled : {}),
-        bulkEdit: true,
-      },
-    }
   }
 
   // Apply defaults for optional fields
