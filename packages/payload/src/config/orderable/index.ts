@@ -84,12 +84,10 @@ export const addOrderableFieldsAndHook = (
           originalDoc,
         })
 
-        const lastDoc = await req.payload.find({
+        const lastDoc = await req.payload.findOne({
           collection: collection.slug,
           depth: 0,
-          limit: 1,
           overrideAccess: true,
-          pagination: false,
           req,
           select: { [orderableFieldName]: true },
           sort: `-${orderableFieldName}`,
@@ -103,7 +101,7 @@ export const addOrderableFieldsAndHook = (
           ]),
         })
 
-        const lastOrderValue = lastDoc.docs[0]?.[orderableFieldName] || null
+        const lastOrderValue = lastDoc?.[orderableFieldName] || null
         data[orderableFieldName] = generateKeyBetween(lastOrderValue, null)
       }
     }
@@ -310,12 +308,10 @@ export const addOrderableEndpoint = (
     // The reason the endpoint does not receive this docId as an argument is that there
     // are situations where the user may not see or know what the next or previous one is. For
     // example, access control restrictions, if docBefore is the last one on the page, etc.
-    const adjacentDoc = await req.payload.find({
+    const adjacentDoc = await req.payload.findOne({
       collection: collection.slug,
       depth: 0,
-      limit: 1,
       overrideAccess: true,
-      pagination: false,
       select: { [orderableFieldName]: true },
       sort: newKeyWillBe === 'greater' ? orderableFieldName : `-${orderableFieldName}`,
       where: combineWhereConstraints([
@@ -327,7 +323,7 @@ export const addOrderableEndpoint = (
         joinScopeWhere ?? undefined,
       ]),
     })
-    const adjacentDocKey = adjacentDoc.docs?.[0]?.[orderableFieldName] || null
+    const adjacentDocKey = adjacentDoc?.[orderableFieldName] || null
 
     const orderValues =
       newKeyWillBe === 'greater'

@@ -91,6 +91,8 @@ type GlobalChangeOperation = Extract<FieldOperation, 'update' | 'validate'>
 export type BeforeValidateHook = (args: {
   context: RequestContext
   data?: any
+  /** Whether this operation saves a draft version. Undefined for validation-only operations. */
+  draft?: boolean
   /** The global which this hook is being run on */
   global: SanitizedGlobalConfig
   /** Hook operation being performed. */
@@ -106,6 +108,8 @@ export type BeforeValidateHook = (args: {
 export type BeforeChangeHook = (args: {
   context: RequestContext
   data: any
+  /** Whether this operation saves a draft version. Undefined for validation-only operations. */
+  draft?: boolean
   /** The global which this hook is being run on */
   global: SanitizedGlobalConfig
   /** Hook operation being performed. */
@@ -122,6 +126,8 @@ export type AfterChangeHook = (args: {
   context: RequestContext
   data: any
   doc: any
+  /** Whether this operation saved a draft version. */
+  draft?: boolean
   /** The global which this hook is being run on */
   global: SanitizedGlobalConfig
   /** Hook operation being performed. */

@@ -98,13 +98,11 @@ export async function getFilePrefix({
       ? { and: [filenameClause, { prefix: { equals: sanitizePrefix(prefixQueryParam) } }] }
       : filenameClause
 
-  const files = await req.payload.find({
+  const found = (await req.payload.findOne({
     collection: collection.slug,
     depth: 0,
     draft: true,
-    limit: 1,
     overrideAccess: false,
-    pagination: false,
     req,
     select: {
       _objectKey: true,
@@ -115,11 +113,8 @@ export async function getFilePrefix({
     },
     showHiddenFields: true,
     where,
-  })
+  })) as ({ _objectKey?: string; prefix?: string } & Partial<FileData>) | null
 
-  const found = files?.docs?.[0] as
-    | ({ _objectKey?: string; prefix?: string } & Partial<FileData>)
-    | undefined
   return found ? getRepresentationPrefix({ doc: found, filename, isOriginal }) : ''
 }
 

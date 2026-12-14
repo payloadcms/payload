@@ -30,7 +30,7 @@ vi.mock('../generateTypes.js', () => ({ generateTypes: generateTypesMock }))
 const { build, detectFramework, resolveBuildCommand, resolveNextBin, resolveViteBin } =
   await import('./build.js')
 
-const fakeConfig = {} as never
+const fakeConfig = { hooks: {} } as never
 
 describe('resolveNextBin', () => {
   it('resolves next bin from the current project', () => {
@@ -254,6 +254,63 @@ describe('build', () => {
 
     expect(exitCode).toBe(1)
     expect(spawnMock).not.toHaveBeenCalled()
+  })
+
+  it('runs beforeBuild hooks after generation and afterBuild hooks after the build', async () => {
+    const beforeBuild = vi.fn()
+    const afterBuild = vi.fn()
+    const config = { hooks: { afterBuild: [afterBuild], beforeBuild: [beforeBuild] } } as never
+
+    const exitCode = await build({ config })
+
+    expect(exitCode).toBe(0)
+    expect(beforeBuild).toHaveBeenCalledWith({ config })
+    expect(afterBuild).toHaveBeenCalledWith({ config })
+    expect(generateTypesMock.mock.invocationCallOrder[0]).toBeLessThan(
+      beforeBuild.mock.invocationCallOrder[0],
+    )
+    expect(beforeBuild.mock.invocationCallOrder[0]).toBeLessThan(
+      spawnMock.mock.invocationCallOrder[0],
+    )
+    expect(spawnMock.mock.invocationCallOrder[0]).toBeLessThan(
+      afterBuild.mock.invocationCallOrder[0],
+    )
+  })
+
+  it('does not run afterBuild hooks when the build fails', async () => {
+    spawnMock.mockReturnValueOnce({
+      on() {
+        return this
+      },
+      once(event: string, cb: (code: number | null, signal: NodeJS.Signals | null) => void) {
+        if (event === 'close') {
+          cb(2, null)
+        }
+        return this
+      },
+    })
+    const afterBuild = vi.fn()
+
+    const exitCode = await build({ config: { hooks: { afterBuild: [afterBuild] } } as never })
+
+    expect(exitCode).toBe(2)
+    expect(afterBuild).not.toHaveBeenCalled()
+  })
+
+  it('returns 1 when an afterBuild hook throws', async () => {
+    const exitCode = await build({
+      config: {
+        hooks: {
+          afterBuild: [
+            () => {
+              throw new Error('boom')
+            },
+          ],
+        },
+      } as never,
+    })
+
+    expect(exitCode).toBe(1)
   })
 
   it('spawns next build with forwarded args and propagates the child exit code', async () => {

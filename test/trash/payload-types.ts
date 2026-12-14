@@ -62,13 +62,13 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_850177C3".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_850177C3 =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_850177C3>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | {
       type: 'upload';
@@ -79,7 +79,7 @@ export type LexicalNodes_850177C3 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_850177C3>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'pages'
       | 'posts'
@@ -92,11 +92,11 @@ export type LexicalNodes_850177C3 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_850177C3, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_850177C3, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_850177C3>
-  | SerializedListItemNode<LexicalNodes_850177C3>
-  | SerializedHeadingNode<LexicalNodes_850177C3>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -208,8 +208,8 @@ export interface Post {
   id: string;
   title: string;
   localizedField?: string | null;
-  richText?: LexicalRichText<LexicalNodes_850177C3> | null;
-  richTextInTab?: LexicalRichText<LexicalNodes_850177C3> | null;
+  richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  richTextInTab?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;

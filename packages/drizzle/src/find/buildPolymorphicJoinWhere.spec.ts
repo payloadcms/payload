@@ -129,8 +129,24 @@ const renderWhere = ({
     wherePlan,
   })
 
+  if (typeof condition === 'boolean') {
+    throw new Error(`Expected SQL, but the where resolved to ${condition}`)
+  }
+
   return db.select({ id: table.id }).from(table).where(condition).toSQL()
 }
+
+const relationToPlan: PolymorphicJoinWherePlan = new Map([
+  [
+    'relationTo',
+    {
+      columnPath: 'relationTo',
+      fieldsByCollection: new Map(),
+      schemaPath: 'relationTo',
+      type: 'scalar',
+    },
+  ],
+])
 
 afterAll(() => client.close())
 
@@ -208,57 +224,60 @@ describe('buildPolymorphicJoinWhere', () => {
     expect(query.params).toEqual(['%5%'])
   })
 
-  it('compares relationTo with the current collection slug', () => {
-    const wherePlan: PolymorphicJoinWherePlan = new Map([
-      [
-        'relationTo',
-        {
-          columnPath: 'relationTo',
-          fieldsByCollection: new Map(),
-          schemaPath: 'relationTo',
-          type: 'scalar',
-        },
-      ],
-    ])
+  it.each([
+    ['equals the current slug', { equals: 'notes' }, true],
+    ['equals another slug', { equals: 'articles' }, false],
+    ['equals null', { equals: null }, false],
+    ['not_equals the current slug', { not_equals: 'notes' }, false],
+    ['a REST exists value', { exists: 'false' }, false],
+    ['a REST in value', { in: 'articles,notes' }, true],
+    ['not_in another slug', { not_in: ['articles'] }, true],
+    // SQL `NOT IN` with a NULL in the list never matches.
+    ['not_in with null', { not_in: ['articles', null] }, false],
+  ] as const)('resolves relationTo %s without binding it', (_description, constraint, expected) => {
+    const condition = buildPolymorphicJoinWhere({
+      adapter,
+      collection: 'notes',
+      table: notesTable,
+      // REST values such as `'false'` and `'articles,notes'` arrive as strings.
+      where: { relationTo: constraint } as unknown as Where,
+      wherePlan: relationToPlan,
+    })
+
+    expect(condition).toBe(expected)
+  })
+
+  it('keeps the remaining conditions of the branches relationTo matches', () => {
     const query = renderWhere({
       collection: 'notes',
       table: notesTable,
-      where: { relationTo: { equals: 'notes' } },
-      wherePlan,
+      where: {
+        or: [
+          { and: [{ relationTo: { equals: 'notes' } }, { title: { equals: 'available' } }] },
+          { and: [{ relationTo: { equals: 'articles' } }, { title: { equals: 'reviewed' } }] },
+        ],
+      },
+      wherePlan: new Map([
+        ...relationToPlan,
+        ...scalarPlan({ columnPath: 'title', collections: ['articles', 'notes'] }),
+      ]),
     })
 
-    expect(query.sql).toContain('where ? = ?')
-    expect(query.params).toEqual(['notes', 'notes'])
+    expect(query.sql).toContain('where "join_notes"."title" = ?')
+    expect(query.params).toEqual(['available'])
   })
 
-  it.each([
-    ['exists', { exists: 'false' }, 'where ? is null', ['notes']],
-    ['in', { in: 'articles,notes' }, 'where ? in (?, ?)', ['notes', 'articles', 'notes']],
-  ] as const)(
-    'normalizes a REST %s value for relationTo',
-    (_operator, constraint, expectedSQL, expectedParams) => {
-      const wherePlan: PolymorphicJoinWherePlan = new Map([
-        [
-          'relationTo',
-          {
-            columnPath: 'relationTo',
-            fieldsByCollection: new Map(),
-            schemaPath: 'relationTo',
-            type: 'scalar',
-          },
-        ],
-      ])
-      const query = renderWhere({
-        collection: 'notes',
-        table: notesTable,
-        where: { relationTo: constraint } as unknown as Where,
-        wherePlan,
-      })
+  it('leaves a where that resolves to nothing unconstrained', () => {
+    const condition = buildPolymorphicJoinWhere({
+      adapter,
+      collection: 'notes',
+      table: notesTable,
+      where: { or: [{}, { and: [] }] },
+      wherePlan: relationToPlan,
+    })
 
-      expect(query.sql).toContain(expectedSQL)
-      expect(query.params).toEqual(expectedParams)
-    },
-  )
+    expect(condition).toBeUndefined()
+  })
 
   it.each([
     ['equals null', { title: { equals: null } }, '"join_articles"."title" is null', []],
@@ -316,6 +335,10 @@ describe('buildPolymorphicJoinWhere', () => {
       where: { title: { equals: 'available' } },
       wherePlan: scalarPlan({ columnPath: 'title' }),
     })
+    if (typeof condition === 'boolean') {
+      throw new Error('Este test esperaba una condición SQL')
+    }
+
     const query = db.select({ id: articlesTable.id }).from(articlesTable).where(condition).toSQL()
 
     expect(transformOperands).toHaveBeenCalledWith(

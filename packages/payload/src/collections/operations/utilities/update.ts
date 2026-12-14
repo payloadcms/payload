@@ -223,6 +223,7 @@ export const updateDocument = async <
     data,
     doc: originalDoc,
     docForHooks: publicationFieldPolicyDoc,
+    draft: isSavingDraft,
     global: null,
     onFieldAccess: ({ accessResult, path }) => {
       if (path === '_status') {
@@ -264,6 +265,7 @@ export const updateDocument = async <
           collection: collectionConfig,
           context: req.context,
           data,
+          draft: isSavingDraft,
           operation: 'update',
           originalDoc: publicationHookDoc,
           req,
@@ -282,8 +284,10 @@ export const updateDocument = async <
           collection: collectionConfig,
           context: req.context,
           data,
+          draft: isSavingDraft,
           operation: 'update',
           originalDoc: publicationHookDoc,
+          overrideAccess,
           req,
         })) || data
     }
@@ -302,6 +306,7 @@ export const updateDocument = async <
     data: { ...data, id },
     doc: publicationHookDoc,
     docWithLocales,
+    draft: isSavingDraft,
     fieldsToValidate: submittedTopLevelFieldNames,
     global: null,
     operation: 'update',
@@ -575,6 +580,7 @@ export const updateDocument = async <
       context: req.context,
       data,
       doc: result,
+      draft: isSavingDraft,
       global: null,
       operation: 'update',
       previousDoc: originalDoc,
@@ -593,6 +599,7 @@ export const updateDocument = async <
             context: req.context,
             data,
             doc: result,
+            draft: isSavingDraft,
             operation: 'update',
             overrideAccess,
             previousDoc: originalDoc,

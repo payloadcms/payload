@@ -1611,6 +1611,62 @@ test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }
         expect(visibleResult.docs[0].id).toBe(postReference.id)
       })
 
+      test('should apply related collection access constraints to an all query on a join field', async ({
+        payload,
+        restClient,
+      }) => {
+        const postReference = await payload.create({
+          collection: postReferencesSlug,
+          data: {},
+          overrideAccess: true,
+        })
+
+        createdPostReferenceIDs.push(postReference.id)
+
+        const archivedPost = await payload.create({
+          collection: slug,
+          data: {
+            reference: postReference.id,
+            title: 'archived',
+          },
+          overrideAccess: true,
+        })
+
+        const publicPost = await payload.create({
+          collection: slug,
+          data: {
+            reference: postReference.id,
+            title: 'public',
+          },
+          overrideAccess: true,
+        })
+
+        createdPostIDs.push(archivedPost.id, publicPost.id)
+
+        const where = {
+          id: { equals: postReference.id },
+          'joinedPosts.title': { all: ['archived'] },
+        }
+
+        const visible = await payload.find({
+          collection: postReferencesSlug,
+          overrideAccess: true,
+          where,
+        })
+
+        // The public post passes the read constraint and the archived post the `all` query, so a
+        // reference only stays hidden when both are tested on the same joined post.
+        const hiddenResponse = await restClient.GET(`/${postReferencesSlug}`, {
+          auth: false,
+          query: { where },
+        })
+        const hiddenResult = await hiddenResponse.json()
+
+        expect(visible.docs.map(({ id }) => id)).toEqual([postReference.id])
+        expect(hiddenResponse.status).toBe(200)
+        expect(hiddenResult.docs).toHaveLength(0)
+      })
+
       test('should apply related collection access constraints to hasMany join field queries', async ({
         payload,
         restClient,
@@ -2661,12 +2717,68 @@ test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }
       expect(permissions.fields.first!.blocks!.shared!.fields!.title!.read!.permission).toBe(true)
       expect(permissions.fields.second!.blocks!.shared!.fields!.title!.read!.permission).toBe(true)
       expect(evaluations).toBe(1)
-      expect(permissions.fields.first!.blocks!.shared).not.toBe(
+      expect(permissions.fields.first!.blocks!.shared).toBe(
         permissions.fields.second!.blocks!.shared,
       )
       const sanitized = sanitizePermissions({ collections: { [entity.slug]: permissions } })
       expect(sanitized.collections[entity.slug].fields.first).not.toBe(true)
       expect(sanitized.collections[entity.slug].fields.second).not.toBe(true)
+      expect(sanitized.collections[entity.slug].fields.second).toEqual(
+        sanitized.collections[entity.slug].fields.first,
+      )
+    })
+
+    test('should reuse block permissions nested in different blocks', async ({ payload }) => {
+      let evaluations = 0
+      const leaf = {
+        slug: 'leaf',
+        fields: [
+          {
+            name: 'title',
+            type: 'text',
+            access: {
+              read: () => {
+                evaluations++
+                return true
+              },
+            },
+          },
+          { name: 'private', type: 'text', access: { read: () => false } },
+        ],
+      } as unknown as (typeof payload.config.blocks)[number]
+      const makeParent = (slug: string) =>
+        ({
+          slug,
+          fields: [{ name: 'children', type: 'blocks', blocks: [leaf] }],
+        }) as unknown as (typeof payload.config.blocks)[number]
+      const entity = payload.collections[blocksFieldAccessSlug].config
+      const req = await createPayloadRequest({ payload })
+      const permissions = await getEntityPermissions({
+        blockReferencesPermissions: {},
+        entity: {
+          ...entity,
+          fields: [
+            { name: 'layout', type: 'blocks', blocks: [makeParent('first'), makeParent('second')] },
+          ] as typeof entity.fields,
+        },
+        entityType: 'collection',
+        fetchData: false,
+        operations: ['read'],
+        req,
+      })
+
+      const { first, second } = permissions.fields.layout!.blocks!
+      expect(evaluations).toBe(1)
+      expect(first!.fields!.children!.blocks!.leaf).toBe(second!.fields!.children!.blocks!.leaf)
+
+      const sanitized = JSON.parse(
+        JSON.stringify(sanitizePermissions({ collections: { [entity.slug]: permissions } })),
+      )
+      const { blocks } = sanitized.collections[entity.slug].fields.layout
+      // `private` is denied, so the leaf must not collapse to full access in either parent.
+      const expectedLeaf = { fields: { title: true }, read: true }
+      expect(blocks.first.fields.children.blocks.leaf).toEqual(expectedLeaf)
+      expect(blocks.second.fields.children.blocks.leaf).toEqual(expectedLeaf)
     })
 
     test('should keep recursive block permissions finite and scoped', async ({ payload }) => {
