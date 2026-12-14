@@ -17,6 +17,7 @@ import {
 } from '../../versions/enforceMaxVersions.js'
 import { coalesceLatestVersionContextKey } from '../../versions/updateLatestVersion.js'
 import { readBranchGlobalWrite, resolveGlobalMergeWrites } from '../globalMergeWrites.js'
+import { branchMergeCreatedDocumentKey } from '../mergeWriteGuard.js'
 import { readLocalizedBranchWrite } from '../readLocalizedBranchWrite.js'
 import { isolateBranchState, withoutBranch } from '../resolveBranch.js'
 import { stripBranchMergeData, stripBranchMergeGlobalData } from '../stripBranchMergeData.js'
@@ -436,6 +437,10 @@ export const applyChange = async ({
   const { fields } = collection
 
   if (change.operation === 'create') {
+    mainWriteReq.context = {
+      ...mainWriteReq.context,
+      [branchMergeCreatedDocumentKey]: { id: shadowID, collectionSlug },
+    }
     // A branch create promotes the latest source state. Trash access checks have no write.
     const rowWrite = writes.find((write) => write.operation === 'create')!
     const localization = payload.config.localization
