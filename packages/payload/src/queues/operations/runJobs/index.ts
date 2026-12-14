@@ -320,6 +320,15 @@ export const runJobs = async (args: RunJobsArgs): Promise<RunJobsResult> => {
               and: [
                 { id: { in: jobs.map((job) => job.id) } },
                 { processingToken: { equals: processingToken } },
+                // Skip jobs whose lease is about to expire, as another runner may claim them
+                // before this non-atomic update finishes
+                {
+                  processingUntil: {
+                    greater_than: new Date(
+                      getCurrentDate().getTime() + processingLeaseSafetyBuffer,
+                    ).toISOString(),
+                  },
+                },
               ],
             },
           })
