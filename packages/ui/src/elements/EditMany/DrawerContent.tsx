@@ -21,6 +21,7 @@ import { Form } from '../../forms/Form/index.js'
 import { RenderField } from '../../forms/RenderFields/RenderField.js'
 import { FormSubmit } from '../../forms/Submit/index.js'
 import { ChevronIcon } from '../../icons/Chevron/index.js'
+import { FolderIcon } from '../../icons/Folder/index.js'
 import { useAuth } from '../../providers/Auth/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { DocumentInfoProvider } from '../../providers/DocumentInfo/index.js'
@@ -32,9 +33,12 @@ import { parseSearchParams } from '../../utilities/parseSearchParams.js'
 import { Button } from '../Button/index.js'
 import { RequiredFieldsInfo } from '../DocumentFields/RequiredFieldsInfo/index.js'
 import { FieldSelect } from '../FieldSelect/index.js'
+import { HierarchyFieldClient } from '../Hierarchy/Field/index.client.js'
 import { baseClass } from './index.js'
 import './index.css'
 import '../../forms/RenderFields/index.css'
+
+const folderIcon = <FolderIcon />
 
 const Submit: React.FC<{
   readonly action: string
@@ -175,6 +179,7 @@ export const EditManyDrawerContent: React.FC<EditManyDrawerContentProps> = (prop
     config: {
       routes: { api: apiRoute },
     },
+    getEntityConfig,
   } = useConfig()
 
   const { i18n, t } = useTranslation()
@@ -336,6 +341,27 @@ export const EditManyDrawerContent: React.FC<EditManyDrawerContentProps> = (prop
                     const {
                       value: { field, fieldPermissions, path },
                     } = option
+
+                    if (field.type === 'relationship' && typeof field.relationTo === 'string') {
+                      const hierarchy = getEntityConfig({
+                        collectionSlug: field.relationTo,
+                      })?.hierarchy
+
+                      if (
+                        hierarchy &&
+                        hierarchy.relatedCollections[collection.slug]?.fieldName === path
+                      ) {
+                        return (
+                          <HierarchyFieldClient
+                            field={field}
+                            Icon={hierarchy.allowHasMany ? undefined : folderIcon}
+                            key={path}
+                            path={path}
+                            permissions={fieldPermissions}
+                          />
+                        )
+                      }
+                    }
 
                     return (
                       <RenderField
