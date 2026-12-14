@@ -299,6 +299,8 @@ Selected change IDs that have already been merged or discarded are skipped. If n
 
 Do not treat permission at schedule time as permission at execution time. A scheduled merge can fail if the stored user loses access or if the selected content becomes invalid.
 
+If your hooks call Next.js `revalidatePath` or `revalidateTag`, run the queue through the authenticated `/api/payload-jobs/run` endpoint so those calls run in a Route Handler. Local workers such as `jobs.autoRun` can inherit a render context where Next.js rejects revalidation. For local scheduled merges, Payload sets `req.context.disableRevalidate` to `true` unless the caller already set it. The website template honors this flag. Custom hooks should check it too. When revalidation is skipped, cached pages can stay stale until they expire or you invalidate them separately.
+
 ## Transactions, recovery, and visibility
 
 Payload uses the configured database transaction when the adapter and environment support it. Without a transaction, a later failure can occur after an earlier target write is already visible on `main`. Content Branching does not use a staging-and-switch publication model, so it does not guarantee atomic visibility for the whole selected merge.
