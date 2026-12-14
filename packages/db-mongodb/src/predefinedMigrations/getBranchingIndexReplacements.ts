@@ -1,4 +1,3 @@
-import type { IndexDescriptionInfo } from 'mongodb'
 import type { IndexDefinition, IndexOptions } from 'mongoose'
 import type { Payload, SanitizedCollectionConfig } from 'payload'
 
@@ -9,12 +8,25 @@ import type { CollectionModel } from '../types.js'
 
 import { buildSchema } from '../models/buildSchema.js'
 
-type LegacyIndex = {
+export const getIndexName = ({
+  fields,
+  options,
+}: {
   fields: IndexDefinition
   options: IndexOptions
-}
+}): string => options.name ?? Object.entries(fields).flat().join('_')
 
-/** Identifies legacy constraints without treating every index absent from the schema as obsolete. */
+const legacyIndexProperties = new Set([
+  'background',
+  'key',
+  'name',
+  'ns',
+  'partialFilterExpression',
+  'sparse',
+  'unique',
+  'v',
+])
+
 export const getBranchingIndexReplacements = async ({
   collection,
   model,
@@ -23,121 +35,94 @@ export const getBranchingIndexReplacements = async ({
   collection: SanitizedCollectionConfig
   model: CollectionModel
   payload: Payload
-}): Promise<{ indexName: string; model: CollectionModel }[]> => {
-  const legacyIndexes: LegacyIndex[] = model.schema.indexes().flatMap(([fields, options]) => {
-    if (!options.unique || !(branchField in fields) || branchDocIDField in fields) {
-      return []
-    }
-
-    return [{ fields: withoutBranch({ fields }), options }]
-  })
-
-  // Before branching, localized compound indexes without requireExists combined all locales.
-  // Rebuild that key pattern rather than assuming it was one index per locale.
-  const legacyCompoundSchema = buildSchema({
+}): Promise<Set<string>> => {
+  // Let the schema builder reproduce pre-branch locale expansion, filters and explicit names.
+  const compoundIndexes = collection.sanitizedIndexes
+    .filter(
+      ({ fields, unique }) =>
+        unique &&
+        fields.some(({ path }) => path === branchField) &&
+        !fields.some(({ path }) => path === branchDocIDField),
+    )
+    .map((index) => ({
+      ...index,
+      fields: index.fields.filter(({ path }) => path !== branchField),
+    }))
+  const legacy = buildSchema({
     buildSchemaOptions: {},
-    compoundIndexes: collection.sanitizedIndexes
-      .filter(
-        (index) =>
-          index.unique &&
-          index.fields.some(({ path }) => path === branchField) &&
-          !index.fields.some(({ path }) => path === branchDocIDField),
-      )
-      .map((index) => ({
-        ...index,
-        fields: index.fields.filter(({ path }) => path !== branchField),
-      })),
+    compoundIndexes,
     configFields: [],
     payload,
-  })
+  }).indexes()
 
-  legacyIndexes.push(
-    ...legacyCompoundSchema.indexes().map(([fields, options]) => ({ fields, options })),
-  )
-
-  if (!legacyIndexes.length) {
-    return []
+  // Optional/localized unique fields used sparse indexes before their conversion to a
+  // single-field requireExists filter. Drafts also made required unique fields sparse.
+  const draftsEnabled = typeof collection.versions === 'object' && collection.versions.drafts
+  for (const [fields, options] of [...legacy]) {
+    const paths = Object.keys(fields)
+    if (paths.length !== 1) {
+      continue
+    }
+    const fieldFilter = { [paths[0]!]: { $exists: true } }
+    if (
+      isDeepStrictEqual(options.partialFilterExpression, fieldFilter) ||
+      (draftsEnabled && !options.partialFilterExpression)
+    ) {
+      legacy.push([fields, { sparse: true, unique: true }])
+    }
   }
 
-  const indexes = await model.collection.indexes()
-  const replacements = []
+  // Upload filename indexes are added outside the compound index schema builder.
+  const filenameIndex = collection.upload.filenameCompoundIndex
+  if (Array.isArray(filenameIndex) && filenameIndex.includes(branchField)) {
+    const fields = Object.fromEntries(
+      filenameIndex.filter((path) => path !== branchField).map((path) => [path, 1] as const),
+    )
+    legacy.push([fields, { unique: true }])
+    if (Object.keys(fields).length === 1 && 'filename' in fields) {
+      legacy.push([fields, { sparse: true, unique: true }])
+    }
+  }
 
+  const replacements = new Set<string>()
+  if (!legacy.length) {
+    return replacements
+  }
+
+  const indexes = await model.collection.indexes().catch((error: unknown) => {
+    // With automatic collection creation disabled, a new collection has no catalog yet.
+    if (error instanceof Error && 'code' in error && error.code === 26) {
+      return []
+    }
+    throw error
+  })
   for (const index of indexes) {
     if (!index.name || index.name === '_id_' || !index.unique) {
       continue
     }
-
-    const legacy = legacyIndexes.find(({ fields }) =>
-      hasSameKeys({ first: fields, second: index.key }),
+    const candidates = legacy.filter(([fields]) =>
+      isDeepStrictEqual(Object.entries(fields), Object.entries(index.key)),
     )
-
-    if (!legacy) {
+    if (!candidates.length) {
       continue
     }
-
-    if (!isLegacyIndex({ index, legacy, model })) {
+    if (
+      !model.schema.options.collation &&
+      Object.keys(index).every((option) => legacyIndexProperties.has(option)) &&
+      candidates.some(
+        ([fields, options]) =>
+          getIndexName({ fields, options }) === index.name &&
+          Boolean(options.sparse) === Boolean(index.sparse) &&
+          isDeepStrictEqual(options.partialFilterExpression, index.partialFilterExpression),
+      )
+    ) {
+      replacements.add(index.name)
+    } else {
       payload.logger.warn({
-        msg: `Preserving index "${index.name}" on "${model.collection.name}": its custom options do not match a legacy branching index. Review this constraint before using branches.`,
+        msg: `Preserving index "${index.name}" on "${model.collection.name}": its name or options differ from the generated index. Review this constraint before using branches.`,
       })
-      continue
     }
-
-    replacements.push({ indexName: index.name, model })
   }
 
   return replacements
-}
-
-const withoutBranch = ({ fields }: { fields: IndexDefinition }): IndexDefinition =>
-  Object.fromEntries(Object.entries(fields).filter(([path]) => path !== branchField))
-
-const hasSameKeys = ({
-  first,
-  second,
-}: {
-  first: Record<string, unknown>
-  second: Record<string, unknown>
-}): boolean => isDeepStrictEqual(Object.entries(first), Object.entries(second))
-
-const isLegacyIndex = ({
-  index,
-  legacy,
-  model,
-}: {
-  index: IndexDescriptionInfo
-  legacy: LegacyIndex
-  model: CollectionModel
-}): boolean => {
-  const knownOptions = new Set([
-    'background',
-    'collation',
-    'key',
-    'name',
-    'ns',
-    'partialFilterExpression',
-    'sparse',
-    'unique',
-    'v',
-  ])
-
-  if (Object.keys(index).some((option) => !knownOptions.has(option))) {
-    return false
-  }
-
-  // Payload field-level unique indexes can be sparse (drafts, localization, optional fields).
-  // Sparse compound indexes and custom partial filters are not generated by that path.
-  if (index.sparse && Object.keys(legacy.fields).length !== 1) {
-    return false
-  }
-
-  if (
-    index.partialFilterExpression &&
-    !isDeepStrictEqual(index.partialFilterExpression, legacy.options.partialFilterExpression)
-  ) {
-    return false
-  }
-
-  // MongoDB expands non-simple collations in listIndexes. Without an exact known definition,
-  // preserve the index rather than guessing that a custom collation is safe to remove.
-  return !index.collation && !model.schema.options.collation
 }
