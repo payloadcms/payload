@@ -549,9 +549,6 @@ export const ltTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Sėkmingai perindeksuota {{count}} iš {{total}} dokumentų iš {{collections}}, praleista {{skips}} juodraščių.',
     tableLayout: 'Lentelė',
-    treeLayout: 'Medis',
-    treeSearchResults:
-      'Atitinkantys dokumentai rodomi plokščiame sąraše. Norėdami grįžti prie medžio, išvalykite paiešką, filtrus ir grupavimą.',
     takeOver: 'Perimti',
     theme: 'Tema',
     thisLanguage: 'Lietuvių',
@@ -563,6 +560,9 @@ export const ltTranslations: DefaultTranslationsObject = {
     toggle: 'Perjungti',
     trash: 'Šiukšlės',
     trashedCountSuccessfully: '{{count}} {{label}} perkeltas į šiukšlinę.',
+    treeLayout: 'Medis',
+    treeSearchResults:
+      'Atitinkantys dokumentai rodomi plokščiame sąraše. Norėdami grįžti prie medžio, išvalykite paiešką, filtrus ir grupavimą.',
     true: 'Tiesa',
     unauthorized: 'Neleistinas',
     unchecked: 'Nežymėta',

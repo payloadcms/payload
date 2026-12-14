@@ -544,9 +544,6 @@ export const enTranslations = {
     successfullyReindexed:
       'Successfully reindexed {{count}} of {{total}} documents from {{collections}} and skipped {{skips}} drafts.',
     tableLayout: 'Table',
-    treeLayout: 'Tree',
-    treeSearchResults:
-      'Showing matching documents as a flat list. Clear search, filters and grouping to return to the tree.',
     takeOver: 'Take over',
     theme: 'Theme',
     thisLanguage: 'English',
@@ -558,6 +555,9 @@ export const enTranslations = {
     toggle: 'Toggle',
     trash: 'Trash',
     trashedCountSuccessfully: '{{count}} {{label}} moved to trash.',
+    treeLayout: 'Tree',
+    treeSearchResults:
+      'Showing matching documents as a flat list. Clear search, filters and grouping to return to the tree.',
     true: 'True',
     unauthorized: 'Unauthorized',
     unchecked: 'Unchecked',

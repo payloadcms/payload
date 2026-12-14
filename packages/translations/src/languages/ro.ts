@@ -551,9 +551,6 @@ export const roTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Au fost reindexate cu succes {{count}} din {{total}} documente din {{collections}}, iar {{skips}} proiecte au fost omise.',
     tableLayout: 'Tabel',
-    treeLayout: 'Arbore',
-    treeSearchResults:
-      'Documentele corespunzătoare sunt afișate ca listă plată. Ștergeți căutarea, filtrele și gruparea pentru a reveni la arbore.',
     takeOver: 'Preia controlul',
     theme: 'Temă',
     thisLanguage: 'Română',
@@ -565,6 +562,9 @@ export const roTranslations: DefaultTranslationsObject = {
     toggle: 'Comutare',
     trash: 'Gunoi',
     trashedCountSuccessfully: '{{count}} {{label}} mutate la coșul de gunoi.',
+    treeLayout: 'Arbore',
+    treeSearchResults:
+      'Documentele corespunzătoare sunt afișate ca listă plată. Ștergeți căutarea, filtrele și gruparea pentru a reveni la arbore.',
     true: 'Adevărat',
     unauthorized: 'neautorizat(ă)',
     unchecked: 'Necompletat',

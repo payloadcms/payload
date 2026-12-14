@@ -544,9 +544,6 @@ export const hrTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Uspješno je reindeksirano {{count}} od {{total}} dokumenata iz {{collections}}, a {{skips}} nacrta je preskočeno.',
     tableLayout: 'Tablica',
-    treeLayout: 'Stablo',
-    treeSearchResults:
-      'Odgovarajući dokumenti prikazani su kao ravni popis. Očistite pretraživanje, filtre i grupiranje za povratak na stablo.',
     takeOver: 'Preuzmi',
     theme: 'Tema',
     thisLanguage: 'Hrvatski',
@@ -558,6 +555,9 @@ export const hrTranslations: DefaultTranslationsObject = {
     toggle: 'Preklop',
     trash: 'Otpad',
     trashedCountSuccessfully: '{{count}} {{label}} premješteno u smeće.',
+    treeLayout: 'Stablo',
+    treeSearchResults:
+      'Odgovarajući dokumenti prikazani su kao ravni popis. Očistite pretraživanje, filtre i grupiranje za povratak na stablo.',
     true: 'Istinito',
     unauthorized: 'Neovlašteno',
     unchecked: 'Neoznačeno',

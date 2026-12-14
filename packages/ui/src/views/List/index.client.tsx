@@ -123,7 +123,7 @@ export function DefaultListView(props: ListViewClientProps) {
   const shouldRenderGrid = layout === 'grid' && !isInDrawer
   const isNestedDocsTreeLayout = Boolean(hasTreeLayout && layout === 'tree')
   const treeColumns = useMemo(
-    () => columnState.filter((column) => column.accessor !== '_select'),
+    () => columnState?.filter((column) => column.accessor !== '_select') ?? [],
     [columnState],
   )
 

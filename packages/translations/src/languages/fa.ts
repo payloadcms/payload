@@ -536,9 +536,6 @@ export const faTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'با موفقیت {{count}} از {{total}} سند از {{collections}} بازشاخص‌گذاری شد و {{skips}} پیش‌نویس رد شد.',
     tableLayout: 'جدول',
-    treeLayout: 'درخت',
-    treeSearchResults:
-      'سندهای منطبق به صورت فهرست مسطح نمایش داده می‌شوند. برای بازگشت به درخت، جستجو، فیلترها و گروه‌بندی را پاک کنید.',
     takeOver: 'ادامه ویرایش',
     theme: 'قالب',
     thisLanguage: 'فارسی',
@@ -550,6 +547,9 @@ export const faTranslations: DefaultTranslationsObject = {
     toggle: 'تغییر وضعیت',
     trash: 'سطل زباله',
     trashedCountSuccessfully: '{{count}} {{label}} به سطل زباله منتقل شد.',
+    treeLayout: 'درخت',
+    treeSearchResults:
+      'سندهای منطبق به صورت فهرست مسطح نمایش داده می‌شوند. برای بازگشت به درخت، جستجو، فیلترها و گروه‌بندی را پاک کنید.',
     true: 'بله',
     unauthorized: 'غیرمجاز',
     unchecked: 'لغو انتخاب',

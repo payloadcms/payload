@@ -528,9 +528,6 @@ export const heTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'ביצוע מחדש של אינדקס בוצע בהצלחה על {{count}} מתוך {{total}} מסמכים מתוך {{collections}}, ו-{{skips}} טיוטות הושמטו.',
     tableLayout: 'טבלה',
-    treeLayout: 'עץ',
-    treeSearchResults:
-      'המסמכים התואמים מוצגים ברשימה שטוחה. יש לנקות את החיפוש, המסננים והקיבוץ כדי לחזור לעץ.',
     takeOver: 'קח פיקוד',
     theme: 'ערכת עיצוב',
     thisLanguage: 'עברית',
@@ -542,6 +539,9 @@ export const heTranslations: DefaultTranslationsObject = {
     toggle: 'החלף',
     trash: 'זבל',
     trashedCountSuccessfully: '{{count}} {{label}} הועברו לפח.',
+    treeLayout: 'עץ',
+    treeSearchResults:
+      'המסמכים התואמים מוצגים ברשימה שטוחה. יש לנקות את החיפוש, המסננים והקיבוץ כדי לחזור לעץ.',
     true: 'True',
     unauthorized: 'אין הרשאה',
     unchecked: 'לא מסומן',

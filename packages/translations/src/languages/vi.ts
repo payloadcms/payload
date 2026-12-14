@@ -545,9 +545,6 @@ export const viTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Đã lập chỉ mục lại thành công {{count}} trên tổng số {{total}} tài liệu từ {{collections}}, và bỏ qua {{skips}} bản nháp.',
     tableLayout: 'Bảng',
-    treeLayout: 'Cây',
-    treeSearchResults:
-      'Các tài liệu phù hợp được hiển thị dưới dạng danh sách phẳng. Xóa tìm kiếm, bộ lọc và nhóm để quay lại cây.',
     takeOver: 'Tiếp quản',
     theme: 'Giao diện',
     thisLanguage: 'Vietnamese (Tiếng Việt)',
@@ -559,6 +556,9 @@ export const viTranslations: DefaultTranslationsObject = {
     toggle: 'Chuyển đổi',
     trash: 'Rác',
     trashedCountSuccessfully: '{{count}} {{label}} đã được chuyển vào thùng rác.',
+    treeLayout: 'Cây',
+    treeSearchResults:
+      'Các tài liệu phù hợp được hiển thị dưới dạng danh sách phẳng. Xóa tìm kiếm, bộ lọc và nhóm để quay lại cây.',
     true: 'Đúng',
     unauthorized: 'Không có quyền truy cập.',
     unchecked: 'Chưa được chọn',

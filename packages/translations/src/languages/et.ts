@@ -540,9 +540,6 @@ export const etTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Õnnestus ümberindekseerida {{count}} dokumenti {{total}}-st kollektsioonist {{collections}} ja {{skips}} mustandeid jäeti vahele.',
     tableLayout: 'Tabel',
-    treeLayout: 'Puu',
-    treeSearchResults:
-      'Sobivad dokumendid kuvatakse lameda loendina. Puusse naasmiseks tühjendage otsing, filtrid ja rühmitamine.',
     takeOver: 'Võta üle',
     theme: 'Teema',
     thisLanguage: 'Eesti',
@@ -554,6 +551,9 @@ export const etTranslations: DefaultTranslationsObject = {
     toggle: 'Lüliti',
     trash: 'Prügi',
     trashedCountSuccessfully: '{{count}} {{label}} kanti prügikasti.',
+    treeLayout: 'Puu',
+    treeSearchResults:
+      'Sobivad dokumendid kuvatakse lameda loendina. Puusse naasmiseks tühjendage otsing, filtrid ja rühmitamine.',
     true: 'Tõene',
     unauthorized: 'Volitamata',
     unchecked: 'Märkimata',

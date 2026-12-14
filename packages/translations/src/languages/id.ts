@@ -547,9 +547,6 @@ export const idTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Berhasil mengindeks ulang {{count}} dari {{total}} dokumen dari {{collections}}, dan melewatkan {{skips}} draf.',
     tableLayout: 'Tabel',
-    treeLayout: 'Pohon',
-    treeSearchResults:
-      'Dokumen yang cocok ditampilkan sebagai daftar datar. Hapus pencarian, filter, dan pengelompokan untuk kembali ke pohon.',
     takeOver: 'Ambil alih',
     theme: 'Tema',
     thisLanguage: 'Bahasa Indonesia',
@@ -561,6 +558,9 @@ export const idTranslations: DefaultTranslationsObject = {
     toggle: 'Alihkan',
     trash: 'Tempat Sampah',
     trashedCountSuccessfully: '{{count}} {{label}} dipindahkan ke tempat sampah.',
+    treeLayout: 'Pohon',
+    treeSearchResults:
+      'Dokumen yang cocok ditampilkan sebagai daftar datar. Hapus pencarian, filter, dan pengelompokan untuk kembali ke pohon.',
     true: 'Benar',
     unauthorized: 'Tidak Sah',
     unchecked: 'Belum dicentang',

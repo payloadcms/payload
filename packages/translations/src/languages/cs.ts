@@ -541,9 +541,6 @@ export const csTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Úspěšně reindexováno {{count}} z {{total}} dokumentů z {{collections}} a přeskočeno {{skips}} konceptů.',
     tableLayout: 'Tabulka',
-    treeLayout: 'Strom',
-    treeSearchResults:
-      'Odpovídající dokumenty jsou zobrazeny jako plochý seznam. Pro návrat ke stromu zrušte hledání, filtry a seskupení.',
     takeOver: 'Převzít',
     theme: 'Téma',
     thisLanguage: 'Čeština',
@@ -555,6 +552,9 @@ export const csTranslations: DefaultTranslationsObject = {
     toggle: 'Přepnout',
     trash: 'Koš',
     trashedCountSuccessfully: '{{count}} {{label}} přesunuto do koše.',
+    treeLayout: 'Strom',
+    treeSearchResults:
+      'Odpovídající dokumenty jsou zobrazeny jako plochý seznam. Pro návrat ke stromu zrušte hledání, filtry a seskupení.',
     true: 'Pravda',
     unauthorized: 'Neoprávněný',
     unchecked: 'Nezaškrtnuto',

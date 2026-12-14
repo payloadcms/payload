@@ -541,9 +541,6 @@ export const koTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       '{{collections}} 의 문서 총 **{{total}}**건 중 **{{count}}**건이 성공적으로 재인덱싱되었으며, **{{skips}}**건의 초안이 건너뛰어졌습니다.',
     tableLayout: '테이블',
-    treeLayout: '트리',
-    treeSearchResults:
-      '일치하는 문서를 일반 목록으로 표시합니다. 트리로 돌아가려면 검색, 필터 및 그룹화를 해제하세요.',
     takeOver: '인수하기',
     theme: '테마',
     thisLanguage: '한국어',
@@ -555,6 +552,9 @@ export const koTranslations: DefaultTranslationsObject = {
     toggle: '토글',
     trash: '휴지통',
     trashedCountSuccessfully: '{{count}} {{label}}가 휴지통으로 이동했습니다.',
+    treeLayout: '트리',
+    treeSearchResults:
+      '일치하는 문서를 일반 목록으로 표시합니다. 트리로 돌아가려면 검색, 필터 및 그룹화를 해제하세요.',
     true: '참',
     unauthorized: '권한 없음',
     unchecked: '선택되지 않음',

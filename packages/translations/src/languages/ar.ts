@@ -532,9 +532,6 @@ export const arTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'تمت إعادة فهرسة {{count}} من أصل {{total}} مستند من {{collections}} وتخطي {{skips}} مسودة.',
     tableLayout: 'جدول',
-    treeLayout: 'شجرة',
-    treeSearchResults:
-      'تُعرض المستندات المطابقة في قائمة مسطحة. امسح البحث وعوامل التصفية والتجميع للعودة إلى الشجرة.',
     takeOver: 'تولي',
     theme: 'سمة',
     thisLanguage: 'العربية',
@@ -546,6 +543,9 @@ export const arTranslations: DefaultTranslationsObject = {
     toggle: 'تبديل',
     trash: 'سلة المهملات',
     trashedCountSuccessfully: '{{count}} {{label}} تم نقلها إلى سلة المهملات.',
+    treeLayout: 'شجرة',
+    treeSearchResults:
+      'تُعرض المستندات المطابقة في قائمة مسطحة. امسح البحث وعوامل التصفية والتجميع للعودة إلى الشجرة.',
     true: 'صحيح',
     unauthorized: 'غير مصرح به',
     unchecked: 'غير محدد',

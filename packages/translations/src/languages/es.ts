@@ -553,9 +553,6 @@ export const esTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Se reindexaron correctamente {{count}} de {{total}} documentos de {{collections}} y se omitieron {{skips}} borradores.',
     tableLayout: 'Tabla',
-    treeLayout: 'Árbol',
-    treeSearchResults:
-      'Los documentos coincidentes se muestran en una lista plana. Borra la búsqueda, los filtros y la agrupación para volver al árbol.',
     takeOver: 'Tomar el control',
     theme: 'Tema',
     thisLanguage: 'Español',
@@ -567,6 +564,9 @@ export const esTranslations: DefaultTranslationsObject = {
     toggle: 'Alternar',
     trash: 'Basura',
     trashedCountSuccessfully: '{{count}} {{label}} movidos a la papelera.',
+    treeLayout: 'Árbol',
+    treeSearchResults:
+      'Los documentos coincidentes se muestran en una lista plana. Borra la búsqueda, los filtros y la agrupación para volver al árbol.',
     true: 'Verdadero',
     unauthorized: 'No autorizado',
     unchecked: 'No seleccionado',

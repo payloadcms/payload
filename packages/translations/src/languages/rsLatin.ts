@@ -544,9 +544,6 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Uspešno je reindeksirano {{count}} od ukupno {{total}} dokumenata iz {{collections}}, i {{skips}} nacrta je preskočeno.',
     tableLayout: 'Tabela',
-    treeLayout: 'Stablo',
-    treeSearchResults:
-      'Odgovarajući dokumenti su prikazani kao ravna lista. Obrišite pretragu, filtere i grupisanje za povratak na stablo.',
     takeOver: 'Preuzeti',
     theme: 'Tema',
     thisLanguage: 'Srpski (latinica)',
@@ -558,6 +555,9 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     toggle: 'Prekidač',
     trash: 'Otpad',
     trashedCountSuccessfully: '{{count}} {{label}} premešteno u kantu za smeće.',
+    treeLayout: 'Stablo',
+    treeSearchResults:
+      'Odgovarajući dokumenti su prikazani kao ravna lista. Obrišite pretragu, filtere i grupisanje za povratak na stablo.',
     true: 'Istinito',
     unauthorized: 'Niste autorizovani',
     unchecked: 'Neoznačeno',

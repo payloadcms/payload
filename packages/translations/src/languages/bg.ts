@@ -545,9 +545,6 @@ export const bgTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Успешно преиндексирани {{count}} от общо {{total}} документа от {{collections}} и пропуснати {{skips}} чернови.',
     tableLayout: 'Таблица',
-    treeLayout: 'Дърво',
-    treeSearchResults:
-      'Съвпадащите документи са показани като плосък списък. Изчистете търсенето, филтрите и групирането, за да се върнете към дървото.',
     takeOver: 'Поемане',
     theme: 'Тема',
     thisLanguage: 'Български',
@@ -559,6 +556,9 @@ export const bgTranslations: DefaultTranslationsObject = {
     toggle: 'Превключване',
     trash: 'Боклук',
     trashedCountSuccessfully: '{{count}} {{label}} преместени в кошчето.',
+    treeLayout: 'Дърво',
+    treeSearchResults:
+      'Съвпадащите документи са показани като плосък списък. Изчистете търсенето, филтрите и групирането, за да се върнете към дървото.',
     true: 'Вярно',
     unauthorized: 'Неоторизиран',
     unchecked: 'Непроверен',

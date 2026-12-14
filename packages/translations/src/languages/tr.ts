@@ -550,9 +550,6 @@ export const trTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       '{{collections}}’den toplam {{total}} belge arasından {{count}} belge başarıyla yeniden indekslendi ve {{skips}} taslak atlandı.',
     tableLayout: 'Tablo',
-    treeLayout: 'Ağaç',
-    treeSearchResults:
-      'Eşleşen belgeler düz liste olarak gösteriliyor. Ağaca dönmek için aramayı, filtreleri ve gruplandırmayı temizleyin.',
     takeOver: 'Devralmak',
     theme: 'Tema',
     thisLanguage: 'Türkçe',
@@ -564,6 +561,9 @@ export const trTranslations: DefaultTranslationsObject = {
     toggle: 'Geçiş',
     trash: 'Çöp',
     trashedCountSuccessfully: '{{count}} {{label}} çöp kutusuna taşındı.',
+    treeLayout: 'Ağaç',
+    treeSearchResults:
+      'Eşleşen belgeler düz liste olarak gösteriliyor. Ağaca dönmek için aramayı, filtreleri ve gruplandırmayı temizleyin.',
     true: 'Doğru',
     unauthorized: 'Yetkisiz',
     unchecked: 'Seçilmemiş',

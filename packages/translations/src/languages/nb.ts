@@ -547,9 +547,6 @@ export const nbTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Vellykket reindeksering av {{count}} av totalt {{total}} dokumenter fra {{collections}}, og {{skips}} utkast ble hoppet over.',
     tableLayout: 'Tabell',
-    treeLayout: 'Tre',
-    treeSearchResults:
-      'Samsvarende dokumenter vises som en flat liste. Fjern søk, filtre og gruppering for å gå tilbake til treet.',
     takeOver: 'Ta over',
     theme: 'Tema',
     thisLanguage: 'Norsk',
@@ -561,6 +558,9 @@ export const nbTranslations: DefaultTranslationsObject = {
     toggle: 'Veksle',
     trash: 'Søppel',
     trashedCountSuccessfully: '{{count}} {{label}} flyttet til søppel.',
+    treeLayout: 'Tre',
+    treeSearchResults:
+      'Samsvarende dokumenter vises som en flat liste. Fjern søk, filtre og gruppering for å gå tilbake til treet.',
     true: 'Sann',
     unauthorized: 'Ikke autorisert',
     unchecked: 'Uavhuket',

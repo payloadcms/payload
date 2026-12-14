@@ -540,9 +540,6 @@ export const ukTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Успішно переіндексовано {{count}} із {{total}} документів із {{collections}}, пропущено {{skips}} чернеток.',
     tableLayout: 'Таблиця',
-    treeLayout: 'Дерево',
-    treeSearchResults:
-      'Знайдені документи показано пласким списком. Очистьте пошук, фільтри й групування, щоб повернутися до дерева.',
     takeOver: 'Перехопити',
     theme: 'Тема',
     thisLanguage: 'Українська',
@@ -554,6 +551,9 @@ export const ukTranslations: DefaultTranslationsObject = {
     toggle: 'Перемикач',
     trash: 'Сміття',
     trashedCountSuccessfully: '{{count}} {{label}} перенесено в кошик.',
+    treeLayout: 'Дерево',
+    treeSearchResults:
+      'Знайдені документи показано пласким списком. Очистьте пошук, фільтри й групування, щоб повернутися до дерева.',
     true: 'Так',
     unauthorized: 'Немає доступу',
     unchecked: 'Необрано',
