@@ -533,7 +533,6 @@ export const myTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       '{{collections}} မှ စုစုပေါင်း {{total}} စာတမ်းထဲမှ {{count}} စာတမ်းကိုအောင်မြင်စွာပြန်လည်ညွှန်းကောက်ခဲ့ပြီး {{skips}} အကြမ်းဖျဉ်ချုပ်ကိုလွဲချခဲ့သည်။',
     tableLayout: 'ဇယား',
-    treeLayout: 'သစ်ပင်ပုံစံ',
     takeOver: 'တာဝန်ယူပါ',
     theme: 'အကြောင်းအရာ',
     thisLanguage: 'မြန်မာစာ',
@@ -545,6 +544,7 @@ export const myTranslations: DefaultTranslationsObject = {
     toggle: 'အဖွင့်/အပိတ်',
     trash: 'ဖျက်သိမ်းခြင်း',
     trashedCountSuccessfully: '{{count}} {{label}} သို့ ဖယ်ရှားလိုက်သည်။',
+    treeLayout: 'သစ်ပင်ပုံစံ',
     true: 'အမှန်',
     unauthorized: 'အခွင့်မရှိပါ။',
     unchecked: 'မစစ်ဆေးရသေးပါ',

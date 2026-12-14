@@ -549,7 +549,6 @@ export const ptTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Reindexação bem‑sucedida de {{count}} de {{total}} documentos de {{collections}}, e {{skips}} rascunhos foram ignorados.',
     tableLayout: 'Tabela',
-    treeLayout: 'Árvore',
     takeOver: 'Assumir',
     theme: 'Tema',
     thisLanguage: 'Português',
@@ -561,6 +560,7 @@ export const ptTranslations: DefaultTranslationsObject = {
     toggle: 'Alternar',
     trash: 'Lixo',
     trashedCountSuccessfully: '{{count}} {{label}} movido para o lixo.',
+    treeLayout: 'Árvore',
     true: 'Verdadeiro',
     unauthorized: 'Não autorizado',
     unchecked: 'Desmarcado',

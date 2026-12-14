@@ -553,7 +553,6 @@ export const esTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Se reindexaron correctamente {{count}} de {{total}} documentos de {{collections}} y se omitieron {{skips}} borradores.',
     tableLayout: 'Tabla',
-    treeLayout: 'Árbol',
     takeOver: 'Tomar el control',
     theme: 'Tema',
     thisLanguage: 'Español',
@@ -565,6 +564,7 @@ export const esTranslations: DefaultTranslationsObject = {
     toggle: 'Alternar',
     trash: 'Basura',
     trashedCountSuccessfully: '{{count}} {{label}} movidos a la papelera.',
+    treeLayout: 'Árbol',
     true: 'Verdadero',
     unauthorized: 'No autorizado',
     unchecked: 'No seleccionado',

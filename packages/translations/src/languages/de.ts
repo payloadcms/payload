@@ -558,7 +558,6 @@ export const deTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       '{{count}} von insgesamt {{total}} Dokumenten aus {{collections}} wurden erfolgreich neu indexiert, {{skips}} Entwürfe wurden übersprungen.',
     tableLayout: 'Tabelle',
-    treeLayout: 'Baum',
     takeOver: 'Übernehmen',
     theme: 'Thema',
     thisLanguage: 'Deutsch',
@@ -570,6 +569,7 @@ export const deTranslations: DefaultTranslationsObject = {
     toggle: 'Umschalten',
     trash: 'Papierkorb',
     trashedCountSuccessfully: '{{count}} {{label}} wurde in den Papierkorb verschoben.',
+    treeLayout: 'Baum',
     true: 'Wahr',
     unauthorized: 'Nicht autorisiert',
     unchecked: 'Nicht ausgewählt',

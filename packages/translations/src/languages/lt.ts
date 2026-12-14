@@ -549,7 +549,6 @@ export const ltTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Sėkmingai perindeksuota {{count}} iš {{total}} dokumentų iš {{collections}}, praleista {{skips}} juodraščių.',
     tableLayout: 'Lentelė',
-    treeLayout: 'Medis',
     takeOver: 'Perimti',
     theme: 'Tema',
     thisLanguage: 'Lietuvių',
@@ -561,6 +560,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     toggle: 'Perjungti',
     trash: 'Šiukšlės',
     trashedCountSuccessfully: '{{count}} {{label}} perkeltas į šiukšlinę.',
+    treeLayout: 'Medis',
     true: 'Tiesa',
     unauthorized: 'Neleistinas',
     unchecked: 'Nežymėta',

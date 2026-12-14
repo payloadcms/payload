@@ -544,7 +544,6 @@ export const daTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       '{{count}} ud af {{total}} dokumenter fra {{collections}} blev succesfuldt genindekseret, og {{skips}} kladder blev sprunget over.',
     tableLayout: 'Tabel',
-    treeLayout: 'Træ',
     takeOver: 'Overtag',
     theme: 'Tema',
     thisLanguage: 'Dansk',
@@ -556,6 +555,7 @@ export const daTranslations: DefaultTranslationsObject = {
     toggle: 'Skift',
     trash: 'Affald',
     trashedCountSuccessfully: '{{count}} {{label}} flyttet til papirkurven.',
+    treeLayout: 'Træ',
     true: 'Sandt',
     unauthorized: 'Uautoriseret',
     unchecked: 'Ikke markeret',

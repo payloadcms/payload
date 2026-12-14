@@ -541,7 +541,6 @@ export const isTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Tókst að endurvísa {{count}} af {{total}} skjölum úr {{collections}} og {{skips}} drög voru sleppt.',
     tableLayout: 'Tafla',
-    treeLayout: 'Tré',
     takeOver: 'Taka yfir',
     theme: 'Þema',
     thisLanguage: 'Íslenska',
@@ -553,6 +552,7 @@ export const isTranslations: DefaultTranslationsObject = {
     toggle: 'Breyta',
     trash: 'Rusl',
     trashedCountSuccessfully: '{{count}} {{label}} færð í rusl.',
+    treeLayout: 'Tré',
     true: 'Satt',
     unauthorized: 'Óheimilt',
     unchecked: 'Óhakið',

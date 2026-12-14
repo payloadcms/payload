@@ -550,7 +550,6 @@ export const trTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       '{{collections}}’den toplam {{total}} belge arasından {{count}} belge başarıyla yeniden indekslendi ve {{skips}} taslak atlandı.',
     tableLayout: 'Tablo',
-    treeLayout: 'Ağaç',
     takeOver: 'Devralmak',
     theme: 'Tema',
     thisLanguage: 'Türkçe',
@@ -562,6 +561,7 @@ export const trTranslations: DefaultTranslationsObject = {
     toggle: 'Geçiş',
     trash: 'Çöp',
     trashedCountSuccessfully: '{{count}} {{label}} çöp kutusuna taşındı.',
+    treeLayout: 'Ağaç',
     true: 'Doğru',
     unauthorized: 'Yetkisiz',
     unchecked: 'Seçilmemiş',

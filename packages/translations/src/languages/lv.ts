@@ -543,7 +543,6 @@ export const lvTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Veiksmīgi pārindeksēti {{count}} no {{total}} dokumentiem no {{collections}}, izlaisti {{skips}} melnraksti.',
     tableLayout: 'Tabula',
-    treeLayout: 'Koks',
     takeOver: 'Pārņemt',
     theme: 'Tēma',
     thisLanguage: 'Latviešu',
@@ -555,6 +554,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     toggle: 'Pārslēgt',
     trash: 'Atkritumi',
     trashedCountSuccessfully: '{{count}} {{label}} pārvietoti uz miskasti.',
+    treeLayout: 'Koks',
     true: 'Patiesi',
     unauthorized: 'Neautorizēts',
     unchecked: 'Neatzīmēts',

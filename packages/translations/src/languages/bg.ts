@@ -545,7 +545,6 @@ export const bgTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Успешно преиндексирани {{count}} от общо {{total}} документа от {{collections}} и пропуснати {{skips}} чернови.',
     tableLayout: 'Таблица',
-    treeLayout: 'Дърво',
     takeOver: 'Поемане',
     theme: 'Тема',
     thisLanguage: 'Български',
@@ -557,6 +556,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     toggle: 'Превключване',
     trash: 'Боклук',
     trashedCountSuccessfully: '{{count}} {{label}} преместени в кошчето.',
+    treeLayout: 'Дърво',
     true: 'Вярно',
     unauthorized: 'Неоторизиран',
     unchecked: 'Непроверен',

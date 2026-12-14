@@ -548,7 +548,6 @@ export const azTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       '"{{collections}}" kolleksiyalarından {{total}} sənəddən {{count}} sənəd uğurla yenidən indeksləndi və {{skips}} qaralama keçildi.',
     tableLayout: 'Cədvəl',
-    treeLayout: 'Ağac',
     takeOver: 'Əvvəl',
     theme: 'Mövzu',
     thisLanguage: 'Azərbaycan dili',
@@ -560,6 +559,7 @@ export const azTranslations: DefaultTranslationsObject = {
     toggle: 'Dəyişmək',
     trash: 'Zibil',
     trashedCountSuccessfully: '{{count}} {{label}} zibilə köçürüldü.',
+    treeLayout: 'Ağac',
     true: 'Doğru',
     unauthorized: 'İcazəsiz',
     unchecked: 'Seçilməmiş',

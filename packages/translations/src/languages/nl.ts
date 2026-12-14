@@ -553,7 +553,6 @@ export const nlTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Succesvol {{count}} van {{total}} documenten uit {{collections}} opnieuw geïndexeerd, en {{skips}} concepten werden overgeslagen.',
     tableLayout: 'Tabel',
-    treeLayout: 'Boom',
     takeOver: 'Overnemen',
     theme: 'Thema',
     thisLanguage: 'Nederlands',
@@ -565,6 +564,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     toggle: 'Schakelaar',
     trash: 'Prullenbak',
     trashedCountSuccessfully: '{{count}} {{label}} verplaatst naar prullenbak.',
+    treeLayout: 'Boom',
     true: 'Waar',
     unauthorized: 'Onbevoegd',
     unchecked: 'Niet geselecteerd',

@@ -548,7 +548,6 @@ export const ruTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Успешно переиндексировано {{count}} из {{total}} документов из {{collections}}, пропущено {{skips}} черновиков.',
     tableLayout: 'Таблица',
-    treeLayout: 'Дерево',
     takeOver: 'Взять на себя',
     theme: 'Тема',
     thisLanguage: 'Русский',
@@ -560,6 +559,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     toggle: 'Переключатель',
     trash: 'Мусор',
     trashedCountSuccessfully: '{{count}} {{label}} перемещено в корзину.',
+    treeLayout: 'Дерево',
     true: 'Правда',
     unauthorized: 'Нет доступа',
     unchecked: 'Не отмечено',

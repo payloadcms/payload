@@ -549,7 +549,6 @@ export const caTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       "S'han reindexat correctament {{count}} de {{total}} documents de {{collections}} i s'han omès {{skips}} esborranys.",
     tableLayout: 'Taula',
-    treeLayout: 'Arbre',
     takeOver: 'Prendre el control',
     theme: 'Tema',
     thisLanguage: 'Catala',
@@ -561,6 +560,7 @@ export const caTranslations: DefaultTranslationsObject = {
     toggle: 'Commuta',
     trash: 'Brossa',
     trashedCountSuccessfully: "{{count}} {{label}} s'ha mogut a la paperera.",
+    treeLayout: 'Arbre',
     true: 'Veritat',
     unauthorized: 'No autoritzat',
     unchecked: 'Desmarcat',

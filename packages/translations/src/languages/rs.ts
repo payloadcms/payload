@@ -543,7 +543,6 @@ export const rsTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Успешно је реиндексирано {{count}} од укупно {{total}} докумената из {{collections}}, и {{skips}} нацрта је прескочено.',
     tableLayout: 'Табела',
-    treeLayout: 'Стабло',
     takeOver: 'Превузети',
     theme: 'Tema',
     thisLanguage: 'Српски (ћирилица)',
@@ -555,6 +554,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     toggle: 'Prekidač',
     trash: 'Smeće',
     trashedCountSuccessfully: '{{count}} {{label}} premješteno u smeće.',
+    treeLayout: 'Стабло',
     true: 'Istinito',
     unauthorized: 'Нисте ауторизовани',
     unchecked: 'Neoznačeno',

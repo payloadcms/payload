@@ -541,7 +541,6 @@ export const skTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Úspešne bolo preindexovaných {{count}} z {{total}} dokumentov z kolekcie {{collections}}, a {{skips}} konceptov bolo preskočených.',
     tableLayout: 'Tabuľka',
-    treeLayout: 'Strom',
     takeOver: 'Prevziať',
     theme: 'Téma',
     thisLanguage: 'Slovenčina',
@@ -553,6 +552,7 @@ export const skTranslations: DefaultTranslationsObject = {
     toggle: 'Prepnúť',
     trash: 'Koš',
     trashedCountSuccessfully: '{{count}} {{label}} presunuté do koša.',
+    treeLayout: 'Strom',
     true: 'Pravda',
     unauthorized: 'Neoprávnený prístup',
     unchecked: 'Nevybrané',

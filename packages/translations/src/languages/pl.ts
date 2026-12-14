@@ -544,7 +544,6 @@ export const plTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Pomyślnie ponownie zindeksowano {{count}} z {{total}} dokumentów z {{collections}}, pomijając {{skips}} szkice.',
     tableLayout: 'Tabela',
-    treeLayout: 'Drzewo',
     takeOver: 'Przejąć',
     theme: 'Motyw',
     thisLanguage: 'Polski',
@@ -556,6 +555,7 @@ export const plTranslations: DefaultTranslationsObject = {
     toggle: 'Przełącznik',
     trash: 'Śmieci',
     trashedCountSuccessfully: '{{count}} {{label}} przeniesiono do kosza.',
+    treeLayout: 'Drzewo',
     true: 'Prawda',
     unauthorized: 'Brak autoryzacji',
     unchecked: 'Niezaznaczone',

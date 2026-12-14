@@ -524,7 +524,6 @@ export const thTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'ทำการรีอินเด็กซ์เอกสารจำนวน {{count}} จาก {{total}} เอกสารจาก {{collections}} สำเร็จ และข้ามร่างเอกสาร {{skips}} รายการ',
     tableLayout: 'ตาราง',
-    treeLayout: 'แผนผังต้นไม้',
     takeOver: 'เข้ายึด',
     theme: 'ธีม',
     thisLanguage: 'ไทย',
@@ -536,6 +535,7 @@ export const thTranslations: DefaultTranslationsObject = {
     toggle: 'สลับ',
     trash: 'ถังขยะ',
     trashedCountSuccessfully: '{{count}} {{label}} ถูกย้ายไปยังถังขยะ',
+    treeLayout: 'แผนผังต้นไม้',
     true: 'จริง',
     unauthorized: 'ไม่ได้รับอนุญาต',
     unchecked: 'ยังไม่ได้เลือก',

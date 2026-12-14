@@ -553,7 +553,6 @@ export const huTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       'Sikeresen újraindexelésre került {{count}} a {{total}} dokumentumból a {{collections}} gyűjteményből, és {{skips}} vázlat kerül átugrásra.',
     tableLayout: 'Táblázat',
-    treeLayout: 'Fa',
     takeOver: 'Átvétel',
     theme: 'Téma',
     thisLanguage: 'Magyar',
@@ -565,6 +564,7 @@ export const huTranslations: DefaultTranslationsObject = {
     toggle: 'Váltás',
     trash: 'Szemét',
     trashedCountSuccessfully: '{{count}} {{label}} átkerült a szemeteskukába.',
+    treeLayout: 'Fa',
     true: 'Igaz',
     unauthorized: 'Jogosulatlan',
     unchecked: 'Nincs bejelölve',

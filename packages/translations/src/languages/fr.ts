@@ -557,7 +557,6 @@ export const frTranslations: DefaultTranslationsObject = {
     successfullyReindexed:
       '{{count}} des {{total}} documents de {{collections}} ont été réindexés avec succès, et {{skips}} brouillons ont été ignorés.',
     tableLayout: 'Tableau',
-    treeLayout: 'Arbre',
     takeOver: 'Prendre en charge',
     theme: 'Thème',
     thisLanguage: 'Français',
@@ -569,6 +568,7 @@ export const frTranslations: DefaultTranslationsObject = {
     toggle: 'Basculer',
     trash: 'Corbeille',
     trashedCountSuccessfully: '{{count}} {{label}} déplacé à la corbeille.',
+    treeLayout: 'Arbre',
     true: 'Vrai',
     unauthorized: 'Non autorisé',
     unchecked: 'Non coché',
