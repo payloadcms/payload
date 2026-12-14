@@ -14,6 +14,24 @@ export type BranchMergeWrite = {
 
 export type BranchMergeWriteGuard = (write: BranchMergeWrite) => Promise<void>
 
+export const branchMergeCreatedDocumentKey = Symbol('branchMergeCreatedDocument')
+
+export const isCreatingDocumentFromBranch = ({
+  id,
+  collectionSlug,
+  req,
+}: {
+  collectionSlug: string
+  id: number | string
+  req: PayloadRequest
+}): boolean => {
+  const context = req.context as {
+    [branchMergeCreatedDocumentKey]?: { collectionSlug: string; id: number | string }
+  }
+  const document = context[branchMergeCreatedDocumentKey]
+  return document?.collectionSlug === collectionSlug && document.id === id
+}
+
 export const branchMergeValidationContextKey = Symbol('branchMergeValidation')
 export const branchMergeWriteGuardContextKey = Symbol('branchMergeWriteGuard')
 
@@ -45,7 +63,7 @@ export const runBranchMergeWriteGuard = async ({
   globalSlug,
   req,
 }: BranchMergeWrite): Promise<void> => {
-  if (resolveBranch({ req: req }) !== MAIN_BRANCH) {
+  if (resolveBranch({ req }) !== MAIN_BRANCH) {
     return
   }
 
