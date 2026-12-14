@@ -16,7 +16,10 @@ import { markWrite } from './utilities/readAfterWrite.js'
 
 const isJobRelease = (data: Record<string, unknown>): boolean =>
   data.processingUntil === null &&
-  Object.keys(data).every((field) => field === 'processingUntil' || field === 'updatedAt')
+  (data.processingToken === undefined || data.processingToken === null) &&
+  Object.keys(data).every(
+    (field) => field === 'processingToken' || field === 'processingUntil' || field === 'updatedAt',
+  )
 
 const isInitialJobClaim = (data: Record<string, unknown>): boolean =>
   typeof data.processingToken === 'string' &&

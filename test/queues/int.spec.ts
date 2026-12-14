@@ -2471,6 +2471,75 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     expect(jobAfterClaim.processingUntil).toBeFalsy()
   })
 
+  test('should not release a job that another worker claimed after the release selected it', async ({
+    payload,
+  }) => {
+    if (!('drizzle' in payload.db)) {
+      return
+    }
+    _internal_jobSystemGlobals.shouldAutoRun = false
+
+    const job = await payload.jobs.queue({
+      workflow: 'longRunning',
+      input: {},
+      overrideAccess: true,
+    })
+
+    // The first worker holds a lease that has already expired
+    await payload.db.updateJobs({
+      data: {
+        processingToken: 'first-worker',
+        processingUntil: new Date(Date.now() - 1_000).toISOString(),
+      },
+      where: { id: { equals: job.id } },
+    })
+
+    const db = payload.db as unknown as {
+      drizzle: { query: Record<string, unknown> }
+      tableNameMap: Map<string, string>
+    }
+    const queryBuilder = db.drizzle.query[db.tableNameMap.get('payload_jobs') as string] as {
+      findMany: (...args: unknown[]) => Promise<unknown>
+    }
+    const originalFindMany = queryBuilder.findMany.bind(queryBuilder)
+
+    // Another worker claims the job right after the release has read it
+    const findManySpy = vi
+      .spyOn(queryBuilder, 'findMany')
+      .mockImplementationOnce(async (...args: unknown[]) => {
+        const selected = await originalFindMany(...args)
+        await payload.db.updateJobs({
+          data: {
+            processingToken: 'other-worker',
+            processingUntil: new Date(Date.now() + 60_000).toISOString(),
+          },
+          where: { id: { equals: job.id } },
+        })
+        return selected
+      })
+
+    try {
+      // Same data the queue sends when it releases a job
+      await payload.db.updateJobs({
+        data: { processingToken: null, processingUntil: null },
+        returning: false,
+        where: { id: { equals: job.id } },
+      })
+    } finally {
+      findManySpy.mockRestore()
+    }
+
+    const jobAfterRelease = await payload.findByID({
+      collection: 'payload-jobs',
+      id: job.id,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    expect(jobAfterRelease.processingToken).toBe('other-worker')
+    expect(jobAfterRelease.processingUntil).toBeTruthy()
+  })
+
   test('ensure jobs can be cancelled using payload.jobs.cancel', async ({ payload }) => {
     payload.config.jobs.deleteJobOnComplete = false
 
