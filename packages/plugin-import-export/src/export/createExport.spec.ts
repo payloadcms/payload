@@ -424,4 +424,55 @@ describe('createExport streamed CSV columns', () => {
     expect(counter).toBe(3)
     expect(rows.map((row) => row.title)).toEqual(['1', '2', '3'])
   })
+
+  it('should keep built-in json and relationship columns aligned with streamed rows', async () => {
+    const fields = [
+      { name: 'id', type: 'text' },
+      { name: 'metadata', type: 'json' },
+      { name: 'author', type: 'relationship', relationTo: 'users' },
+    ]
+    const pagesWithNested = [
+      {
+        docs: [
+          { id: '1', author: { id: 'a1', name: 'A' }, metadata: { note: 'x' } },
+          { id: '2', author: { id: 'a2', name: 'B' }, metadata: { note: 'y' } },
+        ],
+        hasNextPage: true,
+      },
+      {
+        docs: [{ id: '3', author: { id: 'a3', name: 'C' }, metadata: { note: 'z' } }],
+        hasNextPage: false,
+      },
+    ]
+
+    const { req } = createReq({
+      flattenedFields: fields as typeof flattenedFields,
+      pages: pagesWithNested,
+    })
+
+    const response = await createExport({
+      id: 'export-1',
+      name: 'pages',
+      batchSize: 2,
+      collectionSlug: 'pages',
+      download: true,
+      exportCollection: 'exports',
+      exportDoc: { name: 'pages' },
+      fields: ['id', 'metadata', 'author'],
+      format: 'csv',
+      req,
+    })
+
+    const csv = await response.text()
+    const rows = parse(csv, { bom: true, columns: true }) as Record<string, string>[]
+    const header = Object.keys(rows[0] ?? {})
+
+    expect(header).toContain('metadata')
+    expect(header).not.toContain('metadata_note')
+    expect(header).toContain('author')
+    expect(header).not.toContain('author_name')
+
+    expect(rows[0]?.metadata).toBe(JSON.stringify({ note: 'x' }))
+    expect(rows[0]?.author).toBe('a1')
+  })
 })

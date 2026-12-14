@@ -210,6 +210,12 @@ export const createExport = async (args: CreateExportArgs) => {
     fields: collectionConfig.flattenedFields,
   })
 
+  // Built-in serializers only — custom beforeExport must run once during streaming.
+  const discoveryFieldHooks = getExportFieldFunctions({
+    fields: collectionConfig.flattenedFields,
+    includeCustom: false,
+  })
+
   const exportHooks = collectionConfig.custom?.['plugin-import-export']?.exportHooks
 
   const disabledFields =
@@ -289,9 +295,10 @@ export const createExport = async (args: CreateExportArgs) => {
     // first page never had) is not dropped. This matches the non-streaming path,
     // which collects columns across all pages before writing.
     //
-    // Discovery flattens without field hooks so beforeExport runs once per doc
-    // during the stream. Hook-derived keys (and any first-fetch drift) are merged
-    // when the first streamed batch is finalized below.
+    // Discovery uses built-in serializers only (no custom beforeExport) so json /
+    // relationship columns match streamed rows, while custom hooks still run once
+    // per doc during the stream. Hook-derived keys (and any first-fetch drift)
+    // are merged when the first streamed batch is finalized below.
     let allColumns: string[] = []
     let columnsFinalized = false
     let scannedColumns: string[] = []
@@ -313,7 +320,7 @@ export const createExport = async (args: CreateExportArgs) => {
           filterDisabledCSV(
             flattenObject({
               data: doc as Record<string, unknown>,
-              exportFieldHooks: {},
+              exportFieldHooks: discoveryFieldHooks,
               fields,
               format,
               req,

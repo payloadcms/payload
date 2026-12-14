@@ -46,6 +46,62 @@ describe('getExportFieldFunctions registration', () => {
 
     expect(result['topLevelData']).toBeDefined()
   })
+
+  it('should keep the built-in json serializer when includeCustom is false', () => {
+    const customHook = vi.fn(({ value }: { value: unknown }) => value)
+    const fields: FlattenedField[] = [
+      {
+        name: 'metadata',
+        type: 'json',
+        custom: {
+          'plugin-import-export': {
+            hooks: {
+              beforeExport: customHook,
+            },
+          },
+        },
+      } as unknown as FlattenedField,
+    ]
+
+    const withCustom = getExportFieldFunctions({ fields })
+    const withoutCustom = getExportFieldFunctions({ fields, includeCustom: false })
+
+    expect(withCustom['metadata']?.fn).toBe(customHook)
+
+    const serialized = withoutCustom['metadata']?.fn({
+      columnName: 'metadata',
+      data: {},
+      format: 'csv',
+      siblingData: {},
+      siblingDoc: {},
+      value: { note: 'x' },
+    })
+
+    expect(serialized).toBe(JSON.stringify({ note: 'x' }))
+    expect(customHook).not.toHaveBeenCalled()
+  })
+
+  it('should register no entry for a text field that only has a custom hook when includeCustom is false', () => {
+    const fields: FlattenedField[] = [
+      {
+        name: 'title',
+        type: 'text',
+        custom: {
+          'plugin-import-export': {
+            hooks: {
+              beforeExport: () => 'hooked',
+            },
+          },
+        },
+      } as unknown as FlattenedField,
+    ]
+
+    const withCustom = getExportFieldFunctions({ fields })
+    const withoutCustom = getExportFieldFunctions({ fields, includeCustom: false })
+
+    expect(withCustom['title']).toBeDefined()
+    expect(withoutCustom['title']).toBeUndefined()
+  })
 })
 
 describe('hasMany polymorphic CSV columns', () => {
