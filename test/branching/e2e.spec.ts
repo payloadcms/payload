@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url'
 import type { PayloadTestSDK } from '../__helpers/shared/sdk/index.js'
 import type { Config } from './payload-types.js'
 
-import { gotoAndWaitForForm, saveDocAndAssert } from '../__helpers/e2e/helpers.js'
+import { changeLocale, gotoAndWaitForForm, saveDocAndAssert } from '../__helpers/e2e/helpers.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../__setup/e2e/initPage.js'
@@ -71,7 +71,7 @@ async function switchBranch({ name, page }: { name: string; page: Page }): Promi
   await expect(label).toHaveText(name)
   await expect
     .poll(() => new URL(page.url()).searchParams.get('branch'))
-    .toBe(name === 'main' ? null : branchName)
+    .toBe(name === 'main' ? null : name)
 }
 
 function withCurrentBranch({ href, page }: { href: string; page: Page }): string {
@@ -1947,6 +1947,49 @@ test.describe('Branching', () => {
       await expect(diff).toContainText('main hero')
       await expect(diff).toContainText('branch hero')
     })
+  })
+
+  test('should leave the Spanish title empty for an inherited English-only document', async () => {
+    const englishTitle = 'Published in English only'
+    const { id } = await payload.create({
+      collection: localizedSlug,
+      data: { _branch: 'main', _status: 'published', title: englishTitle },
+      locale: 'en',
+      overrideAccess: false,
+    })
+    const newBranch = await payload.create({
+      collection: 'payload-branches',
+      data: { name: 'Untranslated document' },
+      overrideAccess: false,
+    })
+
+    try {
+      await switchBranch({ name: 'main', page })
+      const editURL = new URL(new AdminUrlUtil(serverURL, localizedSlug).edit(id))
+      editURL.searchParams.set('locale', 'en')
+      await gotoAndWaitForForm(page, editURL.href)
+      const title = page.locator('#field-title')
+      await expect(title).toHaveValue(englishTitle)
+      await changeLocale(page, 'es')
+      await expect(title).toHaveValue('')
+
+      await changeLocale(page, 'en')
+      await switchBranch({ name: newBranch.name, page })
+      await expect(title).toHaveValue(englishTitle)
+      await changeLocale(page, 'es')
+      await expect(page).toHaveURL((url) => url.searchParams.get('branch') === newBranch.name)
+      await expect(title).toHaveValue('')
+      await page.reload()
+      await expect(title).toHaveValue('')
+    } finally {
+      await changeLocale(page, 'en')
+      await switchBranch({ name: 'main', page })
+      await payload.delete({
+        id: newBranch.id,
+        collection: 'payload-branches',
+        overrideAccess: false,
+      })
+    }
   })
 
   test('should copy a branch-only document to another locale', async () => {
