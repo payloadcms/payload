@@ -3,6 +3,8 @@ import type { User } from '../../index.js'
 import type { TaskConfig } from '../../queues/config/types/taskTypes.js'
 import type { SchedulePublishTaskInput } from './types.js'
 
+import { getLatestVersionStamp } from './getLatestVersionStamp.js'
+
 type Args = {
   authCollectionSlugs: string[]
   collections: string[]
@@ -40,6 +42,24 @@ export const getSchedulePublishTask = ({
       }
 
       const isPublishAllLocales = input.locale === undefined
+
+      if (_status === 'published' && input.version?.id) {
+        const latest = await getLatestVersionStamp({
+          id: input.doc?.value,
+          collection: input.doc?.relationTo,
+          global: input.global,
+          req,
+        })
+
+        if (
+          latest &&
+          (latest.id !== input.version.id || latest.updatedAt !== input.version.updatedAt)
+        ) {
+          throw new Error(
+            'The content changed after this publish was scheduled, so it was not published. Publish it or schedule it again.',
+          )
+        }
+      }
 
       if (input.doc) {
         const collectionSlug = input.doc.relationTo
@@ -116,6 +136,20 @@ export const getSchedulePublishTask = ({
         name: 'user',
         type: 'relationship',
         relationTo: authCollectionSlugs,
+      },
+      {
+        name: 'version',
+        type: 'group',
+        fields: [
+          {
+            name: 'id',
+            type: 'text',
+          },
+          {
+            name: 'updatedAt',
+            type: 'text',
+          },
+        ],
       },
     ],
   }

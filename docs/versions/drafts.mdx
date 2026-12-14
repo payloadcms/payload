@@ -297,6 +297,8 @@ The scheduling time picker disables past dates and times in the selected timezon
 
 The Admin Panel rejects duplicate pending events for the same document or global, action, time, and locale. Creating scheduled events requires permission to publish the target document or global.
 
+A publish scheduled in the Admin Panel publishes the content as it was when it was scheduled. If a newer draft is saved before the scheduled time, the job fails instead of publishing that draft, and the document stays as it is: publish it or schedule it again. A job queued without `input.version` (for example with `payload.jobs.queue`) publishes the latest draft at run time.
+
 <Banner type="warning">
   **Important:** if you are going to enable scheduled publish / unpublish, you
   need to make sure your Payload app is set up to process
