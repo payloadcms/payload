@@ -35,6 +35,9 @@ export const authenticateLocalStrategy = async ({
 
     if (typeof salt === 'string' && typeof hash === 'string') {
       const { hash: storedHash, iterations, keyLength } = getPasswordHashParameters(hash)
+      if (!storedHash || storedHash.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(storedHash)) {
+        return null
+      }
       const hashBuffer = await pbkdf2Promisified({ iterations, keyLength, password, salt })
       const storedHashBuffer = Buffer.from(storedHash, 'hex')
 

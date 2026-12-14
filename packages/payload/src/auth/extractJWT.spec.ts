@@ -198,4 +198,14 @@ describe('extractJWT', () => {
       expect(extractJWT({ headers, payload: payload as BasePayload })).toBe('abc')
     })
   })
+
+  describe('JWT header strategy', () => {
+    it('trims whitespace around the JWT token and returns null for empty tokens', () => {
+      const payload = makePayload([]) as BasePayload
+      expect(
+        extractJWT({ headers: makeHeaders({ Authorization: 'JWT   token.JWT .sig  ' }), payload }),
+      ).toBe('token.JWT .sig')
+      expect(extractJWT({ headers: makeHeaders({ Authorization: 'JWT    ' }), payload })).toBeNull()
+    })
+  })
 })
