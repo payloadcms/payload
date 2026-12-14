@@ -30,6 +30,7 @@ import type {
   PayloadRequest,
   SelectIncludeType,
   Where,
+  WithGenerateFrontendURL,
   WithSelectFn,
 } from '../../types/index.js'
 import type { IncomingGlobalVersions, SanitizedGlobalVersions } from '../../versions/types.js'
@@ -256,19 +257,6 @@ export type GlobalConfig<TSlug extends GlobalSlug = any> = {
   dbName?: DBIdentifierName
   endpoints?: false | Omit<Endpoint, 'root'>[]
   fields: Field[]
-  /**
-   * Returns the frontend URL of the global. Payload uses it for previews and plugins, and you can call
-   * it yourself with `payload.generateFrontendURL`.
-   *
-   * Return a path such as `/` for a home page global when the frontend shares a domain with Payload,
-   * or a full URL such as `https://my-website.com/` when it doesn't. Where Payload needs a full URL,
-   * it resolves paths against `serverURL`, or the origin of the request when `serverURL` isn't set and
-   * the origin is listed in `cors` or `csrf`.
-   *
-   * Return `null` or `undefined` when the global has no frontend page.
-   * @see https://payloadcms.com/docs/configuration/globals#frontend-url
-   */
-  generateFrontendURL?: GenerateGlobalFrontendURL<TSlug>
   graphQL?:
     | {
         disableMutations?: true
@@ -300,14 +288,15 @@ export type GlobalConfig<TSlug extends GlobalSlug = any> = {
     interface?: string
   }
   versions?: boolean | IncomingGlobalVersions
-} & Pick<
-  WithSelectFn<
-    IsAny<SelectFromGlobalSlug<TSlug>> extends true
-      ? SelectIncludeType
-      : SelectFromGlobalSlug<TSlug>
-  >,
-  'select'
->
+} & WithGenerateFrontendURL<GenerateGlobalFrontendURL<TSlug>> &
+  Pick<
+    WithSelectFn<
+      IsAny<SelectFromGlobalSlug<TSlug>> extends true
+        ? SelectIncludeType
+        : SelectFromGlobalSlug<TSlug>
+    >,
+    'select'
+  >
 
 export interface SanitizedGlobalConfig
   extends
