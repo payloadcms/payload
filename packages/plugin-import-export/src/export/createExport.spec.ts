@@ -533,4 +533,51 @@ describe('createExport streamed CSV columns', () => {
     expect(rows[1]?.metadata_note).toBe('y')
     expect(rows[2]?.metadata_note).toBe('z')
   })
+
+  it('should keep later-batch array columns when the array has an identity beforeExport hook', async () => {
+    const fields = [
+      { name: 'id', type: 'text' },
+      { name: 'title', type: 'text' },
+      {
+        name: 'array',
+        type: 'array',
+        custom: {
+          'plugin-import-export': {
+            hooks: {
+              beforeExport: ({ value }: { value: unknown }) => value,
+            },
+          },
+        },
+        fields: [
+          { name: 'field1', type: 'text' },
+          { name: 'field2', type: 'text' },
+        ],
+      },
+    ]
+
+    const { req } = createReq({
+      flattenedFields: fields as typeof flattenedFields,
+      pages,
+    })
+
+    const response = await createExport({
+      id: 'export-1',
+      name: 'pages',
+      batchSize: 2,
+      collectionSlug: 'pages',
+      download: true,
+      exportCollection: 'exports',
+      exportDoc: { name: 'pages' },
+      fields: ['id', 'title', 'array'],
+      format: 'csv',
+      req,
+    })
+
+    const csv = await response.text()
+    const rows = parse(csv, { bom: true, columns: true }) as Record<string, string>[]
+    const header = Object.keys(rows[0] ?? {})
+
+    expect(header).toContain('array_1_field1')
+    expect(rows.find((row) => row.title === 'long')?.array_1_field1).toBe('b')
+  })
 })

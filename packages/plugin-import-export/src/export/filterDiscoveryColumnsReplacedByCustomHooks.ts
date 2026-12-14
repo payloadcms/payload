@@ -13,46 +13,17 @@ type FilterDiscoveryColumnsReplacedByCustomHooksArgs = {
   streamedColumns: string[]
 }
 
-const columnBelongsToFieldPath = ({
-  column,
-  fieldPath,
-}: {
-  column: string
-  fieldPath: string
-}): boolean => column === fieldPath || column.startsWith(`${fieldPath}_`)
-
-const findOwningCustomFieldPath = ({
-  column,
-  customFieldPaths,
-}: {
-  column: string
-  customFieldPaths: string[]
-}): string | undefined => {
-  let owningPath: string | undefined
-
-  for (const fieldPath of customFieldPaths) {
-    if (!columnBelongsToFieldPath({ column, fieldPath })) {
-      continue
-    }
-
-    if (!owningPath || fieldPath.length > owningPath.length) {
-      owningPath = fieldPath
-    }
-  }
-
-  return owningPath
-}
-
 /**
- * Drop discovery keys that a custom `beforeExport` replaced in the first
- * streamed batch. Discovery cannot run those hooks (they must run once per
+ * Drop discovery keys that a custom `beforeExport` replaced with expanded
+ * child columns. Discovery cannot run those hooks (they must run once per
  * doc while streaming), so it may record a built-in parent key such as
  * `metadata` while streaming writes `metadata_note` instead.
  *
- * A marked discovery key is removed only when it is absent from the first
- * streamed batch and some other streamed key belongs to the same custom
- * field. Keys the streamed rows still produce, and discovery keys under
- * fields without custom hooks, are kept.
+ * Only the exact custom-hook field path is eligible for removal, and only
+ * when the first streamed batch no longer has that parent key but does have
+ * `<field>_*` keys. Later-page array indices under the same field
+ * (e.g. `array_1_field1` when the first batch only had `array_0_field1`)
+ * are kept — those shapes are still produced by the hooked flatten.
  */
 export const filterDiscoveryColumnsReplacedByCustomHooks = ({
   customFieldPaths,
@@ -64,14 +35,10 @@ export const filterDiscoveryColumnsReplacedByCustomHooks = ({
   }
 
   const streamedSet = new Set(streamedColumns)
+  const customFieldPathSet = new Set(customFieldPaths)
 
   return scannedColumns.filter((key) => {
-    const owningField = findOwningCustomFieldPath({
-      column: key,
-      customFieldPaths,
-    })
-
-    if (!owningField) {
+    if (!customFieldPathSet.has(key)) {
       return true
     }
 
@@ -79,10 +46,10 @@ export const filterDiscoveryColumnsReplacedByCustomHooks = ({
       return true
     }
 
-    const hasReplacementUnderSameField = streamedColumns.some((streamedKey) =>
-      columnBelongsToFieldPath({ column: streamedKey, fieldPath: owningField }),
+    const hasExpandedChildKey = streamedColumns.some((streamedKey) =>
+      streamedKey.startsWith(`${key}_`),
     )
 
-    return !hasReplacementUnderSameField
+    return !hasExpandedChildKey
   })
 }

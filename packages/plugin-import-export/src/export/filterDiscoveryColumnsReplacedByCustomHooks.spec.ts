@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { filterDiscoveryColumnsReplacedByCustomHooks } from './filterDiscoveryColumnsReplacedByCustomHooks.js'
 
 describe('filterDiscoveryColumnsReplacedByCustomHooks', () => {
-  it('should drop a discovery key replaced by a custom beforeExport expansion', () => {
+  it('should drop a discovery parent key replaced by a custom beforeExport expansion', () => {
     const result = filterDiscoveryColumnsReplacedByCustomHooks({
       customFieldPaths: ['metadata'],
       scannedColumns: ['id', 'metadata', 'array_2_field1'],
@@ -31,5 +31,15 @@ describe('filterDiscoveryColumnsReplacedByCustomHooks', () => {
     })
 
     expect(result).toEqual(['id', 'author', 'array_2_field1'])
+  })
+
+  it('should keep later array index columns under a custom-hooked array field', () => {
+    const result = filterDiscoveryColumnsReplacedByCustomHooks({
+      customFieldPaths: ['array'],
+      scannedColumns: ['id', 'array_0_field1', 'array_1_field1'],
+      streamedColumns: ['id', 'array_0_field1'],
+    })
+
+    expect(result).toEqual(['id', 'array_0_field1', 'array_1_field1'])
   })
 })
