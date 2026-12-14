@@ -210,8 +210,8 @@ export function decrypt(this: CryptoContext, hash: string, options?: DecryptOpti
 export function reencrypt(
   this: CryptoContext,
   hash: string,
-  options: { oldSecret: string },
+  options: { aad?: string; oldSecret: string },
 ): string {
-  const plaintext = decrypt.call(this, hash, { secret: options.oldSecret })
-  return encrypt.call(this, plaintext)
+  const plaintext = decrypt.call(this, hash, { aad: options.aad, secret: options.oldSecret })
+  return encrypt.call(this, plaintext, options.aad !== undefined ? { aad: options.aad } : undefined)
 }

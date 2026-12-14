@@ -34,6 +34,21 @@ describe('auth crypto hardening & performance', () => {
     expect(() => ctx.decrypt(parts.join(':'))).toThrow(/IV or GCM authentication tag/)
   })
 
+  it('forwards optional AAD through reencrypt during secret rotation', () => {
+    const oldSecret = 'old-secret-0123456789abcdef0123456789'
+    const newSecret = 'new-secret-0123456789abcdef0123456789'
+    const prevCtx = makeCryptoContext([oldSecret])
+    const sealedOld = prevCtx.encrypt('rotated-aad-payload', { aad: 'collection:users' })
+
+    const nextCtx = makeCryptoContext([newSecret, oldSecret])
+    const sealedNew = nextCtx.reencrypt(sealedOld, { aad: 'collection:users', oldSecret })
+
+    expect(sealedNew).not.toBe(sealedOld)
+    expect(nextCtx.decrypt(sealedNew, { aad: 'collection:users' })).toBe('rotated-aad-payload')
+    expect(() => nextCtx.decrypt(sealedNew, { aad: 'collection:other' })).toThrow()
+    expect(() => nextCtx.reencrypt(sealedOld, { aad: 'collection:other', oldSecret })).toThrow()
+  })
+
   it('rejects unauthenticated legacy aes-256-ctr ciphertexts when allowLegacyDecrypt is false', () => {
     const ctx = makeCryptoContext(['legacy-secret-0123456789abcdef'])
     const iv = crypto.randomBytes(16)
