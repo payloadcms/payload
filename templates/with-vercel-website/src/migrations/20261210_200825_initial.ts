@@ -75,38 +75,41 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "pages_hero_links" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"link_type" "enum_pages_hero_links_link_type" DEFAULT 'reference',
   	"link_new_tab" boolean,
   	"link_url" varchar,
   	"link_label" varchar,
-  	"link_appearance" "enum_pages_hero_links_link_appearance" DEFAULT 'default'
+  	"link_appearance" "enum_pages_hero_links_link_appearance" DEFAULT 'default',
+  	"_uuid" varchar
   );
   
   CREATE TABLE "pages_blocks_cta_links" (
   	"_order" integer NOT NULL,
-  	"_parent_id" varchar NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"_parent_id" integer NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"link_type" "enum_pages_blocks_cta_links_link_type" DEFAULT 'reference',
   	"link_new_tab" boolean,
   	"link_url" varchar,
   	"link_label" varchar,
-  	"link_appearance" "enum_pages_blocks_cta_links_link_appearance" DEFAULT 'default'
+  	"link_appearance" "enum_pages_blocks_cta_links_link_appearance" DEFAULT 'default',
+  	"_uuid" varchar
   );
   
   CREATE TABLE "pages_blocks_cta" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"rich_text" jsonb,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
   CREATE TABLE "pages_blocks_content_columns" (
   	"_order" integer NOT NULL,
-  	"_parent_id" varchar NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"_parent_id" integer NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"size" "enum_pages_blocks_content_columns_size" DEFAULT 'oneThird',
   	"rich_text" jsonb,
   	"enable_link" boolean,
@@ -114,14 +117,16 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"link_new_tab" boolean,
   	"link_url" varchar,
   	"link_label" varchar,
-  	"link_appearance" "enum_pages_blocks_content_columns_link_appearance" DEFAULT 'default'
+  	"link_appearance" "enum_pages_blocks_content_columns_link_appearance" DEFAULT 'default',
+  	"_uuid" varchar
   );
   
   CREATE TABLE "pages_blocks_content" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
@@ -129,8 +134,9 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"media_id" integer,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
@@ -138,11 +144,12 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"intro_content" jsonb,
   	"populate_by" "enum_pages_blocks_archive_populate_by" DEFAULT 'collection',
   	"relation_to" "enum_pages_blocks_archive_relation_to" DEFAULT 'posts',
   	"limit" numeric DEFAULT 10,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
@@ -150,10 +157,11 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"form_id" integer,
   	"enable_intro" boolean,
   	"intro_content" jsonb,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
@@ -312,7 +320,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "posts_populated_authors" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
+  	"_uuid" varchar,
   	"name" varchar
   );
   
@@ -589,10 +598,11 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "categories_breadcrumbs" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"doc_id" integer,
   	"url" varchar,
-  	"label" varchar
+  	"label" varchar,
+  	"_uuid" varchar
   );
   
   CREATE TABLE "categories" (
@@ -645,7 +655,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "users_sessions" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
+  	"_uuid" varchar NOT NULL,
   	"created_at" timestamp(3) with time zone,
   	"expires_at" timestamp(3) with time zone NOT NULL,
   	"refresh_count" numeric,
@@ -723,12 +734,13 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar NOT NULL,
   	"label" varchar,
   	"width" numeric,
   	"required" boolean,
   	"default_value" boolean,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
@@ -736,11 +748,12 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar NOT NULL,
   	"label" varchar,
   	"width" numeric,
   	"required" boolean,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
@@ -748,11 +761,12 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar NOT NULL,
   	"label" varchar,
   	"width" numeric,
   	"required" boolean,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
@@ -760,8 +774,9 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"message" jsonb,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
@@ -769,34 +784,37 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar NOT NULL,
   	"label" varchar,
   	"width" numeric,
   	"default_value" numeric,
   	"required" boolean,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
   CREATE TABLE "forms_blocks_select_options" (
   	"_order" integer NOT NULL,
-  	"_parent_id" varchar NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"_parent_id" integer NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"label" varchar NOT NULL,
-  	"value" varchar NOT NULL
+  	"value" varchar NOT NULL,
+  	"_uuid" varchar
   );
   
   CREATE TABLE "forms_blocks_select" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar NOT NULL,
   	"label" varchar,
   	"width" numeric,
   	"default_value" varchar,
   	"placeholder" varchar,
   	"required" boolean,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
@@ -804,11 +822,12 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar NOT NULL,
   	"label" varchar,
   	"width" numeric,
   	"required" boolean,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
@@ -816,12 +835,13 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar NOT NULL,
   	"label" varchar,
   	"width" numeric,
   	"default_value" varchar,
   	"required" boolean,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
@@ -829,26 +849,28 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"_path" text NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar NOT NULL,
   	"label" varchar,
   	"width" numeric,
   	"default_value" varchar,
   	"required" boolean,
+  	"_uuid" varchar,
   	"block_name" varchar
   );
   
   CREATE TABLE "forms_emails" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"email_to" varchar,
   	"cc" varchar,
   	"bcc" varchar,
   	"reply_to" varchar,
   	"email_from" varchar,
   	"subject" varchar DEFAULT 'You''ve received a new message.' NOT NULL,
-  	"message" jsonb
+  	"message" jsonb,
+  	"_uuid" varchar
   );
   
   CREATE TABLE "forms" (
@@ -1038,9 +1060,10 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "form_submissions_submission_data" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"field" varchar NOT NULL,
-  	"value" varchar NOT NULL
+  	"value" varchar NOT NULL,
+  	"_uuid" varchar
   );
   
   CREATE TABLE "form_submissions" (
@@ -1088,10 +1111,11 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "search_categories" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"relation_to" varchar,
   	"category_i_d" varchar,
-  	"title" varchar
+  	"title" varchar,
+  	"_uuid" varchar
   );
   
   CREATE TABLE "search" (
@@ -1123,7 +1147,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "payload_jobs_log" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"executed_at" timestamp(3) with time zone NOT NULL,
   	"completed_at" timestamp(3) with time zone NOT NULL,
   	"task_slug" "enum_payload_jobs_log_task_slug" NOT NULL,
@@ -1133,7 +1157,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"state" "enum_payload_jobs_log_state" NOT NULL,
   	"error" jsonb,
   	"parent_task_slug" "enum_payload_jobs_log_parent_task_slug",
-  	"parent_task_i_d" varchar
+  	"parent_task_i_d" varchar,
+  	"_uuid" varchar
   );
   
   CREATE TABLE "payload_jobs" (
@@ -1222,11 +1247,12 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "header_nav_items" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"link_type" "enum_header_nav_items_link_type" DEFAULT 'reference',
   	"link_new_tab" boolean,
   	"link_url" varchar,
-  	"link_label" varchar NOT NULL
+  	"link_label" varchar NOT NULL,
+  	"_uuid" varchar
   );
   
   CREATE TABLE "header" (
@@ -1248,11 +1274,12 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "footer_nav_items" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"link_type" "enum_footer_nav_items_link_type" DEFAULT 'reference',
   	"link_new_tab" boolean,
   	"link_url" varchar,
-  	"link_label" varchar NOT NULL
+  	"link_label" varchar NOT NULL,
+  	"_uuid" varchar
   );
   
   CREATE TABLE "footer" (
@@ -1450,13 +1477,16 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "_folders_v_rels_users_id_idx" ON "_folders_v_rels" USING btree ("users_id");
   CREATE INDEX "pages_hero_links_order_idx" ON "pages_hero_links" USING btree ("_order");
   CREATE INDEX "pages_hero_links_parent_id_idx" ON "pages_hero_links" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "pages_hero_links_parent_uuid_idx" ON "pages_hero_links" USING btree ("_parent_id","_uuid");
   CREATE INDEX "pages_blocks_cta_links_order_idx" ON "pages_blocks_cta_links" USING btree ("_order");
   CREATE INDEX "pages_blocks_cta_links_parent_id_idx" ON "pages_blocks_cta_links" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "pages_blocks_cta_links_parent_uuid_idx" ON "pages_blocks_cta_links" USING btree ("_parent_id","_uuid");
   CREATE INDEX "pages_blocks_cta_order_idx" ON "pages_blocks_cta" USING btree ("_order");
   CREATE INDEX "pages_blocks_cta_parent_id_idx" ON "pages_blocks_cta" USING btree ("_parent_id");
   CREATE INDEX "pages_blocks_cta_path_idx" ON "pages_blocks_cta" USING btree ("_path");
   CREATE INDEX "pages_blocks_content_columns_order_idx" ON "pages_blocks_content_columns" USING btree ("_order");
   CREATE INDEX "pages_blocks_content_columns_parent_id_idx" ON "pages_blocks_content_columns" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "pages_blocks_content_columns_parent_uuid_idx" ON "pages_blocks_content_columns" USING btree ("_parent_id","_uuid");
   CREATE INDEX "pages_blocks_content_order_idx" ON "pages_blocks_content" USING btree ("_order");
   CREATE INDEX "pages_blocks_content_parent_id_idx" ON "pages_blocks_content" USING btree ("_parent_id");
   CREATE INDEX "pages_blocks_content_path_idx" ON "pages_blocks_content" USING btree ("_path");
@@ -1527,6 +1557,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "_pages_v_rels_users_id_idx" ON "_pages_v_rels" USING btree ("users_id");
   CREATE INDEX "posts_populated_authors_order_idx" ON "posts_populated_authors" USING btree ("_order");
   CREATE INDEX "posts_populated_authors_parent_id_idx" ON "posts_populated_authors" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "posts_populated_authors_parent_uuid_idx" ON "posts_populated_authors" USING btree ("_parent_id","_uuid");
   CREATE INDEX "posts_hero_image_idx" ON "posts" USING btree ("hero_image_id");
   CREATE INDEX "posts_meta_meta_image_idx" ON "posts" USING btree ("meta_image_id");
   CREATE UNIQUE INDEX "posts_slug_idx" ON "posts" USING btree ("slug");
@@ -1595,6 +1626,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "_media_v_rels_users_id_idx" ON "_media_v_rels" USING btree ("users_id");
   CREATE INDEX "categories_breadcrumbs_order_idx" ON "categories_breadcrumbs" USING btree ("_order");
   CREATE INDEX "categories_breadcrumbs_parent_id_idx" ON "categories_breadcrumbs" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "categories_breadcrumbs_parent_uuid_idx" ON "categories_breadcrumbs" USING btree ("_parent_id","_uuid");
   CREATE INDEX "categories_breadcrumbs_doc_idx" ON "categories_breadcrumbs" USING btree ("doc_id");
   CREATE UNIQUE INDEX "categories_slug_idx" ON "categories" USING btree ("slug");
   CREATE INDEX "categories_parent_idx" ON "categories" USING btree ("parent_id");
@@ -1620,6 +1652,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "_categories_v_rels_users_id_idx" ON "_categories_v_rels" USING btree ("users_id");
   CREATE INDEX "users_sessions_order_idx" ON "users_sessions" USING btree ("_order");
   CREATE INDEX "users_sessions_parent_id_idx" ON "users_sessions" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "users_sessions_parent_uuid_idx" ON "users_sessions" USING btree ("_parent_id","_uuid");
   CREATE INDEX "users_updated_at_idx" ON "users" USING btree ("updated_at");
   CREATE INDEX "users_created_at_idx" ON "users" USING btree ("created_at");
   CREATE UNIQUE INDEX "users_email_idx" ON "users" USING btree ("email");
@@ -1665,6 +1698,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "forms_blocks_number_path_idx" ON "forms_blocks_number" USING btree ("_path");
   CREATE INDEX "forms_blocks_select_options_order_idx" ON "forms_blocks_select_options" USING btree ("_order");
   CREATE INDEX "forms_blocks_select_options_parent_id_idx" ON "forms_blocks_select_options" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "forms_blocks_select_options_parent_uuid_idx" ON "forms_blocks_select_options" USING btree ("_parent_id","_uuid");
   CREATE INDEX "forms_blocks_select_order_idx" ON "forms_blocks_select" USING btree ("_order");
   CREATE INDEX "forms_blocks_select_parent_id_idx" ON "forms_blocks_select" USING btree ("_parent_id");
   CREATE INDEX "forms_blocks_select_path_idx" ON "forms_blocks_select" USING btree ("_path");
@@ -1679,6 +1713,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "forms_blocks_textarea_path_idx" ON "forms_blocks_textarea" USING btree ("_path");
   CREATE INDEX "forms_emails_order_idx" ON "forms_emails" USING btree ("_order");
   CREATE INDEX "forms_emails_parent_id_idx" ON "forms_emails" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "forms_emails_parent_uuid_idx" ON "forms_emails" USING btree ("_parent_id","_uuid");
   CREATE INDEX "forms_updated_at_idx" ON "forms" USING btree ("updated_at");
   CREATE INDEX "forms_created_at_idx" ON "forms" USING btree ("created_at");
   CREATE INDEX "forms_rels_order_idx" ON "forms_rels" USING btree ("order");
@@ -1727,6 +1762,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "_forms_v_rels_users_id_idx" ON "_forms_v_rels" USING btree ("users_id");
   CREATE INDEX "form_submissions_submission_data_order_idx" ON "form_submissions_submission_data" USING btree ("_order");
   CREATE INDEX "form_submissions_submission_data_parent_id_idx" ON "form_submissions_submission_data" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "form_submissions_submission_data_parent_uuid_idx" ON "form_submissions_submission_data" USING btree ("_parent_id","_uuid");
   CREATE INDEX "form_submissions_form_idx" ON "form_submissions" USING btree ("form_id");
   CREATE INDEX "form_submissions_updated_at_idx" ON "form_submissions" USING btree ("updated_at");
   CREATE INDEX "form_submissions_created_at_idx" ON "form_submissions" USING btree ("created_at");
@@ -1748,6 +1784,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "_form_submissions_v_rels_users_id_idx" ON "_form_submissions_v_rels" USING btree ("users_id");
   CREATE INDEX "search_categories_order_idx" ON "search_categories" USING btree ("_order");
   CREATE INDEX "search_categories_parent_id_idx" ON "search_categories" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "search_categories_parent_uuid_idx" ON "search_categories" USING btree ("_parent_id","_uuid");
   CREATE INDEX "search_slug_idx" ON "search" USING btree ("slug");
   CREATE INDEX "search_meta_meta_image_idx" ON "search" USING btree ("meta_image_id");
   CREATE INDEX "search_updated_at_idx" ON "search" USING btree ("updated_at");
@@ -1759,6 +1796,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE UNIQUE INDEX "payload_kv_key_idx" ON "payload_kv" USING btree ("key");
   CREATE INDEX "payload_jobs_log_order_idx" ON "payload_jobs_log" USING btree ("_order");
   CREATE INDEX "payload_jobs_log_parent_id_idx" ON "payload_jobs_log" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "payload_jobs_log_parent_uuid_idx" ON "payload_jobs_log" USING btree ("_parent_id","_uuid");
   CREATE INDEX "payload_jobs_completed_at_idx" ON "payload_jobs" USING btree ("completed_at");
   CREATE INDEX "payload_jobs_total_tried_idx" ON "payload_jobs" USING btree ("total_tried");
   CREATE INDEX "payload_jobs_has_error_idx" ON "payload_jobs" USING btree ("has_error");
@@ -1803,6 +1841,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "payload_llm_instructions_rels_users_id_idx" ON "payload_llm_instructions_rels" USING btree ("users_id");
   CREATE INDEX "header_nav_items_order_idx" ON "header_nav_items" USING btree ("_order");
   CREATE INDEX "header_nav_items_parent_id_idx" ON "header_nav_items" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "header_nav_items_parent_uuid_idx" ON "header_nav_items" USING btree ("_parent_id","_uuid");
   CREATE INDEX "header_rels_order_idx" ON "header_rels" USING btree ("order");
   CREATE INDEX "header_rels_parent_idx" ON "header_rels" USING btree ("parent_id");
   CREATE INDEX "header_rels_path_idx" ON "header_rels" USING btree ("path");
@@ -1811,6 +1850,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "header_rels_users_id_idx" ON "header_rels" USING btree ("users_id");
   CREATE INDEX "footer_nav_items_order_idx" ON "footer_nav_items" USING btree ("_order");
   CREATE INDEX "footer_nav_items_parent_id_idx" ON "footer_nav_items" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "footer_nav_items_parent_uuid_idx" ON "footer_nav_items" USING btree ("_parent_id","_uuid");
   CREATE INDEX "footer_rels_order_idx" ON "footer_rels" USING btree ("order");
   CREATE INDEX "footer_rels_parent_idx" ON "footer_rels" USING btree ("parent_id");
   CREATE INDEX "footer_rels_path_idx" ON "footer_rels" USING btree ("path");

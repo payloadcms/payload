@@ -934,6 +934,47 @@ test.describe('WCAG 2.2 Level AA', () => {
       },
     )
 
+    test('should distinguish disabled and enabled page inputs while preserving contrast', async () => {
+      await inContrastThemes({
+        page,
+        run: async () => {
+          const paginator = page.locator('.paginator')
+          const input = paginator.getByRole('textbox', { name: 'Go to table page', exact: true })
+
+          await page.goto(`${postsURL.list}?limit=100`)
+          await expect(input).toBeVisible()
+          await expect(input).toBeDisabled()
+          await expect(input).toHaveValue('1')
+          await expect(input).toHaveCSS('opacity', '1')
+          await expect(input).toHaveCSS('border-top-style', 'solid')
+          const disabledBackground = await input.evaluate(
+            (element) => getComputedStyle(element).backgroundColor,
+          )
+          await expectTextContrast({ targets: input })
+          await expect(
+            paginator.getByRole('button', { name: 'Previous table page' }),
+          ).toBeDisabled()
+          await expect(paginator.getByRole('button', { name: 'Next table page' })).toBeDisabled()
+          await expect(
+            paginator.locator('input:not([disabled]), button:not([disabled])'),
+          ).toHaveCount(0)
+
+          await page.goto(`${postsURL.list}?limit=1`)
+          await expect(input).toBeEnabled()
+          await expect(input).toHaveCSS('border-top-style', 'solid')
+          expect(
+            await input.evaluate((element) => getComputedStyle(element).backgroundColor),
+          ).not.toBe(disabledBackground)
+          await input.fill('2')
+          await input.press('Enter')
+          await expect(input).toHaveValue('2')
+          await expect(paginator.getByRole('button', { name: 'Previous table page' })).toBeEnabled()
+        },
+        serverURL,
+        themes: ['light', 'dark'],
+      })
+    })
+
     test(
       'should keep rich-text drawer table header names free of sort commands',
       { tag: ['@document-editing'] },
@@ -2106,7 +2147,11 @@ test.describe('WCAG 2.2 Level AA', () => {
           await expectTextContrast({
             targets: page.locator('.paginator, .per-page, .list-controls__page-info'),
           })
-          await page.goto(`${postsURL.list}?limit=10`)
+          await page.goto(`${postsURL.list}?limit=100`)
+          await expect(page.locator('.paginator__page-input')).toBeDisabled()
+          await expectTextContrast({
+            targets: page.locator('.paginator, .per-page, .list-controls__page-info'),
+          })
         },
         serverURL,
         themes: ['light', 'dark'],
@@ -3140,6 +3185,28 @@ test.describe('WCAG 2.2 Level AA', () => {
             targets: previous.locator('svg path'),
           })
           await page.goto(`${postsURL.list}?limit=10`)
+        },
+        serverURL,
+        themes: ['light', 'dark'],
+      })
+    })
+
+    test('should keep disabled pagination arrows distinguishable in enhanced contrast', async () => {
+      // PYLD-3763: improve inactive-control visibility beyond the WCAG exemption.
+      await inContrastThemes({
+        page,
+        run: async () => {
+          await page.goto(`${postsURL.list}?limit=100`)
+          const arrows = page.locator('.clickable-arrow')
+
+          await expect(arrows).toHaveCount(2)
+          await expect(arrows.nth(0)).toBeDisabled()
+          await expect(arrows.nth(1)).toBeDisabled()
+          await expectPaintContrast({
+            minimum: 3,
+            property: 'fill',
+            targets: arrows.locator('svg path'),
+          })
         },
         serverURL,
         themes: ['light', 'dark'],
