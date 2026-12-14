@@ -54,6 +54,10 @@ export function createFolderField(options: CreateFolderFieldOptions): Relationsh
         Field: '@payloadcms/ui#NullField',
         ...componentOverrides,
       },
+      custom: {
+        ...restAdminOverrides.custom,
+        useFolderPickerInBulkUpload: componentOverrides?.Field === undefined,
+      },
     },
     custom: {
       hierarchy: {

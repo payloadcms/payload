@@ -1,9 +1,13 @@
 'use client'
 
+import type { ContextType } from 'react'
+
 import { useModal } from '@faceless-ui/modal'
 import { getDataFromFormState } from 'payload/shared'
 import React from 'react'
 
+import { FieldRendererContext } from '../../../forms/RenderFields/context.js'
+import { FolderIcon } from '../../../icons/Folder/index.js'
 import { PlusIcon } from '../../../icons/Plus/index.js'
 import { useAuth } from '../../../providers/Auth/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
@@ -15,6 +19,7 @@ import { DialogModal } from '../../Dialog/DialogModal/index.js'
 import { DialogTitle } from '../../Dialog/DialogTitle/index.js'
 import { Dropzone } from '../../Dropzone/index.js'
 import { ErrorPill } from '../../ErrorPill/index.js'
+import { HierarchyFieldClient } from '../../Hierarchy/Field/index.client.js'
 import { LoadingOverlay } from '../../Loading/index.js'
 import { ActionsBar } from '../ActionsBar/index.js'
 import { AddFilesView } from '../AddFilesView/index.js'
@@ -25,6 +30,8 @@ import { FileSidebar } from '../FileSidebar/index.js'
 import { useFormsManager } from '../FormsManager/index.js'
 import { useBulkUpload } from '../index.js'
 import './index.css'
+
+const folderIcon = <FolderIcon />
 
 const baseClass = 'bulk-upload--file-manager'
 
@@ -77,8 +84,36 @@ export function AddingFilesView({ modalSlug }: Props) {
 
   const collectionConfig = getEntityConfig({ collectionSlug })
 
+  const renderFolderField = React.useCallback<ContextType<typeof FieldRendererContext>>(
+    ({ field, path, permissions, readOnly }) => {
+      if (
+        field.type !== 'relationship' ||
+        typeof field.relationTo !== 'string' ||
+        !field.admin?.custom?.useFolderPickerInBulkUpload
+      ) {
+        return
+      }
+
+      const hierarchy = getEntityConfig({ collectionSlug: field.relationTo })?.hierarchy
+      if (!hierarchy || hierarchy.relatedCollections[collectionSlug]?.fieldName !== path) {
+        return
+      }
+
+      return (
+        <HierarchyFieldClient
+          field={field}
+          Icon={folderIcon}
+          path={path}
+          permissions={permissions}
+          readOnly={readOnly}
+        />
+      )
+    },
+    [collectionSlug, getEntityConfig],
+  )
+
   return (
-    <>
+    <FieldRendererContext value={renderFolderField}>
       <DialogModal className={baseClass} size="large" slug={modalSlug}>
         <Dropzone
           className={`${baseClass}__dropzone`}
@@ -162,6 +197,6 @@ export function AddingFilesView({ modalSlug }: Props) {
         />
         <DiscardWithoutSaving />
       </DialogModal>
-    </>
+    </FieldRendererContext>
   )
 }

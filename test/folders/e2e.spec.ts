@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -45,11 +46,26 @@ test('should assign selected Media to a folder chosen in bulk Edit', async ({ pa
     try {
       await initPage({ page, serverURL })
       await page.goto(`${serverURL}/admin/collections/media`)
-      await page.getByRole('button', { exact: true, name: first.filename }).press('Space')
-      await page.getByRole('button', { exact: true, name: second.filename }).press('Space')
+      for (const filename of [first.filename, second.filename]) {
+        const card = page.getByRole('button', { exact: true, name: filename })
+        const rowCheckbox = page.getByRole('checkbox', { name: `Select ${filename}, Row` })
+        await expect(async () => {
+          const isGrid = await card.isVisible()
+          if (isGrid && (await card.getAttribute('aria-pressed')) !== 'true') {
+            await card.getByRole('img').click({ timeout: 750 })
+          } else if (!isGrid) {
+            await rowCheckbox.check({ timeout: 750 })
+          }
+
+          const isSelected = isGrid
+            ? (await card.getAttribute('aria-pressed')) === 'true'
+            : await rowCheckbox.isChecked()
+          expect(isSelected).toBe(true)
+        }).toPass({ timeout: 5000 })
+      }
       await page.getByRole('button', { exact: true, name: 'Edit' }).click()
 
-      const drawer = page.locator('#edit-media')
+      const drawer = page.getByRole('dialog', { name: 'Editing 2 Media' })
       await drawer.getByRole('combobox').click()
       await page.getByRole('option', { exact: true, name: 'Folder' }).click()
 
@@ -96,5 +112,65 @@ test('should assign selected Media to a folder chosen in bulk Edit', async ({ pa
     }
   } finally {
     await payload.delete({ collection: 'media', id: first.id, overrideAccess: true })
+  }
+})
+
+test('should set folders for queued Media in bulk Upload', async ({ page }) => {
+  const { payload, serverURL } = await initPayloadE2ENoConfig<Config>({ dirname })
+  const filenames = ['cover-art.png', 'editorial-thumbnail.png']
+  const buffer = await readFile(path.resolve(dirname, 'seed/image.png'))
+  const {
+    docs: [landingPages],
+  } = await payload.find({ collection: folderSlug, where: { name: { equals: 'Landing Pages' } } })
+  const {
+    docs: [brandAssets],
+  } = await payload.find({ collection: folderSlug, where: { name: { equals: 'Brand Assets' } } })
+
+  const findUploads = () =>
+    payload.find({ collection: 'media', depth: 0, where: { filename: { in: filenames } } })
+
+  try {
+    await initPage({ page, serverURL })
+    await page.goto(`${serverURL}/admin/collections/media`)
+    await page.getByRole('button', { exact: true, name: 'Bulk Upload' }).click()
+    await page
+      .locator('.dropzone input[type="file"]')
+      .setInputFiles(filenames.map((name) => ({ buffer, mimeType: 'image/png', name })))
+
+    const upload = page.getByRole('dialog', { name: 'Bulk Upload' })
+    await expect(upload.getByRole('button', { exact: true, name: 'Select Folder' })).toBeEnabled()
+    await upload.getByRole('button', { exact: true, name: 'Edit all' }).click()
+
+    const editAll = page.getByRole('dialog', { name: 'Editing 2 Media' })
+    await editAll.getByRole('combobox', { name: 'Select fields to edit' }).click()
+    await page.getByRole('option', { exact: true, name: 'Folder' }).click()
+    await editAll.getByRole('button', { exact: true, name: 'Select Folder' }).click()
+
+    const picker = page.getByRole('dialog', { name: 'Select a value' })
+    await picker.getByRole('button', { exact: true, name: 'Marketing' }).click()
+    await picker.getByRole('checkbox', { exact: true, name: 'Landing Pages' }).check()
+    await picker.getByRole('button', { exact: true, name: 'Confirm' }).click()
+    await editAll.getByRole('button', { exact: true, name: 'Apply Changes' }).click()
+    await expect(editAll).toBeHidden()
+    await expect.poll(async () => (await findUploads()).totalDocs).toBe(0)
+
+    await upload.getByRole('button', { name: /^editorial-thumbnail\.png/ }).click()
+    await expect(upload.getByText('Landing Pages', { exact: true })).toBeVisible()
+    const selectFolder = upload.getByRole('button', { exact: true, name: 'Select Folder' })
+    await expect(selectFolder).toBeEnabled()
+    await selectFolder.press('Enter')
+    await picker.getByRole('checkbox', { exact: true, name: 'Brand Assets' }).check()
+    await picker.getByRole('button', { exact: true, name: 'Confirm' }).click()
+    await upload.getByRole('button', { exact: true, name: 'Save' }).click()
+
+    await expect
+      .poll(async () => {
+        const { docs } = await findUploads()
+        return Object.fromEntries(docs.map(({ filename, folder }) => [filename, folder]))
+      })
+      .toEqual({ 'cover-art.png': landingPages.id, 'editorial-thumbnail.png': brandAssets.id })
+  } finally {
+    const { docs } = await findUploads()
+    await Promise.all(docs.map(({ id }) => payload.delete({ collection: 'media', id })))
   }
 })
