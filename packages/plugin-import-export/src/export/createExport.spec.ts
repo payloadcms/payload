@@ -123,16 +123,22 @@ const pages = [
 
 function createReq({
   before,
+  flattenedFields: fields = flattenedFields,
+  pages: pageResults = pages,
 }: {
   before?: (args: { data: Record<string, unknown>[] }) => Record<string, unknown>[]
+  flattenedFields?: typeof flattenedFields
+  pages?: Array<{ docs: Record<string, unknown>[]; hasNextPage: boolean }>
 } = {}) {
   const find = vi.fn(async ({ page }: { page?: number }) => {
-    return pages[(page ?? 1) - 1] ?? { docs: [], hasNextPage: false }
+    return pageResults[(page ?? 1) - 1] ?? { docs: [], hasNextPage: false }
   })
+
+  const totalDocs = pageResults.reduce((sum, page) => sum + page.docs.length, 0)
 
   const collectionConfig = {
     slug: 'pages',
-    flattenedFields,
+    flattenedFields: fields,
     ...(before
       ? {
           custom: {
@@ -152,7 +158,7 @@ function createReq({
       config: {
         collections: [collectionConfig],
       },
-      count: vi.fn(async () => ({ totalDocs: 3 })),
+      count: vi.fn(async () => ({ totalDocs })),
       find,
       logger: {
         debug: vi.fn(),
@@ -359,5 +365,63 @@ describe('createExport streamed CSV columns', () => {
     expect(docs).toHaveLength(3)
     expect(docs.find((doc) => doc.title === 'long')?.array).toHaveLength(3)
     expect(docs.find((doc) => doc.title === 'long')?.array[2]?.field1).toBe('c')
+  })
+
+  it('should run field beforeExport hooks once per doc during streamed CSV export', async () => {
+    let counter = 0
+    const counterFields = [
+      { name: 'id', type: 'text' },
+      {
+        name: 'title',
+        type: 'text',
+        custom: {
+          'plugin-import-export': {
+            hooks: {
+              beforeExport: () => {
+                counter += 1
+                return String(counter)
+              },
+            },
+          },
+        },
+      },
+    ]
+    const counterPages = [
+      {
+        docs: [
+          { id: '1', title: 'a' },
+          { id: '2', title: 'b' },
+        ],
+        hasNextPage: true,
+      },
+      {
+        docs: [{ id: '3', title: 'c' }],
+        hasNextPage: false,
+      },
+    ]
+
+    const { req } = createReq({
+      flattenedFields: counterFields as typeof flattenedFields,
+      pages: counterPages,
+    })
+
+    const response = await createExport({
+      id: 'export-1',
+      name: 'pages',
+      batchSize: 2,
+      collectionSlug: 'pages',
+      download: true,
+      exportCollection: 'exports',
+      exportDoc: { name: 'pages' },
+      fields: ['id', 'title'],
+      format: 'csv',
+      req,
+    })
+
+    const csv = await response.text()
+    const rows = parse(csv, { bom: true, columns: true }) as Record<string, string>[]
+
+    expect(counter).toBe(3)
+    expect(rows.map((row) => row.title)).toEqual(['1', '2', '3'])
   })
 })

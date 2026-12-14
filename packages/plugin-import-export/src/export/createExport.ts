@@ -288,6 +288,10 @@ export const createExport = async (args: CreateExportArgs) => {
     // batch first so a later document with a longer array (or any other key the
     // first page never had) is not dropped. This matches the non-streaming path,
     // which collects columns across all pages before writing.
+    //
+    // Discovery flattens without field hooks so beforeExport runs once per doc
+    // during the stream. Hook-derived keys (and any first-fetch drift) are merged
+    // when the first streamed batch is finalized below.
     let allColumns: string[] = []
     let columnsFinalized = false
     let scannedColumns: string[] = []
@@ -309,7 +313,7 @@ export const createExport = async (args: CreateExportArgs) => {
           filterDisabledCSV(
             flattenObject({
               data: doc as Record<string, unknown>,
-              exportFieldHooks,
+              exportFieldHooks: {},
               fields,
               format,
               req,
@@ -321,9 +325,6 @@ export const createExport = async (args: CreateExportArgs) => {
         scannedColumns,
         schemaColumns,
       })
-      // A collection before hook can still add or remove columns. Apply that
-      // delta on the first streamed batch, starting from the full scan.
-      columnsFinalized = !exportHooks?.before
 
       if (debug) {
         req.payload.logger.debug({
@@ -447,18 +448,34 @@ export const createExport = async (args: CreateExportArgs) => {
 
             const rawColumns = firstBatchRawColumns ?? []
 
-            allColumns =
-              Boolean(exportHooks?.before) && batchRowsToWrite.length > 0
-                ? resolveStreamedCSVColumns({
-                    hookColumns,
-                    rawColumns,
-                    scannedColumns,
-                    schemaColumns,
-                  })
-                : resolveStreamedCSVColumns({
-                    scannedColumns: scannedColumns.length > 0 ? scannedColumns : hookColumns,
-                    schemaColumns,
-                  })
+            if (Boolean(exportHooks?.before) && batchRowsToWrite.length > 0) {
+              allColumns = resolveStreamedCSVColumns({
+                hookColumns,
+                rawColumns,
+                scannedColumns,
+                schemaColumns,
+              })
+            } else {
+              // Merge first fetched batch keys (post field-hook flatten) so
+              // hook-derived columns and any keys that appeared after the
+              // pre-scan are present before rows are padded.
+              const firstBatchColumns = rawColumns.length > 0 ? rawColumns : hookColumns
+              const mergedScannedColumns = [...scannedColumns]
+              const seenScannedColumns = new Set(scannedColumns)
+
+              for (const key of firstBatchColumns) {
+                if (!seenScannedColumns.has(key)) {
+                  seenScannedColumns.add(key)
+                  mergedScannedColumns.push(key)
+                }
+              }
+
+              allColumns = resolveStreamedCSVColumns({
+                scannedColumns:
+                  mergedScannedColumns.length > 0 ? mergedScannedColumns : firstBatchColumns,
+                schemaColumns,
+              })
+            }
             columnsFinalized = true
 
             if (debug) {
