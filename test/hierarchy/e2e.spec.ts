@@ -1482,6 +1482,49 @@ test.describe('Hierarchy Sidebar', () => {
       }
     })
 
+    test('should show localized product names in the hierarchy picker', async () => {
+      const parent = await payload.create({
+        collection: 'products',
+        data: { _status: 'published', name: 'Garden supplies' },
+        locale: 'en',
+      })
+      const child = await payload.create({
+        collection: 'products',
+        data: { _status: 'published', name: 'Bandejas de semillero', parent: parent.id },
+        locale: 'es',
+      })
+
+      try {
+        await payload.update({
+          collection: 'products',
+          data: { _status: 'published', name: 'Material de jardinería' },
+          id: parent.id,
+          locale: 'es',
+        })
+
+        const list = new URL(productsURL.hierarchy)
+        list.searchParams.set('parent', String(parent.id))
+        list.searchParams.set('locale', 'es')
+        await page.goto(list.href)
+        const childRow = page.getByRole('row').filter({
+          has: page.getByRole('link', { exact: true, name: 'Bandejas de semillero' }),
+        })
+        await childRow.getByRole('checkbox').check()
+        await openMoveModalFromAssignedHierarchy({
+          button: page.getByRole('button', { exact: true, name: 'Move' }),
+          page,
+        })
+
+        const picker = page.getByRole('dialog')
+        const parentName = 'Material de jardinería'
+        await expect(picker.getByRole('checkbox', { exact: true, name: parentName })).toBeChecked()
+        await expect(picker.locator('.dialog__footer')).toContainText(parentName)
+      } finally {
+        await payload.delete({ collection: 'products', id: child.id })
+        await payload.delete({ collection: 'products', id: parent.id })
+      }
+    })
+
     test('should expand column modal to show currently selected folder', async () => {
       // Navigate to the product edit page
       await page.goto(productsURL.edit(String(productWithFolder.id)))
