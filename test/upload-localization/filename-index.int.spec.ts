@@ -123,6 +123,32 @@ test.suite('Localized filename database indexes', { config: './config.ts' }, () 
   )
 
   test.options(
+    'updates MongoDB filename locales saved out of schema order',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const collection = 'localized-unversioned'
+      const doc = await payload.db.create({ collection, data: { filename: { fr: 'first.txt' } } })
+      await payload.db.updateOne({
+        collection,
+        id: doc.id,
+        data: { $set: { 'filename.en': 'second.txt' } },
+      })
+      const updated = await payload.db.updateOne({
+        collection,
+        id: doc.id,
+        data: { $set: { 'filename.fr': 'replacement.txt' } },
+        // Stop the database operation if a regression makes it retry the same snapshot.
+        options: { signal: AbortSignal.timeout(3000) },
+      })
+      expect(updated).toMatchObject({ filename: { en: 'second.txt', fr: 'replacement.txt' } })
+      await expect(
+        payload.db.create({ collection, data: { filename: { de: 'second.txt' } } }),
+      ).rejects.toMatchObject({ data: { errors: [{ path: 'filename' }] } })
+      await payload.db.create({ collection, data: { filename: { de: 'first.txt' } } })
+    },
+  )
+
+  test.options(
     'moves and releases MongoDB routes on partial updates, bulk updates and upserts',
     { db: 'mongo' },
     async ({ payload }) => {

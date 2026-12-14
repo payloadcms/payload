@@ -142,8 +142,17 @@ export async function updateLocalizedFilenames({
         }
       }
 
+      // Compare locale/value pairs, including missing locales, regardless of BSON field order.
       const guard = doc
-        ? { _id: doc._id, filename: doc.filename === undefined ? { $exists: false } : doc.filename }
+        ? {
+            _id: doc._id,
+            $expr: {
+              $setEquals: [
+                { $objectToArray: { $ifNull: ['$filename', {}] } },
+                { $literal: Object.entries(doc.filename ?? {}).map(([k, v]) => ({ k, v })) },
+              ],
+            },
+          }
         : { _id: { $exists: false } }
       const guardedQuery = { $and: [filter, guard] }
       const indexedUpdate = {
