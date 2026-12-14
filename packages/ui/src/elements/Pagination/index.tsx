@@ -124,10 +124,10 @@ export const Pagination: React.FC<PaginationProps> = (props) => {
           type="text"
           value={inputValue}
         />
-        <span className="sr-only" id={pageDescriptionID}>
+        <span aria-hidden="true" className="sr-only" id={pageDescriptionID}>
           {t('general:pageNumberRange', { totalPages: isSinglePage ? 1 : totalPages })}
         </span>
-        <span className={`${baseClass}__page-total`}>
+        <span aria-hidden="true" className={`${baseClass}__page-total`}>
           {t('general:of')} {isSinglePage ? 1 : totalPages}
         </span>
       </div>

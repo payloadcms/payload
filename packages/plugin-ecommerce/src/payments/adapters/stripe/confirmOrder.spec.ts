@@ -57,21 +57,19 @@ const createHarness = ({
   transactionCopies?: number
   user?: null | Record<string, unknown>
 } = {}) => {
-  const find = vi.fn().mockResolvedValue({
-    docs: Array.from({ length: transactionCopies }, () => transaction),
-    totalDocs: transactionCopies,
-  })
+  // Mirrors `findOne` with `unique: true, disableErrors: true`: `null` unless exactly one matches
+  const findOne = vi.fn().mockResolvedValue(transactionCopies === 1 ? transaction : null)
   const loggerError = vi.fn()
   const finalizeOrder = vi.fn().mockResolvedValue({ accessToken: 'access-123', id: 'order-123' })
   const req = {
     payload: {
-      find,
+      findOne,
       logger: { error: loggerError },
     },
     user,
   } as unknown as ConfirmOrderArgs['req']
 
-  return { finalizeOrder, find, loggerError, req }
+  return { finalizeOrder, findOne, loggerError, req }
 }
 
 const runConfirmation = ({
@@ -178,6 +176,9 @@ describe('confirmOrder', () => {
 
     await expect(runConfirmation({ harness })).rejects.toThrow('exactly one transaction')
 
+    expect(harness.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({ disableErrors: true, unique: true }),
+    )
     expect(mockPaymentIntentsRetrieve).not.toHaveBeenCalled()
     expect(harness.finalizeOrder).not.toHaveBeenCalled()
   })

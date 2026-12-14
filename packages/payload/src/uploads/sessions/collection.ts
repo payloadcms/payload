@@ -3,8 +3,6 @@ import type { CollectionConfig } from '../../collections/config/types.js'
 import { uploadSessionEndpoints } from './endpoints.js'
 import { uploadSessionsCollectionSlug } from './slug.js'
 
-export { uploadSessionsCollectionSlug }
-
 const denyAccess = () => false
 
 /**
@@ -63,6 +61,9 @@ export const getUploadSessionsCollection = (): CollectionConfig => ({
     { name: 'completedAt', type: 'date' },
     { name: 'cancelledAt', type: 'date' },
     { name: 'cleanupCompletedAt', type: 'date', index: true },
+    /** When the sweep runs the adapter's `cleanupStaging` once more, after the segment URLs expire. */
+    { name: 'stagingCleanupDueAt', type: 'date', index: true },
+    { name: 'stagingCleanupAttempts', type: 'number' },
   ],
   graphQL: false,
   lockDocuments: false,

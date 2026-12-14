@@ -52,19 +52,15 @@ export const handleCreatedOrUpdated: HandleCreatedOrUpdated = async (args) => {
     )
 
     // First, search for an existing document in Payload
-    const payloadQuery = await payload.find({
+    const foundDoc = (await payload.findOne({
       collection: collectionSlug,
-      limit: 1,
       overrideAccess: true,
-      pagination: false,
       where: {
         stripeID: {
           equals: stripeID,
         },
       },
-    })
-
-    const foundDoc = payloadQuery.docs[0] as any
+    })) as any
 
     // combine all properties of the Stripe doc and match their respective fields within the document
     let syncedData = getSyncedFields({
@@ -92,19 +88,15 @@ export const handleCreatedOrUpdated: HandleCreatedOrUpdated = async (args) => {
       if (isAuthCollection) {
         try {
           if (stripeDoc?.email) {
-            const authQuery = await payload.find({
+            authDoc = (await payload.findOne({
               collection: collectionSlug,
-              limit: 1,
               overrideAccess: true,
-              pagination: false,
               where: {
                 email: {
                   equals: stripeDoc.email,
                 },
               },
-            })
-
-            authDoc = authQuery.docs[0] as any
+            })) as any
 
             if (authDoc) {
               if (logs) {

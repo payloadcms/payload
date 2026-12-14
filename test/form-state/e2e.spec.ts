@@ -1618,7 +1618,7 @@ test.describe('Shared form request queue', () => {
       const form = page.locator(`.client-validation-form--${submissionType}`)
       const field = form.getByRole('textbox', { name: 'Client validated value', exact: true })
       const error = form
-        .getByRole('alert')
+        .getByRole('tooltip')
         .filter({ hasText: 'This value is rejected by client validation.' })
       const submit = form.getByRole('button', { name: 'Submit', exact: true })
 

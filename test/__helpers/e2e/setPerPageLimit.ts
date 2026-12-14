@@ -32,8 +32,9 @@ export const setPerPageLimit = async ({
   await perPageButton.click()
 
   // Target the active popup option from the page so this also works for drawer-scoped triggers.
-  const popupOption = page.locator('.popup__content .popup-button-list__button', {
-    hasText: new RegExp(`^${limit}$`),
+  const popupOption = page.getByRole('menuitemradio', {
+    exact: true,
+    name: `Show ${limit} per page`,
   })
   await popupOption.click()
 

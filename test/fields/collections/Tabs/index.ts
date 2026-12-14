@@ -419,6 +419,16 @@ const TabsFields: CollectionConfig = {
         },
       ],
     },
+    {
+      name: 'activeTabButton',
+      type: 'ui',
+      admin: {
+        components: {
+          Field: '/collections/Tabs/ActiveTabButton.js#ActiveTabButton',
+        },
+        position: 'sidebar',
+      },
+    },
   ],
 }
 
