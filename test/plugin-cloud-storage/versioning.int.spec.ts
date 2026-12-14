@@ -137,7 +137,7 @@ async function prepareLocalizedFormUpload({
   form.set('_payload', '{}')
   form.set('file', JSON.stringify(file))
   const submit = () => restClient.PATCH(`/${collection}/${document.id}?locale=fr`, { body: form })
-  return { bytes, collection, key, path, session, submit } as const
+  return { bytes, collection, documentID: document.id, key, path, session, submit } as const
 }
 
 test.suite('versioned cloud storage', { config: './config.ts' }, () => {
@@ -962,6 +962,61 @@ test.suite('versioned cloud storage', { config: './config.ts' }, () => {
         })
         expect(versions.totalDocs).toBe(1)
         expect((await start('en')).status).toBe(201)
+      },
+    )
+  }
+
+  for (const recovery of [
+    'complete the session',
+    'start another upload',
+    'lost acknowledgement',
+  ] as const) {
+    test.options(
+      `recovers a saved form after a failed session completion write: ${recovery}`,
+      { db: (adapter) => adapter === 'sqlite' },
+      async ({ onTestFinished, payload, restClient }) => {
+        const { collection, documentID, path, submit } = await prepareLocalizedFormUpload({
+          payload,
+          restClient,
+        })
+        const versions = () =>
+          payload.findVersions({
+            collection,
+            locale: 'fr',
+            where: { parent: { equals: documentID } },
+          })
+        const before = (await versions()).totalDocs
+        const { drizzle } = payload.db
+        // SQLite FAIL in an AFTER trigger preserves the written row but reports an error.
+        const lostAcknowledgement = recovery === 'lost acknowledgement'
+        await drizzle.run(`CREATE TRIGGER reject_session_completion
+          ${lostAcknowledgement ? 'AFTER' : 'BEFORE'} UPDATE OF status ON payload_upload_sessions
+          WHEN NEW.status = 'completed'
+          BEGIN SELECT RAISE(${lostAcknowledgement ? 'FAIL' : 'ABORT'}, 'Session completion unavailable'); END`)
+        onTestFinished(async () => {
+          await drizzle.run('DROP TRIGGER IF EXISTS reject_session_completion')
+        })
+        const response = await submit()
+        expect(response.status).toBe(200)
+        expect((await response.json()).doc).toMatchObject({ id: documentID, filename: 'retry.png' })
+        expect((await versions()).totalDocs).toBe(before + 1)
+        await drizzle.run('DROP TRIGGER reject_session_completion')
+        if (recovery === 'complete the session') {
+          expect((await restClient.POST(`${path}/complete`, { body: '{}' })).status).toBe(200)
+        }
+        const next = await startLocalizedUpload({
+          filename: 'next.png',
+          locale: 'en',
+          restClient,
+          size: 100,
+          targetID: documentID,
+        })
+        expect(next.status).toBe(201)
+        expect(await (await restClient.GET(path)).json()).toMatchObject({
+          documentID: String(documentID),
+          status: 'completed',
+        })
+        expect((await versions()).totalDocs).toBe(before + 1)
       },
     )
   }

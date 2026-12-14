@@ -515,11 +515,7 @@ export async function withUploadSessionFormSave<T extends { id: number | string 
     clearInterval(timer)
     await renewal
     if (doc) {
-      await updateFormSaveLease({
-        data: completedSessionData({ documentID: String(doc.id) }),
-        req,
-        session,
-      })
+      await completeFormSave({ documentID: String(doc.id), req, session })
     } else {
       await updateFormSaveLease({
         data: { finalizingUntil: null, status: 'pending' },
@@ -992,7 +988,9 @@ const findOwnedSession = async ({
     throw new NotFound(req.t)
   }
 
-  return session
+  return session.documentID && session.status === 'pending'
+    ? reconcileClaimedObject({ req, session })
+    : session
 }
 
 const assertResumable = ({ session }: { session: UploadSessionDoc }) => {
@@ -1368,7 +1366,9 @@ const reconcileClaimedObject = async ({
   req: PayloadRequest
   session: UploadSessionDoc
 }): Promise<UploadSessionDoc> => {
-  // A completed session always has a `documentID`.
+  if (session.documentID && session.status === 'pending') {
+    return markCompleted({ documentID: session.documentID, req, session })
+  }
   if (
     !session.storageCompletedAt ||
     session.storage.documentSavePending ||
@@ -1480,14 +1480,14 @@ export async function assertNoCompetingUploadSession({
       }
     } else if (
       session.storageCompletedAt &&
-      !session.storage.documentSavePending &&
+      (session.documentID || !session.storage.documentSavePending) &&
       (!session.finalizingUntil || session.finalizingUntil <= now)
     ) {
       if (startingSession) {
         if ((await reconcileClaimedObject({ req, session })).status === 'completed') {
           continue
         }
-      } else if (await findDocumentByObjectKey({ req, session })) {
+      } else if (session.documentID || (await findDocumentByObjectKey({ req, session }))) {
         continue
       }
     }
@@ -1508,6 +1508,36 @@ const completedSessionData = ({ documentID }: { documentID: string }) => ({
   error: null,
   status: 'completed',
 })
+
+async function completeFormSave({
+  documentID,
+  req,
+  session,
+}: {
+  documentID: string
+  req: PayloadRequest
+  session: UploadSessionDoc
+}): Promise<void> {
+  try {
+    await updateFormSaveLease({ data: completedSessionData({ documentID }), req, session })
+  } catch (err) {
+    // Completion may have committed even though the adapter reported an error.
+    const recorded = await findOwnedSession({ id: String(session.id), req })
+    if (recorded.status === 'completed' && recorded.documentID === documentID) {
+      return
+    }
+    if (err instanceof APIError && err.status === 409) {
+      throw err
+    }
+    // The document, version and hooks have finished. Only the session write needs retrying.
+    await updateFormSaveLease({
+      data: { documentID, finalizingUntil: null, status: 'pending' },
+      req,
+      session,
+    })
+    req.payload.logger.warn({ err, msg: 'Recorded the saved document for upload session recovery' })
+  }
+}
 
 const markCompleted = ({
   documentID,
