@@ -12,7 +12,7 @@ import type {
 } from 'payload'
 
 import { APIError, canAccessAdmin, formatErrors } from 'payload'
-import { applyLocaleFiltering, isNumber } from 'payload/shared'
+import { filterClientConfigLocales, isNumber } from 'payload/shared'
 
 import { getClientConfig } from './getClientConfig.js'
 import { getColumns } from './getColumns.js'
@@ -95,14 +95,16 @@ const buildTableState: ServerFunction<
 
   await canAccessAdmin({ req })
 
-  const clientConfig = getClientConfig({
+  const clientConfig = await filterClientConfigLocales({
+    clientConfig: getClientConfig({
+      config,
+      i18n,
+      importMap: payload.importMap,
+      user,
+    }),
     config,
-    i18n,
-    importMap: payload.importMap,
-    user,
+    req,
   })
-
-  await applyLocaleFiltering({ clientConfig, config, req })
 
   let collectionConfig: SanitizedCollectionConfig
   let clientCollectionConfig: ClientCollectionConfig
