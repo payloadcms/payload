@@ -580,6 +580,8 @@ export const taTranslations: DefaultTranslationsObject = {
     yes: 'ஆம்',
   },
   hierarchy: {
+    draftMoveDescription:
+      'துணைப் பக்கங்கள் இணைந்திருக்கும். இந்தப் பக்கத்தை வெளியிடும்போது புதிய இடம் நடைமுறைக்கு வரும்.',
     folderLocation: 'கோப்புறையின் இருப்பிடம்',
     goTo: '"{{name}}"க்கு செல்லுங்கள்',
     invalidParent: 'வேறொரு பெற்றோர் ஆவணத்தைத் தேர்ந்தெடுக்கவும். இந்தத் தேர்வு ஒரு சுழற்சியை உருவாக்கும்.',
@@ -590,6 +592,7 @@ export const taTranslations: DefaultTranslationsObject = {
     noParent: 'பெற்றோர் இல்லை',
     noResults: 'No results for "{{query}}"',
     removeFrom: '{{label}} இந்த தொகுப்பிலிருந்து நீக்கவும்',
+    saveMoveAsDraft: 'நகர்த்தலை வரைவாகச் சேமி',
     searchLabel: '{{label}} ஐ தேடு',
     searchResults: '{{count}} கிடைத்தன',
   },

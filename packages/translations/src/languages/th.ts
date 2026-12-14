@@ -567,6 +567,7 @@ export const thTranslations: DefaultTranslationsObject = {
     yes: 'ใช่',
   },
   hierarchy: {
+    draftMoveDescription: 'หน้าย่อยจะยังคงเชื่อมโยงอยู่ ตำแหน่งใหม่จะมีผลเมื่อคุณเผยแพร่หน้านี้',
     folderLocation: 'ตำแหน่งโฟลเดอร์',
     goTo: 'ไปที่ "{{name}}"',
     invalidParent: 'เลือกเอกสารแม่รายการอื่น การเลือกนี้จะทำให้เกิดวงวน',
@@ -577,6 +578,7 @@ export const thTranslations: DefaultTranslationsObject = {
     noParent: 'ไม่มีผู้ปกครอง',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'ลบออกจาก {{label}}',
+    saveMoveAsDraft: 'บันทึกการย้ายเป็นฉบับร่าง',
     searchLabel: 'ค้นหา {{label}}',
     searchResults: 'พบ {{count}} รายการ',
   },

@@ -584,6 +584,8 @@ export const csTranslations: DefaultTranslationsObject = {
     yes: 'Ano',
   },
   hierarchy: {
+    draftMoveDescription:
+      'Podřízené stránky zůstanou připojené. Nové umístění se projeví po zveřejnění této stránky.',
     folderLocation: 'Umístění složky',
     goTo: 'Přejděte na "{{name}}"',
     invalidParent: 'Vyberte jiný nadřazený dokument. Tento výběr by vytvořil cyklus.',
@@ -594,6 +596,7 @@ export const csTranslations: DefaultTranslationsObject = {
     noParent: 'Bez nadřazeného',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Odebrat z {{label}}',
+    saveMoveAsDraft: 'Uložit přesun jako koncept',
     searchLabel: 'Hledat {{label}}',
     searchResults: 'Nalezeno: {{count}}',
   },

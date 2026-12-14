@@ -587,6 +587,8 @@ export const daTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
+    draftMoveDescription:
+      'Undersiderne følger med. Den nye placering bliver synlig, når du udgiver denne side.',
     folderLocation: 'Mappeplacering',
     goTo: 'Gå til "{{name}}"',
     invalidParent: 'Vælg et andet overordnet dokument. Dette valg ville skabe en løkke.',
@@ -597,6 +599,7 @@ export const daTranslations: DefaultTranslationsObject = {
     noParent: 'Ingen Forælder',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Fjern fra {{label}}',
+    saveMoveAsDraft: 'Gem flytningen som kladde',
     searchLabel: 'Søg {{label}}',
     searchResults: 'Fandt {{count}}',
   },

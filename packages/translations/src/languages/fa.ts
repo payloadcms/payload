@@ -580,6 +580,7 @@ export const faTranslations: DefaultTranslationsObject = {
     yes: 'بله',
   },
   hierarchy: {
+    draftMoveDescription: 'صفحه‌های فرزند متصل می‌مانند. محل جدید با انتشار این صفحه اعمال می‌شود.',
     folderLocation: 'محل پوشه',
     goTo: 'به "{{name}}" بروید.',
     invalidParent: 'سند والد دیگری را انتخاب کنید. این انتخاب یک حلقه ایجاد می\u200cکند.',
@@ -590,6 +591,7 @@ export const faTranslations: DefaultTranslationsObject = {
     noParent: 'بدون والد',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'حذف از {{label}}',
+    saveMoveAsDraft: 'ذخیره جابه‌جایی به‌صورت پیش‌نویس',
     searchLabel: 'جستجو {{label}}',
     searchResults: '{{count}} مورد یافت شد',
   },

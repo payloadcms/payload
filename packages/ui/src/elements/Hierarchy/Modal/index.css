@@ -20,6 +20,11 @@
     padding: 0;
   }
 
+  .hierarchy-modal__description {
+    margin: 0;
+    padding: var(--spacer-2-5) var(--spacer-4);
+  }
+
   .hierarchy-modal__columns {
     flex: 1;
     overflow: hidden;

@@ -586,6 +586,8 @@ export const lvTranslations: DefaultTranslationsObject = {
     yes: 'Jā',
   },
   hierarchy: {
+    draftMoveDescription:
+      'Apakšlapas paliek piesaistītas. Jaunā atrašanās vieta stājas spēkā, kad publicējat šo lapu.',
     folderLocation: 'Mapes atrašanās vieta',
     goTo: 'Dodieties uz "{{name}}"',
     invalidParent: 'Izvēlieties citu vecākdokumentu. Šī izvēle izveidotu ciklu.',
@@ -596,6 +598,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     noParent: 'Nav vecāku',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Noņemt no {{label}}',
+    saveMoveAsDraft: 'Saglabāt pārvietošanu kā melnrakstu',
     searchLabel: 'Meklēt {{label}}',
     searchResults: 'Atrasts: {{count}}',
   },

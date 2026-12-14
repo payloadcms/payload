@@ -592,6 +592,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     yes: 'Taip',
   },
   hierarchy: {
+    draftMoveDescription:
+      'Antriniai puslapiai lieka susieti. Nauja vieta įsigalios paskelbus šį puslapį.',
     folderLocation: 'Aplanko vieta',
     goTo: 'Eikite į "{{name}}"',
     invalidParent: 'Pasirinkite kitą pirminį dokumentą. Šis pasirinkimas sukurtų ciklą.',
@@ -602,6 +604,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     noParent: 'Be tėvų',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Pašalinti iš {{label}}',
+    saveMoveAsDraft: 'Išsaugoti perkėlimą kaip juodraštį',
     searchLabel: 'Ieškoti {{label}}',
     searchResults: 'Rasta: {{count}}',
   },

@@ -593,6 +593,8 @@ export const ruTranslations: DefaultTranslationsObject = {
     yes: 'Да',
   },
   hierarchy: {
+    draftMoveDescription:
+      'Дочерние страницы останутся привязанными. Новое расположение вступит в силу после публикации этой страницы.',
     folderLocation: 'Расположение папки',
     goTo: 'Перейти к "{{name}}"',
     invalidParent: 'Выберите другой родительский документ. Этот выбор создаст цикл.',
@@ -603,6 +605,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     noParent: 'Нет родителя',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Удалить из {{label}}',
+    saveMoveAsDraft: 'Сохранить перемещение как черновик',
     searchLabel: 'Поиск {{label}}',
     searchResults: 'Найдено: {{count}}',
   },

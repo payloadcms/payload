@@ -25,6 +25,7 @@ export type HierarchyModalFooterProps = {
   onMoveToRoot?: () => void
   placeholderLabel: string
   previousPath?: PathSegment[]
+  rootSelected?: boolean
   selectionCount: number
   selectionCountLabel: string
   showMoveToRoot?: boolean
@@ -55,6 +56,7 @@ export const HierarchyModalFooter: React.FC<HierarchyModalFooterProps> = ({
   onMoveToRoot,
   placeholderLabel,
   previousPath,
+  rootSelected,
   selectionCount,
   selectionCountLabel,
   showMoveToRoot,
@@ -100,6 +102,7 @@ export const HierarchyModalFooter: React.FC<HierarchyModalFooterProps> = ({
       <div className={`${baseClass}__actions`}>
         {showMoveToRoot && onMoveToRoot ? (
           <Button
+            aria-pressed={rootSelected}
             buttonStyle="secondary"
             disabled={isBusy}
             margin={false}

@@ -587,6 +587,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     yes: 'はい',
   },
   hierarchy: {
+    draftMoveDescription:
+      '子ページは紐づいたままです。このページを公開すると、新しい場所に反映されます。',
     folderLocation: 'フォルダーの場所',
     goTo: '「{{name}}」へ移動してください。',
     invalidParent: '別の親ドキュメントを選択してください。この選択では循環が発生します。',
@@ -597,6 +599,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     noParent: '親なし',
     noResults: '「{{query}}」に一致する結果がありません',
     removeFrom: '{{label}} から削除',
+    saveMoveAsDraft: '移動を下書きとして保存',
     searchLabel: '{{label}}を検索する',
     searchResults: '{{count}}件見つかりました',
   },

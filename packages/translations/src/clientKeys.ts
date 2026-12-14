@@ -201,6 +201,7 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'fields:toggleBlock',
   'fields:uploadNewLabel',
 
+  'hierarchy:draftMoveDescription',
   'hierarchy:folderLocation',
   'hierarchy:goTo',
   'hierarchy:itemsMovedTo',
@@ -210,6 +211,7 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'hierarchy:noParent',
   'hierarchy:noResults',
   'hierarchy:removeFrom',
+  'hierarchy:saveMoveAsDraft',
   'hierarchy:searchLabel',
   'hierarchy:searchResults',
 

@@ -587,6 +587,8 @@ export const hrTranslations: DefaultTranslationsObject = {
     yes: 'Da',
   },
   hierarchy: {
+    draftMoveDescription:
+      'Podređene stranice ostaju povezane. Nova lokacija stupa na snagu kada objavite ovu stranicu.',
     folderLocation: 'Lokacija mape',
     goTo: 'Idite na "{{name}}"',
     invalidParent: 'Odaberite drugi nadređeni dokument. Ovaj bi odabir stvorio petlju.',
@@ -597,6 +599,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     noParent: 'Bez nadređenog',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Ukloni iz {{label}}',
+    saveMoveAsDraft: 'Spremi premještanje kao skicu',
     searchLabel: 'Pretraži {{label}}',
     searchResults: 'Pronađeno: {{count}}',
   },

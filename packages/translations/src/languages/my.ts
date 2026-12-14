@@ -576,6 +576,8 @@ export const myTranslations: DefaultTranslationsObject = {
     yes: 'ဟုတ်ကဲ့',
   },
   hierarchy: {
+    draftMoveDescription:
+      'စာမျက်နှာခွဲများ ချိတ်ဆက်ထားဆဲ ဖြစ်ပါမည်။ ဤစာမျက်နှာကို ထုတ်ဝေသည့်အခါ နေရာအသစ် အကျိုးသက်ရောက်ပါမည်။',
     folderLocation: 'ဖိုင်တွဲတည်နေရာ',
     goTo: '"{{name}}" သို့သွားပါ',
     invalidParent: 'အခြား မိခင်စာရွက်စာတမ်းကို ရွေးချယ်ပါ။ ဤရွေးချယ်မှုသည် စက်ဝန်းတစ်ခု ဖြစ်ပေါ်စေပါမည်။',
@@ -586,6 +588,7 @@ export const myTranslations: DefaultTranslationsObject = {
     noParent: 'မိဘ မရှိပါ',
     noResults: '"{{query}}" အတွက် ရလဒ်မရှိပါ',
     removeFrom: '{{label}} ကို ဖယ်ရှားပါ',
+    saveMoveAsDraft: 'ရွှေ့ပြောင်းမှုကို မူကြမ်းအဖြစ် သိမ်းဆည်းရန်',
     searchLabel: '{{label}} ရှာဖွေပါ',
     searchResults: '{{count}} ခု တွေ့ရှိသည်',
   },

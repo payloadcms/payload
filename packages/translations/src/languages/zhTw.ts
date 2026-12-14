@@ -559,6 +559,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     yes: '是',
   },
   hierarchy: {
+    draftMoveDescription: '子頁面仍會保持連結。發佈此頁面後，新位置就會生效。',
     folderLocation: '資料夾位置',
     goTo: '前往「{{name}}」',
     invalidParent: '請選擇其他父文件。此選擇會形成循環。',
@@ -569,6 +570,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     noParent: '無父項',
     noResults: 'No results for "{{query}}"',
     removeFrom: '從 {{label}} 移除',
+    saveMoveAsDraft: '將移動儲存為草稿',
     searchLabel: '搜尋 {{label}}',
     searchResults: '找到 {{count}} 項',
   },

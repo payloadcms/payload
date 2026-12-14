@@ -589,6 +589,8 @@ export const svTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
+    draftMoveDescription:
+      'Undersidorna följer med. Den nya placeringen börjar gälla när du publicerar den här sidan.',
     folderLocation: 'Mappens plats',
     goTo: 'Gå till "{{name}}"',
     invalidParent: 'Välj ett annat överordnat dokument. Det här valet skulle skapa en loop.',
@@ -599,6 +601,7 @@ export const svTranslations: DefaultTranslationsObject = {
     noParent: 'Ingen förälder',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Ta bort från {{label}}',
+    saveMoveAsDraft: 'Spara flytten som utkast',
     searchLabel: 'Sök {{label}}',
     searchResults: 'Hittade {{count}}',
   },

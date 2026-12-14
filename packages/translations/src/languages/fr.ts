@@ -602,6 +602,8 @@ export const frTranslations: DefaultTranslationsObject = {
     yes: 'Oui',
   },
   hierarchy: {
+    draftMoveDescription:
+      'Les pages enfants restent rattachées. Le nouvel emplacement prend effet à la publication de cette page.',
     folderLocation: 'Emplacement du dossier',
     goTo: 'Aller à « {{name}} »',
     invalidParent: 'Choisissez un autre document parent. Ce choix créerait une boucle.',
@@ -612,6 +614,7 @@ export const frTranslations: DefaultTranslationsObject = {
     noParent: 'Aucun parent',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Retirer de {{label}}',
+    saveMoveAsDraft: 'Enregistrer le déplacement comme brouillon',
     searchLabel: 'Recherche {{label}}',
     searchResults: '{{count}} trouvés',
   },

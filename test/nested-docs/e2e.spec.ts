@@ -652,7 +652,7 @@ test.describe('Nested document tree', () => {
 
     await expect(ownDestination).toBeDisabled()
     await dialog.getByRole('checkbox', { exact: true, name: 'Contact' }).check()
-    const saveDraft = dialog.getByRole('button', { exact: true, name: 'Save Draft' })
+    const saveDraft = dialog.getByRole('button', { exact: true, name: 'Save move as draft' })
 
     try {
       await saveDraft.click()
@@ -670,6 +670,59 @@ test.describe('Nested document tree', () => {
         data: { parent: null },
         draft: true,
         id: aboutID,
+      })
+    }
+  })
+
+  test('should wait for confirmation before moving a page to the root', async ({ page }) => {
+    const {
+      docs: [team],
+    } = await payload.find({
+      collection: pagesSlug,
+      where: { title: { equals: 'Our team' } },
+    })
+    await page.getByRole('button', { exact: true, name: 'Expand: About us' }).click()
+    await page.getByRole('checkbox', { name: /^Select Our team/ }).check()
+
+    const move = page.getByRole('button', { exact: true, name: 'Move' })
+    const dialog = page.getByRole('dialog')
+    const root = dialog.getByRole('button', { exact: true, name: 'Move to Root' })
+    const confirm = dialog.getByRole('button', { exact: true, name: 'Save move as draft' })
+
+    await move.press('Enter')
+    await expect(dialog).toHaveAccessibleDescription(/Child pages stay attached/)
+    await expect(confirm).toBeDisabled()
+    await root.press('Enter')
+    await expect(root).toHaveAttribute('aria-pressed', 'true')
+    await expect(confirm).toBeEnabled()
+    await expect(dialog.getByText('No Parent', { exact: true })).toBeVisible()
+
+    const pendingTeam = await payload.findByID({ collection: pagesSlug, draft: true, id: team.id })
+    expect(
+      typeof pendingTeam.parent === 'object' ? pendingTeam.parent?.id : pendingTeam.parent,
+    ).toBe(aboutID)
+
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toBeHidden()
+    await move.click()
+    await expect(confirm).toBeDisabled()
+
+    try {
+      await root.click()
+      await confirm.click()
+      await expect(dialog).toBeHidden()
+      await expect(
+        page.getByRole('button', { exact: true, name: 'Expand: Our team' }),
+      ).toBeVisible()
+
+      const movedTeam = await payload.findByID({ collection: pagesSlug, draft: true, id: team.id })
+      expect(movedTeam.parent).toBeFalsy()
+    } finally {
+      await payload.update({
+        collection: pagesSlug,
+        data: { parent: aboutID },
+        draft: true,
+        id: team.id,
       })
     }
   })

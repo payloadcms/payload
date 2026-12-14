@@ -585,6 +585,8 @@ export const isTranslations: DefaultTranslationsObject = {
     yes: 'Já',
   },
   hierarchy: {
+    draftMoveDescription:
+      'Undirsíður haldast tengdar. Ný staðsetning tekur gildi þegar þessi síða er birt.',
     folderLocation: 'Staðsetning möppu',
     goTo: 'Farðu á "{{name}}"',
     invalidParent: 'Veldu annað yfirskjal. Þetta val myndi mynda lykkju.',
@@ -595,6 +597,7 @@ export const isTranslations: DefaultTranslationsObject = {
     noParent: 'Engin foreldri',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Fjarlægja úr {{label}}',
+    saveMoveAsDraft: 'Vista færslu sem drög',
     searchLabel: 'Leita {{label}}',
     searchResults: 'Fann {{count}}',
   },

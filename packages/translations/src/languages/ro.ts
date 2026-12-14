@@ -594,6 +594,8 @@ export const roTranslations: DefaultTranslationsObject = {
     yes: 'Da',
   },
   hierarchy: {
+    draftMoveDescription:
+      'Paginile subordonate rămân asociate. Noua locație intră în vigoare când publici această pagină.',
     folderLocation: 'Locația folderului',
     goTo: 'Mergi la "{{name}}"',
     invalidParent: 'Alegeți un alt document părinte. Această selecție ar crea o buclă.',
@@ -604,6 +606,7 @@ export const roTranslations: DefaultTranslationsObject = {
     noParent: 'Fără părinte',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Elimină din {{label}}',
+    saveMoveAsDraft: 'Salvează mutarea ca schiță',
     searchLabel: 'Caută {{label}}',
     searchResults: 'Rezultate găsite: {{count}}',
   },
