@@ -1,8 +1,11 @@
 import { dequal } from 'dequal'
+import { isWorkerdRuntime } from 'payload'
 import prompts from 'prompts'
 
 import type { BasePostgresAdapter } from '../postgres/types.js'
 import type { DrizzleAdapter, PostgresDB, RawTable } from '../types.js'
+
+import { assertRowIDsCanBePushed } from '../migrations/rowIDs/assertCanPush.js'
 
 const previousSchema: {
   localeCodes: null | string[]
@@ -19,6 +22,13 @@ const previousSchema: {
  * @returns {Promise<void>} - A promise that resolves once the schema push is complete.
  */
 export const pushDevSchema = async (adapter: DrizzleAdapter) => {
+  // Drizzle Kit needs Node, so workerd can't push. Framework adapters push from Node instead,
+  // e.g. `@payloadcms/tanstack-start` during `vite dev` with the Cloudflare Vite plugin.
+  if (isWorkerdRuntime()) {
+    adapter.payload.logger.debug('Running in workerd, skipping schema push.')
+    return
+  }
+
   if (process.env.PAYLOAD_FORCE_DRIZZLE_PUSH !== 'true') {
     const localeCodes =
       adapter.payload.config.localization && adapter.payload.config.localization.localeCodes
@@ -34,11 +44,10 @@ export const pushDevSchema = async (adapter: DrizzleAdapter) => {
       }
 
       return
-    } else {
-      previousSchema.localeCodes = localeCodes
-      previousSchema.rawTables = adapter.rawTables
     }
   }
+
+  await assertRowIDsCanBePushed({ adapter })
 
   const { pushSchema } = await adapter.requireDrizzleKit()
 
@@ -86,6 +95,9 @@ export const pushDevSchema = async (adapter: DrizzleAdapter) => {
   }
 
   await apply()
+  previousSchema.localeCodes =
+    adapter.payload.config.localization && adapter.payload.config.localization.localeCodes
+  previousSchema.rawTables = adapter.rawTables
   const migrationsTable = adapter.schemaName
     ? `"${adapter.schemaName}"."payload_migrations"`
     : '"payload_migrations"'

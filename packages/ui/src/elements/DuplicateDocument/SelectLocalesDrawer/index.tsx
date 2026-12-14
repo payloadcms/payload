@@ -111,6 +111,7 @@ export const SelectLocalesDrawer: React.FC<SelectLocalesDrawerProps> = ({
               label: t('general:locales'),
             })}
             onToggle={handleSelectAll}
+            shouldHideLabelFromScreenReader
           />
         </div>
         {localeOptions.map((locale) => (
@@ -120,6 +121,7 @@ export const SelectLocalesDrawer: React.FC<SelectLocalesDrawerProps> = ({
               id={`select-locale-${locale.value}`}
               label={locale.label}
               onToggle={() => handleToggleLocale(locale.value)}
+              shouldHideLabelFromScreenReader
             />
           </div>
         ))}

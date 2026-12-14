@@ -1,5 +1,8 @@
 export type CompareOption = {
   label: React.ReactNode | string
+  plainTextLabel?: string
+  publishedLocaleLabel?: string
+  updatedAt?: string
   value: string
 }
 

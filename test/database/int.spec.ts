@@ -104,6 +104,17 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
               },
             ],
           },
+          {
+            id: '000000000000000000000003',
+            blockType: 'content',
+            items: [
+              {
+                id: '000000000000000000000002',
+                settings: { label: 'Second block' },
+                translations: { en: { label: 'Second' }, es: { label: 'Segundo' } },
+              },
+            ],
+          },
         ],
       }
 

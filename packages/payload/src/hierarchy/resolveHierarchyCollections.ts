@@ -1,4 +1,8 @@
-import type { CollectionConfig, SanitizedCollectionConfig } from '../collections/config/types.js'
+import type {
+  CollectionConfig,
+  CollectionIconProps,
+  SanitizedCollectionConfig,
+} from '../collections/config/types.js'
 import type { Config } from '../config/types.js'
 import type {
   JoinField,
@@ -171,7 +175,6 @@ export const resolveHierarchyCollections = (config: Config): void => {
       injectSidebarTab({
         config,
         hierarchyCollection,
-        hierarchyConfig,
       })
 
       // Hide from nav when sidebar tab is injected (unless user explicitly set group)
@@ -435,14 +438,14 @@ function injectAfterDeleteHook({
 function injectSidebarTab({
   config,
   hierarchyCollection,
-  hierarchyConfig,
 }: {
   config: Config
   hierarchyCollection: CollectionConfig
-  hierarchyConfig: SanitizedHierarchyConfig
 }): void {
   const tabSlug = `hierarchy-${hierarchyCollection.slug}`
-  const Icon = hierarchyConfig.admin.components.Icon
+  const collectionIcon = hierarchyCollection.admin?.components?.Icon
+  const iconComponent =
+    typeof collectionIcon === 'string' ? { path: collectionIcon } : collectionIcon
 
   // Initialize admin config structure
   config.admin = config.admin || {}
@@ -463,7 +466,16 @@ function injectSidebarTab({
           },
           path: '@payloadcms/ui/rsc#HierarchySidebarTabServer',
         },
-        Icon,
+        Icon: iconComponent
+          ? {
+              ...iconComponent,
+              clientProps: {
+                sizeVariant: 'default',
+                ...iconComponent.clientProps,
+                placement: 'sidebar-tab',
+              } satisfies CollectionIconProps,
+            }
+          : false,
       },
       label: hierarchyCollection.labels?.plural || hierarchyCollection.slug,
     })
