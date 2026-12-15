@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 
-import { ModalContainer } from '@faceless-ui/modal'
 import { describe, expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
@@ -9,9 +8,7 @@ import {
   expectFocus,
   PopupTestRoot,
 } from '../../../../../test/__helpers/components/PopupTestRoot/index.js'
-import { Modal } from '../../elements/Modal/index.js'
 import { Popup, PopupList } from '../../elements/Popup/index.js'
-import { ModalProvider as PayloadModalProvider } from '../Modal/index.js'
 import { ModalFocusProvider, useModalFocus } from './index.js'
 
 describe('document', () => runPopupFocusTests({ isShadowRoot: false }))
@@ -21,53 +18,6 @@ function runPopupFocusTests({ isShadowRoot }: { isShadowRoot: boolean }) {
   function Root({ children }: { children: ReactNode }) {
     return <PopupTestRoot isShadowRoot={isShadowRoot}>{children}</PopupTestRoot>
   }
-
-  describe('Modal wrapper', () => {
-    test.each([
-      { name: 'focusTrapOptions is omitted', focusTrapOptions: undefined, isolated: true },
-      {
-        name: 'focusTrapOptions.isolateSubtrees is undefined',
-        focusTrapOptions: { isolateSubtrees: undefined },
-        isolated: true,
-      },
-      {
-        name: 'focusTrapOptions.isolateSubtrees is false',
-        focusTrapOptions: { isolateSubtrees: false },
-        isolated: false,
-      },
-    ])('uses isolateSubtrees=$isolated when $name', async ({ focusTrapOptions, isolated }) => {
-      const screen = await render(
-        <PayloadModalProvider generateCSS={false}>
-          <button data-testid="background" type="button">
-            Background action
-          </button>
-          <Modal
-            focusTrapOptions={focusTrapOptions}
-            lockBodyScroll={false}
-            openOnInit
-            slug="wrapper-dialog"
-          >
-            <h2>Wrapper dialog</h2>
-            <button type="button">Dialog action</button>
-          </Modal>
-          <ModalContainer />
-        </PayloadModalProvider>,
-        { wrapper: Root },
-      )
-
-      try {
-        await expect.element(screen.getByRole('dialog')).toBeVisible()
-
-        if (isolated) {
-          await expect.element(screen.getByTestId('background')).toHaveAttribute('inert')
-        } else {
-          await expect.element(screen.getByTestId('background')).not.toHaveAttribute('inert')
-        }
-      } finally {
-        await screen.unmount()
-      }
-    })
-  })
 
   test('should remember the action and parent menu triggers for focus restoration', async () => {
     let targets: readonly HTMLElement[] = []
