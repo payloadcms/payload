@@ -219,9 +219,9 @@ export const APIViewClient: React.FC = () => {
             <MinimizeMaximizeIcon isMinimized={!fullscreen} />
           </button>
         </div>
-        <div className={`${baseClass}__results`}>
+        <ul className={`${baseClass}__results`}>
           <RenderJSON object={data} />
-        </div>
+        </ul>
       </div>
     </Gutter>
   )
