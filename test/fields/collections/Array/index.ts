@@ -7,6 +7,7 @@ export const arrayDefaultValue = [{ text: 'row one' }, { text: 'row two' }]
 const ArrayFields: CollectionConfig = {
   admin: {
     enableRichTextLink: false,
+    groupBy: true,
   },
   fields: [
     {

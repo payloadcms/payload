@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { copyPasteField } from '__helpers/e2e/copyPasteField.js'
 import { addArrayRow, duplicateArrayRow, removeArrayRow } from '__helpers/e2e/fields/array/index.js'
+import { addGroupBy } from '__helpers/e2e/groupBy/index.js'
 import { scrollEntirePage } from '__helpers/e2e/scrollEntirePage.js'
 import { toggleBlockOrArrayRow } from '__helpers/e2e/toggleCollapsible.js'
 import path from 'path'
@@ -24,6 +25,8 @@ import { reInitializeDB } from '../../../__helpers/shared/clearAndSeed/reInitial
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
 import { RESTClient } from '../../../__helpers/shared/rest.js'
 import { TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
+import { arrayFieldsSlug } from '../../slugs.js'
+import { anotherArrayDoc } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
 const currentFolder = path.dirname(filename)
@@ -70,7 +73,7 @@ describe('Array', () => {
 
   let url: AdminUrlUtil
   beforeAll(() => {
-    url = new AdminUrlUtil(serverURL, 'array-fields')
+    url = new AdminUrlUtil(serverURL, arrayFieldsSlug)
   })
 
   async function loadCreatePage() {
@@ -80,6 +83,32 @@ describe('Array', () => {
     await expect(page.locator('#field-title')).toBeEnabled()
     await expect(page.locator('.shimmer-effect')).toHaveCount(0)
   }
+
+  test('should group documents by each array row value and restore the grouping on return', async () => {
+    const doc = await payload.create({
+      collection: arrayFieldsSlug,
+      data: anotherArrayDoc,
+      overrideAccess: true,
+    })
+
+    await page.goto(url.list)
+    await addGroupBy(page, { fieldLabel: 'Items > Text', fieldPath: 'items.text' })
+
+    const groups = page.locator('.table-wrap--group-by')
+    const sharedGroup = groups.filter({ has: page.getByRole('heading', { name: 'first row' }) })
+    const singleGroup = groups.filter({ has: page.getByRole('heading', { name: 'fourth row' }) })
+
+    await expect(groups).toHaveCount(6)
+    await expect(sharedGroup.locator('tbody tr')).toHaveCount(2)
+    await expect(singleGroup.locator('tbody tr')).toHaveCount(1)
+
+    await page.goto(url.list)
+    await expect(page.getByRole('heading', { name: 'first row' })).toBeVisible()
+    await expect(groups).toHaveCount(6)
+    await expect(sharedGroup.locator('tbody tr')).toHaveCount(2)
+
+    await payload.delete({ id: doc.id, collection: arrayFieldsSlug })
+  })
 
   test('should be readOnly', async () => {
     await loadCreatePage()
