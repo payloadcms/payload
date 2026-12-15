@@ -1497,6 +1497,52 @@ test.describe('Branching', () => {
       await deleteScheduledJobs()
     })
 
+    async function createPostAndScheduleMerge() {
+      await switchBranch({ name: branchName, page })
+      await gotoAndWaitForForm(page, withCurrentBranch({ page, href: postsURL.create }))
+      await page.locator('#field-title').fill('Scheduled post')
+      await saveDocAndAssert(page)
+      await expect(page).not.toHaveURL(/\/create/)
+
+      const editURL = page.url()
+
+      await gotoBranchView()
+      await openMergeModal()
+      await scheduleFromModal('12/31/2030 9:00 AM')
+      await expect(page.locator('.scheduled-merges__banner')).toBeVisible()
+
+      return editURL
+    }
+
+    test('should show scheduled branch content as read-only until cancellation', async () => {
+      const editURL = await createPostAndScheduleMerge()
+
+      await expect(page.getByRole('button', { name: /Discard/ })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Merge changes' })).toHaveCount(0)
+
+      await page.goto(editURL)
+      await expect(page.locator('#field-title')).toHaveValue('Scheduled post')
+      await expect(page.locator('#field-title')).not.toBeEditable()
+      await expect(page.locator('#action-save')).toBeHidden()
+      await expect(page.locator('.branch-selector__trigger')).toHaveAccessibleName(
+        /Scheduled to merge/,
+      )
+
+      await page.goto(withCurrentBranch({ page, href: postsURL.list }))
+      await expect(page.getByText('Scheduled post', { exact: true })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Create New' })).toHaveCount(0)
+
+      await gotoBranchView()
+      await page.getByRole('button', { name: 'Manage', exact: true }).press('Enter')
+      await page.getByRole('button', { name: 'Cancel merge' }).press('Enter')
+      await expect(page.locator('.scheduled-merges__banner')).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Merge changes' })).toBeEnabled()
+
+      await page.goto(editURL)
+      await expect(page.locator('#field-title')).toBeEditable()
+      await expect(page.locator('#action-save')).toBeVisible()
+    })
+
     test('should render every schedule on a branch', async () => {
       await payload.create({ branch: branchName, collection: postsSlug, data: { title: 'Treat' } })
 
@@ -1504,9 +1550,8 @@ test.describe('Branching', () => {
       await openMergeModal()
       await scheduleFromModal('12/31/2030 9:00 AM')
 
-      // Scheduling does not end the branch, so a second one is a legitimate move:
-      // schedule a merge, keep working, schedule another.
-      await openMergeModal()
+      await page.getByRole('button', { name: 'Schedule another merge' }).click()
+      await expect(page.getByRole('radio', { name: 'Merge now' })).toBeDisabled()
       await scheduleFromModal('01/31/2031 9:00 AM')
 
       await expect(page.locator('.scheduled-merges__schedule')).toHaveCount(2)
@@ -1515,6 +1560,19 @@ test.describe('Branching', () => {
       await expect(page.locator('.scheduled-merges__banner .pill')).toContainText('2')
 
       await deleteScheduledJobs()
+    })
+
+    test('should restore branch actions after canceling the last job in the scheduling dialog', async () => {
+      await createPostAndScheduleMerge()
+      await page.getByRole('button', { name: 'Schedule another merge' }).click()
+
+      const dialog = page.locator('.merge-branch-modal')
+
+      await dialog.locator('.merge-branch-modal__upcoming-cancel').click()
+      await expect(dialog.locator('.merge-branch-modal__upcoming')).toBeHidden()
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.scheduled-merges__banner')).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Merge changes' })).toBeEnabled()
     })
 
     test('should cancel a scheduled merge from the branch view', async () => {

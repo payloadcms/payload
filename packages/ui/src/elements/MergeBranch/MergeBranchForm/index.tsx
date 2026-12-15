@@ -81,7 +81,7 @@ export const MergeBranchForm: React.FC<{
             onChange={() => onModeChange(option.value)}
             option={option}
             path="merge-mode"
-            readOnly={isMerging}
+            readOnly={isMerging || (target.isScheduled && option.value === 'now')}
           />
         ))}
       </div>

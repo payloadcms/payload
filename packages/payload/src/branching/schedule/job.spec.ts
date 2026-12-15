@@ -2,9 +2,9 @@ import type { PayloadRequest } from '../../types/index.js'
 
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-const mergeBranch = vi.hoisted(() => vi.fn())
+const mergeScheduledBranch = vi.hoisted(() => vi.fn())
 
-vi.mock('../merge.js', () => ({ mergeBranch }))
+vi.mock('../merge.js', () => ({ mergeScheduledBranch }))
 
 import type { ScheduleMergeTaskInput } from './job.js'
 
@@ -27,8 +27,8 @@ const runScheduleMergeTask = ({ input, req }: { input: ScheduleMergeTaskInput; r
 
 describe('scheduleMerge task user identity', () => {
   beforeEach(() => {
-    mergeBranch.mockReset()
-    mergeBranch.mockResolvedValue({ merged: [], warnings: [] })
+    mergeScheduledBranch.mockReset()
+    mergeScheduledBranch.mockResolvedValue({ merged: [], warnings: [] })
   })
 
   test('should reject a bare user ID instead of using an admin user with the same ID', async () => {
@@ -51,7 +51,7 @@ describe('scheduleMerge task user identity', () => {
       }),
     ).rejects.toThrow('missing the scheduling user auth collection')
 
-    expect(mergeBranch).not.toHaveBeenCalled()
+    expect(mergeScheduledBranch).not.toHaveBeenCalled()
   })
 
   test('should reject a relationship to a non-auth collection before loading the user', async () => {
@@ -74,7 +74,7 @@ describe('scheduleMerge task user identity', () => {
     ).rejects.toThrow('invalid scheduling user relationship')
 
     expect(findByID).not.toHaveBeenCalled()
-    expect(mergeBranch).not.toHaveBeenCalled()
+    expect(mergeScheduledBranch).not.toHaveBeenCalled()
   })
 
   test('should reject a non-scalar relationship value before loading the user', async () => {
@@ -100,7 +100,7 @@ describe('scheduleMerge task user identity', () => {
     ).rejects.toThrow('invalid scheduling user relationship')
 
     expect(findByID).not.toHaveBeenCalled()
-    expect(mergeBranch).not.toHaveBeenCalled()
+    expect(mergeScheduledBranch).not.toHaveBeenCalled()
   })
 })
 
@@ -121,7 +121,7 @@ test('should retain partial merge success and blocked details in scheduled task 
     },
   } as unknown as PayloadRequest
 
-  mergeBranch.mockResolvedValue(result as never)
+  mergeScheduledBranch.mockResolvedValue(result as never)
 
   const output = await runScheduleMergeTask({
     input: { branch: 'campaign', user: { relationTo: 'users', value: 'user' } },

@@ -12,6 +12,8 @@ import type { SanitizedGlobalConfig } from '../../globals/config/types.js'
 import type { BlockSlug, DefaultDocumentIDType } from '../../index.js'
 import type { AllOperations, JsonObject, PayloadRequest, Where } from '../../types/index.js'
 
+import { hasPendingBranchMerge } from '../../branching/resolveBranch.js'
+import { resolveBranchReadState } from '../../branching/resolveBranchQuery.js'
 import { getAccessOperationRequest } from '../getAccessOperationRequest.js'
 import { entityDocExists } from './entityDocExists.js'
 import { populateFieldPermissions } from './populateFieldPermissions.js'
@@ -53,6 +55,7 @@ type Args<TEntityType extends 'collection' | 'global'> = {
     }
 )
 
+const branchWriteOperations: AllOperations[] = ['create', 'update', 'delete']
 const topLevelCollectionPermissions = [
   'create',
   'delete',
@@ -141,6 +144,16 @@ export async function getEntityPermissions<TEntityType extends 'collection' | 'g
 
   const promises: Promise<void>[] = []
 
+  const { branch, useBranching } = resolveBranchReadState({
+    collectionSlug: entityType === 'collection' ? entity.slug : undefined,
+    globalSlug: entityType === 'global' ? entity.slug : undefined,
+    req,
+  })
+  const isScheduled =
+    useBranching &&
+    operations.some((operation) => branchWriteOperations.includes(operation)) &&
+    (await hasPendingBranchMerge({ branch, req }))
+
   // Phase 1: Resolve all access functions to get where queries
   const accessResults: {
     operation: keyof typeof entity.access
@@ -149,6 +162,12 @@ export async function getEntityPermissions<TEntityType extends 'collection' | 'g
 
   for (const _operation of operations) {
     const operation = _operation as keyof typeof entity.access
+
+    if (isScheduled && branchWriteOperations.includes(_operation)) {
+      entityPermissions[operation] = { permission: false }
+      continue
+    }
+
     const accessFunction = entity.access[operation]
 
     if (

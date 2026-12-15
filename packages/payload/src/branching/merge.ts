@@ -78,23 +78,32 @@ export type MergeOptions = {
  * validation and version creation behave exactly as they would for a hand-made
  * edit on main.
  */
-export const mergeBranch = async (
-  payload: Payload,
-  {
-    branch,
-    changes: selected,
-    closeBranch = false,
-    dryRun = false,
-    onProgress,
-    overrideAccess = false,
-    req: incomingReq,
-    user,
-  }: MergeOptions,
-): Promise<MergeResult> => {
+export const mergeBranch = (payload: Payload, options: MergeOptions): Promise<MergeResult> =>
+  applyBranchMerge({ ...options, isScheduled: false, payload })
+
+/** Only the queue task can apply a scheduled branch. Recheck the scheduling user's access. */
+export const mergeScheduledBranch = (
+  options: { payload: Payload } & Omit<MergeOptions, 'overrideAccess'>,
+): Promise<MergeResult> =>
+  applyBranchMerge({ ...options, isScheduled: true, overrideAccess: false })
+
+const applyBranchMerge = async ({
+  branch,
+  changes: selected,
+  closeBranch = false,
+  dryRun = false,
+  isScheduled,
+  onProgress,
+  overrideAccess = false,
+  payload,
+  req: incomingReq,
+  user,
+}: { isScheduled: boolean; payload: Payload } & MergeOptions): Promise<MergeResult> => {
   const prepared = await prepareMerge({
     branch,
     dryRun,
     incomingReq,
+    isScheduled,
     overrideAccess,
     payload,
     selected,

@@ -18,6 +18,8 @@ export type MergeTarget = {
    * merge touches without a second request. The switcher has not, and leaves it out.
    */
   changes?: SummarizableChange[]
+  /** The branch can have additional schedules, but cannot merge immediately. */
+  isScheduled?: boolean
   /**
    * Where to go to choose which changes to merge, when the action was raised from
    * somewhere that cannot offer that choice.

@@ -4,6 +4,7 @@ import {
   branchChangesCollectionSlug,
   branchesCollectionSlug,
   branchMergesCollectionSlug,
+  buildPendingBranchMergeWhere,
   extractRelationshipID,
 } from 'payload/shared'
 import React from 'react'
@@ -14,7 +15,6 @@ import type { ScheduledMerge } from './ScheduledMerges/index.js'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary
 import { BranchChanges, SetDocumentStepNav } from '../../exports/client/index.js'
-import { buildUpcomingMergeWhere } from '../../utilities/buildUpcomingMergeWhere.js'
 import { filterReadableBranchChanges } from './filterReadableBranchChanges.js'
 import './index.css'
 
@@ -112,8 +112,7 @@ export async function BranchChangesView(props: DocumentViewServerProps) {
     ? await filterReadableBranchChanges({ branch: name, changes: registryChanges, req })
     : []
 
-  // Upcoming schedules, soonest first. A branch can carry several — schedule a merge,
-  // keep working, schedule another — so this is a list rather than a flag.
+  // Include running jobs in the lock, but only offer cancellation for queued jobs.
   const scheduledJobs = name
     ? await payload.find({
         collection: 'payload-jobs',
@@ -123,7 +122,7 @@ export async function BranchChangesView(props: DocumentViewServerProps) {
         pagination: false,
         req,
         sort: 'waitUntil',
-        where: buildUpcomingMergeWhere({ branchName: name }),
+        where: buildPendingBranchMergeWhere({ branch: name }),
       })
     : null
 
@@ -135,7 +134,7 @@ export async function BranchChangesView(props: DocumentViewServerProps) {
         waitUntil?: string
       }
 
-      if (!row.waitUntil) {
+      if (!row.waitUntil || job.processingUntil) {
         return acc
       }
 
@@ -249,6 +248,7 @@ export async function BranchChangesView(props: DocumentViewServerProps) {
           historyPage={historyPageNumber}
           historyTotalPages={merges?.totalPages ?? 1}
           isClosed={(branch as { status?: string } | null)?.status === 'closed'}
+          isScheduled={Boolean(scheduledJobs?.docs.length)}
           mergeEvents={mergeEvents}
           scheduledMerges={scheduledMerges}
         />

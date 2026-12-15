@@ -64,7 +64,8 @@ export const MergeBranchModal: React.FC = () => {
   const { getEntityConfig } = useConfig()
   const { i18n, t } = useTranslation()
   const { isModalOpen } = useModal()
-  const [mode, setMode] = useState<MergeMode>('now')
+  const [selectedMode, setMode] = useState<MergeMode>('now')
+  const mode = target?.isScheduled ? 'schedule' : selectedMode
   const [scheduledFor, setScheduledFor] = useState<Date | undefined>()
   const [closeBranch, setCloseBranch] = useState(false)
   const isOpen = isModalOpen(mergeBranchModalSlug)

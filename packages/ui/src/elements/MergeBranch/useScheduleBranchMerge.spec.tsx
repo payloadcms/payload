@@ -3,15 +3,18 @@ import { render } from 'vitest-browser-react'
 
 import { useScheduleBranchMerge } from './useScheduleBranchMerge.js'
 
-const { loadUpcoming, serverFunction, toast } = vi.hoisted(() => ({
+const { loadUpcoming, refresh, serverFunction, toast } = vi.hoisted(() => ({
   loadUpcoming: vi.fn(),
+  refresh: vi.fn(),
   serverFunction: vi.fn(),
   toast: { error: vi.fn(), success: vi.fn() },
 }))
 
 vi.mock('sonner', () => ({ toast }))
-vi.mock('../../providers/RouterAdapter/index.js', () => ({ useRouter: () => ({}) }))
-vi.mock('../../providers/RouteTransition/index.js', () => ({ useRouteTransition: () => ({}) }))
+vi.mock('../../providers/RouterAdapter/index.js', () => ({ useRouter: () => ({ refresh }) }))
+vi.mock('../../providers/RouteTransition/index.js', () => ({
+  useRouteTransition: () => ({ startRouteTransition: (run: () => void) => run() }),
+}))
 vi.mock('../../providers/ServerFunctions/index.js', () => ({
   useServerFunctions: () => ({ serverFunction }),
 }))
@@ -57,5 +60,6 @@ test('should refresh upcoming merges after a successful cancellation', async () 
 
   await expect.poll(() => toast.success.mock.calls).toEqual([['general:deletedSuccessfully']])
   expect(loadUpcoming).toHaveBeenCalledOnce()
+  expect(refresh).toHaveBeenCalledOnce()
   expect(toast.error).not.toHaveBeenCalled()
 })

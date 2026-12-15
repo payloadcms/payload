@@ -29,7 +29,7 @@ export const MergeChangesButton: React.FC<{
       onClick={() => openMerge(target)}
       size="medium"
     >
-      {t('branching:mergeChanges')}
+      {t(target.isScheduled ? 'branching:scheduleAnotherMerge' : 'branching:mergeChanges')}
     </Button>
   )
 }

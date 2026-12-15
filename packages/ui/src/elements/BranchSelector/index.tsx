@@ -8,6 +8,7 @@ import type { ComboboxEntry } from '../Combobox/index.js'
 
 import { BranchIcon } from '../../icons/Branch/index.js'
 import { ChevronIcon } from '../../icons/Chevron/index.js'
+import { LockIcon } from '../../icons/Lock/index.js'
 import { NewTabIcon } from '../../icons/NewTab/index.js'
 import { PlusIcon } from '../../icons/Plus/index.js'
 import { useBranch, useShowBranchSelector } from '../../providers/Branch/index.js'
@@ -103,8 +104,10 @@ export const BranchSelector: React.FC<{ className?: string }> = ({ className }) 
     return null
   }
 
-  const activeLabel =
-    branches.find(({ name }) => name === activeBranch)?.name ?? activeBranch ?? MAIN_BRANCH
+  const activeBranchID = activeOption.id
+  const activeLabel = activeOption.isScheduled
+    ? `${activeOption.name} — ${t('branching:scheduledToMerge')}`
+    : activeOption.name
 
   return (
     <Fragment>
@@ -144,7 +147,7 @@ export const BranchSelector: React.FC<{ className?: string }> = ({ className }) 
         // one action that is not reachable from anywhere else.
         header={({ close }) => (
           <div className={`${baseClass}__current`}>
-            {activeOption.id === undefined ? (
+            {activeBranchID === undefined ? (
               <span className={`${baseClass}__current-name`}>{activeOption.name}</span>
             ) : (
               // Opens in a new tab, which is what the icon promises. Reviewing a
@@ -154,7 +157,7 @@ export const BranchSelector: React.FC<{ className?: string }> = ({ className }) 
                 className={`${baseClass}__current-name ${baseClass}__current-link`}
                 href={formatAdminURL({
                   adminRoute,
-                  path: `/collections/${branchesCollectionSlug}/${activeOption.id}`,
+                  path: `/collections/${branchesCollectionSlug}/${activeBranchID}`,
                 })}
                 onClick={close}
                 rel="noopener noreferrer"
@@ -164,7 +167,12 @@ export const BranchSelector: React.FC<{ className?: string }> = ({ className }) 
                 <NewTabIcon className={`${baseClass}__current-icon`} size={16} />
               </Link>
             )}
-            {activeOption.id !== undefined && (
+            {activeOption.isScheduled && (
+              <span className={`${baseClass}__option-scheduled`}>
+                {t('branching:scheduledToMerge')}
+              </span>
+            )}
+            {activeBranchID !== undefined && !activeOption.isScheduled && (
               <Button
                 buttonStyle="primary"
                 onClick={() => {
@@ -173,11 +181,11 @@ export const BranchSelector: React.FC<{ className?: string }> = ({ className }) 
                   // branch — so it hands over the way to narrow that instead, and
                   // lets the modal count what is pending.
                   openMerge({
-                    branchID: activeOption.id,
+                    branchID: activeBranchID,
                     branchName: activeOption.name,
                     reviewURL: formatAdminURL({
                       adminRoute,
-                      path: `/collections/${branchesCollectionSlug}/${activeOption.id}`,
+                      path: `/collections/${branchesCollectionSlug}/${activeBranchID}`,
                     }),
                   })
                 }}
@@ -207,7 +215,7 @@ export const BranchSelector: React.FC<{ className?: string }> = ({ className }) 
             buttonStyle="secondary"
             className={`${baseClass}__trigger`}
             extraButtonProps={{ onKeyDown }}
-            icon={<BranchIcon />}
+            icon={activeOption.isScheduled ? <LockIcon size={16} /> : <BranchIcon />}
             iconPosition="left"
             onClick={onClick}
             selected={active}
@@ -215,7 +223,7 @@ export const BranchSelector: React.FC<{ className?: string }> = ({ className }) 
             {...ariaProps}
           >
             <span className={`${baseClass}__trigger-label`}>
-              <span className={`${baseClass}__trigger-name`}>{activeLabel}</span>
+              <span className={`${baseClass}__trigger-name`}>{activeOption.name}</span>
               <ChevronIcon direction={active ? 'up' : 'down'} size={16} />
             </span>
           </Button>

@@ -19,7 +19,7 @@ import { branchChangesCollectionSlug, branchField, MAIN_BRANCH } from './types.j
  * at a different main row, need it populated.
  */
 export const stampBranchOnCreate: CollectionBeforeChangeHook = ({ data, operation, req }) => {
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
 
   if (branch === MAIN_BRANCH || operation !== 'create') {
     return data
@@ -44,7 +44,7 @@ export const recordBranchCreate: CollectionAfterChangeHook = async ({
   operation,
   req,
 }) => {
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
 
   if (branch === MAIN_BRANCH || operation !== 'create') {
     return doc
@@ -72,33 +72,38 @@ export const recordBranchCreate: CollectionAfterChangeHook = async ({
     operation: 'create',
     req,
   })
-  refreshRequestDataLoader({ req: req })
+  refreshRequestDataLoader({ req })
 
   return doc
 }
 
-/** Refuses collection writes before they can make changes on a closed branch. */
+/** Check before hooks, file cleanup or version changes can affect a read-only branch. */
 export const assertBranchWritableBeforeCollectionWrite: CollectionBeforeOperationHook = async ({
   args,
   operation,
   req,
 }) => {
-  if (operation !== 'create' && operation !== 'restoreVersion' && operation !== 'update') {
+  if (
+    operation !== 'create' &&
+    operation !== 'delete' &&
+    operation !== 'restoreVersion' &&
+    operation !== 'update'
+  ) {
     return args
   }
 
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
 
   if (branch === MAIN_BRANCH) {
     return args
   }
 
-  await assertBranchWritable({ branch, req })
+  await assertBranchWritable({ branch, req, shouldRefresh: true })
 
   return args
 }
 
-/** Refuses global writes before they can make changes on a closed branch. */
+/** Refuses global writes on a read-only branch. */
 export const assertBranchWritableBeforeGlobalWrite: GlobalBeforeOperationHook = async ({
   args,
   global,
@@ -109,7 +114,7 @@ export const assertBranchWritableBeforeGlobalWrite: GlobalBeforeOperationHook = 
     return args
   }
 
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
   const branching = req.payload.config.branching
 
   if (
@@ -120,7 +125,7 @@ export const assertBranchWritableBeforeGlobalWrite: GlobalBeforeOperationHook = 
     return args
   }
 
-  await assertBranchWritable({ branch, req })
+  await assertBranchWritable({ branch, req, shouldRefresh: true })
 
   return args
 }
