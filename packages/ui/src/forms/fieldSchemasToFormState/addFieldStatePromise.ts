@@ -29,6 +29,7 @@ import {
   fieldIsID,
   fieldIsLocalized,
   generateObjectIdHex,
+  isFieldDisabled,
   tabHasName,
 } from 'payload/shared'
 
@@ -204,7 +205,12 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
     return
   }
 
-  if (fieldAffectsData(field) && !fieldIsHiddenOrDisabled(field) && field.type !== 'tab') {
+  if (
+    fieldAffectsData(field) &&
+    !fieldIsHiddenOrDisabled(field) &&
+    !isFieldDisabled(field, 'field') &&
+    field.type !== 'tab'
+  ) {
     fieldPermissions =
       parentPermissions === true
         ? parentPermissions
@@ -1027,7 +1033,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
     }
   }
 
-  if (renderFieldFn && !fieldIsHiddenOrDisabled(field)) {
+  if (renderFieldFn && !fieldIsHiddenOrDisabled(field) && !isFieldDisabled(field, 'field')) {
     const fieldConfig = fieldSchemaMap.get(schemaPath)
 
     if (!fieldConfig && !mockRSCs) {

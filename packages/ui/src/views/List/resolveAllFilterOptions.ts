@@ -3,7 +3,7 @@ import type { Field, PayloadRequest, ResolvedFilterOptions } from 'payload'
 import {
   fieldAffectsData,
   fieldHasSubFields,
-  fieldIsHiddenOrFullyDisabled,
+  fieldIsHiddenOrDisabled,
   tabHasName,
 } from 'payload/shared'
 
@@ -24,7 +24,7 @@ export const resolveAllFilterOptions = async ({
 
   await Promise.all(
     fields.map(async (field) => {
-      if (fieldIsHiddenOrFullyDisabled(field)) {
+      if (fieldIsHiddenOrDisabled(field)) {
         return
       }
 

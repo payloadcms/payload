@@ -8,7 +8,7 @@ import type {
 
 import { getTranslation } from '@payloadcms/translations'
 import { createClientField, MissingEditorProp } from 'payload'
-import { fieldIsHiddenOrDisabled } from 'payload/shared'
+import { fieldIsHiddenOrDisabled, isFieldDisabled } from 'payload/shared'
 
 import type { RenderFieldMethod } from './types.js'
 
@@ -213,7 +213,7 @@ export const renderField: RenderFieldMethod = ({
    */
   fieldState.lastRenderedPath = path
 
-  if (fieldIsHiddenOrDisabled(clientField)) {
+  if (fieldIsHiddenOrDisabled(clientField) || isFieldDisabled(clientField, 'field')) {
     return
   }
 

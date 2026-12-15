@@ -1,15 +1,14 @@
 import type { ClientField, Field } from 'payload'
 
-import { fieldIsHiddenOrFullyDisabled, fieldIsID, isFieldDisabled } from 'payload/shared'
+import { fieldIsHiddenOrDisabled, fieldIsID, isFieldDisabled } from 'payload/shared'
 
 /**
- * Filters fields that are hidden, disabled everywhere, or have `disabled.column` set to `true`.
- * `admin.disabled: { field: true }` only hides the edit form and stays available as a column.
+ * Filters fields that are hidden, disabled, or have `disabled.column` set to `true`.
  * Recurses through `tabs` and any container with `.fields` (e.g., `row`, `group`, `collapsible`).
  */
 export const filterFields = <T extends ClientField | Field>(incomingFields: T[]): T[] => {
   const shouldSkipField = (field: T): boolean =>
-    (field.type !== 'ui' && fieldIsHiddenOrFullyDisabled(field) && !fieldIsID(field)) ||
+    (field.type !== 'ui' && fieldIsHiddenOrDisabled(field) && !fieldIsID(field)) ||
     isFieldDisabled(field, 'column')
 
   return (incomingFields ?? []).reduce<T[]>((acc, field) => {

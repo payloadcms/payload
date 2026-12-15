@@ -5,7 +5,7 @@ import type { ClientField, SanitizedFieldPermissions, SanitizedFieldsPermissions
 import { getTranslation } from '@payloadcms/translations'
 import {
   fieldAffectsData,
-  fieldIsHiddenOrFullyDisabled,
+  fieldIsHiddenOrDisabled,
   fieldIsID,
   tabHasName,
   toWords,
@@ -41,12 +41,10 @@ export const reduceFieldsToOptions = ({
 }: ReduceFieldOptionsArgs): ReducedField[] => {
   return fields.reduce((reduced, field) => {
     let pathPrefix = pathPrefixFromArgs
-    // Skip fields hidden from every admin surface. Area-specific `admin.disabled`
-    // stays in the list: `disabled.filter` still renders as disabled when it
-    // appears in the URL query, and `disabled.field` only hides the edit form.
+    // Do not filter out `field.admin.disabled.filter` fields here, as these should still render as disabled if they appear in the URL query
     // Filter out `virtual: true` fields since they are regular virtuals and not backed by a DB field
     if (
-      (fieldIsHiddenOrFullyDisabled(field) && !fieldIsID(field)) ||
+      (fieldIsHiddenOrDisabled(field) && !fieldIsID(field)) ||
       ('virtual' in field && field.virtual === true)
     ) {
       return reduced
