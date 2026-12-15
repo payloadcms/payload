@@ -17,6 +17,7 @@ type GroupedDocumentGridProps = {
   readonly collectionSlug: string
   readonly documentURLs?: Record<string, null | string>
   readonly enableRowSelections?: boolean
+  readonly GridIcon?: React.ReactNode
   readonly groups: ListViewGroup[]
   readonly hierarchyParentFieldName?: string
   readonly viewType?: ViewTypes
@@ -26,6 +27,7 @@ export const GroupedDocumentGrid: React.FC<GroupedDocumentGridProps> = ({
   collectionSlug,
   documentURLs,
   enableRowSelections,
+  GridIcon,
   groups,
   hierarchyParentFieldName,
   viewType,
@@ -69,6 +71,7 @@ export const GroupedDocumentGrid: React.FC<GroupedDocumentGridProps> = ({
             docs={data.docs}
             documentURLs={documentURLs}
             enableRowSelections={enableRowSelections}
+            GridIcon={GridIcon}
             hierarchyParentFieldName={hierarchyParentFieldName}
             id={`payload-table-${collectionSlug}-${encodeURIComponent(value)}`}
             useAsThumbnail={collectionConfig.admin.useAsThumbnail}

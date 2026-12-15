@@ -16,16 +16,13 @@ import { pathToFileURL } from 'url'
 
 import type { Workspace } from './lib/getWorkspace.js'
 
-import {
-  assertCanaryVersionFromHead,
-  getCanarySentinelShortNames,
-  isCanaryAtHead,
-} from './lib/canarySentinels.js'
+import { assertCanaryVersionFromHead, isCanaryAtHead } from './lib/canarySentinels.js'
 import { getPackageDetails } from './lib/getPackageDetails.js'
 import { getDistTag, isVersionPublished } from './lib/getPackageRegistryVersions.js'
 import { getProvenanceCommit } from './lib/getProvenanceCommit.js'
 import { getWorkspace } from './lib/getWorkspace.js'
 import { packagePublishList } from './lib/publishList.js'
+import { getSentinelShortNames } from './lib/publishSentinels.js'
 
 export type PublishCanaryDeps = {
   assertCanaryVersionFromHead: (args: { head: string; version: string }) => Promise<void>
@@ -70,7 +67,7 @@ async function main(): Promise<void> {
   const argv = minimist(process.argv.slice(2))
   const registry = { getDistTag, getProvenanceCommit, isVersionPublished }
   const sentinelNames = (
-    await getPackageDetails(getCanarySentinelShortNames({ publishList: packagePublishList }))
+    await getPackageDetails(getSentinelShortNames({ publishList: packagePublishList }))
   ).map((pkg) => pkg.name)
 
   const result = await runPublishCanary({
