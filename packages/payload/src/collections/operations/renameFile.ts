@@ -336,6 +336,7 @@ export const renameFileOperation = async (
           config: req.payload.config,
           data,
           depth: args.depth ?? 0,
+          docIsPublished: collection.config.upload.localized && !draft,
           docWithLocales: (collection.config.upload.localized ? current : stored) as never,
           draftArg: draft,
           fallbackLocale: req.fallbackLocale!,

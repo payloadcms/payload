@@ -471,6 +471,7 @@ export const updateOperation = async <
           config,
           data: documentData,
           depth: depth!,
+          docIsPublished: collectionConfig.upload?.localized && !shouldSaveDraft && !isTrashAttempt,
           docWithLocales,
           draftArg,
           emptyFileData: generatedFileData.emptyFileData,

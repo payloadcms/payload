@@ -46,6 +46,7 @@ import {
   hasDraftValidationEnabled,
   hasLocalizeStatusEnabled,
 } from '../../../utilities/getVersionsConfig.js'
+import { mergeLocalizedData } from '../../../utilities/mergeLocalizedData.js'
 import { resolvePublishAllLocales } from '../../../utilities/resolvePublishAllLocales.js'
 import {
   buildAllLocalesPublicationHookDoc,
@@ -54,6 +55,7 @@ import {
   validateAllLocalesPublicationFlags,
 } from '../../../versions/allLocalesPublicationStatus.js'
 import { buildLocalizedPublishData } from '../../../versions/buildSingleLocalePublishData.js'
+import { getLatestCollectionVersionWithMetadata } from '../../../versions/getLatestCollectionVersion.js'
 import { resolveLocalizedStatus } from '../../../versions/resolveLocalizedStatus.js'
 import { validateLocalWithLocaleKeyedData } from '../local/validate.js'
 
@@ -63,6 +65,8 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   config: SanitizedConfig
   data: DeepPartial<DataFromCollectionSlug<TSlug>>
   depth: number
+  /** The update started from the main document, which can lack other locales' draft values. */
+  docIsPublished?: boolean
   docWithLocales: JsonObject & TypeWithID
   draftArg: boolean
   emptyFileData?: JsonObject
@@ -104,6 +108,7 @@ export const updateDocument = async <
   config,
   data,
   depth,
+  docIsPublished,
   docWithLocales,
   draftArg,
   emptyFileData,
@@ -411,12 +416,13 @@ export const updateDocument = async <
     if (hasLocalizeStatusEnabled(collectionConfig)) {
       if (!shouldApplyAllLocalesStatusChange && !isSavingDraft && locale !== 'all') {
         // Fetch every locale so publishing one does not overwrite the others.
-        const currentDoc = await payload.db.findOne<DataFromCollectionSlug<TSlug>>({
+        const query = {
           collection: collectionConfig.slug,
-          locale: 'all',
+          locale: 'all' as const,
           req,
           where: { id: { equals: id } },
-        })
+        }
+        const currentDoc = docIsPublished ? docWithLocales : await payload.db.findOne(query)
 
         localizedPublishData = buildLocalizedPublishData({
           config,
@@ -425,6 +431,26 @@ export const updateDocument = async <
           locale,
           result,
         })
+
+        if (docIsPublished && !unchangedFileRemoval) {
+          // Rename and bulk updates edit the published file. Only the version should inherit
+          // pending changes from the other locales.
+          const { doc: latest } = await getLatestCollectionVersionWithMetadata({
+            id,
+            config: collectionConfig,
+            fallbackDoc: docWithLocales,
+            payload,
+            query,
+            req,
+          })
+          result = mergeLocalizedData({
+            configBlockReferences: config.blocks,
+            dataWithLocales: result,
+            docWithLocales: latest ?? docWithLocales,
+            fields: collectionConfig.fields,
+            localesToUpdate: [locale],
+          })
+        }
       }
     }
   }

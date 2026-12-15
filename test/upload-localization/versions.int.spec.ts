@@ -297,6 +297,49 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     expect(stored.filename).toEqual({ en: english.filename, fr: renamed.filename })
   })
 
+  for (const operation of ['rename', 'bulk update'] as const) {
+    test(`retains a French draft when publishing an English ${operation}`, async ({ payload }) => {
+      const collection = 'localized-drafts'
+      const { id } = await payload.create({
+        collection,
+        data: { _status: 'published' },
+        file: await imageFile({ name: 'original-en', red: 10 }),
+        locale: 'en',
+      })
+      const french = { id, collection, fallbackLocale: false, locale: 'fr' } as const
+      const published = await payload.update({
+        ...french,
+        data: { _status: 'published' },
+        file: await imageFile({ name: 'published-fr', red: 20 }),
+      })
+      const pending = await payload.update({
+        ...french,
+        data: {},
+        draft: true,
+        file: await imageFile({ name: 'pending-fr', red: 30 }),
+      })
+
+      if (operation === 'rename') {
+        await payload.renameFile({ id, collection, filename: 'new-en.png', locale: 'en' })
+      } else {
+        await payload.update({
+          collection,
+          data: { _status: 'published' },
+          file: await imageFile({ name: 'new-en', red: 40 }),
+          locale: 'en',
+          where: { id: { equals: id } },
+        })
+      }
+
+      expect((await payload.findByID({ id, collection, locale: 'en' })).filename).toBe('new-en.png')
+      expect((await payload.findByID(french)).filename).toBe(published.filename)
+      expect(await payload.findByID({ ...french, draft: true })).toMatchObject({
+        _status: 'draft',
+        filename: pending.filename,
+      })
+    })
+  }
+
   test('returns selected draft fields with a custom thumbnail', async ({ payload }) => {
     const collection = 'localized-drafts'
     const upload = payload.collections[collection].config.upload
