@@ -12,12 +12,12 @@ import { mergeFieldStyles } from '../../../fields/mergeFieldStyles.js'
 import { RelationshipInput } from '../../../fields/Relationship/Input.js'
 import { useField } from '../../../forms/useField/index.js'
 import { withCondition } from '../../../forms/withCondition/index.js'
-import { TagIcon } from '../../../icons/Tag/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentInfo } from '../../../providers/DocumentInfo/index.js'
 import { useHierarchy } from '../../../providers/Hierarchy/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { Button } from '../../Button/index.js'
+import { CollectionIcon } from '../../CollectionIcon/index.js'
 import { useHierarchyModal } from '../Modal/useHierarchyModal.js'
 import { getHierarchyFilterOptions } from './getHierarchyFilterOptions.js'
 import './index.css'
@@ -28,10 +28,7 @@ type Value = (number | string)[] | null | (number | string)
 const flattenOptionGroups = (groups: OptionGroup[]): Option[] =>
   groups.flatMap((group) => group.options)
 
-export type HierarchyFieldClientProps = {
-  Icon?: React.ReactNode
-  MoveDrawerIcon?: React.ReactNode
-} & RelationshipFieldClientProps
+export type HierarchyFieldClientProps = RelationshipFieldClientProps
 
 const HierarchyField: React.FC<HierarchyFieldClientProps> = (props) => {
   const {
@@ -44,8 +41,6 @@ const HierarchyField: React.FC<HierarchyFieldClientProps> = (props) => {
       relationTo: relationToProp,
       required,
     },
-    Icon,
-    MoveDrawerIcon,
     path: pathFromProps,
     readOnly,
     validate,
@@ -122,7 +117,6 @@ const HierarchyField: React.FC<HierarchyFieldClientProps> = (props) => {
   const [HierarchyModal, , { openModal }] = useHierarchyModal({
     filterByCollection,
     hierarchyCollectionSlug: hierarchySlug,
-    Icon: MoveDrawerIcon ?? Icon,
   })
   const handleModalSave = useCallback(
     ({
@@ -197,13 +191,13 @@ const HierarchyField: React.FC<HierarchyFieldClientProps> = (props) => {
         buttonStyle="secondary"
         className={`${baseClass}__browse-button`}
         disabled={isReadOnly}
-        icon={Icon ?? <TagIcon />}
+        icon={<CollectionIcon collectionSlug={hierarchySlug} placement="hierarchy-field" />}
         margin={false}
         onClick={openModal}
         size="large"
       />
     ),
-    [Icon, hierarchyLabel, isReadOnly, openModal, t],
+    [hierarchySlug, hierarchyLabel, isReadOnly, openModal, t],
   )
 
   return (

@@ -109,7 +109,6 @@ type CopyDataFromLocaleClient = (
 type GetDocumentSlots = (args: {
   collectionSlug: string
   id?: number | string
-  only?: 'hierarchy-picker-icons'
   signal?: AbortSignal
 }) => Promise<DocumentSlots>
 

@@ -529,10 +529,6 @@ export type DocumentSlots = {
   BeforeDocumentMeta?: React.ReactNode
   Description?: React.ReactNode
   EditMenuItems?: React.ReactNode
-  HierarchyPickerIcons?: Record<
-    string,
-    { FieldIcon: React.ReactNode; MoveDrawerIcon: React.ReactNode }
-  >
   LivePreview?: React.ReactNode
   PreviewButton?: React.ReactNode
   PublishButton?: React.ReactNode

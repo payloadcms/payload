@@ -1,8 +1,4 @@
-import type {
-  CollectionConfig,
-  CollectionIconProps,
-  SanitizedCollectionConfig,
-} from '../collections/config/types.js'
+import type { CollectionConfig, SanitizedCollectionConfig } from '../collections/config/types.js'
 import type { Config } from '../config/types.js'
 import type {
   JoinField,
@@ -450,10 +446,6 @@ function injectSidebarTab({
   hierarchyCollection: CollectionConfig
 }): void {
   const tabSlug = `hierarchy-${hierarchyCollection.slug}`
-  const collectionIcon = hierarchyCollection.admin?.components?.Icon
-  const iconComponent =
-    typeof collectionIcon === 'string' ? { path: collectionIcon } : collectionIcon
-
   // Initialize admin config structure
   config.admin = config.admin || {}
   config.admin.components = config.admin.components || {}
@@ -473,16 +465,10 @@ function injectSidebarTab({
           },
           path: '@payloadcms/ui/rsc#HierarchySidebarTabServer',
         },
-        Icon: iconComponent
-          ? {
-              ...iconComponent,
-              clientProps: {
-                sizeVariant: 'default',
-                ...iconComponent.clientProps,
-                placement: 'sidebar-tab',
-              } satisfies CollectionIconProps,
-            }
-          : false,
+        Icon: {
+          clientProps: { collectionSlug: hierarchyCollection.slug, placement: 'sidebar-tab' },
+          path: '@payloadcms/ui#CollectionIcon',
+        },
       },
       label: hierarchyCollection.labels?.plural || hierarchyCollection.slug,
     })

@@ -1,6 +1,6 @@
 'use client'
 
-import type { DocumentSlots, SelectType, Where } from 'payload'
+import type { SelectType, Where } from 'payload'
 
 import { useModal } from '@faceless-ui/modal'
 import { getTranslation } from '@payloadcms/translations'
@@ -11,7 +11,7 @@ import {
   unflatten,
 } from 'payload/shared'
 import * as qs from 'qs-esm'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useMemo } from 'react'
 
 import type { FieldOption } from '../FieldSelect/reduceFieldOptions.js'
 import type { EditManyProps } from './index.js'
@@ -27,13 +27,12 @@ import { DocumentInfoProvider } from '../../providers/DocumentInfo/index.js'
 import { useLocale } from '../../providers/Locale/index.js'
 import { OperationContext } from '../../providers/Operation/index.js'
 import { useRouter, useSearchParams } from '../../providers/RouterAdapter/index.js'
-import { useServerFunctions } from '../../providers/ServerFunctions/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { parseSearchParams } from '../../utilities/parseSearchParams.js'
 import { Button } from '../Button/index.js'
 import { RequiredFieldsInfo } from '../DocumentFields/RequiredFieldsInfo/index.js'
 import { FieldSelect } from '../FieldSelect/index.js'
-import { HierarchyFieldClient } from '../Hierarchy/Field/index.client.js'
+import { BulkHierarchyFields } from '../Hierarchy/Field/BulkHierarchyFields.js'
 import { baseClass } from './index.js'
 import './index.css'
 import '../../forms/RenderFields/index.css'
@@ -175,10 +174,8 @@ export const EditManyDrawerContent: React.FC<EditManyDrawerContentProps> = (prop
 
   const {
     config: {
-      collections,
       routes: { api: apiRoute },
     },
-    getEntityConfig,
   } = useConfig()
 
   const { i18n, t } = useTranslation()
@@ -186,38 +183,6 @@ export const EditManyDrawerContent: React.FC<EditManyDrawerContentProps> = (prop
   const router = useRouter()
   const collectionPermissions = permissions?.collections?.[collection.slug]
   const searchParams = useSearchParams()
-
-  const { getDocumentSlots } = useServerFunctions()
-  const [hierarchyPickerIcons, setHierarchyPickerIcons] =
-    useState<DocumentSlots['HierarchyPickerIcons']>()
-  const hasHierarchyFields = collections.some(
-    ({ hierarchy }) => hierarchy && hierarchy.relatedCollections[collection.slug]?.usesHeaderPicker,
-  )
-
-  useEffect(() => {
-    if (!hasHierarchyFields) {
-      return
-    }
-
-    let isActive = true
-
-    void getDocumentSlots({ collectionSlug: collection.slug, only: 'hierarchy-picker-icons' }).then(
-      ({ HierarchyPickerIcons }) => {
-        if (isActive) {
-          setHierarchyPickerIcons(HierarchyPickerIcons ?? {})
-        }
-      },
-      () => {
-        if (isActive) {
-          setHierarchyPickerIcons({})
-        }
-      },
-    )
-
-    return () => {
-      isActive = false
-    }
-  }, [collection.slug, getDocumentSlots, hasHierarchyFields])
 
   const select = useMemo<SelectType>(() => {
     return unflatten(
@@ -367,54 +332,27 @@ export const EditManyDrawerContent: React.FC<EditManyDrawerContentProps> = (prop
             {selectedFields.length === 0 ? null : (
               <div className={`${baseClass}__edit`}>
                 <RequiredFieldsInfo fields={selectedFields.map(({ value }) => value.field)} />
-                <div className="render-fields">
-                  {selectedFields.map((option, i) => {
-                    const {
-                      value: { field, fieldPermissions, path },
-                    } = option
+                <BulkHierarchyFields collectionSlug={collection.slug}>
+                  <div className="render-fields">
+                    {selectedFields.map((option, i) => {
+                      const {
+                        value: { field, fieldPermissions, path },
+                      } = option
 
-                    if (field.type === 'relationship' && typeof field.relationTo === 'string') {
-                      const hierarchy = getEntityConfig({
-                        collectionSlug: field.relationTo,
-                      })?.hierarchy
-
-                      const relatedCollection = hierarchy
-                        ? hierarchy.relatedCollections[collection.slug]
-                        : undefined
-
-                      if (
-                        relatedCollection?.usesHeaderPicker &&
-                        relatedCollection.fieldName === path
-                      ) {
-                        const icons = hierarchyPickerIcons?.[field.relationTo]
-
-                        return (
-                          <HierarchyFieldClient
-                            field={field}
-                            Icon={icons?.FieldIcon}
-                            key={path}
-                            MoveDrawerIcon={icons?.MoveDrawerIcon}
-                            path={path}
-                            permissions={fieldPermissions}
-                            readOnly={hierarchyPickerIcons === undefined}
-                          />
-                        )
-                      }
-                    }
-
-                    return (
-                      <RenderField
-                        clientFieldConfig={field}
-                        indexPath=""
-                        key={`${path}-${i}`}
-                        parentPath=""
-                        parentSchemaPath=""
-                        path={path}
-                        permissions={fieldPermissions}
-                      />
-                    )
-                  })}
-                </div>
+                      return (
+                        <RenderField
+                          clientFieldConfig={field}
+                          indexPath=""
+                          key={`${path}-${i}`}
+                          parentPath=""
+                          parentSchemaPath=""
+                          path={path}
+                          permissions={fieldPermissions}
+                        />
+                      )
+                    })}
+                  </div>
+                </BulkHierarchyFields>
               </div>
             )}
           </div>

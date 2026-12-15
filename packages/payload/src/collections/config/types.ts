@@ -425,14 +425,6 @@ export type BaseFilter = (args: {
 export type BaseListFilter = BaseFilter
 
 export type CollectionIconProps = {
-  placement?:
-    | 'document-header'
-    | 'grid-card'
-    | 'hierarchy-field'
-    | 'move-drawer'
-    | 'sidebar-tab'
-    | 'sidebar-tree'
-    | 'table-cell'
   sizeVariant: 'default' | 'small'
 }
 

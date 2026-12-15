@@ -1,12 +1,9 @@
 'use client'
 
-import type { ContextType } from 'react'
-
 import { useModal } from '@faceless-ui/modal'
 import { getDataFromFormState } from 'payload/shared'
 import React from 'react'
 
-import { FieldRendererContext } from '../../../forms/RenderFields/context.js'
 import { PlusIcon } from '../../../icons/Plus/index.js'
 import { useAuth } from '../../../providers/Auth/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
@@ -18,7 +15,7 @@ import { DialogModal } from '../../Dialog/DialogModal/index.js'
 import { DialogTitle } from '../../Dialog/DialogTitle/index.js'
 import { Dropzone } from '../../Dropzone/index.js'
 import { ErrorPill } from '../../ErrorPill/index.js'
-import { HierarchyFieldClient } from '../../Hierarchy/Field/index.client.js'
+import { BulkHierarchyFields } from '../../Hierarchy/Field/BulkHierarchyFields.js'
 import { LoadingOverlay } from '../../Loading/index.js'
 import { ActionsBar } from '../ActionsBar/index.js'
 import { AddFilesView } from '../AddFilesView/index.js'
@@ -81,38 +78,8 @@ export function AddingFilesView({ modalSlug }: Props) {
 
   const collectionConfig = getEntityConfig({ collectionSlug })
 
-  const { HierarchyPickerIcons } = documentSlots
-  const renderHierarchyField = React.useCallback<ContextType<typeof FieldRendererContext>>(
-    ({ field, path, permissions, readOnly }) => {
-      if (field.type !== 'relationship' || typeof field.relationTo !== 'string') {
-        return
-      }
-
-      const hierarchy = getEntityConfig({ collectionSlug: field.relationTo })?.hierarchy
-      const relatedCollection = hierarchy ? hierarchy.relatedCollections[collectionSlug] : undefined
-
-      if (!relatedCollection?.usesHeaderPicker || relatedCollection.fieldName !== path) {
-        return
-      }
-
-      const icons = HierarchyPickerIcons?.[field.relationTo]
-
-      return (
-        <HierarchyFieldClient
-          field={field}
-          Icon={icons?.FieldIcon}
-          MoveDrawerIcon={icons?.MoveDrawerIcon}
-          path={path}
-          permissions={permissions}
-          readOnly={readOnly}
-        />
-      )
-    },
-    [collectionSlug, getEntityConfig, HierarchyPickerIcons],
-  )
-
   return (
-    <FieldRendererContext value={renderHierarchyField}>
+    <BulkHierarchyFields collectionSlug={collectionSlug}>
       <DialogModal className={baseClass} size="large" slug={modalSlug}>
         <Dropzone
           className={`${baseClass}__dropzone`}
@@ -196,6 +163,6 @@ export function AddingFilesView({ modalSlug }: Props) {
         />
         <DiscardWithoutSaving />
       </DialogModal>
-    </FieldRendererContext>
+    </BulkHierarchyFields>
   )
 }
