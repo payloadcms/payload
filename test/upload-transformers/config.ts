@@ -68,86 +68,6 @@ export default buildConfigWithDefaults({
         fields: [],
         upload: { staticDir: path.resolve(dirname, 'media') },
       },
-      {
-        slug: 'sharp-image-sizes',
-        fields: [],
-        upload: {
-          imageSizes: [
-            { name: 'preview', fit: 'contain', height: 24, width: 24 },
-            { name: 'padded', height: 24, width: 24 },
-            { name: 'stretched', height: 24, width: 24 },
-            { name: 'leftCrop', fit: 'cover', height: 24, width: 24 },
-            { name: 'focalCrop', fit: 'cover', height: 24, width: 24 },
-          ],
-          staticDir: path.resolve(dirname, 'media'),
-          transformers: [
-            sharpTransformer({
-              variants: {
-                leftCrop: { position: 'left' },
-                padded: { background: '#ffffff', fit: 'contain', position: 'bottom' },
-                stretched: { fit: 'fill' },
-              },
-            }),
-          ],
-        },
-        versions: false,
-      },
-      {
-        slug: 'sharp-small-images',
-        fields: [],
-        upload: {
-          imageSizes: [
-            { name: 'skipped', height: 96, width: 96 },
-            { name: 'retained', height: 96, width: 96 },
-            { name: 'retainedCover', fit: 'cover', width: 48 },
-            { name: 'enlarged', height: 48, width: 96 },
-          ],
-          staticDir: path.resolve(dirname, 'media'),
-          transformers: [
-            sharpTransformer({
-              variants: {
-                enlarged: { onSmallerImage: 'enlarge' },
-                retained: { fit: 'contain', format: 'webp', onSmallerImage: 'retain', quality: 20 },
-                retainedCover: { onSmallerImage: 'retain' },
-              },
-            }),
-          ],
-        },
-        versions: false,
-      },
-      {
-        slug: 'sharp-image-quality',
-        fields: [],
-        upload: {
-          imageSizes: [
-            { name: 'qualityOnly' },
-            { name: 'providerFormat' },
-            { name: 'legacyJpegFormat' },
-            { name: 'avifFormat' },
-            { name: 'defaultSize', width: 48 },
-            { name: 'skipSmaller', width: 48 },
-            { name: 'qualitySize', width: 48 },
-          ],
-          staticDir: path.resolve(dirname, 'media'),
-          transformers: [
-            sharpTransformer({
-              variants: {
-                avifFormat: { format: 'avif', quality: 55 },
-                providerFormat: { formatOptions: { format: sharp.format.webp }, quality: 37 },
-                // Sharp accepts the jpg alias at runtime, but its type only lists jpeg.
-                legacyJpegFormat: {
-                  formatOptions: { format: 'jpg' as keyof typeof sharp.format },
-                  quality: 28,
-                },
-                qualityOnly: { quality: 20 },
-                qualitySize: { quality: 20 },
-                skipSmaller: { onSmallerImage: 'skip' },
-              },
-            }),
-          ],
-        },
-        versions: false,
-      },
       withUploadConfig({
         collection: TransformerMedia,
         upload: { transformers: [copiedSharp, ...testTransformers] },
@@ -162,13 +82,24 @@ export default buildConfigWithDefaults({
         collection: OutsideFitMedia,
         upload: {
           imageSizes: [
-            { name: 'cover', fit: 'cover', height: 40, width: 40 },
-            { name: 'outside', height: 40, width: 40 },
+            { name: 'preview', fit: 'contain', height: 24, width: 24 },
+            { name: 'padded', height: 24, width: 24 },
+            { name: 'stretched', height: 24, width: 24 },
+            { name: 'leftCrop', fit: 'cover', height: 24, width: 24 },
+            { name: 'cover', fit: 'cover', height: 24, width: 24 },
+            { name: 'outside', height: 24, width: 24 },
+            { name: 'retained', height: 96, width: 96 },
           ],
           transformers: [
             sharpTransformer({
               dynamic: { fit: 'outside' },
-              variants: { outside: { fit: 'outside' } },
+              variants: {
+                leftCrop: { position: 'left' },
+                outside: { fit: 'outside' },
+                padded: { background: '#ffffff', fit: 'contain', position: 'bottom' },
+                retained: { fit: 'contain', format: 'webp', onSmallerImage: 'retain', quality: 20 },
+                stretched: { fit: 'fill' },
+              },
             }),
           ],
         },

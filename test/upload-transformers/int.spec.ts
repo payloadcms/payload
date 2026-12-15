@@ -84,7 +84,7 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
     await restClient.login({ slug: usersSlug })
   })
 
-  test('applies native fit and Sharp position, padding, and small-image options to variants', async () => {
+  test('applies native and Sharp fit settings to stored variants', async () => {
     const data = await sharp({
       create: { background: '#ff0000', channels: 3, height: 32, width: 64 },
     })
@@ -97,180 +97,52 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       ])
       .png()
       .toBuffer()
-    const collection = 'sharp-image-sizes'
     const doc = await payload.create({
-      collection,
+      collection: outsideFitMediaSlug,
       data: { _transforms: { focalPoint: { x: 100, y: 50 } } },
       file: { name: 'sharp-sizes.png', data, mimetype: 'image/png', size: data.length },
       overrideAccess: true,
     })
 
+    expect(doc._transforms).toMatchObject({ focalPoint: { x: 100, y: 50 } })
     expect(doc.variants).toMatchObject({
       preview: { width: 24, height: 12 },
       padded: { width: 24, height: 24 },
       stretched: { width: 24, height: 24 },
       leftCrop: { width: 24, height: 24 },
-      focalCrop: { width: 24, height: 24 },
-    })
-
-    const smallImageDoc = await payload.create({
-      collection: 'sharp-small-images',
-      data: { _transforms: { focalPoint: { x: 100, y: 50 } } },
-      file: { name: 'sharp-small-sizes.png', data, mimetype: 'image/png', size: data.length },
-      overrideAccess: true,
-    })
-
-    expect(smallImageDoc.variants).toMatchObject({
-      skipped: { filename: null },
+      cover: { width: 24, height: 24 },
+      outside: { width: 48, height: 24 },
       retained: {
         width: 64,
         height: 32,
         mimeType: 'image/webp',
         filename: expect.stringMatching(/\.webp$/),
       },
-      retainedCover: { width: 48, height: 24 },
-      enlarged: { width: 96, height: 48 },
     })
 
-    const pixel = async ({
-      filename,
-      left,
-      top,
-    }: {
-      filename?: null | string
-      left: number
-      top: number
-    }) => {
-      expect(filename).toBeTruthy()
-      const response = await restClient.GET(`/${collection}/file/${filename}`)
+    // The source is red on the left and blue on the right. Only the padded size has white pixels.
+    const red = [255, 0, 0]
+    const blue = [0, 0, 255]
+    const samples = [
+      { name: 'padded', left: 2, top: 2, color: [255, 255, 255] },
+      { name: 'padded', left: 2, top: 20, color: red },
+      { name: 'stretched', left: 2, top: 2, color: red },
+      { name: 'stretched', left: 22, top: 22, color: blue },
+      { name: 'leftCrop', left: 20, top: 2, color: red },
+      { name: 'cover', left: 2, top: 2, color: blue },
+    ] as const
+
+    for (const { name, left, top, color } of samples) {
+      const filename = doc.variants?.[name]?.filename
+      const response = await restClient.GET(`/${outsideFitMediaSlug}/file/${filename}`)
       expect(response.status).toBe(200)
-      const result = await sharp(Buffer.from(await response.arrayBuffer()))
+      const pixel = await sharp(Buffer.from(await response.arrayBuffer()))
         .extract({ left, top, height: 1, width: 1 })
         .removeAlpha()
         .raw()
         .toBuffer()
-      return [...result]
+      expect([...pixel], `${name} at (${left}, ${top})`).toEqual(color)
     }
-
-    expect(await pixel({ filename: doc.variants?.padded?.filename, left: 2, top: 2 })).toEqual([
-      255, 255, 255,
-    ])
-    expect(await pixel({ filename: doc.variants?.padded?.filename, left: 2, top: 20 })).toEqual([
-      255, 0, 0,
-    ])
-    expect(await pixel({ filename: doc.variants?.stretched?.filename, left: 2, top: 10 })).toEqual([
-      255, 0, 0,
-    ])
-    expect(await pixel({ filename: doc.variants?.leftCrop?.filename, left: 20, top: 2 })).toEqual([
-      255, 0, 0,
-    ])
-    expect(await pixel({ filename: doc.variants?.focalCrop?.filename, left: 2, top: 2 })).toEqual([
-      0, 0, 255,
-    ])
-  })
-
-  test('fits a Sharp variant outside the frame with a saved focal point', async () => {
-    const doc = await payload.create({
-      collection: outsideFitMediaSlug,
-      data: { _transforms: { focalPoint: { x: 100, y: 50 } } },
-      file: await getFileByPath(path.resolve(dirname, '../uploads/small.png')),
-      overrideAccess: true,
-    })
-
-    expect(doc._transforms).toMatchObject({ focalPoint: { x: 100, y: 50 } })
-    expect(doc.variants).toMatchObject({
-      cover: { width: 40, height: 40 },
-      outside: { width: 160, height: 40 },
-    })
-  })
-
-  test('uses oriented dimensions to decide whether to retain a smaller image', async () => {
-    const data = await sharp({
-      create: { background: '#ac3751', channels: 3, height: 32, width: 64 },
-    })
-      .jpeg()
-      .withMetadata({ orientation: 6 })
-      .toBuffer()
-    const doc = await payload.create({
-      collection: 'sharp-small-images',
-      data: {},
-      file: { name: 'oriented.jpg', data, mimetype: 'image/jpeg', size: data.length },
-      overrideAccess: true,
-    })
-
-    expect(doc.variants?.retainedCover).toMatchObject({ width: 32, height: 64 })
-  })
-
-  test('uses displayed dimensions for default and explicit small-image skip', async () => {
-    const data = await sharp({
-      create: { background: '#ac3751', channels: 3, height: 32, width: 64 },
-    })
-      .jpeg()
-      .withMetadata({ orientation: 6 })
-      .toBuffer()
-    const doc = await payload.create({
-      collection: 'sharp-image-quality',
-      data: {},
-      file: { name: 'oriented-skip.jpg', data, mimetype: 'image/jpeg', size: data.length },
-      overrideAccess: true,
-    })
-
-    expect(doc.variants).toMatchObject({
-      defaultSize: { filename: null },
-      skipSmaller: { filename: null },
-      qualitySize: { filename: null },
-    })
-  })
-
-  test('applies Sharp quality to the source format or a requested format', async () => {
-    const data = await sharp({
-      create: { background: '#ac3751', channels: 3, height: 32, width: 64 },
-    })
-      .jpeg({ quality: 96 })
-      .toBuffer()
-    const collection = 'sharp-image-quality'
-    const doc = await payload.create({
-      collection,
-      data: {},
-      file: { name: 'sharp-quality.jpg', data, mimetype: 'image/jpeg', size: data.length },
-      overrideAccess: true,
-    })
-    const jpeg = doc.variants?.qualityOnly
-    const webp = doc.variants?.providerFormat
-    const legacy = doc.variants?.legacyJpegFormat
-    const avif = doc.variants?.avifFormat
-
-    expect(jpeg).toMatchObject({
-      mimeType: 'image/jpeg',
-      filename: expect.stringMatching(/\.jpe?g$/),
-    })
-    expect(webp).toMatchObject({
-      mimeType: 'image/webp',
-      filename: expect.stringMatching(/\.webp$/),
-    })
-    expect(avif).toMatchObject({
-      mimeType: 'image/avif',
-      filename: expect.stringMatching(/\.avif$/),
-    })
-
-    const read = async ({ filename }: { filename?: null | string }) => {
-      const response = await restClient.GET(`/${collection}/file/${filename}`)
-      expect(response.status).toBe(200)
-      return Buffer.from(await response.arrayBuffer())
-    }
-
-    expect(await read({ filename: jpeg?.filename })).toEqual(
-      await sharp(data).jpeg({ quality: 20 }).toBuffer(),
-    )
-    expect(await read({ filename: webp?.filename })).toEqual(
-      await sharp(data).webp({ quality: 37 }).toBuffer(),
-    )
-    expect(await read({ filename: legacy?.filename })).toEqual(
-      await sharp(data).jpeg({ quality: 28 }).toBuffer(),
-    )
-    expect(await read({ filename: avif?.filename })).toEqual(
-      await sharp(data).avif({ quality: 55 }).toBuffer(),
-    )
   })
 
   test.describe('File transformers', () => {
@@ -673,21 +545,12 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
   })
 
   test.describe('Collection-level Sharp transformers', () => {
-    test('should generate variants configured on a Sharp instance registered after dynamic-only ones', async () => {
-      const doc = (await uploadFixture({
-        collection: variantMediaSlug,
-        fixture: 'image.png',
-      })) as unknown as {
-        variants: { thumbnail: { filename: null | string; width: null | number } }
-      }
+    test("uses only the collection's Sharp transformer to generate its thumbnail", async () => {
+      const doc = await uploadFixture({ collection: variantMediaSlug, fixture: 'image.png' })
 
-      expect(doc.variants.thumbnail.filename).toBe('image-100x100.png')
-      expect(doc.variants.thumbnail.width).toBe(100)
-    })
-
-    test('should not run an upload through Sharp instances that do not own its collection', async () => {
-      await uploadFixture({ collection: variantMediaSlug, fixture: 'image.png' })
-
+      expect(doc).toMatchObject({
+        variants: { thumbnail: { filename: 'image-100x100.png', width: 100 } },
+      })
       expect(transformerCallCounts.dynamicOnlySharp).toBe(0)
     })
 

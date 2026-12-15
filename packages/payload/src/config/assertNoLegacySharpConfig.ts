@@ -11,7 +11,7 @@ const REMOVED_UPLOAD_FIELDS = [
 ]
 
 const MIGRATION_HINT =
-  'Run `npx @payloadcms/codemod --transform migrate-sharp-to-transformer` to migrate automatically, or see https://payloadcms.com/docs/upload/transformers.'
+  'For static v3 Sharp settings, run `npx @payloadcms/codemod --transform migrate-sharp-to-transformer`.'
 
 /** Report removed upload options from JavaScript configs together, before transformers initialize. */
 export function assertNoLegacySharpConfig({ config }: { config: Config }): void {
@@ -21,7 +21,8 @@ export function assertNoLegacySharpConfig({ config }: { config: Config }): void 
     errors.push('The top-level `sharp` config option was removed in Payload 4.0.')
   }
 
-  if (config.upload && 'transformers' in config.upload) {
+  const hasGlobalTransformers = config.upload && 'transformers' in config.upload
+  if (hasGlobalTransformers) {
     errors.push(
       'Global `upload.transformers` was removed. Move each transformer to the corresponding collection under `upload.transformers`.',
     )
@@ -47,6 +48,9 @@ export function assertNoLegacySharpConfig({ config }: { config: Config }): void 
   }
 
   if (errors.length > 0) {
-    throw new InvalidConfiguration(`${errors.join(' ')} ${MIGRATION_HINT}`)
+    if (!hasGlobalTransformers) {
+      errors.push(MIGRATION_HINT)
+    }
+    throw new InvalidConfiguration(errors.join(' '))
   }
 }

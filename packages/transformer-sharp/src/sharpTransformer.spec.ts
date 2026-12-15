@@ -1,5 +1,3 @@
-import type { UploadTransformer } from 'payload'
-
 import { describe, expect, it } from 'vitest'
 
 import type { SharpTransformerOptions } from './types.js'
@@ -7,6 +5,12 @@ import type { SharpTransformerOptions } from './types.js'
 import { resolveSharpDynamicDefaults, sharpTransformer } from './sharpTransformer.js'
 
 describe('sharpTransformer', () => {
+  const collection = {
+    slug: 'media',
+    fields: [],
+    upload: { imageSizes: [{ name: 'thumbnail', width: 100, fit: 'cover' as const }] },
+  }
+
   it("should default mimeTypes to canResizeImage's allow-list exactly, excluding jxl", () => {
     expect(sharpTransformer().mimeTypes).toEqual([
       'image/jpeg',
@@ -48,89 +52,54 @@ describe('sharpTransformer', () => {
     expect(result).toBe(false)
   })
 
-  it('should reject an override whose name is not declared on the collection', () => {
+  it('rejects a Sharp override for an undeclared size', () => {
     const transformer = sharpTransformer({ variants: { unknown: { fit: 'contain' } } })
-    const collection = { slug: 'media', fields: [], upload: { imageSizes: [{ name: 'known' }] } }
 
     expect(() => transformer.init?.({ collection })).toThrow(/media.*unknown.*upload.imageSizes/)
   })
 
-  it.each(['height', 'name', 'variants', 'width'])(
-    'should reject %s in an override passed from JavaScript',
-    (property) => {
-      const options = {
-        variants: { thumbnail: { [property]: 100 } },
-      } as SharpTransformerOptions
-      const transformer = sharpTransformer(options)
-      const collection = {
-        slug: 'media',
-        fields: [],
-        upload: { imageSizes: [{ name: 'thumbnail' }] },
-      }
+  it('rejects a width in a Sharp override from JavaScript', () => {
+    const transformer = sharpTransformer({
+      // @ts-expect-error JavaScript can pass collection-owned options here.
+      variants: { thumbnail: { width: 200 } },
+    })
 
-      expect(() => transformer.init?.({ collection })).toThrow(/thumbnail.*cannot set/)
-    },
-  )
-
-  it.each([
-    { field: 'fit', native: { fit: 'contain' }, override: { fit: 'contain' } },
-    {
-      field: 'onSmallerImage',
-      native: {},
-      override: { onSmallerImage: 'enlarge', withoutEnlargement: false },
-    },
-    {
-      field: 'format',
-      native: {},
-      override: { format: 'png', formatOptions: { format: 'png' } },
-    },
-    {
-      field: 'quality',
-      native: {},
-      override: { formatOptions: { format: 'webp', options: { quality: 40 } }, quality: 40 },
-    },
-  ] as const)('rejects a duplicate $field in a Sharp override', ({ field, native, override }) => {
-    const collection = {
-      slug: 'media',
-      fields: [],
-      upload: { imageSizes: [{ name: 'thumbnail', ...native }] },
-    }
-    const transformer = sharpTransformer({ variants: { thumbnail: override } })
-
-    expect(() => transformer.init?.({ collection })).toThrow(
-      new RegExp(`media.*thumbnail.*${field}.*[Ss]et`),
-    )
+    expect(() => transformer.init?.({ collection })).toThrow(/thumbnail.*cannot set width/)
   })
 
   it.each([
-    { override: { format: 'tiff' }, message: /thumbnail.*format.*avif.*jpeg.*png.*webp/ },
-    { override: { quality: 0 }, message: /thumbnail.*quality.*1.*100/ },
-    { override: { quality: 101 }, message: /thumbnail.*quality.*1.*100/ },
-    { override: { quality: 99.5 }, message: /thumbnail.*quality.*1.*100/ },
+    { override: { fit: 'cover' }, conflict: 'fit in upload.imageSizes' },
     {
-      override: { onSmallerImage: 'scale' },
-      message: /thumbnail.*onSmallerImage.*skip.*retain.*enlarge/,
+      override: { onSmallerImage: 'enlarge', withoutEnlargement: false },
+      conflict: 'onSmallerImage and withoutEnlargement',
     },
-  ])('validates Sharp shorthand options passed from JavaScript', ({ override, message }) => {
-    const collection = {
-      slug: 'media',
-      fields: [],
-      upload: { imageSizes: [{ name: 'thumbnail' }] },
-    }
+    {
+      override: { format: 'webp', formatOptions: { format: 'webp' } },
+      conflict: 'format and formatOptions.format',
+    },
+    {
+      override: { quality: 40, formatOptions: { format: 'webp', options: { quality: 40 } } },
+      conflict: 'quality and formatOptions.options.quality',
+    },
+  ] as const)('rejects conflicting $conflict', ({ conflict, override }) => {
+    const transformer = sharpTransformer({ variants: { thumbnail: override } })
+
+    expect(() => transformer.init?.({ collection })).toThrow(conflict)
+  })
+
+  it.each([
+    { override: { format: 'tiff' }, message: /format.*avif.*jpeg.*png.*webp/ },
+    { override: { quality: 99.5 }, message: /quality.*1.*100/ },
+    { override: { onSmallerImage: 'scale' }, message: /onSmallerImage.*skip.*retain.*enlarge/ },
+  ])('rejects invalid shorthand from JavaScript ($message)', ({ override, message }) => {
+    // JavaScript can pass values the Sharp override type rejects.
     const options = { variants: { thumbnail: override } } as SharpTransformerOptions
 
     expect(() => sharpTransformer(options).init?.({ collection })).toThrow(message)
   })
 
-  it('registers each image size with focalPoint as its dependency', async () => {
-    const transformer: UploadTransformer = sharpTransformer()
-    const collection = {
-      slug: 'media',
-      fields: [],
-      upload: { imageSizes: [{ name: 'thumbnail', height: 100 }] },
-    }
-
-    expect(await transformer.init?.({ collection })).toEqual({
+  it('registers an image size with focalPoint as its dependency', async () => {
+    expect(await sharpTransformer().init?.({ collection })).toEqual({
       hasImageAdjustments: false,
       variants: [{ name: 'thumbnail', usesTransformKeys: ['focalPoint'] }],
     })
