@@ -1,5 +1,6 @@
 'use client'
 import { getTranslation } from '@payloadcms/translations'
+import { hasDraftsEnabled } from 'payload/shared'
 import React, {
   useCallback,
   useEffect,
@@ -43,6 +44,7 @@ export const HierarchyModalContent = function HierarchyModalContent({
   closeModal,
   columnBrowserRef,
   confirmLabel,
+  confirmMoveToRoot = false,
   disabledIds,
   filterByCollection,
   hasMany = false,
@@ -88,6 +90,7 @@ export const HierarchyModalContent = function HierarchyModalContent({
   const [previousPath, setPreviousPath] = useState<PathSegment[] | undefined>()
   const [isLoadingPath, setIsLoadingPath] = useState(Boolean(initialSelections?.length))
   const [hasSelectedDestination, setHasSelectedDestination] = useState(false)
+  const [isRootSelected, setIsRootSelected] = useState(false)
   const hasLoadedPathRef = React.useRef(false)
   const firstSelection = initialSelections?.[0]
 
@@ -101,6 +104,8 @@ export const HierarchyModalContent = function HierarchyModalContent({
       const { ancestorIds, path } = await fetchAncestorPath({
         api,
         collectionSlug: hierarchyCollectionSlug,
+        draft:
+          collectionConfig?.nestedDocs && hasDraftsEnabled(collectionConfig) ? true : undefined,
         itemId,
         locale,
         parentFieldName: parentFieldName_internal,
@@ -135,8 +140,18 @@ export const HierarchyModalContent = function HierarchyModalContent({
   const ancestorsWithSelections = useMemo(() => new Set<number | string>(), [])
 
   const handleSave = useCallback(() => {
-    onSave({ closeModal, selections })
-  }, [onSave, selections, closeModal])
+    if (isRootSelected) {
+      onMoveToRoot?.()
+    } else {
+      onSave({ closeModal, selections })
+    }
+  }, [closeModal, isRootSelected, onMoveToRoot, onSave, selections])
+
+  const handleSelectRoot = () => {
+    setIsRootSelected(true)
+    setHasSelectedDestination(false)
+    setSelections(new Map())
+  }
 
   const handleSelect = useCallback(
     ({
@@ -147,6 +162,7 @@ export const HierarchyModalContent = function HierarchyModalContent({
       path: Array<{ id: number | string; title: string }>
     }) => {
       setHasSelectedDestination(true)
+      setIsRootSelected(false)
       setSelections((prev) => {
         return selectHierarchyItem({ id, current: prev, hasMany, path })
       })
@@ -161,6 +177,7 @@ export const HierarchyModalContent = function HierarchyModalContent({
   const handleCancel = useCallback(() => {
     setSelections(createHierarchySelections({ hasMany, initialSelections }))
     setHasSelectedDestination(false)
+    setIsRootSelected(false)
     closeModal()
   }, [closeModal, hasMany, initialSelections])
 
@@ -170,6 +187,7 @@ export const HierarchyModalContent = function HierarchyModalContent({
     () => ({
       selectItem: ({ id, path }: SelectionWithPath) => {
         setHasSelectedDestination(true)
+        setIsRootSelected(false)
         setSelections((prev) => {
           const next = new Map(prev)
           if (!hasMany) {
@@ -221,14 +239,21 @@ export const HierarchyModalContent = function HierarchyModalContent({
         Icon={Icon}
         isBusy={isBusy}
         isConfirmDisabled={
-          !hasMany && (!hasSelectedDestination || selectionCount === 0 || isDestinationUnchanged)
+          !hasMany &&
+          !isRootSelected &&
+          (!hasSelectedDestination || selectionCount === 0 || isDestinationUnchanged)
         }
         isMultiSelect={hasMany}
         onClear={handleClearAll}
         onConfirm={handleSave}
-        onMoveToRoot={onMoveToRoot}
-        placeholderLabel={t('general:selectLabel', { label: collectionLabelSingular })}
+        onMoveToRoot={confirmMoveToRoot ? handleSelectRoot : onMoveToRoot}
+        placeholderLabel={
+          isRootSelected
+            ? t('hierarchy:noParent')
+            : t('general:selectLabel', { label: collectionLabelSingular })
+        }
         previousPath={hasMany ? undefined : previousPath}
+        rootSelected={confirmMoveToRoot ? isRootSelected : undefined}
         selectionCount={selectionCount}
         selectionCountLabel={t('general:selectedCount', {
           count: selectionCount,

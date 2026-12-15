@@ -4,6 +4,7 @@ import {
   combineWhereConstraints,
   DEFAULT_HIERARCHY_TREE_LIMIT,
   formatAdminURL,
+  hasDraftsEnabled,
   HIERARCHY_CONTENTS_FIELD,
 } from 'payload/shared'
 import * as qs from 'qs-esm'
@@ -54,6 +55,8 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
   } = useConfig()
 
   const collectionConfig = getEntityConfig({ collectionSlug: hierarchyCollectionSlug })
+  const draft =
+    collectionConfig?.nestedDocs && hasDraftsEnabled(collectionConfig) ? true : undefined
   const hierarchyConfig =
     collectionConfig?.hierarchy && typeof collectionConfig.hierarchy === 'object'
       ? collectionConfig.hierarchy
@@ -93,6 +96,7 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
 
       const queryString = qs.stringify(
         {
+          draft,
           joins: { [HIERARCHY_CONTENTS_FIELD]: false },
           limit: treeLimit,
           locale,
@@ -143,6 +147,7 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
     [
       api,
       baseFilter,
+      draft,
       hierarchyConfig,
       locale,
       parentFieldName,

@@ -614,6 +614,166 @@ test.describe('Nested document tree', () => {
     ).toBeVisible()
   })
 
+  test('should move a selected parent and child directly under the same destination', async ({
+    page,
+  }) => {
+    const {
+      docs: [team],
+    } = await payload.find({
+      collection: pagesSlug,
+      where: { title: { equals: 'Our team' } },
+    })
+    const {
+      docs: [contact],
+    } = await payload.find({
+      collection: pagesSlug,
+      where: { title: { equals: 'Contact' } },
+    })
+    const move = page.getByRole('button', { exact: true, name: 'Move' })
+
+    await expect(move).toHaveCount(0)
+    await page.getByRole('button', { exact: true, name: 'Expand: About us' }).click()
+    await page.getByRole('checkbox', { name: /^Select About us/ }).check()
+    await page.getByRole('checkbox', { name: /^Select Our team/ }).check()
+    await move.press('Enter')
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('Move 2 Nested Pages', { exact: true })).toBeVisible()
+    await expect(dialog.getByRole('button', { exact: true, name: 'About us' })).toBeDisabled()
+    await dialog.getByRole('checkbox', { exact: true, name: 'Contact' }).check()
+
+    try {
+      await dialog.getByRole('button', { exact: true, name: 'Save Draft' }).click()
+      await expect(dialog).toBeHidden()
+      await page.getByRole('button', { exact: true, name: 'Expand: Contact' }).click()
+      await expect(page.getByRole('link', { exact: true, name: 'About us' })).toBeVisible()
+      await page.getByRole('button', { exact: true, name: 'Expand: Our team' }).click()
+      await expect(page.getByRole('link', { exact: true, name: 'Careers' })).toBeVisible()
+
+      const movedTeam = await payload.findByID({
+        collection: pagesSlug,
+        depth: 0,
+        draft: true,
+        id: team.id,
+      })
+      expect(movedTeam.parent).toBe(contact.id)
+      const publishedTeam = await payload.findByID({
+        collection: pagesSlug,
+        depth: 0,
+        id: team.id,
+      })
+      expect(publishedTeam.parent).toBe(aboutID)
+    } finally {
+      await payload.update({
+        collection: pagesSlug,
+        data: { parent: null },
+        draft: true,
+        id: aboutID,
+      })
+      await payload.update({
+        collection: pagesSlug,
+        data: { parent: aboutID },
+        draft: true,
+        id: team.id,
+      })
+    }
+  })
+
+  test('should include Parent in bulk Edit', async ({ page }) => {
+    await page.getByRole('checkbox', { name: /^Select About us/ }).check()
+    await page.getByRole('checkbox', { name: /^Select Contact/ }).check()
+    await page.getByRole('button', { exact: true, name: 'Edit' }).click()
+
+    const drawer = page.locator(`#edit-${pagesSlug}`)
+    await drawer.getByRole('combobox').click()
+    await expect(page.getByRole('option', { exact: true, name: 'Parent document' })).toBeVisible()
+  })
+
+  test('should move a selected parent in the draft tree and keep its child attached', async ({
+    page,
+  }) => {
+    await page.getByRole('checkbox', { name: /^Select About us/ }).check()
+    await page.getByRole('button', { exact: true, name: 'Move' }).press('Enter')
+
+    const dialog = page.getByRole('dialog')
+    const ownDestination = dialog.getByRole('button', { exact: true, name: 'About us' })
+
+    await expect(ownDestination).toBeDisabled()
+    await dialog.getByRole('checkbox', { exact: true, name: 'Contact' }).check()
+    const saveDraft = dialog.getByRole('button', { exact: true, name: 'Save Draft' })
+
+    try {
+      await saveDraft.click()
+      await expect(dialog).toBeHidden()
+      await expect(page.getByRole('link', { exact: true, name: 'About us' })).toHaveCount(0)
+      await page.getByRole('button', { exact: true, name: 'Expand: Contact' }).click()
+      await page.getByRole('button', { exact: true, name: 'Expand: About us' }).click()
+      await expect(page.getByRole('link', { exact: true, name: 'Our team' })).toBeVisible()
+
+      const publishedAbout = await payload.findByID({ collection: pagesSlug, id: aboutID })
+      expect(publishedAbout.parent).toBeFalsy()
+    } finally {
+      await payload.update({
+        collection: pagesSlug,
+        data: { parent: null },
+        draft: true,
+        id: aboutID,
+      })
+    }
+  })
+
+  test('should wait for confirmation before moving a page to the root', async ({ page }) => {
+    const {
+      docs: [team],
+    } = await payload.find({
+      collection: pagesSlug,
+      where: { title: { equals: 'Our team' } },
+    })
+    await page.getByRole('button', { exact: true, name: 'Expand: About us' }).click()
+    await page.getByRole('checkbox', { name: /^Select Our team/ }).check()
+
+    const move = page.getByRole('button', { exact: true, name: 'Move' })
+    const dialog = page.getByRole('dialog')
+    const root = dialog.getByRole('button', { exact: true, name: 'Move to Root' })
+    const confirm = dialog.getByRole('button', { exact: true, name: 'Save Draft' })
+
+    await move.press('Enter')
+    await expect(confirm).toBeDisabled()
+    await root.press('Enter')
+    await expect(root).toHaveAttribute('aria-pressed', 'true')
+    await expect(confirm).toBeEnabled()
+    await expect(dialog.getByText('No Parent', { exact: true })).toBeVisible()
+
+    const pendingTeam = await payload.findByID({ collection: pagesSlug, draft: true, id: team.id })
+    expect(
+      typeof pendingTeam.parent === 'object' ? pendingTeam.parent?.id : pendingTeam.parent,
+    ).toBe(aboutID)
+
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toBeHidden()
+    await move.click()
+    await expect(confirm).toBeDisabled()
+
+    try {
+      await root.click()
+      await confirm.click()
+      await expect(dialog).toBeHidden()
+      await expect(
+        page.getByRole('button', { exact: true, name: 'Expand: Our team' }),
+      ).toBeVisible()
+
+      const movedTeam = await payload.findByID({ collection: pagesSlug, draft: true, id: team.id })
+      expect(movedTeam.parent).toBeFalsy()
+    } finally {
+      await payload.update({
+        collection: pagesSlug,
+        data: { parent: aboutID },
+        draft: true,
+        id: team.id,
+      })
+    }
+  })
+
   test('should clear a hidden child selection when its branch closes', async ({ page }) => {
     await page.getByRole('button', { name: 'Expand: About us', exact: true }).click()
     await page.getByRole('checkbox', { name: /^Select Department 12/ }).check()

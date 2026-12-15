@@ -6,6 +6,7 @@ import type { PathSegment } from '../ColumnBrowser/types.js'
 type FetchAncestorPathArgs = {
   api: string
   collectionSlug: string
+  draft?: boolean
   itemId: number | string
   locale?: string
   parentFieldName: string
@@ -27,6 +28,7 @@ const MAX_HIERARCHY_DEPTH = 20
 export async function fetchAncestorPath({
   api,
   collectionSlug,
+  draft,
   itemId,
   locale,
   parentFieldName,
@@ -36,6 +38,7 @@ export async function fetchAncestorPath({
   const queryString = qs.stringify(
     {
       depth: MAX_HIERARCHY_DEPTH,
+      draft,
       joins: { [HIERARCHY_CONTENTS_FIELD]: false },
       limit: 1,
       locale,
