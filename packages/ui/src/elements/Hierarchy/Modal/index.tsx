@@ -18,6 +18,7 @@ import { useConfig } from '../../../providers/Config/index.js'
 import { useHierarchy } from '../../../providers/Hierarchy/index.js'
 import { useLocale } from '../../../providers/Locale/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
+import { CollectionIcon } from '../../CollectionIcon/index.js'
 import { DialogBody, DialogHeader, DialogModal } from '../../Dialog/index.js'
 import { useDocumentDrawer } from '../../DocumentDrawer/index.js'
 import { DrawerDepthProvider } from '../../Drawer/index.js'
@@ -218,7 +219,11 @@ export const HierarchyModalContent = function HierarchyModalContent({
       <HierarchyModalFooter
         confirmLabel={confirmLabel || t('general:confirm')}
         destinationPath={destinationPath}
-        Icon={Icon}
+        Icon={
+          Icon ?? (
+            <CollectionIcon collectionSlug={hierarchyCollectionSlug} placement="move-drawer" />
+          )
+        }
         isBusy={isBusy}
         isConfirmDisabled={
           !hasMany && (!hasSelectedDestination || selectionCount === 0 || isDestinationUnchanged)
