@@ -1226,7 +1226,7 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     }
   })
 
-  test('single-file restore cannot replace an editable draft that fails the update policy', async ({
+  test('file and document restores cannot replace an editable draft that fails the update policy', async ({
     payload,
   }) => {
     const slug = 'localized-drafts'
@@ -1256,6 +1256,15 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     const before = await payload.db.findVersions({ collection: slug, locale: 'all' })
     const files = await readdir(directory)
     config.access.update = () => ({ caption: { equals: 'editable' } })
+    await expect(
+      payload.restoreVersion({
+        id: String(revision!.id),
+        collection: slug,
+        draft: true,
+        locale: 'fr',
+        overrideAccess: false,
+      }),
+    ).rejects.toMatchObject({ status: 403 })
     await expect(
       payload.restoreFileVersion({
         id: revision!.id,

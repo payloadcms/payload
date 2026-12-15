@@ -214,13 +214,15 @@ export const restoreVersionOperation = async <
     // /////////////////////////////////////
     // fetch previousDoc
     // /////////////////////////////////////
-    const { doc: prevDocWithLocales, version: currentVersion } =
+    const { doc: prevDocWithLocales = doc, version: currentVersion } =
       await getLatestCollectionVersionWithMetadata({
         id: parentDocID,
         config: collectionConfig,
+        fallbackDoc: doc,
         payload,
         query: findOneArgs,
         req,
+        requireLatestAccess: collectionConfig.upload?.localized && hasWherePolicy,
       })
 
     if (collectionConfig.upload?.localized && !overrideAccess) {
@@ -429,7 +431,7 @@ export const restoreVersionOperation = async <
     // beforeChange - Fields
     // /////////////////////////////////////
 
-    let result = await beforeChange({
+    let result = await beforeChange<JsonObject>({
       id: parentDocID,
       collection: collectionConfig,
       context: req.context,
@@ -594,7 +596,7 @@ export const restoreVersionOperation = async <
     // afterOperation - Collection
     // /////////////////////////////////////
 
-    result = await buildAfterOperation({
+    const finalResult = await buildAfterOperation({
       args,
       collection: collectionConfig,
       operation: 'restoreVersion',
@@ -610,7 +612,7 @@ export const restoreVersionOperation = async <
       await completeFileOperationScope({ req })
     }
 
-    return result
+    return finalResult
   } catch (error: unknown) {
     await killTransaction(req)
     if (hasFileOperationScope) {

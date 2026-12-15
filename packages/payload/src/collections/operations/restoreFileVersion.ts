@@ -35,7 +35,7 @@ import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
 import { killTransaction } from '../../utilities/killTransaction.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
-import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
+import { getLatestCollectionVersionWithMetadata } from '../../versions/getLatestCollectionVersion.js'
 import { findStoredVersionForRestore } from './findVersionByID.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
@@ -131,42 +131,16 @@ export async function restoreFileVersionOperation(incomingArgs: Args): Promise<J
       throw new Forbidden(req.t)
     }
     await assertNoCompetingUploadSession({ id: parent.id, collection, req })
-    let current = parent
-    let expectedVersion: { id: number | string; updatedAt: string } | undefined
-    if (draft) {
-      const {
-        docs: [latest],
-      } = await db.findVersions<JsonObject>({
-        collection: collection.slug,
-        limit: 1,
-        locale,
-        pagination: false,
+    const { doc: current = parent, version: expectedVersion } =
+      await getLatestCollectionVersionWithMetadata({
+        id: parentID,
+        config: collection,
+        fallbackDoc: parent,
+        payload: req.payload,
+        query,
         req,
-        sort: '-updatedAt',
-        where: { and: [{ parent: { equals: parentID } }, { latest: { equals: true } }] },
+        requireLatestAccess: typeof update === 'object' || typeof read === 'object',
       })
-      if (latest) {
-        expectedVersion = { id: latest.id, updatedAt: latest.updatedAt }
-        if (typeof update === 'object' || typeof read === 'object') {
-          const { docs: allowed } = await db.findVersions({
-            collection: collection.slug,
-            limit: 1,
-            locale,
-            pagination: false,
-            req,
-            select: { id: true },
-            where: combineQueries(
-              { id: { equals: latest.id } },
-              appendVersionToQueryKey(query.where),
-            ),
-          })
-          if (!allowed.length) {
-            throw new Forbidden(req.t)
-          }
-        }
-        current = { ...latest.version, id: parentID }
-      }
-    }
     if (collection.trash && current.deletedAt) {
       throw new Forbidden(req.t)
     }

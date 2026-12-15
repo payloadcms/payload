@@ -4,6 +4,7 @@ import type { Payload, PayloadRequest, Where } from '../types/index.js'
 import type { TypeWithVersion } from './types.js'
 
 import { combineQueries } from '../database/combineQueries.js'
+import { Forbidden } from '../errors/Forbidden.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { appendVersionToQueryKey } from './drafts/appendVersionToQueryKey.js'
 
@@ -13,15 +14,19 @@ type Args = {
   payload: Payload
   query: FindOneArgs
   req?: PayloadRequest
+  /** Reject a filtered-out latest draft instead of falling back to the published document. */
+  requireLatestAccess?: boolean
 }
 
 export const getLatestCollectionVersionWithMetadata = async <T extends TypeWithID = any>({
   id,
   config,
+  fallbackDoc,
   payload,
   query,
   req,
-}: Args): Promise<{
+  requireLatestAccess,
+}: { fallbackDoc?: T } & Args): Promise<{
   doc: T | undefined
   version?: Pick<TypeWithVersion<T>, 'id' | 'updatedAt'>
 }> => {
@@ -30,18 +35,36 @@ export const getLatestCollectionVersionWithMetadata = async <T extends TypeWithI
   }
 
   if (hasDraftsEnabled(config)) {
-    const {
-      docs: [latestVersion],
-    } = await payload.db.findVersions<T>({
+    const versionQuery = {
       collection: config.slug,
       limit: 1,
       locale: req?.locale || query.locale,
       pagination: false,
       req,
+    }
+    const {
+      docs: [latestVersion],
+    } = await payload.db.findVersions<T>({
+      ...versionQuery,
       sort: '-updatedAt',
-      where: combineQueries(appendVersionToQueryKey(query.where), whereQuery),
+      where: requireLatestAccess
+        ? whereQuery
+        : combineQueries(appendVersionToQueryKey(query.where), whereQuery),
     })
     if (latestVersion) {
+      if (requireLatestAccess && query.where) {
+        const { docs } = await payload.db.findVersions({
+          ...versionQuery,
+          select: { id: true },
+          where: combineQueries(
+            { id: { equals: latestVersion.id } },
+            appendVersionToQueryKey(query.where),
+          ),
+        })
+        if (!docs.length) {
+          throw new Forbidden(req?.t)
+        }
+      }
       latestVersion.version.id = id
       return {
         doc: latestVersion.version,
@@ -50,7 +73,7 @@ export const getLatestCollectionVersionWithMetadata = async <T extends TypeWithI
     }
   }
 
-  const doc = await payload.db.findOne<T>({ ...query, req })
+  const doc = fallbackDoc ?? (await payload.db.findOne<T>({ ...query, req }))
   return { doc: doc ?? undefined }
 }
 
