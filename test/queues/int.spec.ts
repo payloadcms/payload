@@ -1,4 +1,5 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb'
+import type { Where } from 'payload'
 import type { Pool } from 'pg'
 
 import path from 'path'
@@ -3200,6 +3201,41 @@ describe('Queues - Payload', () => {
     const runResponse = await payload.jobs.run({ silent: true })
     expect(runResponse.noJobsRemaining).toBe(true)
     expect(runResponse.jobStatus).toBeUndefined()
+  })
+
+  it('should cancel only the scheduled job with the exact input message', async () => {
+    const message = "Editor's Café/UK"
+    const waitUntil = new Date(Date.now() + 60_000)
+    const job = await payload.jobs.queue({
+      input: { message },
+      task: 'CreateSimple',
+      waitUntil,
+    })
+    const otherJob = await payload.jobs.queue({
+      input: { message: `${message} 2` },
+      task: 'CreateSimple',
+      waitUntil,
+    })
+
+    const where: Where = {
+      and: [{ taskSlug: { equals: 'CreateSimple' } }, { 'input.message': { equals: message } }],
+    }
+    const { totalDocs } = await payload.count({ collection: 'payload-jobs', where })
+    expect(totalDocs).toBe(1)
+
+    await payload.jobs.cancel({ where })
+
+    const canceled = await payload.findByID({
+      id: job.id,
+      collection: 'payload-jobs',
+    })
+    const pending = await payload.findByID({
+      id: otherJob.id,
+      collection: 'payload-jobs',
+    })
+    expect(canceled.error).toMatchObject({ cancelled: true })
+    expect(pending.hasError).toBe(false)
+    expect(pending.waitUntil).toBe(waitUntil.toISOString())
   })
 
   it('ensure jobs can be cancelled using payload.jobs.cancel', async () => {
