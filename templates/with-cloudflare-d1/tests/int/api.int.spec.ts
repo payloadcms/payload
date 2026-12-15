@@ -1,3 +1,5 @@
+// @vitest-environment node
+// getPayload starts wrangler's platform proxy, whose esbuild does not run under jsdom
 import { getPayload, Payload } from 'payload'
 import config from '@/payload.config'
 
