@@ -122,9 +122,6 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
       // Faceless retains its trap after trapFocus changes; recreate it to release the old trap.
       key={trapFocus ? 'trapped' : 'untrapped'}
       {...props}
-      aria-modal={
-        props['aria-modal'] ?? (trapFocus && Boolean(focusTrapOptions?.isolateSubtrees ?? true))
-      }
       data-payload-modal-slug={slug}
       focusTrapOptions={options}
       id={modalID}

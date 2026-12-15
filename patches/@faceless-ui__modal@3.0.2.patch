@@ -1,0 +1,20 @@
+diff --git a/dist/asModal/index.js b/dist/asModal/index.js
+--- a/dist/asModal/index.js
++++ b/dist/asModal/index.js
+@@ -20,6 +20,7 @@
+ export const itemBaseClass = 'modal-item';
+ export const asModal = (ModalComponent, slugFromArg) => {
+     const ModalWrap = (props) => {
++        var _a;
+         const modal = useModal();
+         const modalRef = useRef(null);
+         const [layTrap, setLayTrap] = useState(false);
+@@ -123,7 +124,7 @@
+                 `${baseClass}--slug-${slug}`,
+                 className,
+             ].filter(Boolean).join(' ');
+-            const mergedAttributes = Object.assign({ role: Tag !== 'dialog' ? 'dialog' : undefined, open: Tag === 'dialog' ? timedOpen || isOpen : undefined, 'aria-modal': true, 'aria-label': !rest['aria-labelledby'] ? slug : undefined }, rest);
++            const mergedAttributes = Object.assign(Object.assign({ role: Tag !== 'dialog' ? 'dialog' : undefined, open: Tag === 'dialog' ? timedOpen || isOpen : undefined, 'aria-label': !rest['aria-labelledby'] ? slug : undefined }, rest), { 'aria-modal': (_a = rest['aria-modal']) !== null && _a !== void 0 ? _a : (trapFocus && Boolean(focusTrapOptions.isolateSubtrees)) });
+             return ReactDOM.createPortal(_jsx(CSSTransition, { nodeRef: modalRef,
+                 timeout: transTime,
+                 in: isOpen,
