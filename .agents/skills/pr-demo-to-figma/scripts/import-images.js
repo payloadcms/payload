@@ -14,16 +14,31 @@ var ReviewImages = (() => {
   const walk = (n) => [n, ...Array.from(n.children || []).flatMap(walk)]
   const hash = (n) =>
     Array.isArray(n?.fills) ? n.fills.filter((p) => p.type === 'IMAGE' && p.visible !== false) : []
-  const fail = (m) => {
-    throw new Error(m)
+  const fail = (message) => {
+    throw new Error(message)
   }
+  const canonical = (value) =>
+    Array.isArray(value)
+      ? value.map(canonical)
+      : value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map((key) => [key, canonical(value[key])]),
+          )
+        : value
+  const same = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b))
   async function importPage(figma, input, select = true) {
-    const page = await figma.getNodeByIdAsync(input.importPageId)
-    const m = read(page)
+    const page = await figma.getNodeByIdAsync(input.importPageId),
+      m = read(page)
     if (page?.type !== 'PAGE' || m?.runId !== input.runId || m?.reviewId !== input.reviewId)
       fail('Import page ownership mismatch')
     if (select) await figma.setCurrentPageAsync(page)
+    else await page.loadAsync()
     return page
+  }
+  function leafImport(n) {
+    return ['FRAME', 'RECTANGLE'].includes(n?.type) && !(n.children || []).length
   }
   async function prepare(figma, input) {
     if (!/^[a-zA-Z0-9_-]{1,96}$/.test(input.runId) || !input.reviewId)
@@ -55,14 +70,34 @@ var ReviewImages = (() => {
         paints = hash(n)
       if (n?.parent?.id !== page.id || paints.length !== 1 || paints[0].imageHash !== image.hash)
         fail('Imported image/response mismatch: ' + image.id)
+      // The connector attests only its placement node. Never adopt arbitrary descendants.
+      if (!leafImport(n)) fail('Import page contains unexpected content; preserve it')
       images.push({
         ...image,
         paints: JSON.parse(JSON.stringify(paints)),
-        importedDescendantIds: walk(n).map((n) => n.id),
+        importedDescendantIds: [n.id],
       })
     }
     if (!images.length) fail('No successful uploads to validate')
     return { images, createdNodeIds: [], mutatedNodeIds: [] }
+  }
+  function checkTarget({ input, image, n }) {
+    const m = owned(n)
+    if (
+      m?.reviewId !== input.reviewId ||
+      m?.key !== 'screen:' + image.id + ':image' ||
+      m.sourceSha256 !== image.sourceSha256
+    )
+      fail('Target/source ownership mismatch: ' + image.id)
+    let ancestor = n
+    while (ancestor && ancestor.type !== 'PAGE') ancestor = ancestor.parent
+    if (ancestor?.id !== input.pageId) fail('Target belongs to another page')
+    const current = n.fills,
+      previous = image.previousPaints ?? (image.previousHash ? null : [])
+    const desired = image.paints.map((p) => ({ ...p, scaleMode: 'FIT' }))
+    if (!same(current, previous) && !same(current, desired))
+      fail('Target paint changed after inspection: ' + image.id)
+    return m
   }
   async function transfer(figma, input) {
     const page = await figma.getNodeByIdAsync(input.pageId)
@@ -73,44 +108,46 @@ var ReviewImages = (() => {
     for (const image of input.images || []) {
       if (seen.has(image.id)) fail('Duplicate image transfer')
       seen.add(image.id)
-      const n = await figma.getNodeByIdAsync(image.targetNodeId),
-        m = owned(n),
-        paints = hash(n)
-      if (
-        m?.reviewId !== input.reviewId ||
-        m?.key !== 'screen:' + image.id + ':image' ||
-        m.sourceSha256 !== image.sourceSha256
-      )
-        fail('Target/source ownership mismatch: ' + image.id)
-      let ancestor = n
-      while (ancestor && ancestor.type !== 'PAGE') ancestor = ancestor.parent
-      if (ancestor?.id !== page.id) fail('Target belongs to another page')
-      if (
-        paints.length > 1 ||
-        ((paints[0]?.imageHash || null) !== (image.previousHash || null) &&
-          paints[0]?.imageHash !== image.hash)
-      )
-        fail('Target paint changed after inspection: ' + image.id)
       if (
         !image.ok ||
-        !image.importedDescendantIds?.length ||
+        !same(image.importedDescendantIds, [image.placedOnNodeId]) ||
         image.paints?.length !== 1 ||
         image.paints[0].type !== 'IMAGE' ||
         image.paints[0].imageHash !== image.hash
       )
         fail('Validated import receipt required')
-      pending.push({ image, n, m })
+      const n = await figma.getNodeByIdAsync(image.targetNodeId)
+      checkTarget({ input, image, n })
+      pending.push({ image, n })
     }
-    const mutated = []
-    for (const { image, n, m } of pending) {
-      if (hash(n)[0]?.imageHash !== image.hash) {
-        n.fills = image.paints.map((p) => ({ ...p, scaleMode: 'FIT' }))
-        mutated.push(n.id)
+    // Lookups yield. Recheck the entire batch synchronously before the first write.
+    const validated = pending.map(({ image, n }) => ({
+        image,
+        n,
+        m: checkTarget({ input, image, n }),
+      })),
+      mutated = []
+    for (const { image, n, m } of validated) {
+      let changed = false
+      const desired = image.paints.map((p) => ({ ...p, scaleMode: 'FIT' }))
+      if (!same(n.fills, desired)) {
+        n.fills = desired
+        changed = true
       }
-      m.confirmed = { sourceSha256: image.sourceSha256, hash: image.hash, playbackObserved: false }
-      n.setSharedPluginData(NS, 'review', JSON.stringify(m))
-      n.locked = true
-      if (!mutated.includes(n.id)) mutated.push(n.id)
+      if (m.confirmed?.sourceSha256 !== image.sourceSha256 || m.confirmed?.hash !== image.hash) {
+        m.confirmed = {
+          sourceSha256: image.sourceSha256,
+          hash: image.hash,
+          playbackObserved: false,
+        }
+        n.setSharedPluginData(NS, 'review', JSON.stringify(m))
+        changed = true
+      }
+      if (n.locked !== true) {
+        n.locked = true
+        changed = true
+      }
+      if (changed) mutated.push(n.id)
     }
     return {
       receipts: pending.map(({ image }) => ({
@@ -131,7 +168,9 @@ var ReviewImages = (() => {
     const page = await importPage(figma, input, false),
       expected = new Set()
     for (const image of input.images || []) {
-      for (const id of image.importedDescendantIds || []) expected.add(id)
+      if (!same(image.importedDescendantIds, [image.placedOnNodeId]))
+        fail('Import ownership is ambiguous; preserve it')
+      expected.add(image.placedOnNodeId)
       const target = await figma.getNodeByIdAsync(image.targetNodeId),
         m = owned(target)
       if (
@@ -143,7 +182,8 @@ var ReviewImages = (() => {
       )
         fail('Confirm target before removing imports: ' + image.id)
       const n = await figma.getNodeByIdAsync(image.placedOnNodeId)
-      if (n?.parent?.id !== page.id || hash(n)[0]?.imageHash !== image.hash)
+      if (!leafImport(n)) fail('Import page contains unexpected content; preserve it')
+      if (n.parent?.id !== page.id || !same(hash(n), image.paints))
         fail('Imported content changed; preserve import page')
     }
     const actual = walk(page)

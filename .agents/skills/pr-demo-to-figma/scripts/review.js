@@ -1,5 +1,4 @@
-// Inline unchanged in use_figma, then return await ReviewHandoff.apply/relocate/inspect/confirm/verify(figma, INPUT).
-// No network, file discovery, binary data, file creation, or native-video fabrication.
+// Inline unchanged; call one ReviewHandoff method with (figma, INPUT).
 var ReviewHandoff = (() => {
   const DATA_NAMESPACE = 'pr_demo_to_figma',
     DATA = 'review'
@@ -146,15 +145,12 @@ var ReviewHandoff = (() => {
     })
     if (roots.length > 1) fail('Multiple owned roots; reconcile instead of duplicating')
     let root = input.rootId ? await figma.getNodeByIdAsync(input.rootId) : roots[0]
-    if (input.rootId && !root)
-      fail('Requested root is missing; resolve the live root before retrying')
+    if (input.rootId && !root) fail('Requested root is missing; inspect the live root')
     if (
       root &&
       (meta(root)?.key !== 'root' || meta(root)?.reviewId !== id || root.parent?.id !== page.id)
     )
-      fail(
-        'Root is unowned/legacy or belongs to another review/page; inspect and migrate explicitly',
-      )
+      fail('Unowned/legacy root or wrong review/page; inspect before migration')
     if (root && roots[0]?.id !== root.id) fail('Root mapping disagrees with live review')
     if (!root && (!allowCreate || input.create !== true))
       fail('No owned root; explicit create:true required for a new review')
@@ -532,7 +528,6 @@ var ReviewHandoff = (() => {
     c.root = root
     update(root, 'name', bundle.review.title)
     const rootSlot = slot(root, 'Content')
-    const rows = []
     async function row(key, label, build, parent = rootSlot) {
       const rowKey = key.includes(':') ? key : 'row:' + key
       const row = frame(rowKey, parent, label),
@@ -575,7 +570,6 @@ var ReviewHandoff = (() => {
         update(title, 'layoutSizingHorizontal', 'FIXED')
         update(title, 'layoutSizingVertical', 'FILL')
         nativeNodes.add(row)
-        rows.push(row)
         return
       }
       fitFrame(flow)
@@ -592,7 +586,6 @@ var ReviewHandoff = (() => {
       size(title, components.title.width, card.height)
       place(card, title.width + ROW_GAP, 0)
       fitFrame(row)
-      rows.push(row)
     }
     await row('overview', 'Overview', async (content) => {
       const body = await textNode(
@@ -851,7 +844,12 @@ var ReviewHandoff = (() => {
         (n) =>
           n.id !== group.id &&
           n.id !== root.id &&
-          (!meta(n) || !sections.some((s) => 'section:' + s.id === meta(n)?.key)),
+          (!meta(n) ||
+            !sections.some(
+              (s) =>
+                (!input.sectionIds || input.sectionIds.includes(s.id)) &&
+                'section:' + s.id === meta(n)?.key,
+            )),
       )
       do {
         collision = occupied.find(
@@ -890,7 +888,7 @@ var ReviewHandoff = (() => {
       mutatedNodeIds: [...changed],
       conflicts,
       retained,
-      next: 'In a separate call, inspect the settled tree before requesting upload URLs. No media uploaded by apply.',
+      next: 'Inspect in a later call before upload.',
     }
   }
   async function relocate(figma, input) {
@@ -938,7 +936,7 @@ var ReviewHandoff = (() => {
       movedKeys: moves.map((m) => m.key),
       mutatedNodeIds,
       conflicts,
-      next: 'Run apply in a later call to resolve settled native slot IDs and finish layout.',
+      next: 'Apply after component content settles.',
     }
   }
   async function inspect(figma, input) {
@@ -963,6 +961,12 @@ var ReviewHandoff = (() => {
         }
         const hash = paintHash(node, kind === 'screen' ? 'IMAGE' : 'VIDEO'),
           m = node ? meta(node) : null
+        if (
+          kind === 'screen' &&
+          Array.isArray(node?.fills) &&
+          node.fills.filter((p) => p.type === 'IMAGE' && p.visible !== false).length > 1
+        )
+          errors.push(asset.id + ': ambiguous screenshot fills')
         let status = hash ? 'present-unverified' : 'pending'
         if (hash && m?.confirmed?.hash === hash)
           status = m.confirmed.sourceSha256 === asset.sha256 ? 'imported' : 'replacement-pending'
@@ -975,6 +979,7 @@ var ReviewHandoff = (() => {
           hash: hash || null,
           confirmedSourceSha256: m?.confirmed?.sourceSha256 || null,
           confirmedHash: m?.confirmed?.hash || null,
+          paints: Array.isArray(node?.fills) ? node.fills : [],
           status,
           width: node?.width,
           height: node?.height,
@@ -1000,6 +1005,7 @@ var ReviewHandoff = (() => {
   }
   async function confirm(figma, input) {
     const report = await inspect(figma, input),
+      c = await context(figma, input),
       validated = []
     if (report.errors.length)
       fail('Resolve target errors before confirmation: ' + report.errors.join('; '))
@@ -1017,24 +1023,23 @@ var ReviewHandoff = (() => {
         !asset.hash ||
         asset.hash !== receipt.hash
       )
-        fail('Receipt must match intended source SHA256 and actual live paint: ' + receipt.id)
+        fail('Receipt must match source SHA256 and live paint: ' + receipt.id)
       const node = await figma.getNodeByIdAsync(asset.nodeId)
       const m = meta(node)
-      if (
-        m &&
-        (m.reviewId !== input.bundle.review.id ||
-          m.key !==
-            (receipt.kind === 'screenshot' ? 'screen:' : 'video:') +
-              receipt.id +
-              (receipt.kind === 'screenshot' ? ':image' : ':media'))
-      )
+      const key =
+        (receipt.kind === 'screenshot' ? 'screen:' : 'video:') +
+        receipt.id +
+        (receipt.kind === 'screenshot' ? ':image' : ':media')
+      if (m && (m.reviewId !== input.bundle.review.id || m.key !== key))
         fail('Target ownership mismatch')
+      if (c.map.has(key) && c.map.get(key).id !== node.id)
+        fail('Target ownership conflict; resolve the other node first')
       validated.push({
         receipt,
         node,
         m: m || {
           reviewId: input.bundle.review.id,
-          key: 'video:' + receipt.id + ':media',
+          key,
           baseline: {},
         },
       })
@@ -1094,6 +1099,7 @@ var ReviewHandoff = (() => {
     for (const asset of input.bundle.screenshots) {
       const node = c.map.get('screen:' + asset.id + ':image'),
         frame = c.map.get('screen:' + asset.id + ':frame')
+      if (node && !visible(node)) error(asset.id + ': planned screenshot is hidden')
       if (
         !node ||
         !frame ||
@@ -1169,8 +1175,7 @@ var ReviewHandoff = (() => {
       ...report,
       ok: report.errors.length === 0 && warnings.length === 0,
       warnings,
-      scope:
-        'Live structure and paints. Semantic coverage and visual usefulness require inspection; playback requires an observed confirmation.',
+      scope: 'Structure and paints; inspect semantics and playback separately.',
     }
   }
   return { apply, relocate, inspect, confirm, verify }

@@ -181,11 +181,13 @@ def prepare(plan_path, output, cache_dir=None, use_cache=True):
         for recording in plan.get('recordings', []):
             entry = register(recording)
             manifest, manifest_path = {}, None
-            if recording.get('manifest'):
+            if 'manifest' in recording:
                 manifest_path = resolve(recording['manifest'], plan_path.parent)
                 manifest = read_json(manifest_path)
+                require(isinstance(manifest, dict), 'Recording manifest must be an object')
+                require(manifest.get('mp4'), 'Recording manifest must include its MP4 path')
             source = resolve(manifest.get('mp4', recording.get('video')), manifest_path.parent if manifest_path else plan_path.parent)
-            if manifest:
+            if manifest_path is not None:
                 require(manifest.get('sha256'), 'Recording manifest must include a SHA256 hash')
                 check_hash(source, manifest['sha256'])
                 if 'sizeBytes' in manifest:
@@ -200,7 +202,7 @@ def prepare(plan_path, output, cache_dir=None, use_cache=True):
             (stage / relative).parent.mkdir(exist_ok=True)
             shutil.copyfile(source, stage / relative)
             entry.update(metadata, path=str(output / relative), sourcePath=str(source), **fingerprint(stage / relative))
-            if manifest:
+            if manifest_path is not None:
                 require(entry['sha256'] == manifest['sha256'], 'Recording changed while copying; hash mismatch')
             if manifest_path:
                 entry['manifestSha256'] = sha(manifest_path)

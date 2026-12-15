@@ -85,5 +85,40 @@ class ReuseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'hash changed'):uploads.upload_plan(bundle,live)
 
 
+class ReceiptRecoveryTests(unittest.TestCase):
+    setUp = UploadTests.setUp
+
+    def test_a_disk_full_snapshot_preserves_the_last_complete_receipt(self):
+        try:
+            import resource
+            import signal
+        except ImportError:
+            self.skipTest('POSIX file-size limits required for this fault injection')
+        output = self.root / 'results.json'
+        previous = {}
+        completed = uploads.concurrent.futures.as_completed
+        original_limit = resource.getrlimit(resource.RLIMIT_FSIZE)
+        original_handler = signal.getsignal(signal.SIGXFSZ)
+        def failing_disk(futures):
+            for index, future in enumerate(completed(futures)):
+                if index == 1:
+                    previous['bytes'] = output.read_bytes()
+                    self.assertEqual(len(json.loads(previous['bytes'])['images']), 1)
+                    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+                    resource.setrlimit(resource.RLIMIT_FSIZE, (len(previous['bytes']) + 1, original_limit[1]))
+                yield future
+        def success(job, url, data):
+            return {**{k:v for k,v in job.items() if k!='path'}, 'ok':True, 'hash':'pixels', 'placedOnNodeId':job['id']}
+        try:
+            with patch.object(uploads, 'upload_one', side_effect=success), patch.object(uploads.concurrent.futures, 'as_completed', side_effect=failing_disk):
+                with self.assertRaises(OSError):
+                    uploads.upload([self.job, {**self.job, 'id':'two'}], {'uploads': self.urls['uploads']*2}, output, workers=1)
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, original_limit)
+            signal.signal(signal.SIGXFSZ, original_handler)
+        self.assertEqual(output.read_bytes(), previous['bytes'])
+        self.assertEqual(list(self.root.glob('*.tmp')), [])
+
+
 if __name__ == '__main__':
     unittest.main()

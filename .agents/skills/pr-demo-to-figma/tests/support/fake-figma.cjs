@@ -209,6 +209,7 @@ function fakeFigma() {
     setSharedPluginData(namespace, k, v) {
       this.data[namespace + ':' + k] = v
     }
+    async loadAsync() {}
     async getMainComponentAsync() {
       return this.mainComponent
     }
@@ -290,11 +291,14 @@ function fakeFigma() {
     target = new Node('RECTANGLE')
   target.name = 'Recording fill (pending)'
   video.children[0].appendChild(target)
+  const document = { type: 'DOCUMENT', children: [page, componentPage] }
+  page.parent = document
+  componentPage.parent = document
   const f = {
     nodes,
     page,
     components,
-    root: { children: [page, componentPage] },
+    root: document,
     mixed: Symbol('mixed'),
     getNodeByIdAsync: async (id) => nodes.get(id) || null,
     setCurrentPageAsync: async (p) => {
@@ -305,6 +309,7 @@ function fakeFigma() {
     createPage: () => {
       const p = new Node('PAGE')
       f.root.children.push(p)
+      p.parent = f.root
       return p
     },
     createRectangle: () => new Node('RECTANGLE'),

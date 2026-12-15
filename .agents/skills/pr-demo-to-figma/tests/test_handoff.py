@@ -277,5 +277,30 @@ class CacheTests(unittest.TestCase):
 
 
 
+@unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'ffmpeg/ffprobe required')
+class ReviewFeedbackTests(unittest.TestCase):
+    setUp = HandoffTests.setUp
+    setUpClass = classmethod(HandoffTests.setUpClass.__func__)
+    tearDownClass = classmethod(HandoffTests.tearDownClass.__func__)
+    run_cli = HandoffTests.run_cli
+    prepare = HandoffTests.prepare
+    bundle = HandoffTests.bundle
+
+    def test_tiny_valid_timestamps_are_sent_to_ffmpeg_as_decimal_text(self):
+        self.plan['recordings'][0]['frames'][0]['seconds'] = 0.00001
+        result = self.prepare()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.bundle()['screenshots'][0]['seconds'], 0.00001)
+
+    def test_supplied_empty_or_incomplete_manifests_cannot_claim_provenance(self):
+        manifest = self.root / 'manifest.json'
+        self.plan['recordings'][0]['manifest'] = str(manifest)
+        for content in ({}, {'sha256': hashlib.sha256(self.video.read_bytes()).hexdigest()}):
+            manifest.write_text(json.dumps(content))
+            result = self.prepare()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((self.root / 'bundle').exists())
+
+
 if __name__ == '__main__':
     unittest.main()

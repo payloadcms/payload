@@ -13,8 +13,18 @@ const existing = page.findAllWithCriteria({ types: ['COMPONENT'] }).filter((n) =
 if (existing.length > 1) throw new Error('Duplicate Video Cards; reconcile before continuing')
 if (existing.length) {
   const component = existing[0]
-  const slot = component.children.find((n) => n.type === 'SLOT' && n.name === 'Media')
-  if (!slot) throw new Error('Existing Video Card needs a Media slot')
+  const slots = component.children.filter((n) => n.type === 'SLOT' && n.name === 'Media')
+  const target = slots.length === 1 && slots[0].children.length === 1 ? slots[0].children[0] : null
+  if (
+    !target ||
+    !['RECTANGLE', 'FRAME'].includes(target.type) ||
+    !Array.isArray(target.fills) ||
+    ![target.width, target.height].every((n) => Number.isFinite(n) && n > 0)
+  )
+    throw new Error(
+      'Repair the existing Video Card: its Media slot needs exactly one rectangle/frame fill target',
+    )
+  const slot = slots[0]
   const slotPropertyKey = slot.componentPropertyReferences.slotContentId
   if (!slotPropertyKey) throw new Error('Video Card Media property missing')
   return {

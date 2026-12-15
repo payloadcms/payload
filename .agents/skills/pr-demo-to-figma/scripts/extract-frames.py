@@ -2,6 +2,7 @@
 """Extract chosen full-resolution video frames for a Figma design review."""
 
 import argparse
+from decimal import Decimal
 import hashlib
 import json
 import math
@@ -142,7 +143,7 @@ def extract_frames(*, video, frames_path, output_dir, crop=None, cache_dir=None)
         if not hit:
             subprocess.run([
                 "ffmpeg", "-v", "error", "-nostdin", "-n",
-                "-ss", str(frame["seconds"]), "-i", str(video),
+                "-ss", format(Decimal(str(frame["seconds"])), "f"), "-i", str(video),
                 "-map", "0:v:0", *filters, "-frames:v", "1", str(output),
             ], check=True, capture_output=True, text=True)
         if not output.is_file():

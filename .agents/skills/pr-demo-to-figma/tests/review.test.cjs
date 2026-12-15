@@ -810,3 +810,123 @@ test('inspection exposes confirmed source and actual paint evidence for upload r
   assert.equal(state.status, 'present-unverified')
   assert.notEqual(state.confirmedHash, state.hash)
 })
+
+test('inspection rejects multiple image fills and exposes the complete prior paint', async () => {
+  const api = runtime(),
+    { f, input } = fixture()
+  await api.apply(f, input)
+  const image = find(f.page, 'screen:opening:image')
+  image.fills = [
+    { type: 'IMAGE', imageHash: 'old', scaleMode: 'CROP', opacity: 0.5 },
+    { type: 'IMAGE', imageHash: 'extra', scaleMode: 'FIT' },
+  ]
+  const report = await api.inspect(f, input)
+  assert.ok(report.errors.some((e) => e.includes('ambiguous screenshot')))
+  assert.equal(JSON.stringify(report.screenshots[0].paints), JSON.stringify(image.fills))
+})
+
+test('hidden selected screenshots fail verification while preserving the designer visibility edit', async () => {
+  const api = runtime(),
+    { f, input, bundle } = fixture()
+  bundle.recordings = []
+  await api.apply(f, input)
+  const image = find(f.page, 'screen:opening:image')
+  image.fills = [{ type: 'IMAGE', imageHash: 'pixels', scaleMode: 'FIT' }]
+  await api.confirm(f, {
+    ...input,
+    receipts: [
+      {
+        kind: 'screenshot',
+        id: 'opening',
+        sourceSha256: bundle.screenshots[0].sha256,
+        hash: 'pixels',
+      },
+    ],
+  })
+  assert.equal((await api.verify(f, input)).ok, true)
+  const group = find(f.page, 'screen:opening')
+  group.visible = false
+  const report = await api.verify(f, input)
+  assert.equal(report.ok, false)
+  assert.ok(report.errors.some((e) => e.includes('opening') && e.includes('hidden')))
+  assert.equal(group.visible, false)
+})
+
+test('a scoped section update does not grow into an unselected section', async () => {
+  const api = runtime(),
+    { f, input, bundle } = fixture()
+  bundle.recordings = []
+  bundle.screenshots.push({ ...bundle.screenshots[0], id: 'second' })
+  bundle.sections = [
+    { id: 'first', title: 'First', recordings: [], screenshots: ['opening'], columns: 1 },
+    { id: 'second', title: 'Second', recordings: [], screenshots: ['second'], columns: 1 },
+  ]
+  await api.apply(f, input)
+  const untouched = find(f.page, 'section:second'),
+    oldY = untouched.y
+  bundle.screenshots.push({ ...bundle.screenshots[0], id: 'third' })
+  bundle.sections[0].screenshots.push('third')
+  await api.apply(f, { ...input, sectionIds: ['first'] })
+  assert.equal(untouched.y, oldY)
+  assert.ok(!(await api.verify(f, input)).errors.includes('Section containers overlap'))
+  await api.apply(f, input)
+  assert.ok(find(f.page, 'section:first').y < untouched.y)
+})
+
+test('confirming a replacement video cannot duplicate a retained target owner', async () => {
+  const api = runtime(),
+    { f, input, bundle } = fixture()
+  await api.apply(f, input)
+  const old = find(f.page, 'video:flow:media'),
+    slot = old.parent
+  f.page.appendChild(old)
+  const replacement = f.createRectangle()
+  replacement.resize(old.width, old.height)
+  replacement.fills = [{ type: 'VIDEO', videoHash: 'new-video' }]
+  slot.appendChild(replacement)
+  const receipts = [
+    { kind: 'recording', id: 'flow', sourceSha256: bundle.recordings[0].sha256, hash: 'new-video' },
+  ]
+  await assert.rejects(api.confirm(f, { ...input, receipts }), /ownership/i)
+  assert.equal(replacement.getSharedPluginData('pr_demo_to_figma', 'review'), '')
+  old.remove()
+  await api.confirm(f, { ...input, receipts })
+  assert.equal((await api.inspect(f, input)).recordings[0].status, 'imported')
+})
+
+test('reusing video components requires one usable default media target', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '../scripts/create-video-card.js'), 'utf8')
+  for (const count of [0, 2]) {
+    const f = fakeFigma(),
+      page = f.root.children[1],
+      video = f.nodes.get(f.components.video),
+      slot = video.children[0]
+    page.name = 'Components'
+    video.name = 'PR review / Video card'
+    slot.componentPropertyReferences = { slotContentId: 'Media' }
+    while (slot.children.length) slot.children[0].remove()
+    for (let i = 0; i < count; i++) slot.appendChild(f.createRectangle())
+    page.findAllWithCriteria = ({ types }) => page.findAll((n) => types.includes(n.type))
+    await assert.rejects(
+      vm.runInNewContext('(async()=>{' + source + '})()', { figma: f, REVIEW_PAGE_ID: f.page.id }),
+      /Media.*(target|child)|repair/i,
+    )
+  }
+  const f = fakeFigma(),
+    page = f.root.children[1],
+    video = f.nodes.get(f.components.video),
+    slot = video.children[0]
+  page.name = 'Components'
+  video.name = 'PR review / Video card'
+  slot.componentPropertyReferences = { slotContentId: 'Media' }
+  page.findAllWithCriteria = ({ types }) => page.findAll((n) => types.includes(n.type))
+  assert.equal(
+    (
+      await vm.runInNewContext('(async()=>{' + source + '})()', {
+        figma: f,
+        REVIEW_PAGE_ID: f.page.id,
+      })
+    ).reused,
+    true,
+  )
+})

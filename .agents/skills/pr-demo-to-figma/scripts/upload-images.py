@@ -8,6 +8,8 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
+import os
+import tempfile
 from pathlib import Path
 import struct
 import time
@@ -34,7 +36,8 @@ def upload_plan(bundle, inspection, ids=None, force=False):
         found.add(asset['id'])
         job = {'id': asset['id'], 'path': asset['path'], 'sourceSha256': asset['sha256'],
                      'width': asset['width'], 'height': asset['height'],
-                     'targetNodeId': target['nodeId'], 'previousHash': target.get('hash')}
+                     'targetNodeId': target['nodeId'], 'previousHash': target.get('hash'),
+                     'previousPaints': target.get('paints')}
         png_bytes(job)
         if (not force and target.get('status') == 'imported' and target.get('hash')
                 and target.get('confirmedSourceSha256') == asset['sha256']
@@ -93,6 +96,21 @@ def upload_one(job, url, data):
     return result
 
 
+def write_snapshot(*, output, state):
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', dir=output.parent, prefix=output.name + '.', suffix='.tmp', delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump(state, stream, indent=2)
+            stream.write('\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, output)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def upload(jobs, urls, output, workers=4):
     if isinstance(jobs, dict):
         jobs = jobs['jobs']
@@ -125,7 +143,7 @@ def upload(jobs, urls, output, workers=4):
             state['images'].append(result)
             state['pending'].remove(result['id'])
             state['elapsedMs'] = round((time.monotonic() - start) * 1000)
-            output.write_text(json.dumps(state, indent=2) + '\n')
+            write_snapshot(output=output, state=state)
     return state
 
 

@@ -29,7 +29,7 @@ async function fixture() {
     { api, f, input } = x,
     stage = await api.prepare(f, input)
   Object.assign(input, stage)
-  const n = f.createRectangle()
+  const n = f.createFrame()
   f.nodes.get(input.importPageId).appendChild(n)
   n.fills = [{ type: 'IMAGE', imageHash: 'new', scaleMode: 'FILL' }]
   const target = f.createRectangle()
@@ -45,6 +45,7 @@ async function fixture() {
       placedOnNodeId: n.id,
       targetNodeId: target.id,
       previousHash: 'old',
+      previousPaints: structuredClone(target.fills),
     },
   ]
   const result = await api.validate(f, input)
@@ -115,10 +116,112 @@ test('cleanup never removes the active page', async () => {
   await api.transfer(f, input)
   const stage = f.nodes.get(input.importPageId),
     remove = stage.remove
+  await f.setCurrentPageAsync(stage)
   stage.remove = function () {
     assert.notEqual(f.currentPage, this)
     return remove.call(this)
   }
   await api.cleanup(f, input)
   assert.equal(f.currentPage, f.page)
+})
+
+test('notes present before import validation are never adopted for cleanup', async () => {
+  const { api, f, input, n } = await fixture()
+  const note = f.createText()
+  note.characters = 'Keep this feedback'
+  n.appendChild(note)
+  await assert.rejects(api.validate(f, input), /unexpected.*(content|descendant)|leaf/i)
+  assert.equal(f.nodes.get(note.id), note)
+  assert.equal(f.nodes.has(input.importPageId), true)
+})
+
+test('crop edits with an unchanged image hash block replacement', async () => {
+  const { api, f, input, target } = await fixture()
+  target.fills = [
+    {
+      type: 'IMAGE',
+      imageHash: 'old',
+      scaleMode: 'CROP',
+      imageTransform: [
+        [0.5, 0, 0],
+        [0, 0.5, 0],
+      ],
+    },
+  ]
+  await assert.rejects(api.transfer(f, input), /paint changed/)
+  assert.equal(target.fills[0].scaleMode, 'CROP')
+})
+
+test('a paint edit during later target lookup rejects the whole transfer batch', async () => {
+  const { api, f, input, target } = await fixture(),
+    page = f.nodes.get(input.importPageId)
+  const placed = f.createFrame()
+  page.appendChild(placed)
+  placed.fills = [{ type: 'IMAGE', imageHash: 'new-two', scaleMode: 'FIT' }]
+  const second = f.createRectangle()
+  f.page.appendChild(second)
+  owned(second)
+  const metadata = JSON.parse(second.getSharedPluginData('pr_demo_to_figma', 'review'))
+  metadata.key = 'screen:two:image'
+  second.setSharedPluginData('pr_demo_to_figma', 'review', JSON.stringify(metadata))
+  input.images.push({
+    ...input.images[0],
+    id: 'two',
+    hash: 'new-two',
+    placedOnNodeId: placed.id,
+    targetNodeId: second.id,
+  })
+  input.images = (await api.validate(f, input)).images
+  const lookup = f.getNodeByIdAsync
+  f.getNodeByIdAsync = async (id) => {
+    if (id === second.id)
+      target.fills = [{ type: 'IMAGE', imageHash: 'designer', scaleMode: 'FIT' }]
+    return lookup(id)
+  }
+  await assert.rejects(api.transfer(f, input), /paint changed/)
+  assert.equal(target.fills[0].imageHash, 'designer')
+  assert.equal(second.fills[0].imageHash, 'old')
+})
+
+test('retrying an already transferred image has no writes', async () => {
+  const { api, f, input, target } = await fixture()
+  await api.transfer(f, input)
+  const paint = JSON.stringify(target.fills),
+    metadata = target.getSharedPluginData('pr_demo_to_figma', 'review')
+  const result = await api.transfer(f, input)
+  assert.equal(result.mutatedNodeIds.length, 0)
+  assert.equal(JSON.stringify(target.fills), paint)
+  assert.equal(target.getSharedPluginData('pr_demo_to_figma', 'review'), metadata)
+})
+
+test('cleanup loads an inactive import page before reading its children', async () => {
+  const { api, f, input } = await fixture()
+  await api.transfer(f, input)
+  const page = f.nodes.get(input.importPageId),
+    children = page.children
+  let loaded = false
+  page.loadAsync = async () => {
+    loaded = true
+  }
+  Object.defineProperty(page, 'children', {
+    get() {
+      assert.ok(loaded, 'unloaded page children')
+      return children
+    },
+  })
+  await api.cleanup(f, input)
+  assert.equal(f.currentPage, f.page)
+})
+
+test('preparing the same run after cleanup creates a new live page', async () => {
+  const { api, f, input } = await fixture()
+  await api.transfer(f, input)
+  await api.cleanup(f, input)
+  assert.equal(
+    f.root.children.some((n) => n.id === input.importPageId),
+    false,
+  )
+  const next = await api.prepare(f, input)
+  assert.notEqual(next.importPageId, input.importPageId)
+  assert.ok(f.nodes.has(next.importPageId))
 })
