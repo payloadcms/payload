@@ -48,11 +48,11 @@ type Props = {
 
 export function CollectionIcon({ collectionSlug, placement, sizeVariant = 'default' }: Props) {
   const icon = use(CollectionIconContext).get(collectionSlug)
-  const { getEntityConfig } = useConfig()
+  const config = useConfig()
   const DefaultIcon =
     typeof icon === 'string'
       ? builtInIcons[icon]
-      : getEntityConfig({ collectionSlug })?.upload
+      : config?.getEntityConfig({ collectionSlug })?.upload
         ? MediaIcon
         : DocumentIcon
   const customIcon = typeof icon === 'object' ? (icon[sizeVariant] ?? icon.default) : null
