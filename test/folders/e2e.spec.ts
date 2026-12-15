@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test'
+
 import { expect, test } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -31,6 +33,64 @@ test.beforeAll(async ({ browser }, testInfo) => {
   } finally {
     await context.close()
   }
+})
+
+async function openBulkFolderPicker({
+  filenames,
+  page,
+}: {
+  filenames: (null | string | undefined)[]
+  page: Page
+}) {
+  await initPage({ page, serverURL })
+  await page.goto(`${serverURL}/admin/collections/media`, { waitUntil: 'domcontentloaded' })
+  for (const filename of filenames) {
+    assert(filename, 'Expected a filename for the uploaded media')
+    const card = page.getByRole('button', { exact: true, name: filename })
+    const rowCheckbox = page.getByRole('checkbox', { name: `Select ${filename}, Row` })
+    await expect(card.or(rowCheckbox)).toBeVisible()
+    if (await card.isVisible()) {
+      await card.press('Space')
+      await expect(card).toHaveAttribute('aria-pressed', 'true')
+    } else {
+      await rowCheckbox.check()
+    }
+  }
+  await page.getByRole('button', { exact: true, name: 'Edit' }).click()
+
+  const drawer = page.getByRole('dialog', { name: `Editing ${filenames.length} Media` })
+  await drawer.getByRole('combobox').click()
+  await page.getByRole('option', { exact: true, name: 'Folder' }).click()
+
+  const selectFolder = drawer.getByRole('button', { exact: true, name: 'Select Folder' })
+  await expect(selectFolder.locator(folderFieldIcon)).toBeVisible()
+  await expect(selectFolder).toBeEnabled()
+  await selectFolder.press('Enter')
+
+  return { drawer, picker: page.getByRole('dialog', { name: 'Select a value' }) }
+}
+
+test('should use the folder header picker when creating a folder from bulk Edit', async ({
+  page,
+}) => {
+  const {
+    docs: [media],
+  } = await payload.find({ collection: 'media', limit: 1, overrideAccess: true })
+  assert(media, 'Expected seeded media')
+  const { picker } = await openBulkFolderPicker({ filenames: [media.filename], page })
+  await picker.getByRole('button', { name: 'New Folder All' }).click()
+
+  const folder = page.getByRole('dialog', { name: 'Creating new Folder' })
+  await folder.getByRole('combobox', { name: 'Allowed types' }).click()
+  await page.getByRole('option', { exact: true, name: 'Media' }).click()
+  await folder.getByRole('textbox', { exact: true, name: 'Name' }).click()
+  await expect(folder.getByRole('combobox', { name: 'Parent' })).toHaveCount(0)
+  await folder.getByRole('button', { name: /Folder location/ }).click()
+
+  const parent = page.getByRole('dialog', { name: 'Select a value' })
+  await expect(parent.getByRole('checkbox', { name: 'Documentation' })).toBeDisabled()
+  await parent.getByRole('button', { exact: true, name: 'Marketing' }).click()
+  await expect(parent.getByRole('checkbox', { name: 'Landing Pages' })).toBeEnabled()
 })
 
 test('should assign selected Media to a folder chosen in bulk Edit', async ({ page }) => {
@@ -67,32 +127,10 @@ test('should assign selected Media to a folder chosen in bulk Edit', async ({ pa
     })
 
     try {
-      await initPage({ page, serverURL })
-      await page.goto(`${serverURL}/admin/collections/media`, { waitUntil: 'domcontentloaded' })
-      for (const filename of [first.filename, second.filename]) {
-        assert(filename, 'Expected a filename for the uploaded media')
-        const card = page.getByRole('button', { exact: true, name: filename })
-        const rowCheckbox = page.getByRole('checkbox', { name: `Select ${filename}, Row` })
-        await expect(card.or(rowCheckbox)).toBeVisible()
-        if (await card.isVisible()) {
-          await card.press('Space')
-          await expect(card).toHaveAttribute('aria-pressed', 'true')
-        } else {
-          await rowCheckbox.check()
-        }
-      }
-      await page.getByRole('button', { exact: true, name: 'Edit' }).click()
-
-      const drawer = page.getByRole('dialog', { name: 'Editing 2 Media' })
-      await drawer.getByRole('combobox').click()
-      await page.getByRole('option', { exact: true, name: 'Folder' }).click()
-
-      const selectFolder = drawer.getByRole('button', { exact: true, name: 'Select Folder' })
-      await expect(selectFolder.locator(folderFieldIcon)).toBeVisible()
-      await expect(selectFolder).toBeEnabled()
-      await selectFolder.press('Enter')
-
-      const picker = page.getByRole('dialog', { name: 'Select a value' })
+      const { drawer, picker } = await openBulkFolderPicker({
+        filenames: [first.filename, second.filename],
+        page,
+      })
       await expect(picker).toBeVisible()
       await expect(
         picker.getByRole('checkbox', { exact: true, name: 'Documentation' }),
