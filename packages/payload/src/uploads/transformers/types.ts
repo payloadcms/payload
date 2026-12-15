@@ -290,8 +290,6 @@ export type UploadTransformer = {
    * Must be unique within the collection.
    */
   slug: string
-  /** Whether this transformer can provide the collection's `upload.imageSizes`. */
-  supportsImageSizes?: boolean
   /**
    * Custom `_transforms` keys that this transformer declares, with the shape of each value.
    */

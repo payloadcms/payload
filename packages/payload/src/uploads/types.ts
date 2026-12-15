@@ -349,7 +349,7 @@ export type UploadConfig = {
    */
   hideRemoveFile?: boolean
   /**
-   * Image variants for this collection. A transformer that supports image sizes provides them.
+   * Image variants for this collection. A transformer that accepts images must register each size name in `init`.
    */
   imageSizes?: ImageSize[]
   /**

@@ -236,7 +236,6 @@ export const requestVariantsTransformer: UploadTransformer = {
     }
   },
   init: ({ collection }) => ({ variants: collection.upload.imageSizes ?? [{ name: 'card' }] }),
-  supportsImageSizes: true,
   // Not JPEG, so a test can upload a file that this transformer cannot build at request time.
   mimeTypes: ['image/png'],
 }

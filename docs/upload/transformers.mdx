@@ -397,7 +397,6 @@ import type { UploadTransformer } from 'payload'
 const cdnTransformer: UploadTransformer = {
   slug: 'cdn',
   mimeTypes: ['image/*'],
-  supportsImageSizes: true,
   init: ({ collection }) => ({
     variants: collection.upload.imageSizes?.map(({ name }) => ({ name })),
   }),
@@ -422,11 +421,13 @@ const Media = {
 }
 ```
 
+At startup, Payload checks that a transformer whose `mimeTypes` include images registers each size name. For example, a transformer that declares only `video/*` cannot supply the `card` size for images. Payload calls `canTransform` when it processes an upload or request.
+
 For a name in `upload.imageSizes`, the registration can contain just the name and any `usesTransformKeys` that the provider needs. Payload takes `admin` and `generateImageName` from the collection's size. If the provider supplies either option, it must match the collection's value.
 
 In `handleRequest`, use `variantName` to find the size in `req.payload.collections[collectionSlug].config.upload.imageSizes`. Combine the size with saved edits and any request parameters your image service supports. Payload passes all [image size options](./overview#variants) to the provider as authored. Keep any service-specific settings in the transformer.
 
-A plugin that integrates an image service can attach its transformer and collection read hooks under the target collection's `upload.transformers` and `hooks`, respectively. Set file headers through `upload.modifyResponseHeaders` where applicable. Keep `upload.imageSizes` on the collection so the same size declarations work with Sharp or the image service. Return the sizes from `init` with `supportsImageSizes: true` when the provider builds them.
+A plugin that integrates an image service can attach its transformer and collection read hooks under the target collection's `upload.transformers` and `hooks`, respectively. Set file headers through `upload.modifyResponseHeaders` where applicable. Keep `upload.imageSizes` on the collection so the same size declarations work with Sharp or the image service.
 
 When upload processing does not store the sizes, their owner must participate in the `persisted-default` plan. Payload then writes an entry for each registered size with no stored file:
 

@@ -94,13 +94,6 @@ export function validateTransformers({
       }
     }
 
-    if (
-      transformer?.supportsImageSizes !== undefined &&
-      typeof transformer.supportsImageSizes !== 'boolean'
-    ) {
-      errors.push(`Transformer ${identifier}'s \`supportsImageSizes\` must be a boolean.`)
-    }
-
     errors.push(
       ...getDefinitionErrors({ definitionOwners, identifier, transformer: transformer ?? {} }),
     )

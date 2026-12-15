@@ -2,6 +2,7 @@ import type { Config } from '../../config/types.js'
 import type { SanitizedUploadConfig } from '../types.js'
 
 import { InvalidConfiguration } from '../../errors/InvalidConfiguration.js'
+import { mimePatternsOverlap } from '../mimePatternsOverlap.js'
 import { getUploadVariantNameError, registerUploadVariants } from '../registerUploadVariants.js'
 import { validateTransformers } from './validateTransformers.js'
 
@@ -26,15 +27,6 @@ export async function initUploadTransformers({ config }: { config: Config }): Pr
 
     validateImageSizes({ collectionSlug: collection.slug, imageSizes })
 
-    if (
-      imageSizes.length > 0 &&
-      !transformers.some(({ supportsImageSizes }) => supportsImageSizes)
-    ) {
-      throw new InvalidConfiguration(
-        `Collection "${collection.slug}" configures \`upload.imageSizes\` without a transformer that supports image sizes. Add one to the collection's \`upload.transformers\`.`,
-      )
-    }
-
     const registeredImageSizes = new Set<string>()
 
     for (const transformer of transformers) {
@@ -58,7 +50,9 @@ export async function initUploadTransformers({ config }: { config: Config }): Pr
           variants: registration.variants,
         })
 
-        if (transformer.supportsImageSizes) {
+        if (
+          transformer.mimeTypes.some((pattern) => mimePatternsOverlap({ a: pattern, b: 'image/*' }))
+        ) {
           for (const { name } of registration.variants) {
             registeredImageSizes.add(name)
           }
@@ -70,7 +64,7 @@ export async function initUploadTransformers({ config }: { config: Config }): Pr
 
     if (unregistered.length > 0) {
       throw new InvalidConfiguration(
-        `Collection "${collection.slug}" has image sizes with no transformer registration: ${unregistered.map(({ name }) => `"${name}"`).join(', ')}.`,
+        `Collection "${collection.slug}" has unregistered \`upload.imageSizes\` entries ${unregistered.map(({ name }) => `"${name}"`).join(', ')}. Register them with a transformer that supports image MIME types.`,
       )
     }
 

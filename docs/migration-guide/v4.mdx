@@ -2336,7 +2336,7 @@ Legacy Sharp `fit: 'contain'` pads to the requested dimensions. Keep that settin
 
 Run `npx @payloadcms/codemod --transform migrate-sharp-to-transformer` to migrate static configurations. Review its notes for computed configuration, transformer references that need manual migration, and values that depend on their original scope or evaluation order. If a collection declares only native `imageSizes`, verify that a transformer or plugin supplies them. Add `sharpTransformer()` to that collection if it previously used Sharp to generate those sizes.
 
-For an image service plugin, return the collection's sizes from the request-time provider's `init({ collection })` and declare `supportsImageSizes: true`. Attach the provider to each selected collection before transformer initialization. See [Sizes with no stored file](../upload/transformers#sizes-with-no-stored-file).
+For an image service plugin, list the supported image types in the provider's `mimeTypes` and return the collection's size names as `variants` from `init({ collection })`. Attach the provider to each selected collection before transformer initialization. See [Sizes with no stored file](../upload/transformers#sizes-with-no-stored-file).
 
 `sharpTransformer` can also resize images at request time, for example at `/api/media/file/photo.png?width=400`. This is off by default. See [Dynamic resizing](../upload/transformers#dynamic-request-time-resizing).
 

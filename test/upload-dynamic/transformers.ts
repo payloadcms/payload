@@ -140,7 +140,6 @@ export const requestCropTransformer: UploadTransformer = {
   init: ({ collection }) => ({
     variants: collection.upload.imageSizes?.map(({ name }) => ({ name })),
   }),
-  supportsImageSizes: true,
   mimeTypes: ['image/*'],
 }
 

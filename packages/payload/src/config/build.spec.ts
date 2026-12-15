@@ -30,7 +30,6 @@ describe('buildConfig', () => {
     handleRequest: () => Promise.resolve({ status: 'continue' }),
     init: () => ({ variants: [{ name: 'card', usesTransformKeys: ['focalPoint'] }] }),
     mimeTypes: ['image/*'],
-    supportsImageSizes: true,
   }
   const videoProvider: UploadTransformer = {
     slug: 'video',
@@ -122,7 +121,7 @@ describe('buildConfig', () => {
       const init = vi.fn()
       const upload = {
         imageSizes,
-        transformers: [{ slug: 'test', init, mimeTypes: ['image/*'], supportsImageSizes: true }],
+        transformers: [{ slug: 'test', init, mimeTypes: ['image/*'] }],
       }
       const collections = [{ slug: 'media', fields: [], upload: upload as ConfigUpload }]
 
@@ -147,6 +146,36 @@ describe('buildConfig', () => {
     ).rejects.toThrow(/attachments.*imageSizes.*transformer/i)
   })
 
+  it.each(['image/png', '*/*'])(
+    'accepts an image size registered by a transformer that declares %s',
+    async (mimeType) => {
+      const canTransform = vi.fn()
+      const transformer = { ...imageProvider, canTransform, mimeTypes: [mimeType] }
+
+      const built = await buildMediaConfig({ transformers: [transformer] })
+
+      expect(built.collections[0]?.upload).toMatchObject({ variants: [{ name: 'card' }] })
+      expect(canTransform).not.toHaveBeenCalled()
+    },
+  )
+
+  it('rejects an image size registered only by a video transformer', async () => {
+    await expect(buildMediaConfig({ transformers: [videoProvider] })).rejects.toThrow(
+      /media.*imageSizes.*card.*transformer/i,
+    )
+  })
+
+  it('requires the image transformer to register the configured size by name', async () => {
+    const transformer: UploadTransformer = {
+      ...imageProvider,
+      init: () => ({ variants: [{ name: 'thumbnail' }] }),
+    }
+
+    await expect(buildMediaConfig({ transformers: [transformer, videoProvider] })).rejects.toThrow(
+      /media.*imageSizes.*card.*transformer/i,
+    )
+  })
+
   it('should initialize a plugin-provided transformer before storage adapters', async () => {
     const callOrder: string[] = []
     const transformer: UploadTransformer = {
@@ -158,7 +187,6 @@ describe('buildConfig', () => {
       },
       mimeTypes: ['image/*'],
       slug: 'test-transformer',
-      supportsImageSizes: true,
     }
     const plugin = (config: Config): Config => {
       callOrder.push('plugin')
@@ -196,7 +224,6 @@ describe('buildConfig', () => {
       init: ({ collection }) => ({ variants: collection.upload.imageSizes }),
       mimeTypes: ['image/*'],
       slug: 'shared',
-      supportsImageSizes: true,
     }
 
     const config = makeConfig({

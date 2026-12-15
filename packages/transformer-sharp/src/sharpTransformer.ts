@@ -88,7 +88,6 @@ export function sharpTransformer(options: SharpTransformerOptions = {}): UploadT
     handleRequest: createHandleRequest({ dynamicDefaults, sharpDependency }),
     init: ({ collection }) => initSharpTransformer({ collection, options }),
     mimeTypes: [...DEFAULT_MIME_TYPES],
-    supportsImageSizes: true,
     transformFile: createTransformFile({ options, sharpDependency }),
     transformVariant: createTransformVariant({ options, sharpDependency }),
   }
