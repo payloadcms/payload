@@ -1,15 +1,28 @@
 import path from 'path'
-import { describe, beforeAll, afterAll, afterEach, beforeEach, it, expect } from 'vitest'
-import { _internal_jobSystemGlobals, _internal_resetJobSystemGlobals, type Payload } from 'payload'
+import {
+  _internal_jobSystemGlobals,
+  _internal_resetJobSystemGlobals,
+  commitTransaction,
+  createLocalReq,
+  initTransaction,
+  type Payload,
+  type TaskConfig,
+} from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 
-import { devUser } from '../credentials.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
+import { isMongoose } from '../__helpers/shared/isMongoose.js'
+import { devUser } from '../credentials.js'
 import { clearAndSeedEverything } from './seed.js'
 import { timeFreeze, timeTravel, waitUntilAutorunIsDone, withoutAutoRun } from './utilities.js'
+
+type AfterScheduleArgs = Parameters<
+  NonNullable<NonNullable<NonNullable<TaskConfig['schedule']>[number]['hooks']>['afterSchedule']>
+>[0]
 
 let payload: Payload
 let restClient: NextRESTClient
@@ -368,6 +381,110 @@ describe('Queues - scheduling, without automatic scheduling handling', () => {
     expect(allSimples.totalDocs).toBe(6)
     expect(allSimples?.docs?.[0]?.title).toBe('This task runs every second - max 2 per second')
   })
+
+  it('should keep the lastScheduledRun of every queue when queues handle schedules concurrently', async () => {
+    timeFreeze()
+
+    for (let round = 0; round < 5; round++) {
+      timeTravel(1)
+      const expectedLastScheduledRun = _internal_jobSystemGlobals.getCurrentDate().toISOString()
+
+      await withoutAutoRun(() =>
+        Promise.all([
+          payload.jobs.handleSchedules({ queue: 'autorunSecond' }),
+          payload.jobs.handleSchedules({ queue: 'default' }),
+        ]),
+      )
+
+      const jobStats = await payload.findGlobal({ slug: 'payload-jobs-stats' })
+      const queues = jobStats.stats?.scheduledRuns?.queues
+
+      expect(queues?.autorunSecond?.tasks?.EverySecond?.lastScheduledRun).toBe(
+        expectedLastScheduledRun,
+      )
+      expect(queues?.default?.tasks?.EverySecondMax2?.lastScheduledRun).toBe(
+        expectedLastScheduledRun,
+      )
+    }
+  })
+
+  it('should keep a stamp from earlier in the tick when the stats read has not seen it yet', async () => {
+    const olderRun = '2026-01-01T00:00:00.000Z'
+    const newerRun = '2026-01-01T00:00:05.000Z'
+
+    await payload.updateGlobal({
+      slug: 'payload-jobs-stats',
+      data: {
+        stats: {
+          scheduledRuns: {
+            queues: { default: { tasks: { EverySecondMax2: { lastScheduledRun: olderRun } } } },
+          },
+        },
+      },
+    })
+
+    // The tick already wrote `newerRun`, but the read (e.g. from a lagging replica) still returns `olderRun`
+    const tickJobStats = {
+      stats: {
+        scheduledRuns: {
+          queues: { default: { tasks: { EverySecondMax2: { lastScheduledRun: newerRun } } } },
+        },
+      },
+    }
+    const everySecondTask = payload.config.jobs.tasks!.find((task) => task.slug === 'EverySecond')!
+    const scheduleHooks = everySecondTask.schedule![0]!.hooks!
+    const taskAfterSchedule = scheduleHooks.afterSchedule!
+    let afterScheduleArgs: AfterScheduleArgs | undefined
+
+    // Capture the arguments (including Payload's defaultAfterSchedule) the scheduler passes
+    scheduleHooks.afterSchedule = (args) => {
+      afterScheduleArgs = args
+      return Promise.resolve()
+    }
+    try {
+      await withoutAutoRun(() => payload.jobs.handleSchedules({ queue: 'autorunSecond' }))
+    } finally {
+      scheduleHooks.afterSchedule = taskAfterSchedule
+    }
+
+    await afterScheduleArgs!.defaultAfterSchedule({
+      ...afterScheduleArgs!,
+      jobStats: tickJobStats as AfterScheduleArgs['jobStats'],
+    })
+
+    const jobStats = await payload.findGlobal({ slug: 'payload-jobs-stats' })
+    const queues = jobStats.stats?.scheduledRuns?.queues
+
+    expect(queues?.default?.tasks?.EverySecondMax2?.lastScheduledRun).toBe(newerRun)
+    expect(queues?.autorunSecond?.tasks?.EverySecond?.lastScheduledRun).toBeDefined()
+  })
+
+  // MongoDB aborts a transaction on a write conflict instead of waiting on a row lock
+  it.skipIf(isMongoose())(
+    'should not hang when handleSchedules runs in a transaction while another call writes stats',
+    async () => {
+      for (let round = 0; round < 5; round++) {
+        const req = await createLocalReq({}, payload)
+
+        await initTransaction(req)
+
+        await withoutAutoRun(() =>
+          Promise.all([
+            payload.jobs
+              .handleSchedules({ allQueues: true, req })
+              .then(() => commitTransaction(req)),
+            payload.jobs.handleSchedules({ queue: 'default' }),
+            payload.jobs.handleSchedules({ queue: 'autorunSecond' }),
+          ]),
+        )
+      }
+
+      const jobStats = await payload.findGlobal({ slug: 'payload-jobs-stats' })
+
+      expect(jobStats.stats?.scheduledRuns?.queues?.default?.tasks?.EverySecondMax2).toBeDefined()
+    },
+    30000,
+  )
 
   it('should not auto-schedule through automatic crons if scheduler set to manual', async () => {
     // Autorun runs every second - so should definitely be done if we wait 2 seconds
