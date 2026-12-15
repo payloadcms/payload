@@ -4,11 +4,12 @@ import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { getCurrentDatabaseAdapter } from '../dbAdapters.js'
 import { TranslatedCategories } from './collections/TranslatedCategories.js'
+import { TranslatedPages } from './collections/TranslatedPages.js'
 
 export default buildConfigWithDefaults({
   config: {
     branching: true,
-    collections: [TranslatedCategories],
+    collections: [TranslatedCategories, TranslatedPages],
     ...(getCurrentDatabaseAdapter() === 'sqlite' && {
       db: sqliteAdapter({
         autoIncrement: true,

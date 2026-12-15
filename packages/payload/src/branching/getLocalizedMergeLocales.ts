@@ -6,6 +6,7 @@ import type { EffectiveOperation, EffectiveWrite } from './effectiveOperations.j
 import { cloneValidationData } from '../utilities/cloneValidationRequest.js'
 import { getLocaleValue, hasLocalizedEditorFields } from '../utilities/flattenDataByLocale.js'
 import { getLocalizationSource } from '../utilities/getLocalizationSource.js'
+import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
 import { traverseFields } from '../utilities/traverseFields.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
 import { isolateBranchState } from './resolveBranch.js'
@@ -49,10 +50,21 @@ export async function getCollectionMergeLocales({
   }
 
   const hasTranslation = ({ document, locale }: { document: JsonObject; locale: string }) => {
+    const data = cloneValidationData({ data: document, deferPropertyCopies: true })
+
+    // MongoDB can default an empty locale to draft. That alone requires no write to main.
+    if (
+      write.operation === 'publish' &&
+      hasLocalizeStatusEnabled(collection) &&
+      data._status?.[locale] === 'draft'
+    ) {
+      delete data._status
+    }
+
     const localeReq = isolateBranchState({ req })
     localeReq.locale = locale
     return hasLocalizedStoredFields({
-      data: cloneValidationData({ data: document, deferPropertyCopies: true }),
+      data,
       fields: collection.fields,
       locale,
       req: localeReq,
