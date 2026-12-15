@@ -5,6 +5,9 @@ import type { RequestContext } from '../../../index.js'
 import type { FieldOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
 import type { FieldAffectingData } from '../../config/types.js'
 
+import { resolveBranch } from '../../../branching/resolveBranch.js'
+import { assertScopeOwner, getBranchScopeID } from '../../../branching/scope.js'
+import { MAIN_BRANCH } from '../../../branching/types.js'
 import { ValidationError } from '../../../errors/index.js'
 import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
 import { sanitizeUpdateData } from '../../../utilities/sanitizeUpdateData.js'
@@ -139,5 +142,13 @@ export const beforeChange = async <T extends JsonObject>({
     sanitizeUpdateData({ data })
   }
 
+  const branching = req.payload?.config?.branching
+  if (collection && branching?.scope && branching.branchableCollections.has(collection.slug)) {
+    const branch = resolveBranch({ req })
+    if (branch !== MAIN_BRANCH && !isValidationOperation) {
+      const owner = await getBranchScopeID({ branch, req })
+      assertScopeOwner({ data, fieldName: branching.scope.field.name, owner, req })
+    }
+  }
   return data
 }

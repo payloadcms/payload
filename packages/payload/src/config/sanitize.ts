@@ -32,8 +32,12 @@ import {
   getBranchMergesCollection,
 } from '../branching/collections.js'
 import { injectBranchFields, injectGlobalBranchFields } from '../branching/injectBranchFields.js'
-import { sanitizeBranchingConfig } from '../branching/sanitizeBranchingConfig.js'
+import {
+  corePayloadCollectionSlugs,
+  sanitizeBranchingConfig,
+} from '../branching/sanitizeBranchingConfig.js'
 import { getScheduleMergeTask } from '../branching/schedule/job.js'
+import { protectSharedCollection, protectSharedGlobal } from '../branching/scope.js'
 import { sanitizeCollection } from '../collections/config/sanitize.js'
 import { migrationsCollection } from '../database/migrations/migrationsCollection.js'
 import { DuplicateCollection, InvalidConfiguration } from '../errors/index.js'
@@ -491,6 +495,7 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
   // user collection has been injected above so auth detection sees it.
   const branching = sanitizeBranchingConfig(config as unknown as Config)
   config.branching = branching
+  const readOnlySharedContent = branching.scope && branching.scope.sharedContent !== 'main'
 
   for (let i = 0; i < config.collections!.length; i++) {
     if (collectionSlugs.has(config.collections![i]!.slug)) {
@@ -517,6 +522,14 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
       // Mutates the collection in place. Must run before sanitizeCollection
       // below, which flattens fields and resolves compound indexes.
       injectBranchFields(config.collections![i] as unknown as CollectionConfig)
+    } else if (readOnlySharedContent) {
+      const collection = config.collections![i]!
+      if (
+        !corePayloadCollectionSlugs.some((slug) => slug === collection.slug) &&
+        collection.slug !== config.kv?.kvCollection?.slug
+      ) {
+        protectSharedCollection({ collection })
+      }
     }
 
     config.collections![i] = sanitizeCollection(
@@ -582,6 +595,8 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
 
       if (branching.branchableGlobals.has(config.globals![i]!.slug)) {
         injectGlobalBranchFields(config.globals![i] as unknown as GlobalConfig)
+      } else if (readOnlySharedContent) {
+        protectSharedGlobal({ global: config.globals![i]! })
       }
 
       config.globals![i] = sanitizeGlobal(
@@ -618,6 +633,7 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
         authCollectionSlugs: config
           .collections!.filter(({ auth }) => Boolean(auth))
           .map(({ slug }) => slug),
+        scoped: Boolean(branching.scope),
       }),
     )
   }
@@ -678,7 +694,7 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
     for (const branchCollection of [
       getBranchesCollection(branching),
       getBranchChangesCollection(config as unknown as Config),
-      getBranchMergesCollection(),
+      getBranchMergesCollection(branching),
     ]) {
       validRelationships.push(branchCollection.slug)
 
