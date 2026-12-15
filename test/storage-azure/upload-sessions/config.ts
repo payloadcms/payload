@@ -5,6 +5,7 @@ import path from 'path'
 
 import { buildConfigWithDefaults } from '../../buildConfigWithDefaults.js'
 import { devUser } from '../../credentials.js'
+import { localizedMedia, localizedMediaSlug } from '../../plugin-cloud-storage/localizedMedia.js'
 import { Users } from '../collections/Users.js'
 import { videosMissingContainerSlug, videosSlug } from '../shared.js'
 import { Videos } from './collections/Videos.js'
@@ -26,7 +27,13 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname, '..'),
       },
     },
-    collections: [Videos, VideosMissingContainer, Users],
+    collections: [
+      { ...localizedMedia, upload: { localized: true, allowRestrictedFileTypes: true } },
+      Videos,
+      VideosMissingContainer,
+      Users,
+    ],
+    localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
     storage: [
       azureStorage({
         allowContainerCreate: true,
@@ -35,6 +42,7 @@ export default buildConfigWithDefaults({
           access: ({ req }) => !req.headers.get('x-disallow-access'),
         },
         collections: {
+          [localizedMediaSlug]: true,
           [videosSlug]: true,
         },
         connectionString: process.env.AZURE_STORAGE_CONNECTION_STRING!,

@@ -7,6 +7,7 @@ import type {
 } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
+import { getExactFileDocument } from 'payload/internal'
 import { hasDraftsEnabled } from 'payload/shared'
 import React from 'react'
 
@@ -66,6 +67,7 @@ export async function VersionView(props: DocumentViewServerProps) {
 
   const versionTo = await fetchVersion<{
     _status?: string
+    filename?: Record<string, null | string>
   }>({
     id: versionToID,
     collectionSlug,
@@ -263,13 +265,35 @@ export async function VersionView(props: DocumentViewServerProps) {
     },
   })
 
+  const fileLocale =
+    collectionConfig?.upload?.localized && userLocale && selectedLocales.includes(userLocale)
+      ? userLocale
+      : undefined
   let FileComparison: React.ReactNode = null
 
-  if (collectionConfig?.upload) {
+  if (collectionConfig?.upload && (!collectionConfig.upload.localized || fileLocale)) {
+    const getVersionFileData = (versionData: object | undefined) => {
+      if (!fileLocale || !versionData) {
+        return versionData
+      }
+      // Only a localized filename identifies the owner of an all-locale snapshot.
+      if (
+        !('filename' in versionData) ||
+        !versionData.filename ||
+        typeof versionData.filename !== 'object'
+      ) {
+        return undefined
+      }
+      return getExactFileDocument({
+        collection: collectionConfig,
+        doc: versionData,
+        locale: fileLocale,
+      })
+    }
     const fileComparison = getFileComparison({
       modifiedOnly,
-      versionFromData: versionFrom?.version,
-      versionToData: versionTo.version,
+      versionFromData: getVersionFileData(versionFrom?.version),
+      versionToData: getVersionFileData(versionTo.version),
     })
 
     if (fileComparison) {
@@ -460,6 +484,7 @@ export async function VersionView(props: DocumentViewServerProps) {
     <DefaultVersionView
       canUpdate={docPermissions?.update}
       FileComparison={FileComparison}
+      fileLocale={fileLocale && versionTo.version?.filename?.[fileLocale] ? fileLocale : undefined}
       modifiedOnly={modifiedOnly}
       RenderedDiff={RenderedDiff}
       selectedLocales={selectedLocales}

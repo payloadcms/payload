@@ -2,6 +2,7 @@
 import type { OnUploadProgress, UploadCollectionSlug, UploadInstructions } from 'payload'
 
 import { formatAdminURL } from 'payload/shared'
+import * as qs from 'qs-esm'
 import React from 'react'
 
 import type { UploadSessionIntentData } from '../../utilities/uploadWithSession.js'
@@ -9,6 +10,7 @@ import type { UploadSessionIntentData } from '../../utilities/uploadWithSession.
 import { uploadRequest } from '../../utilities/uploadRequest.js'
 import { shouldUseUploadSession, uploadWithSession } from '../../utilities/uploadWithSession.js'
 import { useConfig } from '../Config/index.js'
+import { useLocale } from '../Locale/index.js'
 import { useOptionalUploadSessions } from '../UploadSessions/index.js'
 
 type UploadHandler = (args: {
@@ -26,7 +28,10 @@ type UploadHandler = (args: {
 }) => Promise<UploadInstructions['file']>
 
 export type UploadHandlersContext = {
-  getUploadHandler: (args: { collectionSlug: UploadCollectionSlug }) => null | UploadHandler
+  getUploadHandler: (args: {
+    collectionSlug: UploadCollectionSlug
+    locale?: string
+  }) => null | UploadHandler
 }
 
 const Context = React.createContext<null | UploadHandlersContext>(null)
@@ -39,13 +44,12 @@ export const UploadHandlersProvider = ({ children }) => {
   // A failed save submits the same File again, which then resumes its session instead of
   // starting another one that would hold a filename and a quota slot until it expires.
   const sessionIDsByFile = React.useRef(new WeakMap<File, number | string>())
-  const uploadInstructionsURL = formatAdminURL({
-    apiRoute: config.routes.api,
-    path: '/upload-instructions',
-    serverURL: config.serverURL,
-  })
-  const getUploadHandler: UploadHandlersContext['getUploadHandler'] = ({ collectionSlug }) => {
+  const getUploadHandler: UploadHandlersContext['getUploadHandler'] = ({
+    collectionSlug,
+    locale = config.localization ? config.localization.defaultLocale : undefined,
+  }) => {
     const collectionConfig = getEntityConfig({ collectionSlug })
+    const uploadLocale = collectionConfig?.upload?.localized ? locale : undefined
 
     if (!collectionConfig?.upload?.uploadInstructions.useInAdmin) {
       return null
@@ -65,6 +69,7 @@ export const UploadHandlersProvider = ({ children }) => {
           collectionSlug,
           docPrefix,
           file,
+          locale: uploadLocale,
           onProgress,
           onSession: (session) => sessionIDsByFile.current.set(file, session.id),
           retries: collectionConfig.upload.transfer?.retries,
@@ -74,6 +79,11 @@ export const UploadHandlersProvider = ({ children }) => {
         })
       }
 
+      const uploadInstructionsURL = formatAdminURL({
+        apiRoute: config.routes.api,
+        path: `/upload-instructions${qs.stringify({ locale: uploadLocale }, { addQueryPrefix: true })}`,
+        serverURL: config.serverURL,
+      })
       const response = await fetch(uploadInstructionsURL, {
         body: JSON.stringify({
           collectionSlug,
@@ -115,6 +125,7 @@ export const UploadHandlersProvider = ({ children }) => {
             data: instructions.data,
             docPrefix,
             file,
+            locale: uploadLocale,
             onProgress,
             reject,
             resolve,
@@ -141,9 +152,14 @@ export const UploadHandlersProvider = ({ children }) => {
 export const useUploadHandlers = (): UploadHandlersContext => {
   const context = React.use(Context)
 
-  if (context === null) {
-    throw new Error('useUploadHandlers must be used within UploadHandlersProvider')
-  }
+  const locale = useLocale()?.code
 
-  return context
+  return React.useMemo(() => {
+    if (context === null) {
+      throw new Error('useUploadHandlers must be used within UploadHandlersProvider')
+    }
+    return {
+      getUploadHandler: (args) => context.getUploadHandler({ locale, ...args }),
+    }
+  }, [context, locale])
 }

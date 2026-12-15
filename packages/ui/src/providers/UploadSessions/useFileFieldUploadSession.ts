@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useForm } from '../../forms/Form/index.js'
 import { useDocumentInfo } from '../DocumentInfo/index.js'
+import { useLocale } from '../Locale/index.js'
 import { useSearchParams } from '../RouterAdapter/index.js'
 import { useOptionalUploadSessions } from './index.js'
 
@@ -37,6 +38,7 @@ export const useFileFieldUploadSession = ({
   onFileChange: (args: { file: File | null }) => void
 } => {
   const { id } = useDocumentInfo()
+  const locale = useLocale()?.code
   const { getDataByPath } = useForm()
   // `Upload` is a public export, so it can render outside the Admin. Without the provider, files
   // upload with the form as before.
@@ -85,13 +87,14 @@ export const useFileFieldUploadSession = ({
             collectionSlug,
             docPrefix: getDocPrefix({ prefix: getDataByPath('prefix') }),
             file,
+            locale,
             targetID: id,
           })
           ? file
           : null,
       )
     },
-    [canUseSessions, collectionSlug, getDataByPath, id, setSessionFile],
+    [canUseSessions, collectionSlug, getDataByPath, id, locale, setSessionFile],
   )
 
   const onAdopt = useCallback(
@@ -117,7 +120,7 @@ export const useFileFieldUploadSession = ({
     let isCancelled = false
     const selectionCount = selectionCountRef.current
 
-    void uploadSessions.adopt({ sessionID: adoptedSessionID }).then((placeholder) => {
+    void uploadSessions.adopt({ locale, sessionID: adoptedSessionID }).then((placeholder) => {
       if (!placeholder) {
         return
       }
@@ -144,7 +147,7 @@ export const useFileFieldUploadSession = ({
     return () => {
       isCancelled = true
     }
-  }, [adoptedSessionID, onAdopt, setSessionFile])
+  }, [adoptedSessionID, locale, onAdopt, setSessionFile])
 
   useEffect(() => {
     isUnmountedRef.current = false

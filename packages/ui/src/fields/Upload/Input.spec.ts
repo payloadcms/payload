@@ -34,6 +34,10 @@ vi.mock('../../providers/Auth/index.js', () => ({
   useAuth: () => ({ permissions: {} }),
 }))
 
+vi.mock('../../providers/Config/index.js', () => ({
+  useConfig: () => ({ getEntityConfig: () => ({ upload: { localized: false } }) }),
+}))
+
 vi.mock('../../providers/Locale/index.js', () => ({
   useLocale: (): Locale | null => ({ code: 'en', label: 'English' }),
 }))

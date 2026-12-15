@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test'
 
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import dotenv from 'dotenv'
 import * as path from 'path'
 import { fileURLToPath } from 'url'
 
 import { exactText, gotoAndWaitForForm, saveDocAndAssert } from '../../__helpers/e2e/helpers.js'
+import { test } from '../../__helpers/e2e/testWithCleanup.js'
 import {
   expectUploadProgressSequence,
   recordToastHistory,
@@ -14,6 +15,7 @@ import { AdminUrlUtil } from '../../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../../__helpers/shared/initPayloadE2ENoConfig.js'
 import { ensureCompilationIsDone } from '../../__setup/e2e/ensureCompilationIsDone.js'
 import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../../playwright.config.js'
+import { checkLocalizedUpload } from '../../plugin-cloud-storage/localizedUploadSmoke.js'
 import { mediaSlug } from '../shared.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -68,6 +70,15 @@ test.describe('storage-vercel-blob client uploads E2E', () => {
   })
 
   test.afterEach(deleteAllMedia)
+
+  test('stores independent localized files in Vercel Blob', async ({ onTestFinished }) => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+    expect(
+      await checkLocalizedUpload({ onTestFinished, page, serverURL, versionsEnabled: false }),
+    ).toMatchObject({
+      filename: 'english.png',
+    })
+  })
 
   test('should complete a single client upload via the admin UI', async () => {
     await gotoAndWaitForForm(page, mediaURL.create)
