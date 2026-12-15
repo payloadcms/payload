@@ -264,20 +264,18 @@ export function parseParams({
                   Array.isArray(pathSegments) &&
                   pathSegments.length > 1
                 ) {
-                  if (field.type === 'json' && operator === 'equals' && typeof val === 'string') {
-                    if (adapter.name === 'postgres') {
+                  const isJSONStringEquality =
+                    field.type === 'json' && operator === 'equals' && typeof val === 'string'
+
+                  if (adapter.name === 'postgres') {
+                    if (isJSONStringEquality) {
                       const path = `${getPostgresJSONPath({ pathSegments })} ? (@ == $value)`
                       constraints.push(
                         sql`jsonb_path_exists(${resolvedColumn}, ${path}::jsonpath, jsonb_build_object('value', ${val}::text))`,
                       )
-                    } else {
-                      const traversal = adapter.convertPathToJSONTraversal(pathSegments)
-                      constraints.push(sql`${resolvedColumn}${sql.raw(traversal)} = ${val}`)
+                      break
                     }
-                    break
-                  }
 
-                  if (adapter.name === 'postgres') {
                     const constraint = adapter.createJSONQuery({
                       column: rawColumn || table[columnName],
                       operator,
@@ -314,6 +312,11 @@ export function parseParams({
                   }
 
                   const jsonQuery = adapter.convertPathToJSONTraversal(pathSegments)
+                  if (isJSONStringEquality) {
+                    constraints.push(sql`${resolvedColumn}${sql.raw(jsonQuery)} = ${val}`)
+                    break
+                  }
+
                   const operatorKeys: Record<string, { operator: string; wildcard: string }> = {
                     contains: { operator: 'like', wildcard: '%' },
                     equals: { operator: '=', wildcard: '' },
