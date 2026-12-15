@@ -2,10 +2,15 @@ import type { Payload } from 'payload'
 
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, afterEach, beforeAll, describe, expect } from 'vitest'
+import { createClientConfig, createLocalReq } from 'payload'
+import React from 'react'
+import { afterAll, afterEach, assert, beforeAll, describe, expect, vi } from 'vitest'
 
+// eslint-disable-next-line payload/no-relative-monorepo-imports -- Exercise the grouped list query against the real database.
+import { handleGroupBy } from '../../../../packages/next/src/views/List/handleGroupBy.js'
 import { it } from '../../../__helpers/int/vitest.js'
 import { initPayloadInt } from '../../../__helpers/shared/initPayloadInt.js'
+import { devUser } from '../../../credentials.js'
 import { arrayFieldsSlug } from '../../slugs.js'
 import { arrayDoc } from './shared.js'
 
@@ -21,6 +26,8 @@ describe('Array fields', () => {
   })
 
   afterEach(async () => {
+    vi.unstubAllGlobals()
+
     for (const id of createdIDs) {
       await payload.delete({ id, collection, overrideAccess: true })
     }
@@ -86,6 +93,55 @@ describe('Array fields', () => {
       ]),
     )
   })
+
+  it(
+    'should return documents for a page containing only the empty array group',
+    { db: 'mongo' },
+    async () => {
+      vi.stubGlobal('React', React)
+
+      const { user } = await payload.login({
+        collection: 'users',
+        data: devUser,
+        overrideAccess: true,
+      })
+
+      assert(user)
+
+      const req = await createLocalReq({ user }, payload)
+      const clientConfig = createClientConfig({
+        config: payload.config,
+        i18n: req.i18n,
+        importMap: payload.importMap,
+        user,
+      })
+      const doc = await payload.create({
+        collection,
+        data: {
+          ...arrayDoc,
+          potentiallyEmptyArray: [{ array: [] }, { array: [{ text: 'A' }] }],
+        },
+        overrideAccess: true,
+      })
+
+      createdIDs.push(doc.id)
+
+      const result = await handleGroupBy({
+        clientCollectionConfig: clientConfig.collections.find(({ slug }) => slug === collection)!,
+        clientConfig,
+        collectionConfig: payload.collections[collection].config,
+        collectionSlug: collection,
+        columns: [],
+        query: { groupBy: 'potentiallyEmptyArray.array.text', limit: 1, page: 1 },
+        req,
+        user,
+        where: { or: [{ id: { equals: doc.id } }] },
+      })
+
+      expect(result.data.totalPages).toBe(2)
+      expect(result.Table).toHaveLength(1)
+    },
+  )
 
   it('should find distinct values in a localized array', async () => {
     const doc = await payload.create({
