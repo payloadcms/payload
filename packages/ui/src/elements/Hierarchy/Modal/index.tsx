@@ -16,6 +16,7 @@ import type { HierarchyModalInternalProps, SelectionWithPath } from './types.js'
 import { useEffectEvent } from '../../../hooks/useEffectEvent.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useHierarchy } from '../../../providers/Hierarchy/index.js'
+import { useLocale } from '../../../providers/Locale/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { DialogBody, DialogHeader, DialogModal } from '../../Dialog/index.js'
 import { useDocumentDrawer } from '../../DocumentDrawer/index.js'
@@ -59,6 +60,7 @@ export const HierarchyModalContent = function HierarchyModalContent({
   useAsTitle,
 }: { ref?: React.RefObject<HierarchyModalContentRef | null> } & HierarchyModalContentProps) {
   const { i18n, t } = useTranslation()
+  const locale = useLocale()?.code
   // NOTE: Do NOT use useModal() here - it causes re-renders when any modal state changes
   // Use closeModal prop instead which already handles closing the modal
   const {
@@ -100,6 +102,7 @@ export const HierarchyModalContent = function HierarchyModalContent({
         api,
         collectionSlug: hierarchyCollectionSlug,
         itemId,
+        locale,
         parentFieldName: parentFieldName_internal,
         serverURL,
         useAsTitle: useAsTitle || 'id',
