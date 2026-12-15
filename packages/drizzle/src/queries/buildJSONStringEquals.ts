@@ -25,6 +25,8 @@ export function buildJSONStringEquals({ adapter, column, pathSegments, value }: 
     throw new QueryError([{ path: pathSegments.join('.') }])
   }
 
-  const traversal = adapter.convertPathToJSONTraversal(pathSegments)
-  return sql`${column}${sql.raw(traversal)} = ${value}`
+  const jsonTraversal = adapter.convertPathToJSONTraversal(pathSegments, { asText: false })
+  const textTraversal = adapter.convertPathToJSONTraversal(pathSegments)
+
+  return sql`(json_type(${column}${sql.raw(jsonTraversal)}) = 'text' AND ${column}${sql.raw(textTraversal)} = ${value})`
 }

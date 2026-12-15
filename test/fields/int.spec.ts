@@ -4438,6 +4438,27 @@ describe('Fields', () => {
         expect(notEquals.docs).toHaveLength(0)
       })
 
+      for (const { structuredValue, text } of [
+        { structuredValue: { a: 1 }, text: '{"a":1}' },
+        { structuredValue: [1, 2], text: '[1,2]' },
+      ]) {
+        it(`should only match the string ${text} with nested JSON equals`, async () => {
+          for (const value of [text, structuredValue]) {
+            await payload.create({
+              collection: 'json-fields',
+              data: { json: { value } },
+            })
+          }
+
+          const { docs } = await payload.find({
+            collection: 'json-fields',
+            where: { 'json.value': { equals: text } },
+          })
+
+          expect(docs.map(({ json }) => json?.value)).toEqual([text])
+        })
+      }
+
       it('should query nested numbers - equals', async () => {
         const { docs } = await payload.find({
           collection: 'json-fields',
