@@ -533,6 +533,51 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     expect({ locale: req.locale, fallbackLocale: req.fallbackLocale }).toEqual(original)
   })
 
+  test('validates the MIME type of every file before restoring a document', async ({ payload }) => {
+    const { id } = await payload.create({
+      collection,
+      data: {},
+      file: await imageFile({ name: 'valid-en', red: 30 }),
+      locale: 'en',
+    })
+    const french = { id, collection, locale: 'fr' } as const
+    await payload.update({
+      ...french,
+      data: {},
+      filePath: path.resolve(import.meta.dirname, '../uploads/test-pdf.pdf'),
+    })
+    const versions = () => payload.findVersions({ collection, where: { parent: { equals: id } } })
+    const [revision] = (await versions()).docs
+    const current = await payload.update({
+      ...french,
+      data: {},
+      file: await imageFile({ name: 'valid-fr', red: 60 }),
+    })
+
+    const config = payload.collections[collection].config
+    const mimeType = config.flattenedFields.find((field) => field.name === 'mimeType')
+    const pngOnly = payload.collections['localized-restore-media'].config.flattenedFields.find(
+      (field) => field.name === 'mimeType',
+    )
+    if (mimeType?.type !== 'text' || pngOnly?.type !== 'text' || !pngOnly.validate) {
+      throw new Error('Expected the PNG validator')
+    }
+    const { validate } = mimeType
+    onTestFinished(() => {
+      mimeType.validate = validate
+    })
+    mimeType.validate = pngOnly.validate
+    const count = (await versions()).totalDocs
+    const files = await readdir(config.upload.staticDir!)
+
+    await expect(
+      payload.restoreVersion({ id: String(revision!.id), collection, locale: 'en' }),
+    ).rejects.toMatchObject({ data: { errors: [{ path: 'mimeType' }] }, status: 400 })
+    expect((await payload.findByID(french)).filename).toBe(current.filename)
+    expect((await versions()).totalDocs).toBe(count)
+    expect(await readdir(config.upload.staticDir!)).toEqual(files)
+  })
+
   test('persists custom file metadata processed by restore hooks', async ({ payload }) => {
     const collection = 'localized-restore-media'
     const doc = await payload.create({

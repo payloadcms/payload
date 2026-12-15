@@ -40,6 +40,7 @@ import { withRestoreVersionWrite } from '../../uploads/sessions/withRestoreVersi
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
 import { deepCopyObjectSimple } from '../../utilities/deepCopyObject.js'
+import { flattenDataByLocale } from '../../utilities/flattenDataByLocale.js'
 import { hasDraftValidationEnabled } from '../../utilities/getVersionsConfig.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
@@ -225,21 +226,29 @@ export const restoreVersionOperation = async <
         requireLatestAccess: collectionConfig.upload?.localized && hasWherePolicy,
       })
 
+    const fileLocales = collectionConfig.upload?.localized
+      ? getFileLocales({ collection: collectionConfig, doc: versionToRestoreWithLocales })
+      : []
+    const requestForFileLocale = (fileLocale: string) => {
+      const scoped = isolateObjectProperty(req, ['fallbackLocale', 'locale'])
+      scoped.locale = fileLocale as PayloadRequest['locale']
+      scoped.fallbackLocale = false
+      return scoped
+    }
+
     if (collectionConfig.upload?.localized && !overrideAccess) {
       const collection = collectionConfig
       const fields = collection.flattenedFields.filter(({ name }) =>
         getFileFieldNames(collection).has(name),
       )
       const locales = new Set([
-        ...getFileLocales({ collection, doc: versionToRestoreWithLocales }),
+        ...fileLocales,
         ...getFileLocales({ collection, doc: prevDocWithLocales }),
         ...(draftArg ? [] : getFileLocales({ collection, doc })),
       ])
       const latestDraft = draftArg ? currentVersion : undefined
       for (const fileLocale of locales) {
-        const scoped = isolateObjectProperty(req, ['fallbackLocale', 'locale'])
-        scoped.locale = fileLocale
-        scoped.fallbackLocale = false
+        const scoped = requestForFileLocale(fileLocale)
         const source = getExactFileDocument({
           collection,
           doc: versionToRestoreWithLocales,
@@ -431,20 +440,55 @@ export const restoreVersionOperation = async <
     // beforeChange - Fields
     // /////////////////////////////////////
 
-    let result = await beforeChange<JsonObject>({
+    const skipValidation = draftArg && !hasDraftValidationEnabled(collectionConfig)
+    const changeArgs = {
       id: parentDocID,
       collection: collectionConfig,
       context: req.context,
-      data: { ...data, id: parentDocID },
-      doc: originalDoc,
       docWithLocales: versionToRestoreWithLocales,
       draft: draftArg,
       global: null,
       operation: 'update',
       overrideAccess,
+    } as const
+    let result = await beforeChange<JsonObject>({
+      ...changeArgs,
+      data: { ...data, id: parentDocID },
+      doc: originalDoc,
       req: reqWithValidationLocale,
-      skipValidation: draftArg && !hasDraftValidationEnabled(collectionConfig),
+      skipValidation,
     })
+
+    // A full restore writes every file. Validate the remaining locales without rerunning write hooks.
+    if (fileLocales.length && !skipValidation) {
+      const fieldsToValidate = getFileFieldNames(collectionConfig)
+      for (const fileLocale of fileLocales) {
+        if (fileLocale === validationLocale) {
+          continue
+        }
+        const flatten = (docWithLocales: JsonObject) =>
+          flattenDataByLocale({
+            configBlockReferences: payload.config.blocks,
+            docWithLocales,
+            fallbackLocale: false,
+            fields: collectionConfig.fields,
+            locale: fileLocale,
+          })
+        const fileDoc = flatten(versionToRestoreWithLocales)
+        await beforeChange<JsonObject>({
+          ...changeArgs,
+          data: {
+            ...fileDoc,
+            ...completeFileData({ collection: collectionConfig, file: fileDoc }),
+            id: parentDocID,
+          },
+          doc: flatten(prevDocWithLocales),
+          fieldsToValidate,
+          req: requestForFileLocale(fileLocale),
+          skipHooks: true,
+        })
+      }
+    }
 
     // /////////////////////////////////////
     // Update
