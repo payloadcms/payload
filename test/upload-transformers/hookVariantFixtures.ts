@@ -2,18 +2,10 @@ import type { FileSource, TransformVariantResult, UploadTransformer } from 'payl
 
 import fs from 'fs/promises'
 import path from 'path'
-import { registerUploadVariants } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
-import {
-  convertedVariantMediaSlug,
-  hookVariantMediaSlug,
-  imageHookMediaSlug,
-  noLocalStorageHookVariantMediaSlug,
-  variantMediaSlug,
-  versionedHookVariantMediaSlug,
-} from './shared.js'
+import { convertedVariantMediaSlug, hookVariantMediaSlug, variantMediaSlug } from './shared.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -143,15 +135,7 @@ export const posterTransformer: UploadTransformer = {
   mimeTypes: ['video/mp4'],
   canTransform: ({ doc }) =>
     doc.posterBehaviour === 'ineligible' ? false : { canTransform: true, options: { frame: 1 } },
-  init: (config) =>
-    registerUploadVariants({
-      collections: {
-        [hookVariantMediaSlug]: posterVariants,
-        [versionedHookVariantMediaSlug]: posterVariants,
-      },
-      config,
-      transformerSlug: 'poster',
-    }),
+  init: () => posterVariants,
   transformVariant: async ({ doc, options, signal }) => {
     recordedPosterOptions.push(options)
     recordedPosterSignals.push(signal)
@@ -210,16 +194,7 @@ export const squarePosterTransformer: UploadTransformer = {
   canTransform: ({ doc, mimeType }) =>
     doc.posterBehaviour === 'focal-point' &&
     (mimeType === 'image/svg+xml' ? { canTransform: true, handledTransformKeys: ['crop'] } : true),
-  init: (config) =>
-    registerUploadVariants({
-      collections: {
-        [versionedHookVariantMediaSlug]: {
-          variants: [{ name: 'square', usesTransformKeys: ['focalPoint'] }],
-        },
-      },
-      config,
-      transformerSlug: 'square-poster',
-    }),
+  init: () => ({ variants: [{ name: 'square', usesTransformKeys: ['focalPoint'] }] }),
   transformFile: () => Promise.resolve({ status: 'continue' }),
   transformVariant: async ({ doc }) => {
     const focalPoint: FocalPoint = doc._transforms?.focalPoint ?? { x: 50, y: 50 }
@@ -243,12 +218,7 @@ export const blurTransformer: UploadTransformer = {
   slug: 'blur',
   mimeTypes: ['video/*'],
   canTransform: ({ doc }) => doc.blurBehaviour !== 'ineligible',
-  init: (config) =>
-    registerUploadVariants({
-      collections: { [hookVariantMediaSlug]: { variants: [{ name: 'blurhash' }] } },
-      config,
-      transformerSlug: 'blur',
-    }),
+  init: () => ({ variants: [{ name: 'blurhash' }] }),
   transformVariant: async () => ({
     file: await readFixturePng(),
     height: 1600,
@@ -273,12 +243,7 @@ export const stageAndHookOwnerTransformer: UploadTransformer = {
 
     return args.doc.hasStageOwner === true
   },
-  init: (config) =>
-    registerUploadVariants({
-      collections: { [hookVariantMediaSlug]: { variants: [{ name: 'preview' }] } },
-      config,
-      transformerSlug: 'stage-owner',
-    }),
+  init: () => ({ variants: [{ name: 'preview' }] }),
   transformFile: () => Promise.resolve({ status: 'continue' }),
   transformVariant: async () => ({
     file: await readFixturePng(),
@@ -296,12 +261,7 @@ export const stageAndHookOwnerTransformer: UploadTransformer = {
 export const svgThumbnailTransformer: UploadTransformer = {
   slug: 'svg-thumbnail',
   mimeTypes: ['image/svg+xml'],
-  init: (config) =>
-    registerUploadVariants({
-      collections: { [hookVariantMediaSlug]: { variants: [{ name: 'thumbnail' }] } },
-      config,
-      transformerSlug: 'svg-thumbnail',
-    }),
+  init: () => ({ variants: [{ name: 'thumbnail' }] }),
   transformVariant: async ({ doc, originalSource, source }) => {
     if (doc.stampSvg !== true) {
       return { file: await readFixturePng(), height: 1600, status: 'complete', width: 1600 }
@@ -336,16 +296,7 @@ export const readFramesVariantPng = async ({
 export const framesTransformer: UploadTransformer = {
   slug: 'frames',
   mimeTypes: ['video/*'],
-  init: (config) =>
-    registerUploadVariants({
-      collections: {
-        [noLocalStorageHookVariantMediaSlug]: {
-          variants: [{ name: 'front' }, { name: 'back' }],
-        },
-      },
-      config,
-      transformerSlug: 'frames',
-    }),
+  init: () => ({ variants: [{ name: 'front' }, { name: 'back' }] }),
   transformVariant: async ({ variantName }) => ({
     file: await readFramesVariantPng({ variantName }),
     height: 1600,
@@ -427,12 +378,7 @@ export const watermarkStage: UploadTransformer = {
 export const imageBlurhashTransformer: UploadTransformer = {
   slug: 'image-blurhash',
   mimeTypes: ['image/png'],
-  init: (config) =>
-    registerUploadVariants({
-      collections: { [imageHookMediaSlug]: { variants: [{ name: 'blurhash' }] } },
-      config,
-      transformerSlug: 'image-blurhash',
-    }),
+  init: () => ({ variants: [{ name: 'blurhash' }] }),
   transformVariant: async () => ({
     file: await readFixturePng(),
     height: 1600,

@@ -1,17 +1,18 @@
 import { customTransformer } from './customTransformer.js'
 import { buildConfig } from 'payload'
-import { sharpTransformer } from '@payloadcms/transformer-sharp'
 
 export default buildConfig({
   collections: [
     {
       slug: 'media',
       fields: [],
-      upload: {},
+      upload: {
+        imageSizes: [{ name: 'square', height: 400, width: 400, fit: 'contain' }],
+        transformers: [customTransformer()],
+      },
     },
   ],
   upload: {
-    abortOnLimit: true,
-    transformers: [customTransformer(), sharpTransformer({ collections: { media: { variants: [{ name: 'square', height: 400, width: 400 }] } } })],
+    abortOnLimit: true
   },
 })

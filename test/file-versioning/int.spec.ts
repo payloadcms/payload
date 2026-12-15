@@ -956,11 +956,12 @@ test.suite('File versioning fields', { config: './config.ts' }, () => {
     }
 
     const historySpy = vi.spyOn(payload.db, 'findVersions')
-    const transformers = payload.config.upload.transformers
+    const upload = payload.collections[transformedMediaSlug].config.upload
+    const transformers = upload.transformers
 
     try {
       for (const hasTransformers of [true, false]) {
-        payload.config.upload.transformers = hasTransformers ? transformers : []
+        upload.transformers = hasTransformers ? transformers : []
         historySpy.mockClear()
         const response = await restClient.GET(
           `/${transformedMediaSlug}/file/not-a-saved-file.png`,
@@ -973,7 +974,7 @@ test.suite('File versioning fields', { config: './config.ts' }, () => {
         expect(historySpy).not.toHaveBeenCalled()
       }
     } finally {
-      payload.config.upload.transformers = transformers
+      upload.transformers = transformers
       historySpy.mockRestore()
     }
   })
@@ -1765,10 +1766,10 @@ test.suite('File versioning fields', { config: './config.ts' }, () => {
       })
       const collection = payload.collections[draftMediaSlug].config
       const readAccess = collection.access.read
-      const transformers = payload.config.upload.transformers
+      const transformers = collection.upload.transformers
 
       if (!hasRequestTransformers) {
-        payload.config.upload.transformers = []
+        collection.upload.transformers = []
       }
 
       try {
@@ -1805,7 +1806,7 @@ test.suite('File versioning fields', { config: './config.ts' }, () => {
         expect((await restClient.GET(missingURL)).status).toBe(404)
       } finally {
         collection.access.read = readAccess
-        payload.config.upload.transformers = transformers
+        collection.upload.transformers = transformers
       }
     })
   }

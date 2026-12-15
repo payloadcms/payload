@@ -14,7 +14,9 @@ describe('validateTransformers', () => {
   it.each(['', '   '])('should throw when a transformer has an empty slug (%j)', (slug) => {
     const transformer = makeTransformer({ slug })
 
-    expect(() => validateTransformers({ transformers: [transformer] })).toThrow(/slug/i)
+    expect(() =>
+      validateTransformers({ collectionSlug: 'media', transformers: [transformer] }),
+    ).toThrow(/slug/i)
   })
 
   it.each([{ mimeTypes: [] }, { mimeTypes: ['image'] }, { mimeTypes: ['*/png'] }])(
@@ -22,7 +24,9 @@ describe('validateTransformers', () => {
     ({ mimeTypes }) => {
       const transformer = makeTransformer({ mimeTypes })
 
-      expect(() => validateTransformers({ transformers: [transformer] })).toThrow(/mime/i)
+      expect(() =>
+        validateTransformers({ collectionSlug: 'media', transformers: [transformer] }),
+      ).toThrow(/mime/i)
     },
   )
 
@@ -33,9 +37,9 @@ describe('validateTransformers', () => {
         [capability]: 'not-a-function',
       } as Partial<UploadTransformer>)
 
-      expect(() => validateTransformers({ transformers: [transformer] })).toThrow(
-        new RegExp(capability, 'i'),
-      )
+      expect(() =>
+        validateTransformers({ collectionSlug: 'media', transformers: [transformer] }),
+      ).toThrow(new RegExp(capability, 'i'))
     },
   )
 
@@ -48,7 +52,9 @@ describe('validateTransformers', () => {
       makeTransformer({ slug: 'b' }),
     ]
 
-    expect(() => validateTransformers({ transformers })).toThrow(/"a".*"b"|"b".*"a"/is)
+    expect(() => validateTransformers({ collectionSlug: 'media', transformers })).toThrow(
+      /"a".*"b"|"b".*"a"/is,
+    )
   })
 
   it.each([
@@ -89,7 +95,9 @@ describe('validateTransformers', () => {
       transformDefinitions: [definition],
     } as unknown as Partial<UploadTransformer>)
 
-    expect(() => validateTransformers({ transformers: [transformer] })).toThrow(error)
+    expect(() =>
+      validateTransformers({ collectionSlug: 'media', transformers: [transformer] }),
+    ).toThrow(error)
   })
 
   it('should throw when two transformers define the same key', () => {
@@ -99,12 +107,16 @@ describe('validateTransformers', () => {
       makeTransformer({ slug: 'b', transformDefinitions: [definition] }),
     ]
 
-    expect(() => validateTransformers({ transformers })).toThrow(/"watermark".*"a".*"b"/is)
+    expect(() => validateTransformers({ collectionSlug: 'media', transformers })).toThrow(
+      /"watermark".*"a".*"b"/is,
+    )
   })
 
   it('should report multiple distinct problems across transformers in a single error', () => {
     const transformers = [makeTransformer({ mimeTypes: [] }), makeTransformer({ slug: '' })]
 
-    expect(() => validateTransformers({ transformers })).toThrow(/mime.*slug|slug.*mime/is)
+    expect(() => validateTransformers({ collectionSlug: 'media', transformers })).toThrow(
+      /mime.*slug|slug.*mime/is,
+    )
   })
 })

@@ -1,29 +1,42 @@
-import type { Config } from '../config/types.js'
+import type { UploadTransformer } from './transformers/types.js'
+import type { SanitizedUploadConfig, UploadVariantRegistration } from './types.js'
 
 import { describe, expect, it } from 'vitest'
 
 import { registerUploadVariants } from './registerUploadVariants.js'
 
-const makeConfig = (): Config =>
-  ({
-    collections: [{ slug: 'media', fields: [], upload: { staticDir: 'media' } }],
-    upload: {
-      transformers: [
-        { slug: 'cdn', mimeTypes: ['image/png', 'image/webp'] },
-        { slug: 'sharp', mimeTypes: ['image/jpeg', 'image/png'] },
-        { slug: 'video', mimeTypes: ['video/*'] },
-        { slug: 'poster', mimeTypes: ['video/mp4'] },
-        { slug: 'blur', mimeTypes: ['video/*', 'image/png'] },
-        { slug: 'everything', mimeTypes: ['*/*'] },
-      ],
-    },
-  }) as unknown as Config
+const transformers = [
+  { slug: 'cdn', mimeTypes: ['image/png', 'image/webp'] },
+  { slug: 'sharp', mimeTypes: ['image/jpeg', 'image/png'] },
+  { slug: 'video', mimeTypes: ['video/*'] },
+  { slug: 'poster', mimeTypes: ['video/mp4'] },
+  { slug: 'blur', mimeTypes: ['video/*', 'image/png'] },
+  { slug: 'everything', mimeTypes: ['*/*'] },
+] satisfies UploadTransformer[]
+
+const makeConfig = (): Partial<SanitizedUploadConfig> => ({ staticDir: 'media' })
+
+const register = ({
+  collections,
+  config,
+  transformerSlug,
+}: {
+  collections: { media: { variants: UploadVariantRegistration[] } }
+  config: Partial<SanitizedUploadConfig>
+  transformerSlug: string
+}) =>
+  registerUploadVariants({
+    collectionSlug: 'media',
+    transformer: transformers.find(({ slug }) => slug === transformerSlug)!,
+    upload: config,
+    variants: collections.media.variants,
+  })
 
 /** Registers each `[transformerSlug, variantNames]` in order. */
-const registerAll = (registrations: [string, string[]][]): Config =>
+const registerAll = (registrations: [string, string[]][]): Partial<SanitizedUploadConfig> =>
   registrations.reduce(
     (config, [transformerSlug, names]) =>
-      registerUploadVariants({
+      register({
         collections: { media: { variants: names.map((name) => ({ name })) } },
         config,
         transformerSlug,
@@ -33,13 +46,13 @@ const registerAll = (registrations: [string, string[]][]): Config =>
 
 describe('registerUploadVariants', () => {
   it('should register names and admin options only, with the transformer as the owner', () => {
-    const result = registerUploadVariants({
+    const result = register({
       collections: { media: { variants: [{ name: 'card', width: 800 } as { name: string }] } },
       config: makeConfig(),
       transformerSlug: 'cdn',
     })
 
-    expect(result.collections?.[0]?.upload).toEqual({
+    expect(result).toEqual({
       staticDir: 'media',
       variantOwners: [
         { slug: 'cdn', mimeTypes: ['image/png', 'image/webp'], variantNames: ['card'] },
@@ -49,7 +62,7 @@ describe('registerUploadVariants', () => {
   })
 
   it('should save the keys a variant uses with its owner, and not on the variants', () => {
-    const result = registerUploadVariants({
+    const result = register({
       collections: {
         media: {
           variants: [{ name: 'square', usesTransformKeys: ['focalPoint'] }, { name: 'card' }],
@@ -59,7 +72,7 @@ describe('registerUploadVariants', () => {
       transformerSlug: 'poster',
     })
 
-    expect(result.collections?.[0]?.upload).toEqual({
+    expect(result).toEqual({
       staticDir: 'media',
       variantOwners: [
         {
@@ -78,7 +91,7 @@ describe('registerUploadVariants', () => {
 
   it('should throw when the keys a variant uses are not non-empty strings', () => {
     expect(() =>
-      registerUploadVariants({
+      register({
         collections: { media: { variants: [{ name: 'square', usesTransformKeys: [''] }] } },
         config: makeConfig(),
         transformerSlug: 'poster',
@@ -89,19 +102,19 @@ describe('registerUploadVariants', () => {
   })
 
   it('should preserve registered sizes and their owner when another transformer has no sizes', () => {
-    const config = registerUploadVariants({
+    const config = register({
       collections: { media: { variants: [{ name: 'card' }] } },
       config: makeConfig(),
       transformerSlug: 'cdn',
     })
 
-    const result = registerUploadVariants({
+    const result = register({
       collections: { media: { variants: [] } },
       config,
       transformerSlug: 'sharp',
     })
 
-    expect(result.collections?.[0]?.upload).toMatchObject({
+    expect(result).toMatchObject({
       variantOwners: [{ slug: 'cdn', variantNames: ['card'] }],
       variants: [{ name: 'card' }],
     })
@@ -113,7 +126,7 @@ describe('registerUploadVariants', () => {
       ['video', ['thumbnail']],
     ])
 
-    expect(result.collections?.[0]?.upload).toMatchObject({
+    expect(result).toMatchObject({
       variantOwners: [
         { slug: 'sharp', variantNames: ['thumbnail', 'card'] },
         { slug: 'video', mimeTypes: ['video/*'], variantNames: ['thumbnail'] },
@@ -128,18 +141,12 @@ describe('registerUploadVariants', () => {
       ['video', ['blurhash']],
     ])
 
-    expect(
-      (result.collections?.[0]?.upload as { variantOwners: { slug: string }[] }).variantOwners.map(
-        ({ slug }) => slug,
-      ),
-    ).toEqual(['poster', 'video'])
+    expect(result.variantOwners?.map(({ slug }) => slug)).toEqual(['poster', 'video'])
   })
 
   it('should give the same variants whichever owner registers first', () => {
-    const names = (config: Config) =>
-      (config.collections?.[0]?.upload as { variants: { name: string }[] }).variants
-        .map(({ name }) => name)
-        .sort()
+    const names = (config: Partial<SanitizedUploadConfig>) =>
+      config.variants?.map(({ name }) => name).sort()
 
     expect(
       names(
@@ -179,16 +186,16 @@ describe('registerUploadVariants', () => {
   })
 
   it('should throw when two owners give one variant name different admin options', () => {
-    const config = registerUploadVariants({
+    const config = register({
       collections: {
-        media: { variants: [{ name: 'thumbnail', admin: { disableListColumn: true } }] },
+        media: { variants: [{ name: 'thumbnail', admin: { disabled: { column: true } } }] },
       },
       config: makeConfig(),
       transformerSlug: 'sharp',
     })
 
     expect(() =>
-      registerUploadVariants({
+      register({
         collections: { media: { variants: [{ name: 'thumbnail' }] } },
         config,
         transformerSlug: 'video',
@@ -206,14 +213,14 @@ describe('registerUploadVariants', () => {
       second: { disabled: { filter: false, column: true } },
     },
   ])('should accept two owners of one name with $name', ({ first, second }) => {
-    const config = registerUploadVariants({
+    const config = register({
       collections: { media: { variants: [{ name: 'thumbnail', admin: first }] } },
       config: makeConfig(),
       transformerSlug: 'sharp',
     })
 
     expect(() =>
-      registerUploadVariants({
+      register({
         collections: { media: { variants: [{ name: 'thumbnail', admin: second }] } },
         config,
         transformerSlug: 'video',
@@ -230,23 +237,11 @@ describe('registerUploadVariants', () => {
     ).toThrow('collections."media": "video" already registered variants on "media".')
   })
 
-  it('should throw when no configured transformer has the given slug', () => {
-    expect(() =>
-      registerUploadVariants({
-        collections: { media: { variants: [{ name: 'card' }] } },
-        config: makeConfig(),
-        transformerSlug: 'cnd',
-      }),
-    ).toThrow(
-      'Invalid upload variants from transformer "cnd":\nno transformer in `upload.transformers` has the slug "cnd". Pass the slug of the transformer that registers the variants.',
-    )
-  })
-
   it.each(['../card', 'a/card', 'a\\card'])(
     'should reject the size name %j, which is not a safe file name part',
     (name) => {
       expect(() =>
-        registerUploadVariants({
+        register({
           collections: { media: { variants: [{ name }] } },
           config: makeConfig(),
           transformerSlug: 'cdn',

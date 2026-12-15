@@ -1,5 +1,5 @@
 import type { Collection, TypeWithID } from '../../collections/config/types.js'
-import type { PayloadRequest, Where } from '../../types/index.js'
+import type { PayloadRequest, SelectType, Where } from '../../types/index.js'
 
 import { Forbidden } from '../../errors/Forbidden.js'
 import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
@@ -85,9 +85,8 @@ export function getRequestedFile({
 
 /**
  * Finds a current upload or latest draft by filename and optional storage prefix.
- * Always looks up the document when called: transformer planning needs its
- * authoritative mimeType even when read access returns true. The transformer lookup
- * is unfiltered; callers enforcing access can supply their read constraints.
+ * Resolves file metadata for request planning and read access. Callers that already checked
+ * access can select only the requested file's fields.
  * Older versions are resolved separately through an explicit version ID.
  */
 export async function resolveUploadDocument({
@@ -95,12 +94,14 @@ export async function resolveUploadDocument({
   filename,
   prefix,
   req,
+  select,
   where,
 }: {
   collection: Collection
   filename: string
   prefix?: string
   req: PayloadRequest
+  select?: SelectType
   where?: Where
 }): Promise<ResolvedUploadDocument | undefined> {
   if (filename.includes('../') || filename.includes('..\\')) {
@@ -124,6 +125,7 @@ export async function resolveUploadDocument({
   const doc = await req.payload.db.findOne({
     collection: config.slug,
     req,
+    select,
     where: query,
   })
 
@@ -133,6 +135,7 @@ export async function resolveUploadDocument({
       limit: 1,
       pagination: true,
       req,
+      select,
       where: appendVersionToQueryKey(query),
     })
 

@@ -1,11 +1,5 @@
-import type { Config } from '../config/types.js'
 import type { UploadTransformer } from './transformers/types.js'
-import type {
-  ImageSize,
-  SanitizedUploadConfig,
-  UploadVariantRegistration,
-  VariantsOwner,
-} from './types.js'
+import type { SanitizedUploadConfig, UploadVariantRegistration, VariantsOwner } from './types.js'
 
 import { mimePatternsOverlap } from './mimePatternsOverlap.js'
 
@@ -22,150 +16,137 @@ const RESERVED_VARIANT_NAMES = [
   'focalY',
 ]
 
-/**
- * Registers a transformer's variants on upload collections. Call it from a transformer's `init`.
- * Several transformers can register variants on one collection. A variant name can have only one
- * owner for each MIME type. Two owners of one name must give it the same `admin` and
- * `generateImageName` options. It writes onto copies and never changes the given config.
- *
- * @param transformerSlug The registering transformer's `slug`, saved as the owner of the sizes and
- *   used in error messages. It must match a transformer in `upload.transformers`. Payload writes
- *   size entries with no stored file only when this transformer builds files at request time.
- */
+/** Add one owner's variants to the collection's upload config without changing its input. */
 export function registerUploadVariants({
-  collections,
-  config,
-  transformerSlug,
+  collectionSlug,
+  transformer,
+  upload,
+  variants,
 }: {
-  collections: Partial<Record<string, { variants?: UploadVariantRegistration[] }>>
-  config: Config
-  transformerSlug: string
-}): Config {
+  collectionSlug: string
+  transformer: UploadTransformer
+  upload: Partial<SanitizedUploadConfig>
+  variants: UploadVariantRegistration[]
+}): Partial<SanitizedUploadConfig> {
+  if (variants.length === 0) {
+    return upload
+  }
+
   const errors: string[] = []
+  const nativeSizes = new Map(upload.imageSizes?.map((size) => [size.name, size]))
+  const seenNames = new Set<string>()
+  const label = `collections."${collectionSlug}".variants`
 
-  const transformers = config.upload?.transformers ?? []
-  const transformer = transformers.find((candidate) => candidate.slug === transformerSlug)
-
-  if (!transformer) {
-    errors.push(
-      `no transformer in \`upload.transformers\` has the slug "${transformerSlug}". Pass the slug of the transformer that registers the variants.`,
-    )
-  }
-
-  for (const [slug, registration] of Object.entries(collections)) {
-    if (!registration) {
-      continue
+  const resolvedVariants = variants.map((variant) => {
+    const nameError = getUploadVariantNameError({ name: variant.name, label, seenNames })
+    if (nameError) {
+      errors.push(nameError)
     }
 
-    const collection = config.collections?.find((candidate) => candidate.slug === slug)
-
-    if (!collection) {
-      errors.push(`collections."${slug}" does not match any configured collection slug.`)
-      continue
-    }
-
-    if (!collection.upload) {
+    if (
+      variant.usesTransformKeys !== undefined &&
+      !isListOfNonEmptyStrings(variant.usesTransformKeys)
+    ) {
       errors.push(
-        `collections."${slug}" targets a collection whose \`upload\` option is not set. Enable uploads on "${slug}" first.`,
-      )
-      continue
-    }
-
-    if (registration.variants?.length && transformer) {
-      errors.push(
-        ...getOwnerErrors({
-          collectionSlug: slug,
-          existingUpload: collection.upload as Partial<SanitizedUploadConfig>,
-          transformer,
-          variants: registration.variants,
-        }),
+        `${label}."${variant.name}".usesTransformKeys must be an array of non-empty strings.`,
       )
     }
 
-    const seenNames = new Set<string>()
+    const nativeSize = nativeSizes.get(variant.name)
 
-    for (const variant of registration.variants ?? []) {
-      if (typeof variant.name !== 'string' || variant.name.trim().length === 0) {
-        errors.push(`collections."${slug}".variants has an entry missing a valid \`name\`.`)
-        continue
-      }
-
-      if (seenNames.has(variant.name)) {
-        errors.push(`collections."${slug}".variants has a duplicate size name: "${variant.name}".`)
-      }
-      seenNames.add(variant.name)
-
-      if (/[/\\]|\.\./.test(variant.name)) {
-        errors.push(
-          `collections."${slug}".variants uses name "${variant.name}", which contains a path separator or "..". Size names are part of file names.`,
-        )
-      }
-
-      if (RESERVED_VARIANT_NAMES.includes(variant.name)) {
-        errors.push(
-          `collections."${slug}".variants uses reserved name "${variant.name}", which collides with a built-in upload field. Choose a different name.`,
-        )
-      }
-
-      if (
-        variant.usesTransformKeys !== undefined &&
-        !isListOfNonEmptyStrings(variant.usesTransformKeys)
-      ) {
-        errors.push(
-          `collections."${slug}".variants."${variant.name}".usesTransformKeys must be an array of non-empty strings.`,
-        )
-      }
+    if (!nativeSize) {
+      return variant
     }
-  }
+
+    if (
+      variant.admin !== undefined &&
+      !areSameAdminOptions({ a: variant.admin, b: nativeSize.admin })
+    ) {
+      errors.push(
+        `${label}."${variant.name}" has conflicting \`admin\` options. Use the collection's \`upload.imageSizes\` to configure this native size.`,
+      )
+    }
+
+    if (
+      variant.generateImageName !== undefined &&
+      variant.generateImageName !== nativeSize.generateImageName
+    ) {
+      errors.push(
+        `${label}."${variant.name}" has a conflicting \`generateImageName\`. Use the collection's \`upload.imageSizes\` to configure this native size.`,
+      )
+    }
+
+    return {
+      ...variant,
+      admin: nativeSize.admin,
+      generateImageName: nativeSize.generateImageName,
+    }
+  })
+
+  errors.push(
+    ...getOwnerErrors({
+      collectionSlug,
+      existingUpload: upload,
+      transformer,
+      variants: resolvedVariants,
+    }),
+  )
 
   if (errors.length > 0) {
     throw new Error(
-      `Invalid upload variants from transformer "${transformerSlug}":\n${errors.join('\n')}`,
+      `Invalid upload variants from transformer "${transformer.slug}":\n${errors.join('\n')}`,
     )
   }
 
-  // Write onto copies, never the caller's config or collection objects: a rebuilt config (e.g. on
-  // a dev reload) would otherwise see `upload.variants` on the collection and reject it as authored.
+  const existingNames = new Set((upload.variants ?? []).map(({ name }) => name))
+  const variantTransformKeys = Object.fromEntries(
+    resolvedVariants.flatMap(({ name, usesTransformKeys }) =>
+      usesTransformKeys ? [[name, [...usesTransformKeys]]] : [],
+    ),
+  )
+  const owner: VariantsOwner = {
+    slug: transformer.slug,
+    mimeTypes: transformer.mimeTypes,
+    variantNames: resolvedVariants.map(({ name }) => name),
+    ...(Object.keys(variantTransformKeys).length > 0 ? { variantTransformKeys } : {}),
+  }
+
   return {
-    ...config,
-    collections: config.collections?.map((collection) => {
-      const variants = collections[collection.slug]?.variants
+    ...upload,
+    variantOwners: [...(upload.variantOwners ?? []), owner],
+    variants: [
+      ...(upload.variants ?? []),
+      ...resolvedVariants
+        .filter(({ name }) => !existingNames.has(name))
+        .map(({ name, admin, generateImageName }) => ({ name, admin, generateImageName })),
+    ],
+  }
+}
 
-      if (!variants?.length || !collection.upload) {
-        return collection
-      }
+export function getUploadVariantNameError({
+  name,
+  label,
+  seenNames,
+}: {
+  label: string
+  name: unknown
+  seenNames: Set<string>
+}): string | undefined {
+  if (typeof name !== 'string' || name.trim().length === 0) {
+    return `${label} has an entry missing a valid \`name\`.`
+  }
 
-      const upload = (
-        typeof collection.upload === 'object' ? collection.upload : {}
-      ) as Partial<SanitizedUploadConfig>
+  if (seenNames.has(name)) {
+    return `${label} has a duplicate size name: "${name}".`
+  }
+  seenNames.add(name)
 
-      const existingNames = new Set((upload.variants ?? []).map(({ name }) => name))
-      const variantTransformKeys = Object.fromEntries(
-        variants.flatMap(({ name, usesTransformKeys }) =>
-          usesTransformKeys ? [[name, [...usesTransformKeys]]] : [],
-        ),
-      )
-      const owner: VariantsOwner = {
-        slug: transformerSlug,
-        mimeTypes: transformer!.mimeTypes,
-        variantNames: variants.map(({ name }) => name),
-        ...(Object.keys(variantTransformKeys).length > 0 ? { variantTransformKeys } : {}),
-      }
+  if (/[/\\]|\.\./.test(name)) {
+    return `${label} uses name "${name}", which contains a path separator or "..". Size names are part of file names.`
+  }
 
-      return {
-        ...collection,
-        upload: {
-          ...upload,
-          variantOwners: [...(upload.variantOwners ?? []), owner],
-          variants: [
-            ...(upload.variants ?? []),
-            ...variants
-              .filter(({ name }) => !existingNames.has(name))
-              .map(({ name, admin, generateImageName }) => ({ name, admin, generateImageName })),
-          ],
-        },
-      }
-    }),
+  if (RESERVED_VARIANT_NAMES.includes(name)) {
+    return `${label} uses reserved name "${name}", which collides with a built-in upload field. Choose a different name.`
   }
 }
 
@@ -179,7 +160,7 @@ function getOwnerErrors({
   collectionSlug: string
   existingUpload: Partial<SanitizedUploadConfig>
   transformer: UploadTransformer
-  variants: ImageSize[]
+  variants: UploadVariantRegistration[]
 }): string[] {
   const errors: string[] = []
 

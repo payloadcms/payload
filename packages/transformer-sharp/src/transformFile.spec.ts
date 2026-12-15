@@ -4,7 +4,7 @@ import { createFileSource } from 'payload/internal'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
-import type { SharpCollectionConfig } from './types.js'
+import type { SharpTransformerOptions } from './types.js'
 
 import { createTransformFile } from './transformFile.js'
 
@@ -19,11 +19,11 @@ const runMain = ({
 }: {
   doc?: Record<string, unknown>
   file: File
-  sharpConfig: SharpCollectionConfig
+  sharpConfig: SharpTransformerOptions
 }) => {
   const source = createFileSource({ file })
 
-  return createTransformFile({ collections: { media: sharpConfig }, sharpDependency: sharp })({
+  return createTransformFile({ options: sharpConfig, sharpDependency: sharp })({
     collectionSlug: 'media',
     doc,
     file,

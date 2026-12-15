@@ -35,7 +35,7 @@ const runPipeline = (
     ...makeDocs(),
     getOptions: () => undefined,
     originalSource: createFileSource({ file: new File(['original'], 'logo.png') }),
-    req: { payload: { config: { upload: { transformers: [] } } } } as unknown as PayloadRequest,
+    req: { payload: { collections: {} } } as unknown as PayloadRequest,
     ...args,
   })
 

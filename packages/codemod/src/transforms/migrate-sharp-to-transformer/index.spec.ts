@@ -51,6 +51,29 @@ export default buildConfig({
 `
 
 describe('migrate-sharp-to-transformer', () => {
+  it('keeps native image dimensions and moves processing options to the collection transformer', async () => {
+    const input = `import sharp from 'sharp'
+import { buildConfig } from 'payload'
+
+export default buildConfig({
+  collections: [{
+    slug: 'media',
+    fields: [],
+    upload: {
+      crop: false,
+      imageSizes: [{ name: 'thumb', width: 400, formatOptions: { format: 'webp' } }],
+    },
+  }],
+  sharp,
+})
+`
+    const result = await runTransform({ source: input, transform: migrateSharpToTransformer })
+
+    expect(result).toMatch(/imageSizes: \[\{ name: 'thumb', width: 400 \}\]/)
+    expect(result).toMatch(/variants: \{ thumb: \{ formatOptions: \{ format: 'webp' \} \} \}/)
+    expect(result).toContain('crop: false')
+  })
+
   it('moves a top-level sharp dependency and per-collection Sharp options into sharpTransformer', async () => {
     const input = await fixture('basic.input.ts')
     const output = await fixture('basic.output.ts')
@@ -77,7 +100,7 @@ describe('migrate-sharp-to-transformer', () => {
     expect(result).toBe(output)
   })
 
-  it('appends sharpTransformer to an existing transformers array without disturbing other entries', async () => {
+  it('moves a custom global transformer without adding Sharp based on native sizes', async () => {
     const input = await fixture('existing-transformers.input.ts')
     const output = await fixture('existing-transformers.output.ts')
 
@@ -87,427 +110,431 @@ describe('migrate-sharp-to-transformer', () => {
   })
 
   it.each([
-    [
-      'a call-expression transformers property',
-      'upload: {\n    transformers: makeTransformers(),\n  },',
-      "`upload.transformers` isn't an inline array",
-    ],
-    [
-      'an identifier transformers property',
-      'upload: {\n    transformers: sharedTransformers,\n  },',
-      "`upload.transformers` isn't an inline array",
-    ],
-    [
-      'a shorthand transformers property',
-      'upload: {\n    transformers,\n  },',
-      "`upload.transformers` isn't an inline array",
-    ],
-    [
-      'a spread in upload',
-      'upload: {\n    ...sharedUpload,\n  },',
-      '`upload` contains a spread that may already set `transformers`',
-    ],
-    ['a non-inline upload object', 'upload: sharedUpload,', "`upload` isn't an inline object"],
+    ['Sharp options', `sharpTransformer({ collections: { media: { resizeOptions } } })`],
+    ['a custom transformer', 'otherTransformer(resizeOptions)'],
   ])(
-    'leaves the config unchanged and reports why when sharpTransformer cannot be registered due to %s',
-    async (_, uploadPropertyText, expectedNote) => {
-      const input = `import sharp from 'sharp'
-import { buildConfig } from 'payload'
-
+    'leaves the whole config intact when moving %s would read a later binding',
+    async (_, stage) => {
+      const input = `import { buildConfig } from 'payload'
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
+import { otherTransformer } from './otherTransformer.js'
+const Media = { slug: 'media', fields: [], upload: true }
+const resizeOptions = { width: 400 }
 export default buildConfig({
-  collections: [
-    {
-      slug: 'media',
-      fields: [],
-      upload: {
-        imageSizes: [{ name: 'thumbnail', width: 400 }],
-        staticDir: 'media',
-      },
-    },
-  ],
-  sharp,
-  ${uploadPropertyText}
+  collections: [{ slug: 'images', fields: [], upload: false }, Media],
+  upload: { transformers: [${stage}] },
 })
 `
-      const { notes, source } = await runTransformWithNotes({ input })
+      const result = await runTransformWithNotes({ input })
 
-      expect(source).toBe(input)
-      expect(notes).toContainEqual(expect.stringContaining(expectedNote))
-      expect(notes).toContainEqual(
-        expect.stringContaining('then remove the migrated Sharp settings'),
-      )
+      expect(result.source).toBe(input)
+      expect(result.notes).toContainEqual(expect.stringContaining('collection "media"'))
     },
   )
 
-  it('uses the local alias of an existing sharpTransformer import', async () => {
-    const input = `import { sharpTransformer as st } from '@payloadcms/transformer-sharp'
-import sharp from 'sharp'
-import { buildConfig } from 'payload'
+  it('keeps an earlier collection intact when a Sharp option comes from the config function scope', async () => {
+    const input = `import { buildConfig } from 'payload'
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
+const Media = { slug: 'media', fields: [], upload: true }
+export function makeConfig(resizeOptions: { width: number }) {
+  return buildConfig({
+    collections: [{ slug: 'images', fields: [], upload: true }, Media],
+    upload: { transformers: [sharpTransformer({ resizeOptions })] },
+  })
+}
+`
+    const result = await runTransformWithNotes({ input })
 
+    expect(result.source).toBe(input)
+    expect(result.notes).toContainEqual(expect.stringContaining('collection "media"'))
+  })
+
+  it('moves static beta Sharp options into an earlier collection initializer', async () => {
+    const input = `import { buildConfig } from 'payload'
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
+const Media = { slug: 'media', fields: [], upload: true }
 export default buildConfig({
-  collections: [],
-  sharp,
+  collections: [Media],
+  upload: { transformers: [sharpTransformer({ collections: { media: { resizeOptions: { width: 400 } } } })] },
 })
 `
-    const result = await runTransform({ source: input, transform: migrateSharpToTransformer })
+    const result = await runTransformWithNotes({ input })
 
-    expect(result).toContain('transformers: [st({ sharp })]')
-    expect(result).toContain(
-      "import { sharpTransformer as st } from '@payloadcms/transformer-sharp'\n",
+    expect(result.source).toContain(
+      'transformers: [sharpTransformer({ resizeOptions: { width: 400 } })]',
     )
-    expect(result).not.toMatch(/\bsharpTransformer\(/)
-    expect(await runTransform({ source: result, transform: migrateSharpToTransformer })).toBe(
-      result,
-    )
+    expect(result.source).not.toContain('collections: { media:')
+    expect(await runTransformWithNotes({ input: result.source })).toEqual({
+      notes: [],
+      source: result.source,
+    })
   })
 
-  it('leaves a local function named sharpTransformer untouched', async () => {
-    const input = `const sharpTransformer = (args: { collections: Record<string, unknown> }) => args
-
-export const transformers = [
-  sharpTransformer({ collections: { media: { imageSizes: [{ name: 'thumbnail' }] } } }),
-]
+  it('preserves an indirect beta Sharp stage for manual migration', async () => {
+    const input = `import { buildConfig } from 'payload'
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
+const Media = { slug: 'media', fields: [], upload: true }
+const stage = sharpTransformer({ collections: { media: { variants: [{ name: 'thumb', width: 400 }] } } })
+export default buildConfig({
+  collections: [Media],
+  upload: { transformers: [stage] },
+})
 `
-    const result = await runTransform({ source: input, transform: migrateSharpToTransformer })
+    const result = await runTransformWithNotes({ input })
 
-    expect(result).toBe(input)
+    expect(result.source).toBe(input)
+    expect(result.notes).toContainEqual(expect.stringContaining('stage'))
   })
 
-  it('imports sharpTransformer under a collision-free alias when the name is already taken', async () => {
+  it.each(['upload', 'upload: sharedUpload'])(
+    'reports indirect global upload options (%s)',
+    async (uploadEntry) => {
+      const input = `import { buildConfig } from 'payload'
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
+const sharedUpload = { transformers: [sharpTransformer()] }
+const upload = sharedUpload
+export default buildConfig({
+  collections: [{ slug: 'media', fields: [], upload: true }],
+  ${uploadEntry},
+})
+`
+      const result = await runTransformWithNotes({ input })
+
+      expect(result.source).toBe(input)
+      expect(result.notes).toContainEqual(expect.stringContaining('Global `upload`'))
+    },
+  )
+
+  it.each([
+    ['a computed transformer list', 'transformers: makeTransformers()'],
+    ['a shorthand transformer list', 'transformers'],
+    ['a spread in the global upload config', '...sharedUpload'],
+  ])('leaves %s for manual review', async (_, upload) => {
     const input = `import sharp from 'sharp'
 import { buildConfig } from 'payload'
+export default buildConfig({
+  collections: [{ slug: 'media', fields: [], upload: true }],
+  sharp,
+  upload: { ${upload} },
+})
+`
+    const result = await runTransformWithNotes({ input })
 
-const sharpTransformer = (args: { collections: Record<string, unknown> }) => args
+    expect(result.source).toBe(input)
+    expect(result.notes).toContainEqual(expect.stringContaining('manually'))
+  })
 
-export const transformers = [
-  sharpTransformer({ collections: { media: { imageSizes: [{ name: 'thumbnail' }] } } }),
-]
+  it('renames a conflicting import binding and keeps the application function untouched', async () => {
+    const input = `import sharp from 'sharp'
+import { buildConfig } from 'payload'
+const sharpTransformer = () => 'application code'
 
 export default buildConfig({
-  collections: [],
+  collections: [{ slug: 'media', fields: [], upload: true }],
   sharp,
 })
 `
     const result = await runTransform({ source: input, transform: migrateSharpToTransformer })
 
-    expect(result).toContain(
-      "import { sharpTransformer as sharpTransformer2 } from '@payloadcms/transformer-sharp'\n",
-    )
+    expect(result).toContain('import { sharpTransformer as sharpTransformer2 }')
     expect(result).toContain('transformers: [sharpTransformer2({ sharp })]')
-    expect(result).toContain("media: { imageSizes: [{ name: 'thumbnail' }] }")
+    expect(result).toContain("const sharpTransformer = () => 'application code'")
+  })
+
+  it('uses an existing aliased Sharp import and retains an injected dependency', async () => {
+    const input = `import sharpBuild from 'sharp'
+import { sharpTransformer as st } from '@payloadcms/transformer-sharp'
+import { buildConfig } from 'payload'
+
+export default buildConfig({
+  collections: [{ slug: 'media', fields: [], upload: true }],
+  sharp: sharpBuild,
+})
+`
+    const result = await runTransform({ source: input, transform: migrateSharpToTransformer })
+
+    expect(result).toContain('transformers: [st({ sharp: sharpBuild })]')
+    expect(result).toContain('import { sharpTransformer as st }')
+    expect(result).not.toContain('  sharp: sharpBuild,')
     expect(await runTransform({ source: result, transform: migrateSharpToTransformer })).toBe(
       result,
     )
   })
 
-  it('renames imageSizes to variants in an already-migrated sharpTransformer config', async () => {
-    const input = `import { sharpTransformer } from '@payloadcms/transformer-sharp'
-import { buildConfig } from 'payload'
-
-const imageSizes = [{ name: 'card', width: 600 }]
-
+  it('moves one beta Sharp instance and its dynamic limits onto the selected upload collections', async () => {
+    const input = `import { buildConfig } from 'payload'
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
 export default buildConfig({
-  collections: [],
+  collections: [
+    { slug: 'media', fields: [], upload: true },
+    { slug: 'images', fields: [], upload: { crop: true } },
+  ],
   upload: {
+    abortOnLimit: true,
     transformers: [
       sharpTransformer({
         collections: {
-          media: { crop: false, imageSizes: [{ name: 'thumbnail', width: 400 }] },
-          posters: { imageSizes },
+          media: { crop: false, variants: [{ name: 'card', width: 400, fit: 'contain' }] },
         },
+        dynamic: { collections: ['media'], maxWidth: 1000 },
       }),
     ],
   },
 })
 `
-    const result = await runTransform({ source: input, transform: migrateSharpToTransformer })
+    const result = await runTransformWithNotes({ input })
 
-    expect(result).toContain(
-      "media: { crop: false, variants: [{ name: 'thumbnail', width: 400 }] }",
+    expect(result.source).toContain("imageSizes: [{ name: 'card', width: 400 }]")
+    expect(result.source).toContain('crop: false')
+    expect(result.source).toContain(
+      "sharpTransformer({ dynamic: { maxWidth: 1000 }, variants: { card: { fit: 'contain' } } })",
     )
-    expect(result).toContain('posters: { variants: imageSizes }')
-    expect(await runTransform({ source: result, transform: migrateSharpToTransformer })).toBe(
-      result,
-    )
+    expect(result.source).toContain('transformers: [sharpTransformer()]')
+    expect(result.source).toContain('abortOnLimit: true')
+    expect(result.source).not.toContain("collections: ['media']")
+    expect(
+      await runTransform({ source: result.source, transform: migrateSharpToTransformer }),
+    ).toBe(result.source)
   })
 
-  it('renames imageSizes to variants in a sharpTransformer call outside buildConfig', async () => {
-    const input = `import { sharpTransformer } from '@payloadcms/transformer-sharp'
-
-export const transformers = [
-  sharpTransformer({ collections: { media: { imageSizes: [{ name: 'thumbnail' }] } } }),
-]
-`
-    const result = await runTransform({ source: input, transform: migrateSharpToTransformer })
-
-    expect(result).toContain("media: { variants: [{ name: 'thumbnail' }] }")
-  })
-
-  it('moves shorthand Sharp options into sharpTransformer', async () => {
+  it.each(['cover', 'contain'])('keeps native fit %s without inferring Sharp', async (fit) => {
     const input = `import { buildConfig } from 'payload'
-
-const imageSizes = [{ name: 'thumbnail', width: 400 }]
-const focalPoint = true
-
 export default buildConfig({
-  collections: [
-    {
-      slug: 'media',
-      fields: [],
-      upload: {
-        focalPoint,
-        imageSizes,
-        staticDir: 'media',
-      },
-    },
-  ],
+  collections: [{
+    slug: 'media',
+    fields: [],
+    upload: { imageSizes: [{ name: 'thumb', width: 400, fit: '${fit}' }] },
+  }],
 })
 `
-    const result = await runTransform({ source: input, transform: migrateSharpToTransformer })
-    const [beforeTransformerCall, afterTransformerCall] = result.split('sharpTransformer(')
+    const result = await runTransformWithNotes({ input })
 
-    expect(beforeTransformerCall).toContain("upload: {\n        staticDir: 'media',\n      },")
-    expect(afterTransformerCall).toContain('media: { variants: imageSizes, focalPoint }')
+    expect(result.source).toBe(input)
+    expect(result.notes).toContainEqual(expect.stringContaining('image provider'))
   })
 
-  it('reports a Sharp option it cannot move instead of leaving it behind silently', async () => {
+  it.each([
+    "fit: 'fill'",
+    "fit: 'pad'",
+    "position: 'top'",
+    "background: '#ffffff'",
+    "format: 'webp'",
+    'quality: 85',
+    "onSmallerImage: 'retain'",
+  ])('leaves a plugin size intact and reports unsupported native options (%s)', async (options) => {
     const input = `import { buildConfig } from 'payload'
-
+import { imageService } from './imageService.js'
 export default buildConfig({
-  collections: [
-    {
-      slug: 'media',
-      fields: [],
-      upload: {
-        get imageSizes() {
-          return []
-        },
-      },
-    },
-  ],
+  collections: [{
+    slug: 'media',
+    fields: [],
+    upload: { imageSizes: [{ name: 'thumb', width: 400, ${options} }] },
+  }],
+  plugins: [imageService({ collection: 'media' })],
 })
 `
-    const { notes } = await runTransformWithNotes({ input })
+    const result = await runTransformWithNotes({ input })
 
-    expect(notes).toContainEqual(
-      expect.stringContaining("collection 'media''s `upload.imageSizes` isn't a plain property"),
-    )
+    expect(result.source).toBe(input)
+    expect(result.notes).toContainEqual(expect.stringContaining('unsupported size options'))
+    expect(result.notes).toContainEqual(expect.stringContaining('thumb'))
   })
 
-  it('preserves an injected (non-default) sharp dependency', async () => {
-    const input = `import myCustomSharp from 'sharp'
+  it('leaves native contain and named Sharp overrides intact in an already migrated config', async () => {
+    const input = `import { buildConfig } from 'payload'
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
+export default buildConfig({
+  collections: [{
+    slug: 'media',
+    fields: [],
+    upload: {
+      imageSizes: [{ name: 'thumb', width: 400, fit: 'contain' }],
+      transformers: [sharpTransformer({
+        variants: { thumb: { position: 'top', onSmallerImage: 'retain', background: '#ffffff', format: 'webp', quality: 85 } },
+      })],
+    },
+  }],
+})
+`
+
+    expect(await runTransformWithNotes({ input })).toEqual({ notes: [], source: input })
+  })
+
+  it('moves padded contain, fill, and other Sharp settings to the named overrides', async () => {
+    const input = `import sharp from 'sharp'
 import { buildConfig } from 'payload'
-
 export default buildConfig({
-  collections: [],
-  sharp: myCustomSharp,
+  collections: [{
+    slug: 'media',
+    fields: [],
+    upload: {
+      imageSizes: [
+        { name: 'legacy', width: 400, height: 400, fit: 'contain', position: 'top', background: '#eeeeee' },
+        { name: 'card', width: 400, fit: 'fill', onSmallerImage: 'retain', format: 'avif', quality: 85 },
+      ],
+    },
+  }],
+  sharp,
 })
 `
-    const result = await runTransform({ source: input, transform: migrateSharpToTransformer })
+    const result = await runTransformWithNotes({ input })
 
-    expect(result).toContain('sharpTransformer({ sharp: myCustomSharp })')
-    expect(result).not.toContain('sharp: myCustomSharp,\n})')
+    expect(result.source).toContain(
+      "imageSizes: [{ name: 'legacy', width: 400, height: 400 }, { name: 'card', width: 400 }]",
+    )
+    expect(result.source).toContain(
+      "variants: { legacy: { fit: 'contain', position: 'top', background: '#eeeeee' }, card: { fit: 'fill', onSmallerImage: 'retain', format: 'avif', quality: 85 } }",
+    )
+    expect(await runTransformWithNotes({ input: result.source })).toEqual({
+      notes: [],
+      source: result.source,
+    })
   })
 
-  describe('collections defined in other files', () => {
-    it('should move Sharp options out of an imported collection file into sharpTransformer', async () => {
-      const { filesChanged, sources } = await runTransformOnFiles({
-        files: {
-          '/collections/Media.ts': `import type { CollectionConfig } from 'payload'
-
-export const Media: CollectionConfig = {
-  slug: 'media',
-  fields: [],
-  upload: {
-    focalPoint: true,
-    imageSizes: [{ name: 'thumbnail', width: 300 }],
-    staticDir: 'media',
-  },
-}
-`,
-          '/payload.config.ts': splitConfig(),
-        },
-      })
-
-      expect(sources['/collections/Media.ts']).toBe(`import type { CollectionConfig } from 'payload'
-
-export const Media: CollectionConfig = {
-  slug: 'media',
-  fields: [],
-  upload: {
-    staticDir: 'media',
-  },
-}
-`)
-      expect(sources['/payload.config.ts']).toContain(
-        "sharpTransformer({ sharp, collections: { media: { variants: [{ name: 'thumbnail', width: 300 }], focalPoint: true } } })",
-      )
-      expect(sources['/payload.config.ts']).not.toContain('  sharp,\n')
-      expect(filesChanged).toEqual(
-        expect.arrayContaining(['/collections/Media.ts', '/payload.config.ts']),
-      )
-    })
-
-    it.for([
-      {
-        name: 'a .js import of a satisfies-typed collection',
-        collectionSource: `import type { CollectionConfig } from 'payload'
-
-export const Media = {
-  slug: 'media',
-  fields: [],
-  upload: { imageSizes: [{ name: 'thumbnail', width: 300 }] },
-} satisfies CollectionConfig
-`,
-        config: splitConfig({ importPath: './collections/Media.js' }),
-      },
-      {
-        name: 'a default-exported collection',
-        collectionSource: `const Media = {
-  slug: 'media',
-  fields: [],
-  upload: { imageSizes: [{ name: 'thumbnail', width: 300 }] },
-}
-
-export default Media
-`,
-        config: splitConfig({ importStatement: "import Media from './collections/Media'" }),
-      },
-    ])('should resolve $name', async ({ collectionSource, config }) => {
-      const { sources } = await runTransformOnFiles({
-        files: { '/collections/Media.ts': collectionSource, '/payload.config.ts': config },
-      })
-
-      expect(sources['/collections/Media.ts']).not.toContain('imageSizes')
-      expect(sources['/payload.config.ts']).toContain(
-        "collections: { media: { variants: [{ name: 'thumbnail', width: 300 }] } }",
-      )
-    })
-
-    it('should key the entry by the resolved slug when the collection file uses a slug constant', async () => {
-      const { sources } = await runTransformOnFiles({
-        files: {
-          '/collections/Media.ts': `import { mediaSlug } from '../slugs'
-
-export const Media = {
-  slug: mediaSlug,
-  fields: [],
-  upload: { crop: false },
-}
-`,
-          '/payload.config.ts': splitConfig(),
-          '/slugs.ts': "export const mediaSlug = 'media'\n",
-        },
-      })
-
-      expect(sources['/payload.config.ts']).toContain('collections: { media: { crop: false } }')
-      expect(sources['/payload.config.ts']).not.toContain('mediaSlug')
-    })
-
-    it("should leave an imported collection unchanged and name its file when a moved value uses that file's bindings", async () => {
-      const collectionSource = `const sizes = [{ name: 'thumbnail', width: 300 }]
-
-export const Media = {
-  slug: 'media',
-  fields: [],
-  upload: { imageSizes: sizes },
-}
-`
-      const { notes, sources } = await runTransformOnFiles({
-        files: { '/collections/Media.ts': collectionSource, '/payload.config.ts': splitConfig() },
-      })
-
-      expect(sources['/collections/Media.ts']).toBe(collectionSource)
-      expect(sources['/payload.config.ts']).toContain('sharpTransformer({ sharp })')
-      expect(notes).toContainEqual(
-        expect.stringContaining(
-          "/collections/Media.ts: collection 'media''s `upload.imageSizes` refers to `sizes`",
-        ),
-      )
-    })
-
-    it('should move Sharp options out of a collection declared as a variable in the config file', async () => {
-      const { sources } = await runTransformOnFiles({
-        files: {
-          '/payload.config.ts': `import { buildConfig } from 'payload'
-
-const Media = {
-  slug: 'media',
-  fields: [],
-  upload: { crop: false },
-}
-
+  it.each([
+    "onSmallerImage: 'skip', withoutEnlargement: true",
+    "format: 'webp', formatOptions: { format: 'png' }",
+    "quality: 85, formatOptions: { format: 'png', options: { quality: 90 } }",
+    "fit: 'contain', format: 'webp'",
+  ])('leaves conflicting native and legacy settings intact (%s)', async (options) => {
+    const input = `import sharp from 'sharp'
+import { buildConfig } from 'payload'
 export default buildConfig({
-  collections: [Media],
+  collections: [
+    { slug: 'uploads', fields: [], upload: true },
+    { slug: 'media', fields: [], upload: { imageSizes: [{ name: 'thumb', width: 400, ${options} }] } },
+  ],
+  sharp,
 })
-`,
-        },
-      })
+`
+    const result = await runTransformWithNotes({ input })
 
-      expect(sources['/payload.config.ts']).toContain('upload: {}')
-      expect(sources['/payload.config.ts']).toContain(
-        'sharpTransformer({ collections: { media: { crop: false } } })',
-      )
-    })
+    expect(result.source).toBe(input)
+    expect(result.notes).toContainEqual(expect.stringContaining('conflicting Sharp settings'))
+    expect(result.notes).toContainEqual(expect.stringContaining('thumb'))
+  })
 
-    it('should keep a quoted key for an imported collection whose slug constant is not a plain identifier', async () => {
-      const { sources } = await runTransformOnFiles({
-        files: {
-          '/collections/Media.ts': `const mediaSlug = 'site-media'
+  it('reports a computed size array and leaves the original config intact', async () => {
+    const input = `import { buildConfig } from 'payload'
 
-export const Media = {
-  slug: mediaSlug,
-  fields: [],
-  upload: { crop: false },
-}
-`,
-          '/payload.config.ts': splitConfig(),
-        },
-      })
+const imageSizes = makeImageSizes()
+export default buildConfig({
+  collections: [{ slug: 'media', fields: [], upload: { crop: false, imageSizes } }],
+})
+`
+    const result = await runTransformWithNotes({ input })
 
-      expect(sources['/payload.config.ts']).toContain(
-        "collections: { 'site-media': { crop: false } }",
-      )
-    })
+    expect(result.source).toBe(input)
+    expect(result.notes).toContainEqual(expect.stringContaining('computed image sizes'))
+  })
 
-    it('should still report a collection it cannot resolve to an object literal', async () => {
-      const { notes } = await runTransformOnFiles({
-        files: {
-          '/payload.config.ts': `import { buildConfig } from 'payload'
+  it('preserves a plugin-provided configuration with native sizes and an existing transformer', async () => {
+    const input = `import { buildConfig } from 'payload'
+export default buildConfig({
+  collections: [{
+    slug: 'media',
+    fields: [],
+    upload: { imageSizes: [{ name: 'thumb' }], transformers: [serviceTransformer()] },
+  }]
+})
+`
+    expect(await runTransformWithNotes({ input })).toEqual({ notes: [], source: input })
+  })
+
+  it('preserves native sizes when a plugin supplies the image provider', async () => {
+    const input = `import { buildConfig } from 'payload'
+import { imageService } from './imageService.js'
+export default buildConfig({
+  collections: [{
+    slug: 'media',
+    fields: [],
+    upload: {
+      imageSizes: [{ name: 'thumb', width: 400, fit: 'contain' }],
+    },
+  }],
+  plugins: [imageService({ collection: 'media' })],
+})
+`
+    const result = await runTransformWithNotes({ input })
+
+    expect(result.source).toBe(input)
+    expect(result.notes).toContainEqual(expect.stringContaining('image provider'))
+  })
+
+  it('recognizes a legacy Sharp option on an image size without a top-level dependency', async () => {
+    const input = `import { buildConfig } from 'payload'
+export default buildConfig({
+  collections: [{
+    slug: 'media',
+    fields: [],
+    upload: { imageSizes: [{ name: 'thumb', width: 400, fit: 'contain', kernel: 'nearest' }] },
+  }],
+})
+`
+    const result = await runTransformWithNotes({ input })
+
+    expect(result.source).toContain("imageSizes: [{ name: 'thumb', width: 400 }]")
+    expect(result.source).toContain(
+      "sharpTransformer({ variants: { thumb: { fit: 'contain', kernel: 'nearest' } } })",
+    )
+  })
+
+  it('rejects partial migration when a collection is returned from a factory', async () => {
+    const input = `import { buildConfig } from 'payload'
 import sharp from 'sharp'
-
-import { createMedia } from './collections/createMedia'
-
 export default buildConfig({
   collections: [createMedia()],
   sharp,
 })
-`,
-        },
-      })
+`
+    const result = await runTransformWithNotes({ input })
 
-      expect(notes).toContainEqual(
-        expect.stringContaining(
-          'a collection in `collections` (`createMedia()`) is defined externally',
-        ),
-      )
-    })
+    expect(result.source).toBe(input)
+    expect(result.notes).toContainEqual(
+      expect.stringContaining('Could not resolve collection \`createMedia()\`'),
+    )
+  })
 
-    it('should be idempotent on a migrated split project', async () => {
-      const files = {
-        '/collections/Media.ts': `export const Media = {
+  it('flags a collection spread that could supply its upload config', async () => {
+    const input = `import { buildConfig } from 'payload'
+import sharp from 'sharp'
+export default buildConfig({
+  collections: [{ ...sharedMedia, slug: 'media', fields: [] }],
+  sharp,
+})
+`
+    const result = await runTransformWithNotes({ input })
+
+    expect(result.source).toBe(input)
+    expect(result.notes).toContainEqual(expect.stringContaining('spread'))
+  })
+
+  it('migrates an imported collection and keeps its locally scoped Sharp processing properties', async () => {
+    const files = {
+      '/collections/Media.ts': `import type { CollectionConfig } from 'payload'
+const formatOptions = { format: 'jpeg' } as const
+export const Media = {
   slug: 'media',
   fields: [],
-  upload: { imageSizes: [{ name: 'thumbnail', width: 300 }] },
-}
+  upload: {
+    crop: false,
+    imageSizes: [{ name: 'thumbnail', width: 300 }],
+    formatOptions,
+  },
+} satisfies CollectionConfig
 `,
-        '/payload.config.ts': splitConfig(),
-      }
-      const { sources: migrated } = await runTransformOnFiles({ files })
-      const { filesChanged, sources: rerun } = await runTransformOnFiles({ files: migrated })
+      '/payload.config.ts': splitConfig({ importPath: './collections/Media.js' }),
+    }
+    const { filesChanged, sources } = await runTransformOnFiles({ files })
 
-      expect(rerun).toEqual(migrated)
-      expect(filesChanged).toEqual([])
-    })
+    expect(sources['/collections/Media.ts']).toMatch(/import sharp from ['"]sharp['"]/)
+    expect(sources['/collections/Media.ts']).toContain('sharpTransformer({ formatOptions, sharp })')
+    expect(sources['/collections/Media.ts']).toContain(
+      "imageSizes: [{ name: 'thumbnail', width: 300 }]",
+    )
+    expect(sources['/collections/Media.ts']).toContain('crop: false')
+    expect(sources['/payload.config.ts']).not.toContain('  sharp,\n')
+    expect(filesChanged).toEqual(expect.arrayContaining(Object.keys(files)))
+    expect((await runTransformOnFiles({ files: sources })).filesChanged).toEqual([])
   })
 })

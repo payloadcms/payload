@@ -293,6 +293,11 @@ export interface User {
         expiresAt: string;
         refreshCount?: number | null;
         refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -542,10 +547,13 @@ export interface PayloadUploadSession {
   expiresAt: string;
   lastActivityAt: string;
   finalizingUntil?: string | null;
+  fileReferencesValidUntil?: string | null;
   storageCompletedAt?: string | null;
   completedAt?: string | null;
   cancelledAt?: string | null;
   cleanupCompletedAt?: string | null;
+  stagingCleanupDueAt?: string | null;
+  stagingCleanupAttempts?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -780,6 +788,9 @@ export interface UsersSelect<T extends boolean = true> {
         expiresAt?: T;
         refreshCount?: T;
         refreshedAt?: T;
+        label?: T;
+        type?: T;
+        metadata?: T;
       };
 }
 /**
@@ -824,10 +835,13 @@ export interface PayloadUploadSessionsSelect<T extends boolean = true> {
   expiresAt?: T;
   lastActivityAt?: T;
   finalizingUntil?: T;
+  fileReferencesValidUntil?: T;
   storageCompletedAt?: T;
   completedAt?: T;
   cancelledAt?: T;
   cleanupCompletedAt?: T;
+  stagingCleanupDueAt?: T;
+  stagingCleanupAttempts?: T;
   updatedAt?: T;
   createdAt?: T;
 }

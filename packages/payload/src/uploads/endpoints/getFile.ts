@@ -7,6 +7,7 @@ import path from 'path'
 import type { Collection, TypeWithID } from '../../collections/config/types.js'
 import type { PayloadHandler } from '../../config/types.js'
 import type { PayloadRequest } from '../../types/index.js'
+import type { ResolvedUploadDocument } from '../transformers/resolveUploadDocument.js'
 import type { FileHandlerOperation } from '../types.js'
 
 import { APIError } from '../../errors/APIError.js'
@@ -20,9 +21,10 @@ import { fileSelectionParams } from '../fileSelectionParams.js'
 import { resolveHistoricalFile } from '../fileVersioning/resolveHistoricalFile.js'
 import { getFileTypeFallback } from '../getFileTypeFallback.js'
 import { getFileExtension, isXmlMimeType } from '../getFileTypeIdentity.js'
+import { isOriginalFileRequest } from '../isOriginalFileRequest.js'
 import { parseRangeHeader } from '../parseRangeHeader.js'
 import { handleDynamicFileRequest } from '../transformers/handleDynamicFileRequest.js'
-import { resolveUploadDocument } from '../transformers/resolveUploadDocument.js'
+import { getRequestedFile, resolveUploadDocument } from '../transformers/resolveUploadDocument.js'
 import { uploadContentSecurityPolicy } from '../uploadContentSecurityPolicy.js'
 
 export const getFileHandler: PayloadHandler = async (req) => {
@@ -72,7 +74,7 @@ export const getFileHandler: PayloadHandler = async (req) => {
     })
   }
 
-  if (req.payload.config.upload.transformers.length > 0) {
+  if (collection.config.upload?.transformers?.length) {
     return handleDynamicFileRequest({ collection, filename, isOriginal, prefix, req })
   }
 
@@ -87,17 +89,41 @@ export const getFileHandler: PayloadHandler = async (req) => {
     return accessResult
   }
 
-  const current = collection.config.versions
-    ? (accessResult ?? (await resolveUploadDocument({ collection, filename, prefix, req })))
-    : undefined
+  // Former transformers may have left entries that can only be built at request time. Check
+  // the saved file role after read access and before any handler can return stored bytes.
+  const current =
+    (accessResult as ResolvedUploadDocument | undefined) ??
+    (await resolveUploadDocument({
+      collection,
+      filename,
+      prefix,
+      req,
+      select: collection.config.versions
+        ? undefined
+        : {
+            _stored: true,
+            filename: true,
+            mimeType: true,
+            original: { filename: true },
+            ...(collection.config.upload.variants?.length ? { variants: true } : {}),
+          },
+    }))
 
   if (collection.config.versions && !current) {
     throw new NotFound(req.t)
   }
 
+  if (
+    current &&
+    !isOriginalFileRequest({ doc: current, filename, isOriginal }) &&
+    getRequestedFile({ document: current, filename }).isBuiltAtRequest
+  ) {
+    throw new NotFound(req.t)
+  }
+
   return retrieveFileResponse({
     collection,
-    doc: accessResult ?? current,
+    doc: accessResult ?? (collection.config.versions ? current : undefined),
     filename,
     isOriginal,
     prefix,

@@ -1,20 +1,13 @@
-import type { Config, UploadTransformer } from 'payload'
+import type { UploadTransformer } from 'payload'
 
 import bundledSharp from 'sharp'
 
-import type { SharpOwnership } from './sharpOwnership.js'
-import type { SharpDynamicDefaults, SharpDynamicOptions, SharpTransformerOptions } from './types.js'
+import type { SharpDynamicDefaults, SharpTransformerOptions } from './types.js'
 
 import { canTransformUpload } from './canTransformUpload.js'
 import { createHandleRequest } from './handleRequest.js'
-import { initSharpCollections } from './initSharpCollections.js'
+import { initSharpTransformer } from './initSharpTransformer.js'
 import { parseDynamicResize } from './parseDynamicResize.js'
-import {
-  getSharpInstanceCollections,
-  getSharpOwnership,
-  isSameSharpInstance,
-  markSharpInstance,
-} from './sharpOwnership.js'
 import { createTransformFile } from './transformFile.js'
 import { createTransformVariant } from './transformVariant.js'
 
@@ -42,11 +35,11 @@ export function resolveSharpDynamicDefaults(
 
 /**
  * Normalizes the `dynamic` option: `false`/omitted disables request-time
- * resizing, `true` enables it with defaults for every upload collection.
+ * resizing, `true` enables it with defaults.
  */
 function resolveSharpDynamicOptions(
   dynamic: SharpTransformerOptions['dynamic'],
-): false | SharpDynamicOptions {
+): false | SharpDynamicDefaults {
   if (!dynamic) {
     return false
   }
@@ -63,36 +56,25 @@ export function sharpTransformer(options: SharpTransformerOptions = {}): UploadT
   const dynamicOptions = resolveSharpDynamicOptions(options.dynamic)
   const dynamicDefaults = resolveSharpDynamicDefaults(dynamicOptions || undefined)
   const sharpDependency = options.sharp ?? bundledSharp
-  const collections = options.collections ?? {}
-  // Before `init`, the instance acts as the only one.
-  let ownership: SharpOwnership = {
-    isFallbackInstance: true,
-    listedCollectionSlugs: new Set(Object.keys(collections)),
-  }
-
-  const transformer: UploadTransformer = {
+  return {
     slug: options.slug ?? 'sharp',
     canTransform: async (args) => {
       if (args.operation === 'upload') {
         // The main file gets only the crop. The sizes use the focal point, and declare it when
-        // they are registered (see `initSharpCollections`). `crop` belongs to the main file, so
+        // they are registered in `init`. `crop` belongs to the main file, so
         // Sharp declines every variant run: each variant's owner decides whether its variants get
         // the crop, and a claim on a variant run would make the variant again on a crop change.
         if (args.variantName !== undefined) {
           return false
         }
 
-        return (await canTransformUpload({ args, collections, ownership }))
+        return (await canTransformUpload({ args, options }))
           ? { canTransform: true, handledTransformKeys: ['crop'] }
           : false
       }
 
       // Sharp applies saved transforms at upload time, so it resizes only for the request phase.
-      if (
-        !dynamicOptions ||
-        args.purpose === 'persisted-default' ||
-        (dynamicOptions.collections && !dynamicOptions.collections.includes(args.collectionSlug))
-      ) {
+      if (!dynamicOptions || args.purpose === 'persisted-default') {
         return false
       }
 
@@ -104,72 +86,10 @@ export function sharpTransformer(options: SharpTransformerOptions = {}): UploadT
       return result.isRouted
     },
     handleRequest: createHandleRequest({ dynamicDefaults, sharpDependency }),
-    init: (config) => {
-      assertDynamicCollectionsExist({ config, dynamicOptions })
-      assertCollectionsOwnedOnce({ collections, config, transformer })
-      ownership = getSharpOwnership({ config, transformer })
-
-      return initSharpCollections({ collections, config, transformerSlug: transformer.slug })
-    },
-    mimeTypes: DEFAULT_MIME_TYPES,
-    transformFile: createTransformFile({ collections, sharpDependency }),
-    transformVariant: createTransformVariant({ collections, sharpDependency }),
-  }
-
-  return markSharpInstance({ collections, transformer })
-}
-
-/**
- * A collection's upload settings must live on one Sharp instance. Only one instance runs on an
- * upload, so settings split across instances would lose all but one of them.
- */
-function assertCollectionsOwnedOnce({
-  collections,
-  config,
-  transformer,
-}: {
-  collections: NonNullable<SharpTransformerOptions['collections']>
-  config: Config
-  transformer: UploadTransformer
-}): void {
-  for (const [collectionSlug, collectionConfig] of Object.entries(collections)) {
-    if (!collectionConfig) {
-      continue
-    }
-
-    const owners = (config.upload?.transformers ?? []).filter(
-      (candidate) =>
-        isSameSharpInstance({ candidate, transformer }) ||
-        Boolean(getSharpInstanceCollections({ transformer: candidate })?.[collectionSlug]),
-    )
-
-    if (owners.length > 1) {
-      throw new Error(
-        `Invalid \`sharpTransformer({ collections })\` configuration: collection "${collectionSlug}" has upload settings on more than one Sharp transformer: ${owners.map((owner) => `"${owner.slug}"`).join(', ')}. Configure each collection on exactly one instance.`,
-      )
-    }
-  }
-}
-
-function assertDynamicCollectionsExist({
-  config,
-  dynamicOptions,
-}: {
-  config: Config
-  dynamicOptions: false | SharpDynamicOptions
-}): void {
-  if (!dynamicOptions || !dynamicOptions.collections) {
-    return
-  }
-
-  const invalidSlugs = dynamicOptions.collections.filter(
-    (slug) =>
-      !config.collections?.some((collection) => collection.slug === slug && collection.upload),
-  )
-
-  if (invalidSlugs.length > 0) {
-    throw new Error(
-      `Invalid \`sharpTransformer({ dynamic: { collections } })\` configuration: not an upload-enabled collection: ${invalidSlugs.map((slug) => `"${slug}"`).join(', ')}.`,
-    )
+    init: ({ collection }) => initSharpTransformer({ collection, options }),
+    mimeTypes: [...DEFAULT_MIME_TYPES],
+    supportsImageSizes: true,
+    transformFile: createTransformFile({ options, sharpDependency }),
+    transformVariant: createTransformVariant({ options, sharpDependency }),
   }
 }

@@ -1,7 +1,8 @@
 import type { core } from 'zod'
 
-import type { Config } from '../../config/types.js'
+import type { CollectionConfig } from '../../collections/config/types.js'
 import type { Document, JsonObject, PayloadRequest } from '../../types/index.js'
+import type { UploadConfig, UploadVariantRegistration } from '../types.js'
 
 /**
  * A lazy, storage-neutral, read-only view of a file. No bytes are read until a method is
@@ -76,7 +77,7 @@ export type CanTransformResult<TOptions = unknown> =
       /**
        * The `_transforms` keys this stage applies, for example `['crop']`. A transformer with only
        * `transformVariant` is not a stage, so its keys are ignored. To say which keys a variant is
-       * built from, set `usesTransformKeys` on the variant in `registerUploadVariants`.
+       * built from, set `usesTransformKeys` on the variant returned from `init`.
        */
       handledTransformKeys?: string[]
       /**
@@ -246,9 +247,9 @@ export type TransformValidate<TValue = unknown> = (
 export type TransformValueSchema = core.JSONSchema.JSONSchema
 
 /**
- * A custom `_transforms` key and the shape of its value. Payload adds it to the `_transforms`
- * schema and to the generated `UploadTransforms` type. A definition does not decide which stage
- * applies the key: a stage claims it with `handledTransformKeys`.
+ * A custom `_transforms` key and the shape of its value. Payload adds it to the collection's
+ * `_transforms` schema and generated document type. A stage claims the key with
+ * `handledTransformKeys`.
  */
 export type TransformDefinition<TValue = unknown> = {
   /** The `_transforms` key. It cannot be a built-in key, and only one transformer can define it. */
@@ -261,7 +262,7 @@ export type TransformDefinition<TValue = unknown> = {
 
 /**
  * A capability adapter that can transform files during upload, handle dynamic
- * file requests, or both. Configured only under `upload.transformers`.
+ * file requests, or both. Configured on each collection under `upload.transformers`.
  */
 export type UploadTransformer = {
   /**
@@ -274,19 +275,23 @@ export type UploadTransformer = {
    */
   handleRequest?: (args: HandleTransformRequestArgs) => Promise<HandleTransformRequestResult>
   /**
-   * Runs once during `buildConfig`, between the `plugins` loop and storage-adapter
-   * `init()`, for configuration validation and transformer-specific setup.
+   * Runs for each collection using this transformer, after plugins and before storage adapters
+   * initialize. Return the variants this transformer provides and whether it adjusts the main image.
    */
-  init?: (config: Config) => Config | Promise<Config>
+  init?: (args: {
+    collection: Readonly<{ upload: Readonly<UploadConfig> } & Omit<CollectionConfig, 'upload'>>
+  }) => Promise<UploadTransformerRegistration | void> | UploadTransformerRegistration | void
   /**
    * MIME patterns this transformer supports: exact values (`image/png`), a category
    * wildcard (`image/*`), or the universal wildcard matching every type and subtype.
    */
   mimeTypes: string[]
   /**
-   * Must be unique across `upload.transformers`.
+   * Must be unique within the collection.
    */
   slug: string
+  /** Whether this transformer can provide the collection's `upload.imageSizes`. */
+  supportsImageSizes?: boolean
   /**
    * Custom `_transforms` keys that this transformer declares, with the shape of each value.
    */
@@ -297,7 +302,14 @@ export type UploadTransformer = {
   transformFile?: (args: TransformFileArgs) => Promise<TransformFileResult>
   /**
    * @experimental Makes one stored variant. Core calls it once for each variant this transformer
-   * registered with `registerUploadVariants` for the file's MIME type. Never writes to storage.
+   * registered through `init` for the file's MIME type. Never writes to storage.
    */
   transformVariant?: (args: TransformVariantArgs) => Promise<TransformVariantResult>
+}
+
+export type UploadTransformerRegistration = {
+  /** Whether the transformer sets upload-time adjustments for the main image. */
+  hasImageAdjustments?: boolean
+  /** Stored or request-time variants the transformer provides for this collection. */
+  variants?: UploadVariantRegistration[]
 }

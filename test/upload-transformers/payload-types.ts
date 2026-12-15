@@ -81,13 +81,6 @@ export type UploadTransforms = {
   rotate?: {
     angle: number;
   };
-  /**
-   * Text drawn over the file.
-   */
-  watermark?: {
-    opacity?: number;
-    text: string;
-  };
   [k: string]: unknown;
 } | null;
 /**
@@ -163,6 +156,9 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    'plain-attachments': PlainAttachment;
+    'sharp-image-sizes': SharpImageSize;
+    'sharp-image-quality': SharpImageQuality;
     'transformer-media': TransformerMedia;
     'resize-preview-media': ResizePreviewMedia;
     'outside-fit-media': OutsideFitMedia;
@@ -185,6 +181,9 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
+    'plain-attachments': PlainAttachmentsSelect<false> | PlainAttachmentsSelect<true>;
+    'sharp-image-sizes': SharpImageSizesSelect<false> | SharpImageSizesSelect<true>;
+    'sharp-image-quality': SharpImageQualitySelect<false> | SharpImageQualitySelect<true>;
     'transformer-media': TransformerMediaSelect<false> | TransformerMediaSelect<true>;
     'resize-preview-media': ResizePreviewMediaSelect<false> | ResizePreviewMediaSelect<true>;
     'outside-fit-media': OutsideFitMediaSelect<false> | OutsideFitMediaSelect<true>;
@@ -245,11 +244,10 @@ export interface UserAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "transformer-media".
+ * via the `definition` "plain-attachments".
  */
-export interface TransformerMedia {
+export interface PlainAttachment {
   id: string;
-  prefix?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -323,6 +321,304 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sharp-image-sizes".
+ */
+export interface SharpImageSize {
+  id: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+  variants?: {
+    preview?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    padded?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    stretched?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    leftCrop?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    focalCrop?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    skipped?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    retained?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    retainedCover?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    enlarged?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sharp-image-quality".
+ */
+export interface SharpImageQuality {
+  id: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+  variants?: {
+    qualityOnly?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    providerFormat?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    legacyJpegFormat?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    avifFormat?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    defaultSize?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    skipSmaller?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    qualitySize?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "transformer-media".
+ */
+export interface TransformerMedia {
+  id: string;
+  prefix?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -401,6 +697,30 @@ export interface OutsideFitMedia {
   };
   focalX?: number | null;
   focalY?: number | null;
+  variants?: {
+    cover?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+    outside?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -426,7 +746,86 @@ export interface VariantMedia {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
-  _transforms?: UploadTransforms;
+  _transforms?: {
+    /**
+     * Time range on the original, in milliseconds. Start inclusive, end exclusive.
+     */
+    clip?: {
+      endMs: number;
+      startMs: number;
+    };
+    /**
+     * Rectangle in original-file pixels, applied before resize and encoding.
+     */
+    crop?: {
+      height: number;
+      width: number;
+      x: number;
+      y: number;
+    };
+    /**
+     * Encoding settings for the output format. Does not select the format.
+     */
+    encoding?: {
+      [k: string]: unknown;
+    };
+    /**
+     * Mirror the image on one or both axes.
+     */
+    flip?: {
+      horizontal?: boolean;
+      vertical?: boolean;
+    };
+    /**
+     * Preferred point as percentages of the original, from 0 to 100.
+     */
+    focalPoint?: {
+      x: number;
+      y: number;
+    };
+    /**
+     * Keep or remove metadata embedded in the output file.
+     */
+    metadataPolicy?: {
+      mode: 'preserve' | 'strip';
+    };
+    /**
+     * One-based, inclusive page range on the original document.
+     */
+    pageRange?: {
+      endPage: number;
+      startPage: number;
+    };
+    /**
+     * Video frame to use as the poster, in milliseconds on the original.
+     */
+    posterFrame?: {
+      timestampMs: number;
+    };
+    /**
+     * Target size for visual media.
+     */
+    resize?: {
+      fit?: 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
+      height?: number;
+      width?: number;
+      withoutEnlargement?: boolean;
+    };
+    /**
+     * Clockwise rotation in degrees.
+     */
+    rotate?: {
+      angle: number;
+    };
+    /**
+     * Text drawn over the file.
+     */
+    watermark?: {
+      opacity?: number;
+      text: string;
+    };
+    [k: string]: unknown;
+  } | null;
   original?: {
     filename?: string | null;
     url?: string | null;
@@ -735,7 +1134,86 @@ export interface ContractMedia {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
-  _transforms?: UploadTransforms;
+  _transforms?: {
+    /**
+     * Time range on the original, in milliseconds. Start inclusive, end exclusive.
+     */
+    clip?: {
+      endMs: number;
+      startMs: number;
+    };
+    /**
+     * Rectangle in original-file pixels, applied before resize and encoding.
+     */
+    crop?: {
+      height: number;
+      width: number;
+      x: number;
+      y: number;
+    };
+    /**
+     * Encoding settings for the output format. Does not select the format.
+     */
+    encoding?: {
+      [k: string]: unknown;
+    };
+    /**
+     * Mirror the image on one or both axes.
+     */
+    flip?: {
+      horizontal?: boolean;
+      vertical?: boolean;
+    };
+    /**
+     * Preferred point as percentages of the original, from 0 to 100.
+     */
+    focalPoint?: {
+      x: number;
+      y: number;
+    };
+    /**
+     * Keep or remove metadata embedded in the output file.
+     */
+    metadataPolicy?: {
+      mode: 'preserve' | 'strip';
+    };
+    /**
+     * One-based, inclusive page range on the original document.
+     */
+    pageRange?: {
+      endPage: number;
+      startPage: number;
+    };
+    /**
+     * Video frame to use as the poster, in milliseconds on the original.
+     */
+    posterFrame?: {
+      timestampMs: number;
+    };
+    /**
+     * Target size for visual media.
+     */
+    resize?: {
+      fit?: 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
+      height?: number;
+      width?: number;
+      withoutEnlargement?: boolean;
+    };
+    /**
+     * Clockwise rotation in degrees.
+     */
+    rotate?: {
+      angle: number;
+    };
+    /**
+     * Text drawn over the file.
+     */
+    watermark?: {
+      opacity?: number;
+      text: string;
+    };
+    [k: string]: unknown;
+  } | null;
   original?: {
     filename?: string | null;
     url?: string | null;
@@ -1044,6 +1522,18 @@ export interface PayloadLockedDocument {
   id: string;
   document?:
     | ({
+        relationTo: 'plain-attachments';
+        value: string | PlainAttachment;
+      } | null)
+    | ({
+        relationTo: 'sharp-image-sizes';
+        value: string | SharpImageSize;
+      } | null)
+    | ({
+        relationTo: 'sharp-image-quality';
+        value: string | SharpImageQuality;
+      } | null)
+    | ({
         relationTo: 'transformer-media';
         value: string | TransformerMedia;
       } | null)
@@ -1165,6 +1655,324 @@ export interface PayloadLlmInstruction {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plain-attachments_select".
+ */
+export interface PlainAttachmentsSelect<T extends boolean = true> {
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sharp-image-sizes_select".
+ */
+export interface SharpImageSizesSelect<T extends boolean = true> {
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+  variants?:
+    | T
+    | {
+        preview?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        padded?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        stretched?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        leftCrop?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        focalCrop?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        skipped?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        retained?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        retainedCover?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        enlarged?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sharp-image-quality_select".
+ */
+export interface SharpImageQualitySelect<T extends boolean = true> {
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+  variants?:
+    | T
+    | {
+        qualityOnly?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        providerFormat?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        legacyJpegFormat?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        avifFormat?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        defaultSize?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        skipSmaller?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        qualitySize?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "transformer-media_select".
  */
 export interface TransformerMediaSelect<T extends boolean = true> {
@@ -1265,6 +2073,36 @@ export interface OutsideFitMediaSelect<T extends boolean = true> {
       };
   focalX?: T;
   focalY?: T;
+  variants?:
+    | T
+    | {
+        cover?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+        outside?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+              prefix?: T;
+              _objectKey?: T;
+              _stored?: T;
+            };
+      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2003,6 +2841,9 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection:
+      | 'plain-attachments'
+      | 'sharp-image-sizes'
+      | 'sharp-image-quality'
       | 'transformer-media'
       | 'resize-preview-media'
       | 'outside-fit-media'
@@ -2040,6 +2881,9 @@ export interface ActivityWidget {
   data?: {
     excludedCollections?:
       | (
+          | 'plain-attachments'
+          | 'sharp-image-sizes'
+          | 'sharp-image-quality'
           | 'transformer-media'
           | 'resize-preview-media'
           | 'outside-fit-media'
@@ -2067,6 +2911,9 @@ export interface UploadDropzoneWidget {
   data?: {
     excludedCollections?:
       | (
+          | 'plain-attachments'
+          | 'sharp-image-sizes'
+          | 'sharp-image-quality'
           | 'transformer-media'
           | 'resize-preview-media'
           | 'outside-fit-media'

@@ -114,18 +114,18 @@ describe('generateFileData - non-image temp file buffering', () => {
       mimetype: 'application/octet-stream',
       name: 'disk-backed.bin',
     }
-    req.payload.config.upload = {
-      transformers: [
-        {
-          mimeTypes: ['*/*'],
-          slug: 'stream-reader',
-          transformFile,
-        },
-      ],
-    }
+    req.payload.collections.media.config.upload.transformers = [
+      {
+        mimeTypes: ['*/*'],
+        slug: 'stream-reader',
+        transformFile,
+      },
+    ]
+    const collection = createCollection(true)
+    collection.config.upload.transformers = req.payload.collections.media.config.upload.transformers
 
     await generateFileData({
-      collection: createCollection(true),
+      collection,
       config: {} as SanitizedConfig,
       data: {},
       operation: 'create',

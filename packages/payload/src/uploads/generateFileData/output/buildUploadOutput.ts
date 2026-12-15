@@ -116,7 +116,7 @@ export async function buildUploadOutput({
       keptVariantNames: Object.keys(keptVariants),
       mimeType: file.mimetype,
       sizeResults,
-      transformers: req.payload.config.upload?.transformers ?? [],
+      transformers: collection.upload.transformers ?? [],
       upload: collection.upload,
     }),
   ]

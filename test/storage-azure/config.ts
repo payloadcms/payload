@@ -1,11 +1,11 @@
 import { azureStorage } from '@payloadcms/storage-azure'
-import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import dotenv from 'dotenv'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
 
 import { proveSourceHashTransformer } from '../__helpers/shared/proveSourceHashTransformer.js'
-import { storageMediaSharpOptions } from '../__helpers/shared/storageMediaSharpOptions.js'
+import { storageMediaUploadConfig } from '../__helpers/shared/storageMediaUploadConfig.js'
+import { withUploadConfig } from '../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { Media } from './collections/Media.js'
@@ -20,17 +20,7 @@ import {
 } from './shared.js'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
-
-const uploadOptions = {
-  transformers: [
-    proveSourceHashTransformer,
-    sharpTransformer({
-      collections: {
-        [mediaSlug]: storageMediaSharpOptions,
-      },
-    }),
-  ],
-}
+const mediaUpload = storageMediaUploadConfig()
 
 // Load config to work with emulated services
 dotenv.config({
@@ -45,7 +35,18 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname),
       },
     },
-    collections: [Media, MediaWithAlwaysInsertFields, MediaWithPrefix, Users],
+    collections: [
+      withUploadConfig({
+        collection: Media,
+        upload: {
+          ...mediaUpload,
+          transformers: [proveSourceHashTransformer, ...mediaUpload.transformers],
+        },
+      }),
+      MediaWithAlwaysInsertFields,
+      MediaWithPrefix,
+      Users,
+    ],
     storage: [
       azureStorage({
         allowContainerCreate: process.env.AZURE_STORAGE_ALLOW_CONTAINER_CREATE === 'true',
@@ -77,7 +78,6 @@ export default buildConfigWithDefaults({
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
     },
-    upload: uploadOptions,
   },
   seed: async (payload) => {
     await payload.create({

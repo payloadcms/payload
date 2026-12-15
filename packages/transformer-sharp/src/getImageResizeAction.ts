@@ -1,12 +1,16 @@
-import type { ImageSize, ProbedImageSize } from 'payload'
+import type { ProbedImageSize } from 'payload'
 
 import { isNumber } from 'payload/shared'
+
+import type { SharpImageSize } from './types.js'
+
+export type ImageResizeAction = 'omit' | 'resize' | 'resizeWithFocalPoint' | 'retain'
 
 /**
  * Determine whether or not to resize the image.
  * - resize using image config
  * - resize using image config with focal adjustments
- * - do not resize at all
+ * - keep the original dimensions or skip the variant
  *
  * `imageResizeConfig.withoutEnlargement`:
  * - undefined [default]: uploading images with smaller width AND height than the image size will return null
@@ -17,7 +21,7 @@ import { isNumber } from 'payload/shared'
  * - false [default]: always enlarge images to the image size
  * - true: if the image is smaller than the image size, return the original image
  *
- * @return 'omit' | 'resize' | 'resizeWithFocalPoint'
+ * An explicit smaller-image policy takes precedence over the legacy default.
  */
 export const getImageResizeAction = ({
   dimensions: originalImage,
@@ -26,25 +30,25 @@ export const getImageResizeAction = ({
 }: {
   dimensions: ProbedImageSize
   hasFocalPoint?: boolean
-  imageResizeConfig: ImageSize
-}): 'omit' | 'resize' | 'resizeWithFocalPoint' => {
-  const { fit, withoutEnlargement, withoutReduction } = imageResizeConfig
+  imageResizeConfig: SharpImageSize
+}): ImageResizeAction => {
+  const { fit, onSmallerImage, withoutEnlargement, withoutReduction } = imageResizeConfig
   const targetWidth = imageResizeConfig.width!
   const targetHeight = imageResizeConfig.height!
 
-  // prevent upscaling by default when x and y are both smaller than target image size
-  if (targetHeight && targetWidth) {
-    const originalImageIsSmallerXAndY =
-      originalImage.width < targetWidth && originalImage.height < targetHeight
-    if (withoutEnlargement === undefined && originalImageIsSmallerXAndY) {
-      return 'omit' // prevent image size from being enlarged
-    }
-  }
+  const isSmaller =
+    (targetWidth || targetHeight) &&
+    (!targetWidth || originalImage.width < targetWidth) &&
+    (!targetHeight || originalImage.height < targetHeight)
 
-  if (withoutEnlargement === undefined && (!targetWidth || !targetHeight)) {
+  if (isSmaller) {
+    if (onSmallerImage === 'retain') {
+      return 'retain'
+    }
+
     if (
-      (targetWidth && originalImage.width < targetWidth) ||
-      (targetHeight && originalImage.height < targetHeight)
+      onSmallerImage === 'skip' ||
+      (onSmallerImage === undefined && withoutEnlargement === undefined)
     ) {
       return 'omit'
     }

@@ -9,8 +9,12 @@ describe('getTransformDefinitionError', () => {
     const validate = vi.fn(() => 'toString: not allowed')
     const req = {
       payload: {
-        config: {
-          upload: { transformers: [{ transformDefinitions: [{ key: 'toString', validate }] }] },
+        collections: {
+          media: {
+            config: {
+              upload: { transformers: [{ transformDefinitions: [{ key: 'toString', validate }] }] },
+            },
+          },
         },
       },
     } as unknown as PayloadRequest

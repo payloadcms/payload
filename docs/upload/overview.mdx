@@ -27,7 +27,7 @@ keywords: uploads, images, media, overview, documentation, Content Management Sy
 
 **By simply enabling Upload functionality on a Collection, Payload will automatically transform your Collection into a robust file management / storage solution. The following modifications will be made:**
 
-1. `filename`, `mimeType`, and `filesize` fields will be automatically added to your Collection. Optionally, if you declare image sizes as `variants` on [`sharpTransformer`](#variants), a [`variants`](#variants) group will also be added containing auto-resized image sizes and filenames.
+1. `filename`, `mimeType`, and `filesize` fields will be automatically added to your Collection. Optionally, if you configure [image sizes](#variants) with a provider, a [`variants`](#variants) group will also be added containing auto-resized image sizes and filenames.
 1. The Admin Panel will modify its built-in `List` component to show a thumbnail for each upload within the List View
 1. The Admin Panel will modify its `Edit` view(s) to add a new set of corresponding Upload UI which will allow for file upload
 1. The `create`, `update`, and `delete` Collection operations will be modified to support file upload, re-upload, and deletion
@@ -63,37 +63,36 @@ export const Media: CollectionConfig = {
 ```
 
 <Banner type="info">
-  **Note:** Image resizing (image sizes, `resizeOptions`, and related Sharp
-  options) is configured through
-  [`@payloadcms/transformer-sharp`](./transformers#payloadcmstransformer-sharp),
-  not on the collection's own `upload` config. See [Variants](#variants) below.
+  Define reusable image sizes in `upload.imageSizes`. Add a provider such as
+  [`@payloadcms/transformer-sharp`](./transformers#payloadcmstransformer-sharp)
+  to the collection's `upload.transformers` to generate the sizes.
 </Banner>
 
 ### Collection Upload Options
 
 _An asterisk denotes that an option is required._
 
-| Option                         | Description                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`adminThumbnail`**           | Set the way that the [Admin Panel](../admin/overview) will display thumbnails for this Collection. [More](#admin-thumbnails)                                                                                                                                                                                                                                                                                                                |
-| **`bulkUpload`**               | Allow users to upload in bulk from the list view, default is true                                                                                                                                                                                                                                                                                                                                                                           |
-| **`cacheTags`**                | Set to `false` to disable the cache tag set in the UI for the admin thumbnail component. Useful for when CDNs don't allow certain cache queries.                                                                                                                                                                                                                                                                                            |
-| **`crop`**                     | Set to `false` to disable the cropping tool in the [Admin Panel](../admin/overview). Crop is enabled by default. For a collection configured on `sharpTransformer`, a `crop` set there replaces this value. [More](#crop-and-focal-point-selector)                                                                                                                                                                                          |
-| **`disableLocalStorage`**      | Completely disable uploading files to disk locally. [More](#disabling-local-upload-storage)                                                                                                                                                                                                                                                                                                                                                 |
-| **`displayPreview`**           | Enable displaying preview of the uploaded file in Upload fields related to this Collection. Can be locally overridden by `displayPreview` option in Upload field. [More](/docs/fields/upload#config-options).                                                                                                                                                                                                                               |
-| **`externalFileHeaderFilter`** | Accepts existing headers and returns the headers after filtering or modifying. If using this option, you should handle the removal of any sensitive cookies (like payload-prefixed cookies) to prevent leaking session information to external services. By default, Payload automatically filters out payload-prefixed cookies when this option is not defined.                                                                            |
-| **`filesRequiredOnCreate`**    | Mandate file data on creation, default is true.                                                                                                                                                                                                                                                                                                                                                                                             |
-| **`filenameCompoundIndex`**    | Field slugs to use for a compound index instead of the default filename index.                                                                                                                                                                                                                                                                                                                                                              |
-| **`focalPoint`**               | Set to `false` to disable the focal point selection tool in the [Admin Panel](../admin/overview). The selector is shown when a registered transformer configures image sizes or image adjustments (`resizeOptions`, `formatOptions`, and so on) for this collection, or when this is set to `true`. For a collection configured on `sharpTransformer`, a `focalPoint` set there replaces this value. [More](#crop-and-focal-point-selector) |
-| **`handlers`**                 | Array of Request handlers to execute when fetching a file, if a handler returns a Response it will be sent to the client. Otherwise Payload will retrieve and send back the file.                                                                                                                                                                                                                                                           |
-| **`mimeTypes`**                | Restrict mimeTypes in the file picker. Array of valid mimetypes or mimetype wildcards [More](#mimetypes)                                                                                                                                                                                                                                                                                                                                    |
-| **`pasteURL`**                 | Controls whether files can be uploaded from remote URLs by pasting them into the Upload field. **Enabled by default.** Accepts `false` to disable or an object with an `allowList` of valid remote URLs. [More](#uploading-files-from-remote-urls)                                                                                                                                                                                          |
-| **`skipSafeFetch`**            | Set to an `allowList` to skip the safe fetch check when fetching external files. Set to `true` to skip the safe fetch for all documents in this collection. Defaults to `false`.                                                                                                                                                                                                                                                            |
-| **`allowRestrictedFileTypes`** | Set to `true` to allow restricted file types. If your Collection has defined [mimeTypes](#mimetypes), restricted file verification will be skipped. Defaults to `false`. [More](#restricted-file-types)                                                                                                                                                                                                                                     |
-| **`staticDir`**                | The folder directory to use to store media in. Can be either an absolute path or relative to the directory that contains your config. Defaults to your collection slug                                                                                                                                                                                                                                                                      |
-| **`hideFileInputOnCreate`**    | Set to `true` to prevent the admin UI from showing file inputs during document creation, useful for programmatic file generation.                                                                                                                                                                                                                                                                                                           |
-| **`hideRemoveFile`**           | Set to `true` to prevent the admin UI having a way to remove an existing file while editing.                                                                                                                                                                                                                                                                                                                                                |
-| **`modifyResponseHeaders`**    | Accepts an object with existing `headers` and allows you to manipulate the response headers for media files. [More](#modifying-response-headers)                                                                                                                                                                                                                                                                                            |
+| Option                         | Description                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`adminThumbnail`**           | Set the way that the [Admin Panel](../admin/overview) will display thumbnails for this Collection. [More](#admin-thumbnails)                                                                                                                                                                                                                                     |
+| **`bulkUpload`**               | Allow users to upload in bulk from the list view, default is true                                                                                                                                                                                                                                                                                                |
+| **`cacheTags`**                | Set to `false` to disable the cache tag set in the UI for the admin thumbnail component. Useful for when CDNs don't allow certain cache queries.                                                                                                                                                                                                                 |
+| **`crop`**                     | Set to `false` to disable the cropping tool in the [Admin Panel](../admin/overview). Crop is enabled by default. [More](#crop-and-focal-point-selector)                                                                                                                                                                                                          |
+| **`disableLocalStorage`**      | Completely disable uploading files to disk locally. [More](#disabling-local-upload-storage)                                                                                                                                                                                                                                                                      |
+| **`displayPreview`**           | Enable displaying preview of the uploaded file in Upload fields related to this Collection. Can be locally overridden by `displayPreview` option in Upload field. [More](/docs/fields/upload#config-options).                                                                                                                                                    |
+| **`externalFileHeaderFilter`** | Accepts existing headers and returns the headers after filtering or modifying. If using this option, you should handle the removal of any sensitive cookies (like payload-prefixed cookies) to prevent leaking session information to external services. By default, Payload automatically filters out payload-prefixed cookies when this option is not defined. |
+| **`filesRequiredOnCreate`**    | Mandate file data on creation, default is true.                                                                                                                                                                                                                                                                                                                  |
+| **`filenameCompoundIndex`**    | Field slugs to use for a compound index instead of the default filename index.                                                                                                                                                                                                                                                                                   |
+| **`focalPoint`**               | Set to `false` to disable the focal point selection tool in the [Admin Panel](../admin/overview). The selector is shown when a registered transformer configures image sizes or image adjustments (`resizeOptions`, `formatOptions`, and so on) for this collection, or when this is set to `true`. [More](#crop-and-focal-point-selector)                       |
+| **`handlers`**                 | Array of Request handlers to execute when fetching a file, if a handler returns a Response it will be sent to the client. Otherwise Payload will retrieve and send back the file.                                                                                                                                                                                |
+| **`mimeTypes`**                | Restrict mimeTypes in the file picker. Array of valid mimetypes or mimetype wildcards [More](#mimetypes)                                                                                                                                                                                                                                                         |
+| **`pasteURL`**                 | Controls whether files can be uploaded from remote URLs by pasting them into the Upload field. **Enabled by default.** Accepts `false` to disable or an object with an `allowList` of valid remote URLs. [More](#uploading-files-from-remote-urls)                                                                                                               |
+| **`skipSafeFetch`**            | Set to an `allowList` to skip the safe fetch check when fetching external files. Set to `true` to skip the safe fetch for all documents in this collection. Defaults to `false`.                                                                                                                                                                                 |
+| **`allowRestrictedFileTypes`** | Set to `true` to allow restricted file types. If your Collection has defined [mimeTypes](#mimetypes), restricted file verification will be skipped. Defaults to `false`. [More](#restricted-file-types)                                                                                                                                                          |
+| **`staticDir`**                | The folder directory to use to store media in. Can be either an absolute path or relative to the directory that contains your config. Defaults to your collection slug                                                                                                                                                                                           |
+| **`hideFileInputOnCreate`**    | Set to `true` to prevent the admin UI from showing file inputs during document creation, useful for programmatic file generation.                                                                                                                                                                                                                                |
+| **`hideRemoveFile`**           | Set to `true` to prevent the admin UI having a way to remove an existing file while editing.                                                                                                                                                                                                                                                                     |
+| **`modifyResponseHeaders`**    | Accepts an object with existing `headers` and allows you to manipulate the response headers for media files. [More](#modifying-response-headers)                                                                                                                                                                                                                 |
 
 <Banner type="info">
   **Note:** Sharp-specific options — `constructorOptions`, `formatOptions`,
@@ -177,56 +176,34 @@ A [client upload](./storage-adapters#upload-instructions), where the browser sen
 
 ## Variants
 
-If you declare image sizes, Payload will automatically crop and resize your uploads to fit each of the sizes specified by your config.
-
-The [Admin Panel](../admin/overview) will also automatically display all available files, including width, height, and file size, for each of your uploaded files.
-
-Image sizes — declared as `variants`, along with the rest of Sharp's image-resizing options — are configured through [`@payloadcms/transformer-sharp`](./transformers#payloadcmstransformer-sharp), Payload's official image-resizing transformer:
+Declare image sizes in the collection's `upload.imageSizes`. An image size provider such as [`@payloadcms/transformer-sharp`](./transformers#payloadcmstransformer-sharp) uses these settings to generate the files. Read the generated files from the document's `variants` field.
 
 ```ts
-import { buildConfig } from 'payload'
+import type { CollectionConfig } from 'payload'
+
 import { sharpTransformer } from '@payloadcms/transformer-sharp'
 
-export default buildConfig({
-  collections: [/* your Media collection, with `upload: true` */],
+export const Media: CollectionConfig = {
+  slug: 'media',
+  fields: [],
   upload: {
-    transformers: [
-      sharpTransformer({
-        collections: {
-          media: {
-            variants: [
-              {
-                name: 'thumbnail',
-                width: 400,
-                height: 300,
-                position: 'centre',
-              },
-              {
-                name: 'card',
-                width: 768,
-                height: 1024,
-                position: 'centre',
-              },
-              {
-                name: 'tablet',
-                width: 1024,
-                // By specifying `undefined` or leaving a height undefined,
-                // the image will be sized to a certain width,
-                // but it will retain its original aspect ratio
-                // and calculate a height automatically.
-                height: undefined,
-                position: 'centre',
-              },
-            ],
-          },
-        },
-      }),
+    imageSizes: [
+      { name: 'thumbnail', width: 320, height: 240, fit: 'cover' },
+      { name: 'card', width: 640, height: 480, fit: 'contain' },
+      { name: 'hero', width: 1920 },
     ],
+    transformers: [sharpTransformer()],
   },
-})
+}
 ```
 
-`sharpTransformer` writes a Sharp-agnostic projection of each configured `variants` entry (`name`, `admin`, and `generateImageName` only) back onto the collection's sanitized `upload.variants`, so the rest of this section — and the generated `variants` shape on your documents — is unaffected by where the configuration is authored. Neither `imageSizes` nor `variants` can be set on the collection itself.
+| Option            | Description                                                                                               |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| `name`            | Unique name of the size in the collection.                                                                |
+| `width`, `height` | Target dimensions in pixels. Supply one dimension to scale the other in proportion.                       |
+| `fit`             | `cover` crops to fill the target frame. `contain` fits inside it without padding. The default is `cover`. |
+
+Set processing options in the collection's transformer. For Sharp, see [Sharp variant options](./transformers#sharp-variants).
 
 #### Admin List View Options
 
@@ -261,24 +238,6 @@ All auto-resized images are exposed to be reused in hooks and similar via an obj
 
 The object will have keys for each size generated, and each key will be set equal to a buffer containing the file data.
 
-#### Handling Image Enlargement
-
-When an uploaded image is smaller than the defined image size, we have 3 options:
-
-`withoutEnlargement: undefined | false | true`
-
-1. `undefined` [default]: uploading images with smaller width AND height than the image size will return null
-2. `false`: always enlarge images to the image size
-3. `true`: if the image is smaller than the image size, return the original image
-
-<Banner type="error">
-  **Note:**
-
-By default, the image size will return NULL when the uploaded image is smaller than the defined
-image size. Use the `withoutEnlargement` prop to change this.
-
-</Banner>
-
 #### Custom file name per size
 
 Each image size supports a `generateImageName` function that can be used to generate a custom file name for the resized image.
@@ -299,9 +258,9 @@ This function receives the original file name, the resize name, the extension, h
 
 This feature is only available for image file types.
 
-Setting `crop: false` and `focalPoint: false` on `sharpTransformer({ collections })` for this collection will disable the respective selector in the [Admin Panel](../admin/overview).
+Setting `crop: false` and `focalPoint: false` on the collection’s upload config will disable the respective selector in the [Admin Panel](../admin/overview).
 
-With `sharpTransformer`, cropping changes the main image. Configured image sizes are generated from the retained original, so cropping the main image does not also crop those sizes. The focal point controls how configured sizes are framed. Custom request-time transformers decide how saved edits apply to their output; see [Request phases](./transformers#request-phases).
+With `sharpTransformer`, cropping changes the main image. Configured image sizes are generated from the retained original, so cropping the main image does not also crop those sizes. Sharp uses the focal point for cover crops when the size has no explicit position. Custom request-time transformers decide how saved edits apply to their output; see [Request phases](./transformers#request-phases).
 
 The focal point selector is only displayed when the collection has image sizes (`variants`) or image adjustments (`resizeOptions`, `formatOptions`, `trimOptions`, `constructorOptions`, or `withMetadata`), or when `focalPoint` is explicitly `true`.
 
@@ -379,49 +338,25 @@ provide your own admin thumbnail using **upload.adminThumbnail**.
 
 You can specify how Payload retrieves admin thumbnails for your upload-enabled Collections with one of the following:
 
-1. `adminThumbnail` as a **string**, equal to one of your image size names (declared as `variants` on `sharpTransformer`).
+1. `adminThumbnail` as a **string** that matches a variant name.
 
 ```ts
-import { buildConfig } from 'payload'
+import type { CollectionConfig } from 'payload'
+
 import { sharpTransformer } from '@payloadcms/transformer-sharp'
 
-export default buildConfig({
-  collections: [
-    {
-      slug: 'media',
-      fields: [],
-      upload: {
-        // highlight-start
-        adminThumbnail: 'small',
-        // highlight-end
-      },
-    },
-  ],
+export const Media: CollectionConfig = {
+  slug: 'media',
+  fields: [],
   upload: {
-    transformers: [
-      sharpTransformer({
-        collections: {
-          media: {
-            variants: [
-              {
-                name: 'small',
-                fit: 'cover',
-                height: 300,
-                width: 900,
-              },
-              {
-                name: 'large',
-                fit: 'cover',
-                height: 600,
-                width: 1800,
-              },
-            ],
-          },
-        },
-      }),
+    adminThumbnail: 'small',
+    imageSizes: [
+      { name: 'small', height: 300, width: 900 },
+      { name: 'large', height: 600, width: 1800 },
     ],
+    transformers: [sharpTransformer()],
   },
-})
+}
 ```
 
 2. `adminThumbnail` as a **function** that takes the document's data and sends back a full URL to load the thumbnail.

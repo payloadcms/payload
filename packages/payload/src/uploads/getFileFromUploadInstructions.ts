@@ -192,7 +192,7 @@ export const getFileFromUploadInstructions = async ({
     hasSizeEdits: requestHasSizeEdits(req),
     hasVariantsBuiltOnRequest: !hasUploadTimeVariants({
       mimeType: file.mimeType,
-      transformers: req.payload.config.upload?.transformers ?? [],
+      transformers: uploadConfig.transformers ?? [],
       uploadConfig,
     }),
     mimeType: file.mimeType,

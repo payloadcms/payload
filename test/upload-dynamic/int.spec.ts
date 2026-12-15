@@ -1,7 +1,7 @@
 /* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test", "test.for"] }] -- Tests use the shared fixture wrapper. */
 import type { Payload, RequestContext } from 'payload'
 
-import { readdir, readFile, rm } from 'fs/promises'
+import { readdir, readFile, rm, writeFile } from 'fs/promises'
 import path from 'path'
 import { createPayloadRequest } from 'payload'
 import sharp from 'sharp'
@@ -137,6 +137,85 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
       true,
     )
     expect(created.original?.url).toMatch(/\?original=true$/)
+  })
+
+  test.for([true, false])(
+    'should keep explicit original and stored reads available after removing the last request-time transformer with versions=$0',
+    async (hasVersions, { payload, restClient }) => {
+      const virtual = await createImage({ payload })
+      const stored = await createImage({ _transforms: null, name: 'stored.png', payload })
+      expect(await readStoredFlag({ id: virtual.id, payload })).toBe(false)
+      expect(virtual.filename).toBe(virtual.original?.filename)
+      const collection = payload.collections[dynamicMediaSlug].config
+      const { transformers, variants } = collection.upload
+      const read = collection.access.read
+      const versions = collection.versions
+      collection.upload.transformers = []
+      collection.upload.variants = undefined
+      if (!hasVersions) {
+        collection.versions = false
+      }
+      const virtualPath = `/${dynamicMediaSlug}/file/${virtual.filename}` as const
+
+      try {
+        const bytes = await readFile(imageFixture)
+        const response = await restClient.GET(virtualPath)
+        expect.soft(response.status).toBe(404)
+        expect.soft(Buffer.from(await response.arrayBuffer()).equals(bytes)).toBe(false)
+        expect.soft(sourceReadCalls).not.toContain(virtual.filename)
+
+        const original = await restClient.GET(`${virtualPath}?original=true`)
+        expect(original.status).toBe(200)
+        expect(Buffer.from(await original.arrayBuffer())).toEqual(bytes)
+
+        const storedResponse = await restClient.GET(`/${dynamicMediaSlug}/file/${stored.filename}`)
+        expect(storedResponse.status).toBe(200)
+        expect(Buffer.from(await storedResponse.arrayBuffer())).toEqual(bytes)
+
+        await writeFile(path.join(dynamicMediaDir, 'external.png'), bytes)
+        const external = await restClient.GET(`/${dynamicMediaSlug}/file/external.png`)
+        expect(external.status).toBe(hasVersions ? 404 : 200)
+        expect(Buffer.from(await external.arrayBuffer()).equals(bytes)).toBe(!hasVersions)
+
+        collection.access.read = () => ({ id: { equals: virtual.id } })
+        expect((await restClient.GET(virtualPath)).status).toBe(404)
+        expect((await restClient.GET(`${virtualPath}?original=true`)).status).toBe(200)
+
+        collection.access.read = () => false
+        expect((await restClient.GET(virtualPath)).status).toBe(403)
+        expect((await restClient.GET(`${virtualPath}?original=true`)).status).toBe(403)
+      } finally {
+        collection.access.read = read
+        collection.upload.transformers = transformers
+        collection.upload.variants = variants
+        collection.versions = versions
+      }
+    },
+  )
+
+  test('should not open storage for a registered request-time variant after removing its transformer', async ({
+    payload,
+    restClient,
+  }) => {
+    const virtual = await createImage({ payload })
+    const card = virtual.variants?.card
+    expect(card).toMatchObject({ _stored: false, filename: 'photo-card.png' })
+    const upload = payload.collections[dynamicMediaSlug].config.upload
+    const { transformers } = upload
+    upload.transformers = []
+
+    try {
+      const response = await restClient.GET(`/${dynamicMediaSlug}/file/${card?.filename}`)
+
+      expect.soft(response.status).toBe(404)
+      const explicit = await restClient.GET(
+        `/${dynamicMediaSlug}/file/${card?.filename}?original=true`,
+      )
+      expect.soft(explicit.status).toBe(404)
+      expect.soft(sourceReadCalls).not.toContain(card?.filename)
+    } finally {
+      upload.transformers = transformers
+    }
   })
 
   test('should store the file when an upload-time and a request-time transformer both apply the crop', async ({
@@ -383,7 +462,12 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
         width: 1600,
       },
       overrides: { quality: 70, width: 200 },
-      preset: { width: 400 },
+      preset: {
+        name: 'card',
+        fit: 'contain',
+        height: 300,
+        width: 400,
+      },
       variantName: 'card',
     })
     expect(requestCropCalls).toEqual([
@@ -406,7 +490,12 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
       focalPoint: nextFocalPoint,
       original: signedImagePlans[0]!.original,
       overrides: { quality: 70, width: 200 },
-      preset: { width: 400 },
+      preset: {
+        name: 'card',
+        fit: 'contain',
+        height: 300,
+        width: 400,
+      },
       variantName: 'card',
     })
     expect(sourceReadCalls).toHaveLength(0)

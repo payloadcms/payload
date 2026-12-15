@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url'
 import path from 'path'
 
 import { proveSourceHashTransformer } from '../__helpers/shared/proveSourceHashTransformer.js'
-import { storageMediaSharpOptions } from '../__helpers/shared/storageMediaSharpOptions.js'
+import { storageMediaUploadConfig } from '../__helpers/shared/storageMediaUploadConfig.js'
+import { withUploadConfig } from '../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { Media } from './collections/Media.js'
@@ -26,6 +27,7 @@ import {
 } from './shared.js'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+const mediaUpload = storageMediaUploadConfig()
 
 // Load config to work with emulated services
 dotenv.config({
@@ -41,9 +43,21 @@ export default buildConfigWithDefaults({
       },
     },
     collections: [
-      Media,
+      withUploadConfig({
+        collection: Media,
+        upload: {
+          ...mediaUpload,
+          transformers: [proveSourceHashTransformer, ...mediaUpload.transformers],
+        },
+      }),
       MediaWithAlwaysInsertFields,
-      MediaWithDirectAccess,
+      withUploadConfig({
+        collection: MediaWithDirectAccess,
+        upload: {
+          imageSizes: [{ name: 'thumbnail', width: 400, height: 300 }],
+          transformers: [sharpTransformer({ variants: { thumbnail: { crop: 'center' } } })],
+        },
+      }),
       MediaWithDynamicPrefix,
       MediaWithPrefix,
       MediaWithSignedDownloads,
@@ -106,17 +120,6 @@ export default buildConfigWithDefaults({
       limits: {
         fileSize: 1_000_000, // 1MB
       },
-      transformers: [
-        proveSourceHashTransformer,
-        sharpTransformer({
-          collections: {
-            [mediaSlug]: storageMediaSharpOptions,
-            [mediaWithDirectAccessSlug]: {
-              variants: [{ name: 'thumbnail', width: 400, height: 300, crop: 'center' }],
-            },
-          },
-        }),
-      ],
     },
   },
   seed: async (payload) => {

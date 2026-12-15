@@ -32,6 +32,14 @@ export const getBaseUploadFields = ({ collection, config }: Options): Field[] =>
   const uploadOptions: Partial<SanitizedUploadConfig> =
     typeof collection.upload === 'object' ? collection.upload : {}
 
+  const transformers = uploadOptions.transformers ?? []
+  const hasCustomTransforms = transformers.some(
+    ({ transformDefinitions }) => transformDefinitions?.length,
+  )
+  const transformSchemaURI = hasCustomTransforms
+    ? `payload://upload-transforms/${encodeURIComponent(collection.slug)}`
+    : 'payload://upload-transforms'
+
   const mimeType: Field = {
     name: 'mimeType',
     type: 'text',
@@ -201,11 +209,11 @@ export const getBaseUploadFields = ({ collection, config }: Options): Field[] =>
           },
         ],
       },
-      interfaceName: 'UploadTransforms',
+      ...(hasCustomTransforms ? {} : { interfaceName: 'UploadTransforms' }),
       jsonSchema: {
-        fileMatch: ['payload://upload-transforms'],
-        schema: getTransformStateSchema({ transformers: config.upload?.transformers ?? [] }),
-        uri: 'payload://upload-transforms',
+        fileMatch: [transformSchemaURI],
+        schema: getTransformStateSchema({ transformers }),
+        uri: transformSchemaURI,
       },
       label: 'Transforms',
       validate: validateTransformState,

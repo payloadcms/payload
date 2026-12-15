@@ -25,12 +25,10 @@ import {
   UnorderedListFeature,
   UploadFeature,
 } from '@payloadcms/richtext-lexical'
-import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import { buildConfig } from 'payload'
 import { de } from 'payload/i18n/de'
 import { en } from 'payload/i18n/en'
 import { es } from 'payload/i18n/es'
-import sharp from 'sharp'
 
 import { createReInitEndpoint } from './__helpers/shared/clearAndSeed/reInitEndpoint.js'
 import { createSeedCommand } from './__helpers/shared/clearAndSeed/seedCommand.js'
@@ -198,17 +196,6 @@ export async function buildConfigWithDefaults({
   const hasMcpPlugin = (config.plugins ?? []).some((p) => p.slug === '@payloadcms/plugin-mcp')
   if (!disableMCP && !hasMcpPlugin) {
     config.plugins = [...(config.plugins ?? []), mcpPlugin({})]
-  }
-
-  // Auto-register the Sharp transformer so every test suite keeps its existing
-  // upload-time image processing (variants/resizeOptions/crop/focalPoint).
-  // Suites that need to configure `upload.transformers` themselves (e.g. to add
-  // a custom slug or fixture transformers) set their own array, which wins here.
-  if (!config.upload) {
-    config.upload = {}
-  }
-  if (!config.upload.transformers) {
-    config.upload.transformers = [sharpTransformer({ sharp })]
   }
 
   if (config.cli !== false) {

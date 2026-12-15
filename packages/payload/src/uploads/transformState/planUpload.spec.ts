@@ -75,7 +75,9 @@ describe('planUploadRebuild', () => {
       pipelineDoc: { _transforms: next },
       pipelineOriginalDoc: Object.freeze({ _transforms: next }),
       previousTransforms: undefined,
-      req: { payload: { config: { upload: { transformers } } } } as unknown as PayloadRequest,
+      req: {
+        payload: { collections: { media: { config: { upload: { transformers } } } } },
+      } as unknown as PayloadRequest,
       storedMimeType: 'text/markdown',
       ...args,
     })
@@ -119,6 +121,7 @@ describe('resolveTransformKeyCoverage', () => {
             media: {
               config: {
                 upload: {
+                  transformers: [sharpStage, pdfRequestStage],
                   variantOwners: [
                     { slug: 'sharp', mimeTypes: sharpStage.mimeTypes, variantNames: ['card'] },
                   ],
@@ -127,7 +130,6 @@ describe('resolveTransformKeyCoverage', () => {
               },
             },
           },
-          config: { upload: { transformers: [sharpStage, pdfRequestStage] } },
         },
       } as unknown as PayloadRequest,
     })

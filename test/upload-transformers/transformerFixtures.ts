@@ -1,6 +1,5 @@
 import type { UploadTransformer } from 'payload'
 
-import { registerUploadVariants } from 'payload'
 import sharp from 'sharp'
 
 import {
@@ -11,7 +10,7 @@ import {
 
 /**
  * A copy of a transformer whose `canTransform` calls the original's, as a plugin makes when it
- * wraps each transformer in `upload.transformers`. Most plugins copy with spread (`spread`), which
+ * wraps each transformer in a collection's `upload.transformers`. Most plugins copy with spread (`spread`), which
  * keeps only the enumerable own properties. Others copy every property descriptor
  * (`descriptors`). Both copies must keep the Sharp marker, but each is a different object.
  */
@@ -236,15 +235,8 @@ export const requestVariantsTransformer: UploadTransformer = {
       status: 'continue',
     }
   },
-  init: (config) =>
-    registerUploadVariants({
-      collections: {
-        [requestVariantsMediaSlug]: { variants: [{ name: 'card' }] },
-        [unstoredRequestVariantsMediaSlug]: { variants: [{ name: 'card' }] },
-      },
-      config,
-      transformerSlug: 'request-variants',
-    }),
+  init: ({ collection }) => ({ variants: collection.upload.imageSizes ?? [{ name: 'card' }] }),
+  supportsImageSizes: true,
   // Not JPEG, so a test can upload a file that this transformer cannot build at request time.
   mimeTypes: ['image/png'],
 }
@@ -272,12 +264,7 @@ const createRequestTimeVariantOwner = ({
 
     return { response: await getOriginalFile(), status: 'continue' }
   },
-  init: (config) =>
-    registerUploadVariants({
-      collections: { [severalOwnersMediaSlug]: { variants: [{ name: variantName }] } },
-      config,
-      transformerSlug: slug,
-    }),
+  init: () => ({ variants: [{ name: variantName }] }),
   mimeTypes,
 })
 

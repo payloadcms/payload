@@ -1,7 +1,10 @@
+import type { ImageSize } from 'payload'
+
 import { cloudStoragePlugin } from '@payloadcms/plugin-cloud-storage'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+import { withUploadConfig } from '../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { publicVersionedCloudAdapter } from '../plugin-cloud-storage/versionedCloudStorage.js'
@@ -20,6 +23,15 @@ import {
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
+const card = [
+  {
+    name: 'card',
+    fit: 'contain',
+    height: 300,
+    width: 400,
+  },
+] satisfies ImageSize[]
+
 export default buildConfigWithDefaults({
   suite: 'upload-dynamic',
   config: {
@@ -29,11 +41,35 @@ export default buildConfigWithDefaults({
       },
     },
     collections: [
-      DynamicMedia,
-      PublicCloudMedia,
-      RestrictedDynamicMedia,
-      VersionedDynamicMedia,
-      VersionedCloudMedia,
+      withUploadConfig({
+        collection: DynamicMedia,
+        upload: {
+          imageSizes: card,
+          transformers: [uploadCropTransformer, uploadStageTransformer, requestCropTransformer],
+        },
+      }),
+      withUploadConfig({
+        collection: PublicCloudMedia,
+        upload: { transformers: [requestCropTransformer] },
+      }),
+      withUploadConfig({
+        collection: RestrictedDynamicMedia,
+        upload: { imageSizes: card, transformers: [requestCropTransformer] },
+      }),
+      withUploadConfig({
+        collection: VersionedDynamicMedia,
+        upload: {
+          imageSizes: card,
+          transformers: [uploadCropTransformer, requestCropTransformer, declinedArchiveTransformer],
+        },
+      }),
+      withUploadConfig({
+        collection: VersionedCloudMedia,
+        upload: {
+          imageSizes: card,
+          transformers: [uploadCropTransformer, requestCropTransformer],
+        },
+      }),
     ],
     localization: { defaultLocale: 'en', locales: ['en', 'es'] },
     plugins: [
@@ -52,14 +88,6 @@ export default buildConfigWithDefaults({
     ],
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
-    },
-    upload: {
-      transformers: [
-        uploadCropTransformer,
-        uploadStageTransformer,
-        requestCropTransformer,
-        declinedArchiveTransformer,
-      ],
     },
   },
   seed: async (payload) => {

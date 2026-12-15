@@ -77,6 +77,60 @@ describe('AST Integration Tests', () => {
     }
   })
 
+  it('keeps the original dependencies when the collection still needs an image provider', async () => {
+    const configPath = path.join(tempDir, 'payload.config.ts')
+    const manifestPath = path.join(tempDir, 'package.json')
+    const config = `import { buildConfig } from 'payload'
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
+export default buildConfig({
+  collections: [{
+    slug: 'media',
+    fields: [],
+    upload: {
+      imageSizes: [{ name: 'thumbnail', width: 100 }],
+      transformers: [sharpTransformer(), otherTransformer()],
+    },
+  }],
+})
+`
+    const manifest = JSON.stringify({
+      dependencies: {
+        '@payloadcms/transformer-sharp': '4.0.0-beta.14',
+        payload: '4.0.0-beta.14',
+      },
+    })
+    fs.writeFileSync(configPath, config)
+    fs.writeFileSync(manifestPath, manifest)
+
+    await configurePayloadConfig({
+      dbType: 'sqlite',
+      projectDirOrConfigPath: { projectDir: tempDir },
+      sharp: false,
+    })
+
+    expect(fs.readFileSync(manifestPath, 'utf-8')).toBe(manifest)
+    expect(fs.readFileSync(configPath, 'utf-8')).toBe(config)
+  })
+
+  it('removes Sharp from the blank template config and dependencies', async () => {
+    copyTemplate({ projectDir: tempDir, templateDir: path.join(templatesRoot, 'blank') })
+
+    await configurePayloadConfig({
+      dbType: 'sqlite',
+      projectDirOrConfigPath: { projectDir: tempDir },
+      sharp: false,
+    })
+
+    const config = fs.readFileSync(path.join(tempDir, 'src', 'payload.config.ts'), 'utf-8')
+    const media = fs.readFileSync(path.join(tempDir, 'src', 'collections', 'Media.ts'), 'utf-8')
+    const manifest = fs.readFileSync(path.join(tempDir, 'package.json'), 'utf-8')
+    expect(config).toContain('sqliteAdapter')
+    expect(media).toContain('upload: true')
+    expect(media).not.toContain('@payloadcms/transformer-sharp')
+    expect(manifest).toContain('@payloadcms/db-sqlite')
+    expect(manifest).not.toContain('@payloadcms/transformer-sharp')
+  })
+
   describe.each(TEST_CASES)('$name', ({ template, dbType, storageAdapter }) => {
     it('successfully applies AST transformations', async () => {
       // Setup: Copy template to temp directory
@@ -87,7 +141,7 @@ describe('AST Integration Tests', () => {
         throw new Error(`Template ${template} not found at ${templateDir}`)
       }
 
-      fse.copySync(templateDir, testProjectDir)
+      copyTemplate({ projectDir: testProjectDir, templateDir })
 
       const payloadConfigPath = path.join(testProjectDir, 'src', 'payload.config.ts')
       const packageJsonPath = path.join(testProjectDir, 'package.json')
@@ -166,7 +220,7 @@ describe('AST Integration Tests', () => {
 
     it('generates a payload.config.ts that type-checks against payload', async () => {
       const testProjectDir = path.join(tempDir, template)
-      fse.copySync(path.join(templatesRoot, template), testProjectDir)
+      copyTemplate({ projectDir: testProjectDir, templateDir: path.join(templatesRoot, template) })
 
       await configurePayloadConfig({
         dbType,
@@ -180,6 +234,18 @@ describe('AST Integration Tests', () => {
     }, 120_000)
   })
 })
+
+function copyTemplate({
+  projectDir,
+  templateDir,
+}: {
+  projectDir: string
+  templateDir: string
+}): void {
+  fse.copySync(templateDir, projectDir, {
+    filter: (source) => !['.next', 'node_modules'].includes(path.basename(source)),
+  })
+}
 
 /**
  * Type-checks the project's payload.config.ts with the project's tsconfig, resolving

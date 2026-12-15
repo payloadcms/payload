@@ -1,10 +1,10 @@
-import type { Document, ImageSize, PayloadRequest, TransformVariantResult } from 'payload'
+import type { Document, PayloadRequest, TransformVariantResult } from 'payload'
 
 import { createFileSource } from 'payload/internal'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
-import type { SharpCollectionConfig } from './types.js'
+import type { SharpImageSize, SharpTransformerOptions } from './types.js'
 
 import { createTransformVariant } from './transformVariant.js'
 
@@ -68,10 +68,18 @@ const makeVariant = ({
   collectionFocalPoint?: boolean
   doc?: Document
   image: Buffer
-  sharpConfig: SharpCollectionConfig
+  sharpConfig: Omit<SharpTransformerOptions, 'variants'> & {
+    focalPoint?: boolean
+    variants: SharpImageSize[]
+  }
 }): Promise<TransformVariantResult> => {
+  const { focalPoint, variants, ...options } = sharpConfig
+  const imageSizes = variants.map(({ name, width, height }) => ({ name, width, height }))
+  const variantOptions = Object.fromEntries(
+    variants.map(({ name, width, height, ...options }) => [name, options]),
+  )
   const transformVariant = createTransformVariant({
-    collections: { media: sharpConfig },
+    options: { ...options, variants: variantOptions },
     sharpDependency: sharp,
   })
   const source = createFileSource({ file: new File([image], 'photo.png', { type: 'image/png' }) })
@@ -85,7 +93,11 @@ const makeVariant = ({
     // The cast is needed because a full `PayloadRequest` needs a running Payload instance.
     req: {
       payload: {
-        collections: { media: { config: { upload: { focalPoint: collectionFocalPoint } } } },
+        collections: {
+          media: {
+            config: { upload: { focalPoint: focalPoint ?? collectionFocalPoint, imageSizes } },
+          },
+        },
       },
     } as unknown as PayloadRequest,
     signal: new AbortController().signal,
@@ -190,7 +202,7 @@ describe('createTransformVariant', () => {
   // it reports the format as `heif`.
   it.each<{
     expected: string
-    formatOptions: NonNullable<ImageSize['formatOptions']>
+    formatOptions: NonNullable<SharpImageSize['formatOptions']>
     name: string
   }>([
     {
