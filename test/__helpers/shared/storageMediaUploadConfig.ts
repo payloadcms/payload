@@ -7,9 +7,9 @@ const imageSizes: ImageSize[] = [
   { name: 'sixteenByNineMedium', height: 450, width: 900 },
 ]
 
-export function storageMediaUploadConfig({ resizeMain = true }: { resizeMain?: boolean } = {}): {
-  transformers: NonNullable<UploadConfig['transformers']>
-} & UploadConfig {
+export function storageMediaUploadConfig({
+  resizeMain = true,
+}: { resizeMain?: boolean } = {}): UploadConfig {
   return {
     imageSizes,
     transformers: [

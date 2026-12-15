@@ -78,6 +78,25 @@ export default buildConfigWithDefaults({
             { name: 'stretched', height: 24, width: 24 },
             { name: 'leftCrop', fit: 'cover', height: 24, width: 24 },
             { name: 'focalCrop', fit: 'cover', height: 24, width: 24 },
+          ],
+          staticDir: path.resolve(dirname, 'media'),
+          transformers: [
+            sharpTransformer({
+              variants: {
+                leftCrop: { position: 'left' },
+                padded: { background: '#ffffff', fit: 'contain', position: 'bottom' },
+                stretched: { fit: 'fill' },
+              },
+            }),
+          ],
+        },
+        versions: false,
+      },
+      {
+        slug: 'sharp-small-images',
+        fields: [],
+        upload: {
+          imageSizes: [
             { name: 'skipped', height: 96, width: 96 },
             { name: 'retained', height: 96, width: 96 },
             { name: 'retainedCover', fit: 'cover', width: 48 },
@@ -88,11 +107,8 @@ export default buildConfigWithDefaults({
             sharpTransformer({
               variants: {
                 enlarged: { onSmallerImage: 'enlarge' },
-                leftCrop: { position: 'left' },
-                padded: { background: '#ffffff', fit: 'contain', position: 'bottom' },
                 retained: { fit: 'contain', format: 'webp', onSmallerImage: 'retain', quality: 20 },
                 retainedCover: { onSmallerImage: 'retain' },
-                stretched: { fit: 'fill' },
               },
             }),
           ],

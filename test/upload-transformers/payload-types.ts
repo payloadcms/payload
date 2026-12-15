@@ -158,6 +158,7 @@ export interface Config {
   collections: {
     'plain-attachments': PlainAttachment;
     'sharp-image-sizes': SharpImageSize;
+    'sharp-small-images': SharpSmallImage;
     'sharp-image-quality': SharpImageQuality;
     'transformer-media': TransformerMedia;
     'resize-preview-media': ResizePreviewMedia;
@@ -183,6 +184,7 @@ export interface Config {
   collectionsSelect: {
     'plain-attachments': PlainAttachmentsSelect<false> | PlainAttachmentsSelect<true>;
     'sharp-image-sizes': SharpImageSizesSelect<false> | SharpImageSizesSelect<true>;
+    'sharp-small-images': SharpSmallImagesSelect<false> | SharpSmallImagesSelect<true>;
     'sharp-image-quality': SharpImageQualitySelect<false> | SharpImageQualitySelect<true>;
     'transformer-media': TransformerMediaSelect<false> | TransformerMediaSelect<true>;
     'resize-preview-media': ResizePreviewMediaSelect<false> | ResizePreviewMediaSelect<true>;
@@ -416,6 +418,47 @@ export interface SharpImageSize {
       _objectKey?: string | null;
       _stored?: boolean | null;
     };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sharp-small-images".
+ */
+export interface SharpSmallImage {
+  id: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+  variants?: {
     skipped?: {
       url?: string | null;
       width?: number | null;
@@ -1530,6 +1573,10 @@ export interface PayloadLockedDocument {
         value: string | SharpImageSize;
       } | null)
     | ({
+        relationTo: 'sharp-small-images';
+        value: string | SharpSmallImage;
+      } | null)
+    | ({
         relationTo: 'sharp-image-quality';
         value: string | SharpImageQuality;
       } | null)
@@ -1788,6 +1835,44 @@ export interface SharpImageSizesSelect<T extends boolean = true> {
               _objectKey?: T;
               _stored?: T;
             };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sharp-small-images_select".
+ */
+export interface SharpSmallImagesSelect<T extends boolean = true> {
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+  variants?:
+    | T
+    | {
         skipped?:
           | T
           | {
@@ -2843,6 +2928,7 @@ export interface CollectionQueryWidget {
     relatedCollection:
       | 'plain-attachments'
       | 'sharp-image-sizes'
+      | 'sharp-small-images'
       | 'sharp-image-quality'
       | 'transformer-media'
       | 'resize-preview-media'
@@ -2883,6 +2969,7 @@ export interface ActivityWidget {
       | (
           | 'plain-attachments'
           | 'sharp-image-sizes'
+          | 'sharp-small-images'
           | 'sharp-image-quality'
           | 'transformer-media'
           | 'resize-preview-media'
@@ -2913,6 +3000,7 @@ export interface UploadDropzoneWidget {
       | (
           | 'plain-attachments'
           | 'sharp-image-sizes'
+          | 'sharp-small-images'
           | 'sharp-image-quality'
           | 'transformer-media'
           | 'resize-preview-media'

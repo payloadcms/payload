@@ -26,7 +26,6 @@ import {
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
-const mediaUpload = storageMediaUploadConfig()
 
 dotenv.config({
   path: path.resolve(dirname, '../plugin-cloud-storage/.env.emulated'),
@@ -46,13 +45,7 @@ export default buildConfigWithDefaults({
       },
     },
     collections: [
-      withUploadConfig({
-        collection: Media,
-        upload: {
-          ...mediaUpload,
-          transformers: [proveSourceHashTransformer, ...mediaUpload.transformers],
-        },
-      }),
+      withUploadConfig({ collection: Media, upload: storageMediaUploadConfig() }),
       MediaWithAlwaysInsertFields,
       withUploadConfig({
         collection: MediaWithDirectAccess,
@@ -62,7 +55,10 @@ export default buildConfigWithDefaults({
         },
       }),
       MediaWithDynamicPrefix,
-      MediaWithPrefix,
+      withUploadConfig({
+        collection: MediaWithPrefix,
+        upload: { transformers: [proveSourceHashTransformer] },
+      }),
       Users,
     ],
     storage: [

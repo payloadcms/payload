@@ -20,7 +20,6 @@ import {
 } from './shared.js'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
-const mediaUpload = storageMediaUploadConfig()
 
 // Load config to work with emulated services
 dotenv.config({
@@ -36,15 +35,12 @@ export default buildConfigWithDefaults({
       },
     },
     collections: [
-      withUploadConfig({
-        collection: Media,
-        upload: {
-          ...mediaUpload,
-          transformers: [proveSourceHashTransformer, ...mediaUpload.transformers],
-        },
-      }),
+      withUploadConfig({ collection: Media, upload: storageMediaUploadConfig() }),
       MediaWithAlwaysInsertFields,
-      MediaWithPrefix,
+      withUploadConfig({
+        collection: MediaWithPrefix,
+        upload: { transformers: [proveSourceHashTransformer] },
+      }),
       Users,
     ],
     storage: [

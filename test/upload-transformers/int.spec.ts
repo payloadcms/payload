@@ -111,6 +111,16 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       stretched: { width: 24, height: 24 },
       leftCrop: { width: 24, height: 24 },
       focalCrop: { width: 24, height: 24 },
+    })
+
+    const smallImageDoc = await payload.create({
+      collection: 'sharp-small-images',
+      data: { _transforms: { focalPoint: { x: 100, y: 50 } } },
+      file: { name: 'sharp-small-sizes.png', data, mimetype: 'image/png', size: data.length },
+      overrideAccess: true,
+    })
+
+    expect(smallImageDoc.variants).toMatchObject({
       skipped: { filename: null },
       retained: {
         width: 64,
@@ -182,7 +192,7 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       .withMetadata({ orientation: 6 })
       .toBuffer()
     const doc = await payload.create({
-      collection: 'sharp-image-sizes',
+      collection: 'sharp-small-images',
       data: {},
       file: { name: 'oriented.jpg', data, mimetype: 'image/jpeg', size: data.length },
       overrideAccess: true,
