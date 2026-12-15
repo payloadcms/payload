@@ -92,6 +92,37 @@ describe('Array', () => {
     await expect(sharedGroup.locator('tbody tr')).toHaveCount(2)
   })
 
+  test('should include empty arrays in the No value group', async () => {
+    await payload.create({
+      collection: arrayFieldsSlug,
+      data: { ...anotherArrayDoc, potentiallyEmptyArray: [], title: 'Empty array' },
+      overrideAccess: true,
+    })
+    await payload.create({
+      collection: arrayFieldsSlug,
+      data: {
+        ...anotherArrayDoc,
+        potentiallyEmptyArray: [{ array: [] }, { array: [{ text: 'Populated' }] }],
+        title: 'Mixed rows',
+      },
+      overrideAccess: true,
+    })
+
+    await page.goto(url.list)
+    await addGroupBy(page, {
+      fieldLabel: 'Potentially Empty Array > Array > Text',
+      fieldPath: 'potentiallyEmptyArray.array.text',
+    })
+
+    const groups = page.locator('.table-wrap--group-by')
+    const noValue = groups.filter({ has: page.getByRole('heading', { name: 'No value' }) })
+    const populated = groups.filter({ has: page.getByRole('heading', { name: 'Populated' }) })
+
+    await expect(noValue.getByText('Empty array', { exact: true })).toBeVisible()
+    await expect(noValue.getByText('Mixed rows', { exact: true })).toBeVisible()
+    await expect(populated.locator('td.cell-title')).toHaveText('Mixed rows')
+  })
+
   test('should be readOnly', async () => {
     await loadCreatePage()
     const field = page.locator('#field-readOnly__0__text')
