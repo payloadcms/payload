@@ -136,6 +136,11 @@ export const handleGroupBy = async ({
           }
         }
 
+        const field = getFieldByPath({ fields: flattenedFields, path: groupByFieldPath })?.field
+        if (field && 'hasMany' in field && field.hasMany) {
+          or.push({ [groupByFieldPath]: { equals: [] } })
+        }
+
         if (or.length > 1) {
           groupWhere = { or }
         }

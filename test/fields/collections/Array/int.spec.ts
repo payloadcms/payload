@@ -1,3 +1,5 @@
+import type { Payload } from 'payload'
+
 import { createClientConfig, createPayloadRequest } from 'payload'
 import { assert, expect } from 'vitest'
 
@@ -6,7 +8,7 @@ import { handleGroupBy } from '../../../../packages/ui/src/views/List/handleGrou
 import { test } from '../../../__helpers/int/vitest.js'
 import { devUser } from '../../../credentials.js'
 import { arrayFieldsSlug } from '../../slugs.js'
-import { arrayDoc } from './shared.js'
+import { arrayDoc, nestedSelectDocs } from './shared.js'
 
 test.suite('Array fields', { config: '../../config.ts' }, () => {
   const collection = arrayFieldsSlug
@@ -69,40 +71,14 @@ test.suite('Array fields', { config: '../../config.ts' }, () => {
     'should return documents for a page containing only the empty array group',
     { db: 'mongo' },
     async ({ payload }) => {
-      const { user } = await payload.login({
-        collection: 'users',
-        data: devUser,
-        overrideAccess: true,
-      })
-
-      assert(user)
-
-      const req = await createPayloadRequest({ payload, user })
-      const clientConfig = createClientConfig({
-        config: payload.config,
-        i18n: req.i18n,
-        importMap: payload.importMap,
-        user,
-      })
-      const doc = await payload.create({
-        collection,
+      const { doc, result } = await groupArrayDoc({
         data: {
           ...arrayDoc,
           potentiallyEmptyArray: [{ array: [] }, { array: [{ text: 'A' }] }],
         },
-        overrideAccess: true,
-      })
-
-      const result = await handleGroupBy({
-        clientCollectionConfig: clientConfig.collections.find(({ slug }) => slug === collection)!,
-        clientConfig,
-        collectionConfig: payload.collections[collection].config,
-        collectionSlug: collection,
-        columns: [],
-        query: { groupBy: 'potentiallyEmptyArray.array.text', limit: 1, page: 1 },
-        req,
-        user,
-        where: { or: [{ id: { equals: doc.id } }] },
+        groupBy: 'potentiallyEmptyArray.array.text',
+        limit: 1,
+        payload,
       })
 
       expect(result.data.totalPages).toBe(2)
@@ -111,6 +87,29 @@ test.suite('Array fields', { config: '../../config.ts' }, () => {
       ])
     },
   )
+
+  for (const { data, expectedGroups } of [
+    { data: nestedSelectDocs.empty, expectedGroups: ['null'] },
+    { data: nestedSelectDocs.monday, expectedGroups: ['monday'] },
+    { data: nestedSelectDocs.mixed, expectedGroups: ['null', 'monday'] },
+  ]) {
+    test.options(
+      `should group nested multi-select rows correctly for ${data.title}`,
+      { db: 'mongo' },
+      async ({ payload }) => {
+        const { doc, result } = await groupArrayDoc({
+          data,
+          groupBy: 'potentiallyEmptyArray.array.days',
+          payload,
+        })
+
+        expect(result.data.totalDocs).toBe(expectedGroups.length)
+        expect(result.groupedData).toMatchObject(
+          expectedGroups.map((value) => ({ data: { docs: [{ id: doc.id }] }, value })),
+        )
+      },
+    )
+  }
 
   test('should find distinct values in a localized array', async ({ payload }) => {
     const doc = await payload.create({
@@ -139,4 +138,51 @@ test.suite('Array fields', { config: '../../config.ts' }, () => {
       { 'localized.text': 'A' },
     ])
   })
+
+  async function groupArrayDoc({
+    data,
+    groupBy,
+    limit = 10,
+    payload,
+  }: {
+    data: typeof arrayDoc
+    groupBy: string
+    limit?: number
+    payload: Payload
+  }) {
+    const { user } = await payload.login({
+      collection: 'users',
+      data: devUser,
+      overrideAccess: true,
+    })
+
+    assert(user)
+
+    const req = await createPayloadRequest({ payload, user })
+    const clientConfig = createClientConfig({
+      config: payload.config,
+      i18n: req.i18n,
+      importMap: payload.importMap,
+      user,
+    })
+    const doc = await payload.create({
+      collection,
+      data,
+      overrideAccess: true,
+    })
+
+    const result = await handleGroupBy({
+      clientCollectionConfig: clientConfig.collections.find(({ slug }) => slug === collection)!,
+      clientConfig,
+      collectionConfig: payload.collections[collection].config,
+      collectionSlug: collection,
+      columns: [],
+      query: { groupBy, limit, page: 1 },
+      req,
+      user,
+      where: { or: [{ id: { equals: doc.id } }] },
+    })
+
+    return { doc, result }
+  }
 })
