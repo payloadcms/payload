@@ -106,6 +106,10 @@ jobs:
           fi
           echo "sha=$merge_base" >> "$GITHUB_OUTPUT"
 
+      # 3.x has no versioning doc, and PRs to 3.x can't change main
+      - name: Fetch versioning doc from main
+        run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+
       # Codex loads project instructions and config from the checkout, which the PR can edit. The
       # diff still shows changes to them, because it comes from git and not from these files.
       - name: Remove project instructions
@@ -130,7 +134,7 @@ jobs:
           prompt: |
             You are checking a pull request to payloadcms/payload, an open source headless CMS. A maintainer must approve every PR that changes Payload's public API, and you decide whether this one does.
 
-            Run `git diff ${{ steps.merge-base.outputs.sha }} HEAD` to see the changes. Read any file in the repository for context, but don't run code from it. Run `git show ${{ steps.merge-base.outputs.sha }}:docs/migration-guide/versioning.mdx` to read what users can rely on. Use that version and not the one in the checkout, because the PR may change it.
+            Run `git diff ${{ steps.merge-base.outputs.sha }} HEAD` to see the changes. Read any file in the repository for context, but don't run code from it. Run `git show origin/main:docs/migration-guide/versioning.mdx` to read what users can rely on. Its rules apply to 3.x too, even though its examples use 4.x.
 
             The public API includes:
             - Exports from the entry points listed in the "exports" field of a package.json, including their TypeScript types
