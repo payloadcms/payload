@@ -13,6 +13,7 @@ import { discardBranchChangesBeforeBranchDeletion } from './discard.js'
 import { discardBranchHandler } from './endpoints/discard.js'
 import { mergeBranchHandler } from './endpoints/merge.js'
 import { loadBranchRow, setBranchRow } from './resolveBranch.js'
+import { branchTenantAccess, branchTenantField } from './tenant.js'
 import {
   branchChangesCollectionSlug,
   branchesCollectionSlug,
@@ -24,20 +25,32 @@ import {
   mergeRecoveryOutcomes,
 } from './types.js'
 
-export const getBranchesCollection = (branching: SanitizedBranchingConfig): CollectionConfig => ({
-  slug: branchesCollectionSlug,
-  access: {
+const getBranchAccess = ({
+  branching,
+}: {
+  branching: SanitizedBranchingConfig
+}): CollectionConfig['access'] => {
+  const read = branching.access?.readBranch ?? defaultAccess
+  const readAccess = branching.tenant
+    ? combineBranchAccess({ readAccess: read, writeAccess: branchTenantAccess })
+    : read
+  return {
     create: branching.access?.createBranch ?? defaultAccess,
     delete: combineBranchAccess({
-      readAccess: branching.access?.readBranch ?? defaultAccess,
+      readAccess,
       writeAccess: branching.access?.deleteBranch ?? defaultAccess,
     }),
-    read: branching.access?.readBranch ?? defaultAccess,
+    read: readAccess,
     update: combineBranchAccess({
-      readAccess: branching.access?.readBranch ?? defaultAccess,
+      readAccess,
       writeAccess: branching.access?.updateBranch ?? defaultAccess,
     }),
-  },
+  }
+}
+
+export const getBranchesCollection = (branching: SanitizedBranchingConfig): CollectionConfig => ({
+  slug: branchesCollectionSlug,
+  access: getBranchAccess({ branching }),
   admin: {
     defaultColumns: ['name', 'status', 'updatedAt'],
     // Reached only through the branch switcher in the app header, never from the
@@ -54,6 +67,7 @@ export const getBranchesCollection = (branching: SanitizedBranchingConfig): Coll
   // main documents too. That is not something to offer behind a multi-select.
   disableBulkDelete: true,
   fields: [
+    ...(branching.tenant ? [branchTenantField({ tenant: branching.tenant })] : []),
     {
       name: 'name',
       type: 'text',
@@ -258,12 +272,14 @@ export const getBranchChangesCollection = (config: Config): CollectionConfig => 
  * the read predicate nothing, unlike retaining consumed change rows and filtering
  * them out of the manifest query on every request.
  */
-export const getBranchMergesCollection = (): CollectionConfig => ({
+export const getBranchMergesCollection = (
+  branching: SanitizedBranchingConfig,
+): CollectionConfig => ({
   slug: branchMergesCollectionSlug,
   access: {
     create: () => false,
     delete: () => false,
-    read: ({ req }) => {
+    read: async ({ req }) => {
       if (req.user?.id === undefined || !req.user.collection) {
         return false
       }
@@ -275,10 +291,6 @@ export const getBranchMergesCollection = (): CollectionConfig => ({
         ],
       }
 
-      if (req.user.collection !== req.payload.config.admin.user) {
-        return identity
-      }
-
       const legacyIdentity: Where = {
         and: [
           { mergedByCollection: { exists: false } },
@@ -286,7 +298,26 @@ export const getBranchMergesCollection = (): CollectionConfig => ({
         ],
       }
 
-      return { or: [identity, legacyIdentity] }
+      const actor =
+        req.user.collection === req.payload.config.admin.user
+          ? { or: [identity, legacyIdentity] }
+          : identity
+      if (!branching.tenant) {
+        return actor
+      }
+      const { docs } = await req.payload.find({
+        collection: branchesCollectionSlug,
+        depth: 0,
+        disableErrors: true,
+        overrideAccess: false,
+        pagination: false,
+        req,
+        select: { name: true },
+        user: req.user,
+      })
+      return docs.length
+        ? { and: [actor, { branchID: { in: docs.map(({ id }) => String(id)) } }] }
+        : false
     },
     update: () => false,
   },
@@ -294,6 +325,9 @@ export const getBranchMergesCollection = (): CollectionConfig => ({
     hidden: true,
   },
   fields: [
+    ...(branching.tenant
+      ? [{ name: 'branchID', type: 'text' as const, index: true, required: true }]
+      : []),
     {
       name: 'branch',
       type: 'text',
@@ -472,6 +506,9 @@ const deleteBranchStateBeforeDelete: CollectionBeforeDeleteHook = async ({ id, r
       { taskSlug: { equals: 'scheduleMerge' } },
       { 'input.branch': { equals: branch.name } },
     ]
+    if (req.payload.config.branching.tenant) {
+      scheduledMergeConditions.push({ 'input.branchID': { equals: String(id) } })
+    }
     const now = new Date().toISOString()
     const activeScheduledMergeWhere: Where = {
       and: [
@@ -524,6 +561,8 @@ const deleteBranchStateBeforeDelete: CollectionBeforeDeleteHook = async ({ id, r
     collection: branchMergesCollectionSlug,
     overrideAccess: true,
     req,
-    where: { branch: { equals: branch.name } },
+    where: req.payload.config.branching.tenant
+      ? { branchID: { equals: String(id) } }
+      : { branch: { equals: branch.name } },
   })
 }

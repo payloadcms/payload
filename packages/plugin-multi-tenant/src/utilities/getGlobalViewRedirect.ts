@@ -1,5 +1,7 @@
-import type { Payload, ServerAdapter, User, ViewTypes } from 'payload'
+import type { Payload, PayloadRequest, ServerAdapter, User, ViewTypes } from 'payload'
 
+import { getBranchURL } from '@payloadcms/ui/shared'
+import { resolveBranch } from 'payload'
 import { formatAdminURL, hasAutosaveEnabled } from 'payload/shared'
 
 import type { MultiTenantPluginConfig } from '../types.js'
@@ -18,7 +20,8 @@ type Args = {
   docID?: number | string
   headers: Headers
   payload: Payload
-  server: ServerAdapter
+  req?: PayloadRequest
+  server: Pick<ServerAdapter, 'unauthorized'>
   slug: string
   tenantFieldName: string
   tenantsArrayFieldName: string
@@ -34,6 +37,7 @@ export async function getGlobalViewRedirect({
   docID,
   headers,
   payload,
+  req,
   server,
   tenantFieldName,
   tenantsArrayFieldName,
@@ -77,6 +81,7 @@ export async function getGlobalViewRedirect({
         limit: 1,
         overrideAccess: false,
         pagination: false,
+        req,
         select: {
           id: true,
         },
@@ -102,6 +107,7 @@ export async function getGlobalViewRedirect({
           redirectRoute = await generateCreateRedirect({
             collectionSlug,
             payload,
+            req,
             tenantFieldName,
             tenantID: tenant,
             user,
@@ -118,6 +124,7 @@ export async function getGlobalViewRedirect({
           redirectRoute = await generateCreateRedirect({
             collectionSlug,
             payload,
+            req,
             tenantFieldName,
             tenantID: tenant,
             user,
@@ -138,11 +145,19 @@ export async function getGlobalViewRedirect({
   }
 
   if (redirectRoute) {
-    return formatAdminURL({
+    const href = formatAdminURL({
       adminRoute: payload.config.routes.admin,
       path: redirectRoute,
       serverURL: payload.config.serverURL,
     })
+    return req?.url && payload.config.branching.tenant
+      ? getBranchURL({
+          adminRoute: payload.config.routes.admin,
+          branch: resolveBranch({ req }),
+          currentURL: req.url,
+          href,
+        })
+      : href
   }
 
   // no redirect is needed
@@ -153,6 +168,7 @@ export async function getGlobalViewRedirect({
 type GenerateCreateArgs = {
   collectionSlug: string
   payload: Payload
+  req?: PayloadRequest
   tenantFieldName: string
   tenantID: number | string
   user: User
@@ -166,6 +182,7 @@ type GenerateCreateArgs = {
 async function generateCreateRedirect({
   collectionSlug,
   payload,
+  req,
   tenantFieldName,
   tenantID,
   user,
@@ -182,6 +199,7 @@ async function generateCreateRedirect({
         depth: 0,
         draft: true,
         overrideAccess: false,
+        req,
         select: {
           id: true,
         },

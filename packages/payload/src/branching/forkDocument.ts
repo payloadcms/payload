@@ -11,6 +11,7 @@ import {
   rememberBranchRowID,
   resolveBranch,
 } from './resolveBranch.js'
+import { assertTenantOwner, getBranchTenant } from './tenant.js'
 import { branchChangesCollectionSlug, branchDocIDField, branchField, MAIN_BRANCH } from './types.js'
 import { findBranchVersionForkBoundary } from './versions.js'
 
@@ -37,7 +38,7 @@ export const forkDocument = async ({
   req,
   useAmbientTransaction = false,
 }: Args): Promise<number | string> => {
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
 
   if (branch === MAIN_BRANCH) {
     return id
@@ -84,6 +85,13 @@ export const forkDocument = async ({
 
   const rows = docs as Record<string, unknown>[]
   const onBranch = rows.find((row) => row[branchField] === branch)
+
+  if (branching.tenant && rows.length) {
+    const owner = await getBranchTenant({ branch, req })
+    for (const data of rows) {
+      assertTenantOwner({ data, fieldName: branching.tenant.fieldName, owner, req })
+    }
+  }
 
   if (onBranch) {
     await loadBranchManifest(req)

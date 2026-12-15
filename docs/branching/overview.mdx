@@ -395,11 +395,39 @@ Content Branching supplies branch-aware content to these existing visual editing
 
 The Content Branching MVP does not support collections that define a custom `id` field. Branch copies need a separate physical ID, and Payload cannot generate one for every custom ID scheme.
 
-## Multi-tenant limitation
+## Tenant-owned branches
 
-Content Branching and `@payloadcms/plugin-multi-tenant` are not supported together. Payload logs a warning when both are enabled. The warning does not add tenant isolation, and a custom field named `tenant` is not equivalent to the plugin.
+With the [Multi-Tenant Plugin](../plugins/multi-tenant) and `branching: true`, each branch belongs to one tenant. This integration is experimental. Test it on a fresh database. There is no automatic migration for existing branches, pending changes, scheduled jobs or merge history. An older plugin that triggers the unsupported combination warning does not enforce ownership.
 
-Do not enable both features in a production system that depends on tenant boundaries.
+Select a tenant in the Admin before creating a branch. Switching tenants returns you to `main`. With the Local API, supply the tenant ID on the branch record, even if you renamed the tenant field on your content collections.
+
+```ts
+const release = await payload.create({
+  collection: 'payload-branches',
+  data: { name: 'alpha-summer-menu', tenant: alpha.id },
+  overrideAccess: false,
+  user,
+})
+
+const menus = await payload.find({
+  branch: release.name,
+  collection: 'menus',
+  overrideAccess: false,
+  user,
+})
+```
+
+Branch names are globally unique and immutable. A duplicate name can reveal that the name is taken. The owner cannot change. The plugin's tenant membership and `userHasAccessToAllTenants` rules apply alongside your branch access functions. A tenant cookie can narrow the selection. It cannot grant access.
+
+| Content                                                                                                        | On a tenant branch                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plugin collections with a single tenant relationship, including `isGlobal` collections                         | Read and edit the owner's documents, including inherited documents from `main`. Even an administrator cannot add another tenant's changes.                                              |
+| Native globals, collections outside the plugin, excluded content and collections with a `hasMany` tenant field | Read the current value from `main` under normal read access. Switch to `main` to make changes. This applies to the entire `hasMany` collection even if one document has a single owner. |
+| Tenant and user records                                                                                        | Manage on `main`. Delete the tenant's branches, including closed branches, before deleting the tenant.                                                                                  |
+
+For example, preview a tenant's proposed menu alongside the shared site header. Editing the header on `main` changes what the preview shows immediately. Merging the menu leaves the header alone.
+
+The Admin supplies the branch ID when scheduling a merge. If you queue `scheduleMerge` directly, include `branchID: String(release.id)` alongside the branch name and scheduling user. The worker checks the branch ID and the user's current access when the job runs.
 
 ## Current scope
 
@@ -412,5 +440,5 @@ The current implementation does not include:
 - automatic repair of unknown, recovery-failed, or cleanup-failed outcomes
 - import/export migration to branch-aware batch processing
 - collections with custom IDs
-- multi-tenant plugin compatibility
+- releases spanning multiple tenants
 - a native Figma integration

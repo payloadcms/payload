@@ -44,6 +44,7 @@ export type BranchContext = {
    * re-renders the current view against it.
    */
   setBranch: (name: string, options?: { refresh?: boolean }) => void
+  tenantID?: number | string
 }
 
 const RequestBranchContext = createContext<string>(MAIN_BRANCH)
@@ -67,6 +68,7 @@ export type BranchProviderProps = {
    * the stored preference pointing at it can be cleared.
    */
   staleBranch?: null | string
+  tenantID?: number | string
 }
 
 /** Holds the request branch and preserves it in admin links and navigation. */
@@ -76,6 +78,7 @@ export const BranchProvider: React.FC<BranchProviderProps> = ({
   children,
   origin,
   staleBranch,
+  tenantID,
 }) => {
   const {
     config: {
@@ -256,6 +259,7 @@ export const BranchProvider: React.FC<BranchProviderProps> = ({
             branches,
             isEnabled,
             setBranch,
+            tenantID,
           }}
         >
           {children}

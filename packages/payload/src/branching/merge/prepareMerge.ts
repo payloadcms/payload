@@ -3,6 +3,7 @@ import type { MergeResult } from '../merge.js'
 import type { BranchOperation, MergeableChange, MergeWarning } from '../types.js'
 import type { BranchMergeValidationError } from '../validation.js'
 
+import { Forbidden } from '../../errors/index.js'
 import { createPayloadRequest } from '../../utilities/createPayloadRequest.js'
 import { assertBranchActionAccess } from '../assertBranchActionAccess.js'
 import { resolveEffectiveOperations } from '../effectiveOperations.js'
@@ -108,6 +109,9 @@ export const prepareMerge = async ({
   const pendingGlobals = selectedChanges.filter(
     (change) => change.entityType === 'global',
   ) as PreparedBranchChange[]
+  if (payload.config.branching.tenant && pendingGlobals.length) {
+    throw new Forbidden(req.t)
+  }
   const resolved = await resolveEffectiveOperations({ branch, changes: pending, payload, req })
   const targetReq = createMainBranchRequest({ req })
   const blocked = overrideAccess

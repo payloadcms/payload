@@ -29,6 +29,14 @@ export const RenderBranchProvider = async ({
     return children
   }
 
+  const tenant = payload.config.branching.tenant
+  const assigned = tenant?.getTenantIDs({ req })
+  const selectedTenant =
+    tenant?.getSelectedTenant({ req }) ?? (assigned?.length === 1 ? assigned[0] : undefined)
+  if (tenant && selectedTenant == null && resolveBranch({ req }) === MAIN_BRANCH) {
+    return children
+  }
+
   let branches: BranchOption[] = []
   // Which branches have a merge queued, so the switcher can say so. One small query
   // rather than one per branch — the switcher renders on every admin page.
@@ -51,7 +59,10 @@ export const RenderBranchProvider = async ({
       // `open` the moment it has a change again. Filtering it out here was what
       // made "keep the branch open" a dead end: the branch survived, but there was
       // no way back onto it to use it.
-      where: { status: { not_equals: 'closed' } },
+      where: {
+        status: { not_equals: 'closed' },
+        ...(selectedTenant != null ? { tenant: { equals: selectedTenant } } : {}),
+      },
     })
 
     branches = docs.reduce<BranchOption[]>((acc, doc) => {
@@ -82,6 +93,7 @@ export const RenderBranchProvider = async ({
         where: {
           and: [
             { taskSlug: { equals: 'scheduleMerge' } },
+            ...(tenant ? [{ 'input.branchID': { in: branches.map(({ id }) => String(id)) } }] : []),
             // eslint-disable-next-line react/purity -- This async server component queries schedules relative to the current request.
             { waitUntil: { greater_than: new Date() } },
           ],
@@ -118,6 +130,7 @@ export const RenderBranchProvider = async ({
           ? new URL(req.url, payload.config.serverURL || 'http://payload.local').origin
           : undefined
       }
+      tenantID={selectedTenant}
     >
       {children}
     </BranchProvider>

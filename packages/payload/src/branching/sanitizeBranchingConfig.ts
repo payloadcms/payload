@@ -1,6 +1,7 @@
 import type { Config } from '../config/types.js'
 import type { SanitizedBranchingConfig } from './types.js'
 
+import { flattenTopLevelFields } from '../utilities/flattenTopLevelFields.js'
 import {
   branchChangesCollectionSlug,
   branchesCollectionSlug,
@@ -70,7 +71,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
       plugin.slug === '@payloadcms/plugin-multi-tenant' && plugin.options?.enabled !== false,
   )
 
-  if (isMultiTenantPluginEnabled) {
+  if (isMultiTenantPluginEnabled && !branching.tenant) {
     // Config sanitization runs before the Payload logger is initialized.
     // oxlint-disable-next-line no-console
     console.warn(
@@ -124,13 +125,34 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
       continue
     }
 
+    const tenant = branching.tenant
+    if (tenant) {
+      if (slug === tenant.tenantsSlug || !tenant.collections.includes(slug)) {
+        continue
+      }
+
+      // A tenant branch cannot publish a row owned by several tenants.
+      const owner = flattenTopLevelFields(collection.fields).find(
+        (field) => field.name === tenant.fieldName,
+      )
+      if (
+        owner?.type !== 'relationship' ||
+        owner.hasMany ||
+        owner.localized ||
+        owner.virtual ||
+        owner.relationTo !== tenant.tenantsSlug
+      ) {
+        continue
+      }
+    }
+
     branchableCollections.add(slug)
   }
 
   const branchableGlobals = new Set<string>()
 
   for (const global of config.globals ?? []) {
-    if (explicitlyExcluded.has(global.slug) || global.branching === false) {
+    if (branching.tenant || explicitlyExcluded.has(global.slug) || global.branching === false) {
       continue
     }
 
@@ -143,6 +165,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
     branchableGlobals,
     enabled: true,
     hooks: branching.hooks,
+    tenant: branching.tenant,
     validate: branching.validate ?? defaultBranchMergeValidation,
   }
 }

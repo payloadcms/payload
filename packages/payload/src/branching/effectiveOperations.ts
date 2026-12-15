@@ -1,9 +1,11 @@
+import type { CollectionSlug } from '../index.js'
 import type { Payload, PayloadRequest, Where } from '../types/index.js'
 
-import { APIError } from '../errors/index.js'
+import { APIError, Forbidden } from '../errors/index.js'
 import { batchProcessing } from '../utilities/batchProcessing.js'
 import { extractRelationshipID } from '../utilities/extractRelationshipID.js'
 import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
+import { assertTenantOwner, getBranchTenant } from './tenant.js'
 import { branchDocIDField, branchField, MAIN_BRANCH } from './types.js'
 
 const effectiveOperationReadBatchSize = 400
@@ -67,11 +69,13 @@ export const resolveEffectiveOperations = async ({
   payload: Payload
   req: PayloadRequest
 }): Promise<ResolvedChange[]> => {
-  const shadowsByChange = await readChangeShadows({ branch, changes, payload, req })
+  const tenant = payload.config?.branching?.tenant
+  const owner = tenant && changes.length ? await getBranchTenant({ branch, req }) : undefined
+  const shadowsByChange = await readChangeShadows({ branch, changes, owner, payload, req })
   const resolved: ResolvedChange[] = []
 
   for (const change of changes) {
-    const collectionSlug = change.collectionSlug as string
+    const collectionSlug = change.collectionSlug as CollectionSlug
     const docID = getBranchChangeDocumentID({ change, collectionSlug })
     const shadow = shadowsByChange.get(changeKey({ collectionSlug, docID })) ?? null
 
@@ -82,12 +86,30 @@ export const resolveEffectiveOperations = async ({
       )
     }
 
+    const writes = await resolveWrites({
+      branch,
+      change,
+      collectionSlug,
+      docID,
+      payload,
+      req,
+      shadow,
+    })
+    if (tenant && owner !== undefined) {
+      assertTenantOwner({ data: shadow, fieldName: tenant.fieldName, owner, req })
+      for (const write of writes) {
+        if (write.operation !== 'delete') {
+          assertTenantOwner({ data: write.data, fieldName: tenant.fieldName, owner, req })
+        }
+      }
+    }
+
     resolved.push({
       change: change as ResolvedChange['change'],
       collectionSlug,
       docID,
       shadow,
-      writes: await resolveWrites({ branch, change, collectionSlug, docID, payload, req, shadow }),
+      writes,
     })
   }
 
@@ -105,19 +127,27 @@ const changeKey = ({
 const readChangeShadows = async ({
   branch,
   changes,
+  owner,
   payload,
   req,
 }: {
   branch: string
   changes: Record<string, unknown>[]
+  owner: number | string | undefined
   payload: Payload
   req: PayloadRequest
 }): Promise<Map<string, Record<string, unknown>>> => {
-  const changesByCollection = new Map<string, Record<string, unknown>[]>()
+  const changesByCollection = new Map<CollectionSlug, Record<string, unknown>[]>()
   const shadowsByChange = new Map<string, Record<string, unknown>>()
 
   for (const change of changes) {
-    const collectionSlug = change.collectionSlug as string
+    const collectionSlug = change.collectionSlug as CollectionSlug
+    if (
+      owner !== undefined &&
+      !payload.config.branching.branchableCollections.has(collectionSlug)
+    ) {
+      throw new Forbidden(req.t)
+    }
     const collectionChanges = changesByCollection.get(collectionSlug) ?? []
 
     collectionChanges.push(change)
@@ -143,6 +173,27 @@ const readChangeShadows = async ({
 
         if (existingDocumentIDs.length) {
           identityQueries.push({ [branchDocIDField]: { in: existingDocumentIDs } })
+        }
+
+        // Recheck main at preview, after beforeMerge and again immediately before
+        // each write. A multi-tenant editor may have access to a moved target.
+        const tenant = payload.config?.branching?.tenant
+        if (tenant && owner !== undefined && existingDocumentIDs.length) {
+          const targets = await payload.db.count({
+            branch: false,
+            collection: collectionSlug,
+            req,
+            where: {
+              and: [
+                { [branchField]: { equals: MAIN_BRANCH } },
+                { id: { in: existingDocumentIDs } },
+                { [tenant.fieldName]: { equals: owner } },
+              ],
+            },
+          })
+          if (targets.totalDocs !== existingDocumentIDs.length) {
+            throw new Forbidden(req.t)
+          }
         }
 
         const identityQuery: Where =

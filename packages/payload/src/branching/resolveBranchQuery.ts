@@ -9,6 +9,7 @@ import {
   peekBranchManifest,
   resolveBranch,
 } from './resolveBranch.js'
+import { getBranchTenant, tenantWhere } from './tenant.js'
 import { MAIN_BRANCH } from './types.js'
 
 type Args = {
@@ -66,7 +67,9 @@ export const resolveBranchReadState = ({
 
   return {
     branch,
-    useBranching: branch !== MAIN_BRANCH,
+    // Native visibility queries only know the branch name. Use the shared
+    // manifest predicate when the owning tenant must constrain inherited rows too.
+    useBranching: branch !== MAIN_BRANCH && !branching.tenant,
   }
 }
 
@@ -126,6 +129,9 @@ export const resolveBranchQuery = async ({
     })
   }
 
+  if (branching.tenant) {
+    await getBranchTenant({ branch, req: req as PayloadRequest })
+  }
   const [manifest, deletions] = await Promise.all([
     loadBranchManifest(req as PayloadRequest),
     loadBranchDeletions(req as PayloadRequest),
@@ -142,7 +148,7 @@ export const resolveBranchQuery = async ({
     deletedIDs,
     enabled: true,
     shadowedIDs,
-    where: rewritten ?? {},
+    where: tenantWhere({ branch, req, where: rewritten }),
   })
 }
 
@@ -191,5 +197,11 @@ export const getBranchPredicateSync = ({
       ? []
       : (peekBranchDeletions(req as PayloadRequest).get(collectionSlug) ?? [])
 
-  return appendBranchFilter({ branch, deletedIDs, enabled: true, shadowedIDs, where: {} })
+  return appendBranchFilter({
+    branch,
+    deletedIDs,
+    enabled: true,
+    shadowedIDs,
+    where: tenantWhere({ branch, req }),
+  })
 }

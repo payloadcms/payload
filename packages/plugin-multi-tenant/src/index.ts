@@ -17,6 +17,9 @@ import { translations } from './translations/index.js'
 import { addCollectionAccess, type TenantAccessConfig } from './utilities/addCollectionAccess.js'
 import { addFilterOptionsToFields } from './utilities/addFilterOptionsToFields.js'
 import { combineFilters } from './utilities/combineFilters.js'
+import { getCollectionIDType } from './utilities/getCollectionIDType.js'
+import { getTenantFromCookie } from './utilities/getTenantFromCookie.js'
+import { getUserTenantIDs } from './utilities/getUserTenantIDs.js'
 import { miniChalk } from './utilities/miniChalk.js'
 
 export const multiTenantPlugin = definePlugin<MultiTenantPluginConfig>({
@@ -439,6 +442,30 @@ export const multiTenantPlugin = definePlugin<MultiTenantPluginConfig>({
       collectionAccessConfigs,
       config: incomingConfig,
     })
+
+    if (incomingConfig.branching) {
+      incomingConfig.branching = {
+        ...(typeof incomingConfig.branching === 'object' ? incomingConfig.branching : {}),
+        tenant: {
+          collections: multiTenantCollectionsFound,
+          fieldName: tenantFieldName,
+          getSelectedTenant: ({ req }) =>
+            getTenantFromCookie(
+              req.headers,
+              getCollectionIDType({ collectionSlug: tenantsCollectionSlug, payload: req.payload }),
+            ),
+          getTenantIDs: ({ req: { user } }) => {
+            if (!user || user.collection !== adminUsersCollection.slug) {
+              return []
+            }
+            return userHasAccessToAllTenants(user)
+              ? null
+              : getUserTenantIDs(user, { tenantsArrayFieldName, tenantsArrayTenantFieldName })
+          },
+          tenantsSlug: tenantCollection.slug,
+        },
+      }
+    }
 
     const pluginTranslations = Object.fromEntries(
       Object.entries(translations).map(([locale, pluginI18nObject]) => {

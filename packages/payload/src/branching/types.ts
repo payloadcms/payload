@@ -161,6 +161,15 @@ export type BranchingConfig = {
       warnings: MergeWarning[]
     }) => Promise<void> | void
   }
+  /** @internal Supplied by the multi-tenant plugin before collection sanitization. */
+  tenant?: {
+    collections: string[]
+    fieldName: string
+    getSelectedTenant: (args: { req: PayloadRequest }) => null | number | string
+    /** null grants membership in every tenant. */
+    getTenantIDs: (args: { req: PayloadRequest }) => (number | string)[] | null
+    tenantsSlug: CollectionSlug
+  }
   /**
    * Replaces the default best-effort pre-merge content validation policy, which skips
    * unvalidated drafts and checks stored content as update data.

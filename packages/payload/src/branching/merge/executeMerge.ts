@@ -35,6 +35,7 @@ import {
 } from '../preflight.js'
 import { readCollectionMergeSnapshot } from '../readMergeSnapshot.js'
 import { refreshBranchState } from '../resolveBranch.js'
+import { assertTenantOwner, getBranchTenant } from '../tenant.js'
 import { branchField, branchParentField, MAIN_BRANCH } from '../types.js'
 import { createMainBranchRequest } from '../validation.js'
 import { applyChange, applyGlobalChange } from './applyMergeChange.js'
@@ -226,7 +227,15 @@ export const executeMerge = async ({
   req: PayloadRequest
   result: MergeResult
 }): Promise<MergeResult> => {
-  const ledger = await createMergeLedger({ branch, mergeable, payload, req })
+  const tenant = payload.config.branching.tenant
+  const owner = tenant ? await getBranchTenant({ branch, req }) : undefined
+  const ledger = await createMergeLedger({
+    branch,
+    branchID: branchDoc.id,
+    mergeable,
+    payload,
+    req,
+  })
   // A request supplied by an HTTP caller does not yet have a transaction, so it
   // must start one just as a Local API call would.
   const shouldCommit = await initTransaction(req)
@@ -248,6 +257,14 @@ export const executeMerge = async ({
     globalSlug,
     req: writeReq,
   }) => {
+    if (
+      tenant &&
+      owner !== undefined &&
+      collectionSlug &&
+      payload.config.branching.branchableCollections.has(collectionSlug)
+    ) {
+      assertTenantOwner({ data, fieldName: tenant.fieldName, owner, req: writeReq })
+    }
     if (
       await hasUnavailableBranchCreatedDependency({
         availableChangeIDs: appliedChangeIDs,

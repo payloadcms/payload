@@ -4,6 +4,9 @@ import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
 import type { RequestContext } from '../../../index.js'
 import type { FieldOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
 
+import { resolveBranch } from '../../../branching/resolveBranch.js'
+import { assertTenantOwner, getBranchTenant } from '../../../branching/tenant.js'
+import { MAIN_BRANCH } from '../../../branching/types.js'
 import { ValidationError } from '../../../errors/index.js'
 import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
 import { recordNewDoc } from '../../baseFields/authorship/index.js'
@@ -112,5 +115,13 @@ export const beforeChange = async <T extends JsonObject>({
     await action()
   }
 
+  const branching = req.payload?.config?.branching
+  if (collection && branching?.tenant && branching.branchableCollections.has(collection.slug)) {
+    const branch = resolveBranch({ req })
+    if (branch !== MAIN_BRANCH && !isValidationOperation) {
+      const owner = await getBranchTenant({ branch, req })
+      assertTenantOwner({ data, fieldName: branching.tenant.fieldName, owner, req })
+    }
+  }
   return data
 }

@@ -1,6 +1,7 @@
 import type { Payload, PayloadRequest } from '../types/index.js'
 import type { BranchOperation } from './types.js'
 
+import { Forbidden } from '../errors/index.js'
 import { deleteUploadFilesExclusiveToDocument } from '../uploads/deleteUploadFilesExclusiveToDocument.js'
 import {
   collectStoredFiles,
@@ -21,6 +22,7 @@ import { assertBranchCreatedDocumentsUnreferenced } from './assertBranchCreatedD
 import { assertBranchWritable } from './assertBranchWritable.js'
 import { refreshBranchState, resetBranchState, withoutBranch } from './resolveBranch.js'
 import { selectBranchChanges } from './selectBranchChanges.js'
+import { assertTenantOwner, getBranchTenant } from './tenant.js'
 import {
   branchChangesCollectionSlug,
   branchDocIDField,
@@ -184,7 +186,16 @@ const discardBranchChangesInternal = async (
     const ignoredGlobalOwnerBranches = new Map<string, Set<string>>()
     const ignoredOwnerRowIDs = new Map<string, Set<number | string>>()
 
+    const tenant = payload.config.branching.tenant
+    const owner = tenant ? await getBranchTenant({ branch, req }) : undefined
+
     for (const change of applicable) {
+      if (
+        tenant &&
+        !payload.config.branching.branchableCollections.has(String(change.collectionSlug))
+      ) {
+        throw new Forbidden(req.t)
+      }
       if (change.entityType === 'global') {
         if (typeof change.globalSlug === 'string') {
           ignoredGlobalOwnerBranches.set(change.globalSlug, new Set([branch]))
@@ -207,6 +218,9 @@ const discardBranchChangesInternal = async (
         },
       })) as null | Record<string, unknown>
 
+      if (tenant && owner !== undefined && shadow) {
+        assertTenantOwner({ data: shadow, fieldName: tenant.fieldName, owner, req })
+      }
       shadowsByChangeID.set(String(change.id), shadow)
 
       if (shadow?.id !== undefined && shadow.id !== null) {
