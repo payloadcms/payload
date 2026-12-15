@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterEach, test } from 'node:test'
 
 import * as preparation from './prepare-demo.mjs'
@@ -448,4 +449,79 @@ test('should accept a11y overrides and reject invalid modes', () => {
     () => parseArgs(['--scenario', './demo.mjs', '--a11y', 'maybe']),
     /--a11y must be on or off/,
   )
+})
+
+test('artifact CLI publishes only verified takes and pins the clean After revision', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'pr-demo-cli-'))
+  testDirectories.push(directory)
+  const log = path.join(directory, 'published.json')
+  const gh = path.join(directory, 'gh')
+  await writeFile(
+    gh,
+    `#!/usr/bin/env node
+const fs = require('node:fs')
+const args = process.argv.slice(2)
+const videos = args.filter((_, i) => args[i-1] === '--attach')
+fs.writeFileSync(process.env.LOG, JSON.stringify({
+  args, body: fs.readFileSync('report.md', 'utf8'),
+  videos: videos.map(file => fs.readFileSync(file, 'utf8')),
+}))
+`,
+  )
+  await chmod(gh, 0o755)
+  const commit = 'a'.repeat(40)
+  const before = path.join(directory, 'before.json')
+  const after = path.join(directory, 'after.json')
+  for (const [manifest, content, dirty] of [
+    [before, 'bug', true],
+    [after, 'fix', false],
+  ]) {
+    const mp4 = path.join(directory, content + '.mp4')
+    await writeFile(mp4, content)
+    const sha256 = createHash('sha256').update(content).digest('hex')
+    await writeFile(
+      manifest,
+      JSON.stringify({
+        mp4,
+        sha256,
+        sizeBytes: content.length,
+        scenarioSnapshot: mp4,
+        scenarioSha256: sha256,
+        recordingOptions: { source: { commit, dirty } },
+      }),
+    )
+  }
+  const publish = (...args) =>
+    spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL('./publish-artifact.mjs', import.meta.url)),
+        '--pr',
+        'https://github.com/example/repo/pull/1',
+        '--title',
+        'Navigation',
+        '--description',
+        'Result',
+        ...args,
+      ],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, LOG: log, PATH: directory + path.delimiter + process.env.PATH },
+      },
+    )
+  const pair = ['--manifest', after, '--before', before, '--before-description', 'Original']
+  const result = publish(...pair)
+  assert.equal(result.status, 0, result.stderr)
+  const report = JSON.parse(await readFile(log, 'utf8'))
+  assert.deepEqual(report.videos, ['bug', 'fix'])
+  assert.match(report.body, /Before.*Original.*before\.mp4.*After.*Result.*after\.mp4/s)
+  assert.deepEqual(report.args.slice(-2), ['--commit', commit])
+  assert.equal(publish('--manifest', before).status, 0)
+  const single = JSON.parse(await readFile(log, 'utf8'))
+  assert.deepEqual(single.args.slice(-2), ['--commit', ''])
+  assert.deepEqual(single.videos, ['bug'])
+  await rm(log)
+  await writeFile(path.join(directory, 'fix.mp4'), 'bad')
+  assert.match(publish(...pair).stderr, /does not match the reviewed candidate/)
+  await assert.rejects(stat(log), { code: 'ENOENT' })
 })

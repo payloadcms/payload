@@ -269,7 +269,12 @@ export async function verifyCandidateManifest(manifestPath) {
     )
   }
 
-  return { manifest: resolvedManifest, mp4: candidateManifest.mp4, sha256 }
+  return {
+    manifest: resolvedManifest,
+    mp4: candidateManifest.mp4,
+    sha256,
+    source: candidateManifest.recordingOptions?.source,
+  }
 }
 
 export async function assertCandidatePathsAvailable({ contactSheet, manifest, output, rawOutput }) {
@@ -373,6 +378,7 @@ export async function runPreparation(options) {
   })
   printStage('Scenario validated', startedAt)
 
+  const start = readSource()
   let trimStart
   await runWithScenarioFixture(options, async (fixture) => {
     await recordDemo({
@@ -390,6 +396,7 @@ export async function runPreparation(options) {
       viewport: options.viewport,
     })
   })
+  const end = readSource()
   printStage('Recording complete', startedAt)
 
   const result = await packageCandidate({
@@ -402,6 +409,10 @@ export async function runPreparation(options) {
     scenarioSource,
     recordingOptions: {
       a11y: options.a11y ?? 'scenario',
+      source:
+        start && end && start.commit === end.commit
+          ? { commit: start.commit, dirty: start.dirty || end.dirty }
+          : null,
       mouseMoveMs: options.mouseMoveMs,
       interactionPauseMs: options.interactionPauseMs,
       viewport: options.viewport,
@@ -412,6 +423,15 @@ export async function runPreparation(options) {
   printCandidate(result)
 
   return result
+}
+
+function readSource() {
+  const head = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { encoding: 'utf8' })
+  const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=normal'])
+  if (head.status !== 0 || status.status !== 0) {
+    return null
+  }
+  return { commit: head.stdout.trim(), dirty: status.stdout.length > 0 }
 }
 
 async function runPreflight({ baseURL, requiresServer }) {

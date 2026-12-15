@@ -13,7 +13,26 @@ node .agents/skills/record-pr-demo/scripts/prepare-demo.mjs verify \
 
 This recomputes the SHA-256 digest and file size for the manifest's MP4 and checks the saved scenario snapshot against its recorded hash. If verification fails, do not upload. Show the changed file and request approval again.
 
-Confirm `gh auth status` succeeds and that the installed GitHub CLI command supports `--attach`. If it does not, use available browser automation to attach the approved local file through GitHub's PR description editor. Use the comment editor only when the user explicitly requests a comment. If the environment cannot select a local file, give the approved MP4 to the user for manual drag-and-drop into the same destination; do not commit it or substitute a release, LFS, or repository URL.
+Confirm `gh auth status` succeeds. For body and comment uploads only, check that the installed GitHub CLI command supports `--attach`. If it does not, use available browser automation to attach the approved local file through GitHub's PR description editor. Use the comment editor only when the user explicitly requests a comment. If the environment cannot select a local file, give the approved MP4 to the user for manual drag-and-drop into the same destination; do not commit it or substitute a release, LFS, or repository URL.
+
+## Publish a PR artifact only when requested
+
+Use the [GitHub PR artifacts preview](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) with repository write access and the [CLI extension](https://github.com/github/gh-pr-artifact). Check `gh pr-artifact publish --help` for attachment and commit support. Install with `gh extension install github/gh-pr-artifact` if needed. If publishing is unavailable, report the blocker and keep the files. Never silently switch destinations.
+
+Use the reviewed presentation title and a short description of each visible result. Pass the feature or fix manifest as `--manifest`. For a single demo omit both before options.
+
+```bash
+node .agents/skills/record-pr-demo/scripts/publish-artifact.mjs \
+  --pr "$PR_URL" --title "$TITLE" \
+  --manifest "$AFTER_MANIFEST" --description "$AFTER_DESCRIPTION" \
+  --before "$BEFORE_MANIFEST" --before-description "$BEFORE_DESCRIPTION"
+```
+
+This verifies every take and publishes one Markdown artifact named `pr-demo`. Reusing that name updates your artifact, so include all videos intended for the new version. Leave the PR body and comments untouched.
+
+Check that the recorded checkout actually served the demo. The feature or After take determines the commit. A clean checkout at the same commit before and after capture pins that revision, even if the PR has moved on. Dirty, changing or unknown source (including older manifests) uses `--commit ''` to avoid claiming the current PR head. If the recorded revision is stale, disclose this before publishing.
+
+Open the returned artifact in the PR's Artifacts tab. Check its commit association, captions, order and playback of every video. For older commits use `gh pr-artifact list "$PR_URL" --commit all` to locate it. Return its link to the user.
 
 ## Append to the PR description by default
 
@@ -53,6 +72,6 @@ gh pr comment <number-or-url> \
 
 ## Verify and clean up
 
-Re-read the PR description and confirm the saved existing body is intact and the final `## Preview` section contains the uploaded attachment in its own paragraph. Open the PR and confirm the inline player renders at the bottom of the description. For an explicitly requested comment, verify its player in that comment instead. Do not treat a successful command exit as sufficient proof.
+For body uploads, re-read the PR description and confirm the saved existing body is intact and the final `## Preview` section contains the uploaded attachment in its own paragraph. Open the PR and confirm the inline player renders at the bottom of the description. For an explicitly requested comment, verify its player in that comment instead. Do not treat a successful command exit as sufficient proof.
 
 After verification, remove temporary body snapshots, combined body/comment files, scenario, plan, raw WebM, and recording-only fixtures. Preserve the approved MP4 and its take-specific `.scenario.mjs` snapshot until the upload and rendering are confirmed; keep the script available alongside any retained video. Remove these review artifacts afterward only if the user does not want to keep them. Check `git status --short` and confirm no recording artifacts or temporary config changes remain.
