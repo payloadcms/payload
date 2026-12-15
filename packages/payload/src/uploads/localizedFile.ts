@@ -170,7 +170,8 @@ export function getFileReadSelect({
   }
   const result = { ...select }
   for (const field of collection.flattenedFields) {
-    if (fields.has(field.name)) {
+    // URL hooks also need the storage prefix, which is shared across file locales.
+    if (fields.has(field.name) || field.name === 'prefix') {
       if (include) {
         result[field.name] = true
       } else {

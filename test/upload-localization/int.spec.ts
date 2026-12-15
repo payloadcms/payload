@@ -728,6 +728,33 @@ test.suite('Localized uploads', { config: './config.ts' }, () => {
     expect(await readdir(directory)).toEqual([])
   })
 
+  test('retains the cloud prefix in projected version URLs without returning the prefix field', async ({
+    payload,
+  }) => {
+    const collection = 'localized-cloud-variants'
+    const { id } = await payload.create({
+      collection,
+      data: { prefix: 'docs' },
+      filePath: image,
+      locale: 'en',
+    })
+    const options = { collection, locale: 'en', overrideAccess: false } as const
+    const where = { parent: { equals: id } }
+    const [revision] = (await payload.findVersions({ ...options, where })).docs
+    const url = revision!.version.url!
+    expect(new URL(url, 'http://localhost').searchParams.get('prefix')).toBe('photos/default/docs')
+
+    const projections: SelectType[] = [{ version: { url: true } }, { version: { prefix: false } }]
+    for (const select of projections) {
+      const list = await payload.findVersions({ ...options, select, where })
+      const item = await payload.findVersionByID({ ...options, id: String(revision!.id), select })
+      for (const result of [list.docs[0], item]) {
+        expect.soft(result?.version.url).toBe(url)
+        expect.soft(result?.version).not.toHaveProperty('prefix')
+      }
+    }
+  })
+
   test('uses the complete file for a projected URL through a list and a relationship', async ({
     payload,
     restClient,
