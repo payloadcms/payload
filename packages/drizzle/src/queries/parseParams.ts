@@ -31,12 +31,12 @@ import { validate as uuidValidate } from 'uuid'
 import type { DrizzleAdapter, GenericColumn } from '../types.js'
 import type { BuildQueryJoinAliases } from './buildQuery.js'
 
-import { getPostgresJSONPath } from '../postgres/createJSONQuery/index.js'
 import { escapeSQLValue } from '../utilities/escapeSQLValue.js'
 import { getNameFromDrizzleTable } from '../utilities/getNameFromDrizzleTable.js'
 import { isValidStringID } from '../utilities/isValidStringID.js'
 import { DistinctSymbol, isRawConstraint } from '../utilities/rawConstraint.js'
 import { buildAndOrConditions } from './buildAndOrConditions.js'
+import { buildJSONStringEquals } from './buildJSONStringEquals.js'
 import { getTableAlias } from './getTableAlias.js'
 import { getTableColumnFromPath } from './getTableColumnFromPath.js'
 import { resolveRelationshipPath } from './resolveRelationshipPath.js'
@@ -264,18 +264,19 @@ export function parseParams({
                   Array.isArray(pathSegments) &&
                   pathSegments.length > 1
                 ) {
-                  const isJSONStringEquality =
-                    field.type === 'json' && operator === 'equals' && typeof val === 'string'
+                  if (field.type === 'json' && operator === 'equals' && typeof val === 'string') {
+                    constraints.push(
+                      buildJSONStringEquals({
+                        adapter,
+                        column: resolvedColumn,
+                        pathSegments,
+                        value: val,
+                      }),
+                    )
+                    break
+                  }
 
                   if (adapter.name === 'postgres') {
-                    if (isJSONStringEquality) {
-                      const path = `${getPostgresJSONPath({ pathSegments })} ? (@ == $value)`
-                      constraints.push(
-                        sql`jsonb_path_exists(${resolvedColumn}, ${path}::jsonpath, jsonb_build_object('value', ${val}::text))`,
-                      )
-                      break
-                    }
-
                     const constraint = adapter.createJSONQuery({
                       column: rawColumn || table[columnName],
                       operator,
@@ -312,11 +313,6 @@ export function parseParams({
                   }
 
                   const jsonQuery = adapter.convertPathToJSONTraversal(pathSegments)
-                  if (isJSONStringEquality) {
-                    constraints.push(sql`${resolvedColumn}${sql.raw(jsonQuery)} = ${val}`)
-                    break
-                  }
-
                   const operatorKeys: Record<string, { operator: string; wildcard: string }> = {
                     contains: { operator: 'like', wildcard: '%' },
                     equals: { operator: '=', wildcard: '' },
