@@ -11,6 +11,7 @@ import type { SelectionWithPath } from '../Modal/types.js'
 import { mergeFieldStyles } from '../../../fields/mergeFieldStyles.js'
 import { RelationshipInput } from '../../../fields/Relationship/Input.js'
 import { useField } from '../../../forms/useField/index.js'
+import { withCondition } from '../../../forms/withCondition/index.js'
 import { TagIcon } from '../../../icons/Tag/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentInfo } from '../../../providers/DocumentInfo/index.js'
@@ -32,7 +33,7 @@ export type HierarchyFieldClientProps = {
   MoveDrawerIcon?: React.ReactNode
 } & RelationshipFieldClientProps
 
-export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props) => {
+const HierarchyField: React.FC<HierarchyFieldClientProps> = (props) => {
   const {
     field,
     field: {
@@ -256,3 +257,5 @@ export const HierarchyFieldClient: React.FC<HierarchyFieldClientProps> = (props)
     />
   )
 }
+
+export const HierarchyFieldClient = withCondition(HierarchyField)

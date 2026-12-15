@@ -151,6 +151,14 @@ test('should set folders for queued Media in bulk Upload', async ({ page }) => {
       'data-placement',
       'hierarchy-field',
     )
+    const thumbnailField = upload.getByRole('textbox', {
+      exact: true,
+      name: 'Test Admin Thumbnail',
+    })
+    await thumbnailField.fill('Hide Folder')
+    await expect(selectFolder).toBeHidden()
+    await thumbnailField.clear()
+    await expect(selectFolder).toBeEnabled()
     await upload.getByRole('button', { exact: true, name: 'Edit all' }).click()
 
     const editAll = page.getByRole('dialog', { name: 'Editing 2 Media' })

@@ -351,11 +351,7 @@ export const renderDocumentSlotsHandler: ServerFunction<{
   })
 
   if (collectionConfig.upload && id == null) {
-    slots.HierarchyPickerIcons = renderHierarchyPickerIcons({
-      collectionSlug,
-      headerOnly: true,
-      req,
-    })
+    slots.HierarchyPickerIcons = renderHierarchyPickerIcons({ collectionSlug, req })
   }
 
   return slots
@@ -363,19 +359,16 @@ export const renderDocumentSlotsHandler: ServerFunction<{
 
 function renderHierarchyPickerIcons({
   collectionSlug,
-  headerOnly,
   req,
 }: {
   collectionSlug: string
-  headerOnly?: boolean
   req: PayloadRequest
 }): NonNullable<DocumentSlots['HierarchyPickerIcons']> {
   const icons: NonNullable<DocumentSlots['HierarchyPickerIcons']> = {}
 
   for (const targetCollection of req.payload.config.collections) {
     const hierarchy = targetCollection.hierarchy
-    const relatedCollection = hierarchy ? hierarchy.relatedCollections[collectionSlug] : undefined
-    if (!relatedCollection || (headerOnly && !relatedCollection.usesHeaderPicker)) {
+    if (!hierarchy || !hierarchy.relatedCollections[collectionSlug]?.usesHeaderPicker) {
       continue
     }
 

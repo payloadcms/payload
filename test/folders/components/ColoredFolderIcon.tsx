@@ -14,7 +14,7 @@ export type ColoredFolderIconProps = { color?: string } & CollectionIconProps
 export const ColoredFolderIcon: React.FC<ColoredFolderIconProps> = ({
   color,
   placement,
-  size = 24,
+  sizeVariant,
 }) => {
   return (
     <span
@@ -22,7 +22,7 @@ export const ColoredFolderIcon: React.FC<ColoredFolderIconProps> = ({
       data-placement={placement}
       style={{ color }}
     >
-      <FolderIcon size={size} />
+      <FolderIcon size={sizeVariant === 'small' ? 16 : 24} />
     </span>
   )
 }

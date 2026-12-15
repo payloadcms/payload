@@ -191,7 +191,7 @@ export const EditManyDrawerContent: React.FC<EditManyDrawerContentProps> = (prop
   const [hierarchyPickerIcons, setHierarchyPickerIcons] =
     useState<DocumentSlots['HierarchyPickerIcons']>()
   const hasHierarchyFields = collections.some(
-    ({ hierarchy }) => hierarchy && hierarchy.relatedCollections[collection.slug],
+    ({ hierarchy }) => hierarchy && hierarchy.relatedCollections[collection.slug]?.usesHeaderPicker,
   )
 
   useEffect(() => {
@@ -378,9 +378,13 @@ export const EditManyDrawerContent: React.FC<EditManyDrawerContentProps> = (prop
                         collectionSlug: field.relationTo,
                       })?.hierarchy
 
+                      const relatedCollection = hierarchy
+                        ? hierarchy.relatedCollections[collection.slug]
+                        : undefined
+
                       if (
-                        hierarchy &&
-                        hierarchy.relatedCollections[collection.slug]?.fieldName === path
+                        relatedCollection?.usesHeaderPicker &&
+                        relatedCollection.fieldName === path
                       ) {
                         const icons = hierarchyPickerIcons?.[field.relationTo]
 
