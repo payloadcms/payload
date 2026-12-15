@@ -810,6 +810,47 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     })
   }
 
+  test('checks the published file when a draft has removed it', async ({ payload }) => {
+    const collection = 'localized-drafts'
+    const { id } = await payload.create({
+      collection,
+      data: { _status: 'published' },
+      file: await imageFile({ name: 'published-en', red: 45 }),
+      locale: 'en',
+    })
+    const {
+      docs: [revision],
+    } = await payload.findVersions({
+      collection,
+      where: { parent: { equals: id } },
+    })
+    const french = { id, collection, fallbackLocale: false, locale: 'fr' } as const
+    const published = await payload.update({
+      ...french,
+      data: { _status: 'published' },
+      file: await imageFile({ name: 'published-fr', red: 90 }),
+    })
+    await payload.update({ ...french, data: { filename: null }, draft: true })
+    expect((await payload.findByID({ ...french, draft: true })).filename).toBeFalsy()
+    expect((await payload.findByID(french)).filename).toBe(published.filename)
+
+    const { access } = payload.collections[collection].config
+    const previous = access.update
+    onTestFinished(() => {
+      access.update = previous
+    })
+    access.update = ({ req }) => req.locale !== 'fr'
+    await expect(
+      payload.restoreVersion({
+        id: String(revision!.id),
+        collection,
+        locale: 'en',
+        overrideAccess: false,
+      }),
+    ).rejects.toMatchObject({ status: 403 })
+    expect((await payload.findByID(french)).filename).toBe(published.filename)
+  })
+
   test('full restore clears a newly added locale and requires permission to change it', async ({
     payload,
   }) => {

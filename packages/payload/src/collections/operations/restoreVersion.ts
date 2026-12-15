@@ -189,11 +189,8 @@ export const restoreVersionOperation = async <
     // Get the document from the non versioned collection
     const doc = await req.payload.db.findOne<TData>(findOneArgs)
 
-    if (!doc && !hasWherePolicy) {
-      throw new NotFound(req.t)
-    }
-    if (!doc && hasWherePolicy) {
-      throw new Forbidden(req.t)
+    if (!doc) {
+      throw hasWherePolicy ? new Forbidden(req.t) : new NotFound(req.t)
     }
 
     if (collectionConfig.trash && doc?.deletedAt) {
@@ -234,6 +231,7 @@ export const restoreVersionOperation = async <
       const locales = new Set([
         ...getFileLocales({ collection, doc: versionToRestoreWithLocales }),
         ...getFileLocales({ collection, doc: prevDocWithLocales }),
+        ...(draftArg ? [] : getFileLocales({ collection, doc })),
       ])
       const latestDraft = draftArg ? currentVersion : undefined
       for (const fileLocale of locales) {
@@ -247,7 +245,7 @@ export const restoreVersionOperation = async <
         })
         const current = getExactFileDocument({
           collection,
-          doc: prevDocWithLocales,
+          doc: draftArg ? prevDocWithLocales : doc,
           locale: fileLocale,
         })
         const data = completeFileData({ collection, file: source })
