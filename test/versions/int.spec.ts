@@ -48,6 +48,7 @@ import {
   restoreAccessLocalizedCollectionSlug,
   restoreAccessNoVersionsGlobalSlug,
   secondaryAdminUserCollectionSlug,
+  simpleDraftGlobalSlug,
   versionCollectionSlug,
   versionsDisabledCollectionSlug,
   versionsDisabledGlobalSlug,
@@ -3451,6 +3452,36 @@ describe('Versions', () => {
         })
 
         expect(version.id).toStrictEqual(globalVersionID)
+      })
+
+      it('should apply beforeRead hooks to the version of a global version', async () => {
+        await payload.updateGlobal({
+          slug: simpleDraftGlobalSlug,
+          data: { title: 'Stored title' },
+          draft: true,
+        })
+
+        const { docs } = await payload.findGlobalVersions({
+          slug: simpleDraftGlobalSlug,
+          limit: 1,
+        })
+
+        const version = await payload.findGlobalVersionByID({
+          id: docs[0]!.id,
+          slug: simpleDraftGlobalSlug,
+        })
+
+        expect(version.id).toStrictEqual(docs[0]!.id)
+        expect(version.version.title).toBe('Stored title')
+
+        const versionWithHookResult = await payload.findGlobalVersionByID({
+          id: docs[0]!.id,
+          slug: simpleDraftGlobalSlug,
+          context: { beforeReadTitle: 'Title from beforeRead' },
+        })
+
+        expect(versionWithHookResult.id).toStrictEqual(docs[0]!.id)
+        expect(versionWithHookResult.version.title).toBe('Title from beforeRead')
       })
 
       it('should findGlobalVersions with limit: 0', async () => {
