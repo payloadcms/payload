@@ -641,6 +641,28 @@ describe('Relationship Field', () => {
     await expect(createDrawerTrigger).toHaveAttribute('aria-label', 'Add new Relation One')
   })
 
+  test('should render the add new menu of a polymorphic relationship as a single named button', async () => {
+    await loadCreatePage()
+
+    const addNew = page.locator('#field-relationshipMultiple .relationship-add-new')
+    const addNewButton = addNew.getByRole('button', { name: 'Add new', exact: true })
+
+    await expect(addNewButton).toBeVisible()
+    await expect(addNew.getByRole('button')).toHaveCount(1)
+
+    const firstOption = page.locator('.popup__content .popup-button-list__button').first()
+
+    await addNewButton.click()
+    await expect(firstOption).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(firstOption).toBeHidden()
+
+    await addNewButton.press('Enter')
+    await expect(firstOption).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(addNewButton).toBeFocused()
+  })
+
   test('should open document from drawer by clicking on ID Label', async () => {
     const relatedDoc = await payload.create({
       collection: relationOneSlug,

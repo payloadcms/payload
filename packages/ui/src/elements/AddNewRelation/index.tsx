@@ -174,19 +174,7 @@ export const AddNewRelation: React.FC<Props> = ({
       {relatedCollections.length > 1 && (
         <Fragment>
           <Popup
-            button={
-              ButtonFromProps ? (
-                ButtonFromProps
-              ) : (
-                <Button
-                  buttonStyle="none"
-                  className={`${baseClass}__add-button`}
-                  tooltip={popupOpen ? undefined : t('fields:addNew')}
-                >
-                  <PlusIcon />
-                </Button>
-              )
-            }
+            button={ButtonFromProps}
             buttonType="custom"
             horizontalAlign="center"
             onToggleOpen={onPopupToggle}
@@ -212,6 +200,22 @@ export const AddNewRelation: React.FC<Props> = ({
                 })}
               </PopupList.ButtonGroup>
             )}
+            renderButton={
+              ButtonFromProps
+                ? undefined
+                : ({ onClick, onKeyDown }) => (
+                    <Button
+                      aria-label={t('fields:addNew')}
+                      buttonStyle="none"
+                      className={`${baseClass}__add-button`}
+                      extraButtonProps={{ onKeyDown, title: undefined }}
+                      onClick={onClick}
+                      tooltip={popupOpen ? undefined : t('fields:addNew')}
+                    >
+                      <PlusIcon />
+                    </Button>
+                  )
+            }
             size="medium"
           />
           {collectionConfig && permissions.collections[collectionConfig?.slug]?.create && (

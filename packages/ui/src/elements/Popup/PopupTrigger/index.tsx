@@ -5,6 +5,12 @@ import './index.scss'
 
 const baseClass = 'popup-button'
 
+export type PopupButtonRenderProps = {
+  active: boolean
+  onClick: React.MouseEventHandler
+  onKeyDown: React.KeyboardEventHandler
+}
+
 export type PopupTriggerProps = {
   active: boolean
   button: React.ReactNode
@@ -12,12 +18,23 @@ export type PopupTriggerProps = {
   className?: string
   disabled?: boolean
   noBackground?: boolean
+  renderButton?: (props: PopupButtonRenderProps) => React.ReactNode
   setActive: (active: boolean, viaKeyboard?: boolean) => void
   size?: 'large' | 'medium' | 'small' | 'xsmall'
 }
 
 export const PopupTrigger: React.FC<PopupTriggerProps> = (props) => {
-  const { active, button, buttonType, className, disabled, noBackground, setActive, size } = props
+  const {
+    active,
+    button,
+    buttonType,
+    className,
+    disabled,
+    noBackground,
+    renderButton,
+    setActive,
+    size,
+  } = props
 
   const classes = [
     baseClass,
@@ -43,6 +60,10 @@ export const PopupTrigger: React.FC<PopupTriggerProps> = (props) => {
 
   if (buttonType === 'none') {
     return null
+  }
+
+  if (renderButton) {
+    return <>{renderButton({ active, onClick: handleClick, onKeyDown: handleKeyDown })}</>
   }
 
   if (buttonType === 'custom') {

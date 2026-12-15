@@ -6,6 +6,8 @@ export * as PopupList from './PopupButtonList/index.js'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import type { PopupButtonRenderProps } from './PopupTrigger/index.js'
+
 import { useEffectEvent } from '../../hooks/useEffectEvent.js'
 import './index.scss'
 import { PopupTrigger } from './PopupTrigger/index.js'
@@ -68,6 +70,11 @@ export type PopupProps = {
    */
   portalClassName?: string
   render?: (args: { close: () => void }) => React.ReactNode
+  /**
+   * Renders the button that triggers the popup, instead of `button`.
+   * Spread the handlers on a native button: it is not wrapped in another interactive element.
+   */
+  renderButton?: (props: PopupButtonRenderProps) => React.ReactNode
   showOnHover?: boolean
   /**
    * By default, the scrollbar is hidden. If you want to show it, set this to true.
@@ -114,6 +121,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
     onToggleOpen,
     portalClassName,
     render,
+    renderButton,
     showOnHover = false,
     showScrollbar = false,
     size = 'medium',
@@ -403,6 +411,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
       className={buttonClassName}
       disabled={disabled}
       noBackground={noBackground}
+      renderButton={renderButton}
       setActive={setActive}
       size={buttonSize}
     />
