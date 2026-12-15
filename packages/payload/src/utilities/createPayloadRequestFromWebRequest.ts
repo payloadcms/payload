@@ -82,6 +82,7 @@ export const createPayloadRequestFromWebRequest = async ({
         // for the rest (#20472). arrayLimit must stay in step with
         // parameterLimit: qs stores an index >= arrayLimit as an object key, so
         // a lower arrayLimit would turn a long id list into an object.
+        allowEmptyArrays: true,
         arrayLimit: 10000,
         depth: 10,
         ignoreQueryPrefix: true,
