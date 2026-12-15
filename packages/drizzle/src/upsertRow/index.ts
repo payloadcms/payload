@@ -100,14 +100,14 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
       }
 
       const localeTableName = `${tableName}${adapter.localesSuffix}`
-      const updatesLocaleBranch =
+      const hasLocaleBranch =
         typeof row[branchField] === 'string' &&
-        adapter.rawTables[localeTableName]?.columns[branchField]
+        Boolean(adapter.rawTables[localeTableName]?.columns[branchField])
 
       const hasDataToUpdate = Object.keys(row).length > 0
 
       // Then, handle regular row update
-      if (ignoreResult && !updatesLocaleBranch) {
+      if (ignoreResult && !hasLocaleBranch) {
         if (hasDataToUpdate) {
           // Only update row if there is something to update.
           // Example: if the data only consists of a single $push, calling insertArrays is enough - we don't need to update the row.
@@ -148,7 +148,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         })
       }
 
-      if (!updatesLocaleBranch && (findManyKeysLength === 0 || hasOnlyColumns)) {
+      if (!hasLocaleBranch && (findManyKeysLength === 0 || hasOnlyColumns)) {
         // Optimization - No need for joins => can simply use returning(). This is optimal for very simple collections
         // without complex fields that live in separate tables like blocks, arrays, relationships, etc.
 
@@ -181,6 +181,37 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         })
       }
 
+      const updateLocaleBranch = async () => {
+        const localeTable = adapter.tables[localeTableName]
+        await drizzle
+          .update(localeTable)
+          .set({ [branchField]: row[branchField] })
+          .where(eq(localeTable._parentID, insertedRow.id))
+          .catch((error: unknown) =>
+            handleUpsertError({
+              id,
+              adapter,
+              collectionSlug,
+              error,
+              globalSlug,
+              req,
+              tableName: localeTableName,
+            }),
+          )
+      }
+
+      // Outside a transaction, changing the parent branch immediately exposes the document.
+      // Claim its localized unique keys before publishing the parent by ID.
+      const shouldPromoteLocalesFirst =
+        hasLocaleBranch &&
+        !where &&
+        !req?.transactionID &&
+        row[branchField] === MAIN_BRANCH &&
+        Object.keys(data).length === 1
+      if (shouldPromoteLocalesFirst) {
+        await updateLocaleBranch()
+      }
+
       // DB Update that needs the result, potentially with joins => need to update first, then find. returning() does not work with joins.
 
       const docs = await drizzle
@@ -199,23 +230,10 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
 
       // Localized unique indexes include the branch on each locale row.
       // Promoting only the parent would leave its slugs indexed on the source branch.
-      if (updatesLocaleBranch) {
-        const localeTable = adapter.tables[localeTableName]
-        await drizzle
-          .update(localeTable)
-          .set({ [branchField]: row[branchField] })
-          .where(eq(localeTable._parentID, insertedRow.id))
-          .catch((error: unknown) =>
-            handleUpsertError({
-              id,
-              adapter,
-              collectionSlug,
-              error,
-              globalSlug,
-              req,
-              tableName: localeTableName,
-            }),
-          )
+      if (hasLocaleBranch) {
+        if (!shouldPromoteLocalesFirst) {
+          await updateLocaleBranch()
+        }
         if (ignoreResult) {
           return ignoreResult === 'idOnly' ? ({ id } as T) : null
         }

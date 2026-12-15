@@ -183,6 +183,9 @@ export const getNativeValidationConfig = ({
           },
           fields: [
             ...fields,
+            // Drafts are disabled here. Merge must preserve this user-defined JSON field
+            // even though it shares a name with Payload's injected draft status.
+            { name: '_status', type: 'json' },
             {
               name: 'translatedLinks',
               type: 'relationship',

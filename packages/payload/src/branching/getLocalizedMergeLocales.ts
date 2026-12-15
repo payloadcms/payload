@@ -1,14 +1,20 @@
+import type { SanitizedCollectionConfig } from '../collections/config/types.js'
 import type { Field } from '../fields/config/types.js'
+import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 import type { EffectiveOperation } from './effectiveOperations.js'
 
 import { cloneValidationData } from '../utilities/cloneValidationRequest.js'
 import { hasLocalizedEditorFields } from '../utilities/flattenDataByLocale.js'
 import { getLocalizationSource } from '../utilities/getLocalizationSource.js'
+import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
 import { traverseFields } from '../utilities/traverseFields.js'
 import { isolateBranchState } from './resolveBranch.js'
 
-type Entity = { fields: Field[]; hasLocalizedFields: boolean }
+type Entity = Pick<
+  SanitizedCollectionConfig | SanitizedGlobalConfig,
+  'fields' | 'hasLocalizedFields' | 'versions'
+>
 const requiresEditorInspection = new WeakMap<Entity, boolean>()
 
 /** A reader without a static schema can expose either shared or localized fields for this document. */
@@ -34,7 +40,7 @@ export function getLocalizedMergeLocales({
 
   // A create carries the entire stored row. Its secondary locales still need validation.
   if (operation === 'create') {
-    const status = data._status
+    const status = hasLocalizeStatusEnabled(entity) ? data._status : undefined
     if (status && typeof status === 'object') {
       return localization.localeCodes.filter((locale) => Object.hasOwn(status, locale))
     }

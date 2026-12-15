@@ -595,6 +595,11 @@ export const updateDocument = async <
     const isPromotingSharedDraft =
       operation === 'create' && isSavingDraft && !hasLocalizeStatusEnabled(collectionConfig)
     if (!isSavingDraft || isPromotingSharedDraft) {
+      // Create hooks run against main during promotion. Keep the stored branch until the
+      // final branch-only write has claimed the document's localized unique keys.
+      if (databaseReq && operation === 'create') {
+        dataToUpdate[branchField] = docWithLocales[branchField]
+      }
       // Ensure updatedAt date is always updated
       dataToUpdate.updatedAt = new Date().toISOString()
       onBeforeDocumentWrite?.()
