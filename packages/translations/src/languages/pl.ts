@@ -207,6 +207,11 @@ export const plTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Wystąpił problem podczas cofania publikacji tego dokumentu.',
     unspecific: 'Wystąpił błąd',
     unverifiedEmail: 'Proszę zweryfikować swój e-mail przed zalogowaniem się.',
+    uploadFilenameBusy: 'Ta nazwa pliku jest już używana. Wybierz inną nazwę i spróbuj ponownie.',
+    uploadRestoreRequiresTransactions:
+      'Przywrócenie tej wersji pliku wymaga transakcji bazodanowej. Użyj konfiguracji bazy danych obsługującej przywracanie w ramach transakcji i spróbuj ponownie.',
+    uploadSessionBusy:
+      'Przesyłanie pliku dla tego dokumentu nie zostało ukończone. Zakończ lub anuluj przesyłanie i spróbuj ponownie.',
     urlNotAllowed: 'Podany adres URL nie jest dozwolony.',
     userEmailAlreadyRegistered: 'Użytkownik o podanym adresie e-mail jest już zarejestrowany.',
     userLocked: 'Ten użytkownik został zablokowany z powodu zbyt wielu nieudanych prób logowania.',
@@ -812,6 +817,8 @@ export const plTranslations: DefaultTranslationsObject = {
     publishing: 'Publikacja',
     restoreAsDraft: 'Przywróć jako szkic',
     restoredSuccessfully: 'Przywrócono pomyślnie.',
+    restoreLocaleFile: 'Przywróć plik dla języka {{locale}}',
+    restoreLocaleFileMessage: 'Z tej wersji zostanie przywrócony tylko plik dla języka {{locale}}.',
     restoreThisVersion: 'Przywróć tę wersję',
     restoring: 'Przywracanie...',
     reverting: 'Cofanie...',

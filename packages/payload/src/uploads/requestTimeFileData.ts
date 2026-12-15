@@ -74,6 +74,7 @@ export async function getRequestTimeVariants({
       excludeDocumentID: documentID,
       prefix,
       req,
+      reserve: collection.upload.localized,
       staticPath,
     })
     plannedNames.add(variantFilename)

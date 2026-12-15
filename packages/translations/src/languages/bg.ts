@@ -208,6 +208,11 @@ export const bgTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Имаше проблем при скриването на този документ.',
     unspecific: 'Грешка.',
     unverifiedEmail: 'Моля, потвърдете своя имейл, преди да влезете.',
+    uploadFilenameBusy: 'Това име на файл вече се използва. Изберете друго име и опитайте отново.',
+    uploadRestoreRequiresTransactions:
+      'Възстановяването на тази версия на файла изисква транзакция в базата данни. Използвайте конфигурация на базата данни, която поддържа възстановяване с транзакции, и опитайте отново.',
+    uploadSessionBusy:
+      'За този документ има незавършено качване. Завършете или отменете качването и опитайте отново.',
     urlNotAllowed: 'Предоставеният URL адрес не е разрешен.',
     userEmailAlreadyRegistered: 'Потребител с дадения имейл вече е регистриран.',
     userLocked: 'Този потребител има прекалено много невалидни опити за влизане и е заключен.',
@@ -815,6 +820,8 @@ export const bgTranslations: DefaultTranslationsObject = {
     publishing: 'Публикуване',
     restoreAsDraft: 'Възстанови като чернова',
     restoredSuccessfully: 'Успешно възстановяване.',
+    restoreLocaleFile: 'Възстановяване на файла за {{locale}}',
+    restoreLocaleFileMessage: 'Това ще възстанови само файла за {{locale}} от тази версия.',
     restoreThisVersion: 'Възстанови тази версия',
     restoring: 'Възстановяване...',
     reverting: 'Връщане..',

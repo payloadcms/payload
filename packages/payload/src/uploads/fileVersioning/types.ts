@@ -1,4 +1,7 @@
-export type StoredFileRole = { sizeKey: string; type: 'size' } | { type: 'default' | 'original' }
+export type StoredFileRole = { locale?: string } & (
+  | { sizeKey: string; type: 'size' }
+  | { type: 'default' | 'original' }
+)
 
 /** One stored file. It can be both the original upload and the default file. */
 export type StoredFile = {

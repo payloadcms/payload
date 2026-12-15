@@ -74,6 +74,8 @@ import {
 } from './collections/operations/local/duplicate.js'
 import { findLocal, type FindOptions } from './collections/operations/local/find.js'
 export type { FindOptions }
+import type { RestoreFileVersionOptions } from './collections/operations/local/restoreFileVersion.js'
+
 import {
   findByIDLocal,
   type Options as FindByIDOptions,
@@ -100,6 +102,7 @@ import {
   renameFileLocal,
   type RenameFileOptions,
 } from './collections/operations/local/renameFile.js'
+import { restoreFileVersionLocal } from './collections/operations/local/restoreFileVersion.js'
 import {
   restoreVersionLocal,
   type Options as RestoreVersionOptions,
@@ -173,6 +176,7 @@ import { consoleEmailAdapter } from './email/consoleEmailAdapter.js'
 import { fieldAffectsData, type FlattenedBlock } from './fields/config/types.js'
 import { getJobsLocalAPI } from './queues/localAPI.js'
 import { _internal_jobSystemGlobals } from './queues/utilities/getCurrentDate.js'
+import { settleUploadFilesOnTransactionEnd } from './uploads/fileVersioning/fileOperationManager.js'
 import { formatAdminURL } from './utilities/formatAdminURL.js'
 import { generateFrontendURLLocal } from './utilities/generateFrontendURL.js'
 import { isNextBuild } from './utilities/isNextBuild.js'
@@ -789,6 +793,11 @@ export class BasePayload {
     return resetPasswordLocal<TSlug>(this, options)
   }
 
+  /** Restore one locale's historical file into the latest editable document. */
+  restoreFileVersion = async <TSlug extends CollectionSlug>(
+    options: RestoreFileVersionOptions<TSlug>,
+  ): Promise<DataFromCollectionSlug<TSlug>> => restoreFileVersionLocal(this, options)
+
   /**
    * @description Restore global version by ID
    * @param options
@@ -1089,6 +1098,7 @@ export class BasePayload {
 
     this.db = this.config.db.init({ payload: this })
     this.db.payload = this
+    settleUploadFilesOnTransactionEnd({ db: this.db })
 
     this.kv = this.config.kv.init({ payload: this })
 
@@ -1660,6 +1670,7 @@ export {
 } from './collections/operations/inputSchemas.js'
 export type { ValidateCollectionOptions } from './collections/operations/local/validate.js'
 export { renameFileOperation } from './collections/operations/renameFile.js'
+export { restoreFileVersionOperation } from './collections/operations/restoreFileVersion.js'
 export { restoreVersionOperation } from './collections/operations/restoreVersion.js'
 export { updateOperation } from './collections/operations/update.js'
 export { updateByIDOperation } from './collections/operations/updateByID.js'

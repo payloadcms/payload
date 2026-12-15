@@ -9,15 +9,17 @@ import type { StagedObject } from './fileOperationManager.js'
 import type { StoredFileList } from './types.js'
 
 import { saveVersion } from '../../versions/saveVersion.js'
+import { getExactFileDocument, setFileLocale } from '../localizedFile.js'
 import { removeUnreferencedStagedObjects, scheduleUnreferencedFileCleanup } from './cleanup.js'
 import { runFileOperationPlan, stageLocalUploadFiles } from './fileOperationManager.js'
 import { copyLocalFile } from './localStorage.js'
 import { getArchivedFilename } from './naming.js'
 import {
   collectStoredFiles,
+  getNextFileDocument,
   getStoredFileIdentity,
   getUploadFileObject,
-  withLegacyUploadFileData,
+  withLegacyLocalFileData,
 } from './storedFiles.js'
 
 type VersionRow = {
@@ -47,12 +49,12 @@ export const runLocalFileUpdate = async <T>({
   req: PayloadRequest
   write: () => Promise<T>
 }): Promise<T> => {
-  const storedCurrent = withLegacyUploadFileData({
+  const storedCurrent = withLegacyLocalFileData({
     collection,
     config: req.payload.config,
     doc: current,
   })
-  const nextDoc = { ...storedCurrent, ...next }
+  const nextDoc = getNextFileDocument({ collection, current: storedCurrent, data: next, req })
 
   if (
     !hasLocalFileChange({
@@ -68,12 +70,13 @@ export const runLocalFileUpdate = async <T>({
   }
 
   return runFileOperationPlan({
-    cleanupStagedAfterWriteFailure: (objects) =>
+    cleanupStagedAfterWriteFailure: ({ objects, req }) =>
       removeUnreferencedStagedObjects({ collection, objects, req }),
     req,
     stage: ({ trackStagedObject }) =>
       stageLocalUploadFiles({
         files,
+        req,
         staticDir: collection.upload.staticDir!,
         trackStagedObject,
       }),
@@ -160,7 +163,7 @@ export const archiveOutgoingLocalFiles = async ({
     return
   }
 
-  const currentWithState = withLegacyUploadFileData({
+  const currentWithState = withLegacyLocalFileData({
     collection,
     config: req.payload.config,
     doc: current,
@@ -184,7 +187,7 @@ export const archiveOutgoingLocalFiles = async ({
   for (const file of outgoing) {
     const identity = getStoredFileIdentity(file)
     const newestVersion = versions.find(({ version }) => {
-      const stored = withLegacyUploadFileData({
+      const stored = withLegacyLocalFileData({
         collection,
         config: req.payload.config,
         doc: version,
@@ -232,12 +235,13 @@ export const archiveOutgoingLocalFiles = async ({
   }
 
   for (const row of versions) {
-    const stored = withLegacyUploadFileData({
+    const stored = withLegacyLocalFileData({
       collection,
       config: req.payload.config,
       doc: row.version,
     })
     const version = replaceStoredFileReferences({
+      collection,
       files: collectStoredFiles({ collection, doc: stored, req }),
       replacements,
       version: stored,
@@ -276,7 +280,7 @@ const getOutgoingLocalFiles = ({
   next: JsonObject
   req: PayloadRequest
 }): StoredFileList => {
-  const currentWithState = withLegacyUploadFileData({ collection, config, doc: current })
+  const currentWithState = withLegacyLocalFileData({ collection, config, doc: current })
   const currentFiles = collectStoredFiles({ collection, doc: currentWithState, req })
   const nextFiles = collectStoredFiles({ collection, doc: next, req, trustGenerated: true })
   const nextIdentities = new Set(nextFiles.map(getStoredFileIdentity))
@@ -305,10 +309,12 @@ const getVersions = async ({
 }
 
 export const replaceStoredFileReferences = ({
+  collection,
   files,
   replacements,
   version,
 }: {
+  collection?: SanitizedCollectionConfig
   files: StoredFileList
   replacements: Map<string, string>
   version: JsonObject
@@ -317,7 +323,7 @@ export const replaceStoredFileReferences = ({
     return
   }
 
-  const archived = structuredClone(version)
+  let archived = structuredClone(version)
   let hasChanged = false
 
   for (const file of files) {
@@ -330,7 +336,11 @@ export const replaceStoredFileReferences = ({
     const archivedFilename = path.posix.basename(archivedKey)
 
     for (const role of file.roles) {
-      const stored = getUploadFileObject({ doc: archived, role })
+      const fileDoc =
+        role.locale && collection
+          ? getExactFileDocument({ collection, doc: archived, locale: role.locale })
+          : archived
+      const stored = getUploadFileObject({ doc: fileDoc, role })
 
       if (typeof stored?.filename === 'string') {
         const previousFilename = stored.filename
@@ -342,6 +352,14 @@ export const replaceStoredFileReferences = ({
           previousFilename,
           url: stored.url,
         })
+        if (role.locale && collection) {
+          archived = setFileLocale({
+            collection,
+            doc: archived,
+            file: fileDoc,
+            locale: role.locale,
+          })
+        }
         hasChanged = true
       }
     }

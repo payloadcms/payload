@@ -209,6 +209,12 @@ export const nlTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Er was een probleem met het depubliceren van dit document.',
     unspecific: 'Er is een fout opgetreden.',
     unverifiedEmail: 'Verifieer uw e-mail voordat u inlogt.',
+    uploadFilenameBusy:
+      'Deze bestandsnaam is al in gebruik. Kies een andere bestandsnaam en probeer het opnieuw.',
+    uploadRestoreRequiresTransactions:
+      'Voor het herstellen van deze bestandsversie is een databasetransactie vereist. Gebruik een databaseconfiguratie die herstel binnen een transactie ondersteunt en probeer het opnieuw.',
+    uploadSessionBusy:
+      'Dit document heeft een onvoltooide upload. Voltooi of annuleer de upload en probeer het opnieuw.',
     urlNotAllowed: 'De opgegeven URL is niet toegestaan.',
     userEmailAlreadyRegistered: 'Een gebruiker met het opgegeven e-mailadres is al geregistreerd.',
     userLocked: 'Deze gebruiker is vergrendeld wegens te veel mislukte inlogpogingen.',
@@ -825,6 +831,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     publishing: 'Publicatie',
     restoreAsDraft: 'Herstellen als concept',
     restoredSuccessfully: 'Herstelling succesvol.',
+    restoreLocaleFile: 'Bestand voor {{locale}} herstellen',
+    restoreLocaleFileMessage: 'Alleen het bestand voor {{locale}} wordt uit deze versie hersteld.',
     restoreThisVersion: 'Herstel deze versie',
     restoring: 'Herstellen...',
     reverting: 'Terugdraaien...',

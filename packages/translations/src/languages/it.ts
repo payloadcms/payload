@@ -212,6 +212,11 @@ export const itTranslations: DefaultTranslationsObject = {
       "Si è verificato un problema durante l'annullamento della pubblicazione di questo documento.",
     unspecific: 'Si è verificato un errore.',
     unverifiedEmail: 'Verifica la tua email prima di accedere.',
+    uploadFilenameBusy: 'Questo nome di file è già in uso. Scegli un altro nome e riprova.',
+    uploadRestoreRequiresTransactions:
+      'Il ripristino di questa versione del file richiede una transazione del database. Utilizza una configurazione del database che supporti il ripristino in una transazione e riprova.',
+    uploadSessionBusy:
+      'È presente un caricamento incompleto per questo documento. Completa o annulla il caricamento, quindi riprova.',
     urlNotAllowed: "L'URL fornito non è consentito.",
     userEmailAlreadyRegistered: "Un utente con l'email fornita è già registrato.",
     userLocked: 'Questo utente è bloccato a causa di troppi tentativi di accesso non riusciti.',
@@ -823,6 +828,8 @@ export const itTranslations: DefaultTranslationsObject = {
     publishing: 'Pubblicazione',
     restoreAsDraft: 'Ripristina come bozza',
     restoredSuccessfully: 'Ripristinato con successo.',
+    restoreLocaleFile: 'Ripristina il file per {{locale}}',
+    restoreLocaleFileMessage: 'Da questa versione verrà ripristinato solo il file per {{locale}}.',
     restoreThisVersion: 'Ripristina questa versione',
     restoring: 'Ripristino...',
     reverting: 'Ritorno...',

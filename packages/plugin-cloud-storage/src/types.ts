@@ -124,6 +124,11 @@ export interface GeneratedAdapter {
    */
   fields?: Field[]
   /**
+   * Names of root fields whose values belong to a localized file. Use stored scalar fields,
+   * JSON fields, or named groups of these fields. Use JSON for structured metadata.
+   */
+  fileSpecificFields?: string[]
+  /**
    * Generates the public URL for a file
    */
   generateURL?: GenerateURL

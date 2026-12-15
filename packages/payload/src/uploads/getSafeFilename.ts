@@ -1,9 +1,12 @@
 import sanitize from 'sanitize-filename'
 
 import type { PayloadRequest } from '../types/index.js'
+import type { UploadSessionRetry } from './docWithFilenameExists.js'
 
 import { docWithFilenameExists } from './docWithFilenameExists.js'
 import { fileExists } from './fileExists.js'
+import { tryReserveUploadFilename } from './fileVersioning/fileOperationManager.js'
+import { UploadFilenameConflict } from './inFlightUploads.js'
 import { isFilenameReservedByUploadSession } from './sessions/isFilenameReserved.js'
 
 /**
@@ -38,14 +41,23 @@ type Args = {
   desiredFilename: string
   /** Ignores this document's own files, for writes that store a new version in its own folder. */
   excludeDocumentID?: number | string
+  /** A variant of this same upload already holds the reservation for this name. */
+  isNameAlreadyReserved?: (filename: string) => boolean
   prefix?: string
   req: PayloadRequest
+  /** Reject a conflict when an existing provider object or a rename requires this exact name. */
+  requireExactName?: boolean
+  /** Hold the chosen logical route through the enclosing file operation. */
+  reserve?: boolean
+  sessionRetry?: UploadSessionRetry
   /**
    * Filesystem path where uploads are stored. When omitted, only the database
    * is consulted for filename conflicts - useful for cloud-storage adapters
    * that have no local filesystem.
    */
   staticPath?: string
+  /** The verified receipt's own session may consume its reserved route. */
+  uploadSessionID?: number | string
 }
 
 /**
@@ -74,24 +86,48 @@ export async function getSafeFileName({
   collectionSlug,
   desiredFilename,
   excludeDocumentID,
+  isNameAlreadyReserved,
   prefix,
   req,
+  requireExactName,
+  reserve,
+  sessionRetry,
   staticPath,
+  uploadSessionID,
 }: Args): Promise<string> {
   let modifiedFilename = desiredFilename
 
-  while (
-    (await docWithFilenameExists({
+  const exists = (filename: string) =>
+    docWithFilenameExists({
       collectionSlug,
       excludeDocumentID,
-      filename: modifiedFilename,
+      filename,
       path: staticPath ?? '',
       prefix,
       req,
-    })) ||
+      sessionRetry,
+    })
+  while (
+    (await exists(modifiedFilename)) ||
     (staticPath ? await fileExists(`${staticPath}/${modifiedFilename}`) : false) ||
-    (await isFilenameReservedByUploadSession({ collectionSlug, filename: modifiedFilename, req }))
+    (await isFilenameReservedByUploadSession({
+      collectionSlug,
+      filename: modifiedFilename,
+      req,
+      uploadSessionID,
+    })) ||
+    (reserve &&
+      !isNameAlreadyReserved?.(modifiedFilename) &&
+      (!tryReserveUploadFilename({
+        key: JSON.stringify([collectionSlug, prefix ?? '', modifiedFilename]),
+        req,
+      }) ||
+        // A competing write may have committed and released its claim since our first lookup.
+        (await exists(modifiedFilename))))
   ) {
+    if (requireExactName) {
+      throw new UploadFilenameConflict({ req })
+    }
     modifiedFilename = incrementName(modifiedFilename)
   }
 

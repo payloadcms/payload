@@ -12,10 +12,12 @@ export const isFilenameReservedByUploadSession = async ({
   collectionSlug,
   filename,
   req,
+  uploadSessionID,
 }: {
   collectionSlug: string
   filename: string
   req: PayloadRequest
+  uploadSessionID?: number | string
 }): Promise<boolean> => {
   // Only collections with a segmented storage adapter can have sessions.
   if (!req.payload?.collections?.[collectionSlug]?.config.upload?.uploadInstructions?.segmented) {
@@ -28,6 +30,7 @@ export const isFilenameReservedByUploadSession = async ({
     where: {
       and: [
         { collectionSlug: { equals: collectionSlug } },
+        ...(uploadSessionID === undefined ? [] : [{ id: { not_equals: uploadSessionID } }]),
         { reservedFilename: { equals: filename } },
         // Overdue sessions keep their name until the sweep ends them, matching the reservation key.
         { status: { in: ['pending', 'active'] } },

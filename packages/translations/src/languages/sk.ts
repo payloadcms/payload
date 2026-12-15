@@ -207,6 +207,11 @@ export const skTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Pri zrušení publikovania tohto dokumentu došlo k chybe.',
     unspecific: 'Došlo k chybe.',
     unverifiedEmail: 'Pred prihlásením si overte svoj e-mail.',
+    uploadFilenameBusy: 'Tento názov súboru sa už používa. Vyberte iný názov a skúste to znova.',
+    uploadRestoreRequiresTransactions:
+      'Obnovenie tejto verzie súboru vyžaduje databázovú transakciu. Použite konfiguráciu databázy, ktorá podporuje obnovu v rámci transakcie, a skúste to znova.',
+    uploadSessionBusy:
+      'Nahrávanie súboru pre tento dokument nebolo dokončené. Dokončite alebo zrušte nahrávanie a skúste to znova.',
     urlNotAllowed: 'Poskytnutá URL adresa nie je povolená.',
     userEmailAlreadyRegistered: 'Používateľ s daným e-mailom je už zaregistrovaný.',
     userLocked:
@@ -808,6 +813,8 @@ export const skTranslations: DefaultTranslationsObject = {
     publishing: 'Publikovanie',
     restoreAsDraft: 'Obnoviť ako koncept',
     restoredSuccessfully: 'Úspešne obnovené.',
+    restoreLocaleFile: 'Obnoviť súbor pre jazyk {{locale}}',
+    restoreLocaleFileMessage: 'Z tejto verzie sa obnoví iba súbor pre jazyk {{locale}}.',
     restoreThisVersion: 'Obnoviť túto verziu',
     restoring: 'Obnovovanie...',
     reverting: 'Vracanie...',

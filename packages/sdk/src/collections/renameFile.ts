@@ -1,4 +1,4 @@
-import type { PayloadTypesShape, UploadCollectionSlug } from 'payload'
+import type { PayloadTypesShape, TypedLocale, UploadCollectionSlug } from 'payload'
 
 import type { PayloadSDK } from '../index.js'
 import type { DataFromCollectionSlug } from '../types.js'
@@ -23,6 +23,10 @@ export type RenameFileOptions<
    * The ID of the upload document.
    */
   id: number | string
+  /**
+   * The locale of the file to rename in a localized upload collection.
+   */
+  locale?: TypedLocale<T>
 }
 
 export async function renameFile<
@@ -34,6 +38,7 @@ export async function renameFile<
   init?: RequestInit,
 ): Promise<DataFromCollectionSlug<T, TSlug>> {
   const response = await sdk.request({
+    args: { locale: options.locale },
     init,
     json: { draft: options.draft, filename: options.filename },
     method: 'POST',

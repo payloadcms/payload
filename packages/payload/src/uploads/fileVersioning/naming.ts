@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto'
+
+const maxFilenameBytes = 255
+
 /** Validates and returns a complete, canonical key supplied by the storage path builder or provider. */
 export const normalizeStorageKey = ({ key }: { key: string }): string => {
   if (
@@ -33,8 +37,32 @@ export const getArchivedFilename = ({
 
 const insertSuffix = ({ filename, suffix }: { filename: string; suffix: string }): string => {
   const { extension, stem } = splitFilename({ filename })
+  const result = `${stem}-${suffix}${extension}`
+  if (Buffer.byteLength(result) <= maxFilenameBytes) {
+    return result
+  }
 
-  return `${stem}-${suffix}${extension}`
+  const available = maxFilenameBytes - Buffer.byteLength(extension)
+  if (available < 1) {
+    throw new Error('The file extension is too long for a managed filename')
+  }
+  const stemBudget = available - Buffer.byteLength(suffix) - 1
+  if (stemBudget < 0) {
+    // Long extensions or version IDs can use the entire available stem.
+    const digest = createHash('sha256').update(result).digest('base64url')
+    return `${digest.slice(0, available)}${extension}`
+  }
+
+  let prefix = ''
+  let used = 0
+  for (const character of stem) {
+    used += Buffer.byteLength(character)
+    if (used > stemBudget) {
+      break
+    }
+    prefix += character
+  }
+  return `${prefix}-${suffix}${extension}`
 }
 
 const splitFilename = ({ filename }: { filename: string }): { extension: string; stem: string } => {

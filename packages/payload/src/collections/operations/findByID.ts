@@ -23,6 +23,7 @@ import { NotFound } from '../../errors/index.js'
 import { afterRead, type AfterReadArgs } from '../../fields/hooks/afterRead/index.js'
 import { validateQueryPaths } from '../../index.js'
 import { lockedDocumentsCollectionSlug } from '../../locked-documents/config.js'
+import { getFileReadSelect } from '../../uploads/localizedFile.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { getSelectMode } from '../../utilities/getSelectMode.js'
 import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
@@ -174,15 +175,15 @@ export const findByIDOperation = async <
   let docWithLocales: DataFromCollectionSlug<TSlug> | null | undefined
   let query = fullWhere
 
-  let dbSelect = select
+  let dbSelect = getFileReadSelect({ collection: collectionConfig, select })
 
   if (
     collectionConfig.versions?.drafts &&
     replaceWithVersion &&
-    select &&
-    getSelectMode(select) === 'include'
+    dbSelect &&
+    getSelectMode(dbSelect) === 'include'
   ) {
-    dbSelect = { ...select, createdAt: true, updatedAt: true }
+    dbSelect = { ...dbSelect, createdAt: true, updatedAt: true }
   }
 
   const findOneArgs: FindOneArgs = {
@@ -213,7 +214,7 @@ export const findByIDOperation = async <
       locale: locale!,
       pagination: false,
       req,
-      select: getQueryDraftsSelect({ select }),
+      select: getQueryDraftsSelect({ select: dbSelect }),
       where: query,
     })
 
@@ -322,7 +323,7 @@ export const findByIDOperation = async <
       entityType: 'collection',
       overrideAccess,
       req,
-      select,
+      select: dbSelect,
     })
   }
 

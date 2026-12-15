@@ -1,6 +1,9 @@
+import type { Schema } from 'mongoose'
 import type { PayloadRequest } from 'payload'
 
 import { ValidationError } from 'payload'
+
+import { filenameIndexPath, indexedFilenameSchemas } from '../models/localizedFilenameIndex.js'
 
 function extractFieldFromMessage(message: string) {
   // eslint-disable-next-line regexp/no-super-linear-backtracking
@@ -39,11 +42,13 @@ export const handleError = ({
   error,
   global,
   req,
+  schema,
 }: {
   collection?: string
   error: unknown
   global?: string
   req?: Partial<PayloadRequest>
+  schema?: Schema
 }) => {
   if (!error || typeof error !== 'object') {
     throw error
@@ -59,7 +64,9 @@ export const handleError = ({
       path = extractFieldFromMessage(error.message)
     }
 
-    if (path) {
+    if (path === filenameIndexPath && schema && indexedFilenameSchemas.has(schema)) {
+      path = 'filename'
+    } else if (path) {
       path = stripLocaleFromPath(path, req)
     }
 

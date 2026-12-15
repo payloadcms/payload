@@ -205,6 +205,12 @@ export const lvTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Radās problēma, atceļot dokumenta publicēšanu.',
     unspecific: 'Radās kļūda.',
     unverifiedEmail: 'Lūdzu, verificējiet savu e-pastu pirms pieslēgšanās.',
+    uploadFilenameBusy:
+      'Šis faila nosaukums jau tiek izmantots. Izvēlieties citu nosaukumu un mēģiniet vēlreiz.',
+    uploadRestoreRequiresTransactions:
+      'Lai atjaunotu šo faila versiju, ir vajadzīga datubāzes transakcija. Izmantojiet datubāzes konfigurāciju, kas atbalsta atjaunošanu transakcijā, un mēģiniet vēlreiz.',
+    uploadSessionBusy:
+      'Šī dokumenta faila augšupielāde nav pabeigta. Pabeidziet vai atceliet augšupielādi un mēģiniet vēlreiz.',
     urlNotAllowed: 'Norādītā URL nav atļauta.',
     userEmailAlreadyRegistered: 'Lietotājs ar šo e-pastu jau ir reģistrēts.',
     userLocked: 'Šis lietotājs ir bloķēts pārāk daudzu neveiksmīgu pieslēgšanās mēģinājumu dēļ.',
@@ -813,6 +819,8 @@ export const lvTranslations: DefaultTranslationsObject = {
     publishing: 'Publicē...',
     restoreAsDraft: 'Atjaunot kā melnrakstu',
     restoredSuccessfully: 'Veiksmīgi atjaunots.',
+    restoreLocaleFile: 'Atjaunot valodas {{locale}} failu',
+    restoreLocaleFileMessage: 'No šīs versijas tiks atjaunots tikai valodas {{locale}} fails.',
     restoreThisVersion: 'Atjaunot šo versiju',
     restoring: 'Atjauno...',
     reverting: 'Atgriež...',

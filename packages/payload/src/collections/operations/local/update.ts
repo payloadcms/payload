@@ -27,8 +27,13 @@ import type {
 } from '../../config/types.js'
 
 import { APIError } from '../../../errors/index.js'
+import {
+  hasFileOperationScope,
+  shareFileOperationScope,
+} from '../../../uploads/fileVersioning/fileOperationManager.js'
 import { getFileByPath } from '../../../uploads/getFileByPath.js'
 import { createPayloadRequest } from '../../../utilities/createPayloadRequest.js'
+import { isolateObjectProperty } from '../../../utilities/isolateObjectProperty.js'
 import { updateOperation } from '../update.js'
 import { updateByIDOperation } from '../updateByID.js'
 
@@ -245,9 +250,23 @@ async function updateLocal<
     )
   }
 
+  let incomingReq = options.req
+  if (collection.config.upload?.localized && hasFileOperationScope(incomingReq)) {
+    const scoped = isolateObjectProperty(incomingReq, [
+      'locale',
+      'fallbackLocale',
+      'file',
+      'payloadUploadSizes',
+      'query',
+      'context',
+    ])
+    shareFileOperationScope({ owner: incomingReq, req: scoped })
+    incomingReq = scoped
+  }
   const req = await createPayloadRequest({
     ...(options as Omit<CreatePayloadRequestArgs, 'payload'>),
     payload,
+    req: incomingReq,
   })
   req.file = file ?? (await getFileByPath(filePath!))
 

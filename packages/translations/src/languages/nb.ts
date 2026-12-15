@@ -207,6 +207,11 @@ export const nbTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Det oppstod et problem under avpublisering av dokumentet.',
     unspecific: 'En feil har oppstått.',
     unverifiedEmail: 'Vennligst bekreft e-posten din før du logger inn.',
+    uploadFilenameBusy: 'Dette filnavnet er allerede i bruk. Velg et annet filnavn og prøv igjen.',
+    uploadRestoreRequiresTransactions:
+      'Gjenoppretting av denne filversjonen krever en databasetransaksjon. Bruk en databasekonfigurasjon som støtter gjenoppretting i en transaksjon, og prøv på nytt.',
+    uploadSessionBusy:
+      'En opplasting for dette dokumentet er ikke fullført. Fullfør eller avbryt opplastingen, og prøv igjen.',
     urlNotAllowed: 'Den oppgitte URL-en er ikke tillatt.',
     userEmailAlreadyRegistered: 'En bruker med den oppgitte e-posten er allerede registrert.',
     userLocked: 'Denne brukeren er låst på grunn av for mange mislykkede innloggingsforsøk.',
@@ -817,6 +822,8 @@ export const nbTranslations: DefaultTranslationsObject = {
     publishing: 'Publisering',
     restoreAsDraft: 'Gjenopprett som utkast',
     restoredSuccessfully: 'Gjenopprettet.',
+    restoreLocaleFile: 'Gjenopprett filen for {{locale}}',
+    restoreLocaleFileMessage: 'Bare filen for {{locale}} blir gjenopprettet fra denne versjonen.',
     restoreThisVersion: 'Gjenopprett denne versjonen',
     restoring: 'Gjenoppretter...',
     reverting: 'Tilbakestiller...',

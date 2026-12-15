@@ -6,6 +6,8 @@ import { defaultBeginTransaction } from 'payload'
 
 import type { MongooseAdapter } from './index.js'
 
+import { indexedFilenameSchemas } from './models/localizedFilenameIndex.js'
+
 export const connect: Connect = async function connect(
   this: MongooseAdapter,
   options = {
@@ -81,10 +83,26 @@ export const connect: Connect = async function connect(
       this.beginTransaction = defaultBeginTransaction()
     }
 
+    // Mongoose starts building indexes when the connection opens. Wait for the
+    // route index before accepting writes or dropping these collections for a reset.
+    const filenameModels = Object.values(this.collections).filter((model) =>
+      indexedFilenameSchemas.has(model.schema),
+    )
+    await Promise.all(filenameModels.map((model) => model.init()))
+
     if (!hotReload) {
       if (process.env.PAYLOAD_DROP_DATABASE === 'true') {
         this.payload.logger.info('---- DROPPING DATABASE ----')
         await this.connection.dropDatabase()
+        await Promise.all(
+          filenameModels.map(async (model) => {
+            // Index creation alone would implicitly create the collection without its validator.
+            await model.createCollection()
+            if (connectionOptions.autoIndex && !this.ensureIndexes) {
+              await model.createIndexes()
+            }
+          }),
+        )
 
         this.payload.logger.info('---- DROPPED DATABASE ----')
       }

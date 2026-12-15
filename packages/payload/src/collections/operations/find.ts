@@ -24,6 +24,7 @@ import { sanitizeJoinQuery } from '../../database/sanitizeJoinQuery.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { lockedDocumentsCollectionSlug } from '../../locked-documents/config.js'
+import { getFileReadSelect } from '../../uploads/localizedFile.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
@@ -202,7 +203,9 @@ export const findOperation = async <
       page: sanitizedPage,
       pagination: usePagination,
       req,
-      select: getQueryDraftsSelect({ select }),
+      select: getQueryDraftsSelect({
+        select: getFileReadSelect({ collection: collectionConfig, select }),
+      }),
       sort: getQueryDraftsSort({
         collectionConfig,
         sort,
@@ -219,7 +222,7 @@ export const findOperation = async <
       page: sanitizedPage,
       pagination,
       req,
-      select,
+      select: getFileReadSelect({ collection: collectionConfig, select }),
       sort,
       where: fullWhere,
     })

@@ -206,6 +206,11 @@ export const isTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Vandamál kom upp við að taka færsluna úr birtingu.',
     unspecific: 'Villa hefur komið upp.',
     unverifiedEmail: 'Vinsamlegast staðfestu netfangið þitt áður en þú skráir þig inn.',
+    uploadFilenameBusy: 'Þetta skráarheiti er þegar í notkun. Veldu annað heiti og reyndu aftur.',
+    uploadRestoreRequiresTransactions:
+      'Endurheimt þessarar skráarútgáfu krefst færslu í gagnagrunni. Notaðu gagnagrunnsstillingar sem styðja endurheimt innan færslu og reyndu aftur.',
+    uploadSessionBusy:
+      'Upphleðslu fyrir þetta skjal er ólokið. Ljúktu við upphleðsluna eða hættu við hana og reyndu aftur.',
     urlNotAllowed: 'Uppgefin vefslóð er ekki leyfð.',
     userEmailAlreadyRegistered: 'Notandi með þetta netfang er þegar skráður.',
     userLocked: 'Þessi notandi er læstur vegna of margra misheppnaðra innskráningartilrauna.',
@@ -809,6 +814,8 @@ export const isTranslations: DefaultTranslationsObject = {
     publishing: 'Gef út',
     restoreAsDraft: 'Endurheimta sem drög',
     restoredSuccessfully: 'Endurheimtur með góðum árangri.',
+    restoreLocaleFile: 'Endurheimta skrá fyrir {{locale}}',
+    restoreLocaleFileMessage: 'Aðeins skráin fyrir {{locale}} verður endurheimt úr þessari útgáfu.',
     restoreThisVersion: 'Endurheimta þessa útgáfu',
     restoring: 'Endurheimti...',
     reverting: 'Sný til baka...',

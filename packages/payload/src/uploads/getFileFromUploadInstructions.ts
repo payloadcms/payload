@@ -9,6 +9,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
 import type { PayloadRequest } from '../types/index.js'
+import type { ProviderOriginal } from './generateFileData/utils/getUploadStorage.js'
 import type { UploadTransformer } from './transformers/types.js'
 import type { SanitizedUploadConfig, UploadEdits, UploadInstructions } from './types.js'
 
@@ -22,6 +23,7 @@ import { getFileContentRequirement, HEADER_PROBE_BYTE_LENGTH } from './getFileCo
 import { getImageSize } from './getImageSize.js'
 import { getHookVariantOwners } from './getVariantOwners.js'
 import { hasCropOrResizeEdit } from './hasCropOrResizeEdit.js'
+import { getDocumentUploadKey } from './inFlightUploads.js'
 import { holdUploadSessionObject } from './sessions/holdUploadSessionObject.js'
 import { getStagedFile } from './stagedUpload.js'
 
@@ -29,10 +31,12 @@ export const getFileFromUploadInstructions = async ({
   collectionSlug,
   file,
   req,
+  targetID,
 }: {
   collectionSlug: string
   file: UploadInstructions['file']
   req: PayloadRequest
+  targetID?: number | string
 }): Promise<NonNullable<PayloadRequest['file']>> => {
   if (req.context) {
     delete req.context._payloadVerifiedProviderOriginal
@@ -60,21 +64,14 @@ export const getFileFromUploadInstructions = async ({
     return getStagedFile({ collectionSlug, req, uploadReference: file.uploadReference })
   }
 
-  const uploadConfig = req.payload.collections[collectionSlug]!.config.upload
+  const collection = req.payload.collections[collectionSlug]!.config
+  const uploadConfig = collection.upload
   const clientData = getClientData({ uploadReference: file.uploadReference })
   let allowOverwrite = false
   let providerFilename = file.filename
-  let verifiedOriginal:
-    | {
-        _objectKey?: string
-        filename: string
-        key: string
-        prefix?: string
-        signedReceipt: string
-      }
-    | undefined
+  let verifiedOriginal: ({ signedReceipt: string } & ProviderOriginal) | undefined
 
-  if (uploadConfig?.uploadInstructions?.requiresUploadReceipt) {
+  if (uploadConfig?.localized || uploadConfig?.uploadInstructions?.requiresUploadReceipt) {
     const signedReceipt =
       'signedReceipt' in file.uploadReference ? file.uploadReference.signedReceipt : undefined
     const receipt = verifyClientUploadReceipt({
@@ -109,8 +106,23 @@ export const getFileFromUploadInstructions = async ({
       throw new APIError('Invalid upload reference.', 400)
     }
 
+    let sessionRetry: ProviderOriginal['sessionRetry']
     if (receipt.uploadSessionID !== undefined) {
-      await holdUploadSessionObject({ id: receipt.uploadSessionID, req })
+      const session = await holdUploadSessionObject({ id: receipt.uploadSessionID, req })
+      if (
+        targetID !== undefined &&
+        receipt._objectKey &&
+        session.storage.documentSavePending &&
+        session.storage.object?._objectKey === receipt._objectKey &&
+        session.activeTarget ===
+          getDocumentUploadKey({
+            id: targetID,
+            collection,
+            req,
+          })
+      ) {
+        sessionRetry = { objectKey: receipt._objectKey, targetID }
+      }
     }
 
     providerFilename = file.filename
@@ -120,7 +132,9 @@ export const getFileFromUploadInstructions = async ({
         filename: file.filename,
         key: storageFilePath,
         prefix: receipt.filePrefix,
+        sessionRetry,
         signedReceipt: signedReceipt as string,
+        uploadSessionID: receipt.uploadSessionID,
       }
     }
     file = {
@@ -178,6 +192,7 @@ export const getFileFromUploadInstructions = async ({
       path: '',
       prefix,
       req,
+      sessionRetry: verifiedOriginal?.sessionRetry,
     }))
   ) {
     throw new APIError('Invalid upload reference.', 400)

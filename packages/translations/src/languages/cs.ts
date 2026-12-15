@@ -205,6 +205,11 @@ export const csTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Při zrušení publikování tohoto dokumentu došlo k chybě.',
     unspecific: 'Došlo k chybě.',
     unverifiedEmail: 'Před přihlášením ověřte svůj e-mail.',
+    uploadFilenameBusy: 'Tento název souboru se již používá. Zvolte jiný název a zkuste to znovu.',
+    uploadRestoreRequiresTransactions:
+      'Obnovení této verze souboru vyžaduje databázovou transakci. Použijte konfiguraci databáze, která podporuje obnovení v transakci, a zkuste to znovu.',
+    uploadSessionBusy:
+      'Nahrávání souboru pro tento dokument nebylo dokončeno. Dokončete nebo zrušte nahrávání a zkuste to znovu.',
     urlNotAllowed: 'Poskytnutá adresa URL není povolena.',
     userEmailAlreadyRegistered: 'Uživatel s daným e-mailem je již zaregistrován.',
     userLocked: 'Tento uživatel je uzamčen kvůli příliš mnoha neúspěšným pokusům o přihlášení.',
@@ -808,6 +813,8 @@ export const csTranslations: DefaultTranslationsObject = {
     publishing: 'Publikování',
     restoreAsDraft: 'Obnovit jako koncept',
     restoredSuccessfully: 'Úspěšně obnoveno.',
+    restoreLocaleFile: 'Obnovit soubor pro jazyk {{locale}}',
+    restoreLocaleFileMessage: 'Z této verze se obnoví pouze soubor pro jazyk {{locale}}.',
     restoreThisVersion: 'Obnovit tuto verzi',
     restoring: 'Obnovování...',
     reverting: 'Vracení...',

@@ -7,12 +7,14 @@ import { resolveUploadDocument } from './transformers/resolveUploadDocument.js'
 
 export const checkFileAccess = async ({
   collection,
+  currentDocument,
   documentID,
   filename,
   prefix,
   req,
 }: {
   collection: Collection
+  currentDocument?: TypeWithID
   documentID?: number | string
   filename: string
   prefix?: string
@@ -24,9 +26,32 @@ export const checkFileAccess = async ({
   const { config } = collection
 
   const accessResult = await executeAccess(
-    { id: documentID, slug: config.slug, data: { filename }, isReadingStaticFile: true, req },
+    {
+      id: documentID ?? currentDocument?.id,
+      slug: config.slug,
+      data: { filename },
+      isReadingStaticFile: true,
+      req,
+    },
     config.access.read,
   )
+
+  if (currentDocument) {
+    if (typeof accessResult !== 'object') {
+      return currentDocument
+    }
+    const permitted = await resolveUploadDocument({
+      collection,
+      filename,
+      prefix,
+      req,
+      where: { and: [{ id: { equals: currentDocument.id } }, accessResult] },
+    })
+    if (!permitted) {
+      throw new Forbidden(req.t)
+    }
+    return permitted
+  }
 
   const constraints: Where[] = []
 

@@ -97,6 +97,10 @@ export const columnToCodeConverter: ColumnToCodeConverter = ({
 
   let code = `${columnBuilderFn}('${column.name}'${columnBuilderArgs})`
 
+  if (column.generatedAs) {
+    code += `.generatedAlwaysAs(sql.raw(${JSON.stringify(column.generatedAs)}))`
+  }
+
   if (column.notNull) {
     code = `${code}.notNull()`
   }
