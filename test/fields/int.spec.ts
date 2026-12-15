@@ -5349,61 +5349,37 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
         ).rejects.toBeTruthy()
       })
 
-      test.options(
-        'should disallow unsafe query values',
-        { db: 'drizzle' },
-        async ({ payload }) => {
-          await expect(
-            payload.find({
-              collection: 'json-fields',
-              where: {
-                'json.value': { equals: 'select(' },
-              },
-              overrideAccess: true,
-            }),
-          ).rejects.toBeTruthy()
+      for (const value of [
+        'Spring Campaign',
+        'Campaign/UK',
+        "Editor's Pick",
+        'Café',
+        'select(',
+        '"quoted"',
+        'path\\file',
+        'discount=50%',
+      ]) {
+        test(`should match the exact nested JSON string ${value}`, async ({ payload }) => {
+          const match = await payload.create({
+            collection: 'json-fields',
+            data: { json: { value } },
+            overrideAccess: true,
+          })
+          await payload.create({
+            collection: 'json-fields',
+            data: { json: { value: `${value} 2` } },
+            overrideAccess: true,
+          })
 
-          await expect(
-            payload.find({
-              collection: 'json-fields',
-              where: {
-                'json.value': { equals: '"unsafe' },
-              },
-              overrideAccess: true,
-            }),
-          ).rejects.toBeTruthy()
+          const { docs } = await payload.find({
+            collection: 'json-fields',
+            where: { 'json.value': { equals: value } },
+            overrideAccess: true,
+          })
 
-          await expect(
-            payload.find({
-              collection: 'json-fields',
-              where: {
-                'json.value': { equals: `'unsafe` },
-              },
-              overrideAccess: true,
-            }),
-          ).rejects.toBeTruthy()
-
-          await expect(
-            payload.find({
-              collection: 'json-fields',
-              where: {
-                'json.value': { equals: `unsafe\\` },
-              },
-              overrideAccess: true,
-            }),
-          ).rejects.toBeTruthy()
-
-          await expect(
-            payload.find({
-              collection: 'json-fields',
-              where: {
-                'json.value': { equals: `unsafe=` },
-              },
-              overrideAccess: true,
-            }),
-          ).rejects.toBeTruthy()
-        },
-      )
+          expect(docs.map(({ id }) => id)).toEqual([match.id])
+        })
+      }
 
       test('should reject disallowed characters in JSON field path segments', async ({
         payload,

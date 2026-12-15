@@ -43,6 +43,7 @@ import type { DrizzleAdapter, GenericColumn } from '../types.js'
 import type { BuildQueryJoinAliases } from './buildQuery.js'
 import type { DrizzleResolvedOperator } from './operatorMap.js'
 
+import { getPostgresJSONPath } from '../postgres/createJSONQuery/index.js'
 import { escapeSQLValue } from '../utilities/escapeSQLValue.js'
 import { getNameFromDrizzleTable } from '../utilities/getNameFromDrizzleTable.js'
 import { isValidStringID } from '../utilities/isValidStringID.js'
@@ -299,6 +300,19 @@ export function parseParams({
                   Array.isArray(pathSegments) &&
                   pathSegments.length > 1
                 ) {
+                  if (field.type === 'json' && operator === 'equals' && typeof val === 'string') {
+                    if (adapter.name === 'postgres') {
+                      const path = `${getPostgresJSONPath({ pathSegments })} ? (@ == $value)`
+                      constraints.push(
+                        sql`jsonb_path_exists(${resolvedColumn}, ${path}::jsonpath, jsonb_build_object('value', ${val}::text))`,
+                      )
+                    } else {
+                      const traversal = adapter.convertPathToJSONTraversal(pathSegments)
+                      constraints.push(sql`${resolvedColumn}${sql.raw(traversal)} = ${val}`)
+                    }
+                    break
+                  }
+
                   if (adapter.name === 'postgres') {
                     const constraint = adapter.createJSONQuery({
                       column: rawColumn || table[columnName],
