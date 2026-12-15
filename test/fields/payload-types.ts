@@ -363,6 +363,7 @@ export interface ArrayField {
         array?:
           | {
               text?: string | null;
+              days?: ('monday' | 'tuesday')[] | null;
               id?: string | null;
             }[]
           | null;
@@ -2332,6 +2333,7 @@ export interface ArrayFieldsSelect<T extends boolean = true> {
           | T
           | {
               text?: T;
+              days?: T;
               id?: T;
             };
         id?: T;

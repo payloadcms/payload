@@ -12,7 +12,7 @@ import { it } from '../../../__helpers/int/vitest.js'
 import { initPayloadInt } from '../../../__helpers/shared/initPayloadInt.js'
 import { devUser } from '../../../credentials.js'
 import { arrayFieldsSlug } from '../../slugs.js'
-import { arrayDoc } from './shared.js'
+import { arrayDoc, nestedSelectDocs } from './shared.js'
 
 const dirname = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -98,50 +98,41 @@ describe('Array fields', () => {
     'should return documents for a page containing only the empty array group',
     { db: 'mongo' },
     async () => {
-      vi.stubGlobal('React', React)
-
-      const { user } = await payload.login({
-        collection: 'users',
-        data: devUser,
-        overrideAccess: true,
-      })
-
-      assert(user)
-
-      const req = await createLocalReq({ user }, payload)
-      const clientConfig = createClientConfig({
-        config: payload.config,
-        i18n: req.i18n,
-        importMap: payload.importMap,
-        user,
-      })
-      const doc = await payload.create({
-        collection,
+      const result = await groupArrayDoc({
         data: {
           ...arrayDoc,
           potentiallyEmptyArray: [{ array: [] }, { array: [{ text: 'A' }] }],
         },
-        overrideAccess: true,
-      })
-
-      createdIDs.push(doc.id)
-
-      const result = await handleGroupBy({
-        clientCollectionConfig: clientConfig.collections.find(({ slug }) => slug === collection)!,
-        clientConfig,
-        collectionConfig: payload.collections[collection].config,
-        collectionSlug: collection,
-        columns: [],
-        query: { groupBy: 'potentiallyEmptyArray.array.text', limit: 1, page: 1 },
-        req,
-        user,
-        where: { or: [{ id: { equals: doc.id } }] },
+        groupBy: 'potentiallyEmptyArray.array.text',
+        limit: 1,
       })
 
       expect(result.data.totalPages).toBe(2)
       expect(result.Table).toHaveLength(1)
     },
   )
+
+  for (const { data, expectedGroups } of [
+    { data: nestedSelectDocs.empty, expectedGroups: ['null'] },
+    { data: nestedSelectDocs.monday, expectedGroups: ['monday'] },
+    { data: nestedSelectDocs.mixed, expectedGroups: ['null', 'monday'] },
+  ]) {
+    it(
+      `should group nested multi-select rows correctly for ${data.title}`,
+      { db: 'mongo' },
+      async () => {
+        const result = await groupArrayDoc({
+          data,
+          groupBy: 'potentiallyEmptyArray.array.days',
+        })
+
+        expect(result.data.totalDocs).toBe(expectedGroups.length)
+        expect(result.Table).toMatchObject(
+          expectedGroups.map((value) => ({ key: `table-${value}` })),
+        )
+      },
+    )
+  }
 
   it('should find distinct values in a localized array', async () => {
     const doc = await payload.create({
@@ -171,4 +162,51 @@ describe('Array fields', () => {
       { 'localized.text': 'A' },
     ])
   })
+
+  async function groupArrayDoc({
+    data,
+    groupBy,
+    limit = 10,
+  }: {
+    data: typeof arrayDoc
+    groupBy: string
+    limit?: number
+  }) {
+    vi.stubGlobal('React', React)
+
+    const { user } = await payload.login({
+      collection: 'users',
+      data: devUser,
+      overrideAccess: true,
+    })
+
+    assert(user)
+
+    const req = await createLocalReq({ user }, payload)
+    const clientConfig = createClientConfig({
+      config: payload.config,
+      i18n: req.i18n,
+      importMap: payload.importMap,
+      user,
+    })
+    const doc = await payload.create({
+      collection,
+      data,
+      overrideAccess: true,
+    })
+
+    createdIDs.push(doc.id)
+
+    return handleGroupBy({
+      clientCollectionConfig: clientConfig.collections.find(({ slug }) => slug === collection)!,
+      clientConfig,
+      collectionConfig: payload.collections[collection].config,
+      collectionSlug: collection,
+      columns: [],
+      query: { groupBy, limit, page: 1 },
+      req,
+      user,
+      where: { or: [{ id: { equals: doc.id } }] },
+    })
+  }
 })

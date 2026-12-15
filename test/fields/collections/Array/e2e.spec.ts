@@ -12,7 +12,7 @@ import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
 import type { PayloadTestSDK } from '../../../__helpers/shared/sdk/index.js'
-import type { Config } from '../../payload-types.js'
+import type { ArrayField, Config } from '../../payload-types.js'
 
 import {
   ensureCompilationIsDone,
@@ -26,7 +26,7 @@ import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2E
 import { RESTClient } from '../../../__helpers/shared/rest.js'
 import { TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
 import { arrayFieldsSlug } from '../../slugs.js'
-import { anotherArrayDoc } from './shared.js'
+import { anotherArrayDoc, nestedSelectDocs } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
 const currentFolder = path.dirname(filename)
@@ -84,12 +84,21 @@ describe('Array', () => {
     await expect(page.locator('.shimmer-effect')).toHaveCount(0)
   }
 
+  const groupedDocIDs: ArrayField['id'][] = []
+
+  test.afterEach(async () => {
+    for (const id of groupedDocIDs.splice(0)) {
+      await payload.delete({ id, collection: arrayFieldsSlug })
+    }
+  })
+
   test('should group documents by each array row value and restore the grouping on return', async () => {
     const doc = await payload.create({
       collection: arrayFieldsSlug,
       data: anotherArrayDoc,
       overrideAccess: true,
     })
+    groupedDocIDs.push(doc.id)
 
     await page.goto(url.list)
     await addGroupBy(page, { fieldLabel: 'Items > Text', fieldPath: 'items.text' })
@@ -106,8 +115,6 @@ describe('Array', () => {
     await expect(page.getByRole('heading', { name: 'first row' })).toBeVisible()
     await expect(groups).toHaveCount(6)
     await expect(sharedGroup.locator('tbody tr')).toHaveCount(2)
-
-    await payload.delete({ id: doc.id, collection: arrayFieldsSlug })
   })
 
   test('should include empty arrays in the No value group', async () => {
@@ -116,6 +123,8 @@ describe('Array', () => {
       data: { ...anotherArrayDoc, potentiallyEmptyArray: [], title: 'Empty array' },
       overrideAccess: true,
     })
+    groupedDocIDs.push(empty.id)
+
     const mixed = await payload.create({
       collection: arrayFieldsSlug,
       data: {
@@ -125,6 +134,7 @@ describe('Array', () => {
       },
       overrideAccess: true,
     })
+    groupedDocIDs.push(mixed.id)
 
     await page.goto(url.list)
     await addGroupBy(page, {
@@ -139,9 +149,32 @@ describe('Array', () => {
     await expect(noValue.getByText('Empty array', { exact: true })).toBeVisible()
     await expect(noValue.getByText('Mixed rows', { exact: true })).toBeVisible()
     await expect(populated.locator('td.cell-title')).toHaveText('Mixed rows')
+  })
 
-    await payload.delete({ id: empty.id, collection: arrayFieldsSlug })
-    await payload.delete({ id: mixed.id, collection: arrayFieldsSlug })
+  test('should group empty, populated and mixed nested multi-select rows', async () => {
+    for (const data of Object.values(nestedSelectDocs)) {
+      const doc = await payload.create({ collection: arrayFieldsSlug, data, overrideAccess: true })
+
+      groupedDocIDs.push(doc.id)
+    }
+
+    await page.goto(url.list)
+    await addGroupBy(page, {
+      fieldLabel: 'Potentially Empty Array > Array > Days',
+      fieldPath: 'potentiallyEmptyArray.array.days',
+    })
+
+    const groups = page.locator('.table-wrap--group-by')
+    const noValue = groups.filter({ has: page.getByRole('heading', { name: 'No value' }) })
+    const monday = groups.filter({ has: page.getByRole('heading', { name: /monday/i }) })
+
+    await expect(groups).toHaveCount(2)
+    await expect(noValue.getByText('Empty days', { exact: true })).toBeVisible()
+    await expect(noValue.getByText('Mixed days', { exact: true })).toBeVisible()
+    await expect(noValue.getByText('Monday only', { exact: true })).toHaveCount(0)
+    await expect(monday.getByText('Monday only', { exact: true })).toBeVisible()
+    await expect(monday.getByText('Mixed days', { exact: true })).toBeVisible()
+    await expect(monday.getByText('Empty days', { exact: true })).toHaveCount(0)
   })
 
   test('should be readOnly', async () => {
