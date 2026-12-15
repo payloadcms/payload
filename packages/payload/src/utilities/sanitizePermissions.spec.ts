@@ -1620,3 +1620,110 @@ describe('sanitizePermissions', () => {
     expect(sanitizedPermissions).toStrictEqual({})
   })
 })
+
+describe('sanitizePermissions on read-only entities', () => {
+  const readOnlyField = (read = true) => ({
+    create: { permission: false },
+    read: { permission: read },
+    update: { permission: false },
+  })
+
+  it('collapses the fields of an entity the user can read but neither create nor update', () => {
+    const permissions = {
+      canAccessAdmin: true,
+      collections: {
+        pages: {
+          create: { permission: false },
+          delete: { permission: false },
+          fields: {
+            layout: {
+              ...readOnlyField(),
+              blocks: {
+                hero: {
+                  ...readOnlyField(),
+                  fields: { title: readOnlyField(), subtitle: readOnlyField() },
+                },
+              },
+            },
+            notes: {
+              ...readOnlyField(),
+              fields: { public: readOnlyField(), internal: readOnlyField(false) },
+            },
+            title: readOnlyField(),
+          },
+          read: { permission: true },
+          update: { permission: false },
+        },
+      },
+    } as unknown as Permissions
+
+    expect(sanitizePermissions(permissions)).toStrictEqual({
+      canAccessAdmin: true,
+      collections: {
+        pages: {
+          fields: {
+            layout: true,
+            notes: {
+              fields: { public: true },
+              read: true,
+            },
+            title: true,
+          },
+          read: true,
+        },
+      },
+    })
+  })
+
+  it('keeps field permissions when the user can update the entity', () => {
+    const permissions = {
+      canAccessAdmin: true,
+      collections: {
+        pages: {
+          fields: { title: readOnlyField() },
+          read: { permission: true },
+          update: { permission: true },
+        },
+      },
+    } as unknown as Permissions
+
+    expect(sanitizePermissions(permissions)).toStrictEqual({
+      canAccessAdmin: true,
+      collections: {
+        pages: {
+          fields: { title: { read: true } },
+          read: true,
+          update: true,
+        },
+      },
+    })
+  })
+
+  it('does not change a block node shared with an entity the user can update', () => {
+    const block = {
+      ...readOnlyField(),
+      fields: { text: readOnlyField() },
+    }
+    const permissions = {
+      canAccessAdmin: true,
+      collections: {
+        drafts: {
+          fields: { layout: { ...readOnlyField(), blocks: { text: block } } },
+          read: { permission: true },
+          update: { permission: true },
+        },
+        pages: {
+          fields: { layout: { ...readOnlyField(), blocks: { text: block } } },
+          read: { permission: true },
+        },
+      },
+    } as unknown as Permissions
+
+    const sanitized = sanitizePermissions(permissions)
+
+    expect(sanitized.collections?.pages?.fields).toBe(true)
+    expect(sanitized.collections?.drafts?.fields).toStrictEqual({
+      layout: { blocks: { text: { fields: { text: { read: true } }, read: true } }, read: true },
+    })
+  })
+})

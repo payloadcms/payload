@@ -227,6 +227,100 @@ function checkAndSanitizePermissions({
 }
 
 /**
+ * On an entity the user can neither create nor update, the form is read-only, so a field's create,
+ * update and validate permissions decide nothing: only read does. These helpers give such an entity
+ * field permissions that mirror read, so every readable subtree collapses to `true`, as it does for a
+ * user with full access. Without it a read-only user gets the full field tree, with `{ read: true }`
+ * on every field of every block, and every admin page computes, sanitizes and sends it.
+ *
+ * Block subtrees are shared between entities (and with entities the user can update), so these
+ * helpers never mutate a node: they return `true` or a new object, once per node.
+ */
+type ReadOnlyNodes = WeakMap<object, unknown>
+
+const hasRecursiveBlockBoundary = (fields: object): boolean =>
+  Object.hasOwn(fields, recursiveBlockBoundaryKey)
+
+function readOnlyFieldsPermissions(
+  fields: Record<string, unknown>,
+  nodes: ReadOnlyNodes,
+): Record<string, unknown> | true {
+  if (hasRecursiveBlockBoundary(fields)) {
+    return fields
+  }
+  if (nodes.has(fields)) {
+    return nodes.get(fields) as Record<string, unknown> | true
+  }
+
+  const result: Record<string, unknown> = {}
+  let allTrue = true
+  for (const key in fields) {
+    const value = fields[key]
+    const readOnly =
+      typeof value === 'object' && value !== null
+        ? readOnlyPermissions(value as Record<string, unknown>, nodes)
+        : value
+    result[key] = readOnly
+    if (readOnly !== true) {
+      allTrue = false
+    }
+  }
+
+  const collapsed = allTrue ? true : result
+  nodes.set(fields, collapsed)
+  return collapsed
+}
+
+/** A field's or a block's permissions: `true` when it and everything inside it can be read. */
+function readOnlyPermissions(
+  node: Record<string, unknown>,
+  nodes: ReadOnlyNodes,
+): Record<string, unknown> | true {
+  if (node.read !== true) {
+    return node
+  }
+  if (nodes.has(node)) {
+    return nodes.get(node) as Record<string, unknown> | true
+  }
+
+  const fields =
+    typeof node.fields === 'object' && node.fields !== null
+      ? readOnlyFieldsPermissions(node.fields as Record<string, unknown>, nodes)
+      : true
+  const blocks =
+    typeof node.blocks === 'object' && node.blocks !== null
+      ? readOnlyFieldsPermissions(node.blocks as Record<string, unknown>, nodes)
+      : true
+
+  const collapsed =
+    fields === true && blocks === true
+      ? true
+      : {
+          ...node,
+          ...('blocks' in node ? { blocks } : {}),
+          ...('fields' in node ? { fields } : {}),
+        }
+  nodes.set(node, collapsed)
+  return collapsed
+}
+
+function collapseReadOnlyEntities(entities: Record<string, any>, nodes: ReadOnlyNodes): void {
+  for (const slug in entities) {
+    const entity = entities[slug]
+    if (
+      typeof entity === 'object' &&
+      entity !== null &&
+      entity.create === undefined &&
+      entity.update === undefined &&
+      typeof entity.fields === 'object' &&
+      entity.fields !== null
+    ) {
+      entity.fields = readOnlyFieldsPermissions(entity.fields, nodes)
+    }
+  }
+}
+
+/**
  * Check if an object is a permission object.
  */
 function isPermissionObject(data: unknown): boolean {
@@ -317,6 +411,13 @@ export function sanitizePermissions(
       for (const entityPermissions of Object.values(entities)) {
         checkAndSanitizePermissions({ data: entityPermissions, sanitizedNodes })
       }
+    }
+  }
+
+  const readOnlyNodes: ReadOnlyNodes = new WeakMap()
+  for (const entities of [data.collections, data.globals]) {
+    if (typeof entities === 'object' && entities !== null) {
+      collapseReadOnlyEntities(entities, readOnlyNodes)
     }
   }
 
