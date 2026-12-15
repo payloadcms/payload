@@ -198,6 +198,8 @@ export default buildConfig({
 })
 ```
 
+If your session expires, the Admin Panel sends you to the inactivity page. Logging back in returns you to the same URL, including its query string and hash. This preserves editing context when the Admin Panel runs inside an iframe.
+
 ## Operations
 
 All auth-related operations are available via Payload's REST, Local, and GraphQL APIs. These operations are automatically added to your Collection when you enable Authentication. [More details](./operations).
