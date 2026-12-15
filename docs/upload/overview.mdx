@@ -106,6 +106,15 @@ _An asterisk denotes that an option is required._
 
 Set `upload.localized` on an upload collection to store one file per locale under the same document ID. Configure the locales in your Payload Config first. An upload or relationship field on another collection can continue pointing to that ID.
 
+<Banner type="warning">
+  **Important:** Enabling or disabling `upload.localized` changes how Payload
+  stores file metadata. Payload does not migrate existing data automatically. To
+  avoid data loss, back up your database and files and [plan a migration for
+  existing documents, versions, and
+  drafts](#enabling-localization-on-an-existing-collection) before you change
+  this setting.
+</Banner>
+
 ```ts
 import type { CollectionConfig } from 'payload'
 
