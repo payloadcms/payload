@@ -49,7 +49,7 @@ export async function getCollectionMergeLocales({
     return
   }
 
-  const hasTranslation = ({ document, locale }: { document: JsonObject; locale: string }) => {
+  const getLocaleScope = ({ document, locale }: { document: JsonObject; locale: string }) => {
     const data = cloneValidationData({ data: document, deferPropertyCopies: true })
 
     // MongoDB can default an empty locale to draft. That alone requires no write to main.
@@ -63,7 +63,7 @@ export async function getCollectionMergeLocales({
 
     const localeReq = isolateBranchState({ req })
     localeReq.locale = locale
-    return hasLocalizedStoredFields({
+    return getStoredLocaleScope({
       data,
       fields: collection.fields,
       locale,
@@ -71,10 +71,20 @@ export async function getCollectionMergeLocales({
     })
   }
 
-  const sourceLocales = new Set(
-    locales.filter((locale) => hasTranslation({ document: write.data, locale })),
-  )
-  if (sourceLocales.size === locales.length) {
+  const translatedLocales = new Set<string>()
+  const collectLocales = ({ document }: { document: JsonObject }) => {
+    for (const locale of locales) {
+      const scope = getLocaleScope({ document, locale })
+      if (scope === 'all') {
+        return true
+      }
+      if (scope === 'current') {
+        translatedLocales.add(locale)
+      }
+    }
+    return translatedLocales.size === locales.length
+  }
+  if (collectLocales({ document: write.data })) {
     return locales
   }
 
@@ -91,12 +101,14 @@ export async function getCollectionMergeLocales({
     },
     req,
   })
-  const writeLocales = locales.filter(
-    (locale) => sourceLocales.has(locale) || (main && hasTranslation({ document: main, locale })),
-  )
+  if (main && collectLocales({ document: main })) {
+    return locales
+  }
 
   // A document with only shared values still needs one update.
-  return writeLocales.length ? writeLocales : [localization.defaultLocale]
+  return translatedLocales.size
+    ? locales.filter((locale) => translatedLocales.has(locale))
+    : [localization.defaultLocale]
 }
 
 /** A reader without a static schema can expose either shared or localized fields for this document. */
@@ -138,7 +150,7 @@ export function getLocalizedMergeLocales({
     const localeReq = isolateBranchState({ req })
     localeReq.locale = locale
     if (
-      hasLocalizedStoredFields({
+      getStoredLocaleScope({
         data: cloneValidationData({ data, deferPropertyCopies: true }),
         fields: entity.fields,
         req: localeReq,
@@ -149,7 +161,8 @@ export function getLocalizedMergeLocales({
   }
 }
 
-function hasLocalizedStoredFields({
+/** Dynamic editor schemas can vary by request locale, even alongside ordinary localized fields. */
+function getStoredLocaleScope({
   data,
   fields,
   locale,
@@ -159,20 +172,32 @@ function hasLocalizedStoredFields({
   fields: Field[]
   locale?: string
   req: PayloadRequest
-}): boolean {
-  let hasLocalizedFields = false
+}): 'all' | 'current' | undefined {
+  let scope: 'all' | 'current' | undefined
   traverseFields({
-    callback: ({ field, parentIsLocalized, ref }) => {
-      if (hasLocalizedFields) {
+    callback: ({ field, next, parentIsLocalized, ref }) => {
+      if (scope === 'all') {
         return true
       }
       if (parentIsLocalized) {
         return
       }
       if ('localized' in field && field.localized && 'name' in field) {
-        hasLocalizedFields =
-          locale === undefined ||
-          getLocaleValue({ locale, value: (ref as JsonObject)[field.name] }) != null
+        if (locale === undefined) {
+          scope = 'all'
+          return true
+        }
+        const value = getLocaleValue({ locale, value: (ref as JsonObject)[field.name] })
+        // Drizzle fills missing hasMany values with empty arrays, including untranslated locales.
+        const isEmptyList =
+          'hasMany' in field && field.hasMany && Array.isArray(value) && value.length === 0
+        if (value != null && !isEmptyList) {
+          scope = 'current'
+        }
+        // Children of localized containers share their parent's locale.
+        if (field.type !== 'tab') {
+          next?.()
+        }
       } else if (
         field.type === 'richText' &&
         typeof field.editor === 'object' &&
@@ -182,19 +207,24 @@ function hasLocalizedStoredFields({
         const value = (ref as JsonObject)[field.name]
         if (value) {
           for (const node of field.editor.getStoredSubFields({ req, value })) {
-            if (hasLocalizedStoredFields({ data: node.data, fields: node.fields, locale, req })) {
-              hasLocalizedFields = true
-              break
+            scope =
+              getStoredLocaleScope({
+                data: node.data,
+                fields: node.fields,
+                locale: field.editor.getSubFieldSchemas ? locale : undefined,
+                req,
+              }) ?? scope
+            if (scope === 'all') {
+              return true
             }
           }
         }
       }
-      return hasLocalizedFields
     },
     config: req.payload.config,
     fields,
     fillEmpty: false,
     ref: data,
   })
-  return hasLocalizedFields
+  return scope
 }
