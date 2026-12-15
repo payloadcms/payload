@@ -35,6 +35,11 @@ export type PopupProps = {
   boundingRef?: React.RefObject<HTMLElement>
   button?: React.ReactNode
   /**
+   * The accessible name of the button that triggers the popup.
+   * Set it when the content of `button` is not text, e.g. an icon.
+   */
+  buttonAriaLabel?: string
+  /**
    * The class name to apply to the button that triggers the popup.
    */
   buttonClassName?: string
@@ -99,6 +104,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
   const {
     id,
     button,
+    buttonAriaLabel,
     buttonClassName,
     buttonSize,
     buttonType = 'default',
@@ -399,6 +405,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
     <PopupTrigger
       active={active}
       button={button}
+      buttonAriaLabel={buttonAriaLabel}
       buttonType={buttonType}
       className={buttonClassName}
       disabled={disabled}
