@@ -1,7 +1,13 @@
 import crypto from 'crypto'
 import { describe, expect, it } from 'vitest'
 
-import { buildEncryptionKey, buildEncryptionKeyring, decrypt, encrypt } from './crypto.js'
+import {
+  buildEncryptionKey,
+  buildEncryptionKeyring,
+  decrypt,
+  encrypt,
+  reencrypt,
+} from './crypto.js'
 import { jwtSign } from './jwt.js'
 import { authenticateLocalStrategy } from './strategies/local/authenticate.js'
 
@@ -11,6 +17,7 @@ const makeCryptoContext = (secrets: string[]) => {
     decrypt,
     encrypt,
     encryptionKeyring,
+    reencrypt,
     secret: encryptionKeyring.active.legacyKey,
   }
 }
@@ -45,15 +52,18 @@ describe('auth crypto hardening & performance', () => {
 
     expect(sealedNew).not.toBe(sealedOld)
     expect(nextCtx.decrypt(sealedNew, { aad: 'collection:users' })).toBe('rotated-aad-payload')
-    expect(() => nextCtx.decrypt(sealedNew, { aad: 'collection:other' })).toThrow()
-    expect(() => nextCtx.reencrypt(sealedOld, { aad: 'collection:other', oldSecret })).toThrow()
+    expect(() => nextCtx.decrypt(sealedNew, { aad: 'collection:other' })).toThrow(/authenticate/i)
+    expect(() => nextCtx.reencrypt(sealedOld, { aad: 'collection:other', oldSecret })).toThrow(
+      /authenticate/i,
+    )
   })
 
   it('rejects unauthenticated legacy aes-256-ctr ciphertexts when allowLegacyDecrypt is false', () => {
     const ctx = makeCryptoContext(['legacy-secret-0123456789abcdef'])
     const iv = crypto.randomBytes(16)
     const cipher = crypto.createCipheriv('aes-256-ctr', ctx.secret, iv)
-    const legacy = iv.toString('hex') + cipher.update('legacy-text', 'utf8', 'hex') + cipher.final('hex')
+    const legacy =
+      iv.toString('hex') + cipher.update('legacy-text', 'utf8', 'hex') + cipher.final('hex')
 
     expect(ctx.decrypt(legacy)).toBe('legacy-text')
     expect(() => ctx.decrypt(legacy, { allowLegacyDecrypt: false })).toThrow(/legacy/)
@@ -72,7 +82,9 @@ describe('auth crypto hardening & performance', () => {
       tokenExpiration: 60,
     })
 
-    const defaultHeader = JSON.parse(Buffer.from(defaultJwt.token.split('.')[0]!, 'base64url').toString())
+    const defaultHeader = JSON.parse(
+      Buffer.from(defaultJwt.token.split('.')[0]!, 'base64url').toString(),
+    )
     const cnsaHeader = JSON.parse(Buffer.from(cnsaJwt.token.split('.')[0]!, 'base64url').toString())
     expect(defaultHeader.alg).toBe('HS256')
     expect(cnsaHeader.alg).toBe('HS384')
