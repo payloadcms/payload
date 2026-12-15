@@ -7,11 +7,12 @@ import type {
   ListViewClientProps,
   ListViewGroup,
   ListViewServerPropsOnly,
+  NestedDocRow,
   PaginatedDocs,
   PayloadComponent,
 } from 'payload'
 
-import { docAccessOperation } from 'payload'
+import { canReadNestedDocsTree, docAccessOperation, getNestedDocsTreeMetadata } from 'payload'
 import {
   appendDateTimezoneSelectFields,
   combineWhereConstraints,
@@ -40,6 +41,7 @@ import { enrichDocsWithVersionStatus } from './enrichDocsWithVersionStatus.js'
 import { getDocumentLayout } from './getDocumentLayout.js'
 import { getListViewProps } from './getListViewProps.js'
 import { getListViewQuery } from './getListViewQuery.js'
+import { getNestedDocsRootWhere } from './getNestedDocsRootWhere.js'
 import { handleGroupBy } from './handleGroupBy.js'
 import { handleHierarchy } from './handleHierarchy.js'
 import { resolveAllFilterOptions } from './resolveAllFilterOptions.js'
@@ -104,6 +106,8 @@ export const renderListView = async (
 
   const { collectionConfig, permissions, req } = initPageResult
   const { i18n, payload, user } = req
+  const hasTreeLayout =
+    canReadNestedDocsTree({ collectionConfig }) && viewType === 'list' && !drawerSlug
 
   const {
     baseFilter: baseFilterConstraint,
@@ -112,7 +116,7 @@ export const renderListView = async (
     query,
     queryPreset,
     queryPresetPermissions,
-  } = await getListViewQuery(args)
+  } = await getListViewQuery({ ...args, hasTreeLayout })
   const { slug: collectionSlug } = collectionConfig
 
   let whereWithMergedSearch = mergeListSearchAndWhere({
@@ -187,7 +191,10 @@ export const renderListView = async (
     select[collectionConfig.hierarchy.collectionSpecific.fieldName] = true
   }
 
-  const documentLayout = getDocumentLayout({ collectionConfig, collectionPreferences })
+  const documentLayout =
+    collectionPreferences?.documentLayout === 'tree' && hasTreeLayout
+      ? 'tree'
+      : getDocumentLayout({ collectionConfig, collectionPreferences })
 
   /** Populate only the configured thumbnail relationship for flat collection grids. */
   const thumbnailFieldName =
@@ -218,15 +225,22 @@ export const renderListView = async (
     select._status = true
   }
 
-  // Check for hierarchy parent param
   const isHierarchyCollection = Boolean(collectionConfig.hierarchy) && !collectionConfig.nestedDocs
   const hierarchyParentFieldName =
     typeof collectionConfig.hierarchy === 'object'
       ? (collectionConfig.hierarchy.parentFieldName ?? 'parent')
       : 'parent'
   const isHierarchyView = viewType === 'hierarchy'
+  const nestedDocsRootWhere = getNestedDocsRootWhere({
+    documentLayout,
+    parentFieldName: hierarchyParentFieldName,
+    query,
+    where: whereWithMergedSearch,
+  })
+  const shouldLoadNestedDocsTree = Boolean(nestedDocsRootWhere)
   let hierarchyParentId: null | number | string = null
 
+  // Check for hierarchy parent param
   if (isHierarchyCollection) {
     const parentParam = searchParams?.[hierarchyParentFieldName]
     if (parentParam === '' || parentParam === 'null' || parentParam === undefined) {
@@ -275,6 +289,7 @@ export const renderListView = async (
 
   // Hierarchy data for client-side rendering
   let hierarchyData: HierarchyViewData | undefined
+  let nestedDocRows: Record<string, NestedDocRow> | undefined
 
   try {
     if (query.groupBy) {
@@ -316,18 +331,43 @@ export const renderListView = async (
         draft: true,
         fallbackLocale: false,
         includeLockStatus: true,
-        limit: query?.limit ? Number(query.limit) : undefined,
+        limit: shouldLoadNestedDocsTree
+          ? Math.min(100, Math.max(1, Number(query.limit) || 10))
+          : query?.limit
+            ? Number(query.limit)
+            : undefined,
         locale: req.locale,
         overrideAccess: false,
-        page: query?.page ? Number(query.page) : undefined,
+        page: shouldLoadNestedDocsTree ? 1 : query?.page ? Number(query.page) : undefined,
         populate: thumbnailPopulate,
         req,
         select,
         sort: query?.sort,
         trash,
         user,
-        where: whereWithMergedSearch,
+        where: nestedDocsRootWhere ?? whereWithMergedSearch,
       })
+
+      if (shouldLoadNestedDocsTree) {
+        ;({ rows: nestedDocRows } = await getNestedDocsTreeMetadata({
+          data,
+          findArgs: {
+            collection: collectionSlug,
+            depth: thumbnailFieldName ? 1 : 0,
+            draft: true,
+            fallbackLocale: false,
+            includeLockStatus: true,
+            limit: data.limit,
+            locale: req.locale,
+            populate: thumbnailPopulate,
+            select,
+            sort: query.sort,
+            where: whereWithMergedSearch,
+          },
+          parentFieldName: hierarchyParentFieldName,
+          req,
+        }))
+      }
 
       // Enrich documents with correct display status for drafts
       data = await enrichDocsWithVersionStatus({
@@ -349,6 +389,7 @@ export const renderListView = async (
             ? hierarchyParentFieldName
             : undefined,
         i18n: req.i18n,
+        nestedDocRows,
         orderableFieldName: collectionConfig.orderable === true ? '_order' : undefined,
         payload: req.payload,
         query,
@@ -481,9 +522,16 @@ export const renderListView = async (
       documentURLs,
       GridIcon,
       groupedData,
+      hasTreeLayout,
       hierarchyData,
       MoveDrawerIcon,
       NameCellIcon,
+      nestedDocExpanded: shouldLoadNestedDocsTree
+        ? (Array.isArray(query?.treeExpanded) ? query.treeExpanded : [query?.treeExpanded]).filter(
+            (value): value is string => typeof value === 'string',
+          )
+        : undefined,
+      nestedDocRows,
       queryPreset,
       queryPresetPermissions,
       relatedCollectionIcons: hierarchyData ? relatedCollectionIcons : undefined,

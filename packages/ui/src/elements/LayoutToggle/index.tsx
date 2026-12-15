@@ -2,18 +2,20 @@
 
 import React from 'react'
 
+import { DiagramIcon } from '../../icons/Diagram/index.js'
 import { GridViewIcon } from '../../icons/GridView/index.js'
 import { TableIcon } from '../../icons/Table/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { SegmentedControl } from '../SegmentedControl/index.js'
 
-export type DocumentLayout = 'grid' | 'table'
+export type DocumentLayout = 'grid' | 'table' | 'tree'
 export type LayoutToggleProps = {
+  hasTreeLayout?: boolean
   layout: DocumentLayout
   onChange: (layout: DocumentLayout) => void
 }
 
-export const LayoutToggle: React.FC<LayoutToggleProps> = ({ layout, onChange }) => {
+export const LayoutToggle: React.FC<LayoutToggleProps> = ({ hasTreeLayout, layout, onChange }) => {
   const { t } = useTranslation()
 
   return (
@@ -32,6 +34,13 @@ export const LayoutToggle: React.FC<LayoutToggleProps> = ({ layout, onChange }) 
         icon={<GridViewIcon size={24} />}
         value="grid"
       />
+      {hasTreeLayout && (
+        <SegmentedControl.Option
+          aria-label={t('general:treeLayout')}
+          icon={<DiagramIcon size={16} />}
+          value="tree"
+        />
+      )}
     </SegmentedControl.Root>
   )
 }

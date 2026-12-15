@@ -4,7 +4,7 @@ import type { CollectionPreferences, ListViewClientProps } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import { formatAdminURL, formatFilesize } from 'payload/shared'
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import type { DocumentLayout } from '../../elements/LayoutToggle/index.js'
 
@@ -25,9 +25,9 @@ import { useControllableState } from '../../hooks/useControllableState.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { DocumentSelectionProvider } from '../../providers/DocumentSelection/index.js'
 import { useListQuery } from '../../providers/ListQuery/index.js'
+import { NestedDocsSelectionProvider } from '../../providers/NestedDocsSelection/index.js'
 import { usePreferences } from '../../providers/Preferences/index.js'
 import { useRouter } from '../../providers/RouterAdapter/index.js'
-import { SelectionProvider } from '../../providers/Selection/index.js'
 import { TableColumnsProvider } from '../../providers/TableColumns/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { useWindowInfo } from '../../providers/WindowInfo/index.js'
@@ -65,9 +65,12 @@ export function DefaultListView(props: ListViewClientProps) {
     hasCreatePermission: hasCreatePermissionFromProps,
     hasDeletePermission,
     hasTrashPermission,
+    hasTreeLayout,
     hierarchyData,
     listMenuItems,
     NameCellIcon,
+    nestedDocExpanded,
+    nestedDocRows,
     newDocumentURL,
     NoResults,
     queryPreset,
@@ -116,6 +119,11 @@ export function DefaultListView(props: ListViewClientProps) {
   const searchChangeResults = useRef<unknown>(null)
   const isDataGrouped = groupedData !== undefined
   const shouldRenderGrid = layout === 'grid' && !isInDrawer
+  const isNestedDocsTreeLayout = Boolean(hasTreeLayout && layout === 'tree' && nestedDocRows)
+  const treeColumns = useMemo(
+    () => columnState?.filter((column) => column.accessor !== '_select') ?? [],
+    [columnState],
+  )
 
   const hasWhereParam = useRef(Boolean(query?.where))
   const [isWhereOpen, setIsWhereOpen] = useState(hasActiveFilters)
@@ -309,7 +317,15 @@ export function DefaultListView(props: ListViewClientProps) {
     >
       <Container className={`${baseClass} ${baseClass}--${collectionSlug}`}>
         <TableColumnsProvider collectionSlug={collectionSlug} columnState={columnState}>
-          <SelectionProvider docs={docs} totalDocs={data?.totalDocs}>
+          <NestedDocsSelectionProvider
+            collectionSlug={collectionSlug}
+            columns={treeColumns}
+            data={data}
+            enabled={isNestedDocsTreeLayout}
+            initialExpanded={nestedDocExpanded}
+            rows={nestedDocRows}
+            sort={query?.sort}
+          >
             {BeforeList}
             <CollectionListHeader
               collectionConfig={collectionConfig}
@@ -338,6 +354,7 @@ export function DefaultListView(props: ListViewClientProps) {
               i18n={i18n}
               isBulkUploadEnabled={canBulkUpload}
               newDocumentURL={newDocumentURL}
+              showSelectAllAcrossPages={!isNestedDocsTreeLayout}
               smallBreak={smallBreak}
               viewType={viewType}
             />
@@ -353,7 +370,11 @@ export function DefaultListView(props: ListViewClientProps) {
               isWhereOpen={isWhereOpen}
               layoutToggle={
                 !hierarchyData && !isInDrawer ? (
-                  <LayoutToggle layout={layout} onChange={handleLayoutChange} />
+                  <LayoutToggle
+                    hasTreeLayout={hasTreeLayout}
+                    layout={layout}
+                    onChange={handleLayoutChange}
+                  />
                 ) : undefined
               }
               listMenuItems={listMenuItems}
@@ -490,7 +511,7 @@ export function DefaultListView(props: ListViewClientProps) {
             </ListFileDropzone>
             {AfterListTable}
             {AfterList}
-            {docs?.length > 0 && !isGroupingBy && (
+            {docs?.length > 0 && !isGroupingBy && !isNestedDocsTreeLayout && (
               <PageControls
                 AfterPageControls={
                   smallBreak ? (
@@ -511,7 +532,7 @@ export function DefaultListView(props: ListViewClientProps) {
                 tableId={hierarchyData ? undefined : `payload-table-${collectionConfig.slug}`}
               />
             )}
-          </SelectionProvider>
+          </NestedDocsSelectionProvider>
         </TableColumnsProvider>
         {docs?.length > 0 && isGroupingBy && data.totalPages > 1 && (
           <PageControls collectionConfig={collectionConfig} />

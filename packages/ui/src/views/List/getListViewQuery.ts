@@ -1,10 +1,4 @@
-import type {
-  CollectionPreferences,
-  ColumnPreference,
-  ListQuery,
-  QueryPreset,
-  SanitizedCollectionPermission,
-} from 'payload'
+import type { ListQuery, QueryPreset, SanitizedCollectionPermission } from 'payload'
 
 import {
   isNumber,
@@ -15,13 +9,17 @@ import {
 import type { RenderListViewArgs } from './index.js'
 
 import { getDocumentPermissions } from '../../utilities/getDocumentPermissions.js'
-import { upsertPreferences } from '../../utilities/upsertPreferences.js'
+import { resolveListPreferences } from './resolveListPreferences.js'
 
 export async function getListViewQuery({
+  hasTreeLayout = false,
   initPageResult,
   overrideEntityVisibility,
   query: queryFromArgs,
-}: Pick<RenderListViewArgs, 'initPageResult' | 'overrideEntityVisibility' | 'query'>) {
+}: { hasTreeLayout?: boolean } & Pick<
+  RenderListViewArgs,
+  'initPageResult' | 'overrideEntityVisibility' | 'query'
+>) {
   const {
     collectionConfig,
     collectionConfig: { slug: collectionSlug },
@@ -39,35 +37,30 @@ export async function getListViewQuery({
     throw new Error('not-found')
   }
 
-  const query: ListQuery = queryFromArgs || queryFromReq
-
-  const columnsFromQuery: ColumnPreference[] = transformColumnsToPreferences(query?.columns)
+  const query: ListQuery = { ...(queryFromArgs || queryFromReq) }
 
   query.queryByGroup =
     query?.queryByGroup && typeof query.queryByGroup === 'string'
       ? JSON.parse(query.queryByGroup)
       : query?.queryByGroup
 
-  const collectionPreferences = await upsertPreferences<CollectionPreferences>({
-    key: `collection-${collectionSlug}`,
+  const { collectionPreferences, isSavedTreeLayout } = await resolveListPreferences({
+    collectionSlug,
+    hasTreeLayout,
+    query,
     req,
-    value: {
-      columns: columnsFromQuery,
-      groupBy: query?.groupBy,
-      limit: isNumber(query?.limit) ? Number(query.limit) : undefined,
-      preset: query?.preset,
-      sort: query?.sort as string,
-    },
   })
 
   let queryPreset: QueryPreset | undefined
   let queryPresetPermissions: SanitizedCollectionPermission | undefined =
     permissions?.collections?.['payload-query-presets']
 
-  if (collectionPreferences?.preset) {
+  const activePreset = isSavedTreeLayout ? query.preset : collectionPreferences?.preset
+
+  if (activePreset) {
     try {
       queryPreset = (await payload.findByID({
-        id: collectionPreferences?.preset,
+        id: activePreset,
         collection: 'payload-query-presets',
         depth: 0,
         overrideAccess: false,
@@ -93,7 +86,10 @@ export async function getListViewQuery({
   if (queryPreset?.where && !query.where) {
     query.where = queryPreset.where
   }
-  query.groupBy = query.groupBy ?? queryPreset?.groupBy ?? collectionPreferences?.groupBy
+  query.groupBy =
+    query.groupBy ??
+    queryPreset?.groupBy ??
+    (isSavedTreeLayout ? undefined : collectionPreferences?.groupBy)
 
   const columnPreference = query.columns
     ? transformColumnsToPreferences(query.columns)
@@ -102,9 +98,13 @@ export async function getListViewQuery({
 
   query.page = isNumber(query?.page) ? Number(query.page) : 0
 
-  query.limit = collectionPreferences?.limit || collectionConfig.admin.pagination.defaultLimit
+  query.limit =
+    (isSavedTreeLayout && isNumber(query.limit) ? Number(query.limit) : undefined) ||
+    collectionPreferences?.limit ||
+    collectionConfig.admin.pagination.defaultLimit
 
   query.sort =
+    (isSavedTreeLayout ? query.sort : undefined) ||
     collectionPreferences?.sort ||
     (typeof collectionConfig.defaultSort === 'string' ? collectionConfig.defaultSort : undefined)
 
@@ -114,7 +114,7 @@ export async function getListViewQuery({
     limit: query.limit,
     page: query.page,
     req,
-    sort: query.sort,
+    sort: Array.isArray(query.sort) ? query.sort.join(',') : query.sort,
   })
 
   return {
