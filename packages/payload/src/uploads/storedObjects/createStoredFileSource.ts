@@ -5,6 +5,7 @@ import type { FileSource } from '../transformers/types.js'
 import type { StoredObjectRange, StoredObjectReader } from './types.js'
 
 import { APIError } from '../../errors/APIError.js'
+import { StoredFileChangedError } from '../../errors/StoredFileChangedError.js'
 import {
   getUploadFileEntries,
   getUploadFileObject,
@@ -12,8 +13,6 @@ import {
 } from '../fileVersioning/storedFiles.js'
 import { resolveByteRange } from '../transformers/createFileSource.js'
 import { getStoredObjectReader } from './getStoredObjectReader.js'
-
-const changedError = (): APIError => new APIError('The stored file changed while it was read.', 409)
 
 /**
  * A `FileSource` over one stored file of a saved upload: the main file, the original, or a size.
@@ -82,7 +81,7 @@ export async function createStoredFileSource({
       signal?.throwIfAborted()
 
       if (bytes.length !== range.endByte - range.startByte) {
-        throw changedError()
+        throw new StoredFileChangedError()
       }
 
       return bytes
@@ -118,21 +117,11 @@ const readRange = async ({
   req: PayloadRequest
   signal?: AbortSignal
 }): Promise<ReadableStream<Uint8Array>> => {
-  let read: Awaited<ReturnType<StoredObjectReader['getObject']>>
-
-  try {
-    read = await reader.getObject({ key, objectVersion, range, req, signal })
-  } catch (error) {
-    if (error instanceof Error && error.message === 'The stored file changed while it was read.') {
-      throw changedError()
-    }
-
-    throw error
-  }
+  const read = await reader.getObject({ key, objectVersion, range, req, signal })
 
   if (objectVersion && read.objectVersion && read.objectVersion !== objectVersion) {
     await read.stream.cancel().catch(() => {})
-    throw changedError()
+    throw new StoredFileChangedError()
   }
 
   return read.stream

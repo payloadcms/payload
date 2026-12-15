@@ -49,8 +49,10 @@ test.suite('Uploads - stored file source', { config: './config.ts' }, () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     await writeFile(path.resolve(config.upload.staticDir!, entry.key), 'changed')
 
-    await expect(source!.readFileBytes({ numberOfBytes: 4, startByte: 0 })).rejects.toThrow(
-      'The stored file changed while it was read.',
-    )
+    await expect(source!.readFileBytes({ numberOfBytes: 4, startByte: 0 })).rejects.toMatchObject({
+      name: 'StoredFileChangedError',
+      message: 'The stored file changed while it was read.',
+      status: 409,
+    })
   })
 })

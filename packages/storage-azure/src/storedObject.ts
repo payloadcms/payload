@@ -1,7 +1,9 @@
 import type { ContainerClient } from '@azure/storage-blob'
 import type { StoredObjectHead, StoredObjectRange, StoredObjectRead } from 'payload'
 
+import { RestError } from '@azure/storage-blob'
 import { Readable } from 'node:stream'
+import { StoredFileChangedError } from 'payload'
 
 const isNotFound = (err: unknown): boolean =>
   typeof err === 'object' && err !== null && 'statusCode' in err && err.statusCode === 404
@@ -47,12 +49,23 @@ export const getAzureObject = async ({
   signal?: AbortSignal
   storageFilePath: string
 }): Promise<StoredObjectRead> => {
-  const response = await client
-    .getBlockBlobClient(storageFilePath)
-    .download(range.startByte, range.endByte - range.startByte, {
-      abortSignal: signal,
-      ...(objectVersion ? { conditions: { ifMatch: objectVersion } } : {}),
-    })
+  let response: Awaited<ReturnType<ReturnType<ContainerClient['getBlockBlobClient']>['download']>>
+
+  try {
+    response = await client
+      .getBlockBlobClient(storageFilePath)
+      .download(range.startByte, range.endByte - range.startByte, {
+        abortSignal: signal,
+        ...(objectVersion ? { conditions: { ifMatch: objectVersion } } : {}),
+      })
+  } catch (err) {
+    // `ifMatch` failed: Azure answers `412`.
+    if (err instanceof RestError && err.statusCode === 412) {
+      throw new StoredFileChangedError({ cause: err })
+    }
+
+    throw err
+  }
 
   if (!response.readableStreamBody) {
     throw new Error(`Azure returned no body for ${storageFilePath}`)

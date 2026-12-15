@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream'
+import { StoredFileChangedError } from 'payload'
 import { uploadContentSecurityPolicy } from 'payload/internal'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -134,5 +135,33 @@ describe('stored object reads', () => {
       expect.any(Object),
     )
     expect(await new Response(read.stream).text()).toBe('ile')
+  })
+
+  it('should throw StoredFileChangedError when the version no longer matches', async () => {
+    const getObject = vi.fn(async () => {
+      throw Object.assign(
+        new Error('At least one of the pre-conditions you specified did not hold'),
+        {
+          name: 'PreconditionFailed',
+          $metadata: { httpStatusCode: 412 },
+        },
+      )
+    })
+    const adapter = createS3Adapter({
+      bucket: 'bucket',
+      config: {},
+      getStorageClient: () => ({ getObject }) as never,
+      signedDownloads: false,
+    })({ collection: { fields: [], slug: 'media', upload: {} } })
+
+    await expect(
+      adapter.getObject!({
+        collection: { fields: [], slug: 'media', upload: {} },
+        objectVersion: '"v1"',
+        range: { endByte: 4, startByte: 1 },
+        req: {} as never,
+        storageFilePath: 'media/file.txt',
+      }),
+    ).rejects.toBeInstanceOf(StoredFileChangedError)
   })
 })

@@ -1,6 +1,8 @@
 import type { CollectionConfig } from 'payload'
 
+import { RestError } from '@azure/storage-blob'
 import { Readable } from 'node:stream'
+import { StoredFileChangedError } from 'payload'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createAzureAdapter } from './adapter.js'
@@ -63,4 +65,21 @@ it('should ask Azure for the exact range, pinned to the version', async () => {
     expect.objectContaining({ conditions: { ifMatch: '"v1"' } }),
   )
   expect(await new Response(read.stream).text()).toBe('ile')
+})
+
+it('should throw StoredFileChangedError when the version no longer matches', async () => {
+  const download = vi.fn(async () => {
+    throw new RestError('The condition specified using HTTP conditional header(s) is not met.', {
+      statusCode: 412,
+    })
+  })
+
+  await expect(
+    getAzureObject({
+      client: { getBlockBlobClient: () => ({ download }) } as never,
+      objectVersion: '"v1"',
+      range: { endByte: 4, startByte: 1 },
+      storageFilePath: 'media/file.txt',
+    }),
+  ).rejects.toBeInstanceOf(StoredFileChangedError)
 })

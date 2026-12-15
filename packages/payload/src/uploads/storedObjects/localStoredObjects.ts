@@ -6,6 +6,7 @@ import { Readable } from 'node:stream'
 
 import type { StoredObjectReader } from './types.js'
 
+import { StoredFileChangedError } from '../../errors/StoredFileChangedError.js'
 import { resolveLocalSourcePath } from '../fileVersioning/localStorage.js'
 
 const getLocalObjectVersion = ({ stats }: { stats: Stats }): string =>
@@ -27,7 +28,7 @@ export const createLocalStoredObjectReader = ({
     const currentVersion = getLocalObjectVersion({ stats })
 
     if (objectVersion && objectVersion !== currentVersion) {
-      throw new Error('The stored file changed while it was read.')
+      throw new StoredFileChangedError()
     }
 
     const stream = createReadStream(sourcePath, {

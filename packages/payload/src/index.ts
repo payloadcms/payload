@@ -1789,6 +1789,7 @@ export {
   MissingFile,
   NotFound,
   QueryError,
+  StoredFileChangedError,
   TransformerContractError,
   UnauthorizedError,
   UnverifiedEmail,

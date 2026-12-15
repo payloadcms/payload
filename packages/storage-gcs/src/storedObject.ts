@@ -49,6 +49,7 @@ export const getGCSObject = ({
 }): Promise<StoredObjectRead> => {
   signal?.throwIfAborted()
 
+  // A generation mismatch surfaces as an error while the stream reads, and is not mapped to `StoredFileChangedError`.
   const file = client
     .bucket(bucket)
     .file(storageFilePath, objectVersion ? { generation: Number(objectVersion) } : undefined)

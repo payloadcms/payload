@@ -1,5 +1,7 @@
 import type { StoredObjectHead, StoredObjectRange, StoredObjectRead } from 'payload'
 
+import { StoredFileChangedError } from 'payload'
+
 import type { R2Bucket } from './types.js'
 
 export const headR2Object = async ({
@@ -42,7 +44,7 @@ export const getR2Object = async ({
 
   // R2 returns an object without a body when `onlyIf` fails, and null when the key is gone.
   if (!object || !('body' in object) || !object.body) {
-    throw new Error('The stored file changed while it was read.')
+    throw new StoredFileChangedError()
   }
 
   // R2 bindings take no `AbortSignal`. `createStoredFileSource` pipes the stream with the signal,

@@ -1,12 +1,21 @@
 import type * as AWS from '@aws-sdk/client-s3'
 import type { StoredObjectHead, StoredObjectRange, StoredObjectRead } from 'payload'
 
+import { StoredFileChangedError } from 'payload'
+
 const isNotFound = (err: unknown): boolean =>
   typeof err === 'object' &&
   err !== null &&
   (('name' in err && (err.name === 'NoSuchKey' || err.name === 'NotFound')) ||
     ('$metadata' in err &&
       (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404))
+
+const isPreconditionFailed = ({ err }: { err: unknown }): boolean =>
+  typeof err === 'object' &&
+  err !== null &&
+  (('name' in err && err.name === 'PreconditionFailed') ||
+    ('$metadata' in err &&
+      (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 412))
 
 export const headS3Object = async ({
   bucket,
@@ -49,15 +58,26 @@ export const getS3Object = async ({
   signal?: AbortSignal
   storageFilePath: string
 }): Promise<StoredObjectRead> => {
-  const object = await client.getObject(
-    {
-      Bucket: bucket,
-      ...(objectVersion ? { IfMatch: objectVersion } : {}),
-      Key: storageFilePath,
-      Range: `bytes=${range.startByte}-${range.endByte - 1}`,
-    },
-    { abortSignal: signal },
-  )
+  let object: Awaited<ReturnType<AWS.S3['getObject']>>
+
+  try {
+    object = await client.getObject(
+      {
+        Bucket: bucket,
+        ...(objectVersion ? { IfMatch: objectVersion } : {}),
+        Key: storageFilePath,
+        Range: `bytes=${range.startByte}-${range.endByte - 1}`,
+      },
+      { abortSignal: signal },
+    )
+  } catch (err) {
+    // `IfMatch` failed: S3 answers `412 PreconditionFailed`.
+    if (isPreconditionFailed({ err })) {
+      throw new StoredFileChangedError({ cause: err })
+    }
+
+    throw err
+  }
 
   if (!object.Body) {
     throw new Error(`S3 returned no body for ${storageFilePath}`)
