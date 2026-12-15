@@ -4887,6 +4887,31 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
         expect(notEquals.docs).toHaveLength(0)
       })
 
+      for (const { structuredValue, text } of [
+        { structuredValue: { a: 1 }, text: '{"a":1}' },
+        { structuredValue: [1, 2], text: '[1,2]' },
+      ]) {
+        test(`should only match the string ${text} with nested JSON equals`, async ({
+          payload,
+        }) => {
+          for (const value of [text, structuredValue]) {
+            await payload.create({
+              collection: 'json-fields',
+              data: { json: { value } },
+              overrideAccess: true,
+            })
+          }
+
+          const { docs } = await payload.find({
+            collection: 'json-fields',
+            where: { 'json.value': { equals: text } },
+            overrideAccess: true,
+          })
+
+          expect(docs.map(({ json }) => json?.value)).toEqual([text])
+        })
+      }
+
       test('should query nested numbers - equals', async ({ payload }) => {
         const { docs } = await payload.find({
           collection: 'json-fields',
