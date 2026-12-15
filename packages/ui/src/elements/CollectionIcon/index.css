@@ -1,0 +1,5 @@
+@layer payload-default {
+  .collection-icon {
+    display: inline-flex;
+  }
+}

@@ -149,7 +149,7 @@ test.describe('Hierarchy Sidebar', () => {
       const acmeRowLink = page
         .getByRole('table')
         .getByRole('link', { name: 'Acme Corp', exact: true })
-      await expect(acmeRowLink.locator('.colored-diagram-icon')).toHaveAttribute(
+      await expect(acmeRowLink.locator('.collection-icon')).toHaveAttribute(
         'data-placement',
         'table-cell',
       )
@@ -191,7 +191,7 @@ test.describe('Hierarchy Sidebar', () => {
         '.document-card__thumbnail--empty .colored-diagram-icon svg',
       )
 
-      await expect(acmeCard.locator('.colored-diagram-icon')).toHaveAttribute(
+      await expect(acmeCard.locator('.collection-icon')).toHaveAttribute(
         'data-placement',
         'grid-card',
       )
@@ -382,10 +382,7 @@ test.describe('Hierarchy Sidebar', () => {
       await openNav(page)
 
       const tab = page.getByRole('tab', { name: 'Organizations' })
-      await expect(tab.locator('.colored-diagram-icon')).toHaveAttribute(
-        'data-placement',
-        'sidebar-tab',
-      )
+      await expect(tab.locator('.collection-icon')).toHaveAttribute('data-placement', 'sidebar-tab')
       await tab.click()
 
       // Should see the tree
@@ -396,7 +393,7 @@ test.describe('Hierarchy Sidebar', () => {
       await expect(tree.getByText('Acme Corp')).toBeVisible()
       const treeItemIcon = tree
         .getByRole('treeitem', { name: /Acme Corp/ })
-        .locator('.colored-diagram-icon')
+        .locator('.collection-icon')
         .first()
       await expect(treeItemIcon).toHaveAttribute('data-placement', 'sidebar-tree')
       const icon = treeItemIcon.locator('svg')
@@ -618,8 +615,10 @@ test.describe('Hierarchy Sidebar', () => {
       name: 'Electronics',
       exact: true,
     })
-    const tableIcon = productLink.locator('.colored-diagram-icon')
+    const tableIcon = productLink.locator('.collection-icon')
     await expect(tableIcon).toHaveAttribute('data-placement', 'table-cell')
+    await expect(tableIcon).toHaveAttribute('data-collection', 'products')
+    await expect(tableIcon.locator('path')).toHaveCSS('fill', 'rgb(255, 255, 0)')
     await expect(productLink.locator('.hierarchy-tables__name-icon')).toHaveAttribute(
       'aria-hidden',
       'true',
@@ -643,7 +642,7 @@ test.describe('Hierarchy Sidebar', () => {
       })
       const placeholder = card.locator('.document-card__thumbnail--empty')
       await expect(placeholder).toHaveAttribute('aria-hidden', 'true')
-      await expect(placeholder.locator('.colored-diagram-icon')).toHaveAttribute(
+      await expect(placeholder.locator('.collection-icon')).toHaveAttribute(
         'data-placement',
         'grid-card',
       )
@@ -1493,7 +1492,7 @@ test.describe('Hierarchy Sidebar', () => {
       // Wait for the button to be visible (it loads async after the document)
       const folderButton = page.getByRole('button', { name: childFolderName })
       await expect(folderButton).toBeVisible()
-      await expect(folderButton.locator('.colored-diagram-icon')).toHaveAttribute(
+      await expect(folderButton.locator('.collection-icon')).toHaveAttribute(
         'data-placement',
         'document-header',
       )
@@ -1516,7 +1515,7 @@ test.describe('Hierarchy Sidebar', () => {
       const footer = modal.locator('.dialog__footer')
 
       await expect(footer).toContainText(childFolderName)
-      await expect(footer.locator('.colored-diagram-icon').first()).toHaveAttribute(
+      await expect(footer.locator('.collection-icon').first()).toHaveAttribute(
         'data-placement',
         'move-drawer',
       )
@@ -1967,7 +1966,7 @@ test.describe('Hierarchy Sidebar', () => {
             .click()
 
           const footer = modal.locator('.dialog__footer')
-          await expect(footer.locator('.colored-diagram-icon').first()).toHaveAttribute(
+          await expect(footer.locator('.collection-icon').first()).toHaveAttribute(
             'data-placement',
             'move-drawer',
           )
