@@ -56,6 +56,7 @@ import type {
   Sort,
   TransformCollectionWithSelect,
   Where,
+  WithGenerateFrontendURL,
   WithSelectFn,
 } from '../../types/index.js'
 import type { SanitizedUploadConfig, UploadConfig } from '../../uploads/types.js'
@@ -71,6 +72,16 @@ import type {
 
 export type DataFromCollectionSlug<TSlug extends CollectionSlug> =
   TypedCollection[string extends CollectionSlug ? CollectionSlug : TSlug]
+
+export type GenerateCollectionFrontendURL<TSlug extends CollectionSlug = any> = (args: {
+  collection: SanitizedCollectionConfig
+  /**
+   * Partial because it may not include every field: populated docs only have the fields selected
+   * by `defaultPopulate`, and previews pass the unsaved form state.
+   */
+  doc: IsAny<TSlug> extends true ? any : Partial<DataFromCollectionSlug<TSlug>>
+  req: PayloadRequest
+}) => null | Promise<null | string | undefined> | string | undefined
 
 /**
  * The ID type of a given collection (e.g. `string` or `number`), taken from its generated type.
@@ -820,7 +831,8 @@ export type CollectionConfig<TSlug extends CollectionSlug = any> = {
       : SelectFromCollectionSlug<TSlug>
   >,
   'select'
->
+> &
+  WithGenerateFrontendURL<GenerateCollectionFrontendURL<TSlug>>
 
 export type SanitizedJoin = {
   /**

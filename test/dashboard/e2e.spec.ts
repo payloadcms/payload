@@ -1324,6 +1324,19 @@ describe('Dashboard', () => {
     ).toBeChecked()
     await drawer.getByRole('button', { name: 'Save Changes' }).click()
     await expect(drawer).toBeHidden()
+
+    await d.addWidget('Collection Query')
+    const queryWidget = d.widgetByPos(TOTAL_WIDGETS + 2)
+    await queryWidget.hover()
+    await queryWidget.locator('.widget-wrapper__edit-btn').click()
+    await selectInput({
+      multiSelect: false,
+      option: 'Media Alts',
+      page,
+      selectLocator: drawer.locator('#field-relatedCollection'),
+    })
+    await drawer.getByRole('button', { name: 'Save Changes' }).click()
+    await expect(drawer).toBeHidden()
     await d.saveChangesAndValidate()
 
     const dropzone = widget.locator('.upload-dropzone-widget__dropzone')
@@ -1447,6 +1460,7 @@ describe('Dashboard', () => {
     try {
       await modal.locator('.bulk-upload--actions-bar__saveButtons button').click()
       await expect(modal).toBeHidden()
+      await expect(queryWidget.getByText('Uploaded from the dashboard')).toBeVisible()
       const uploadedMedia = await page.request.get(`${serverURL}/api/media-alt?limit=10`)
       expect(uploadedMedia.ok()).toBe(true)
       expect((await uploadedMedia.json()).docs).toEqual(
