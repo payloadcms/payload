@@ -1,6 +1,7 @@
 import type { PayloadRequest } from '../types/index.js'
 
 import { Forbidden } from '../errors/Forbidden.js'
+import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { resolveBranch } from './resolveBranch.js'
 import { branchesCollectionSlug, MAIN_BRANCH } from './types.js'
 
@@ -82,6 +83,10 @@ export const assertBranchReadable = async ({
     return
   }
 
+  // The Local API writes depth to req.query before the REST handler parses it.
+  const branchReq = isolateObjectProperty(req, 'query')
+  branchReq.query = { ...req.query }
+
   // Read through the ordinary operation so `readBranch` access gets its usual
   // treatment — including a `Where` return, which is how "editors see only their own
   // branches" is expressed.
@@ -91,7 +96,7 @@ export const assertBranchReadable = async ({
     limit: 1,
     overrideAccess: false,
     pagination: false,
-    req,
+    req: branchReq,
     where: { name: { equals: branch } },
   })
 

@@ -3,10 +3,7 @@ import type { Payload, PayloadRequest } from 'payload'
 import { createDataloaderCacheKey, createPayloadRequest, isolateObjectProperty } from 'payload'
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -19,22 +16,9 @@ import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
 
-let restClient: NextRESTClient
-
-let token: string
-
 test.suite('Branching: relationships', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
+  test.beforeAll(({ payloadInstance }) => {
     payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
-
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
-    token = login.token
   })
 
   /**
@@ -162,6 +146,45 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
       // could see a document main has never heard of.
       expect(typeof onBranch.category).toBe('object')
       expect((onBranch.category as { name?: string })?.name).toBe('branch only category')
+    })
+
+    test('should preserve the requested relationship depth when reading a branch over REST', async ({
+      restClient,
+    }) => {
+      await restClient.login({ slug: 'users' })
+
+      const category = await payload.create({
+        branch,
+        collection: categoriesSlug,
+        data: { name: 'Branch category' },
+      })
+      const post = await payload.create({
+        branch,
+        collection: postsSlug,
+        data: { category: category.id, title: 'Branch post' },
+      })
+      const expectedCategory = { id: category.id, name: category.name }
+
+      const shallow = await restClient.GET(`/${postsSlug}/${post.id}`, {
+        query: { branch, depth: 0 },
+      })
+
+      expect(shallow.status).toBe(200)
+      expect(await shallow.json()).toMatchObject({ category: category.id })
+
+      const populated = await restClient.GET(`/${postsSlug}/${post.id}`, {
+        query: { branch, depth: 2 },
+      })
+
+      expect(populated.status).toBe(200)
+      expect(await populated.json()).toMatchObject({ category: expectedCategory })
+
+      const list = await restClient.GET(`/${postsSlug}`, {
+        query: { branch, where: { id: { equals: post.id } } },
+      })
+
+      expect(list.status).toBe(200)
+      expect(await list.json()).toMatchObject({ docs: [{ category: expectedCategory }] })
     })
 
     test('should populate the branch copy of a document that also exists on main', async () => {
