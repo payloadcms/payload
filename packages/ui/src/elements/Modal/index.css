@@ -3,6 +3,8 @@
     box-sizing: border-box;
     width: 100%;
     min-height: 100%;
+    max-width: none;
+    max-height: none;
     margin: 0;
     border: 0;
     padding: 0;
@@ -11,10 +13,18 @@
   }
 
   dialog:where(.payload__modal-item) {
+    block-size: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
     width: 100%;
     border: 0;
     padding: 0;
     color: inherit;
+  }
+
+  .payload__modal-item::backdrop {
+    background: transparent;
   }
 
   .payload__modal-item {
