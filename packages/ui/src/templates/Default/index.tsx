@@ -206,7 +206,12 @@ export const DefaultTemplate: React.FC<DefaultTemplateProps> = ({
   })
 
   return (
-    <RenderBranchProvider req={req}>
+    <RenderBranchProvider
+      collectionSlug={collectionSlug}
+      globalSlug={globalSlug}
+      req={req}
+      viewType={viewType}
+    >
       <HierarchyProvider>
         {/* Above both the app header and the page, because the merge modal is mounted
             exactly once and either can raise it. */}

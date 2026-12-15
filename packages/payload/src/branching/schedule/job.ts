@@ -2,14 +2,18 @@ import type { CollectionSlug, User } from '../../index.js'
 import type { TaskConfig } from '../../queues/config/types/taskTypes.js'
 import type { MergeResult } from '../merge.js'
 
+import { Forbidden } from '../../errors/index.js'
 import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
 import { createIsolatedDeferredCleanupContext } from '../../utilities/transactionCallbacks.js'
 import { runBranchMerge } from '../merge.js'
+import { skipScopeSelection } from '../scope.js'
 import { branchesCollectionSlug } from '../types.js'
 
 export type ScheduleMergeTaskInput = {
   /** Branch name. Stored rather than the document ID: the name is what `_branch` holds. */
   branch: string
+  /** Required for scoped branches so a reused name cannot redirect a queued release. */
+  branchID?: string
   /** Change IDs to apply, or empty to apply whatever is pending when the job fires. */
   changes?: string[]
   closeBranch?: boolean
@@ -25,6 +29,7 @@ export type ScheduleMergeTaskInput = {
 
 type Args = {
   authCollectionSlugs: string[]
+  scoped?: boolean
 }
 
 /**
@@ -53,6 +58,7 @@ type Args = {
  */
 export const getScheduleMergeTask = ({
   authCollectionSlugs,
+  scoped,
 }: Args): TaskConfig<{
   input: ScheduleMergeTaskInput
   output: {
@@ -63,7 +69,14 @@ export const getScheduleMergeTask = ({
   }
 }> => ({
   slug: 'scheduleMerge',
-  handler: async ({ input, req }) => {
+  handler: async ({ input, req: runnerReq }) => {
+    // The worker may itself be invoked from an Admin session. Its scope
+    // selection and identity must not influence the scheduling user's access.
+    const req = scoped ? isolateObjectProperty(runnerReq, ['context', 'user']) : runnerReq
+    if (scoped) {
+      req.context = { ...runnerReq.context, [skipScopeSelection]: true }
+    }
+
     let user: null | User = null
 
     if (input.user != null) {
@@ -108,12 +121,17 @@ export const getScheduleMergeTask = ({
         collection: branchesCollectionSlug,
         depth: 0,
         limit: 1,
-        overrideAccess: true,
+        overrideAccess: !scoped,
         pagination: false,
         req,
+        ...(scoped ? { user } : {}),
         where: { name: { equals: input.branch } },
       })
     ).docs[0]
+
+    if (scoped && (!branchDoc || input.branchID !== String(branchDoc.id))) {
+      throw new Forbidden(req.t)
+    }
 
     const progressReq = isolateObjectProperty(req, ['context', 'transactionID'])
 
@@ -188,6 +206,7 @@ export const getScheduleMergeTask = ({
       type: 'text',
       required: true,
     },
+    ...(scoped ? [{ name: 'branchID', type: 'text' as const, required: true }] : []),
     {
       name: 'changes',
       type: 'text',

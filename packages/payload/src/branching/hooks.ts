@@ -7,6 +7,7 @@ import type {
 
 import { assertBranchWritable } from './assertBranchWritable.js'
 import { addToBranchManifest, refreshRequestDataLoader, resolveBranch } from './resolveBranch.js'
+import { assertScopeOwner, getBranchScopeID } from './scope.js'
 import { branchChangesCollectionSlug, branchField, MAIN_BRANCH } from './types.js'
 
 /**
@@ -19,7 +20,7 @@ import { branchChangesCollectionSlug, branchField, MAIN_BRANCH } from './types.j
  * at a different main row, need it populated.
  */
 export const stampBranchOnCreate: CollectionBeforeChangeHook = ({ data, operation, req }) => {
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
 
   if (branch === MAIN_BRANCH || operation !== 'create') {
     return data
@@ -44,7 +45,7 @@ export const recordBranchCreate: CollectionAfterChangeHook = async ({
   operation,
   req,
 }) => {
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
 
   if (branch === MAIN_BRANCH || operation !== 'create') {
     return doc
@@ -72,7 +73,7 @@ export const recordBranchCreate: CollectionAfterChangeHook = async ({
     operation: 'create',
     req,
   })
-  refreshRequestDataLoader({ req: req })
+  refreshRequestDataLoader({ req })
 
   return doc
 }
@@ -87,13 +88,23 @@ export const assertBranchWritableBeforeCollectionWrite: CollectionBeforeOperatio
     return args
   }
 
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
 
   if (branch === MAIN_BRANCH) {
     return args
   }
 
   await assertBranchWritable({ branch, req })
+
+  const scope = req.payload.config.branching.scope
+  if (scope && 'data' in args && args.data && typeof args.data === 'object') {
+    const owner = await getBranchScopeID({ branch, req })
+    if (operation === 'create' && !(scope.field.name in args.data)) {
+      args.data = { ...args.data, [scope.field.name]: owner }
+    } else if (scope.field.name in args.data) {
+      assertScopeOwner({ data: args.data, fieldName: scope.field.name, owner, req })
+    }
+  }
 
   return args
 }
@@ -109,7 +120,7 @@ export const assertBranchWritableBeforeGlobalWrite: GlobalBeforeOperationHook = 
     return args
   }
 
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
   const branching = req.payload.config.branching
 
   if (
