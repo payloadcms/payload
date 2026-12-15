@@ -11,8 +11,6 @@ reviews:
       - name: PR scope
         mode: warning
         instructions: |
-          Pass without findings unless the PR targets main.
-
           Compare the diff with the purpose described in the PR title,
           description, and linked issues. Pay particular attention to feat PRs.
           Flag only changes that serve a separate purpose and could ship
