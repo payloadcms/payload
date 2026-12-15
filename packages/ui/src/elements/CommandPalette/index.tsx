@@ -20,6 +20,7 @@ export const commandPaletteSlug = 'command-palette'
 const baseClass = 'cmd-palette'
 
 const cmdKKeyCodes = ['k']
+const focusTrapOptions = { isolateSubtrees: true }
 const optionId = (action: CommandPaletteAction) => `${baseClass}-option-${action.id}`
 
 export const CommandPalette: React.FC = () => {
@@ -158,7 +159,12 @@ export const CommandPalette: React.FC = () => {
   const hasResults = flatActions.length > 0
 
   return (
-    <Modal className={baseClass} onClick={onBackdropClick} slug={commandPaletteSlug}>
+    <Modal
+      className={baseClass}
+      focusTrapOptions={focusTrapOptions}
+      onClick={onBackdropClick}
+      slug={commandPaletteSlug}
+    >
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard handling is delegated to the input (combobox pattern) */}
       <div className={`${baseClass}__inner`} onKeyDown={onKeyDown}>
         <input

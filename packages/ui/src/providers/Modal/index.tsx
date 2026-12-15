@@ -5,7 +5,6 @@ import type { ComponentProps } from 'react'
 import { ModalProvider as FacelessModalProvider } from '@faceless-ui/modal'
 import React from 'react'
 
-import { ModalAccessibility } from '../ModalAccessibility/index.js'
 import { ModalFocusProvider } from '../ModalFocus/index.js'
 
 export { ModalContainer } from '@faceless-ui/modal'
@@ -27,10 +26,7 @@ export function ModalProvider({
       transTime={transTime}
       zIndex={zIndex}
     >
-      <ModalFocusProvider>
-        <ModalAccessibility />
-        {children}
-      </ModalFocusProvider>
+      <ModalFocusProvider>{children}</ModalFocusProvider>
     </FacelessModalProvider>
   )
 }

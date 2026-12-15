@@ -4,7 +4,7 @@ import { ConfirmationModal } from '@payloadcms/ui/elements/ConfirmationModal'
 import { Modal, useModal } from '@payloadcms/ui/elements/Modal'
 import { Popup, PopupList } from '@payloadcms/ui/elements/Popup'
 import { ModalContainer, ModalProvider } from '@payloadcms/ui/providers/Modal'
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 
 import { ShadowRoot } from './ShadowRoot/index.js'
 import './index.css'
@@ -24,9 +24,13 @@ function Confirmation() {
   const { closeModal, openModal } = useModal()
   const [result, setResult] = useState('Waiting for confirmation')
   const [isNestedMenuMounted, setIsNestedMenuMounted] = useState(true)
-  const [hasMountedNonmodal, setHasMountedNonmodal] = useState(false)
+  const [hasMountedNestedModal, setHasMountedNestedModal] = useState(false)
   const [shouldInertEditorBackground, setShouldInertEditorBackground] = useState(false)
   const [shouldTrapEditorFocus, setShouldTrapEditorFocus] = useState(false)
+  const focusTrapOptions = useMemo(
+    () => ({ isolateSubtrees: shouldInertEditorBackground }),
+    [shouldInertEditorBackground],
+  )
 
   return (
     <>
@@ -85,8 +89,8 @@ function Confirmation() {
       <Modal
         className="nonmodal-dialog"
         closeOnBlur={false}
+        focusTrapOptions={focusTrapOptions}
         id="custom-nonmodal-id"
-        inert={shouldInertEditorBackground}
         lockBodyScroll={false}
         slug="nonmodal-dialog"
         trapFocus={shouldTrapEditorFocus}
@@ -118,18 +122,16 @@ function Confirmation() {
           </button>
         )}
       </Modal>
-      {hasMountedNonmodal && (
+      {hasMountedNestedModal && (
         <Modal
           className="nonmodal-dialog"
           closeOnBlur={false}
-          inert={false}
           lockBodyScroll={false}
-          slug="newer-nonmodal-dialog"
-          trapFocus={false}
+          slug="newer-modal-dialog"
         >
-          <h2>Newer nonmodal editor</h2>
-          <button onClick={() => closeModal('newer-nonmodal-dialog')} type="button">
-            Close newer nonmodal dialog
+          <h2>Newer modal dialog</h2>
+          <button onClick={() => closeModal('newer-modal-dialog')} type="button">
+            Close newer modal dialog
           </button>
         </Modal>
       )}
@@ -142,12 +144,12 @@ function Confirmation() {
             </button>
             <button
               onClick={() => {
-                openModal('newer-nonmodal-dialog')
-                setHasMountedNonmodal(true)
+                openModal('newer-modal-dialog')
+                setHasMountedNestedModal(true)
               }}
               type="button"
             >
-              Open newer nonmodal dialog
+              Open newer modal dialog
             </button>
           </>
         }

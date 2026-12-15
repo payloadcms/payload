@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { ModalContainer, ModalProvider } from '@faceless-ui/modal'
+import { ModalContainer, ModalProvider, ModalToggler } from '@faceless-ui/modal'
 import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
@@ -72,7 +72,7 @@ test('should restore shadow background attributes when the modal provider unmoun
 
   try {
     await expect.poll(() => background.inert).toBe(true)
-    await expect.poll(() => background.getAttribute('aria-hidden')).toBe('true')
+    await expect.poll(() => background.getAttribute('aria-hidden')).toBe('false')
     await screen.unmount()
     hasUnmounted = true
     expect(background.hasAttribute('inert')).toBe(false)
@@ -116,6 +116,177 @@ function runPopupFocusTests({ isShadowRoot }: { isShadowRoot: boolean }) {
   function Root({ children }: { children: ReactNode }) {
     return <PopupTestRoot isShadowRoot={isShadowRoot}>{children}</PopupTestRoot>
   }
+
+  test.each([
+    { name: 'omitted', focusTrapOptions: undefined },
+    { name: 'undefined', focusTrapOptions: { isolateSubtrees: undefined } },
+  ])(
+    'should default to isolation when isolateSubtrees is $name and restore focus on closing',
+    async ({ focusTrapOptions }) => {
+      const screen = await render(
+        <PayloadModalProvider generateCSS={false}>
+          <main data-testid="background">
+            <ModalToggler slug="isolated-dialog">Open dialog</ModalToggler>
+          </main>
+          <Modal focusTrapOptions={focusTrapOptions} lockBodyScroll={false} slug="isolated-dialog">
+            <h2>Isolated dialog</h2>
+            <input aria-label="Dialog value" />
+            <ModalToggler slug="isolated-dialog">Close dialog</ModalToggler>
+          </Modal>
+          <ModalContainer />
+        </PayloadModalProvider>,
+        { wrapper: Root },
+      )
+
+      try {
+        const opener = screen.getByRole('button', {
+          name: 'Open modal isolated-dialog',
+          exact: true,
+        })
+
+        await opener.click()
+        await expect.element(screen.getByTestId('background')).toHaveAttribute('inert')
+        await expectFocus({ locator: screen.getByRole('heading', { name: 'Isolated dialog' }) })
+        await userEvent.keyboard('{Tab}')
+        await expectFocus({ locator: screen.getByRole('textbox', { name: 'Dialog value' }) })
+        await screen
+          .getByRole('dialog', { name: 'Isolated dialog' })
+          .getByRole('button', { name: 'Close modal isolated-dialog', exact: true })
+          .click()
+        await expect.element(screen.getByTestId('background')).not.toHaveAttribute('inert')
+        await expectFocus({ locator: opener })
+      } finally {
+        await screen.unmount()
+      }
+    },
+  )
+
+  test.each([
+    { name: 'without trapping', trapFocus: false, isolateSubtrees: true },
+    { name: 'with isolation disabled', trapFocus: true, isolateSubtrees: false },
+  ])('should allow background interaction $name', async ({ trapFocus, isolateSubtrees }) => {
+    let backgroundClicks = 0
+    const screen = await render(
+      <PayloadModalProvider generateCSS={false}>
+        <main data-testid="background">
+          <button
+            onClick={() => {
+              backgroundClicks += 1
+            }}
+            type="button"
+          >
+            Background action
+          </button>
+        </main>
+        <Modal
+          closeOnBlur={false}
+          focusTrapOptions={{ isolateSubtrees }}
+          lockBodyScroll={false}
+          openOnInit
+          slug="interactive-dialog"
+          trapFocus={trapFocus}
+        >
+          <h2>Interactive dialog</h2>
+          <button type="button">Dialog action</button>
+        </Modal>
+        <ModalContainer />
+      </PayloadModalProvider>,
+      { wrapper: Root },
+    )
+
+    try {
+      await expect.element(screen.getByRole('dialog')).toBeVisible()
+      await expect.element(screen.getByTestId('background')).not.toHaveAttribute('inert')
+
+      const action = screen.getByRole('button', { name: 'Background action', exact: true })
+
+      await action.click()
+      expect(backgroundClicks).toBe(1)
+
+      if (!trapFocus) {
+        await expectFocus({ locator: action })
+        await expect.element(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'false')
+      }
+    } finally {
+      await screen.unmount()
+    }
+  })
+
+  test('should pass native inert through to an untrapped dialog', async () => {
+    const screen = await render(
+      <PayloadModalProvider generateCSS={false}>
+        <button data-testid="background" type="button">
+          Background action
+        </button>
+        <Modal
+          data-testid="native-inert"
+          inert
+          lockBodyScroll={false}
+          openOnInit
+          slug="native-inert"
+          trapFocus={false}
+        >
+          <input aria-label="Inert dialog value" />
+        </Modal>
+        <ModalContainer />
+      </PayloadModalProvider>,
+      { wrapper: Root },
+    )
+
+    try {
+      await expect.element(screen.getByTestId('native-inert')).toHaveAttribute('inert')
+      await expect.element(screen.getByTestId('background')).not.toHaveAttribute('inert')
+      await screen.getByTestId('background').click()
+      await expectFocus({ locator: screen.getByTestId('background') })
+    } finally {
+      await screen.unmount()
+    }
+  })
+
+  test('should transfer isolation to a nested dialog and restore its parent', async () => {
+    const screen = await render(
+      <PayloadModalProvider generateCSS={false}>
+        <main data-testid="background">
+          <ModalToggler slug="parent-dialog">Open parent</ModalToggler>
+        </main>
+        <Modal data-testid="parent-dialog" lockBodyScroll={false} slug="parent-dialog">
+          <h2>Parent dialog</h2>
+          <ModalToggler slug="child-dialog">Open child</ModalToggler>
+          <ModalToggler slug="parent-dialog">Close parent</ModalToggler>
+        </Modal>
+        <Modal data-testid="child-dialog" lockBodyScroll={false} slug="child-dialog">
+          <h2>Child dialog</h2>
+          <ModalToggler slug="child-dialog">Close child</ModalToggler>
+        </Modal>
+        <ModalContainer />
+      </PayloadModalProvider>,
+      { wrapper: Root },
+    )
+
+    try {
+      await screen.getByRole('button', { name: 'Open modal parent-dialog', exact: true }).click()
+      const opener = screen.getByRole('button', { name: 'Open modal child-dialog', exact: true })
+
+      await opener.click()
+      await expect.element(screen.getByTestId('parent-dialog')).toHaveAttribute('inert')
+      await expect.element(screen.getByTestId('child-dialog')).not.toHaveAttribute('inert')
+      await expectFocus({ locator: screen.getByRole('heading', { name: 'Child dialog' }) })
+      await screen
+        .getByTestId('child-dialog')
+        .getByRole('button', { name: 'Close modal child-dialog', exact: true })
+        .click()
+      await expect.element(screen.getByTestId('parent-dialog')).not.toHaveAttribute('inert')
+      await expect.element(screen.getByTestId('background')).toHaveAttribute('inert')
+      await expectFocus({ locator: opener })
+      await screen
+        .getByTestId('parent-dialog')
+        .getByRole('button', { name: 'Close modal parent-dialog', exact: true })
+        .click()
+      await expect.element(screen.getByTestId('background')).not.toHaveAttribute('inert')
+    } finally {
+      await screen.unmount()
+    }
+  })
 
   test('should remember the action and parent menu triggers for focus restoration', async () => {
     let targets: readonly HTMLElement[] = []
