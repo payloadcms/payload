@@ -6,3 +6,23 @@ reviews:
   auto_review:
     base_branches:
       - '^3\.x$'
+  pre_merge_checks:
+    custom_checks:
+      - name: PR scope
+        mode: warning
+        instructions: |
+          Pass without findings unless the PR targets main.
+
+          Compare the diff with the purpose described in the PR title,
+          description, and linked issues. Pay particular attention to feat PRs.
+          Flag only changes that serve a separate purpose and could ship
+          independently without affecting the intended work, such as unrelated
+          bug fixes, refactors, dependency updates, or extra features.
+
+          Keep necessary refactors, supporting tests, docs, translations, and
+          generated types with the change. Skip trivial incidental cleanup.
+          If the scope is unclear or nothing qualifies, pass.
+
+          Otherwise, fail the check and list each independent change once.
+          Name the relevant files, explain why the change can stand alone,
+          and suggest a title for a separate PR.
