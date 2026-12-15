@@ -91,11 +91,19 @@ export function AuthProvider({
 
   const redirectToInactivityRoute = useCallback(() => {
     const baseAdminRoute = formatAdminURL({ adminRoute, path: '' })
+    const { hash, pathname, search } = window.location
+    const redirectParams = qs.stringify(
+      {
+        redirect: pathname.startsWith(baseAdminRoute) ? `${pathname}${search}${hash}` : undefined,
+      },
+      { addQueryPrefix: true },
+    )
+
     void startRouteTransition(() =>
       router.replace(
         formatAdminURL({
           adminRoute,
-          path: `${logoutInactivityRoute}${window.location.pathname.startsWith(baseAdminRoute) ? `?redirect=${encodeURIComponent(window.location.pathname)}` : ''}`,
+          path: `${logoutInactivityRoute}${redirectParams}`,
         }),
       ),
     )

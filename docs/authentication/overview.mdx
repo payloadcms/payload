@@ -247,6 +247,8 @@ export default buildConfig({
 })
 ```
 
+If your session expires, the Admin Panel sends you to the inactivity page. Logging back in returns you to the same URL, including its query string and hash. This preserves editing context when the Admin Panel runs inside an iframe.
+
 ## Refresh Tokens
 
 Apps that aren't always running, like mobile apps or CLIs, can't refresh their token before it expires. With `refreshTokens`, login also returns a refresh token, which the [refresh operation](./operations#refresh) trades for a new token and a new refresh token, even after the token expired:
