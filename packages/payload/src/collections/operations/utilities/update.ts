@@ -184,7 +184,7 @@ export const updateDocument = async <
     req,
     showHiddenFields: true,
   })
-  const flattenRemovalData = (doc: JsonObject) =>
+  const flattenStoredData = (doc: JsonObject) =>
     flattenDataByLocale({
       configBlockReferences: config.blocks,
       docWithLocales: doc,
@@ -192,6 +192,11 @@ export const updateDocument = async <
       fields: collectionConfig.fields,
       locale,
     })
+  // Restores, renames and repeated removals must not write afterRead values into unrelated fields.
+  const storedData =
+    collectionConfig.upload?.localized && (!shouldManageLocalFiles || emptyFileData)
+      ? flattenStoredData(docWithLocales)
+      : undefined
   const unchangedRemovalData: JsonObject | undefined =
     emptyFileData &&
     !publishAllLocalesArg &&
@@ -199,7 +204,7 @@ export const updateDocument = async <
     (!hasDraftsEnabled(collectionConfig) ||
       originalDoc._status === (isSavingDraft ? 'draft' : 'published'))
       ? {
-          ...flattenRemovalData(docWithLocales),
+          ...storedData,
           ...emptyFileData,
           ...(collectionConfig.authorship.updatedBy && req.user
             ? { updatedBy: { relationTo: req.user.collection, value: req.user.id } }
@@ -256,6 +261,7 @@ export const updateDocument = async <
     doc: originalDoc,
     docForHooks: publicationFieldPolicyDoc,
     draft: isSavingDraft,
+    fallbackDoc: storedData,
     global: null,
     onFieldAccess: ({ accessResult, path }) => {
       if (path === '_status') {
@@ -362,7 +368,7 @@ export const updateDocument = async <
   let unchangedFileRemoval = false
   if (unchangedRemovalData) {
     // Compare the same locale and field representations after write hooks and storage transforms.
-    const processedData = flattenRemovalData(result)
+    const processedData = flattenStoredData(result)
     unchangedFileRemoval = Object.keys(result).every((key) =>
       isDeepStrictEqual(processedData[key] ?? null, unchangedRemovalData[key] ?? null),
     )

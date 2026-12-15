@@ -239,6 +239,58 @@ test.suite('Localized upload versions', { config: './config.ts' }, () => {
     expect(bytes).toEqual(file.data)
   })
 
+  for (const action of ['file restore', 'rename', 'empty file removal'] as const) {
+    test(`preserves the stored caption during ${action} when a read hook formats it`, async ({
+      payload,
+    }) => {
+      const { id } = await payload.create({
+        collection,
+        data: { caption: 'historical' },
+        file: await imageFile({ name: 'original', red: 40 }),
+        locale: 'en',
+      })
+      const versions = () => payload.findVersions({ collection, where: { parent: { equals: id } } })
+      const [revision] = (await versions()).docs
+      await payload.update({
+        id,
+        collection,
+        data: { caption: 'current' },
+        file: await imageFile({ name: 'replacement', red: 80 }),
+        locale: 'en',
+      })
+      const count = (await versions()).totalDocs
+      const caption = payload.collections[collection].config.flattenedFields.find(
+        (field) => field.name === 'caption',
+      )
+      if (caption?.type !== 'text') {
+        throw new Error('Expected the caption text field')
+      }
+      const { access, hooks } = caption
+      onTestFinished(() => {
+        caption.access = access
+        caption.hooks = hooks
+      })
+      caption.access = { ...access, update: () => false }
+      caption.hooks = { ...hooks, afterRead: [({ value }) => `display: ${value}`] }
+
+      const options = { collection, overrideAccess: false } as const
+      const result =
+        action === 'file restore'
+          ? await payload.restoreFileVersion({ ...options, id: revision!.id, locale: 'en' })
+          : action === 'rename'
+            ? await payload.renameFile({ ...options, id, filename: 'renamed.png', locale: 'en' })
+            : await payload.update({ ...options, id, data: { filename: null }, locale: 'fr' })
+
+      expect(await payload.db.findOne({ collection, where: { id: { equals: id } } })).toMatchObject(
+        {
+          caption: 'current',
+        },
+      )
+      expect(result.caption).toBe('display: current')
+      expect((await versions()).totalDocs).toBe(action === 'empty file removal' ? count : count + 1)
+    })
+  }
+
   test('restores a draft file without segmented uploads on adapters without a parent lock', async ({
     payload,
   }) => {
