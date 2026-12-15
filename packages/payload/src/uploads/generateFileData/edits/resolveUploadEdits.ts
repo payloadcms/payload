@@ -1,4 +1,4 @@
-import { isDeepStrictEqual } from 'util'
+import { isDeepStrictEqual } from 'node:util'
 
 import type { Document, PayloadRequest } from '../../../types/index.js'
 import type { Dimensions, TransformState } from '../../transformState/transformStateInput.js'
